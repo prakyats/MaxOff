@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { isInAppPath, isNotificationId, openNotificationUrl, openUrl, parentOf } from "./deep-link";
+import {
+  APPROVALS_IN_FULL,
+  isInAppPath,
+  isNotificationId,
+  landingOf,
+  openNotificationUrl,
+  openUrl,
+  parentOf,
+} from "./deep-link";
 
 describe("deep-link entry", () => {
   it("accepts only in-app paths", () => {
@@ -29,6 +37,23 @@ describe("deep-link entry", () => {
     expect(parentOf("/approvals", "/today")).toBe("/today");
     expect(parentOf("/notifications", "/my-day")).toBe("/my-day");
     expect(parentOf("/", "/today")).toBe("/today");
+  });
+
+  it("lands an alert on Approvals with nothing folded, and every other link as it is", () => {
+    // A push, the morning message, an email and the bell all say "/approvals"; the task reminder "#tasks".
+    expect(landingOf("/approvals")).toBe("/approvals?all=all");
+    expect(landingOf("/approvals#tasks")).toBe("/approvals?all=all#tasks");
+    expect(parentOf(APPROVALS_IN_FULL, "/today")).toBe("/today");
+    for (const link of [
+      "/approvals#early-leave",
+      "/approvals?all=attendance",
+      "/approvals-old",
+      "/tasks/abc?view=chat",
+      "/leave/attendance",
+      "/today",
+    ]) {
+      expect(landingOf(link)).toBe(link);
+    }
   });
 
   it("builds the entry URL", () => {

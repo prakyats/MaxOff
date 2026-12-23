@@ -77,6 +77,7 @@ type Point = { held: string; settled: string; laptopOnly?: boolean; phoneOnly?: 
 type Fixture =
   | "staff task"
   | "suggestion"
+  | "suggestion and task"
   | "template"
   | "task to check"
   | "task page"
@@ -140,6 +141,36 @@ const TASKS_TEAM: Record<string, Point> = {
   "first row": {
     held: '[data-slot="loading-tasks"] > section:first-child > :nth-child(2)',
     settled: '[data-slot="tasks-team"] > section:first-child > :nth-child(2)',
+  },
+};
+
+/**
+ * The Owner's Tasks (owner, 22 Dec 2026): Needs you's one-fact rows, and beside them on a laptop the
+ * open tasks by day (on a phone they follow however many rows need the Owner, so are not traced).
+ */
+const TASKS_OWNER: Record<string, Point> = {
+  "needs you heading": {
+    held: '[data-slot="loading-needs-you"] > :first-child',
+    settled: '[data-slot="tasks-needs-you"] > :first-child',
+  },
+  "needs you's first row": {
+    held: '[data-slot="loading-needs-you"] li',
+    settled: '[data-slot="tasks-needs-rows"] > li',
+  },
+  "open tasks heading": {
+    held: '[data-slot="loading-open-tasks"] > :first-child',
+    settled: '[data-slot="tasks-open"] > :first-child',
+    laptopOnly: true,
+  },
+  "first day": {
+    held: '[data-slot="loading-open-tasks"] li > :first-child',
+    settled: '[data-slot="tasks-open-days"] > li > :first-child',
+    laptopOnly: true,
+  },
+  "first open task": {
+    held: '[data-slot="loading-open-tasks"] li > :nth-child(2) > :first-child',
+    settled: '[data-slot="tasks-open-days"] [data-slot="task-row"]',
+    laptopOnly: true,
   },
 };
 
@@ -902,14 +933,15 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
   },
   // The Tasks tab (4.5) per role: the Owner's and an Admin's "Needs you", Staff's first group
   // (their own task, not noted). An empty "Needs you" is one quiet line since PP-tasks-1, so the
-  // Owner's and the Admin's runs give it something to decide: a Crew suggestion.
+  // Owner's and the Admin's runs give it something to decide: a Crew suggestion. The Owner's two
+  // parts stand side by side only when there is an open task too.
   {
     role: "owner",
     path: "/tasks",
     marker: 'aria-label="Loading tasks"',
     hold: "/rest/v1/tasks",
-    fixture: "suggestion",
-    trace: TASKS_TEAM,
+    fixture: "suggestion and task",
+    trace: TASKS_OWNER,
   },
   {
     role: "admin",
@@ -1188,6 +1220,25 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
+  // The Owner's (22 Dec 2026): its first group's heading and first one-line row, whichever kind leads
+  // (what other specs left waiting, or the task made here).
+  {
+    role: "owner",
+    path: "/approvals",
+    marker: 'data-slot="loading-approvals"',
+    hold: "/rest/v1/tasks",
+    fixture: "task to check",
+    trace: {
+      "first heading": {
+        held: '[data-slot="loading-approval-group"] > :first-child',
+        settled: '[data-slot="approval-group"] > :first-child',
+      },
+      "first row": {
+        held: '[data-slot="loading-approval-group"] li',
+        settled: '[data-slot="approval-row"]',
+      },
+    },
+  },
 ];
 
 /** What a screen's own data is named by: two screens at one path (`name`) never share it. */
@@ -1249,6 +1300,17 @@ async function makeFixture(
   if (fixture === "suggestion") {
     await rpcAs(staff.email, staff.password, "task_request_create", { title: `${prefix}reel` });
     return { remove: () => removeRequestsTitled(prefix) };
+  }
+  if (fixture === "suggestion and task") {
+    const suggestion = await makeFixture(prefix, "suggestion", role);
+    const task = await makeFixture(prefix, "staff task", role);
+    return {
+      remove: async () => {
+        await suggestion.remove();
+        await task.remove();
+      },
+      ...(task.task ? { task: task.task } : {}),
+    };
   }
   if (fixture === "client work") {
     // The Admin's active client with a primary contact and two projects (the Overview's skeleton
@@ -1364,9 +1426,15 @@ async function makeFixture(
     approving_admin_id: fixture === "task to check" ? await memberIdOf(admin.email) : null,
     ...(fixture === "task page" ? { stages: ["Rough cut", "Colour grade"] } : {}),
   });
-  // Handed in: it waits for the Admin's check.
+  // Handed in: it waits for the Admin's check; for the Owner's screen, checked: it waits for them.
   if (fixture === "task to check") {
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: id });
+    if (role === "owner") {
+      await rpcAs(admin.email, admin.password, "task_review", {
+        task_id: id,
+        decision: "approved",
+      });
+    }
   }
   // The task page's Chat: the Owner's comment and the Staff member's reply.
   if (fixture === "task page") {
@@ -1704,12 +1772,13 @@ for (const role of ["owner", "admin", "staff"] as const) {
  * "This week" as the laptop's right column (major change 1, FINAL 8, PP-crew-7; owner 23 Oct,
  * #89 comment 6370526089): from an **896 px content width** (the owner asked for 1024 px; a 1280 px laptop’s content is about 960 px wide), so a 1280 px laptop shows it, at no
  * more than 30% of the width. Held at 1280 and 1440 px, the skeleton's column (`ThisWeekSkeleton`)
- * is where the page's is, on Today (the Owner), My Day and My tasks (Crew): the same left edge,
- * width and top, and its first day and first row at the page's. **On Today the column starts with
- * Team today** (v6.5), whose lines are as many as the people booked right now (22 Dec 2026): its own
- * heading and first line are traced where they are, This week by its gap under that card, and its day
- * and row from its own top. On a phone My tasks shows no column at all (as live); My Day's and
- * Today's sit under the rest (their own specs).
+ * is where the page's is, on Today (the Owner) and My Day (Crew): the same left edge, width and top,
+ * and its first day and first row at the page's. (My tasks' week says only what its list doesn't, so
+ * its loading screen draws one quiet line: `tasks-calm.spec.ts`, owner 22 Dec 2026.) **On Today the column
+ * starts with Team today** (v6.5), whose lines are as many as the people booked right now (22 Dec
+ * 2026): its own heading and first line are traced where they are, This week by its gap under that
+ * card, and its day and row from its own top. On a phone My tasks shows no column at all (as live); My
+ * Day's and Today's sit under the rest (their own specs).
  */
 const WEEK_COLUMN: Record<string, Point> = {
   column: { held: '[data-slot="day-week"]', settled: '[data-slot="day-week"]' },
@@ -1754,7 +1823,6 @@ const WEEK_SCREENS = [
     // v2.0 X3: the week's holidays, events, own leave and freelancers are one read (`own_week()`).
     hold: "/rest/v1/rpc/own_week",
   },
-  { role: "staff", path: "/tasks", marker: 'aria-label="Loading tasks"', hold: "/rest/v1/tasks" },
 ] as const;
 
 /** Each point's box (document coordinates) on its first visible match, or null. */

@@ -81,7 +81,8 @@ a Dark/Light toggle).
    the role's home. Skeletons trace the new layouts (a Definition of Done rule).
 8. **Wide screens.** When a list has three rows or fewer on a laptop, the right column holds "This
    week" (due dates plus own leave) on My Day, My tasks and Today instead of blank space (within
-   major change 1's conditions below).
+   major change 1's conditions below). Since the calm Tasks (owner, 22 Dec 2026) My tasks' says only
+   what its list doesn't, a holiday or own leave; with neither, one quiet line beside the list.
 9. **Motion.** State transitions of 150–250 ms only (a sheet in or out, a row expanding, a toast).
    No page-load choreography.
 
@@ -91,6 +92,11 @@ a Dark/Light toggle).
   ellipsis**, and the opened view **always shows the full text**.
 - **Where nothing opens further** (the final detail view, a dialog body, a details field, a
   sheet's content): **never truncate**; wrap as needed.
+- **A row whose words are read where it stands wraps, though it opens (owner, 22 Dec 2026):**
+  `ListRow`'s `whole`. The Crew's task rows on Tasks at every width, and an Admin's on a phone ("let
+  the admin see the full … task name on the phone"): the name, the time, the place and the people take
+  the lines they need. On a phone two chips stand one over the other, so the name keeps its room;
+  chips and › stay centred beside it. (My Day's rows are the same row.)
 - Withdrawn: PP-phone-5 and the min-width part of PP-project-3. Instead, expanded rows, checklists
   and the deliverable sheet show every group and stage name in full.
 - **Leave in the laptop calendar (owner 23 Oct, #89 comment 6367337528): never an ellipsis.** A
@@ -202,16 +208,21 @@ scale inside a frame; the app keeps the approved scale of FINAL 3 (12/14/16/18/2
 | Pattern | Use |
 |---|---|
 | Light depth (major change 4) | tokens in `globals.css`; a grouped list or card is `bg-card shadow-raised` + hairline (`ListRows`, `Card`); a list inside a sheet or dialog stays flat |
-| The one row (FINAL 5) | `ListRow` / `ListRows` / `ListRowsSkeleton`, `ChatCount` (`core/ui/composites/list-row.tsx`) |
+| The one row (FINAL 5) | `ListRow` / `ListRows` / `ListRowsSkeleton`, `ChatCount` (`core/ui/composites/list-row.tsx`); `whole`: its words wrap though it opens (the truncation rule) |
 | A calm list inside one record (v5.5; owner, 22 Dec 2026: "a minimal app") | `QuietRow` / `WorkingRow` (`core/ui/composites/quiet-row.tsx`) and, in the panel behind it, `DetailRow` (`detail-row.tsx`, which loads with the panel), first on a task's Uploads. **A line is a mark, a name, and a quiet word only while something is still to come**; the whole line opens the rest (›), or ends in ↗ for what opens elsewhere, a target of its own. Whoever works on it gets two lines and what can be done (✕, Try again). Five names, then "n more" (six when that is all there are). Red only where the viewer has to act, amber where only they can help. Everything left out is one tap in, a `DetailRow` in the panel (`ReviewSheet`). A list of records keeps `ListRow` |
-| Today's one-fact row (the calm Today, owner 22 Dec 2026) | `CompactLine` (`core/ui/composites/compact-line.tsx`): a photo or a quiet `RowMark`, a name, **one fact**, then "Waiting 1 day" from a day, and at most one outlined button. One line where there is room and two where there is not (a container query on the row, never the viewport); a long name ends in “…” after one line there and after two on a phone, a task's long fact after two (whole one tap in); a person's fact ends in its day, so it takes the lines it needs and is never cut ("½ comp + ½ leave · Fri 1 Jan"); at very large text nothing is cut. The Owner's approvals, the Owner's own tasks and Attention (`FactRow`) use it, and `ApprovalRowSkeletons` traces it. A row says a name and the fact that decides it; the rest is one tap in |
-| A leave request still waiting (owner, 22 Dec 2026, every screen) | `LeaveWaiting` (`modules/calendar`): the amber hourglass beside the first name; the words only on hover, for a screen reader and on the request itself |
+| Today's one-fact row (the calm Today, owner 22 Dec 2026) | `CompactLine` (`core/ui/composites/compact-line.tsx`): a photo or a quiet `RowMark`, a name, **one fact**, then "Waiting 1 day" from a day, and at most one outlined button. One line where there is room and two where there is not (a container query on the row, never the viewport); a long name ends in “…” after one line there and after two on a phone, a task's long fact after two (whole one tap in); a person's fact ends in its day, so it takes the lines it needs and is never cut ("½ comp (morning) + ½ leave · Fri 1 Jan"); what the person wrote stands under it, quiet and whole (`note`); at very large text nothing is cut. The Owner's approvals, the Owner's own tasks and Attention (`FactRow`) use it, and since the calm Tasks the Owner's Needs you on Tasks; `ApprovalRowSkeletons` and `FactRowsSkeleton` trace it. A row says a name and the fact that decides it; the rest is one tap in |
+| A group on the Owner's Approvals (the calm Approvals, owner 22 Dec 2026) | `ApprovalGroup` with `layout="list"`: `ApprovalListHeading` ("Attendance · 14" and a quiet "Approve all…"), then the one-fact rows; from five rows the oldest three and "Show all n" in place (its button hands its focus to the fourth row; the group then stays open while MaxOff does). Only the tab opens it folded: an alert, a report and Today's "+n more" link to `APPROVALS_IN_FULL`. A row that is only decided in its panel has no button and ends in ›. `ApprovalListSkeleton` traces it; the numbers are in `row-metrics.ts` (`APPROVAL_LIST*`, `APPROVAL_SHOW_ALL`). `layout="rows"` is Today, `layout="group"` an Admin's |
+| The Owner's Approvals' columns (22 Dec 2026) | `ApprovalColumns` (`app/…/approvals/columns.tsx`): people beside money and work, `3fr 2fr` from a 56rem content width, as `DayColumns`; a side alone stands in the left column |
+| Tasks by day (the calm Tasks, owner 22 Dec 2026) | `AgendaDay` / `AgendaTask` (`modules/dashboards/components/day-blocks.tsx`): a day's name, then a line a task, **when, then the name**, as This week on the Owner's Today. One word at the end only for Urgent or High, the comment bubble only with new comments; its state, quietly ("Waiting for check"), only on a task handed in whose day has gone by. `AgendaSkeleton` traces it |
+| A leave request still waiting (owner, 22 Dec 2026, every screen) | `LeaveWaiting` (`modules/calendar`): the amber hourglass beside the first name; the words only on hover, for a screen reader and on the request itself. The Owner's and Admins' laptop month draws the same in its amber bar (`WaitingWords`, `month-grid.tsx`). Words stay where someone reads one request: the pop-up and the day sheet, New task's people list, a Crew member's own calendar |
+| A day as lines (the calm Calendar, owner 22 Dec 2026) | `DayLines` (`modules/calendar/components/day-lines.tsx`): **when, the type's dot, what, who**, a client and a place quietly under the title, then what is due ("Due 6 pm"). By the list's own width: columns from 38 rem (as wide as the longest time, so titles start in one line), else the title on the full width with the time and the people under it. `CrewLists` beside or under it: Booked · On leave · Free, plain lines, each only with someone in it. The Week (`WeekTable`) says the same lines in its What's on, a booking no event there says as a quiet line ("booked by Vikram"), names whole everywhere |
+| The now line (Crew's hour timelines) | `timeline.tsx`: behind the words of the booking it crosses, never over them: the booking rises above the line, and each line of words has its own ground (the type's tint on `--timeline-ground`, the page's colour unless a sheet says its own) |
 | The detail header (FINAL 6) | `DetailHeader` / `PageHeader`'s `status`, `history`, `primary` (`page-header.tsx`) |
 | The top bar's bell (change 9) | `TopBar` + `NavBadgeMark` place `topbar` |
 | Dates and times (change 6) | `DateInput` / `TimeInput` / `DateTimeInput` (`core/ui/primitives/date-time-input.tsx`), labels from `core/time/field.ts` |
 | An empty section (FINAL 1, 7) | `EmptyRow` (`empty-state.tsx`); a whole empty list keeps `EmptyState`, with its one action inside it (`action`) and no heading row above it (Expenses' Add expense, Extra work's Add note; V5b C). One exception: the Crew's "This week" keeps its heading beside the list on a laptop, over "Nothing else this week." (22 Dec 2026), so the column its loading picture drew is not left empty |
 | Rows whose file did not load (22 Dec 2026) | `keepsThePage` / `LostRows` (`today/lost-rows.tsx`): in the rows' own place, one `ErrorText` line that names what is missing ("Couldn't load 2 leave requests.") and one neutral Try again; the rest of the page stays |
-| Today / My Day's columns (change 1) | `DayColumns` + `ThisWeek` (`modules/dashboards`, `day-blocks.tsx`): a container query, two columns from a 56rem (896 px) content width, "This week" `minmax(260px, 30%)`; `laptopOnly` hides it below `md` (My tasks); `besideOnly` shows it only as a column (an empty week's one line); `PhoneDateLine` for the phone's date |
+| Today / My Day's columns (change 1) | `DayColumns` + `ThisWeek` (`modules/dashboards`, `day-blocks.tsx`): a container query, two columns from a 56rem (896 px) content width, "This week" `minmax(260px, 30%)`; `laptopOnly` hides it below `md` (My tasks); `besideOnly` shows it only as a column (an empty week's one line); `PhoneDateLine` for the phone's date. Every line of the week is one component (`WhenAndName`): when in a 68 px column, then the name; the Crew's adds where and for whom under it and cuts nothing. The words are made in `weekBlocks`, never in the row |
 | A page's primary in the header (FINAL 6, PP-crew-8) | `DetailHeader`'s `primary`; with `primaryOwnBar` the same element is the phone's sticky bar (`StickyActions`), so its dialogs mount once |
 | A stepped form (change 2) | New project: each later step a `useOverlayHistory` layer over the one before, Back via `closeOverlaysThen`; one primary a step (Next, then the commit) |
 | Waiting words (FINAL 4) | from a day a dot plus the word (amber, red from three), never colour alone (`ApprovalGroup`, `ApprovalPersonRow`) |
@@ -357,8 +368,10 @@ Approve / Mark done / Grant → `approve`, a red "Cancel …" never dismissed by
 
 - **One solid button per layer.** A layer is the screen, each dialog, each sheet and each floating
   sticky bar. At most one `primary`, `approve` or `danger` commit per layer, and never beside a
-  solid trigger (`strong`, or an `approve` marked `opens`). Approvals: each group's "Approve all"
-  is the green trigger, its rows' Approve quiet outlines.
+  solid trigger (`strong`, or an `approve` marked `opens`). An Admin's Approvals: the group's "Approve
+  all" is the green trigger, its rows' Approve quiet outlines. The Owner's (22 Dec 2026) has no solid
+  button at all: "Approve all…" is `ghost`, a row's Approve an outline, and the one solid Approve is in
+  the panel.
 - **Dismiss buttons say what they keep** ("Keep it", "Keep project", "Keep task"), never a bare
   "Cancel" beside a red "Cancel …".
 - **The Add pattern for Settings lists (C4, decided in V2).** Every list on a Settings screen

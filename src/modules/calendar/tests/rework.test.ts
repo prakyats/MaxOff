@@ -149,6 +149,7 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
         {
           kind: "leave",
           key: "leave",
+          who: "Asha",
           label: "Asha · On leave",
           short: "Asha",
           person: { id: "a", name: "Asha", avatarFileId: null },
@@ -166,6 +167,7 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
       {
         kind: "leave",
         key: "leave",
+        who: "Asha",
         label: "Asha · Half day",
         short: "Asha",
         person: { id: "a", name: "Asha Rao", avatarFileId: null },
@@ -182,6 +184,7 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
       {
         kind: "leave",
         key: "leave",
+        who: "2",
         label: "2 on leave",
         short: "2 on leave",
         person: null,
@@ -195,6 +198,8 @@ describe("the month's strips (decision 25 C, amended by the owner 2026-10-08)", 
       {
         kind: "leave",
         key: "leave",
+        // The Owner's and Admins' laptop bar draws the hourglass beside it (owner, 22 Dec 2026).
+        who: "You",
         label: "You · Leave requested",
         // A request still waiting keeps its status in every wording (owner's recheck, 20 Dec 2026).
         short: "You · Requested",

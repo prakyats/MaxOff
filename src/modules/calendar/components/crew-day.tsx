@@ -24,18 +24,13 @@ import { CrewSections } from "./crew-sections";
 import { AllDayChips, eventLink } from "./day-detail";
 
 /**
- * The Owner's and Admins' day (v6.0 "Admin calendar"; the approved samples `PhoneDay` and
- * `LaptopDay`): no hour timeline. The day's heading; the holiday, the weekly off and any leave
- * still **requested** as chips (approved leave is said once, in the Crew's "On leave"); the events
- * and what is due as rows, each opening its task; "Client work · n"; then, on the phone and in its
- * day sheet, the Crew (`CrewSections`). The laptop's Day draws the Crew in its own card beside
- * this (`DayView`), so `crew` is null there.
- *
- * - **phone** (`layout="phone"`): one list, "Your tasks · n" for an Admin and "Tasks · n" for the
- *   Owner, the events first and then what is due.
- * - **laptop** (`layout="laptop"`): "Your events" / "Events", then "Due · n".
- * A row is the time, the type's dot, the title with its place, then the people (an event) or its
- * owner (a due task); on a phone the time and the people go under the title.
+ * The Owner's and Admins' day in the **phone's day sheet**, opened from the month (v6.0 "Admin
+ * calendar", the approved sample `PhoneDay`): no hour timeline. The holiday, the weekly off and any
+ * leave still **requested** as chips (approved leave is said once, in the Crew's "On leave"); the
+ * events and what is due as one list, "Your tasks · n" for an Admin and "Tasks · n" for the Owner,
+ * each row opening its task; "Client work · n"; then the Crew (`CrewSections`). A row is the type's dot
+ * and the title, then the time and the people under it. **It stays exactly as it is until the Soft
+ * look** (owner, 22 Dec 2026: "don't change the pop-up"); the Day and the phone's own day are `CalmDay`.
  */
 
 const LIST =
@@ -172,52 +167,29 @@ export function CrewDayBody({
   today,
   scope,
   crew,
-  layout,
-  heading = true,
   headingId,
-  crewBeside = null,
 }: {
   day: CalendarDay;
   today: ISODate;
   scope: CalendarScope;
-  /** The Crew under the day (the phone and its sheet); null where a card beside it draws them. */
-  crew: CrewDay | null;
-  layout: "phone" | "laptop";
-  /** The day's heading; a sheet's title says it instead. */
-  heading?: boolean;
+  /** The Crew under the day. */
+  crew: CrewDay;
   headingId: string;
-  /** The Crew drawn in a card beside this day (the laptop Day): "Nothing on this day." never
-   * contradicts it. */
-  crewBeside?: CrewDay | null;
 }) {
   const events = agendaEvents(day);
   // Approved leave is the Crew's "On leave"; a request still waiting keeps its chip.
   const shown = besideCrew(day);
   const chips = day.holiday !== null || day.weeklyOff || shown.leave.length > 0;
   const tasks = events.length + day.due.length;
-  const own = scope === "admin" ? "Your " : "";
-  const eventRows = events.map((event) => <EventRow key={event.id} event={event} />);
-  const dueRows = day.due.map((item) => (
-    <DueRow key={item.id} item={item} overdue={dueLate(item, day.date, today)} />
-  ));
   return (
     <section
-      aria-labelledby={heading ? headingId : undefined}
-      aria-label={heading ? undefined : dayHeading(day.date, today)}
+      // The sheet's title says the day.
+      aria-label={dayHeading(day.date, today)}
       data-slot="calendar-detail"
       data-date={day.date}
       className="flex min-w-0 flex-col gap-3"
     >
-      {heading ? (
-        <h2
-          id={headingId}
-          data-slot="calendar-day-title"
-          className={cn("font-semibold", layout === "laptop" ? "text-base" : "text-sm")}
-        >
-          {dayHeading(day.date, today)}
-        </h2>
-      ) : null}
-      {nothingBesideCrew(day) && !crewSaysSomething(crew ?? crewBeside) ? (
+      {nothingBesideCrew(day) && !crewSaysSomething(crew) ? (
         <p data-slot="calendar-empty-day" className="text-muted-foreground text-sm">
           {EMPTY_DAY}
         </p>
@@ -227,50 +199,25 @@ export function CrewDayBody({
           <AllDayChips day={shown} today={today} dueAsChip={false} events={false} avatars />
         </div>
       ) : null}
-      {layout === "phone" ? (
-        tasks > 0 ? (
-          <section
-            aria-labelledby={`${headingId}-tasks`}
-            data-slot="calendar-tasks"
-            className="flex flex-col gap-2"
-          >
-            <Title id={`${headingId}-tasks`} slot="calendar-tasks-title">
-              {own ? "Your tasks" : "Tasks"} {count(tasks)}
-            </Title>
-            <ul className={LIST}>
-              {eventRows}
-              {dueRows}
-            </ul>
-          </section>
-        ) : null
-      ) : (
-        <>
-          {events.length > 0 ? (
-            <section
-              aria-labelledby={`${headingId}-events`}
-              data-slot="calendar-events"
-              className="flex flex-col gap-2"
-            >
-              <Title id={`${headingId}-events`} slot="calendar-events-title">
-                {own ? "Your events" : "Events"}
-              </Title>
-              <ul className={LIST}>{eventRows}</ul>
-            </section>
-          ) : null}
-          {day.due.length > 0 ? (
-            <section
-              aria-labelledby={`${headingId}-due`}
-              data-slot="calendar-due-list"
-              className="flex flex-col gap-2"
-            >
-              <Title id={`${headingId}-due`} slot="calendar-due-title">
-                Due {count(day.due.length)}
-              </Title>
-              <ul className={LIST}>{dueRows}</ul>
-            </section>
-          ) : null}
-        </>
-      )}
+      {tasks > 0 ? (
+        <section
+          aria-labelledby={`${headingId}-tasks`}
+          data-slot="calendar-tasks"
+          className="flex flex-col gap-2"
+        >
+          <Title id={`${headingId}-tasks`} slot="calendar-tasks-title">
+            {scope === "admin" ? "Your tasks" : "Tasks"} {count(tasks)}
+          </Title>
+          <ul className={LIST}>
+            {events.map((event) => (
+              <EventRow key={event.id} event={event} />
+            ))}
+            {day.due.map((item) => (
+              <DueRow key={item.id} item={item} overdue={dueLate(item, day.date, today)} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {day.items.length > 0 ? (
         <ClientItemsList
           items={day.items}
@@ -278,15 +225,13 @@ export function CrewDayBody({
           late={day.date < today}
         />
       ) : null}
-      {crew ? (
-        <CrewSections
-          crew={crew}
-          look="phone"
-          headingId={`${headingId}-people`}
-          dayOff={day.weeklyOff ? "Weekly off" : day.holiday}
-          dayOffSaidAbove={chips}
-        />
-      ) : null}
+      <CrewSections
+        crew={crew}
+        look="phone"
+        headingId={`${headingId}-people`}
+        dayOff={day.weeklyOff ? "Weekly off" : day.holiday}
+        dayOffSaidAbove={chips}
+      />
     </section>
   );
 }

@@ -4,7 +4,6 @@ import { daysLabel } from "./credits";
 import {
   HALF_LABELS,
   LEAVE_TYPE_LABELS,
-  leaveDates,
   type LeaveHalf,
   type LeaveSource,
   type LeaveState,
@@ -83,11 +82,6 @@ export function pendingLeaveTitle(request: PendingLeave): string {
   return leaveTitle(request);
 }
 
-/** "Asha · 12 – 14 Oct 2026" (the title says which half, v2.0.1). */
-export function pendingLeaveSubtitle(request: PendingLeave): string {
-  return `${request.memberName} · ${leaveDates(request.startDate, request.endDate)}`;
-}
-
 /** "Comp in the morning, leave in the afternoon": a split day's fact in the Review sheet. */
 export function pendingPairHalves(compHalf: LeaveHalf): string {
   const other = compHalf === "morning" ? "afternoon" : "morning";
@@ -100,12 +94,12 @@ const HALF_WORDS = { morning: "morning off", afternoon: "afternoon off" } as con
 /**
  * The Owner's Today compact row's first meta line, what and when (owner 2026-10-09): "Leave · Mon
  * 19 – Tue 20 Oct", "Half day · Fri 23 Oct", "Cancel leave · Mon 12 Oct", "Change to half day ·
- * Mon 12 Oct". The dates say how many days, so no count. They come last and are never cut short
- * (`CompactLine`), so a split day is "½ comp + ½ leave · Thu 31": which half is comp is in the panel.
+ * Mon 12 Oct", "½ comp (morning) + ½ leave · Thu 31" for a split day. The dates say how many days, so
+ * no count. They come last and are never cut short (`CompactLine`).
  */
 export function pendingLeaveDetail(request: PendingLeave, today?: string): string {
   if (request.pair) {
-    return `½ comp + ½ leave · ${shortDates(request.startDate, request.endDate, today)}`;
+    return `½ comp (${request.pair.compHalf}) + ½ leave · ${shortDates(request.startDate, request.endDate, today)}`;
   }
   const kind =
     request.type === "half_day" && request.creditDays
@@ -118,6 +112,20 @@ export function pendingLeaveDetail(request: PendingLeave, today?: string): strin
       : kind;
   const half = request.half ? ` (${HALF_WORDS[request.half]})` : "";
   return `${what}${half} · ${shortDates(request.startDate, request.endDate, today)}`;
+}
+
+/**
+ * An Approvals row's, under the heading "Leave" (owner 22 Dec 2026): an ordinary request is its dates
+ * alone ("Thu 24 – Sat 26"), a half day which half ("Morning off · Thu 31"); comp leave, a change and a
+ * cancellation say what they are first, as on Today.
+ */
+export function pendingLeaveShort(request: PendingLeave, today: string): string {
+  const plain = !request.pair && !request.original && !request.requestsCancellation;
+  const dates = shortDates(request.startDate, request.endDate, today);
+  if (plain && request.type === "leave") return dates;
+  if (plain && request.type === "half_day" && request.half && !request.creditDays)
+    return `${request.half === "morning" ? "Morning" : "Afternoon"} off · ${dates}`;
+  return pendingLeaveDetail(request, today);
 }
 
 /**
@@ -135,13 +143,6 @@ export function shortDates(startDate: string, endDate: string, today?: string): 
   const end = formatIST(istDayStart(endDate), "EEE d MMM");
   const sameMonth = startDate.slice(0, 7) === endDate.slice(0, 7);
   return `${formatIST(start, sameMonth ? "EEE d" : "EEE d MMM")} – ${end}`;
-}
-
-/** The dot's word: what kind of decision this is. */
-export function pendingLeaveStatus(request: PendingLeave): string {
-  if (request.requestsCancellation) return "Cancellation";
-  if (request.original) return "Change";
-  return "Waiting";
 }
 
 /** "Approved Asha's leave", for the Undo toast. */

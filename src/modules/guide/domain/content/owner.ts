@@ -112,7 +112,7 @@ export const OWNER_GUIDE: Guide = {
                 text: 'Read "Needs you" (highlighted): who or what waits for you, and one fact: “Kiran · Leave · Mon 12 – Wed 14”, “Meera · Absent (proposed) · Thu 8”, or a task and its deadline (“Due today, 6 pm”). The button to decide is at the end of the line. The number beside "Needs you" is the same as the Approvals badge. At most 5 lines, then "+3 more" opens Approvals. Your own tasks due today come last, with › instead of a button; a meeting says when it starts, and its deadline when that is later (“Today, 10 am · due 6 pm”).',
                 shot: "owner/today",
               },
-              'Read "Attention": only when something is wrong. Each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), tasks nobody has noted (amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached, and emails held back by the daily limit.',
+              'Read "Attention": only when something is wrong. Each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), tasks not noted yet, with who has to ("Asha +2 not noted · 24 h", amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached. Emails held back by a daily limit are its last line, with whether you can change that limit.',
               {
                 text: 'Read "Attendance" (highlighted): how many are in, then only what is out of the ordinary: "5 not started" in amber, "1 absent" and "1 didn\'t end yesterday" in red. Someone who started but is not approved yet counts as in. Tap the line to see everyone by name.',
                 shot: "owner/attendance-board",
@@ -122,7 +122,7 @@ export const OWNER_GUIDE: Guide = {
                 shot: "owner/today-late-line",
               },
               'Read "Team today": who is booked, free or away today. "See who\'s free today" explains it.',
-              'Read "This week": the next seven days, one line each: the time, then the name. A deadline reads "Due 6 pm"; someone away from tomorrow reads "On leave · Meera until Fri 16" ("or later" when it goes on after these days). What another block already says is left out: your own tasks under Needs you, late tasks, and who is away today. So is anything already handed in or done. A shoot still to come stays, even when its deadline has passed. Tap a line for where it is and who is on it. "See the week" opens the rest.',
+              'Read "This week": the next seven days, one line each: the time, then the name. A deadline reads "Due 6 pm"; someone away from tomorrow reads "On leave · Meera until Fri 16" ("or later" when it goes on after these days). What another block already says is left out: your own tasks under Needs you, late tasks, who is away today, and what waits for you. Work handed in that an Admin still has to check stays, and so does a shoot still to come, even when its deadline has passed. Tap a line for where it is and who is on it. "See the week" opens the rest.',
             ),
             note(
               'With nothing waiting, "Needs you" is one quiet line: "Nothing needs you right now." Your own overdue tasks are under Attention; all your tasks are in Tasks.',
@@ -140,16 +140,16 @@ export const OWNER_GUIDE: Guide = {
           summary: "Approve in one tap, approve the routine days together, or review first.",
           blocks: [
             text(
-              'Each line has the one fact you decide on: the dates of a leave, the day of an attendance (“Present · started 10:12 am”), the hours of extra work, the amount and kind of an expense (“₹385 · Food”), or a task\'s deadline. The reason, the note, the receipt and what was handed in are one tap in. How long it has waited shows only from a day: "Waiting 1 day" in amber, red from three.',
+              "Each line has what you decide on: the dates of a leave, the day of an attendance and when it started (“Present · Wed 7, started 2:05 pm”), the hours of extra work, an expense with its kind and day (“₹385 · Food · Thu 8”, and “No receipt” when there is none), or a task's deadline. A request to leave early says why too. The rest, such as a leave's reason, a note and what was handed in, is one tap in. How long it has waited shows only from a day: \"Waiting 1 day\" in amber, red from three.",
             ),
             steps(
               { text: 'Open Today and find "Needs you" (highlighted).', shot: "owner/today" },
               "Tap Approve to decide at once. Extra work shows Review instead, because you choose how much comp leave to grant. Someone with several days waiting is one line, with Review.",
               'Routine days come together as one line, such as "3 days, all on time": everyone chose Present and started on time. Tap "Approve all…": a sheet lists each person and their start time. Tap "Approve 3 days" to approve them all, or Cancel.',
-              "Tap anywhere else on a line to open the full review; on the routine days, the same sheet as Approve all… opens. A tap on a line never approves anything; only a button does.",
+              "Tap anywhere else on a line to see everything about it, with the same Approve; on the routine days, the same sheet as Approve all… opens. A tap on a line never approves anything; only a button does.",
             ),
             next(
-              "After Approve, a 6-second Undo appears, for one line or for the routine days together.",
+              "After Approve, a 6-second Undo appears, for one line or for the routine days together. Leaving early has none: the person is told at once.",
             ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
@@ -168,13 +168,13 @@ export const OWNER_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open Today. On a laptop Team today sits on the right above This week; on a phone it comes after Attention.",
-                "When the list is long, tap “Show all 11 · 1 on leave” to see everyone in place: it says who is away among the names it hides. “Show fewer” folds it again.",
+                "When the list is long, tap “Show all 11 · 6 free · 1 on leave” to see everyone in place: it says how many are free and who is away among the names it hides. “Show fewer” folds it again.",
                 "Tap “Calendar ›” to open today on the Calendar, where the Day says where each booking is and what it is, and “+ New task” books someone.",
               ],
             },
             {
               kind: "note",
-              text: "You are never on this list: your own tasks are under Needs you and This week. Nothing is booked from the card: it is an overview.",
+              text: "You are on this list only while you are booked yourself: when, and who booked you. Your other tasks are under Needs you and This week. Nothing is booked from the card: it is an overview.",
             },
           ],
           link: { href: "/today", label: "Open Today" },
@@ -224,15 +224,15 @@ export const OWNER_GUIDE: Guide = {
           summary: "Only you decide attendance. Approve it, or correct it.",
           blocks: [
             text(
-              `Attendance days sit under "Attendance" on Approvals. With two or more waiting, "Approve all" is the green button. A single day's Approve is green only when nothing else waits on Approvals; beside other groups it is plain, so there is never more than one green button.`,
+              'Attendance days sit under "Attendance" on Approvals, one line each: the name, what the day is, and the date (“Absent (proposed) · Thu 8”, “31 min late · Fri 9”, “Day off worked · Sun 11”). "(proposed)" means MaxOff marked it itself because nobody signed in: it counts only once you approve it. A reason they gave with the day stands under the line.',
             ),
             steps(
               "Open Approvals.",
               {
-                text: "Tap Approve (highlighted) on a day, or Review to see it first.",
+                text: "Tap Approve (highlighted) on a day, or tap its line to see it first.",
                 shot: "owner/approvals",
               },
-              'The review shows the person\'s week (this day marked), their comp leave and any note, ready as it opens. Tap Approve there, or "Correct…" if the day was something else.',
+              'It opens with when they started, their week (this day marked), their comp leave and any note. Tap Approve there, or "Correct…" if the day was something else.',
             ),
             next(
               "Original records are never overwritten: a correction is kept beside the original.",
@@ -248,17 +248,17 @@ export const OWNER_GUIDE: Guide = {
           summary: "Approve it, or ask them to stay. Only you decide.",
           blocks: [
             text(
-              `Before their day's end time (6 pm, later on a shoot day or after "Stay until"), an Admin or ${CREW} member asks to leave early with a reason. You get a push, the Approvals badge counts it, and it waits at the top of Approvals, under "Leaving early", and first in Today's "Needs you" (tap "Approve" there, or the line for their reason and Stay).`,
+              `Before their day's end time (6 pm, later on a shoot day or after "Stay until"), an Admin or ${CREW} member asks to leave early with a reason. You get a push, the Approvals badge counts it, and it waits at the top of Approvals, under "Leaving early", and first in Today's "Needs you", with the reason (tap "Approve" there, or the line for Stay).`,
             ),
             steps(
               "Open Approvals.",
               {
-                text: 'Read the row under "Leaving early" (highlighted): "Sample Admin · leave at 4:30 pm", the reason and how long it has waited.',
+                text: 'Read the row under "Leaving early" (highlighted): "Kiran · 4:30 pm · waiting 12 min", with the reason under it.',
                 shot: "owner/early-leave",
               },
               'Tap "Approve": their day ends at the time they asked. Or tap "Stay": they carry on until their end time and are reminded then.',
               {
-                text: 'With no answer after 30 minutes they may end their day. It then waits under "Left early, not answered" (highlighted; "Sample Member · ended 4:05 pm"): tap "Approve" to let it stand, or "Correct…" to set what the day was, with a reason they will read. The correction sits beside the original.',
+                text: 'With no answer after 30 minutes they may end their day. It then waits under "Left early, not answered" (highlighted; "Kiran · Ended 4:05 pm"): tap "Approve" to let it stand, or "Correct…" to set what the day was, with a reason they will read. The correction sits beside the original.',
                 shot: "owner/left-early-unanswered",
               },
             ),
@@ -295,16 +295,22 @@ export const OWNER_GUIDE: Guide = {
           title: "Decide a leave request",
           summary: "Approve it, or reject it with a reason.",
           blocks: [
-            text('Leave requests sit under "Leave" on Approvals. Only you decide them.'),
-            steps("Open Approvals and find the request under Leave.", "Tap Approve to accept it.", {
-              text: 'To refuse, tap Review, then "Reject…" (highlighted).',
-              shot: "owner/leave-review",
-            }),
+            text(
+              'Leave requests sit under "Leave" on Approvals: the name and the dates (“Mon 12 – Wed 14”, “Morning off · Thu 15”). Only you decide them.',
+            ),
+            steps(
+              "Open Approvals and find the request under Leave.",
+              "Tap Approve to accept it, or tap its line to read the full dates and the reason first. Approve is there too.",
+              {
+                text: 'To refuse, tap the line, then "Reject…" (highlighted).',
+                shot: "owner/leave-review",
+              },
+            ),
             next(
-              "Approve gives a 6-second Undo. The review also links to the person's leave page.",
+              "Approve gives a 6-second Undo. The opened request also links to the person's leave page.",
             ),
             text(
-              'A full day of ½ comp + ½ leave is one row, such as "Full day · ½ comp (morning) + ½ leave": Approve or Reject decides both halves. A half day says which half is off, such as "Half day · comp · afternoon off".',
+              'A full day of ½ comp + ½ leave is one row, such as "½ comp (morning) + ½ leave · Thu 15": Approve or Reject decides both halves. A half day says which half is off; one that uses comp leave says so too, such as "Half day · comp (afternoon off)".',
             ),
             text(
               'Someone who wants to change or cancel approved leave sends a new request, and it says so: "Change to half day", "Cancel leave". Open it to see which leave it replaces. Approving it replaces or cancels that leave.',
@@ -317,20 +323,20 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-extra-work",
           title: "Turn extra work into comp leave",
-          summary: "Review the note, then grant a day, half a day, or none.",
+          summary: "Read the note, then grant a day, half a day, or none.",
           blocks: [
             text(
               'When someone works on a day off they leave an extra-work note. It appears under "Extra work" on Approvals.',
             ),
             steps(
-              "Open Approvals and tap Review on the note.",
-              'Choose "Grant 1 day of comp leave", "Grant ½ day of comp leave" or "No comp leave".',
+              "Open Approvals and tap the note's line (“Overtime 2 h · Sun 11”) to read it.",
+              'Tap "Decide…", then choose "Grant 1 day of comp leave", "Grant ½ day of comp leave" or "No comp leave".',
               'Tap "Grant comp leave", or "Mark reviewed" if you chose none.',
             ),
             next(
               'Granting adds comp leave for the person. "Mark reviewed" closes the note with none.',
             ),
-            note("The note has no Approve button, because you choose what it earns."),
+            note("Its line ends in › instead of Approve, because you choose what it earns."),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
           keywords: ["extra work", "comp leave", "overtime", "day off"],
@@ -344,11 +350,11 @@ export const OWNER_GUIDE: Guide = {
               'Expense claims sit under "Expenses" on Approvals. Categories, when a claim needs a receipt photo, and your pay day are set in Settings under "Expenses".',
             ),
             steps(
-              "Open Approvals and find the claim under Expenses.",
-              "Tap Approve, or Review to look first.",
-              'To refuse, tap Review, then "Reject…". A reason is required.',
+              "Open Approvals and tap the claim under Expenses (“₹385 · Food”): its day, the note and the receipt photo open.",
+              "Tap Approve.",
+              'To refuse, tap "Reject…". A reason is required.',
             ),
-            next("Approve gives a 6-second Undo."),
+            next("The claim is approved at once, with no Undo, and waits to be paid."),
             text(
               `Set your pay day in Settings → Expenses, under "Pay day" (a day from 1 to 28; the 1st unless you change it). On that day at 8 am, if any approved claims are still unpaid, you get one reminder: "Pay day: 2 people to reimburse · 3 claims from earlier months". If the pay day is a day off or a holiday, it comes on the next working day. If a claim is approved later that month, the reminder comes at the next 8 am, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and ${CREW} never get it.`,
             ),
@@ -415,16 +421,19 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-tasks-screen",
           title: "Read the Tasks screen",
-          summary: "What needs you first, then every open task by deadline.",
+          summary: "What needs you first, then the open tasks day by day.",
           blocks: [
             text(
-              'Tasks opens on "Needs you": tasks waiting for your approval, suggested tasks to decide, and tasks that are overdue (a red chip saying how late, such as "2 days late" or "3 h late"), have changes requested, or have not been noted (your own note to give is the amber "Note it" chip). Below it, "Open tasks" are listed by deadline. A section with nothing in it is not shown. Each row is one line with who and when under it, new comments as a small bubble beside the title, and chips on the right of the title: the reason, then the state, then › (a task waiting for your approval shows only its state, "Admin approved · needs you"). On a small phone a long chip is shortened with “…”; the task’s page shows it in full. Tap anywhere on a row, its chips included, to open the task.',
+              'Tasks has two parts: "Needs you", then "Open tasks" (beside it on a laptop, under it on a phone). A part with nothing in it is not shown. Each line is a name and one fact. Tap it to open the task: who is on it, the place, the client and what was handed in are there.',
             ),
             text(
-              'A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today · 2 – 4 pm · Riverside Cafe"), on Tasks and in All tasks, whose column is called "When"; a place that was not entered is left out.',
+              '"Needs you" says why each task is there: "To approve", with its deadline; how late it is, in red ("2 days late" or "3 h late"); "Not noted · 26 h", for how long; "Note it" for one you still have to note yourself; or "Back with you" for changes asked of you. A shoot, visit or meeting today or still to come says when it is ("Tomorrow, 2 pm"), and its deadline too when that is another day. Ideas from your team are one line, "2 suggested tasks", with "To decide". The photo is the person whose task it is; on "Not noted" it is whoever has waited longest to note it.',
             ),
             text(
-              'Use "All tasks, with filters" for the full list, and "Suggested tasks" for ideas from your team.',
+              '"Open tasks" goes day by day: the time, then the name. A shoot, visit or meeting stands on its day, at its start ("11 am", or "All day"). Every other task stands on its deadline ("Due 6 pm"). "Urgent" or "High" is at the end of the line, and a small bubble counts new comments. A task already handed in whose day has gone by says "Waiting for check" there: it is not late. The 15 soonest are listed.',
+            ),
+            text(
+              'The last lines lead further: "All tasks" is the full list with every filter, "Suggested tasks" is the ideas from your team, and "On hold · 2" is what you or an Admin put on hold. In All tasks a shoot, visit or meeting shows its day, time and place under "When" ("Today · 2 – 4 pm · Riverside Cafe"); a place that was not entered is left out.',
             ),
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -452,13 +461,13 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             text(
-              "“Who’s on it?” shows each person’s day at the task’s time, so you can see who to pick. For an event the list has two parts. “Free then”: people with nothing at that time. A booking earlier or later that day is still mentioned, and a half day reads “Half day that day”. “Busy then”: people with a booking that overlaps, shown as its type, its time and who booked it, such as “Shoot 2 – 4 pm · booked by Asha Rao”, with a “Clashes” chip. A booking with no time reads “all day”. A person on leave for the whole day reads “On leave that day”, with an “On leave” chip. A leave request you have not answered is not free: it is under “Busy then” too, “Leave requested that day”, with a “Leave requested” chip. You are listed too, never as free: under “Busy then” when one of your bookings clashes, otherwise in a small “Owner” part at the end. Change the date or the time and the list changes with it. For a task with only a deadline it is one list: each person with what they have that day and how many tasks are already due, and beside the name “Free”, “Busy” (a booking that day; tasks due never make anyone busy), “On leave”, “Half day” or “Leave requested”. On a weekly off or a holiday a note says so above the list (“Sunday is a weekly off”). Freelancers are last, under “Freelancers”, by name only: their availability is never tracked, so they have no status.",
+              "“Who’s on it?” shows each person’s day at the task’s time, so you can see who to pick. People are shown by first name, with the last name’s initial when two share it; the full name is on hover, and the search finds it. For an event the list has two parts. “Free then”: people with nothing at that time, by name alone. A booking earlier or later that day is under the name, with its time, and a half day reads “Half day that day”. “Busy then”: people with a booking that overlaps, shown as its type, its time and who booked it, such as “Shoot 2 – 4 pm · booked by Asha”, with a “Clashes” chip. A booking with no time reads “all day”. A person on leave for the whole day reads “On leave that day”, with an “On leave” chip. A leave request you have not answered is not free: it is under “Busy then” too, “Leave requested that day”, with a “Leave requested” chip. You are listed too, never as free: under “Busy then” when one of your bookings clashes, otherwise in a small “Owner” part at the end. Change the date or the time and the list changes with it. For a task with only a deadline it is one list: each person with what they have that day and how many tasks are already due, and beside the name “Free”, “Busy” (a booking that day; tasks due never make anyone busy), “On leave”, “Half day” or “Leave requested”. On a weekly off or a holiday a note says so above the list (“Sunday is a weekly off”). Freelancers are last, under “Freelancers”, by name only: their availability is never tracked, so they have no status.",
             ),
             next(
               'The task page opens. Each person you assigned taps "Task Noted" to say they have seen it.',
             ),
             note(
-              "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2 – 4 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. A client label is only a label: it does not link the task to client work.",
+              "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2 – 4 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. There, and when you change the day after picking people, whoever is busy that day is named under the names (“Ravi Kumar: Busy on 31 Dec”). A client label is only a label: it does not link the task to client work.",
             ),
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -581,7 +590,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "See what was handed in with a task and open it in the studio's Drive.",
           blocks: [
             text(
-              'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. Approvals says how many ("v2 · 14 files"), what came by the upload link included. "Version 1 · Sent back" opens an earlier version: its files, who sent by the link, and why it went back.',
+              'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. A task waiting for you lists them by name on Approvals and Today too, what came by the upload link included: tap its line, then a file to open it in Drive. "Version 1 · Sent back" opens an earlier version: its files, who sent by the link, and why it went back.',
             ),
             steps(
               "Open the task.",
@@ -871,7 +880,10 @@ export const OWNER_GUIDE: Guide = {
           summary: "One grouped list of everything waiting for you.",
           blocks: [
             text(
-              `There are no tabs. Everything waiting for your decision is on one screen, oldest first, in groups: Attendance, Leave, Extra work, Expenses and ${CREW} tasks. When nothing waits, it says "Nothing waiting. You're clear."`,
+              `There are no tabs. Everything waiting for your decision is on one screen, oldest first, in groups: Leaving early, Attendance, Leave, Extra work, Expenses and ${CREW} tasks, each with how many wait. On a laptop the people are on the left, expenses and ${CREW} tasks on the right. When nothing waits, it says "Nothing waiting. You're clear."`,
+            ),
+            text(
+              'Each line is a name and the one fact that decides it: a day, the dates, the hours, the amount, a deadline. Tap the line for the rest. A group of five or more shows its oldest three; "Show all 14" opens the others in place, and they stay open until you close MaxOff. From an alert, the morning message, End of day, Month or "+3 more" on Today, every line is open at once.',
             ),
             note("Client deliverables are not decided here. Mark them done on the project itself."),
           ],
@@ -880,11 +892,11 @@ export const OWNER_GUIDE: Guide = {
         },
         {
           id: "owner-review-approve",
-          title: "Review or approve a row",
+          title: "Approve a row, or open it first",
           summary: "Approve in one tap, with a 6-second Undo.",
           blocks: [
             text(
-              'Each row has Review and Approve (quiet outlines; the group\'s one green button is "Approve all N", or the row\'s own Approve when it is the only one waiting). Colours mean one thing everywhere: green approves or marks done, red ends or cancels something for good, and the plain solid button saves or creates. Under the name it says what is waiting, the person\'s note for an attendance day, and how long it has waited ("Waiting 2 days": an amber dot from a day, red from three), as on Today. The state is a chip on the right.',
+              'Approve at the end of a line decides it at once. Extra work and expenses have › instead: you decide them after opening. How long something has waited shows only from a day ("Waiting 2 days": an amber dot, red from three), as on Today. Colours mean one thing everywhere: green approves or marks done, red ends or cancels something for good, and the plain solid button saves or creates.',
             ),
             steps(
               "Open Approvals.",
@@ -892,11 +904,16 @@ export const OWNER_GUIDE: Guide = {
                 text: "Tap Approve (highlighted) to decide at once.",
                 shot: "owner/approvals",
               },
-              "Tap Review to see the details first. The sheet offers the extra actions for that kind of item.",
+              "Or tap the line to see everything about it. Its panel has the green Approve and the other choices for that kind of item. Back returns you to the same place.",
             ),
-            next("A toast appears with Undo. You have 6 seconds to take it back."),
+            next(
+              "A toast appears with Undo. You have 6 seconds to take it back. Expenses, extra work and leaving early are decided at once, without one.",
+            ),
             note(
-              'Review offers Approve and "Correct…" for attendance (with the person\'s week and comp leave), "Reject…" for leave and expenses, and, for tasks, "Open the task", "Request changes…" and a green Approve, which closes the sheet with the same Undo.',
+              'Opened, attendance shows the person\'s week and comp leave, with "Correct…"; leave and expenses have "Reject…"; a task lists the files handed in by name (tap one to open it in Drive; files sent through an upload link are on the task itself), with "Open the task" and "Request changes…". For attendance, leave and tasks, Approve closes the panel with the same 6-second Undo.',
+            ),
+            note(
+              'If a task\'s panel says "Couldn\'t load the files.", the signal dropped: tap "Try again". You can still decide.',
             ),
           ],
           keywords: ["approve", "undo", "review", "reject"],
@@ -904,22 +921,22 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-approve-all",
           title: "Approve a whole group",
-          summary: "Approve all N at once. There is no undo.",
+          summary: "Approve a whole group at once. There is no undo.",
           blocks: [
             steps(
               "Open Approvals and find a group with more than one row.",
               {
-                text: 'Tap the green "Approve all N".',
+                text: 'Tap "Approve all…" beside its heading. The group opens, so you can see every row.',
                 shot: "owner/approve-all",
               },
-              "Confirm when asked.",
+              "Confirm when asked: the button says how many.",
             ),
             next('The confirmation says: "There is no undo for approving all at once."'),
             note(
               "Use it only when you have looked at the group. For anything you are unsure of, approve rows one at a time so you keep the Undo.",
             ),
             note(
-              'Attendance is different, as on Today: its button is "Approve all N on-time days…" and it covers only the days where the person chose Present and started on time. A sheet lists each person and their start time; tap "Approve N days", and you can Undo for 6 seconds. A proposed absence, a late start, a half day or any other day stays its own row with Approve and Review. With fewer than two on-time days there is no Approve all.',
+              'Attendance is different, as on Today: its button is "Approve 5 on time…" and it covers only the days where the person chose Present and started on time. A sheet lists each person and their start time; tap "Approve 5 days", and you can Undo for 6 seconds. An absence, a late start, a half day or any other day is approved on its own line. With fewer than two on-time days the button isn\'t there.',
             ),
           ],
           keywords: ["bulk", "approve all", "undo", "on time", "attendance"],
@@ -939,10 +956,10 @@ export const OWNER_GUIDE: Guide = {
               "On a laptop the views are Day, Week and Month, opening on Month. ‹ and › on either side of the month’s name move back and forward, and Today just after them brings you back to today; Filters is at the right. Today is dimmed while the day, week or month on screen already holds today. Use the arrow keys to move, T for today, and D, W or M to switch view. On a phone there is no switch: swipe up or down, or use the handle, to change between a week strip, a compact month and a full month.",
             ),
             text(
-              `Week is a table with one row a day: the day’s events and what is due, by name, who is busy (“Asha Rao · Shoot · 2 – 4 pm · booked by you”), who is on leave and who is free (“Everyone”, one or two names, or how many people). Click a day’s row to open it in Day. Day has the week’s seven days across the top (click one to see it), then the day’s events and what is due on the left and a ${CREW} panel on the right: who is Busy, On leave and Free that day.`,
+              `Week is a table with one row a day. “What’s on” has a line for each booking, in time order: the time (“3 – 5 pm”), the event, and who is on it. A finished one is grey, with a tick. With a filter on, a booking it hides still has a quiet line: the time, “booked by Asha” and who, so nobody who is booked looks free. What is due comes after, by name. “On leave” names who is away; an amber hourglass beside a name is a request still waiting. “Free” names one or two people, or says how many are free (“All” when everyone is, a dash when nobody is). Click a day’s row to open it in Day. Day has the week’s seven days across the top (click one to see it). On the left are the day’s events and what is due, each with its time, its people, its client and its place. On the right a ${CREW} panel says who booked whom, and when (“Ravi K · 11 am – 1 pm · by Asha”), who is on leave and who is free. People go by first name.`,
             ),
             text(
-              "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave”, “Asha · Half day” or “Asha · Leave requested” (just “Asha” beside the leave icon where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and the icon, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). A leave request still waiting is amber with a dashed edge and always says so: “Asha · Leave requested”, or “Asha · Requested” where a day is narrow, in the month, the day and New task alike. Done things are dimmed with a ✓, on a phone too. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
+              "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave” or “Asha · Half day” (just “Asha” beside the leave icon where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and the icon, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). A leave request still waiting is amber with a dashed edge: on a laptop the name and an hourglass (point at it for the words), on a phone’s full month the photo and an hourglass. The day you open says “Asha · Leave requested”. Done things are dimmed with a ✓, on a phone too. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
             ),
             text(
               "Tasks and client work look different. A task is a filled chip with a dot in its type’s colour. Client work is an outlined chip with a box icon and the client’s name first, “Sample Client · Reel 1”, outlined in red when it is late. Each day lists timed tasks first, then what is due, then client work. A long name ends in “…”; open the day to read it in full.",
@@ -965,15 +982,15 @@ export const OWNER_GUIDE: Guide = {
           summary: "See what is due and who is busy, on leave and free, then add a task.",
           blocks: [
             text(
-              `A day starts with "Tasks · n" (events and what is due), then "Client work · n", grouped by client, every name in full; tap a row to open it. Then the ${CREW}: "Busy · n" lists each booking: the person, the task’s type, the time ("All day" when the task has only a date) and who booked it ("booked by you" or the person’s name). "On leave" names who is away ("· Half day" or "· Comp leave" where it is one) and "Free" everyone else. Freelancers are never in these lists or counts (their availability is not tracked); their events still show. When nobody is busy, on leave or waiting on a leave request it says "Everyone is available" instead. A leave request still waiting for you shows as a chip, "Asha · Leave requested", and its person is listed under "Leave requested", never under Free. On a phone the day sits under the calendar and the page scrolls, with "+ New task on" the date in a bar at the bottom of the screen. A day of the full month opens in a sheet, with "+ New task on" the date at the bottom of the sheet. On a laptop a day opens in the middle of the screen, with "Open day"; in the Day view "+ New task on" the date is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
+              `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with "+ New task" in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in the middle of the screen: "Tasks · n" (events and what is due), then "Client work · n", grouped by client, every name in full; tap a row to open it. Then the ${CREW}: "Busy · n" lists each booking: the person, the task’s type, the time ("All day" when the task has only a date) and who booked it ("booked by you" or the person’s name). "On leave" names who is away ("· Half day" or "· Comp leave" where it is one) and "Free" everyone else. Freelancers are never in these lists or counts (their availability is not tracked); their events still show. When nobody is booked, on leave or waiting on a leave request a day says "Everyone is available" instead. Someone whose leave request still waits for you is never under Free: an hourglass marks them under On leave, or the chip "Asha · Leave requested" on a day opened from the month. "+ New task on" the date is at the bottom of the sheet and of the day opened from the month, beside "Open day"; in the Day view "+ New task" is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
             ),
             steps(
               "Open Calendar and tap a day. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size.",
-              'Tap "+ New task on" the date at the bottom.',
+              'Tap "+ New task" at the bottom.',
               'Choose the type and fill in the New task form. For an event type the day you tapped is the event\'s date ("When"); for any other type it is the deadline.',
             ),
             next(
-              'After you create it, the task page opens. Tap "Calendar" to go back to the same view and day.',
+              'After you create it, the task page opens. Tap "Calendar" to go back to the day you were on, or to the month if the day was open over it.',
             ),
             text(
               "On a laptop with a mouse or trackpad, point at an empty part of a day in the month: a small + appears in its corner. Click it (or Tab to it and press Enter) for the same New task form on that day.",
@@ -1114,7 +1131,7 @@ export const OWNER_GUIDE: Guide = {
               'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month\'s name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" says how many tasks they have open now and how many are overdue (red), and opens Tasks by person at their row.',
             ),
             note(
-              'A month you have closed keeps the figures it had: "Closed 2 Dec · saved figures" is with its name, and a tap opens Month close. Days you had not decided then read "2 days not decided at close". Expenses to pay and "To pay" are always what is still to pay today, and a person\'s own month is always today\'s.',
+              'A month you have closed keeps the figures it had: "Closed 2 Dec · saved figures" is with its name, and a tap opens Month close. Days you had not decided then read "2 days not decided at close", and a tap opens Approvals. Expenses to pay and "To pay" are always what is still to pay today, and a person\'s own month is always today\'s.',
             ),
             note("The Month report does not show salary."),
           ],

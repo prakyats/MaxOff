@@ -26,7 +26,7 @@ const at = (days: number, start: string | null) => {
 };
 
 describe("what the Owner's This week leaves out (nothing twice, only what is still to come)", () => {
-  it("own tasks Needs you lists, late work, and work handed in or done", () => {
+  it("own tasks Needs you lists, late work, and work that waits for the Owner or is done", () => {
     const left = leftOutOfWeek({
       listed: [{ id: "own-meeting" }],
       open: [
@@ -44,13 +44,12 @@ describe("what the Owner's This week leaves out (nothing twice, only what is sti
       ],
       now,
     });
+    // What an Admin still has to check stays: nothing else on the page has it (23 Dec 2026).
     expect([...left].sort()).toEqual([
       "admin-approved",
-      "handed-in",
       "late-this-morning",
       "own-meeting",
       "shoot-done",
-      "shoot-handed-in",
     ]);
   });
 
@@ -82,8 +81,8 @@ describe("what the Owner's This week leaves out (nothing twice, only what is sti
         { ...task("late-shoot-this-morning", "todo", "11:00"), ...at(0, "10:00") },
         { ...task("late-shoot-today-all-day", "todo", "11:00"), ...at(0, null) },
         { ...task("late-shoot-yesterday", "todo", "11:00"), ...at(-1, "10:00") },
-        // Handed in, though its day is still to come.
-        { ...task("handed-in-early", "submitted", "18:00"), ...at(2, "10:00") },
+        // Waiting for the Owner, though its day is still to come: Needs you has it.
+        { ...task("handed-in-early", "admin_approved", "18:00"), ...at(2, "10:00") },
       ],
       events: [],
       now,

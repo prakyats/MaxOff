@@ -309,11 +309,10 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
     )
     .filter({ hasText: name });
   await expect(todayRow.locator('[data-slot="approval-kind"]')).toHaveText("Leaving early");
-  // The time alone (owner 22 Dec 2026): the reason is on the row it opens, below.
+  // When, and why, beside its Approve (the reason put back 23 Dec 2026).
   await expect(todayRow.locator('[data-slot="approval-detail"]')).toHaveText(
-    /^\d{1,2}(?::\d{2})?\s[ap]m$/,
+    /^\d{1,2}(?::\d{2})?\s[ap]m\s·\s“Doctor's\sappointment\sat\s5”$/,
   );
-  await expect(todayRow).not.toContainText("Doctor");
   // v3.2 (one truth spec §A): how long it waited shows only from a day; just asked, none.
   await expect(todayRow.locator('[data-slot="approval-waiting"]')).toHaveCount(0);
   await expect(todayRow.locator("[data-variant]")).toHaveCount(1);
@@ -324,8 +323,13 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
   const row = owner.locator('[data-slot="approval-row"][data-group="early-leave"]', {
     hasText: "Doctor's appointment at 5",
   });
-  await expect(row).toContainText(/leave at \d{1,2}(?::\d{2})? [ap]m/);
-  await expect(row).toContainText(/waiting \d+ min/);
+  // When, how long they have waited, and why (owner 22 Dec 2026, the calm rows): both decisions here.
+  await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(
+    /^\d{1,2}(?::\d{2})?\s[ap]m\s·\swaiting\s\d+\smin$/,
+  );
+  await expect(row.locator('[data-slot="early-leave-reason"]')).toHaveText(
+    "Doctor's appointment at 5",
+  );
   await row.getByRole("button", { name: "Approve" }).click();
   await expect(owner.getByText(/can leave: their day ended at the time they asked/)).toBeVisible();
   await expect.poll(async () => (await requestOf(email))?.state).toBe("approved");
@@ -410,7 +414,12 @@ test("no answer in 30 minutes: End day, Left early (not answered), and the Owner
   const row = owner.locator('[data-slot="approval-row"][data-group="early-leave-unanswered"]', {
     hasText: "Bank before it shuts",
   });
-  await expect(row).toContainText(/ended \d{1,2}(?::\d{2})? [ap]m/);
+  await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(
+    /^Ended \d{1,2}(?::\d{2})?\s[ap]m$/,
+  );
+  await expect(row.locator('[data-slot="early-leave-reason"]')).toHaveText(
+    /^Asked at .+ · “Bank before it shuts”$/,
+  );
   await row.getByRole("button", { name: "Correct…" }).click();
   const dialog = owner.getByRole("dialog", { name: /^Correct .+'s day$/ });
   await dialog.getByLabel("Reason").fill("Left at four, half the day worked");

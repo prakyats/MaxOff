@@ -3,9 +3,11 @@ import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   acceptFixtureInvite,
+  approvalRowOf,
   expectBackStack,
   hydrated,
   inviteFixturePerson,
+  openApprovals,
   removeFixturePerson,
   runInstalled,
   serviceInsert,
@@ -263,20 +265,22 @@ test.describe("v4.7.2 Approvals → Attendance: Approve all on-time days, as on 
       final_status: "absent",
       proposed_by_system: true,
     });
-    await page.goto("/approvals");
-    await hydrated(page);
+    await openApprovals(page);
     const group = page.locator('[data-slot="approval-group"][data-group="attendance"]');
-    // No plain "Approve all n": only the on-time days' own button (the Owner's Today rule).
-    await expect(group.getByRole("button", { name: /^Approve all \d+$/ })).toHaveCount(0);
+    // No plain "Approve all…": only the on-time days' own button (the Owner's Today rule), quiet as
+    // everything on the page is (owner 22 Dec 2026).
+    await expect(group.getByRole("button", { name: /^Approve all/ })).toHaveCount(0);
     const all = group.locator('[data-slot="routine-approve-all"]');
-    await expect(all).toHaveText(/^Approve all \d+ on-time days…$/);
-    await expect(all).toHaveAttribute("data-variant", "approve");
-    const exceptionRow = group
-      .locator('[data-slot="approval-row"]')
-      .filter({ hasText: "Absent (proposed)" })
-      .filter({ hasText: nameOf(info, 1) });
+    await expect(all).toHaveText(/^Approve \d+ on time…$/);
+    await expect(all).toHaveAttribute("data-variant", "ghost");
+    const members = await serviceSelect<{ id: string; member_id: string }>(
+      `attendance_days?id=in.(${ids.join(",")})&select=id,member_id`,
+    );
+    const memberOf = (n: 1 | 2) => members.find((day) => day.id === ids[n - 1])!.member_id;
+    const exceptionRow = approvalRowOf(page, "attendance", memberOf(1)).filter({
+      hasText: "Absent",
+    });
     await expect(exceptionRow.getByRole("button", { name: "Approve" })).toBeVisible();
-    await expect(exceptionRow.getByRole("button", { name: "Review" })).toBeVisible();
 
     // The same sheet as Today's: each person and their start time.
     await all.click();
@@ -288,10 +292,7 @@ test.describe("v4.7.2 Approvals → Attendance: Approve all on-time days, as on 
     await sheet.getByRole("button", { name: /^Approve \d+ days$/ }).click();
     await expect(sheet).toBeHidden();
     const rowOf = (n: 1 | 2) =>
-      group
-        .locator('[data-slot="approval-row"]')
-        .filter({ hasText: nameOf(info, n) })
-        .filter({ hasNotText: "Absent (proposed)" });
+      approvalRowOf(page, "attendance", memberOf(n)).filter({ hasNotText: "Absent" });
     await expect(rowOf(1)).toHaveAttribute("data-state", "approved");
     await expect(rowOf(2)).toHaveAttribute("data-state", "approved");
     await expect(exceptionRow).toHaveAttribute("data-state", "waiting");

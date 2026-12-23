@@ -6,6 +6,7 @@ import type { TaskListRow } from "../domain/lists";
 import {
   approvalFact,
   dueFact,
+  needsYouFact,
   notNotedMeta,
   ownTaskFact,
   ROW_BRIEF_MAX,
@@ -73,6 +74,55 @@ describe("the Owner's one fact: when a task is due", () => {
     expect(ownTaskFact({ dueAt, event: { ...event, date: "2026-12-20" } }, TODAY)).toBe(
       "Due today, 5:30 pm",
     );
+  });
+});
+
+describe("the Owner's Needs you on Tasks: when it is, or its deadline", () => {
+  const TOMORROW = "2026-12-23";
+  const at = (date: string, clock: string) => istInstant(date, clock);
+  const shoot = (date: string, startAt: string | null, endAt: string | null = null) => ({
+    date,
+    startAt,
+    endAt,
+    location: "Riverside Cafe",
+  });
+  const fact = (dueAt: string, event: NonNullable<TaskListRow["event"]> | null, own = false) =>
+    needsYouFact({ dueAt, event }, TODAY, { own });
+
+  it("a shoot still to come says its day and start, not its deadline", () => {
+    const due = at(TOMORROW, "16:00");
+    expect(fact(due, shoot(TOMORROW, at(TOMORROW, "14:00"), due))).toBe("Tomorrow, 2 pm");
+    expect(fact(at("2026-12-26", "12:30"), shoot("2026-12-26", at("2026-12-26", "11:30")))).toBe(
+      "Sat 26 Dec, 11:30 am",
+    );
+    expect(fact(due, shoot(TOMORROW, null))).toBe("Tomorrow, all day");
+    // Today counts as still to come: it says when.
+    expect(fact(at(TODAY, "13:00"), shoot(TODAY, at(TODAY, "11:00")))).toBe("Today, 11 am");
+  });
+
+  it("and its deadline beside it only when that is another day", () => {
+    const event = shoot(TOMORROW, at(TOMORROW, "14:00"), at(TOMORROW, "16:00"));
+    expect(fact(at("2026-12-25", "18:00"), event)).toBe(
+      "Tomorrow, 2 pm · due\u00a0Fri\u00a025\u00a0Dec",
+    );
+    expect(fact(at(TOMORROW, "18:00"), event)).toBe("Tomorrow, 2 pm");
+    // The papers for it are due today.
+    expect(fact(at(TODAY, "18:00"), event)).toBe("Tomorrow, 2 pm · due\u00a0today,\u00a06\u00a0pm");
+  });
+
+  it("a shoot whose day has passed, and any other task, says its deadline", () => {
+    expect(fact(at("2026-12-21", "17:00"), shoot("2026-12-21", at("2026-12-21", "15:00")))).toBe(
+      "Due Mon 21 Dec",
+    );
+    expect(fact(at(TOMORROW, "18:00"), null)).toBe("Due tomorrow");
+    expect(fact(at(TODAY, "18:00"), null, true)).toBe("Due today, 6 pm");
+  });
+
+  it("the Owner's own meeting today is said as on Today, tomorrow's with its hour", () => {
+    const today = shoot(TODAY, at(TODAY, "16:30"), at(TODAY, "17:30"));
+    expect(fact(at(TODAY, "18:00"), today, true)).toBe("Today, 4:30 pm · due 6 pm");
+    const tomorrow = shoot(TOMORROW, at(TOMORROW, "16:30"), at(TOMORROW, "17:30"));
+    expect(fact(at(TOMORROW, "17:30"), tomorrow, true)).toBe("Tomorrow, 4:30 pm");
   });
 });
 

@@ -15,6 +15,7 @@ import {
   removeClientFixture,
   resetAttendanceAndLeave,
   rpcAs,
+  pageLive,
   runInstalled,
   serviceInsert,
   serviceRest,
@@ -405,6 +406,7 @@ test.describe("installed: overlays and view controls", () => {
       // 5.4: a Settings screen with no overlay or view control of its own.
       await runInstalled(page);
       await page.goto("/settings");
+      await pageLive(page);
       // The section's row, not the bell (whose name is "Notifications" too).
       await page
         .locator('[data-slot="settings-section"]')
@@ -905,6 +907,7 @@ test.describe("installed: More destinations are tab roots", () => {
   test.use({ storageState: storageStateFor("owner") });
 
   const openFromMore = async (page: Page, name: string) => {
+    await pageLive(page);
     await page.locator('[data-slot="bottom-nav"] [data-nav="more"]').click();
     await page.locator('[data-slot="more-sheet"]').getByRole("link", { name, exact: true }).click();
   };

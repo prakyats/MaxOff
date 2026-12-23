@@ -2,7 +2,7 @@
 
 import { ChevronLeftIcon, ChevronRightIcon, SlidersHorizontalIcon } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   type MouseEvent,
   type PointerEvent,
@@ -40,6 +40,7 @@ import {
   type MonthGrid as Grid,
   monthLabel,
   monthOf,
+  openingDay,
   weekLabel,
   weekOf,
 } from "../domain/calendar";
@@ -183,7 +184,8 @@ export function CalendarScreen({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [size, setSize] = useState<CalendarSize>(OPENING_SIZE);
-  const [selected, setSelected] = useState<ISODate>(query.date);
+  const address = useSearchParams().get("date");
+  const [selected, setSelected] = useState<ISODate>(() => openingDay(query, address, today));
   const [shownDate, setShownDate] = useState<ISODate>(query.date);
   const [sheetDate, setSheetDate] = useState<ISODate | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -675,8 +677,8 @@ export function CalendarScreen({
             days={weekDays}
             selected={selected}
             today={today}
-            scope={scope}
             crew={crew}
+            filtered={count > 0 || show !== "all"}
             action={action(selected, "bar")}
             onDay={go}
           />
@@ -796,6 +798,7 @@ export function CalendarScreen({
             today={today}
             selected={null}
             density="laptop"
+            waitingMark={scope !== "staff"}
             add={quickAdd}
             onDay={(date) => {
               if (monthOf(date) !== grid.month) go(date);
@@ -808,8 +811,8 @@ export function CalendarScreen({
             days={weekDays}
             selected={selected}
             today={today}
-            scope={scope}
             crew={crew}
+            filtered={count > 0 || show !== "all"}
             action={view === "day" ? action(selected, "card") : null}
             onDay={view === "day" ? go : (date) => switchView("day", date)}
           />

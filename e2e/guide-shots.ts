@@ -1251,17 +1251,16 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/approve-all",
     path: "/approvals",
-    highlight: (page) => button(page, /^Approve all \d+$/),
+    highlight: (page) => button(page, "Approve all…"),
     crop: main,
-    alt: "Approvals with the Approve all button of the tasks group highlighted.",
+    alt: "Approvals with the Approve all… button of the tasks group highlighted.",
   },
   {
     id: "owner/leave-review",
     path: "/approvals",
     prepare: (page) =>
       page
-        .locator('[data-slot="approval-group"][data-group="leave"]')
-        .getByRole("button", { name: "Review" })
+        .locator('[data-slot="approval-group"][data-group="leave"] [data-slot="approval-row-open"]')
         .first()
         .click(),
     highlight: (page) => layer(page).getByRole("button", { name: /^Reject/ }),

@@ -4,10 +4,13 @@ import {
   assignmentWarnings,
   availabilityDays,
   type AvailabilityDay,
+  busyOn,
+  dayNotes,
   type EventBlock,
   eventWindow,
   warningsPayload,
   warningsToRecord,
+  widestWarnings,
 } from "../domain/warnings";
 
 const DAY = "2026-10-03";
@@ -285,6 +288,90 @@ describe("assignment warnings (WORKFLOWS §3.1, kickoff 4 decisions 11–13)", (
       member_id: "asha",
       details: { date: DAY, open_tasks: 3, threshold: 1 },
     });
+  });
+
+  it("the room the form keeps is as long as anything the check can say about a person", () => {
+    const days = { dueDate: DAY, eventDate: DAY };
+    const words = { typeNames: ["Shoot", "Shoot / Site Visit"], names: ["Nikhil Rao", "Asha"] };
+    const { lines, clash } = widestWarnings({ ...days, ...words });
+    const room = new Map([...lines, clash!].map((line) => [line.kind, line.text.length]));
+    const longest = {
+      ...SHOOT,
+      startAt: "2026-10-03T05:00:00.000Z",
+      endAt: "2026-10-03T07:15:00.000Z",
+      typeName: "Shoot / Site Visit",
+    };
+    const said = (["leave", "half_day", "comp_leave", "requested"] as const).flatMap((leave) =>
+      assignmentWarnings({
+        ...days,
+        memberIds: ["asha"],
+        eventWindow: null,
+        threshold: 4,
+        availability: [row({ leave, openTasksDue: 12, eventBlocks: [longest] })],
+      }),
+    );
+    expect(new Set(said.map((warning) => warning.kind))).toEqual(new Set(room.keys()));
+    for (const { kind, text } of said) expect(text.length).toBeLessThanOrEqual(room.get(kind)!);
+    // No event, no clash; no day, nothing to keep.
+    expect(widestWarnings({ dueDate: DAY, eventDate: null, ...words }).clash).toBeNull();
+    expect(widestWarnings({ dueDate: null, eventDate: null, ...words })).toEqual({
+      lines: [],
+      clash: null,
+    });
+  });
+
+  it("says who is Busy on the deadline's day under the names, a word, never a warning", () => {
+    const warnings = assignmentWarnings({
+      memberIds: ["asha", "ravi", "kiran"],
+      dueDate: DAY,
+      eventDate: null,
+      eventWindow: null,
+      threshold: 4,
+      availability: [
+        row({ eventBlocks: [SHOOT] }),
+        row({ memberId: "ravi", eventBlocks: [SHOOT], openTasksDue: 5, leave: "half_day" }),
+        row({ memberId: "kiran", eventBlocks: [SHOOT] }),
+      ],
+    });
+    const { lines, together } = dayNotes(warnings, ["asha", "ravi", "kiran"]);
+    // Ravi is busy, has five tasks due and is on a half day: his word is on his own first line.
+    expect(lines.map(({ memberId, text }) => [memberId, text])).toEqual([
+      ["ravi", "Busy · 5 tasks already due on 3 Oct"],
+      ["ravi", "On a half day on 3 Oct"],
+    ]);
+    // The other two on one line, however many they are.
+    expect(together).toEqual(["asha", "kiran"]);
+    expect(busyOn(DAY)).toBe("Busy on 3 Oct");
+    // On time the chips say it: the lines are the warnings alone.
+    expect(dayNotes(warnings, [])).toEqual({
+      lines: warnings.map(({ memberId, kind, text }) => ({ memberId, kind, text })),
+      together: [],
+    });
+    // What is counted and recorded is the warnings, untouched.
+    expect(warnings.map((warning) => warning.text)).toEqual([
+      "5 tasks already due on 3 Oct",
+      "On a half day on 3 Oct",
+    ]);
+  });
+
+  it("keeps room for Busy where a deadline is all there is", () => {
+    const words = { typeNames: ["Shoot"], names: ["Nikhil Rao"] };
+    const [widest] = widestWarnings({ dueDate: DAY, eventDate: null, ...words }).lines;
+    const warnings = assignmentWarnings({
+      memberIds: ["asha"],
+      dueDate: DAY,
+      eventDate: null,
+      eventWindow: null,
+      threshold: 4,
+      availability: [row({ openTasksDue: 12, eventBlocks: [SHOOT] })],
+    });
+    const [said] = dayNotes(warnings, ["asha"]).lines;
+    expect(said!.text).toBe("Busy · 12 tasks already due on 3 Oct");
+    expect(said!.text.length).toBeLessThanOrEqual(widest!.text.length);
+    // With an event there is no such word: Clashes and the rest are warnings of their own.
+    expect(widestWarnings({ dueDate: DAY, eventDate: DAY, ...words }).lines[0]!.text).toBe(
+      "10 tasks already due on 3 Oct",
+    );
   });
 
   it("asks for the deadline's and the event's days, once each", () => {

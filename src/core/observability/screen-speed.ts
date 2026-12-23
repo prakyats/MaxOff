@@ -10,12 +10,16 @@
  * - `screen.finished`: from the tap to the whole answer being in and the bar gone (the release
  *   rule's "finished page").
  *
+ * MaxOff's own table counts the first of them, for taps a warm server answered (`app-speed.ts`; the
+ * Owner's App speed page).
+ *
  * **Nothing personal is sent.** A screen is a pattern (`/tasks/:id`, never the id or the search
  * words) and one of `SHARED_SCREENS`: with one Owner, the name of a screen only the Owner opens
  * would say who opened it, so those are not timed. `scrubMetric` lets through the four labels
  * named here and the SDK's own `sentry.*` ones: no member id, no name, no role.
  *
- * Pure functions, unit-tested; the browser half is `screen-speed-sdk.ts`, loaded with the SDK.
+ * Pure functions, unit-tested. The browser half listens in `screen-speed-watch.ts` and sends from
+ * `screen-speed-sdk.ts` (Sentry) and `app-speed.ts` (MaxOff).
  */
 export const SPEED_METRICS = ["screen.first_answer", "screen.finished"] as const;
 export type SpeedMetricName = (typeof SPEED_METRICS)[number];
@@ -77,6 +81,9 @@ export const SHARED_SCREENS: readonly string[] = [
 
 /** Past this a time is a clock that moved or a phone that slept, never a screen opening. */
 export const LONGEST_OPEN_MS = 120_000;
+
+/** The most times one phone sends MaxOff at once (`app-speed.ts`; `app_speed_add` takes no more). */
+export const APP_SPEED_AT_ONCE = 40;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

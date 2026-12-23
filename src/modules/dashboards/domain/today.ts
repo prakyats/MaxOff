@@ -344,9 +344,9 @@ export function leaveWindow(
 export type HeldEmails = { orgCap: number; memberCap: number };
 
 /**
- * "5 emails held back today" and the limit that held them: the per-person one (the row opens
- * Thresholds, where it is set) or the email plan's own daily limit, which Settings can't change.
- * One limit is named alone, both with their counts. Null when none were held.
+ * "5 emails held back today" and the limit that held them, with what can be done about it: the
+ * per-person one is set in Thresholds, where the row opens; the email plan's own daily limit can't be
+ * changed here. One limit is named alone, both with their counts. Null when none were held.
  */
 export function heldEmailsLine(held: HeldEmails): { title: string; fact: string } | null {
   const { memberCap, orgCap } = held;
@@ -356,10 +356,10 @@ export function heldEmailsLine(held: HeldEmails): { title: string; fact: string 
     title: `${total} ${total === 1 ? "email" : "emails"} held back today`,
     fact:
       memberCap > 0 && orgCap > 0
-        ? `${memberCap} by the per-person limit · ${orgCap} by the email plan's`
+        ? `${memberCap} by the per-person limit (change it in Thresholds) · ${orgCap} by the email plan's, which can't be changed here`
         : memberCap > 0
-          ? "By the per-person limit"
-          : "By the email plan's limit",
+          ? "By the per-person limit (change it in Thresholds)"
+          : "By the email plan's limit, which can't be changed here",
   };
 }
 
@@ -528,14 +528,14 @@ export function riskWords(
     }
     case "not_noted": {
       const first = risk.waiting[0];
-      const more = risk.waiting.length > 1 ? ` and ${risk.waiting.length - 1} more` : "";
+      const others = risk.waiting.length - 1;
       const who = first ? context.nameOf(first.memberId) : "Someone";
-      const waited = first ? `Not noted · ${spanWords(hoursSince(first.since))}` : "Not noted";
+      const waited = first ? ` · ${spanWords(hoursSince(first.since))}` : "";
       return {
         title: risk.title,
-        detail: `${who}${more} hasn't noted it`,
-        chip: waited,
-        fact: waited,
+        detail: `${who}${others > 0 ? ` and ${others} more` : ""} hasn't noted it`,
+        chip: `Not noted${waited}`,
+        fact: `${who}${others > 0 ? ` +${others}` : ""} not noted${waited}`,
         tone: "attention",
         href: `/tasks/${risk.taskId}`,
         icon: "not_noted",

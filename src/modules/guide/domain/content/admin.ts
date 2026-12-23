@@ -178,8 +178,8 @@ export const ADMIN_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open Today. On a laptop Team today sits on the right above This week; on a phone it comes right after Needs you.",
-                "When the list is long, tap “Show all 11 · 1 on leave” to see everyone in place: it says who is away among the names it hides. “Show fewer” folds it again.",
-                "Tap “Calendar ›” to open today on the Calendar, where the Day lists who is busy and free and “+ New task” books someone.",
+                "When the list is long, tap “Show all 11 · 6 free · 1 on leave” to see everyone in place: it says how many are free and who is away among the names it hides. “Show fewer” folds it again.",
+                "Tap “Calendar ›” to open today on the Calendar, where the Day says who is booked, by whom and when, and who is free, and “+ New task” books someone.",
               ],
             },
             {
@@ -367,7 +367,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Needs you comes first: tasks waiting for your check, suggested tasks to decide, and tasks flagged late (a red chip saying how late, such as “2 days late”), Changes requested or Not noted (your own note to give is the amber “Note it” chip). “Upcoming shoots and visits” comes next: each shoot, visit or meeting you can see from today to six days ahead, soonest first, with its day, time, place and people; one listed there is not repeated under Open tasks (one that needs you stays under Needs you too). Open tasks follows, ordered by deadline. A shoot, visit or meeting shows its day, time and place instead of the deadline (“Today · 2 – 4 pm · Riverside Cafe”); a place that was not entered is left out. A section with nothing in it is not shown; an empty Needs you is one quiet line. Each row shows the task on one line, who and when under it, a speech bubble with the number of new comments beside the title, and chips on the right of the title (the reason, then the state), then ›. On a small phone a long chip is shortened with “…”; the task’s page shows it in full. Tap anywhere on a row, its chips included, to open the task. Two links take you deeper: “All tasks, with filters” and Suggested tasks.",
+              text: "Needs you comes first, a row for each: tasks waiting for your check (the chip says “Waiting for check”, with “Urgent” or “High” beside it and a line under it when someone still hasn’t noted the task; Approvals has them too), suggested tasks to decide, and tasks flagged late (a red chip saying how late, such as “2 days late”), Changes requested or Not noted (your own note to give is the amber “Note it” chip). “Upcoming shoots and visits” comes next: each shoot, visit or meeting you can see from today to six days ahead, soonest first, with its day, time, place and people; one listed there is not repeated under Open tasks, and one that needs you (late, or not noted) is under Needs you only, with everyone on it, until it no longer does. Open tasks follows, ordered by deadline, without the tasks already under Needs you. A shoot, visit or meeting shows its day, time and place instead of the deadline (“Today · 2 – 4 pm · Riverside Cafe”), and its deadline too when that is not its end (“2 – 4 pm · due 6 pm”); a place that was not entered is left out. A section with nothing in it is not shown; an empty Needs you is one quiet line. Each row shows the task, who and when under it, a speech bubble with the number of new comments beside the name, and chips on the right (the reason, then the state), then ›. On a phone the name, the people and the time are always shown in full. Tap anywhere on a row, its chips included, to open the task. Two links take you deeper: “All tasks, with filters” and Suggested tasks.",
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -399,7 +399,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "text",
-              text: "“Who’s on it?” shows each person’s day at the task’s time, so you can see who to pick. For an event the list has two parts. “Free then”: people with nothing at that time. A booking earlier or later that day is still mentioned, and a half day reads “Half day that day”. “Busy then”: people with a booking that overlaps, shown as its type, its time and who booked it, such as “Shoot 2 – 4 pm · booked by Asha Rao”, with a “Clashes” chip. A booking with no time reads “all day”. A person on leave for the whole day reads “On leave that day”, with an “On leave” chip. A leave request the Owner has not answered is not free: it is under “Busy then” too, “Leave requested that day”, with a “Leave requested” chip. The Owner is listed too, never as free: under “Busy then” when a booking clashes, otherwise in a small “Owner” part at the end. Change the date or the time and the list changes with it. For a task with only a deadline it is one list: each person with what they have that day and how many tasks are already due, and beside the name “Free”, “Busy” (a booking that day; tasks due never make anyone busy), “On leave”, “Half day” or “Leave requested”. On a weekly off or a holiday a note says so above the list (“Sunday is a weekly off”). Freelancers are last, under “Freelancers”, by name only: their availability is never tracked, so they have no status.",
+              text: "“Who’s on it?” shows each person’s day at the task’s time, so you can see who to pick. People are shown by first name, with the last name’s initial when two share it; the full name is on hover, and the search finds it. For an event the list has two parts. “Free then”: people with nothing at that time, by name alone. A booking earlier or later that day is under the name, with its time, and a half day reads “Half day that day”. “Busy then”: people with a booking that overlaps, shown as its type, its time and who booked it, such as “Shoot 2 – 4 pm · booked by Asha”, with a “Clashes” chip. A booking with no time reads “all day”. A person on leave for the whole day reads “On leave that day”, with an “On leave” chip. A leave request the Owner has not answered is not free: it is under “Busy then” too, “Leave requested that day”, with a “Leave requested” chip. The Owner is listed too, never as free: under “Busy then” when a booking clashes, otherwise in a small “Owner” part at the end. Change the date or the time and the list changes with it. For a task with only a deadline it is one list: each person with what they have that day and how many tasks are already due, and beside the name “Free”, “Busy” (a booking that day; tasks due never make anyone busy), “On leave”, “Half day” or “Leave requested”. On a weekly off or a holiday a note says so above the list (“Sunday is a weekly off”). Freelancers are last, under “Freelancers”, by name only: their availability is never tracked, so they have no status.",
             },
             {
               kind: "next",
@@ -407,7 +407,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2 – 4 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. Stages can be added only while you create the task. After that you can still add, remove and reorder them from the task page.",
+              text: "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2 – 4 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. There, and when you change the day after picking people, whoever is busy that day is named under the names (“Ravi Kumar: Busy on 31 Dec”). Stages can be added only while you create the task. After that you can still add, remove and reorder them from the task page.",
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -911,11 +911,11 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "text",
-              text: `Week is a table with one row a day: the events you can see and what is due, by name, who is busy (“Asha Rao · Shoot · 2 – 4 pm · booked by you”), who is on leave and who is free (“Everyone”, one or two names, or how many people). Click a day’s row to open it in Day. Day has the week’s seven days across the top (click one to see it), then the day’s events and what is due on the left and a ${CREW} panel on the right: who is Busy, On leave and Free that day.`,
+              text: "Week is a table with one row a day. “What’s on” has a line for each booking, in time order: when, the event, and who is on it. A booking you can’t open says the time, “booked by Vikram” and who, never what it is; so does one your filters hide, so nobody who is booked looks free. A finished one is grey, with a tick. What is due comes after, by name. “On leave” names who is away; an amber hourglass beside a name is a request still waiting. “Free” names one or two people, or says how many are free (“All” when everyone is, a dash when nobody is). Click a day’s row to open it in Day. Day has the week’s seven days across the top (click one to see it). On the left are the day’s events and what is due, each with its time, its people, its client and its place. On the right is who booked whom, and when (“Ravi K · 11 am – 1 pm · by Asha”), who is on leave and who is free. People go by first name, and you are “You”.",
             },
             {
               kind: "text",
-              text: "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave”, “Asha · Half day” or “Asha · Leave requested” (just “Asha” beside the leave icon where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and the icon, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). A leave request still waiting is amber with a dashed edge and always says so: “Asha · Leave requested”, or “Asha · Requested” where a day is narrow, in the month, the day and New task alike. Done things are dimmed with a ✓, on a phone too. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
+              text: "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave” or “Asha · Half day” (just “Asha” beside the leave icon where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and the icon, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). A leave request still waiting is amber with a dashed edge: on a laptop the name and an hourglass (point at it for the words), on a phone’s full month the photo and an hourglass. The day you open says “Asha · Leave requested”. Done things are dimmed with a ✓, on a phone too. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
             },
             {
               kind: "text",
@@ -932,7 +932,7 @@ export const ADMIN_GUIDE: Guide = {
                 "Tap Filters to narrow by Client, Person, Type or Status.",
                 "Status can be Open and completed, Open, or Completed.",
                 {
-                  text: `On a laptop, choose Day: the ${CREW} panel (highlighted) says who is Busy, On leave and Free that day, or “Everyone is available” when nobody is busy, on leave or waiting on a leave request. Freelancers are never in these lists or counts (their availability is not tracked); their events still show.`,
+                  text: `On a laptop, choose Day: the ${CREW} panel (highlighted) says who is Booked, On leave and Free that day, or “Everyone is available” when nobody is booked, on leave or waiting on a leave request. Freelancers are never in these lists or counts (their availability is not tracked); their events still show.`,
                   shot: "admin/calendar-people",
                 },
                 "Tap a day to open its day sheet. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size.",
@@ -944,11 +944,21 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "You see full detail on tasks you can open. For everyone’s time a day says who is Busy, with the task’s type, the time (“All day” when the task has only a date) and who booked it (“booked by you”, “booked by Owner” or the person’s name), never the task’s title, client or place. It also says who is On leave (“· Half day” for a half day), who has asked for leave that day and is still waiting (“Leave requested”, the name only: the Owner decides it), and who is Free. Your own bookings and the ones you make for others count too. “Everyone is available” shows only when nobody is busy, on leave or waiting on a leave request.",
+              text: "You see full detail on tasks you can open. For everyone’s time a day says who is booked, the time (“All day” when the task has only a date) and who booked them (you, the Owner or the person’s name), never the task’s title, client or place; a day opened from the month also says the task’s type. It also says who is On leave (“· Half day” for a half day), who has asked for leave that day and is still waiting (an hourglass, or “Leave requested” on a day opened from the month; the name only: the Owner decides it), and who is Free. Your own bookings and the ones you make for others count too. “Everyone is available” shows only when nobody is booked, on leave or waiting on a leave request.",
             },
           ],
           link: { href: "/calendar", label: "Open Calendar" },
-          keywords: ["busy", "on leave", "free", "booked by", "month", "week", "day", "filter"],
+          keywords: [
+            "busy",
+            "booked",
+            "on leave",
+            "free",
+            "booked by",
+            "month",
+            "week",
+            "day",
+            "filter",
+          ],
         },
         {
           id: "admin-day-sheet",
@@ -957,14 +967,17 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: `A day starts with “Tasks · n” (events and what is due; “Your tasks · n” on a phone), then “Client work · n” for your clients, grouped by client; tap a row to open it. Then the ${CREW}: “Busy · n” lists each booking (the person, the task’s type, the time and who booked it), and “On leave” and “Free” name everyone else. When nobody is busy, on leave or waiting on a leave request it says “Everyone is available” instead. A leave request of yours that is still waiting shows as a chip, “You · Leave requested”, and you are listed under “Leave requested”, never under Free. On a phone the day sits under the calendar and the page scrolls, with “+ New task on ‹day›” in a bar at the bottom of the screen. A day of the full month opens in a sheet, with “+ New task on ‹day›” at the bottom of the sheet. On a laptop a day opens in a dialog, with “Open day”; in the Day view “+ New task on ‹day›” is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
+              text: `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with “+ New task” in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in a dialog: “Tasks · n” (events and what is due; “Your tasks · n” on a phone), then “Client work · n” for your clients, grouped by client; tap a row to open it. Then the ${CREW}: “Busy · n” lists each booking (the person, the task’s type, the time and who booked it), and “On leave” and “Free” name everyone else. When nobody is booked, on leave or waiting on a leave request a day says “Everyone is available” instead. While a leave request of yours is waiting you are never under Free. “+ New task on ‹day›” is at the bottom of the sheet and of the dialog, beside “Open day”; in the Day view “+ New task” is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
             },
             {
               kind: "steps",
               steps: [
                 "Tap a day on the calendar.",
                 "Check who is busy, on leave and free.",
-                { text: 'Tap "+ New task on ‹day›" (highlighted).', shot: "admin/calendar-day" },
+                {
+                  text: 'Tap "+ New task" at the bottom (highlighted).',
+                  shot: "admin/calendar-day",
+                },
                 "Choose the type, fill the form and tap Create task. For an event type the day is the event’s date (When); for any other type it is the deadline.",
               ],
             },
@@ -978,7 +991,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "If you open a task from the calendar, the back control says Calendar and returns you to the same view and day.",
+              text: "If you open a task from the calendar, the back control says Calendar and returns you to the day you were on, or to the month if the day was open over it.",
             },
           ],
           link: { href: "/calendar", label: "Open Calendar" },

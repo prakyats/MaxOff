@@ -90,6 +90,21 @@ export function calendarHref(query: CalendarQuery, today: ISODate): string {
   return parts.length === 0 ? "/calendar" : `/calendar?${parts.join("&")}`;
 }
 
+/**
+ * The day on screen as the calendar is drawn: the address's (`date`, or none for today) while it is in
+ * the month read. On Back the page returns as it was first read, and a day chosen since in its month is
+ * only in the address (`replaceViewAddress`): without it, Back from that day's task showed the first day
+ * again (22 Dec 2026).
+ */
+export function openingDay(
+  read: Pick<CalendarQuery, "date">,
+  address: string | null,
+  today: ISODate,
+): ISODate {
+  const day = address && isISODate(address) ? address : today;
+  return monthOf(day) === monthOf(read.date) ? day : read.date;
+}
+
 /** Whether any filter narrows the calendar. */
 export function hasFilters(query: CalendarQuery): boolean {
   return (
@@ -416,11 +431,11 @@ const HOUR_MS = 60 * 60 * 1000;
 export const DEFAULT_EVENT_COLOR = "#2563eb";
 
 /** A block's end: the event's, else an hour after its start (as `member_availability()` does). */
-function blockEnd(startAt: string, endAt: string | null): string {
+export function blockEnd(startAt: string, endAt: string | null): string {
   return endAt ?? new Date(new Date(startAt).getTime() + HOUR_MS).toISOString();
 }
 
-function sameInstant(a: string, b: string): boolean {
+export function sameInstant(a: string, b: string): boolean {
   return new Date(a).getTime() === new Date(b).getTime();
 }
 
@@ -661,6 +676,10 @@ export function buildCalendar(input: CalendarInput): CalendarDay[] {
 // Words --------------------------------------------------------------------------------------------
 
 export const EMPTY_DAY = "Nothing on this day.";
+
+/** An Admin's day beside other people's bookings, and a day a filter emptied (the calm Calendar). */
+export const NOTHING_OF_YOURS = "Nothing of yours on this day.";
+export const NO_MATCH = "Nothing matches your filters.";
 
 /** "Today", "Tomorrow", "Yesterday" or "Tue 7 Oct". */
 export function dayWord(date: ISODate, today: ISODate): string {

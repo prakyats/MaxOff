@@ -2,7 +2,14 @@ import { type Locator, type Page, type Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { expectSettled, hydrated, pageHeader, runInstalled, storageStateFor } from "./helpers";
+import {
+  expectSettled,
+  hydrated,
+  pageHeader,
+  pageLive,
+  runInstalled,
+  storageStateFor,
+} from "./helpers";
 
 /**
  * Taps before hydration (ARCHITECTURE §14.2 l, task 2.8). Until React hydrates, the back
@@ -135,6 +142,7 @@ test.describe("after hydration, installed at phone width", () => {
   }) => {
     await runInstalled(page);
     await page.goto("/today/people");
+    await pageLive(page);
     await page.locator('[data-slot="board-row"]').first().click();
     await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
     await expect(backControl(page)).toHaveAttribute("data-live", "");

@@ -34,7 +34,7 @@ describe("the every-minute jobs say when they were called", () => {
     expect([...routes.matchAll(/\/api\/cron\/([a-z-]+)/g)].map((found) => found[1]).sort()).toEqual(
       Object.values(JOBS).sort(),
     );
-    const migration = file("supabase/migrations/20261223102000_v55_job_runs.sql");
+    const migration = file("supabase/migrations/20261223182000_v55_job_runs.sql");
     for (const [job, route] of Object.entries(JOBS)) {
       expect(file(`src/app/api/cron/${route}/route.ts`)).toContain(`await jobRan("${job}")`);
       expect(migration).toContain(`('${job}', interval`);

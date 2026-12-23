@@ -5,9 +5,12 @@ import { expect, test } from "./fixtures";
 import { addISTDays, todayIST } from "../src/core/time";
 
 import {
+  approvalRowOf,
   expectBackStack,
   hydrated,
   memberIdOf,
+  openApprovals,
+  openReview,
   resetAttendanceAndLeave,
   resetExpenseClaims,
   rpcAs,
@@ -32,7 +35,6 @@ import {
 
 const PASSWORD = "expense-local-password";
 const person = (info: TestInfo) => `expense-${info.project.name}@maxoff.local`;
-const personName = (info: TestInfo) => `Test Expenses (${info.project.name})`;
 
 /** A 2×2 PNG (red): a real image to decode and preview, small enough to go up in one PUT. */
 const PNG = Buffer.from(
@@ -58,10 +60,9 @@ async function signInOwner(page: Page): Promise<void> {
   await signIn(page, USERS.owner.email, USERS.owner.password);
 }
 
-function expenseRows(page: Page, info: TestInfo): Locator {
-  return page
-    .locator('[data-slot="approval-group"][data-group="expenses"] [data-slot="approval-row"]')
-    .filter({ hasText: personName(info) });
+/** The person's claims on the Owner's Approvals. */
+async function expenseRows(page: Page, info: TestInfo): Promise<Locator> {
+  return approvalRowOf(page, "expenses", await memberIdOf(person(info)));
 }
 
 test.describe.configure({ mode: "serial" });
@@ -175,21 +176,19 @@ test("the Owner approves one and rejects one; the member reads them and withdraw
 
   // The Owner: three claims waiting in Approvals → Expenses (review-only).
   await signInOwner(page);
-  await page.goto("/approvals");
-  const rows = expenseRows(page, info);
+  await openApprovals(page);
+  const rows = await expenseRows(page, info);
   await expect(rows).toHaveCount(3);
   await expect(rows.first().getByRole("button", { name: "Approve" })).toHaveCount(0);
   const withReceipt = rows.filter({ hasText: "₹1,200.50" });
-  await expect(withReceipt).toContainText("Receipt");
-  await withReceipt.getByRole("button", { name: "Review" }).click();
-  const sheet = page.locator('[data-slot="review-sheet"]');
+  const sheet = await openReview(withReceipt);
   await expect(sheet).toContainText("Gaffer tape and gels");
   await expect(sheet.locator('[data-slot="file-image"]')).toBeVisible();
   await sheet.getByRole("button", { name: "Approve" }).click();
   await expect(sheet).toBeHidden();
   await expect(rows).toHaveCount(2);
 
-  await rows.filter({ hasText: "₹250" }).getByRole("button", { name: "Review" }).click();
+  await openReview(rows.filter({ hasText: "₹250" }));
   await sheet.getByRole("button", { name: "Reject…" }).click();
   const reject = page.getByRole("dialog", { name: /Reject .*'s claim\?/ });
   await reject.getByLabel("Reason").fill("Use the company cab next time");
@@ -278,9 +277,10 @@ test("Approvals lists attendance, leave, extra work, then expenses (kickoff 3b d
   });
 
   await signInOwner(page);
-  await page.goto("/approvals");
+  await openApprovals(page);
   const groups = page.locator('[data-slot="approval-group"]');
-  await expect(groups.filter({ hasText: personName(info) })).toHaveCount(4);
+  const member = await memberIdOf(person(info));
+  await expect(groups.filter({ has: page.locator(`[data-member="${member}"]`) })).toHaveCount(4);
   const order = await groups.evaluateAll((nodes) =>
     nodes.map((node) => node.getAttribute("data-group")),
   );
@@ -415,9 +415,8 @@ test.describe("installed: the back order of the claim form and the Owner's revie
 
     await signInOwner(page);
     await page.goto("/today");
-    await page.goto("/approvals");
-    await expenseRows(page, info).getByRole("button", { name: "Review" }).click();
-    const sheet = page.locator('[data-slot="review-sheet"]');
+    await openApprovals(page);
+    const sheet = await openReview(await expenseRows(page, info));
     await sheet.getByRole("button", { name: "Reject…" }).click();
     const reject = page.getByRole("dialog", { name: /Reject .*'s claim\?/ });
     await expect(reject).toBeVisible();

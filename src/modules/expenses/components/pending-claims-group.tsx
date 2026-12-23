@@ -15,7 +15,13 @@ import { toastResult } from "@/core/ui/toast";
 import { displayName } from "@/core/lib/display-name";
 
 import { approveExpenseClaim, rejectExpenseClaim } from "../actions/claims";
-import { claimDate, claimDetail, type ExpenseClaim, formatRupees } from "../domain/claims";
+import {
+  claimDate,
+  claimDetail,
+  claimShort,
+  type ExpenseClaim,
+  formatRupees,
+} from "../domain/claims";
 
 export type PendingClaim = ExpenseClaim & {
   memberName: string;
@@ -26,7 +32,7 @@ export type PendingClaim = ExpenseClaim & {
 /**
  * The Expenses group of Approvals (PRODUCT §4.18, 3b.3; kickoff 3b decision 29: after Extra
  * work): every claim waiting for the Owner, oldest first. **Review-only**: money deserves a look
- * at the note and the receipt, so Review opens the claim in a sheet with **Approve** and
+ * at the note and the receipt, so the row opens the claim in a sheet with **Approve** and
  * **Reject…** (a reason the person reads). The reject dialog is held here, beside the sheet, so
  * back closes it first (ARCHITECTURE §14.2 a). Only `expenses.decide` ever gets this list.
  */
@@ -35,17 +41,17 @@ export function PendingClaimsGroup({
   preview = false,
   waiting,
   names,
+  today,
 }: {
   claims: PendingClaim[];
-  /**
-   * The Owner's Today: compact rows for its one list (kind, name, detail, how long it waited),
-   * each with Review alone, as here: a claim is approved in its review (owner 2026-10-09).
-   */
+  /** The Owner's Today: the same rows for its one list, no heading (owner 2026-10-09). */
   preview?: boolean;
-  /** Each claim's waiting words on the Owner's Today, worked out on the server. */
-  waiting?: Readonly<Record<string, ApprovalWaiting>>;
-  /** Each member as a Today row names them: the first name (`core/lib/short-name`). */
-  names?: Readonly<Record<string, string>>;
+  /** Each claim's waiting words, worked out on the server. */
+  waiting: Readonly<Record<string, ApprovalWaiting>>;
+  /** Each member as a row names them: the first name (`core/lib/short-name`). */
+  names: Readonly<Record<string, string>>;
+  /** Today's IST date: a day of this month is said without it. */
+  today: string;
 }) {
   const router = useRouter();
   const [reviewId, setReviewId] = useState<string | null>(null);
@@ -73,24 +79,18 @@ export function PendingClaimsGroup({
         noun={{ one: "claim", other: "claims" }}
         rows={claims.map((claim) => ({
           id: claim.id,
-          title: names?.[claim.memberId] ?? claim.memberName,
+          title: names[claim.memberId] ?? claim.memberName,
           avatar: {
             id: claim.memberId,
             name: claim.memberName,
             avatarFileId: claim.memberAvatarFileId ?? null,
           },
-          // A compact row has no status word of its own: a missing receipt joins its one fact
-          // ("₹385 · Food · No receipt").
-          subtitle: preview
-            ? claimDetail(claim)
-            : `${formatRupees(claim.amount)} · ${claim.categoryName} · ${claimDate(claim.expenseDate)}`,
-          status: "submitted",
-          statusLabel: claim.receiptFileId ? "Receipt" : "No receipt",
+          subtitle: preview ? claimDetail(claim, today) : claimShort(claim),
           approvedLabel: "",
-          waiting: waiting?.[claim.id],
+          waiting: waiting[claim.id],
         }))}
         onReview={setReviewId}
-        layout={preview ? "rows" : "group"}
+        layout={preview ? "rows" : "list"}
         kind="Expense"
       />
       <ReviewSheet

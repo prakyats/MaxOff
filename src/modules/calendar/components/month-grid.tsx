@@ -41,7 +41,8 @@ import { LEAVE_FIT_LABEL } from "./leave-fit";
  * lines, the last "+N more" when there are more (PP-calendar-14): the events, what is due (amber,
  * red overdue with its icon; by name on a laptop, a count on a phone), the holiday (cut for space, the date number turns green),
  * others' busy, then leave as a soft neutral striped bar along the bottom, "Asha · On leave" with the palm icon, continuous across consecutive leave days
- * of the week row (`calendar-chip`: the day's dialog draws the same chips). V5b's polish
+ * of the week row (`calendar-chip`: the day's dialog draws the same chips); a request still waiting is amber and dashed, on the Owner's and Admins'
+ * laptop "Asha" and the hourglass (`waitingMark`; owner, 22 Dec 2026). V5b's polish
  * (PP-calendar-1, 4, 6, 7): today's date number is a filled red circle on a neutral tint, never
  * outlined, and any other selected day the outlined box; the weekly off's date number is muted grey and its box lightly tinted; the
  * weekdays read "Mon Tue …" on a laptop, single letters on a phone; done is dimmed with a ✓, on a phone too. Every
@@ -55,6 +56,7 @@ const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 const WEEKDAYS_LAPTOP = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 export type GridDensity = "compact" | "full" | "laptop";
+type LeavePerson = Extract<Strip, { kind: "leave" }>["person"];
 
 const LINE = {
   full: "text-xs leading-4",
@@ -211,12 +213,56 @@ function StripLine({
   );
 }
 
+/** The amber hourglass of a request still waiting, in a month's bar (its tone is the bar's own). */
+function Hourglass() {
+  return (
+    <HourglassIcon
+      aria-hidden
+      data-slot="calendar-leave-waiting"
+      className="ml-0.5 inline size-2.5 align-middle"
+    />
+  );
+}
+
+/**
+ * A request still waiting on the laptop's month (owner, 22 Dec 2026): who, then the hourglass, never the
+ * words box after box; they are on hover and in the box's name. Each wording is shorter than the last,
+ * for a narrow box (`useLeaveFit`): the photo in the name's place, then the hourglass alone.
+ */
+function WaitingWords({ who, person }: { who: string; person: LeavePerson }) {
+  return (
+    <>
+      <span data-leave-word="long">
+        <LeaveIcon className="mr-0.5 size-2.5" />
+        {who}
+        <Hourglass />
+      </span>
+      <span data-leave-word="short">
+        {who}
+        <Hourglass />
+      </span>
+      {person ? (
+        <>
+          <span data-leave-word="photo">
+            <PersonAvatar person={person} size={20} />
+            <Hourglass />
+          </span>
+          <span data-leave-word="status">
+            <Hourglass />
+          </span>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 export function MonthGrid({
   grid,
   days,
   today,
   selected,
   density,
+  waitingMark = false,
   onDay,
   add,
   className,
@@ -227,6 +273,11 @@ export function MonthGrid({
   /** The selected day (the phone's), marked; null where nothing is selected (the laptop). */
   selected: ISODate | null;
   density: GridDensity;
+  /**
+   * The Owner's and Admins' laptop: a leave request still waiting is the person and the hourglass
+   * (owner, 22 Dec 2026); a Crew member's own keeps its words.
+   */
+  waitingMark?: boolean;
   onDay: (date: ISODate) => void;
   /**
    * A day's "+" (PP-calendar-13, the laptop's: New task on it), beside the box, never inside its
@@ -403,6 +454,8 @@ export function MonthGrid({
                         data-slot="calendar-leave-bar"
                         data-leave-fit="long"
                         data-pending={leave.pending ? "" : undefined}
+                        // The words behind the hourglass, on hover (owner, 22 Dec 2026).
+                        title={waitingMark && leave.pending ? leave.label : undefined}
                         className={cn(
                           // Along the bottom, joined to its neighbours' bars, soft neutral with faint
                           // stripes (PP-calendar-3, 10), so a leave run reads at a glance.
@@ -430,6 +483,8 @@ export function MonthGrid({
                         {/* The name once per run of the same people; the rest of the run is the bar. */}
                         {before && before.kind === "leave" && before.label === leave.label ? (
                           "\u00a0"
+                        ) : leave.pending && waitingMark ? (
+                          <WaitingWords who={leave.who} person={leave.person} />
                         ) : (
                           <>
                             <span data-leave-word="long">
@@ -465,13 +520,7 @@ export function MonthGrid({
                                 <PersonAvatar person={leave.person} size={20} />
                                 {/* A waiting request: the photo and an hourglass (owner's pick A,
                                     20 Dec 2026); the words are in the day sheet and the box's name. */}
-                                {leave.pending ? (
-                                  <HourglassIcon
-                                    aria-hidden
-                                    data-slot="calendar-leave-waiting"
-                                    className="ml-0.5 inline size-2.5 align-middle"
-                                  />
-                                ) : null}
+                                {leave.pending ? <Hourglass /> : null}
                               </span>
                             ) : null}
                           </>

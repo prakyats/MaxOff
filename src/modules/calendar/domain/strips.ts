@@ -88,6 +88,8 @@ export type Strip =
   | {
       kind: "leave";
       key: string;
+      /** "Asha", or how many: "2". The laptop's bar draws the hourglass beside it while they wait. */
+      who: string;
       /** "Asha · On leave", "Asha · Half day", "Asha · Leave requested" or "2 on leave". */
       label: string;
       /**
@@ -186,6 +188,7 @@ export function leaveLine(day: CalendarDay): Extract<Strip, { kind: "leave" }> |
     return {
       kind: "leave",
       key: "leave",
+      who,
       label: `${who} · ${leaveWordFor(only)}`,
       // A request still waiting keeps its status in every wording (owner's recheck, 20 Dec 2026):
       // the name alone would read as approved leave; where the words have no room, "Requested".
@@ -200,6 +203,7 @@ export function leaveLine(day: CalendarDay): Extract<Strip, { kind: "leave" }> |
   return {
     kind: "leave",
     key: "leave",
+    who: `${people.length}`,
     label: several,
     short: pending ? `${people.length} · Requested` : several,
     person: null,

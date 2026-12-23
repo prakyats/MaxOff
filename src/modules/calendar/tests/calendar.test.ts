@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { istInstant } from "@/core/time";
+import { addISTDays, istInstant } from "@/core/time";
 
 import {
   addMonths,
@@ -18,6 +18,7 @@ import {
   monthEnd,
   monthGrid,
   monthLabel,
+  openingDay,
   parseCalendarQuery,
   rangeFor,
   scopeFor,
@@ -93,6 +94,23 @@ const shoot = (
   primaryOwnerId: RAVI,
   assigneeIds: [RAVI],
   ...patch,
+});
+
+describe("openingDay (Back from a task keeps the day that was chosen)", () => {
+  const read = (date: string) => ({ date });
+
+  it("is the address's day while it is in the month the page read", () => {
+    expect(openingDay(read(TODAY), addISTDays(TODAY, 1), TODAY)).toBe(addISTDays(TODAY, 1));
+    // No date in the address is today.
+    expect(openingDay(read(addISTDays(TODAY, 1)), null, TODAY)).toBe(TODAY);
+    expect(openingDay(read(TODAY), null, TODAY)).toBe(TODAY);
+  });
+
+  it("is the day the page read when the address holds another month's, or no day at all", () => {
+    expect(openingDay(read(TODAY), addISTDays(TODAY, 62), TODAY)).toBe(TODAY);
+    expect(openingDay(read(addISTDays(TODAY, 62)), null, TODAY)).toBe(addISTDays(TODAY, 62));
+    expect(openingDay(read(TODAY), "tomorrow", TODAY)).toBe(TODAY);
+  });
 });
 
 describe("the address", () => {
