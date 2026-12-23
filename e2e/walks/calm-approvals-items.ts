@@ -24,11 +24,11 @@ export const WORKED_ON = `${MARK} · the hotel night shoot ran late`;
 /** What is open under these names, as PostgREST filters it. */
 const like = `like.${encodeURIComponent(`${MARK}*`)}`;
 export const OPEN = {
-  tasks: `tasks?title=${like}&state=not.in.(completed,cancelled)&select=id,state,title`,
+  tasks: `tasks?title=${like}&state=not.in.(completed,cancelled)&select=id,state,title,client_id`,
   leave: `leave_requests?reason=${like}&state=in.(submitted,approved)&select=id,state,start_date,end_date&order=start_date`,
   claims: `expense_claims?note=${like}&state=eq.submitted&select=id,state`,
   notes: `extra_work_notes?note=${like}&state=eq.submitted&select=id,state`,
 };
-export type WalkTask = { id: string; state: string; title: string };
+export type WalkTask = { id: string; state: string; title: string; client_id: string | null };
 export type WalkLeave = { id: string; state: string; start_date: string; end_date: string };
 export type WalkRow = { id: string; state: string };

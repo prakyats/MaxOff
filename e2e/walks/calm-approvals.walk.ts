@@ -285,7 +285,10 @@ test("the Crew's week: when, then the name, with the place and the client under 
     const line = (title: string) =>
       week.locator('[data-slot="week-row"]').filter({ hasText: title });
     await expect(line(VISIT).locator('[data-slot="week-row-when"]')).toHaveText("4 – 5 pm");
-    await expect(line(VISIT).locator('[data-slot="week-row-detail"]')).toContainText(`${PLACE} · `);
+    // The place, then whom it is for (an Admin who runs no client yet made it without one).
+    await expect(line(VISIT).locator('[data-slot="week-row-detail"]')).toContainText(
+      visit!.client_id ? `${PLACE} · ` : PLACE,
+    );
     await expect(line(CUT).locator('[data-slot="week-row-when"]')).toHaveText("Due 6 pm");
     // No label and no arrow: the whole line opens.
     await expect(week.locator('[data-slot="week-row"] svg')).toHaveCount(0);
