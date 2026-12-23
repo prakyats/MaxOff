@@ -144,7 +144,7 @@ export default async function PersonMonthPage({
           ) : null}
           {/* v3.12 (locked design): their tasks are one tap away; v3.15 M2: with their open and overdue now. */}
           <DrillLink
-            href={`/tasks/all?person=${person.id}`}
+            href={`/reports/people#person-${person.id}`}
             data-slot="person-month-tasks"
             className="border-border bg-card shadow-raised active:bg-muted/60 focus-visible:ring-ring flex min-h-16 items-center gap-3 rounded-lg border px-4 py-2 outline-none focus-visible:ring-2"
           >
@@ -163,7 +163,7 @@ export default async function PersonMonthPage({
                 )}
               </span>
             </span>
-            <span className="text-muted-foreground shrink-0 text-xs">All tasks</span>
+            <span className="text-muted-foreground shrink-0 text-xs">Tasks by person</span>
             <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
           </DrillLink>
         </div>

@@ -337,11 +337,8 @@ test("Today: the attendance line and the board, and a person's history with Edit
     .locator('[data-slot="board-row"]')
     .filter({ hasText: nameOf("leave", info) })
     .click();
-  // The board is about the day, so a row opens the person's attendance; their leave is a tab away.
-  await expect(page).toHaveURL(new RegExp(`/people/${ids(info).leave}/attendance$`));
-  await expect(page.getByRole("heading", { name: nameOf("leave", info) })).toBeVisible();
-  await page.getByRole("link", { name: "Leave", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/people/${ids(info).leave}/leave$`));
+  await expect(page.getByRole("heading", { name: nameOf("leave", info) })).toBeVisible();
 
   // The rejected request carries the Owner's reason, in the Owner's words.
   await expect(requestRow(page, info, "Not approved")).toBeVisible();
@@ -556,7 +553,6 @@ test("installed: Today → the board → person → tabs and months → back to 
     .locator('[data-slot="board-row"]')
     .filter({ hasText: nameOf("fix", info) })
     .click();
-  // On leave today, so the row opens their leave.
   await expect(page).toHaveURL(new RegExp(`/people/${ids(info).fix}/leave$`));
   await page.getByRole("link", { name: "Attendance", exact: true }).click();
   await expect(page).toHaveURL(/\/attendance$/);

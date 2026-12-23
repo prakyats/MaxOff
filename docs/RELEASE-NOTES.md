@@ -21,8 +21,6 @@ Admin's Approvals is exactly as it was.
   approved unseen. On-time days are still "Approve 5 on time…", with Undo.
 - **Today's Needs you reads as it does.** A tap on a line opens the same panels as on Approvals (a leave can be approved
   there, a task lists its files), and "3 days proposed absent" opens Approvals with all three in view.
-- **From Everyone today a line opens the person's attendance** (someone on leave: their leave). It always opened their leave.
-  A person's month opens all their tasks.
 - **The Crew's "This week" is as calm as the Owner's** (approved as drawn, 23 Dec 2026), on My Day and, on a laptop, on Tasks:
   "4 – 5 pm · Rooftop site visit" with the place and the client under it, "Due 6 pm · Menu reel, first cut", "Holiday ·
   Christmas". The amber "Due" label, "until 5 pm" and the arrows are gone; the whole line opens. On Tasks an event now
