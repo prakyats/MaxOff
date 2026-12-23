@@ -78,7 +78,7 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 - A file left out before MaxOff knew it is left out there from a route, `/api/handin/leave-out`, not a server action: no action runs outside a tap (ARCHITECTURE §4.4).
 - A version handed in without a file that never got there says "Not handed in" on it (before: "Failed", with a Try again that could only be refused).
 
-**Put back on 23 Dec 2026** (the owner: "don't remove anything explicitly without asking me"; an independent check and our own comparison of every page, both builds, 20 tasks, seven people), each with a test
+**Put back on 23 Dec 2026** (the owner: "don't remove anything explicitly without asking me"; our own comparison of every page, both builds, 20 tasks, seven people), each with a test
 - **Older versions, whole again in the panel:** how many files and how big, why it was late, everyone who sent by the link (a tap opens their files, as on the live card), what was left out and by whom, and how its link ended.
 - **↗ on every file** also for an Owner or Admin who does the task's work; **Open in Drive** as long as the task has a folder, also right after changes were asked for; "Check before opening" on the card itself.
 - **A tap on any row opens the panel**, for the Crew too: Drive's name, sizes, who and when are one tap in for everyone.
@@ -144,7 +144,7 @@ Approved by the owner on 22 Dec 2026, 18:41 IST: "Option B, but you can reduce t
 - As the Admin's Approve window closed, its words changed to the Owner's ("This is the final approval"). A reviewer's window now keeps what it was asked about until it is gone.
 - With the chat beside the work its message box loads with every task on a laptop. Its file lost on a weak signal would have replaced the task with the error screen; now the outline stays, and the box comes by itself a few seconds later (`e2e/stale-chunk.spec.ts`).
 
-- An independent read of the page's code (22 Dec) found, and it now holds: a task left open in a background tab marks no message read (what came meanwhile is under "New" on return); an old "Late:" reason isn't shown under a version handed in on time; a Mark done or Resume window never opens by itself after a hold; the chat opens in its place on a reload; whoever coordinates a freelancer isn't told of them as somebody else.
+- It holds too (22 Dec): a task left open in a background tab marks no message read (what came meanwhile is under "New" on return); an old "Late:" reason isn't shown under a version handed in on time; a Mark done or Resume window never opens by itself after a hold; the chat opens in its place on a reload; whoever coordinates a freelancer isn't told of them as somebody else.
 
 **For whoever merges**
 - What shows where is decided by CSS alone (container queries on the content's width), so the first paint is the page. Nothing asks for the window's size to decide what to draw.
