@@ -22,6 +22,7 @@ export function toText({ role, width, places }, heading) {
     out.push("", `== ${place.page}${opened}`);
     if (place.address !== place.page) out.push(`address ${place.address}`);
     if (place.title) out.push(`title ${place.title}`);
+    if (place.record !== undefined) out.push(`about ${place.record}`);
     /** @type {Map<string, string[]>} */
     const parts = new Map();
     for (const item of place.items) {
@@ -37,18 +38,13 @@ export function toText({ role, width, places }, heading) {
       list.push(`  ${line.filter(Boolean).join(" ")}`);
       parts.set(item.part, list);
     }
-    // The same words on the lines of two records are one line here: whose they are is data.
-    const written = new Set();
     for (const row of place.rows) {
       const line = [
-        `row ${row.says.map(quoted).join(" + ")}`,
+        `row ${row.about === undefined ? "" : `${row.about}: `}${row.says.map(quoted).join(" + ")}`,
         row.to ? `→ ${row.to}` : "",
         row.slot ? `[${row.slot}]` : "",
       ];
       const heard = (row.hears ?? []).map((fact) => `  heard in it ${quoted(fact)}`);
-      const key = JSON.stringify([row.part, line, heard]);
-      if (written.has(key)) continue;
-      written.add(key);
       const list = parts.get(row.part) ?? [];
       list.push(`  ${line.filter(Boolean).join(" ")}`, ...heard.map((fact) => `  ${fact}`));
       parts.set(row.part, list);
@@ -84,16 +80,28 @@ export function fromText(/** @type {string} */ text) {
     if (!place) continue;
     if (line.startsWith("address ")) place.address = line.slice(8);
     else if (line.startsWith("title ")) place.title = line.slice(6);
+    else if (line.startsWith("about ")) place.record = line.slice(6);
     else if (line.startsWith("-- ")) part = line.slice(3);
     else if (line.startsWith("    heard in it ")) {
       const row = place.rows.at(-1);
       if (row) row.hears = [...(row.hears ?? []), ...inParts(line.slice(16))];
     } else if (line.startsWith("  ")) {
       const end = line.lastIndexOf("”") + 1;
-      const [, kind = "", said = ""] = /^ {2}(\w+) (“.*)$/.exec(line.slice(0, end)) ?? [];
+      const [, kind = "", about, said = ""] =
+        /^ {2}(\w+) (?:([^“]+): )?(“.*)$/.exec(line.slice(0, end)) ?? [];
       const [, to, slot = "", of, row, heard] = TAIL.exec(line.slice(end)) ?? [];
       if (kind === "row") {
-        place.rows.push({ part, to: to ?? "", slot, says: inParts(said) });
+        place.rows.push({
+          part,
+          to: to ?? "",
+          slot,
+          says: inParts(said),
+          ...(about === undefined ? {} : { about }),
+        });
+        if (about !== undefined) {
+          place.whose ??= {};
+          (place.whose[part] ??= []).push([about]);
+        }
         continue;
       }
       place.items.push({

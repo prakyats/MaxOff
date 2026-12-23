@@ -37,7 +37,7 @@ const HEARD = "a picture, or nothing to see: only a screen reader still says it"
 export const bare = (/** @type {string} */ text) =>
   text
     .toLowerCase()
-    .replace(/[.…:!?›→"“”'’()+]/g, "")
+    .replace(/[.…:!?›→"“”'’()+·]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 const plainFact = (/** @type {string} */ fact) => fact.replace(/^\[(.*)\]$/, "$1");
@@ -57,8 +57,16 @@ const keyOf = (/** @type {Item} */ item) =>
       ? `press ${bare(item.name)}`
       : `say ${bare(item.name)}`;
 const withoutView = (/** @type {string} */ address) => address.replace(/[?#].*$/, "");
-/** The part's own name, whatever it stands in: "This week › Team today" is "Team today". */
-const lastOf = (/** @type {string} */ part) => bare(part.split(" › ").at(-1) ?? "");
+/** "Review of “Asha: Comp leave”": whose line's button opened a place, and the button's own name. */
+const LINE_OF = / of “([^”]*)”$/;
+const lineOf = (/** @type {string} */ opener) => LINE_OF.exec(opener)?.[1]?.split(": ")[0];
+const buttonOf = (/** @type {string} */ opener) => opener.replace(LINE_OF, "");
+/** The part's own name, whatever it stands in, its count left out: "Leave 3 waiting" is "Leave waiting". */
+const lastOf = (/** @type {string} */ part) =>
+  bare(part.split(" › ").at(-1) ?? "")
+    .replace(/#/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 const samePart = (/** @type {string} */ a, /** @type {string} */ b) =>
   a === b || (a !== "" && b !== "" && lastOf(a) === lastOf(b));
 
@@ -153,14 +161,42 @@ function tapsIn(inventory) {
 }
 
 /**
- * The place in the new build that is this one: opened the same way; a sheet by its title; a list folded
- * out by a button that says a little more or less now ("Show all 12", "Show all 12 · 1 on leave"); or
- * the same inside.
+ * The place in the new build that is this one: opened the same way; a sheet by its title; the same
+ * record's panel, whatever opens it now ("Review", or the line itself); a list folded out by a button
+ * that says a little more or less ("Show all 12", "Show all 12 · 1 on leave"); or the same inside.
  */
 function twinOf(/** @type {Place} */ place, /** @type {Place[]} */ after) {
   const same = after.find((other) => idOf(other) === idOf(place));
   if (same || place.opened.length === 0) return same;
   const layers = after.filter((other) => other.opened.length > 0);
+  const keys = new Set(place.items.map(keyOf));
+  const shareOf = (/** @type {Place} */ other) => {
+    const theirs = new Set(other.items.map(keyOf));
+    const shared = [...keys].filter((key) => theirs.has(key)).length;
+    return { shared, share: shared / Math.max(1, Math.min(keys.size, theirs.size)) };
+  };
+  const nearest = (/** @type {Place[]} */ some, /** @type {number} */ least) => {
+    let best = /** @type {{ other: Place, share: number } | null} */ (null);
+    for (const other of some) {
+      const { shared, share } = shareOf(other);
+      if (share >= least && (least < 0.6 || shared >= 3) && (best === null || share > best.share))
+        best = { other, share };
+    }
+    return best?.other;
+  };
+  // The panel of one line, and what is opened in it: only the same line's.
+  const line = place.opened.map(lineOf).find(Boolean);
+  if (line) {
+    const theirs = layers.filter((other) => other.opened.map(lineOf).includes(line));
+    const button = bare(buttonOf(place.opened.at(-1) ?? ""));
+    const deeper = theirs.filter(
+      (other) =>
+        other.opened.length === place.opened.length &&
+        (place.opened.length === 1 || bare(buttonOf(other.opened.at(-1) ?? "")) === button),
+    );
+    const found = nearest(deeper.length > 0 ? deeper : theirs, 0.3);
+    if (found) return found;
+  }
   // What folds out on the page itself has the page's title, which says nothing about it.
   const pageTitle = after.find((other) => other.opened.length === 0)?.title;
   const titled =
@@ -176,17 +212,7 @@ function twinOf(/** @type {Place} */ place, /** @type {Place[]} */ after) {
     const [short, long] = opener.length < theirs.length ? [opener, theirs] : [theirs, opener];
     return short.split(" ").length >= 2 && long.startsWith(`${short} `);
   });
-  if (alike) return alike;
-  const keys = new Set(place.items.map(keyOf));
-  let best = /** @type {{ other: Place, share: number } | null} */ (null);
-  for (const other of layers) {
-    const theirs = new Set(other.items.map(keyOf));
-    const shared = [...keys].filter((key) => theirs.has(key)).length;
-    const share = shared / Math.max(1, Math.min(keys.size, theirs.size));
-    if (shared >= 3 && share >= 0.6 && (best === null || share > best.share))
-      best = { other, share };
-  }
-  return best?.other;
+  return alike ?? nearest(layers, 0.6);
 }
 
 /**
@@ -403,7 +429,7 @@ export function compare(live, fresh) {
     for (const { place, twin, matched } of places) {
       // The button that opened this is still on the page, and nothing was seen behind it: not proved
       // safe in the new build, or it took no press. That is no word on what was in there.
-      const opener = bare(place.opened.at(-1) ?? "");
+      const opener = bare(buttonOf(place.opened.at(-1) ?? ""));
       const unseen =
         !twin &&
         place.opened.length > 0 &&
@@ -814,6 +840,7 @@ export function table(parts, names) {
   /** @typedef {Finding & { who: Set<string>, again: Set<string> }} Line */
   /** @type {Map<string, Line[]>} */
   const changes = new Map();
+  const anyLine = (/** @type {string} */ place) => place.replace(/ of “[^”]*”(?=”)/g, "");
   const onPage = (/** @type {string} */ page) => page.replace(/ \([^()]*\)$/, "");
   const again = (/** @type {Line[]} */ group) => {
     const pages = new Set(
@@ -855,9 +882,11 @@ export function table(parts, names) {
     ]);
     const known = changes.get(key) ?? [];
     changes.set(key, known);
+    // The panels of many lines are one place here: "Review" of whoever it is.
+    const here = anyLine(finding.place);
     const line = known.find(
       ({ place }) =>
-        place === "" || finding.place === place || finding.place.startsWith(`${place} › `),
+        place === "" || here === anyLine(place) || here.startsWith(`${anyLine(place)} › `),
     );
     if (!line) {
       known.push({ ...finding, who: new Set([by]), again: new Set() });

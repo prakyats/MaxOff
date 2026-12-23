@@ -635,15 +635,23 @@ describe("the saved inventory", () => {
           { name: "On leave", part: "My clients", slot: "row", row: true, heard: true },
         ],
         rows: [
-          { part: "My clients", to: "/clients/:id", slot: "row", says: ["# overdue", "{client}"] },
+          {
+            part: "My clients",
+            to: "/clients/:id",
+            slot: "row",
+            says: ["# overdue", "{client}"],
+            about: "Lantern House",
+          },
           { part: "", to: "", slot: "", says: ["a + b", "c"], hears: ["{person}", "On leave"] },
         ],
+        whose: { "My clients": [["Lantern House"]] },
       },
       {
         page: "/tasks/:done",
         address: "/tasks/:id",
         opened: ["Task actions", "Edit “it” › now"],
         title: "Edit task",
+        record: "Cut the lamp teaser",
         items: [{ kind: "field", name: "", slot: "task-title" }],
       },
     ]);

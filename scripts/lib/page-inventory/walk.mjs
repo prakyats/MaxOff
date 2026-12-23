@@ -209,10 +209,10 @@ function partOf(/** @type {string[]} */ at, /** @type {{ read(text: string): str
  *   words: Words,
  *   canOpen: (control: { own?: string | undefined, slot: string, name: string }) => boolean,
  *   tabs?: number, only?: RegExp | null, follow?: boolean, log?: (line: string) => void,
- *   most?: number, deepest?: number, sure?: number,
+ *   most?: number, deepest?: number, sure?: number, kinds?: number,
  * }} WalkOptions `follow`: open what the pages link to as well; `most`, `deepest`: presses a page may
  *   take and how deep; `sure`: on how many pages a sheet must say the same before it is taken to say it
- *   on the rest
+ *   on the rest; `kinds`: behind the same button on many lines, so many kinds of line are opened
  * @typedef {{ path: string, page: string }} Listed
  */
 
@@ -247,7 +247,8 @@ export async function startWalk({
   log = () => {},
   most = MOST_PRESSES,
   deepest = DEEPEST,
-  sure = 3,
+  sure = Infinity,
+  kinds = 6,
 }) {
   const phone = width < 768;
   const context = await browser.newContext({
@@ -444,21 +445,59 @@ export async function startWalk({
     const keyOf = (/** @type {Thing} */ thing) =>
       JSON.stringify([thing.kind, words.read(thing.name), partOf(thing.at, words), thing.slot]);
 
-    /** What is worth pressing among these, once each: the same button in rows that differ, twice. */
-    const openersIn = (/** @type {Thing[]} */ things, /** @type {string} */ where) => {
-      /** @type {Map<string, Set<string>>} */
-      const taken = new Map();
-      /** @type {Map<number, string[]>} */
-      const rowWords = new Map();
+    /** What the row of each thing says, and whose it is: tells lines apart that carry the same button. */
+    const linesIn = (/** @type {Thing[]} */ things) => {
+      /** @type {Map<number, { says: Set<string>, names: [string, string][], words: string }>} */
+      const lines = new Map();
       for (const thing of things) {
         if (thing.row === 0) continue;
-        const list = rowWords.get(thing.row) ?? [];
-        list.push(words.read(thing.name));
-        rowWords.set(thing.row, list);
+        const line = lines.get(thing.row) ?? { says: new Set(), names: [], words: "" };
+        const read = words.read(thing.name);
+        line.says.add(read);
+        line.names.push(...words.about(thing.name));
+        // Its first words of its own, not a button's: "Comp leave", "Absent (proposed)".
+        if (line.words === "" && thing.kind === "text")
+          line.words = factsOf(read).find((fact) => !isOnlyData(fact)) ?? "";
+        lines.set(thing.row, line);
       }
-      /** @type {Map<string, number>} */
-      const likes = new Map();
-      return things.filter((thing) => {
+      const recordOf = (/** @type {Thing} */ thing) =>
+        recordsOf(lines.get(thing.row)?.names ?? [])[0] ?? "";
+      return {
+        recordOf,
+        kindOf: (/** @type {Thing} */ thing) =>
+          [...(lines.get(thing.row)?.says ?? [])].sort().join("|"),
+        /** What a person calls the line: a task's name; a person may have many, "Asha: Comp leave". */
+        lineOf: (/** @type {Thing} */ thing) => {
+          const line = lines.get(thing.row);
+          const record = recordOf(thing);
+          const person = line?.names.every(([kind]) => kind === "{person}") ?? false;
+          return record && person && line?.words ? `${record}: ${line.words}` : record;
+        },
+      };
+    };
+    /** Everything in sight, line by line: the same words on another line are another thing. */
+    const spotsOf = (/** @type {Thing[]} */ things) => {
+      const { recordOf, kindOf } = linesIn(things);
+      return new Map(
+        things.map((thing) => [
+          thing,
+          `${keyOf(thing)}|${recordOf(thing)}|${recordOf(thing) ? kindOf(thing) : ""}`,
+        ]),
+      );
+    };
+
+    /**
+     * What is worth pressing among `things`. The same button on many lines ("Review") is pressed once
+     * for each kind of line, up to `kinds`: which line stands for its kind goes by the record's name,
+     * never by its place in the list, so every reading opens the same ones.
+     * @param {Thing[]} things
+     * @param {Thing[]} among everything in sight, `things` included
+     * @param {string} where
+     * @param {Set<string>} pressed what was pressed on this page so far
+     */
+    const openersIn = (things, among, where, pressed) => {
+      const { kindOf, recordOf } = linesIn(among);
+      const open = things.filter((thing) => {
         if (thing.ref === undefined || thing.off || thing.commits) return false;
         if (!["button", "tab", "item", "select"].includes(thing.kind)) return false;
         const name = words.read(thing.name);
@@ -468,24 +507,40 @@ export async function startWalk({
           /-close$/.test(thing.own ?? "")
         )
           return false;
-        if (!thing.opens && !canOpen({ own: thing.own, slot: thing.slot, name: thing.name })) {
-          notOpened.add(`${where}: ${name || thing.slot}`);
-          return false;
-        }
-        const key = keyOf(thing);
-        const shape = (rowWords.get(thing.row) ?? []).sort().join("|");
-        const shapes = taken.get(key) ?? new Set();
-        if (shapes.has(shape) || shapes.size >= 2) return false;
-        const like = thing.own ? `${thing.kind} ${thing.own} ${partOf(thing.at, words)}` : key;
-        if ((likes.get(like) ?? 0) >= MOST_ALIKE) return false;
-        likes.set(like, (likes.get(like) ?? 0) + 1);
-        shapes.add(shape);
-        taken.set(key, shapes);
-        return true;
+        if (thing.opens || canOpen({ own: thing.own, slot: thing.slot, name: thing.name }))
+          return true;
+        notOpened.add(`${where}: ${name || thing.slot}`);
+        return false;
       });
+      /** @type {Map<string, Map<string, Thing>>} */
+      const byKey = new Map();
+      for (const thing of open) {
+        const lines = byKey.get(keyOf(thing)) ?? new Map();
+        const kind = kindOf(thing);
+        if (pressed.has(`${keyOf(thing)}|${kind}`)) continue;
+        const known = lines.get(kind);
+        if (!known || recordOf(thing) < recordOf(known)) lines.set(kind, thing);
+        byKey.set(keyOf(thing), lines);
+      }
+      /** @type {Map<string, number>} */
+      const likes = new Map();
+      const chosen = new Set();
+      for (const [key, lines] of [...byKey].sort(([a], [b]) => (a < b ? -1 : 1))) {
+        const own = [...lines.values()][0]?.own;
+        const some = [...lines].sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, kinds);
+        for (const [kind, thing] of some) {
+          // Under names that are data (a month's days) each is a key of its own: only so many of them.
+          const like = own ? `${thing.kind} ${own} ${partOf(thing.at, words)}` : key;
+          if ((likes.get(like) ?? 0) >= Math.max(MOST_ALIKE, kinds)) continue;
+          likes.set(like, (likes.get(like) ?? 0) + 1);
+          pressed.add(`${key}|${kind}`);
+          chosen.add(thing);
+        }
+      }
+      return open.filter((thing) => chosen.has(thing));
     };
 
-    /** @typedef {{ url: string, mark: ReturnType<typeof pageMark>, own: Set<string>, had: Set<string> }} Home `own`: what the page says as it opens; `had`: and in what was looked into so far */
+    /** @typedef {{ url: string, mark: ReturnType<typeof pageMark>, own: Set<string>, pressed: Set<string> }} Home `own`: what the page says as it opens; `pressed`: the kinds of button looked behind so far */
     /** @typedef {{ page: Page, settled: (calm: number, before?: ReturnType<typeof pageMark>) => Promise<ReturnType<typeof pageMark> | null> }} Tool */
 
     let shellDone = false;
@@ -536,8 +591,8 @@ export async function startWalk({
       const home = {
         url: base + path,
         mark: await page.evaluate(pageMark),
-        own: new Set(view.things.map(keyOf)),
-        had: new Set(view.things.map(keyOf)),
+        own: new Set(spotsOf(view.things).values()),
+        pressed: new Set(),
       };
       if (lookRound) await explore(tool, home, "every page", [], shell, [], budget);
       // A view found on the way is read; its buttons are the ones of the page it is a view of.
@@ -558,8 +613,19 @@ export async function startWalk({
      * @param {string[]} trail the keys pressed so far, to come back to this place
      * @param {{ left: number }} budget
      * @param {{ face: string, from: number }[]} within the sheets being looked into on the way here
+     * @param {Thing[]} among everything in sight there, `things` included
      */
-    const explore = async (tool, home, where, opened, things, trail, budget, within = []) => {
+    const explore = async (
+      tool,
+      home,
+      where,
+      opened,
+      things,
+      trail,
+      budget,
+      within = [],
+      among = things,
+    ) => {
       /** Lists a place, and what it adds to each sheet it was found in. */
       const note = (
         /** @type {string[]} */ path,
@@ -579,23 +645,31 @@ export async function startWalk({
       };
       const { page } = tool;
       const inLayer = trail.length > 0 && (await page.evaluate(pageMark)).layers > home.mark.layers;
-      const todo = openersIn(things, [where, ...opened].join(" › "));
+      const todo = openersIn(
+        things,
+        among,
+        [where, ...opened].join(" › "),
+        inLayer ? new Set() : home.pressed,
+      );
+      const { lineOf } = linesIn(among);
       /** Where each stood among its likes, so it is found again after the page was put back. */
       const order = new Map(
         todo.map((thing) => [
           thing,
-          things.filter((other) => keyOf(other) === keyOf(thing)).indexOf(thing),
+          among.filter((other) => keyOf(other) === keyOf(thing)).indexOf(thing),
         ]),
       );
       for (const thing of todo) {
         if (budget.left <= 0) return;
         const name = words.read(thing.name) || thing.slot;
+        // Which line's: "Review of “Asha: Comp leave”", so each request keeps a place of its own.
+        const step = lineOf(thing) ? `${name} of “${lineOf(thing)}”` : name;
         const state = states.get(addresses.get(where) ?? "")?.indexOf(where) ?? 0;
         if (opened.length === 0 && state >= 3 && ITS_PAST.test(name)) continue;
         const usual = opened.length === 0 ? constant.get(keyOf(thing)) : undefined;
         if (usual && usual.times >= sure) {
-          keep(where, [name], usual.title, usual.things);
-          alike.push({ page: where, opened: [name], face: usual.face });
+          keep(where, [step], usual.title, usual.things);
+          alike.push({ page: where, opened: [step], face: usual.face });
           continue;
         }
         budget.left -= 1;
@@ -643,7 +717,7 @@ export async function startWalk({
           // The app says by itself, a while after it opens, that it is open: no doing of this press.
           if (!tried.endsWith("/api/app-report")) stopped.add(`${here}: "${name}" tried ${tried}`);
         }
-        const path = [...opened, name];
+        const path = [...opened, step];
         if (after.at.replace(/\?.*/, "") !== before.at.replace(/\?.*/, "")) {
           // It goes to another page: a link in all but name.
           const place = places.get(JSON.stringify([where, opened]));
@@ -698,15 +772,26 @@ export async function startWalk({
           // The page itself changed: a tab, a view, a list opened out. Only what was not there is listed.
           const view = await readAtRest(tool, inLayer, `${here} › ${name}`);
           // Listed against the page as it opens, so the list is the same whatever was opened before it.
-          const own = inLayer ? new Set(things.map(keyOf)) : home.own;
-          const fresh = view.things.filter((inside) => !inside.shell && !own.has(keyOf(inside)));
+          const own = inLayer ? new Set(spotsOf(among).values()) : home.own;
+          const spots = spotsOf(view.things);
+          const fresh = view.things.filter(
+            (inside) => !inside.shell && !own.has(spots.get(inside) ?? ""),
+          );
           if (fresh.length > 0) {
             note(path, view.title, fresh);
             if (follow) for (const inside of fresh) if (inside.to !== undefined) queueUp(inside.to);
-            const unseen = inLayer ? fresh : fresh.filter((inside) => !home.had.has(keyOf(inside)));
-            for (const inside of unseen) home.had.add(keyOf(inside));
             if (trail.length + 1 < deepest)
-              await explore(tool, home, where, path, unseen, [...trail, key], budget, within);
+              await explore(
+                tool,
+                home,
+                where,
+                path,
+                fresh,
+                [...trail, key],
+                budget,
+                within,
+                view.things,
+              );
           }
         }
         if (inLayer) await stepBack(tool, before);

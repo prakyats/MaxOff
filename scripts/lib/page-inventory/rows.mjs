@@ -294,6 +294,15 @@ export async function makeRows(studio, { log = () => {} } = {}) {
   log("client work");
 
   // ── Tasks: one in each state ─────────────────────────────────────────────────────────────────────
+  // Each due at a minute of its own: the app puts two of the same minute in any order, and a list that
+  // folds would then show another one of them on the next database.
+  const made = { today: 0, other: 0 };
+  const dueOn = (/** @type {number} */ day) => {
+    const nth = (made[day === 0 ? "today" : "other"] += 1);
+    const minutes = day === 0 ? 23 * 60 + 58 - nth : 17 * 60 + nth;
+    const two = (/** @type {number} */ part) => String(part).padStart(2, "0");
+    return istAt(istDay(day), `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`);
+  };
   const task = async (
     /** @type {string} */ key,
     /** @type {string} */ title,
@@ -313,7 +322,7 @@ export async function makeRows(studio, { log = () => {} } = {}) {
         task_type_id: normal,
         client_id: null,
         priority: "medium",
-        due_at: istAt(istDay(Math.max(day, 1)), "18:00"),
+        due_at: dueOn(Math.max(day, 1)),
         assignee_ids: people,
         primary_owner_id: people[0],
         approving_admin_id: approver,
@@ -325,7 +334,7 @@ export async function makeRows(studio, { log = () => {} } = {}) {
     if (day < 1) {
       await db.rpc(by, "task_update_assignment", {
         task_id: ids[key],
-        changes: { due_at: istAt(istDay(day), day === 0 ? "23:45" : "18:00") },
+        changes: { due_at: dueOn(day) },
       });
     }
     return ids[key];
@@ -404,7 +413,7 @@ export async function makeRows(studio, { log = () => {} } = {}) {
     event_start_at: from,
     event_end_at: to,
     location: where,
-    due_at: istAt(istDay(Math.max(day, 1)), "18:00"),
+    due_at: dueOn(Math.max(day, 1)),
   });
   const running = /** @type {const} */ ([iso(-40), iso(150)]);
   const later = /** @type {const} */ ([iso(160, "23:20"), iso(220)]);
