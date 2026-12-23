@@ -714,11 +714,11 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "What was copied is handed in with the task, under the name of whoever pasted the link. Nobody is told when a copy finishes. Google's time is nobody's: a link pasted before the due time is on time, and the task isn't overdue while it is copied.",
+              text: "What was copied is handed in with the task, under the name of whoever pasted the link. Nobody is told when a copy finishes; whoever pasted the link hears only when more is missing than MaxOff said before the copy. Google's time is nobody's: a link pasted before the due time is on time, and the task isn't overdue while it is copied.",
             },
             {
               kind: "note",
-              text: '"Private" means MaxOff can\'t open the link. "Ask the sender" copies a message for them: they set the link to "Anyone with the link" in Google Drive. MaxOff looks again every day for 7 days; "Check again" looks now.',
+              text: '"Private" means MaxOff can\'t open the link. "Ask the sender" copies a message for them: they set the link to "Anyone with the link" in Google Drive. MaxOff looks again every day for 7 days, then stops and tells you; "Check again" looks now.',
             },
             {
               kind: "note",

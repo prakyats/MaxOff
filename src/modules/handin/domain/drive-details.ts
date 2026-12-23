@@ -142,13 +142,16 @@ function helpWith(link: DriveLink, viewer: LinkViewer): Help {
         : failedHelp(link);
     case "partly":
       return { why: null, acts: ["again"] };
-    case "waits_for_owner":
+    case "waits_for_owner": {
+      // A link nobody has asked to copy yet is only looked at.
+      const it = link.started ? "The copy" : "It";
       return {
         why: viewer.owner
-          ? "MaxOff can't reach the studio's Drive. It carries on once you reconnect it."
-          : "The Owner has to reconnect Google Drive. It then carries on by itself.",
+          ? `MaxOff can't reach the studio's Drive. ${it} carries on once you reconnect it.`
+          : `The Owner has to reconnect Google Drive. ${it} then carries on by itself.`,
         acts: ["reconnect"],
       };
+    }
     case "stuck":
       return { why: "Nothing has moved for 30 minutes.", acts: ["again"] };
     case "not_started":
