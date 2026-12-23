@@ -214,7 +214,7 @@ describe("a session's status", () => {
     expect(status).toMatchObject({ state: "complete", file: { id: "drive1", md5Checksum: null } });
   });
 
-  it.each([404, 410])("is gone on %i", async (code) => {
+  it.each([404, 410, 499])("is gone on %i", async (code) => {
     const google = fakeGoogle(() => new Response(null, { status: code }));
     await expect(sessionStatus(google.fetch, { sessionUrl: SESSION, size: 1 })).resolves.toEqual({
       state: "gone",

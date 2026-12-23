@@ -313,8 +313,9 @@ export type StartAnswer =
     };
 
 type RawStart = {
-  /** `space_old`: too big by a count of the space that is too old to refuse anybody on. */
-  outcome: "already_added" | "resume" | "wait" | "space_old" | "space_full" | "start";
+  outcome: "already_added" | "resume" | "wait" | "space_full" | "start";
+  /** Too big by a count of the space that is too old to refuse anybody on. */
+  count_is_old?: boolean;
   file_id?: string;
   version: number;
   seconds?: number;
@@ -420,14 +421,13 @@ export async function startFile(input: {
     return { kind: "refused", refused: "left_out" };
   const service = createServiceSupabase();
   let raw = await askToStart(input);
-  if (raw.outcome === "space_old") {
+  if (raw.count_is_old) {
     const { orgId } = await taskForFolder(input.taskId);
     await refreshDriveQuota({ service, orgId, fetchImpl: fetch, now: systemClock() });
     raw = await askToStart(input);
   }
   if (raw.outcome === "wait") return { kind: "refused", refused: "limit" };
-  if (raw.outcome === "space_full" || raw.outcome === "space_old")
-    return { kind: "refused", refused: "no_space" };
+  if (raw.outcome === "space_full") return { kind: "refused", refused: "no_space" };
   const fileId = raw.file_id;
   if (!fileId) throw new AppError("INTERNAL");
   if (raw.outcome === "already_added")
