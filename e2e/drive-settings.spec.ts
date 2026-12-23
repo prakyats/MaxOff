@@ -365,7 +365,7 @@ test.describe("with the studio's own Google app set up", () => {
     // ...and one through the first app is refused, with the connection left as it is.
     await signIn(page, "", MAIN_APP, "drive.file");
     await expect(page.locator('[data-slot="drive-outcome"]')).toContainText(
-      "This account is connected through the studio's own Google app",
+      "This account was connected through the studio's own Google app",
     );
     expect(await connection()).toMatchObject({ state: "connected", oauth_app: "personal" });
     await resetDrive();

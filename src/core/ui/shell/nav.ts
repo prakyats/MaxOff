@@ -422,7 +422,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     key: "drive",
     label: "Google Drive",
     href: "/settings/drive",
-    description: "The archive account and its space.",
+    description: "Where handed-in files are saved, and the space left.",
     permission: "drive.manage",
     arrivesIn: "8.3",
     ready: true,

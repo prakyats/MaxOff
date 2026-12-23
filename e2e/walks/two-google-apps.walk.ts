@@ -54,15 +54,17 @@ test("the Owner reads what is true of the connection, and each button leads to t
   await expect(card.getByText(/files handed in on tasks/i)).toHaveCount(1);
   await expect(page.getByText(/archiv/i)).toHaveCount(0);
 
-  const connected = (await card.getByRole("heading", { name: "Connected" }).count()) > 0;
+  const connected =
+    (await card.getByRole("heading", { name: "Connected", exact: true }).count()) > 0;
   const through = card.locator('[data-slot="drive-through"]');
   const notice = card.locator('[data-slot="drive-notice"]');
   await expect(card.locator('[data-slot="drive-app-faults"]')).toHaveCount(0);
   const to = await signInLeadsTo(page);
   expect(to.hostname).toBe("accounts.google.com");
-  expect(to.searchParams.get("redirect_uri")).toBe(
-    new URL("/api/drive/callback", page.url()).toString(),
-  );
+  // Back to this very preview, the address Google knows (a local try runs beside the address it was built for).
+  const back = new URL("/api/drive/callback", page.url());
+  if (back.hostname !== "localhost")
+    expect(to.searchParams.get("redirect_uri")).toBe(back.toString());
   const own = to.searchParams.get("scope") === OWN_APP;
   if (!own) expect(to.searchParams.get("scope")).toBe(FIRST_APP);
   info.annotations.push({
@@ -91,6 +93,10 @@ test("the Owner reads what is true of the connection, and each button leads to t
     connected && !own ? 1 : 0,
   );
   await expectNoHorizontalScroll(page);
+  await info.attach("the connection", {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: "image/png",
+  });
   expect(errors, "no script on the way threw").toEqual([]);
 
   // Back goes to Settings, as from every section.
