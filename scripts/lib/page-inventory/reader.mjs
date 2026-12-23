@@ -12,6 +12,7 @@
  *   own?: string,         // its own data-slot or data-action
  *   ref?: number,         // data-inventory-ref, to press it
  *   opens?: boolean,      // it says itself that it opens something
+ *   menu?: boolean,       // what it opens is a menu
  *   commits?: boolean,    // a submit or a solid commit button
  *   off?: boolean,        // disabled
  *   on?: boolean,         // chosen: a tab, a filter, a box
@@ -377,6 +378,7 @@ export function readPage({ inLayer, from = 1 }) {
         ...(ownSlot && ownSlot !== "button" ? { own: ownSlot } : {}),
         ...(el instanceof HTMLAnchorElement ? { to: el.getAttribute("href") ?? "" } : {}),
         ...(opensItself ? { opens: true } : {}),
+        ...(el.getAttribute("aria-haspopup") === "menu" ? { menu: true } : {}),
         ...(submits ||
         ((variant === "primary" || variant === "danger" || variant === "approve") &&
           !el.hasAttribute("data-opens"))

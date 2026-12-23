@@ -29,6 +29,8 @@ import { wordsReader } from "../scripts/lib/page-inventory/words.mjs";
  * playwright.config.ts), and a database it ran on is reset before the suite runs there again.
  */
 test.describe.configure({ mode: "serial" });
+// It says in words what is gone; a recording of every page would take a third of its time.
+test.use({ trace: "off" });
 
 const FOLDER = "e2e/inventory";
 const APPROVED = `${FOLDER}/removed-with-approval.txt`;
@@ -39,7 +41,7 @@ const AT_ONCE = 5;
 const LABELS = { owner: "owner", admin: "admin", staff: "crew" } as const;
 
 type Walk = Awaited<ReturnType<typeof startWalk>>;
-type Reader = { role: (typeof ROLES)[number]; width: (typeof WIDTHS)[number]; walk: Walk };
+type Reader = { role: (typeof ROLES)[number]; walk: Walk };
 const readers: Reader[] = [];
 let ids: Record<string, string> = {};
 let unlock = async () => {};
@@ -77,81 +79,86 @@ test("a studio of its own, and its people signed in", async ({ browser, baseURL 
   unlock = lock.close;
   const words = wordsReader(await namesOf(studio));
   const canOpen = openerCheck(provedOpeners(process.cwd()));
-  for (const width of WIDTHS) {
-    const walks = await Promise.all(
-      ROLES.map((role) =>
-        startWalk({
-          browser,
-          app,
-          base: lock.base,
-          role,
-          width,
-          person: studio.people[role],
-          words,
-          canOpen,
-          tabs: 1,
-          follow: false,
-          sure: 1,
-        }),
-      ),
-    );
-    readers.push(...ROLES.map((role, index) => ({ role, width, walk: walks[index]! })));
-  }
+  const walks = await Promise.all(
+    ROLES.map((role) =>
+      startWalk({
+        browser,
+        app,
+        base: lock.base,
+        role,
+        width: WIDTHS[0],
+        narrow: WIDTHS[1],
+        person: studio.people[role],
+        words,
+        canOpen,
+        tabs: 1,
+        follow: false,
+        // Of what a press opens only the menus: the whole comparison opens the rest.
+        menus: true,
+        kinds: 1,
+        deepest: 1,
+      }),
+    ),
+  );
+  readers.push(...ROLES.map((role, index) => ({ role, walk: walks[index]! })));
 });
 
-for (const width of WIDTHS) {
-  const most = Math.max(
-    ...ROLES.map((role) => KEPT.filter(([, roles]) => roles.includes(role)).length),
-  );
-  for (let from = 0; from < most; from += AT_ONCE) {
-    test(`the pages at ${width} px, from the ${from + 1}. on`, async () => {
-      await Promise.all(
-        readers
-          .filter((reader) => reader.width === width)
-          .map(({ role, walk }) =>
-            walk.read(pagesFor(role, ids, KEPT).slice(from, from + AT_ONCE)),
-          ),
-      );
-    });
-  }
+const most = Math.max(
+  ...ROLES.map((role) => KEPT.filter(([, roles]) => roles.includes(role)).length),
+);
+for (let from = 0; from < most; from += AT_ONCE) {
+  test(`the pages, from the ${from + 1}. on`, async () => {
+    await Promise.all(
+      readers.map(({ role, walk }) =>
+        walk.read(pagesFor(role, ids, KEPT).slice(from, from + AT_ONCE)),
+      ),
+    );
+  });
 }
 
-for (const width of WIDTHS) {
-  for (const role of ROLES) {
-    test(`${LABELS[role]}, ${width} px: nothing is gone without the owner's yes`, async () => {
-      const reader = readers.find((each) => each.role === role && each.width === width);
-      const now = reader!.walk.found();
-      expect(now.warnings, "every page answered and came to rest").toEqual([]);
-      const file = `${FOLDER}/${LABELS[role]}-${width}.txt`;
+test("nothing is gone without the owner's yes", () => {
+  // Every role's and width's, so one run says it all.
+  const wrong: string[] = [];
+  const gone: string[] = [];
+  const changed: string[] = [];
+  const written: [string, string][] = [];
+  const removals = approvedRemovals(readFileSync(APPROVED, "utf8"));
+  for (const { role, walk } of readers) {
+    for (const width of WIDTHS) {
+      const who = LABELS[role];
+      const now = walk.found(width);
+      // A page this role is sent away from is on no list; once it was on one, it is gone.
+      wrong.push(...now.warnings.filter((warning) => !warning.includes(": answered with /")));
+      const file = `${FOLDER}/${who}-${width}.txt`;
       const kept = existsSync(file) ? fromText(readFileSync(file, "utf8")) : { places: [] };
       const { findings, added } = compare({ ...now, ...kept, role, width }, now);
-      const yes = approvedRemovals(readFileSync(APPROVED, "utf8")).filter(
-        ({ who }) => who === "all" || who === LABELS[role],
-      );
       const allowed = ({ page, what }: Finding) =>
-        yes.some((removal) => removal.page === page && removal.what === what);
-      const gone = findings
-        .filter((each) => (each.status === "gone" || each.status === "unseen") && !allowed(each))
-        .map(
-          ({ page, place, part, what }) =>
-            `${istDay()} | ${LABELS[role]} | ${page} | ${what} | (his words) (stood in ${[place, part].filter(Boolean).join(", ") || "the page itself"})`,
+        removals.some(
+          (yes) => (yes.who === "all" || yes.who === who) && yes.page === page && yes.what === what,
         );
-      expect(gone, `gone. Put it back, or with the owner's yes a line each in ${APPROVED}`).toEqual(
-        [],
-      );
-      if (WRITE) {
-        writeFileSync(file, toText(now, "What this role finds on each page (`pnpm inventory`)."));
-        return;
+      for (const each of findings) {
+        const lost =
+          each.status === "gone" ||
+          each.status === "unseen" ||
+          (each.status === "line" && each.now === "");
+        // A list in another order may fold away another line of it: still there, one tap further.
+        if (each.status === "line" && !lost) continue;
+        const spot = [each.place, each.part].filter(Boolean).join(", ") || "the page itself";
+        if (!lost) changed.push(`${who} ${width}, ${each.page}: ${each.what} is now ${each.now}`);
+        else if (!allowed(each))
+          gone.push(
+            `${istDay()} | ${who} | ${each.page} | ${each.what} | (his words) (${width} px, stood in ${spot})`,
+          );
       }
-      const changed = [
-        ...findings
-          .filter((each) => each.status !== "gone" && each.status !== "unseen")
-          .map(({ page, what, now: where }) => `${page}: ${what} is now ${where}`),
-        ...added.map(({ page, what }) => `${page}: new: ${what}`),
-      ];
-      expect(changed, `nothing lost, but ${file} is out of date: run \`pnpm inventory\``).toEqual(
-        [],
-      );
-    });
+      changed.push(...added.map(({ page, what }) => `${who} ${width}, ${page}: new: ${what}`));
+      written.push([file, toText(now, "What this role finds on each page (`pnpm inventory`).")]);
+    }
   }
-}
+  expect(wrong, "every page answered and came to rest").toEqual([]);
+  expect(gone, `gone. Put it back, or with the owner's yes a line each in ${APPROVED}`).toEqual([]);
+  if (WRITE) for (const [file, text] of written) writeFileSync(file, text);
+  else
+    expect(changed, "nothing lost, but the lists are out of date: run `pnpm inventory`").toEqual(
+      [],
+    );
+});

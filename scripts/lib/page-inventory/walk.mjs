@@ -209,10 +209,12 @@ function partOf(/** @type {string[]} */ at, /** @type {{ read(text: string): str
  *   words: Words,
  *   canOpen: (control: { own?: string | undefined, slot: string, name: string }) => boolean,
  *   tabs?: number, only?: RegExp | null, follow?: boolean, log?: (line: string) => void,
- *   most?: number, deepest?: number, sure?: number, kinds?: number,
+ *   most?: number, deepest?: number, sure?: number, kinds?: number, narrow?: number,
+ *   menus?: boolean,
  * }} WalkOptions `follow`: open what the pages link to as well; `most`, `deepest`: presses a page may
  *   take and how deep; `sure`: on how many pages a sheet must say the same before it is taken to say it
- *   on the rest; `kinds`: behind the same button on many lines, so many kinds of line are opened
+ *   on the rest; `kinds`: behind the same button on many lines, so many kinds of line are opened;
+ *   `menus`: only what opens a menu is pressed; `narrow`: each page once more in a window that wide, without loading it again or pressing anything
  * @typedef {{ path: string, page: string }} Listed
  */
 
@@ -230,7 +232,7 @@ export async function walk(/** @type {WalkOptions & { pages: Listed[] }} */ { pa
 /**
  * Signs in, and reads the pages it is asked for: `read` may be called again with others.
  * @param {WalkOptions} options
- * @returns {Promise<{ read: (pages: Listed[]) => Promise<void>, found: () => Inventory, close: () => Promise<void> }>}
+ * @returns {Promise<{ read: (pages: Listed[]) => Promise<void>, found: (at?: number) => Inventory, close: () => Promise<void> }>}
  */
 export async function startWalk({
   browser,
@@ -249,6 +251,8 @@ export async function startWalk({
   deepest = DEEPEST,
   sure = Infinity,
   kinds = 6,
+  narrow = 0,
+  menus = false,
 }) {
   const phone = width < 768;
   const context = await browser.newContext({
@@ -278,6 +282,8 @@ export async function startWalk({
   const warnings = [];
   /** @type {Map<string, Place>} */
   const places = new Map();
+  /** The same pages in the narrow window. @type {Map<string, Place>} */
+  const narrowPlaces = new Map();
   /**
    * Sheets already looked into, by all they say: the same sheet on another page is not opened up
    * again, and what was found in it is copied there at the end, whichever page came first.
@@ -403,15 +409,16 @@ export async function startWalk({
       /** @type {string} */ title,
       /** @type {Thing[]} */ things,
       /** @type {Thing[]} */ sight = things,
+      into = places,
     ) => {
       const { items, rows, lines } = readable(things, { words, base });
       // Whose lines stand there counts all in sight: another day may have the very same line.
       const { whose } = readable(sight, { words, base });
       const id = JSON.stringify([page, opened]);
-      const place = places.get(id);
+      const place = into.get(id);
       const record = recordsOf(words.about(title))[0];
       if (!place) {
-        places.set(id, {
+        into.set(id, {
           page,
           address: addresses.get(page) ?? page,
           opened,
@@ -502,6 +509,7 @@ export async function startWalk({
       const { kindOf, recordOf } = linesIn(among);
       const open = things.filter((thing) => {
         if (thing.ref === undefined || thing.off || thing.commits) return false;
+        if (menus && !thing.menu) return false;
         if (!["button", "tab", "item", "select"].includes(thing.kind)) return false;
         const name = words.read(thing.name);
         if (
@@ -600,7 +608,16 @@ export async function startWalk({
       if (lookRound) await explore(tool, home, "every page", [], shell, [], budget);
       // A view found on the way is read; its buttons are the ones of the page it is a view of.
       if (listed.has(where)) await explore(tool, home, where, [], own, [], budget);
-      if (budget.left <= 0) warnings.push(`${where}: stopped after ${most} presses`);
+      if (narrow > 0) {
+        await page.setViewportSize({ width: narrow, height: 812 });
+        await tool.settled(100);
+        const small = await readAtRest(tool, false, where);
+        const inFrame = small.things.filter((thing) => thing.shell);
+        const onPage = small.things.filter((thing) => !thing.shell);
+        keep(where, [], small.title, onPage, onPage, narrowPlaces);
+        if (lookRound) keep("every page", [], "", inFrame, inFrame, narrowPlaces);
+      }
+      if (most > 0 && budget.left <= 0) warnings.push(`${where}: stopped after ${most} presses`);
       log(
         `${role} ${width} ${where} ${most - budget.left} presses, ${Math.round(performance.now() - started)} ms`,
       );
@@ -979,12 +996,12 @@ export async function startWalk({
         if (again) copy(page, path, again);
       }
     };
-    const found = () => {
+    const found = (at = width) => {
       for (const { page, opened, face } of alike.splice(0)) copy(page, opened, face);
       return {
         role,
-        width,
-        places: [...places.values()].sort((a, b) =>
+        width: at,
+        places: [...(at === narrow ? narrowPlaces : places).values()].sort((a, b) =>
           JSON.stringify([a.page, a.opened]) < JSON.stringify([b.page, b.opened]) ? -1 : 1,
         ),
         notOpened: [...notOpened].sort(),
