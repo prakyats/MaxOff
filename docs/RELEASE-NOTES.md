@@ -11,8 +11,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 **What ships (the Owner's approved sample, version A, 22 Dec 2026):** the Owner's Approvals in the calm Today's rows. An
 Admin's Approvals is exactly as it was.
-- **One line a row:** a name and the one fact that decides it ("Meera · Absent · Fri 18", "Kiran · ₹385 · Food"), under each
-  kind's heading with its count. Tap the line for everything else; Back returns to the same place.
+- **One line a row:** a name and the one fact that decides it ("Meera · Absent (proposed) · Fri 18", "Kiran · ₹385 ·
+  Food"), under each kind's heading with its count. Tap the line for everything else; Back returns to the same place.
 - **A long group shows its oldest three, then "Show all 14",** so every kind that waits is near the top.
 - **On a laptop, two columns:** people on the left, expenses and the Crew's tasks on the right.
 - **A task's panel lists the files handed in, by name;** tap one to open it in Drive. Before, the task had to be opened first.
@@ -29,6 +29,24 @@ Admin's Approvals is exactly as it was.
 **What the Crew will notice:** "This week" is shorter and quieter, and says the same.
 
 **After the release, on its own:** nothing runs. No migration.
+
+## Google Drive: ready for the studio's own Google app (`phase-v55`)
+
+**Not released yet.** Ships on its own tag after its PR run and the proof on staging (`docs/handoff/phase-v55.md`). It
+prepares the Drive connection for pasted Drive links, which come later. Nothing about adding, opening or leaving out files
+changes.
+
+### What the Owner will notice
+- **Settings → Google Drive says what is true today:** handed-in files and files sent by an upload link are saved there. It
+  no longer promises that archiving comes later.
+- **Later, once the studio's own Google app is set up:** the same page asks you to reconnect once, says what Google will ask,
+  and then reads "Through the studio's own Google app." Reconnect with the same Google account.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+### What happens on its own
+- One database change: MaxOff remembers which Google app made the connection, and renews it with that one. No data is touched.
 
 ## v4.11.0: The calm Today (`calm-today`)
 
