@@ -57,6 +57,7 @@ export {
   higherIsBetterWords,
   LOAD_GROUPS,
   lowerIsBetterWords,
+  tileNote,
   type MyAdminFacts,
   type MyClientRow,
   myRowKey,
@@ -178,17 +179,7 @@ export {
   type StuckTone,
 } from "./domain/stuck";
 export { ByClientRows, ByClientSkeleton } from "./components/by-client";
-export {
-  NoTicksCards,
-  OpenByStage,
-  ProjectStages,
-  WaitingByAge,
-  WaitingCardsSkeleton,
-  WAITING_GRID_CLASS,
-  SlowestSteps,
-  StuckCardSkeleton,
-  StuckNow,
-} from "./components/stuck";
+export { StageFolds, StageFoldsSkeleton, StuckCardSkeleton, StuckNow } from "./components/stuck";
 export {
   type AdminFacts,
   boardBar,
@@ -246,12 +237,14 @@ export {
 } from "./components/owner-reports";
 export { PeriodControls } from "./components/period-controls";
 export {
+  CLIENT_WORK_CONTROLS,
   clientWorkQuery,
   clientWorkView,
   type ClientWorkView,
   ClientWorkViewSwitch,
 } from "./components/client-work-view";
 export { AdminCard, AdminJumpList, TeamStrip } from "./components/by-admin";
+export { TeamStripSkeleton } from "./components/team-strip-skeleton";
 /** The Reports landing (v3.7): the Work and Tasks cards (Team and Money are their modules'). */
 export { WorkCard, WorkCardSkeleton } from "./components/brief";
 export { TasksCard, TasksCardSkeleton } from "./components/tasks-card";
@@ -275,13 +268,16 @@ export {
   type PeopleSort,
   PEOPLE_SORTS,
   PEOPLE_SORT_LABELS,
+  peopleQuery,
   type PersonTasks,
   sortPeople,
-  sortQuery,
   subtotal,
   type Subtotal,
+  wantsAllNumbers,
 } from "./domain/tasks-by-person";
 export {
+  AllNumbersLink,
+  PEOPLE_ASIDE,
   PeopleBlockSkeleton,
   PeopleBlockView,
   PeopleSortControl,
@@ -304,5 +300,7 @@ export {
   sortLate,
   splitLate,
 } from "./domain/late-tasks";
-/** App speed (owner 23 Dec 2026): a phone's times, counted without a name (`POST /api/app-speed`). */
+/** App speed (owner 23 Dec 2026): the Owner's page, and a phone's times, counted without a name. */
 export { countAppSpeed } from "./actions/background";
+export { AppSpeedReport, AppSpeedSkeleton } from "./components/app-speed";
+export { getAppSpeed } from "./data/app-speed";

@@ -48,9 +48,34 @@ export function parsePeopleSort(params: Record<string, string | string[] | undef
   return PEOPLE_SORTS.find((sort) => sort === value) ?? "name";
 }
 
-/** The address part a sort adds: nothing for the default. */
-export function sortQuery(sort: PeopleSort): string | undefined {
-  return sort === "name" ? undefined : `sort=${sort}`;
+/** "All numbers" on a phone (owner 23 Dec 2026): the address says so, else a line a person. */
+export function wantsAllNumbers(params: Record<string, string | string[] | undefined>): boolean {
+  const raw = params.all;
+  return (Array.isArray(raw) ? raw[0] : raw) === "1";
+}
+
+/** What the view adds to a period's address: nothing for the defaults. */
+export function peopleQuery(sort: PeopleSort, all: boolean): string | undefined {
+  const parts = [...(sort === "name" ? [] : [`sort=${sort}`]), ...(all ? ["all=1"] : [])];
+  return parts.join("&") || undefined;
+}
+
+/**
+ * A person on a phone in one line: "3 done, 1 late · 1 open", then what is overdue, apart because it is
+ * red. Only what there is; "No tasks" when there is nothing.
+ */
+export function personLine(
+  row: Pick<PersonTasks, "ownedCompleted" | "onTime" | "openNow" | "overdueNow">,
+): { quiet: string; overdue: string | null } {
+  const late = row.ownedCompleted - row.onTime;
+  const quiet = [
+    ...(row.ownedCompleted > 0
+      ? [`${row.ownedCompleted} done${late > 0 ? `, ${late} late` : ""}`]
+      : []),
+    ...(row.openNow > 0 ? [`${row.openNow} open`] : []),
+  ].join(" · ");
+  const overdue = row.overdueNow > 0 ? `${row.overdueNow} overdue` : null;
+  return { quiet: quiet || (overdue ? "" : "No tasks"), overdue };
 }
 
 function byName(a: PersonTasks, b: PersonTasks): number {

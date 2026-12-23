@@ -136,11 +136,22 @@ export const LATE_CHARTS_FROM = 3;
  * v3.15 T2: the "see the rest" row's words: "See the overdue task" (or "See the late task") for one,
  * "See both tasks" for two, "See all 5" from three.
  */
-export function seeAllWords(facts: readonly DelayFact[]): string {
+export function seeAllWords(
+  employees: readonly DelayFact[],
+  /** Listed apart in the same row: named when they are all there is ("See all 0", 23 Dec 2026). */
+  freelancers: readonly DelayFact[] = [],
+): string {
+  const facts = employees.length > 0 ? employees : freelancers;
   if (facts.length === 1) {
     const only = facts[0];
     return only && isOverdue(only) ? "See the overdue task" : "See the late task";
   }
   if (facts.length === 2) return "See both tasks";
   return `See all ${facts.length}`;
+}
+
+/** The charts' line: "most: Maple & Moss Florists, 3" (the chart's first bar). */
+export function lateFoldWords(byLabel: readonly DelayGroup[]): string {
+  const most = byLabel[0];
+  return most ? `most: ${most.label}, ${most.count}` : "";
 }

@@ -1,4 +1,5 @@
 import { formatRupees } from "@/core/lib/rupees";
+import { Fact, FactLine } from "@/core/ui/composites/fact-line";
 import { LANDING_CELLS, LandingBar, LandingCell } from "@/core/ui/composites/landing-card";
 import { Button } from "@/core/ui/primitives/button";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
@@ -92,6 +93,10 @@ export function MoneyFigures({
           label={visible ? `${Math.round(share)}% of potential achieved` : undefined}
         />
       </div>
+      <MoneyLine
+        onHold={visible ? formatRupees(totals.onHold) : MASKED_AMOUNT}
+        notPriced={visible ? totals.notPriced : "•"}
+      />
       <div className={LANDING_CELLS}>
         <LandingCell
           slot="money-on-hold"
@@ -150,12 +155,25 @@ export function MoneyFailed({ month, onRetry }: { month: string; onRetry: () => 
   );
 }
 
+/** On hold · Not priced on a phone: the two cells in one quiet line, masked as they are. */
+function MoneyLine({ onHold, notPriced }: { onHold: string; notPriced: number | string }) {
+  return (
+    <FactLine slot="money-line" className="-mt-1.5 gap-x-4 text-xs md:hidden">
+      <Fact figure={onHold}> on hold</Fact>
+      <Fact figure={notPriced}> not priced</Fact>
+    </FactLine>
+  );
+}
+
 function MaskedCells() {
   return (
-    <div className={LANDING_CELLS}>
-      <LandingCell slot="money-on-hold" figure={MASKED_AMOUNT} label="On hold" />
-      <LandingCell slot="money-not-priced" figure="•" label="Not priced" />
-    </div>
+    <>
+      <MoneyLine onHold={MASKED_AMOUNT} notPriced="•" />
+      <div className={LANDING_CELLS}>
+        <LandingCell slot="money-on-hold" figure={MASKED_AMOUNT} label="On hold" />
+        <LandingCell slot="money-not-priced" figure="•" label="Not priced" />
+      </div>
+    </>
   );
 }
 

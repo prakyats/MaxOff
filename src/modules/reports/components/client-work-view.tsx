@@ -5,6 +5,9 @@ import { type Period, periodHref } from "../domain/work-report";
 
 export type ClientWorkView = "client" | "admin";
 
+/** The switch and the period: one row from `md` up (it wraps when the dates are long), two on a phone. */
+export const CLIENT_WORK_CONTROLS = "md:flex md:flex-wrap md:items-center md:gap-x-3";
+
 const VIEWS = [
   { view: "client", label: "By client" },
   { view: "admin", label: "By Admin" },
@@ -38,7 +41,7 @@ export function ClientWorkViewSwitch({
     <nav
       aria-label="Group by"
       data-slot="client-work-view"
-      className="bg-muted mb-3 grid grid-cols-2 gap-1 rounded-lg p-1 md:inline-grid md:w-64"
+      className="bg-muted mb-3 grid grid-cols-2 gap-1 rounded-lg p-1 md:mb-4 md:w-64 md:flex-none"
     >
       {VIEWS.map((item) => (
         <ViewLink
@@ -47,7 +50,7 @@ export function ClientWorkViewSwitch({
           scroll={false}
           aria-current={view === item.view ? "page" : undefined}
           className={cn(
-            "focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2",
+            "focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 md:min-h-9",
             view === item.view
               ? "bg-background text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground active:bg-background/60",

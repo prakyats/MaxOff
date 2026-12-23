@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/lib/utils";
 import { type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { DrillLink } from "@/core/ui/composites/drill-link";
+import { Fact, FactLine } from "@/core/ui/composites/fact-line";
 
 import {
   type AdminFacts,
@@ -30,6 +31,7 @@ import {
   PartCounts,
   PartsBar,
   partsLabel,
+  teamLine,
   TONE_TEXT,
 } from "./glance";
 import { ScrollToCard } from "./scroll-to-card";
@@ -66,45 +68,12 @@ export function StatusChip({ status }: { status: PaceStatus }) {
   );
 }
 
-function Tile({
-  label,
-  value,
-  tone = "plain",
-  big = false,
-  note,
-}: {
-  label: string;
-  value: ReactNode;
-  tone?: "plain" | "overdue" | "quiet";
-  big?: boolean;
-  note?: ReactNode;
-}) {
-  return (
-    <div className="bg-card border-border flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2">
-      <span className="text-muted-foreground text-xs">{label}</span>
-      <span
-        className={cn(
-          "font-semibold tabular-nums",
-          big ? "text-2xl leading-tight" : "text-lg leading-tight",
-          tone === "overdue" && "text-danger",
-          tone === "quiet" && "text-muted-foreground",
-        )}
-      >
-        {value}
-      </span>
-      {note ? (
-        // One line, as drawn (owner, 10 Dec 2026): a longer note ends in an ellipsis.
-        <span className="text-muted-foreground truncate text-xs">{note}</span>
-      ) : null}
-    </div>
-  );
-}
-
 /**
- * A. The team strip (locked drawing, owner 8 Dec 2026): Not done (big, the period's open: overdue
- * + on track + on hold), Overdue (red: the period's, with what is overdue from outside it apart),
- * Done % and On time (of those done), each with its change against the period before in words
- * ("4 fewer than Nov", "6 pts better than Nov"); "better" in green, the rest neutral.
+ * A. The team's line (the calm Reports, owner 23 Dec 2026; before it, four boxes): Not done (the
+ * period's open: overdue + on track + on hold), Overdue (red: the period's, with what is overdue from
+ * outside it apart), Done % and On time (of those done), each with its change against the period
+ * before in words ("4 fewer than Nov", "6 pts better than Nov"); "better" in green, the rest neutral.
+ * A phone gives each fact its own line.
  */
 export function TeamStrip({
   totals,
@@ -113,7 +82,7 @@ export function TeamStrip({
 }: {
   totals: BoardFacts;
   prior: string;
-  /** The line under the tiles: what they compare with ("Compared with November."). */
+  /** The line under them: what they compare with ("Compared with November."). */
   compared: string;
 }) {
   const done = percentOf(totals.done, totals.planned);
@@ -123,55 +92,41 @@ export function TeamStrip({
   const open = openCount(totals);
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4" data-slot="team-strip">
-        <Tile
-          label="Not done"
-          value={open}
-          big
-          note={<TrendWords trend={countTrend(open, totals.prevOpen, prior)} />}
-        />
-        <Tile
-          label="Overdue"
-          value={totals.overdue}
-          big
-          tone={totals.overdue > 0 ? "overdue" : "quiet"}
-          note={
-            totals.overdueOutside > 0
-              ? `+${totals.overdueOutside} from before`
-              : totals.oldestOverdueDays !== null
-                ? `oldest ${daysWord(totals.oldestOverdueDays)}`
-                : "none"
-          }
-        />
-        <Tile
-          label="Done"
-          value={done === null ? "—" : `${done}%`}
-          big
-          note={
-            done !== null && prevDone !== null ? (
-              <TrendWords trend={pointsTrend(done, prevDone, prior)} />
-            ) : (
-              `${totals.done} of ${totals.planned}`
-            )
-          }
-        />
-        <Tile
-          label="On time"
-          value={onTime === null ? "—" : `${onTime}%`}
-          big
-          note={
+      <FactLine slot="team-strip" className={teamLine(prior)}>
+        <Fact strong slot="team-not-done" figure={`${open} not done`}>
+          , <TrendWords trend={countTrend(open, totals.prevOpen, prior)} />
+        </Fact>
+        <Fact
+          strong
+          slot="team-overdue"
+          figure={`${totals.overdue} overdue`}
+          bad={totals.overdue > 0}
+        >
+          ,{" "}
+          {totals.overdueOutside > 0
+            ? `+${totals.overdueOutside} from before`
+            : totals.oldestOverdueDays !== null
+              ? `oldest ${daysWord(totals.oldestOverdueDays)}`
+              : "none"}
+        </Fact>
+        <Fact strong slot="team-done" figure={`${done === null ? "—" : `${done}%`} done`}>
+          ,{" "}
+          {done !== null && prevDone !== null ? (
+            <TrendWords trend={pointsTrend(done, prevDone, prior)} />
+          ) : (
+            `${totals.done} of ${totals.planned}`
+          )}
+        </Fact>
+        <Fact strong slot="team-on-time" figure={`${onTime === null ? "—" : `${onTime}%`} on time`}>
+          , {totals.doneOnTime} of {totals.done} done
+          {onTime !== null && prevOnTime !== null ? (
             <>
-              {totals.doneOnTime} of {totals.done} done
-              {onTime !== null && prevOnTime !== null ? (
-                <>
-                  {" · "}
-                  <TrendWords trend={pointsTrend(onTime, prevOnTime, null)} />
-                </>
-              ) : null}
+              {" · "}
+              <TrendWords trend={pointsTrend(onTime, prevOnTime, null)} />
             </>
-          }
-        />
-      </div>
+          ) : null}
+        </Fact>
+      </FactLine>
       <p className="text-muted-foreground truncate text-xs" data-slot="team-strip-compared">
         {compared}
       </p>
