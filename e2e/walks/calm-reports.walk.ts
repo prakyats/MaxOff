@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
+import { serverStart } from "../../src/core/observability/screen-speed";
 import { animationsSettled, expectNoHorizontalScroll, hydrated } from "../helpers";
 
 import { justLooking } from "./role";
@@ -223,12 +224,26 @@ test("a phone put away sends its times once, and is answered; a laptop sends non
   // The count listens once the page is idle, and leaves a server that only just began out.
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(6_000);
-  for (const path of ["/tasks", "/calendar"]) {
+  // Only a warm server's answer counts (`serverStart`); a test copy often answers from one that has only
+  // just begun (24 Dec 2026: 5 of 24 on the preview), and after two such taps there is nothing to send. So:
+  // tap on until one was warm, and say which servers answered.
+  const servers: string[] = [];
+  page.on("response", (response) => {
+    const asked = response.request().headers();
+    if (asked["rsc"] !== "1" || asked["next-router-prefetch"]) return;
+    const [, description = ""] =
+      /isolate;desc="([^"]*)"/.exec(response.headers()["server-timing"] ?? "") ?? [];
+    servers.push(serverStart([{ name: "isolate", description }]));
+  });
+  for (let taps = 0; taps < 10 && !servers.includes("warm"); taps += 1) {
+    const path = taps % 2 === 0 ? "/tasks" : "/calendar";
     await press(info, bar.locator(`a[href="${path}"]`).filter({ visible: true }).first());
     await expect(page).toHaveURL(new RegExp(`${path}`));
     await settled(page);
     await page.waitForTimeout(500);
   }
+  said(info, `servers that answered: ${servers.join(", ")}`);
+  expect(servers, "a warm server answered a tap").toContain("warm");
   expect(asked, "nothing while the app is in use").toBe(0);
   await page.evaluate(() => {
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
