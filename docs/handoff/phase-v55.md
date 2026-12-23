@@ -12,7 +12,7 @@ One branch name for the whole of v5.5, because `phase-v55-maxoff-staging…` is 
 - Migration `20261223021000_drive_two_google_apps`, pgTAP 211: `drive_account.oauth_app`, `drive_account.grant_ends_at`, a second signature of `drive_connect_complete`, `drive_status()` with both.
 - `core/drive`: two optional settings (`env.ts`), the sign-in through the studio's own app once they are there (`connect.ts`), the renewal by the issuing app (`server.ts`), what Settings offers (`status.ts`, `connectionView`).
 - Decision: ADR-0020. Runbooks: `incident.md` ("A bad release" → Google Drive), `secrets.md` (the Drive names were missing from the register).
-- Staging tools: `staging-drive-secrets` takes the new names when they are set (also `GOOGLE_DRIVE_API_KEY`, read from c2 on); `drive-cors-check` knows both apps, but its job in `preview.yml` still gets the first one's two values only: once staging stays on the new app, that job needs `GOOGLE_PERSONAL_CLIENT_ID` and `GOOGLE_PERSONAL_CLIENT_SECRET` too (two lines, with the owner's yes).
+- Staging tools: `staging-drive-secrets` takes the new names when they are set (also `GOOGLE_DRIVE_API_KEY`, read from c2 on); `drive-cors-check` knows both apps, and its job in `preview.yml` gets both pairs from c2 on.
 - Expand-only both ways: an older Worker goes on using the first signature and the first app.
 
 ## What people see
