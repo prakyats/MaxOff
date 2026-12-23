@@ -30,7 +30,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **"Has hand-in" is now "Takes files"** in Settings → Task types. On release day: off for Meeting, on for Shoot.
 
 ### What happens on its own
-- A file that came damaged is sent again when it is added again; the damaged copy goes to Drive's trash.
+- A file that came damaged is sent again when it is added again. Once the good one is in, the damaged copy goes to Drive's
+  trash.
 - One database change. No file and no record is touched, except that files received by link before are placed in the
   version they came for.
 

@@ -2292,12 +2292,14 @@ export type Database = {
           cleanup_error: string | null;
           cleanup_failed_at: string | null;
           created_at: string;
+          damaged_copies: string[];
           done_at: string | null;
           drive_checked_at: string | null;
           drive_file_id: string | null;
           drive_name: string | null;
           drive_parent_id: string | null;
           failed_reason: string | null;
+          google_limit_at: string | null;
           id: string;
           last_moved_at: string | null;
           left_out_at: string | null;
@@ -2331,12 +2333,14 @@ export type Database = {
           cleanup_error?: string | null;
           cleanup_failed_at?: string | null;
           created_at?: string;
+          damaged_copies?: string[];
           done_at?: string | null;
           drive_checked_at?: string | null;
           drive_file_id?: string | null;
           drive_name?: string | null;
           drive_parent_id?: string | null;
           failed_reason?: string | null;
+          google_limit_at?: string | null;
           id?: string;
           last_moved_at?: string | null;
           left_out_at?: string | null;
@@ -2370,12 +2374,14 @@ export type Database = {
           cleanup_error?: string | null;
           cleanup_failed_at?: string | null;
           created_at?: string;
+          damaged_copies?: string[];
           done_at?: string | null;
           drive_checked_at?: string | null;
           drive_file_id?: string | null;
           drive_name?: string | null;
           drive_parent_id?: string | null;
           failed_reason?: string | null;
+          google_limit_at?: string | null;
           id?: string;
           last_moved_at?: string | null;
           left_out_at?: string | null;
@@ -7727,6 +7733,10 @@ export type Database = {
           submission_id: string;
         }[];
       };
+      handin_damaged_put_away: {
+        Args: { p_drive_file_id: string; p_file_id: string; p_trashed: boolean };
+        Returns: undefined;
+      };
       handin_drive_check_claim: {
         Args: { p_file_ids: string[] };
         Returns: {
@@ -7760,6 +7770,7 @@ export type Database = {
         };
         Returns: string;
       };
+      handin_file_at_limit: { Args: { p_file_id: string }; Returns: undefined };
       handin_file_done: {
         Args: {
           p_drive_file_id: string;

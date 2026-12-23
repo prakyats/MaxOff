@@ -271,8 +271,8 @@ begin
     perform app.fail('VALIDATION', 'Keep the note under 5000 characters.');
   end if;
 
-  -- v5.0 (plan §3): the version waits for files still on their way; failed ones never block it, nor (v5.5)
-  -- one nothing has moved for 15 minutes. It says whose they are.
+  -- v5.0 (plan §3): the version waits for files still on their way, or waiting for Google's daily limit; failed ones
+  -- never block it, nor (v5.5) one nothing has moved for 15 minutes. It says whose they are.
   select coalesce(max(s.version), 0) + 1 into v_version from public.task_submissions s where s.task_id = v_task.id;
   v_waits := coalesce(app.handin_waits_for(v_task.id, v_version, v_actor), app.drive_links_wait_for(v_task.id, v_version));
   if v_waits is not null then
@@ -809,8 +809,9 @@ begin
     'copying', case when v_with_people then app.drive_links_wait_for(p_task_id, v_open) end,
     -- With a pasted link in the open version: when it was all there, which Mark done judges on time or late by.
     'judged_at', case when v_with_people then app.drive_links_judged_at(p_task_id, v_open) end,
-    -- All anyone but the task's Admins is told of the upload link: a number, and whether more are coming.
-    'received', case when not v_reviewer and (v_received > 0 or v_sending > 0)
+    -- All that whoever is on the task, but not one of its Admins, is told of the upload link: a number, and whether more
+    -- are coming. Somebody who may only look reads nothing of it.
+    'received', case when v_part and not v_reviewer and (v_received > 0 or v_sending > 0)
                      then jsonb_build_object('files', v_received, 'more', v_sending > 0) end,
     'link_sending', case when v_reviewer then v_sending end,
     -- Whose uploads Mark done waits for (app.handin_waits_for says it in words).
@@ -819,8 +820,7 @@ begin
                                           'files', x.files, 'mine', x.added_by = v_me.id)
                        order by x.added_by = v_me.id desc, app.member_name(x.added_by))
       from (select h.added_by, count(*) as files from public.handin_files h
-            where h.task_id = p_task_id and h.version = v_open and h.state = 'uploading'
-              and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)
+            where h.task_id = p_task_id and h.version = v_open and app.handin_on_its_way(h)
             group by h.added_by) x), '[]'::jsonb),
     -- Owner 18 Dec: one task folder (no v‹n› folders); for the Owner and the task's Admins only.
     'task_folder_id', v_task_folder,
@@ -872,8 +872,9 @@ begin
               'moved_earlier', exists (select 1 from public.handin_redo r where r.file_id = h.id and r.moved_at is not null),
               -- One on its way may still name the damaged copy it replaces.
               'drive_file_id', case when v_reviewer and h.state not in ('failed', 'uploading') then h.drive_file_id end,
-              'stuck', h.state = 'uploading'
-                and not app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at),
+              'stuck', h.state = 'uploading' and not app.handin_on_its_way(h),
+              -- Google takes no new file today: it waits for that, not for its page.
+              'at_limit', h.state = 'uploading' and h.google_limit_at is not null,
               'can_leave_out', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
                 and h.version = v_open and h.state in ('uploading', 'failed', 'done'),
               'can_put_back', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
