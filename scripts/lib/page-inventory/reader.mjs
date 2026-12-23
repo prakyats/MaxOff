@@ -218,6 +218,13 @@ export function readPage({ inLayer, from = 1 }) {
       .toLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim()} `;
+  /** Its text piece by piece, set apart: "C0041.MP4" and "1.8 GB" are two words, not one. */
+  const piecesOf = (/** @type {Element} */ el) => {
+    const pieces = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let text = "";
+    while (pieces.nextNode()) text += ` ${pieces.currentNode.nodeValue ?? ""}`;
+    return text;
+  };
   /** Whether the same words stand beside it for the eye alone: "1.8 GB · In Drive", said twice in the code. */
   const shownBeside = (/** @type {Element} */ el, /** @type {string} */ name) =>
     [...(el.closest(ROW) ?? el.parentElement ?? el).querySelectorAll('[aria-hidden="true"]')].some(
@@ -225,7 +232,7 @@ export function readPage({ inLayer, from = 1 }) {
         shown(other) &&
         !unseen(other) &&
         plainWords(name).trim() !== "" &&
-        plainWords(other.textContent ?? "").includes(plainWords(name)),
+        plainWords(piecesOf(other)).includes(plainWords(name)),
     );
   const add = (
     /** @type {Element} */ el,
