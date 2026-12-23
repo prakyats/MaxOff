@@ -99,7 +99,7 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 - A link somebody else stopped goes from the card when Copy or Stop is tapped, and says why. A double tap on ✕ takes one file. A file a colleague got in first is named. A big file is read once for its checksum, however often it is sent.
 - Removed at the very moment MaxOff says "wait" (six at once, or Google busy), a file no longer comes back by itself.
 
-**From the outside review of 23 Dec, 20:40** (its points for the screens, each with a test that fails without its fix)
+**Mended on 23 Dec, in the evening** (each with a test that fails without its fix)
 - A failure MaxOff hadn't heard of yet is out of date once the file is sent again: it no longer arrives afterwards and marks it failed.
 - Every background call says whose files they are (`viewerId`); with somebody else signed in MaxOff refuses it (`OTHER_PERSON`), and the files wait for their own person. Sign out says so and stops them (`stopAllSending`).
 - A checksum worker whose code doesn't load is replaced by reading on the page. Before, the end of those files was never told, and after six nothing more started.
