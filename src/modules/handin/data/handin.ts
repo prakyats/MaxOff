@@ -96,6 +96,8 @@ export type HandinFile = {
   link: { sender: string } | null;
   /** Uploading, and nothing has moved for 15 minutes: Mark done no longer waits for it. */
   stuck: boolean;
+  /** Uploading, and Google takes no new file today: never stuck, and Mark done waits for it. */
+  atLimit: boolean;
   /** What the viewer may do with it now; the database refuses anything else. */
   canLeaveOut: boolean;
   canPutBack: boolean;
@@ -173,6 +175,7 @@ type RawFile = {
   sender?: string | null;
   sender_id?: string;
   stuck?: boolean;
+  at_limit?: boolean;
   can_leave_out?: boolean;
   can_put_back?: boolean;
   can_retry?: boolean;
@@ -235,6 +238,7 @@ function toFile(raw: RawFile): HandinFile {
     movedEarlier: raw.moved_earlier ?? false,
     link: raw.sender ? { sender: raw.sender } : null,
     stuck: raw.stuck ?? false,
+    atLimit: raw.at_limit ?? false,
     canLeaveOut: raw.can_leave_out ?? false,
     canPutBack: raw.can_put_back ?? false,
     canRetry: raw.can_retry ?? false,
@@ -500,6 +504,13 @@ export async function startFile(input: {
     // Google takes no new file for now (§5C): the file stays on its way, and the page asks again.
     const refusal = error instanceof DriveApiError ? uploadRefusal(error) : null;
     if (refusal === "daily_limit" || refusal === "busy") {
+      if (refusal === "daily_limit") {
+        // Told apart from a page that was closed: Mark done waits for this one, however long it takes.
+        const { error: limitError } = await service.rpc("handin_file_at_limit", {
+          p_file_id: fileId,
+        });
+        if (limitError) captureException(limitError);
+      }
       return { kind: "wait", fileId, reason: refusal, version: raw.version };
     }
     if (error instanceof DriveBusyError) {

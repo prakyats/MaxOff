@@ -1843,6 +1843,7 @@ export type Database = {
           drive_name: string | null;
           drive_parent_id: string | null;
           failed_reason: string | null;
+          google_limit_at: string | null;
           id: string;
           last_moved_at: string | null;
           left_out_at: string | null;
@@ -1882,6 +1883,7 @@ export type Database = {
           drive_name?: string | null;
           drive_parent_id?: string | null;
           failed_reason?: string | null;
+          google_limit_at?: string | null;
           id?: string;
           last_moved_at?: string | null;
           left_out_at?: string | null;
@@ -1921,6 +1923,7 @@ export type Database = {
           drive_name?: string | null;
           drive_parent_id?: string | null;
           failed_reason?: string | null;
+          google_limit_at?: string | null;
           id?: string;
           last_moved_at?: string | null;
           left_out_at?: string | null;
@@ -7104,6 +7107,7 @@ export type Database = {
         };
         Returns: string;
       };
+      handin_file_at_limit: { Args: { p_file_id: string }; Returns: undefined };
       handin_file_done: {
         Args: {
           p_drive_file_id: string;

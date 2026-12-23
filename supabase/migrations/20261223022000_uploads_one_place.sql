@@ -1,11 +1,12 @@
 -- v5.5 "One Uploads place" (owner, 22 Dec 2026; DATA-MODEL §8b.2, WORKFLOWS §5C.1, PERMISSIONS §1). Expand-only:
--- three nullable columns, one NOT NULL relaxed, new helpers, and functions re-created with their signatures.
+-- four nullable columns, one NOT NULL relaxed, new helpers, and functions re-created with their signatures.
 --
 -- 1. Who may add files which way is one rule, app.upload_way; the read and every write ask it.
 -- 2. The task's Admins (app.upload_manager) are also an Admin on the task and one who coordinates a freelancer
 --    on it, and they may add files without being on the task, under their own name.
 -- 3. Files that came by the upload link belong to the version that is open when they arrive.
--- 4. An upload nothing has moved for 15 minutes no longer holds Mark done, a place in the queue or room in Drive.
+-- 4. An upload nothing has moved for 15 minutes no longer holds Mark done, a place in the queue or room in Drive. One
+--    that waits for Google's daily limit still holds Mark done, however long that takes.
 -- 5. The read (handin_versions) gains what the one Uploads card shows; its shape stays.
 -- 6. What leans on it: a file sent again starts from nothing, the space in Drive is never judged by an old count,
 --    a file of the upload link and Mark done never wait for each other, the Crew are told a number.
@@ -27,6 +28,11 @@ comment on column public.upload_files.version is
 comment on column public.upload_files.submission_id is
   'v5.5: the hand-in it was part of, set by Mark done (as handin_files.submission_id). Null with a version '
   'that is handed in: it arrived after.';
+
+alter table public.handin_files add column google_limit_at timestamptz;
+comment on column public.handin_files.google_limit_at is
+  'v5.5: Google refused it for its daily limit, then; null once it is asked for again. While an uploading file has it, '
+  'the file waits for Google, not for its page: it isn''t stuck, and Mark done waits for it.';
 
 alter table public.handin_redo
   alter column file_id drop not null,
@@ -150,6 +156,21 @@ grant execute on function app.upload_moving(timestamptz, timestamptz, timestampt
 comment on function app.upload_moving(timestamptz, timestamptz, timestamptz) is
   'v5.5: an uploading file is still on its way: bytes, a new session or the start itself in the last 15 minutes. '
   'Otherwise it is stuck (its page was closed, or its line is gone) and holds nothing up.';
+
+create function app.handin_on_its_way(p_file public.handin_files)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select p_file.state = 'uploading'
+    and (p_file.google_limit_at is not null
+         or app.upload_moving(p_file.last_moved_at, p_file.session_opened_at, p_file.updated_at));
+$$;
+revoke all on function app.handin_on_its_way(public.handin_files) from public, anon, authenticated;
+grant execute on function app.handin_on_its_way(public.handin_files) to service_role;
+comment on function app.handin_on_its_way(public.handin_files) is
+  'Internal (v5.5, WORKFLOWS §5C.1): Mark done waits for this file: it is moving, or it waits for Google''s daily limit.';
 
 create function app.upload_way(p_task_id uuid, p_way text)
 returns text
@@ -397,7 +418,7 @@ begin
     -- handin_progress takes the first report). A copy that arrived damaged stays named on it until the Worker has put it
     -- in Drive's trash and opened a new session (handin_session_set).
     update public.handin_files
-    set state = 'uploading', failed_reason = null, updated_at = now(),
+    set state = 'uploading', failed_reason = null, updated_at = now(), google_limit_at = null,
         last_moved_at = greatest(last_moved_at, now() - interval '5 seconds')
     where id = v_row.id;
     return jsonb_build_object('outcome', 'resume', 'file_id', v_row.id, 'version', v_version,
@@ -680,8 +701,7 @@ begin
   from (select case when h.added_by = p_viewer_id then 'You' else app.member_name(h.added_by) end as name,
                h.added_by = p_viewer_id as mine, count(*) as files
         from public.handin_files h
-        where h.task_id = p_task_id and h.version = p_version and h.state = 'uploading'
-          and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)
+        where h.task_id = p_task_id and h.version = p_version and app.handin_on_its_way(h)
         group by h.added_by) x;
   if coalesce(v_files, 0) = 0 then
     return null;
@@ -746,8 +766,8 @@ begin
     perform app.fail('VALIDATION', 'Keep the note under 5000 characters.');
   end if;
 
-  -- v5.0 (plan §3): the version waits for files still on their way; failed ones never block it, nor (v5.5)
-  -- one nothing has moved for 15 minutes. It says whose they are.
+  -- v5.0 (plan §3): the version waits for files still on their way, or waiting for Google's daily limit; failed ones
+  -- never block it, nor (v5.5) one nothing has moved for 15 minutes. It says whose they are.
   select coalesce(max(s.version), 0) + 1 into v_version from public.task_submissions s where s.task_id = v_task.id;
   v_waits := app.handin_waits_for(v_task.id, v_version, v_actor);
   if v_waits is not null then
@@ -1198,8 +1218,7 @@ begin
                                           'files', x.files, 'mine', x.added_by = v_me.id)
                        order by x.added_by = v_me.id desc, app.member_name(x.added_by))
       from (select h.added_by, count(*) as files from public.handin_files h
-            where h.task_id = p_task_id and h.version = v_open and h.state = 'uploading'
-              and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)
+            where h.task_id = p_task_id and h.version = v_open and app.handin_on_its_way(h)
             group by h.added_by) x), '[]'::jsonb),
     -- Owner 18 Dec: one task folder (no v‹n› folders); for the Owner and the task's Admins only.
     'task_folder_id', v_task_folder,
@@ -1251,8 +1270,9 @@ begin
               'moved_earlier', exists (select 1 from public.handin_redo r where r.file_id = h.id and r.moved_at is not null),
               -- One on its way may still name the damaged copy it replaces.
               'drive_file_id', case when v_reviewer and h.state not in ('failed', 'uploading') then h.drive_file_id end,
-              'stuck', h.state = 'uploading'
-                and not app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at),
+              'stuck', h.state = 'uploading' and not app.handin_on_its_way(h),
+              -- Google takes no new file today: it waits for that, not for its page.
+              'at_limit', h.state = 'uploading' and h.google_limit_at is not null,
               'can_leave_out', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
                 and h.version = v_open and h.state in ('uploading', 'failed', 'done'),
               'can_put_back', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
@@ -1324,7 +1344,7 @@ as $$
 begin
   update public.handin_files
   set drive_parent_id = p_drive_parent_id, session_uri_encrypted = p_session_uri_encrypted,
-      session_opened_at = now(), last_moved_at = now(), updated_at = now(),
+      session_opened_at = now(), last_moved_at = now(), updated_at = now(), google_limit_at = null,
       bytes_at_google = 0, bytes_reported = 0, drive_file_id = null, md5_drive = null, md5_page = null
   where id = p_file_id and state = 'uploading' and account_sub = p_account_sub;
   if not found then
@@ -1332,6 +1352,25 @@ begin
   end if;
 end;
 $$;
+
+-- Google takes no new file for its daily limit. The page asks again after 15 minutes, then once an hour, while it is
+-- open (WORKFLOWS §5C); until Google takes the file or somebody leaves it out, Mark done waits for it.
+create function public.handin_file_at_limit(p_file_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.handin_files set google_limit_at = now(), updated_at = now()
+  where id = p_file_id and state = 'uploading';
+end;
+$$;
+revoke all on function public.handin_file_at_limit(uuid) from public, anon, authenticated;
+grant execute on function public.handin_file_at_limit(uuid) to service_role;
+comment on function public.handin_file_at_limit(uuid) is
+  'v5.5, service_role only: Google refused a file for its daily limit. It stays on its way until it is asked for again '
+  '(handin_file_start) and answered.';
 
 -- Google itself said there is no room (its count is newer than ours): the file isn't on its way, and the Owner hears it.
 create function public.handin_file_no_room(p_file_id uuid)

@@ -127,6 +127,8 @@ describe("starting a hand-in file", () => {
     await expect(start()).resolves.toEqual({ kind: "wait", fileId: "file-1", reason, version: 2 });
     expect(called).not.toContain("handin_file_failed");
     expect(called).not.toContain("handin_session_set");
+    // Only the daily limit is told apart from a page that was closed: Mark done waits for it.
+    expect(called.includes("handin_file_at_limit")).toBe(reason === "daily_limit");
   });
 
   it("refuses a file that can never go, and says which way", async () => {

@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(214);
+select plan(223);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -579,6 +579,41 @@ select is((pg_temp.row('crew', 't', 'w2') ->> 'stuck')::boolean, false, 'a sessi
 update public.handin_files set session_opened_at = now() - interval '16 minutes' where id = pg_temp.fx('w2');
 select is(pg_temp.start('w2', 'crew2', 't', 10), 'resume', 'its adder comes back and chooses it again');
 select is(pg_temp.done_says('crew', 't'), 'Bea Second is still uploading 1 file. Wait for it, or leave it out.', 'so it is on its way again');
+-- Google takes no new file today: that isn't a page somebody closed. It holds Mark done as it did before v5.5, however
+-- long it waits, until Google takes it or somebody leaves it out.
+select pg_temp.act_as('service_role');
+select public.handin_file_at_limit(pg_temp.fx('w2'));
+select pg_temp.act_as('system');
+update public.handin_files set updated_at = now() - interval '9 hours', last_moved_at = now() - interval '9 hours', session_opened_at = null
+where id = pg_temp.fx('w2');
+select is(pg_temp.done_says('crew', 't'), 'Bea Second is still uploading 1 file. Wait for it, or leave it out.',
+  'Google''s daily limit: Mark done waits, nine hours later too');
+select is(pg_temp.read('crew', 't') -> 'waiting',
+  jsonb_build_array(jsonb_build_object('member_id', pg_temp.fx('crew2'), 'name', 'Bea Second', 'files', 1, 'mine', false)),
+  'the read says it before the tap');
+select is((select row(v ->> 'stuck', v ->> 'at_limit', v ->> 'can_leave_out')::text from pg_temp.row('crew', 't', 'w2') v),
+  row('false', 'true', 'true')::text, 'it isn''t stuck, the row says what it waits for, and it can be left out');
+savepoint at_limit;
+select pg_temp.act_as('crew');
+select public.handin_file_left_out(pg_temp.fx('w2'));
+select pg_temp.act_as('system');
+select is(pg_temp.read('crew', 't') -> 'waiting', '[]'::jsonb, 'left out: it holds nothing up');
+rollback to savepoint at_limit;
+select is(pg_temp.start('w2', 'crew2', 't', 10), 'resume', 'its page asks again');
+update public.handin_files set updated_at = now() - interval '16 minutes', last_moved_at = now() - interval '16 minutes' where id = pg_temp.fx('w2');
+select is((select row(v ->> 'stuck', v ->> 'at_limit')::text from pg_temp.row('crew', 't', 'w2') v), row('true', 'false')::text,
+  'from then on Google''s new answer counts: nothing for 15 minutes, and it is stuck');
+rollback to savepoint at_limit;
+select pg_temp.act_as('service_role');
+select public.handin_session_set(pg_temp.fx('w2'), 'sub-a', 'folder-t', 'sealed-w2');
+select pg_temp.act_as('system');
+update public.handin_files set session_opened_at = now() - interval '16 minutes', updated_at = now() - interval '16 minutes', last_moved_at = now() - interval '16 minutes'
+where id = pg_temp.fx('w2');
+select is((select row(v ->> 'stuck', v ->> 'at_limit')::text from pg_temp.row('crew', 't', 'w2') v), row('true', 'false')::text,
+  'Google took it, then its page was closed: stuck, like any other');
+select pg_temp.act_as('crew2');
+select alike(pg_temp.code(format('select public.handin_file_at_limit(%L)', pg_temp.fx('w2'))), 'permission denied%', 'nobody but the Worker says that Google refused it');
+select pg_temp.act_as('system');
 rollback to savepoint waits;
 
 -- What a closed page left behind takes no place and no room -------------------------------------------------
@@ -587,6 +622,8 @@ select is(pg_temp.start('s7', 'crew', 'six', 10), 'wait', 'six at once');
 select is(pg_temp.start('s8', 'crew2', 'six', 10), 'start', 'for each person');
 update public.handin_files set updated_at = now() - interval '20 minutes' where id = pg_temp.fx('s1');
 select is(pg_temp.start('s7', 'crew', 'six', 10), 'start', 'one that stopped moving takes no place');
+update public.handin_files set updated_at = now() - interval '20 minutes', google_limit_at = now() - interval '20 minutes' where id = pg_temp.fx('s2');
+select is(pg_temp.start('s9', 'crew', 'six', 10), 'start', 'nor does one waiting for Google''s daily limit, as before');
 update public.drive_account set quota_total_bytes = 20::bigint * 1024 * 1024 * 1024, quota_used_bytes = 0 where org_id = pg_temp.fx('org');
 update public.handin_files set size_bytes = 8::bigint * 1024 * 1024 * 1024 where id = pg_temp.fx('s8');
 select is(pg_temp.start('big', 'crew2', 'six', 3::bigint * 1024 * 1024 * 1024), 'space_full', 'what is on its way counts in the space');
