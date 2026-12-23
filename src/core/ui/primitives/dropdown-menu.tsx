@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 
-import { menuIsSheet, openOnLift } from "@/core/ui/lazy/press-on-lift";
+import { isOff, menuIsSheet, openOnLift } from "@/core/ui/lazy/press-on-lift";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
 
 /** Opens or closes the menu a trigger stands in. */
@@ -41,7 +41,7 @@ function DropdownMenuPortal({
   return <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />;
 }
 
-/** Opens its menu: on a phone as the finger lifts (`openOnLift`), else as Radix does. */
+/** Opens its menu: on a phone as the finger lifts (`openOnLift`), else as Radix does; greyed out, never. */
 function DropdownMenuTrigger({
   onPointerDown,
   onPointerUp,
@@ -56,7 +56,7 @@ function DropdownMenuTrigger({
       onPointerDown={(event) => {
         onPointerDown?.(event);
         // Radix opens nothing on a press whose default is prevented.
-        if (menuIsSheet()) event.preventDefault();
+        if (menuIsSheet() || isOff(event.currentTarget)) event.preventDefault();
       }}
       onPointerUp={(event) => {
         onPointerUp?.(event);
