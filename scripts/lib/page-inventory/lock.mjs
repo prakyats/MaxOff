@@ -76,7 +76,8 @@ export function stopWrites() {
     stopped.push(headers.has("next-action") ? "a server action" : `${method} ${url.pathname}`);
     if (url.pathname.startsWith("/api/"))
       return Promise.resolve(new Response(null, { status: 204 }));
-    return Promise.reject(new TypeError("page inventory: stopped"));
+    // As a lost connection fails, which the app expects anywhere.
+    return Promise.reject(new TypeError("Failed to fetch"));
   };
   const open = XMLHttpRequest.prototype.open;
   /** @type {(this: XMLHttpRequest, method: string, url: string | URL, ...rest: any[]) => void} */

@@ -218,6 +218,15 @@ export function readPage({ inLayer, from = 1 }) {
       .toLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim()} `;
+  /** Whether the same words stand beside it for the eye alone: "1.8 GB · In Drive", said twice in the code. */
+  const shownBeside = (/** @type {Element} */ el, /** @type {string} */ name) =>
+    [...(el.closest(ROW) ?? el.parentElement ?? el).querySelectorAll('[aria-hidden="true"]')].some(
+      (other) =>
+        shown(other) &&
+        !unseen(other) &&
+        plainWords(name).trim() !== "" &&
+        plainWords(other.textContent ?? "").includes(plainWords(name)),
+    );
   const add = (
     /** @type {Element} */ el,
     /** @type {string} */ kind,
@@ -237,7 +246,7 @@ export function readPage({ inLayer, from = 1 }) {
         if (rest !== "" && rest !== name && eyeReads(rest)) eye.seen = tidy(rest);
         // "Show all 12" with "Leave requested" for a screen reader after it is read as "Show all 12".
         else if (seen !== "" && plainWords(name).includes(plainWords(seen))) eye.seen = seen;
-        else eye.heard = true;
+        else if (!shownBeside(el, name)) eye.heard = true;
       }
     }
     const spot = { at: placeOf(el), row: rowOf(el), slot: slotOf(el) };
