@@ -1,7 +1,15 @@
 "use client";
 
 import { ArrowDownIcon } from "lucide-react";
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { cn } from "@/core/lib/utils";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
@@ -14,13 +22,28 @@ import { LinkedText } from "./linked-text";
 /** Within this many pixels of the foot, the reader is "at the latest" and new messages follow. */
 const NEAR_FOOT_PX = 48;
 
+/** Where the reader was: the first message in view and how far down it sat, or at the latest. */
+export type ChatPlace = { id: string; offset: number } | "foot";
+
+function placeIn(node: HTMLElement): ChatPlace {
+  if (node.scrollHeight - node.scrollTop - node.clientHeight <= NEAR_FOOT_PX) return "foot";
+  const top = node.getBoundingClientRect().top;
+  for (const message of node.querySelectorAll<HTMLElement>("[data-message]")) {
+    const box = message.getBoundingClientRect();
+    if (box.bottom > top) return { id: message.dataset.message ?? "", offset: box.top - top };
+  }
+  return "foot";
+}
+
 /**
  * Chat's feed (v1.8 V5b E, the approved sample): its own scroller, the day dividers, the red
  * "New" line, the task's quiet event lines and the grouped bubbles, "Load earlier" at the top.
  *
- * **Where it opens:** each time it comes into view, at the "New" line when something is unread,
- * otherwise at the latest. **A message arriving** (the page's refresh path re-reads it) follows to
- * the foot when the reader is there or wrote it; scrolled up, it shows "Jump to latest" instead.
+ * **Where it opens:** at the "New" line when something is unread, otherwise at the latest. Coming
+ * back to it keeps the reader's place (the final task page, 22 Dec 2026): from Details or another tab,
+ * and through the large chat and out of it (`placeRef`), unless something new came in the meantime. **A message
+ * arriving** (the page's refresh path re-reads it) follows to the foot when the reader is there or
+ * wrote it; scrolled up, it shows "Jump to latest" instead.
  * **Load earlier** keeps the message the reader was on where it was.
  */
 export function ChatFeed({
@@ -33,6 +56,7 @@ export function ChatFeed({
   earlierError,
   onLoadEarlier,
   sending = [],
+  placeRef,
   className,
 }: {
   /** Every message held, oldest first. */
@@ -52,6 +76,8 @@ export function ChatFeed({
    * drawn at the foot at once, faded and "Sending…", until the saved message replaces them.
    */
   sending?: readonly { id: string; body: string }[];
+  /** The feed leaves its place here when it moves between the page and the large chat. */
+  placeRef: RefObject<ChatPlace | null>;
   className?: string;
 }) {
   const rows = useMemo(
@@ -70,10 +96,17 @@ export function ChatFeed({
     setJump(false);
   }, []);
 
-  // Opening: at the "New" line, else the latest; again each time Chat comes back into view.
+  // Opening: at the "New" line, else where the reader left it, else the latest.
   const opened = useRef(false);
+  const scrolled = useRef(0);
+  // When Chat went out of their sight (Details took its turn, another tab came in front): how far down
+  // they were, null at the foot, and the "New" line they had. Only another one is news on return.
+  const left = useRef<{ top: number | null; line: string | null } | null>(null);
   useLayoutEffect(() => {
     if (!visible) {
+      if (opened.current) {
+        left.current = { top: atFoot.current ? null : scrolled.current, line: newFrom };
+      }
       opened.current = false;
       return;
     }
@@ -81,14 +114,51 @@ export function ChatFeed({
     const node = scroller.current;
     if (!node || node.clientHeight === 0) return;
     opened.current = true;
+    const moved = placeRef.current;
+    placeRef.current = null;
+    const message =
+      moved && moved !== "foot"
+        ? node.querySelector<HTMLElement>(`[data-message="${CSS.escape(moved.id)}"]`)
+        : null;
     const line = node.querySelector<HTMLElement>('[data-slot="chat-new-line"]');
-    if (line) {
-      node.scrollTop = Math.max(0, line.offsetTop - 8);
+    const at = (top: number) => {
+      node.scrollTop = top;
       atFoot.current = node.scrollHeight - node.scrollTop - node.clientHeight <= NEAR_FOOT_PX;
+    };
+    if (message && moved && moved !== "foot") {
+      const now = message.getBoundingClientRect().top - node.getBoundingClientRect().top;
+      at(node.scrollTop + now - moved.offset);
+    } else if (moved === "foot") {
+      toFoot();
+    } else if (line && newFrom !== left.current?.line) {
+      at(Math.max(0, line.offsetTop - 8));
+    } else if (left.current && left.current.top !== null) {
+      at(left.current.top);
     } else {
       toFoot();
     }
-  }, [visible, rows, toFoot]);
+  }, [visible, rows, newFrom, toFoot, placeRef]);
+
+  // Drawn somewhere else next (the large chat, or back in the page), still in front of the reader:
+  // the place goes along. A phone's chat that was closed first opens as new, at "New" or the latest.
+  useLayoutEffect(() => {
+    const node = scroller.current;
+    const open = opened;
+    return () => {
+      if (node && open.current && node.clientHeight > 0) placeRef.current = placeIn(node);
+    };
+  }, [placeRef]);
+
+  // The panel gets shorter or taller (the field grows, a phone's keyboard): the latest stays in view.
+  useLayoutEffect(() => {
+    const node = scroller.current;
+    if (!node) return;
+    const observer = new ResizeObserver(() => {
+      if (opened.current && atFoot.current) node.scrollTop = node.scrollHeight;
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   // A new latest message: follow it at the foot (or one's own), otherwise offer the jump.
   const latest = messages[messages.length - 1];
@@ -135,6 +205,7 @@ export function ChatFeed({
         data-slot="task-chat-thread"
         onScroll={(event) => {
           const node = event.currentTarget;
+          scrolled.current = node.scrollTop;
           atFoot.current = node.scrollHeight - node.scrollTop - node.clientHeight <= NEAR_FOOT_PX;
           if (atFoot.current && jump) setJump(false);
         }}
@@ -167,7 +238,7 @@ export function ChatFeed({
           <div
             data-slot="chat-group"
             data-own="true"
-            className="mt-2 flex max-w-[75%] min-w-0 flex-col items-end gap-0.5 self-end"
+            className="mt-2 flex max-w-[75%] min-w-0 flex-col items-end gap-0.5 self-end @min-[50rem]:max-w-[88%]"
           >
             {sending.map((message) => (
               <div
@@ -249,7 +320,8 @@ function GroupView({ group }: { group: ChatGroup }) {
       data-slot="chat-group"
       data-own={own ? "true" : "false"}
       className={cn(
-        "mt-2 flex max-w-[75%] min-w-0 items-end gap-2",
+        // Beside the work the panel is narrower, so a bubble may take more of it.
+        "mt-2 flex max-w-[75%] min-w-0 items-end gap-2 @min-[50rem]:max-w-[88%]",
         own ? "flex-row-reverse self-end" : "self-start",
       )}
     >
@@ -267,6 +339,7 @@ function GroupView({ group }: { group: ChatGroup }) {
         {group.messages.map((message) => (
           <div
             key={message.id}
+            data-message={message.id}
             data-slot="task-comment"
             data-own={own ? "true" : "false"}
             className={cn(

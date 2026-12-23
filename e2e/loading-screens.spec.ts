@@ -14,6 +14,7 @@ import {
   hydrated,
   insertAs,
   memberIdOf,
+  noFilesType,
   ownSession,
   removeClientFixture,
   removeRequestsTitled,
@@ -68,9 +69,10 @@ const TRACE_TOLERANCE = 1;
  * A point the skeleton must meet: its selector while held, and the page's once settled.
  * `laptopOnly`: traced from 768 px only, for a box a phone draws after a list of any length (Month's
  * Expenses to pay, under By person on a phone: owner's phone walk, 10 Dec 2026); every box above it
- * is still traced on a phone.
+ * is still traced on a phone. `phoneOnly`: a box a laptop doesn't have (the task page's views' bar,
+ * which its right side stands in for).
  */
-type Point = { held: string; settled: string; laptopOnly?: boolean };
+type Point = { held: string; settled: string; laptopOnly?: boolean; phoneOnly?: boolean };
 
 type Fixture =
   | "staff task"
@@ -195,10 +197,11 @@ const REQUESTS: Record<string, Point> = {
 };
 
 /**
- * A task's page (Kickoff 4 decisions 26–32, 31): the first glance, the views' bar and the view the
- * address asks for. The Staff member's task is theirs to note (the next step, a sticky bar on a
- * phone and a row from `md` up, is in the skeleton for Staff), due in three days, so the glance
- * is one line at 375px.
+ * A task's page (Kickoff 4 decisions 26–32, 31; the final task page, owner 22 Dec 2026): the first
+ * glance, a phone's views' bar, a laptop's right side (its step, the switch over the conversation
+ * and the box to write in) and the view the address asks for. The Staff member's task is theirs to
+ * note (the next step, a sticky bar on a phone), due in three days, so the glance is two lines on a
+ * phone and one on a laptop.
  */
 const TASK_GLANCE: Record<string, Point> = {
   glance: {
@@ -212,28 +215,46 @@ const TASK_VIEWS: Record<string, Point> = {
   "views bar": {
     held: '[data-slot="loading-task-tabs"]',
     settled: '[data-slot="task-tabs-band"]',
+    phoneOnly: true,
   },
+  "the step": {
+    held: '[data-slot="loading-task-now"]',
+    settled: '[data-slot="task-now"]',
+    laptopOnly: true,
+  },
+  "the conversation": {
+    held: '[data-slot="loading-task-conversation"]',
+    settled: '[data-slot="task-conversation"]',
+    laptopOnly: true,
+  },
+};
+
+/** At the foot of a laptop's right side, on a task people have written on. */
+const TASK_WRITE: Point = {
+  held: '[data-slot="loading-task-write"]',
+  settled: '[data-slot="task-panel-chat"] [data-slot="task-chat-composer-row"]',
+  laptopOnly: true,
 };
 
 const TASK_WORK: Record<string, Point> = {
   ...TASK_VIEWS,
   "first section": {
-    // The Hand-in panel's head row (inside its border) on both.
-    held: '[data-slot="loading-task-work"] > :first-child > :first-child',
-    settled: '[data-slot="task-panel-work"] > section:first-child > :first-child',
+    held: '[data-slot="loading-task-files"]',
+    settled: '[data-slot="task-panel-work"] [data-slot="uploads-place"]',
   },
   // v5.0 (walk 18 Dec, B4): the skeleton stops at the first block's head; the type and the
   // stages are not known before the task, so nothing below it is drawn to move.
+  "the box to write in": TASK_WRITE,
 };
 
 /**
- * A task with no hand-in (owner's walk 18 Dec, B4): the skeleton draws only the first block's head,
+ * A task that takes no files (owner's walk 18 Dec, B4): the skeleton draws only the first block's head,
  * and the Brief starts where it did; nothing above it moves (the glance, the views' bar).
  */
 const TASK_MEETING: Record<string, Point> = {
   ...TASK_VIEWS,
   "first block": {
-    held: '[data-slot="loading-task-handin"]',
+    held: '[data-slot="loading-task-files"]',
     settled: '[data-slot="task-brief"]',
   },
 };
@@ -260,10 +281,10 @@ const ME_WITH_PAGES: Record<string, Point> = {
 };
 
 /**
- * The task page traces its Hand-in panel (v5.0 layout) as the team meets it: the studio Drive
- * connected, so the Crew's open version shows the add row. With no Drive the panel says handing in
- * is off instead (a taller, rarer shape), and which one a run met depended on whether a Drive spec
- * had run before it (CI run 50238129179). Added only when there is none (as `guide-shots.ts`);
+ * The task page traces its Uploads place (v5.5) as the team meets it: the studio Drive connected, so
+ * whoever works on the task has Upload files. With no Drive the place says so instead (a rarer
+ * shape), and which one a run met depended on whether a Drive spec had run before it (CI run
+ * 50238129179). Added only when there is none (as `guide-shots.ts`);
  * nothing is deleted under a spec running beside this one.
  */
 async function studioDriveConnected(): Promise<void> {
@@ -854,13 +875,13 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     marker: 'aria-label="Loading the task"',
     hold: "/rest/v1/rpc/task_page",
     fixture: "task page",
-    // The Owner's "needed" line names the Staff member and may take two lines on a phone.
+    // The line on where the task stands names the Staff member and may take two lines on a phone.
     trace: TASK_GLANCE,
   },
   {
     role: "staff",
     path: "/tasks/:task",
-    name: "/tasks/:task (no hand-in)",
+    name: "/tasks/:task (takes no files)",
     marker: 'aria-label="Loading the task"',
     hold: "/rest/v1/rpc/task_page",
     fixture: "meeting page",
@@ -876,11 +897,6 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     fixture: "task page",
     trace: {
       ...TASK_VIEWS,
-      // V5b-D: the people's photo stack and names lead the card (PP-task-3), then each person.
-      "people at a glance": {
-        held: '[data-slot="loading-task-people-summary"]',
-        settled: '[data-slot="task-people-summary"]',
-      },
       "first person": {
         held: '[data-slot="loading-task-person"]',
         settled: '[data-slot="task-person"]',
@@ -903,14 +919,16 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     },
     trace: {
       ...TASK_GLANCE,
-      // v1.8 V5b E (deliberate): the feed's first row is its day line ("Today"), traced in the
-      // panel on a laptop and the full-height view on a phone. The first message is no longer the
-      // point: the red "New" line sits above it when something is unread (data, not layout).
+      // v1.8 V5b E (deliberate): the feed's first row is its day line ("Today"), traced in a
+      // phone's full-height view. The first message is no longer the point: the red "New" line sits
+      // above it when something is unread (data, not layout). A laptop's right side is neutral:
+      // whether anyone has written is not known yet.
       "first day line": {
         held: '[data-slot="loading-chat-day"]',
-        settled:
-          '[data-slot="task-panel-chat"] [data-slot="chat-day"], [data-slot="task-chat-sheet"] [data-slot="chat-day"]',
+        settled: '[data-slot="task-chat-sheet"] [data-slot="chat-day"]',
+        phoneOnly: true,
       },
+      "the box to write in": TASK_WRITE,
     },
   },
   // The Tasks tab (4.5) per role: the Owner's and an Admin's "Needs you", Staff's first group
@@ -1376,29 +1394,14 @@ async function makeFixture(
     });
     return { remove: () => removeTemplatesNamed(prefix) };
   }
-  // A task whose type takes no hand-in (owner's walk 18 Dec, B4): its Brief takes the skeleton's
-  // first block, nothing above it moving. The type is made once and kept (nothing is deleted under
-  // a spec running beside this one).
+  // A task whose type takes no files (owner's walk 18 Dec, B4): its Brief takes the skeleton's
+  // first block, nothing above it moving.
   if (fixture === "meeting page") {
-    const typeName = "Loading check (no hand-in)";
-    let [type] = await serviceSelect<{ id: string }>(
-      `task_types?name=eq.${encodeURIComponent(typeName)}&select=id`,
-    );
-    if (!type) {
-      const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
-      type = await serviceInsert<{ id: string }>("task_types", {
-        org_id: org!.id,
-        name: typeName,
-        kind: "normal",
-        has_handin: false,
-        position: 91,
-      });
-    }
     const title = `${prefix.slice(0, 2)}${shortTag(prefix)}m`;
     const meeting = await rpcAs<string>(owner.email, owner.password, "task_create", {
       title,
       description: "Agenda: the reel's music.",
-      task_type_id: type.id,
+      task_type_id: await noFilesType(),
       client_id: null,
       priority: "medium",
       due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
@@ -1485,10 +1488,10 @@ function pick(
   return Object.fromEntries(Object.entries(trace).map(([name, point]) => [name, point[side]]));
 }
 
-/** The points traced at this width (a phone leaves out the `laptopOnly` ones). */
+/** The points traced at this width: a phone leaves out the `laptopOnly` ones, a laptop the other. */
 function tracedAt(trace: Readonly<Record<string, Point>>, phone: boolean): Record<string, Point> {
   return Object.fromEntries(
-    Object.entries(trace).filter(([, point]) => !phone || !point.laptopOnly),
+    Object.entries(trace).filter(([, point]) => !(phone ? point.laptopOnly : point.phoneOnly)),
   );
 }
 

@@ -24,6 +24,7 @@ import {
   signIn,
   storageStateFor,
   taskTypeId,
+  taskView,
   USERS,
   addTaskPeople,
   chooseTaskType,
@@ -236,9 +237,14 @@ async function seedClient(name: string, adminEmail: string): Promise<string> {
   return row.id;
 }
 
-/** The first glance: the state · priority · deadline line and what is needed from the viewer. */
+/** The first glance: the state, the priority, the deadline (and a shoot's day and place). */
 function summary(page: Page): Locator {
   return page.locator('[data-slot="task-summary"]');
+}
+
+/** Where the task stands while nothing waits for the viewer: one line, wherever this screen has it. */
+function standing(page: Page): Locator {
+  return page.locator('[data-slot="task-standing"]:visible');
 }
 
 /** The one next step (a sticky bar on a phone, a row on a desktop; Kickoff 4 decision 26). */
@@ -254,21 +260,20 @@ async function fromMenu(page: Page, item: string | RegExp): Promise<void> {
 }
 
 /**
- * Shows a view (decisions 27, 32): taps its tab. Details has no tab on a desktop, where it is
- * the right panel, always there. An open History sheet is closed first.
+ * Shows a view (decisions 27, 32): a phone's tab, or beside the work on a laptop, where Details
+ * and Chat take turns. An open History sheet is closed first.
  */
 async function openView(page: Page, view: "work" | "details"): Promise<void> {
   await closeHistory(page);
   await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
-  const tab = page.locator(`[data-slot="task-tab"][data-view-tab="${view}"]`);
-  if (await tab.isVisible()) await tab.click();
+  await taskView(page, view).click();
 }
 
-/** Chat, whichever way the screen has it: the view on a desktop, the sheet on a phone. */
+/** Chat, whichever way the screen has it: beside the work on a desktop, the sheet on a phone. */
 async function openChat(page: Page): Promise<Locator> {
   await closeHistory(page);
   await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
-  await page.locator('[data-slot="task-tab"][data-view-tab="chat"]').click();
+  await taskView(page, "chat").click();
   const chat = page.locator(
     '[data-slot="task-chat-sheet"]:visible, [data-slot="task-panel-chat"]:visible',
   );
@@ -695,7 +700,9 @@ test.describe("staff tasks, the flows", () => {
 
       await page.goto(`/tasks/${taskId}`);
       await hydrated(page);
-      // v5.0 layout: Add stage sits behind "Edit stages".
+      // The Owner's checklist is one row; "Edit stages" is inside it, "Add stage" behind that.
+      const fold = page.locator('[data-slot="task-stages"] summary');
+      await fold.click();
       await page.getByRole("button", { name: "Edit stages" }).click();
       await page.getByRole("button", { name: "Add stage" }).click();
       const add = page.locator('[data-slot="task-stage-dialog"]');
@@ -719,6 +726,9 @@ test.describe("staff tasks, the flows", () => {
 
       // Saved, not only drawn: a fresh load reads the same checklist and its history.
       await page.reload();
+      await expect(fold).toHaveText(/Stages\s*0 of 1 done/);
+      await hydrated(page);
+      await fold.click();
       await expect(stages).toHaveCount(1);
       await expect(stages.first()).toContainText("Captions");
       await expect(
@@ -1036,6 +1046,70 @@ test.describe("staff tasks, the flows", () => {
       }
     });
 
+    // What a ⋯ asked ahead serves the one Edit it was asked for, and only while it is fresh.
+    for (const then of ["New task for the same day", "Edit, from a menu left open"] as const) {
+      test(`${then}: who is free is asked anew, never what an earlier ⋯ was told`, async ({
+        page,
+      }, info) => {
+        const edits = then.startsWith("Edit");
+        const title = `Asked anew ${edits ? "edit" : "new"} ${info.project.name}`;
+        await removeTasksTitled(title);
+        const staff = person("staff", info);
+        const coord = person("coord", info);
+        const day = workingDay(edits ? 30 : 29);
+        const book = async (name: string, who: ReturnType<typeof person>) => {
+          const id = await memberIdOf(who.email);
+          return ownerCreates({
+            title: `${title}${name}`,
+            assignees: [id],
+            primary: id,
+            due: istInstant(day, "12:00"),
+            type: await taskTypeId("Shoot / Site Visit"),
+            event: { date: day, start: "10:00", end: "12:00" },
+          });
+        };
+        const taskId = await book("", staff);
+        const dialog = formDialog(page);
+        if (edits) await page.clock.install();
+        await page.goto(`/tasks/${taskId}`);
+        await hydrated(page);
+        const told = page.waitForResponse("**/api/tasks/availability*");
+        await page.getByRole("button", { name: "Task actions" }).click();
+        await told;
+        const edit = page.getByRole("menuitem", { name: "Edit task" });
+        await expect(edit).toBeVisible();
+        // Told that the other one is free; then somebody books them for the same hours.
+        await book(", the other shoot", coord);
+        if (edits) {
+          await page.clock.fastForward(60_000);
+          await edit.click();
+        } else {
+          await page.keyboard.press("Escape");
+          await expect(edit).toBeHidden();
+          // The same visit: nothing is loaded anew on the way to New task.
+          await page.evaluate(() => Object.assign(window, { sameVisit: true }));
+          await page.locator('[data-slot="page-back"]:visible').click();
+          await expect(page).toHaveURL(/\/tasks$/);
+          await page.getByRole("button", { name: "New task" }).click();
+          await chooseTaskType(page, dialog, "Shoot / Site Visit");
+          await dialog.getByLabel("When", { exact: true }).fill(day);
+          await dialog.getByLabel("From", { exact: true }).fill("10:00");
+          await dialog.getByLabel("To", { exact: true }).fill("12:00");
+          expect(await page.evaluate(() => "sameVisit" in window)).toBe(true);
+        }
+        const picker = await openPeoplePicker(page, dialog);
+        await expect(picker.locator('[data-slot="picker-list"]')).not.toHaveAttribute(
+          "aria-busy",
+          "true",
+        );
+        await expect(
+          pickerRow(picker.locator('[data-slot="picker-busy"]'), coord.name),
+          "booked since",
+        ).toHaveCount(1);
+        await removeTasksTitled(title);
+      });
+    }
+
     test("sets the task's own reminders from the collapsed line; Use the default saves []", async ({
       page,
     }, info) => {
@@ -1178,6 +1252,10 @@ test.describe("staff tasks, the flows", () => {
         .click();
       await expect(card).toContainText("In progress");
 
+      // The two toasts sit over the foot of a phone's screen, where this list is, and go by
+      // themselves; a pointer resting on one would hold it there.
+      await page.mouse.move(0, 0);
+      await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
       await page.getByRole("checkbox", { name: "Rough cut" }).click();
       await expect(
         page.locator('[data-slot="task-stage"]', { hasText: "Rough cut" }),
@@ -1194,7 +1272,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(done).toBeHidden();
       await expect(card).toContainText("Waiting for check");
 
-      const link = page.locator('[data-slot="handin-version-note"] a');
+      const link = page.locator('[data-slot="task-hand-in-note"] a');
       await expect(link).toHaveAttribute("href", "https://drive.google.com/drive/folders/abc123");
       await expect(link).toHaveAttribute("rel", "noopener noreferrer");
       await expect(link).toHaveAttribute("target", "_blank");
@@ -1209,6 +1287,10 @@ test.describe("staff tasks, the flows", () => {
       await expect(history.filter({ hasText: `You for ${asha.name} marked it done` })).toHaveCount(
         1,
       );
+      // Who ticked a stage, both named, is the history's too (ADR-0013).
+      await expect(
+        history.filter({ hasText: `You for ${asha.name} ticked “Rough cut”` }),
+      ).toHaveCount(1);
 
       // A comment for the freelancer: the coordinator reads it as theirs, "You for Asha".
       const chat = await openChat(page);
@@ -1248,13 +1330,13 @@ test.describe("staff tasks, the flows", () => {
       await signIn(page, admin.email, PASSWORD);
       await page.goto(`/tasks/${taskId}`);
       await hydrated(page);
-      await expect(page.locator('[data-slot="handin-version-note"] a')).toHaveAttribute(
+      await expect(page.locator('[data-slot="task-hand-in-note"] a')).toHaveAttribute(
         "href",
         "https://example.com/carousel",
       );
       await step(page).getByRole("button", { name: "Approve" }).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Approve task" }).click();
-      await expect(summary(page)).toContainText("Checked. Waiting for the Owner's approval.");
+      await expect(standing(page)).toHaveText("Waiting for the Owner's approval");
 
       await page.context().clearCookies();
       await signIn(page, USERS.owner.email, USERS.owner.password);
@@ -1306,8 +1388,8 @@ test.describe("staff tasks, the flows", () => {
       await signIn(page, staff.email, PASSWORD);
       await page.goto(`/tasks/${taskId}`);
       const card = summary(page);
-      // v5.0 layout: on a type with hand-in the reason leads the Hand-in panel, pinned to v1.
-      await expect(page.locator('[data-slot="handin-change-reason"]')).toContainText(
+      // On a type that takes files, what was asked for leads their place (v5.5).
+      await expect(page.locator('[data-slot="uploads-asked"]')).toContainText(
         "Use the new logo colours",
       );
       await expect(card.locator('[data-slot="task-deadline"]')).toHaveAttribute(
@@ -1674,7 +1756,9 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await expect(approver).toBeVisible();
       await expectBackStack(page, [{ closes: approver, url }]);
 
-      await page.getByRole("button", { name: "Add stage" }).click();
+      // The task has no stages yet: the first one is added from ⋯.
+      await page.getByRole("button", { name: "Task actions" }).click();
+      await page.getByRole("menuitem", { name: "Add a stage" }).click();
       const stage = page.locator('[data-slot="task-stage-dialog"]');
       await expect(stage).toBeVisible();
       await expectBackStack(page, [{ closes: stage, url }]);
@@ -1715,8 +1799,9 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await expect(reject).toBeVisible();
       await expectBackStack(page, [{ closes: reject, url }]);
 
-      // Removing an unticked stage asks first, and back closes the question (v5.0 layout: behind
-      // "Edit stages", which adds no history step).
+      // Removing an unticked stage asks first, and back closes the question (behind the Owner's
+      // one row of stages and "Edit stages", which add no history step).
+      await page.locator('[data-slot="task-stages"] summary').click();
       await page.getByRole("button", { name: "Edit stages" }).click();
       await page.getByRole("button", { name: "Remove stage Draft" }).click();
       const remove = page.getByRole("alertdialog", { name: "Remove this stage?" });
@@ -1983,9 +2068,6 @@ test.describe("tasks for the Owner", () => {
     await step(page).getByRole("button", { name: "Task Noted" }).click();
     await expect(step(page).getByRole("button", { name: "Start work" })).toBeVisible();
     await step(page).getByRole("button", { name: "Start work" }).click();
-    await expect(summary(page)).toContainText(
-      "Mark it done when the work is finished: that completes it.",
-    );
     await step(page).getByRole("button", { name: "Mark done" }).click();
     const done = page.locator('[data-slot="task-done-dialog"]');
     await expect(done).toContainText("this completes the task");
@@ -2034,8 +2116,11 @@ test.describe("tasks for the Owner", () => {
       `tasks?id=eq.${taskId}&select=primary_owner_id,approving_admin_id`,
     );
     expect(task).toEqual({ primary_owner_id: ownerId, approving_admin_id: adminId });
-    // The creating Admin may ask the Owner about it: the button names whom it reaches.
-    await expect(page.getByRole("button", { name: `Remind ${name}`, exact: true })).toBeVisible();
+    // The creating Admin may ask the Owner about it: the button names whom it reaches, by first
+    // name (an initial more when two people share it).
+    await expect(
+      page.getByRole("button", { name: new RegExp(`^Remind ${name.split(" ")[0]}\\b`) }),
+    ).toBeVisible();
 
     await page.context().clearCookies();
     await signIn(page, USERS.owner.email, USERS.owner.password);
@@ -2083,12 +2168,14 @@ test.describe("tasks for the Owner", () => {
     await expect(remind).toBeVisible();
     const box = await remind.boundingBox();
     expect(box, "the Remind button is laid out").not.toBeNull();
-    expect((box as { height: number }).height).toBeGreaterThanOrEqual(44);
+    // A phone's 44 px; beside a laptop's step, the step's own height.
+    const phone = (page.viewportSize()?.width ?? 1280) < 768;
+    expect((box as { height: number }).height).toBeGreaterThanOrEqual(phone ? 44 : 36);
     await remind.click();
     await expect(
       page.getByText(`Reminder sent to ${staff.name} and ${person("helper", info).name}`),
     ).toBeVisible();
-    // The one Remind on screen (a phone's under the needed line, a laptop's in the action box).
+    // The one Remind on screen (a phone's under where the task stands, a laptop's beside it).
     const waiting = page.locator('[data-slot="task-remind"] button[data-state="waiting"]:visible');
     await expect(waiting).toContainText(/Reminded · again at \d{1,2}(?::\d{2})? [ap]m/);
     await expect(waiting).toBeDisabled();

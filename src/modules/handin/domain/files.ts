@@ -154,3 +154,9 @@ export function typeLabel(name: string): string {
   const ext = dot > 0 ? name.slice(dot + 1) : "";
   return ext && ext.length <= 5 ? ext.toUpperCase() : "FILE";
 }
+
+/**
+ * What a background call answers when somebody else is signed in here than the person who picked the files.
+ * Not "signed out": nobody has to sign in, so the notice about it must not show.
+ */
+export const OTHER_PERSON = "CONFLICT";

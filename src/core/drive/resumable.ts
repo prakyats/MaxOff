@@ -150,7 +150,8 @@ function toFileInfo(answer: Record<string, unknown>): DriveFileInfo {
 /**
  * Asks Google where a session stands (an empty PUT with `Content-Range: bytes * /<size>`), from
  * the server: to verify a file the browser says is done, or to tell a stalled one from a finished
- * one. A session Google no longer knows (404, 410) is `gone`: the caller opens a new one.
+ * one. A session Google no longer knows (404, 410) or that was cancelled (499) is `gone`: the caller
+ * opens a new one.
  */
 export async function sessionStatus(
   fetchImpl: Fetch,
@@ -171,7 +172,7 @@ export async function sessionStatus(
       file: toFileInfo((await response.json()) as Record<string, unknown>),
     };
   }
-  if (response.status === 404 || response.status === 410) return { state: "gone" };
+  if ([404, 410, 499].includes(response.status)) return { state: "gone" };
   throw new DriveApiError(`Upload status failed (${response.status})`, response.status);
 }
 

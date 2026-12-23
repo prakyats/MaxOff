@@ -12,10 +12,10 @@ import {
   type SubfolderStore,
   UploadPolicyError,
 } from "@/core/drive/resumable";
-import { DriveBusyError } from "@/core/drive/server";
+import { DriveBusyError, refreshDriveQuota } from "@/core/drive/server";
 import {
-  driveFileFacts,
   driveFilesSeen,
+  driveFinishedFile,
   driveLeftOutInFolder,
   driveMoveToEarlier,
   driveSetTrashed,
@@ -30,6 +30,13 @@ import { AppError } from "@/core/errors";
 import { resolveAppOrigin } from "@/core/lib/app-url";
 import { systemClock, todayIST } from "@/core/time";
 
+import {
+  NO_CHOICE,
+  type ReceivedByLink,
+  type UploadChoice,
+  type UploadChoices,
+  type WaitingFor,
+} from "../domain/choices";
 import { handinFolderPath } from "../domain/files";
 import type { FileState } from "../domain/summary";
 
@@ -54,7 +61,8 @@ export type HandinFile = {
   state: FileState;
   failedReason: string | null;
   bytes: number;
-  addedBy: string;
+  /** Null for a file that came by the upload link: `link` says who sent it. */
+  addedBy: string | null;
   onBehalfOf: string | null;
   mine: boolean;
   doneAt: string | null;
@@ -62,13 +70,15 @@ export type HandinFile = {
   leftOutBy: string | null;
   checkKind: "md5" | "size_only" | null;
   afterHandin: boolean;
+  /** Part of what its version handed in: only these can be ticked to redo. */
+  handedIn: boolean;
   /** Only for the Owner and the task's Admins (Q6); null for everyone else. */
   driveFileId: string | null;
   /** Owner 18 Dec 2026: its name in Drive ("v2 - clip.mp4"), once its session opened. */
   driveName: string | null;
   /** Left out and moved to Drive's trash (Put back restores it until Mark done). */
   trashedAt: string | null;
-  /** A Drive step owed after Leave out or Put back, and whether Drive refused it (Try again). */
+  /** A Drive step owed after Leave out or Put back, and whether Drive refused it or it was cut off (Try again). */
   cleanup: "cancel" | "trash" | "untrash" | null;
   cleanupFailed: boolean;
   /** Left out while uploading, and MaxOff could not match it to exactly one file in Drive. */
@@ -79,6 +89,26 @@ export type HandinFile = {
   redo: boolean;
   redoneIn: number | null;
   movedEarlier: boolean;
+  /**
+   * Came by the upload link (v5.5): who sent it, by the name they gave; `relativePath` then starts with
+   * their folder. In the read of the Owner and the task's Admins only, never in the Crew's.
+   */
+  link: { sender: string } | null;
+  /** Uploading, and nothing has moved for 15 minutes: Mark done no longer waits for it. */
+  stuck: boolean;
+  /** Uploading, and Google takes no new file today: never stuck, and Mark done waits for it. */
+  atLimit: boolean;
+  /** What the viewer may do with it now; the database refuses anything else. */
+  canLeaveOut: boolean;
+  canPutBack: boolean;
+  canRetry: boolean;
+};
+
+/** What came by the upload link for one version, and from whom. */
+export type LinkFiles = {
+  files: number;
+  bytes: number;
+  senders: { id: string; name: string; files: number; bytes: number }[];
 };
 
 export type HandinVersion = {
@@ -89,7 +119,13 @@ export type HandinVersion = {
   submittedBy: string | null;
   onBehalfOf: string | null;
   folderId: string | null;
+  /**
+   * Files added on the task and, for the Owner and the task's Admins, those that came by the upload
+   * link (at most the first 200 of those: `link` has their whole count).
+   */
   files: HandinFile[];
+  /** The upload link's share of it; null for the Crew, and when nothing came by link. */
+  link: LinkFiles | null;
 };
 
 export type HandinRead = {
@@ -97,7 +133,16 @@ export type HandinRead = {
   taskOpen: boolean;
   canAdd: boolean;
   drive: "connected" | "needs_reconnect" | "disconnected" | "never";
+  /** The Owner or one of the task's Admins: Open in Drive, and the upload link's own card. */
   reviewer: boolean;
+  /** The ways the viewer may add files to this task now (v5.5). */
+  choices: UploadChoices;
+  /** For whoever is on the task but not one of its Admins; null for anyone else, and when nothing came by link. */
+  received: ReceivedByLink | null;
+  /** For the Owner and the task's Admins: how many people outside are sending right now; else null. */
+  linkSending: number | null;
+  /** Whose uploads Mark done waits for. */
+  waiting: WaitingFor[];
   versions: HandinVersion[];
 };
 
@@ -109,7 +154,7 @@ type RawFile = {
   state: FileState;
   failed_reason: string | null;
   bytes: number;
-  added_by: string;
+  added_by: string | null;
   on_behalf_of: string | null;
   mine: boolean;
   done_at: string | null;
@@ -117,6 +162,7 @@ type RawFile = {
   left_out_by: string | null;
   check_kind: "md5" | "size_only" | null;
   after_handin: boolean;
+  handed_in?: boolean;
   drive_file_id: string | null;
   drive_name?: string | null;
   trashed_at?: string | null;
@@ -126,6 +172,13 @@ type RawFile = {
   redo?: boolean;
   redone_in?: number | null;
   moved_earlier?: boolean;
+  sender?: string | null;
+  sender_id?: string;
+  stuck?: boolean;
+  at_limit?: boolean;
+  can_leave_out?: boolean;
+  can_put_back?: boolean;
+  can_retry?: boolean;
 };
 
 type RawVersion = {
@@ -137,6 +190,7 @@ type RawVersion = {
   on_behalf_of: string | null;
   folder_id: string | null;
   files: RawFile[];
+  link?: (LinkFiles & { rows: RawFile[] }) | null;
 };
 
 type RawRead = {
@@ -145,6 +199,10 @@ type RawRead = {
   can_add: boolean;
   drive: HandinRead["drive"];
   reviewer: boolean;
+  choices?: Partial<Record<keyof UploadChoices, UploadChoice>>;
+  received?: ReceivedByLink | null;
+  link_sending?: number | null;
+  waiting?: { member_id: string; name: string; files: number; mine: boolean }[];
   versions: RawVersion[];
 };
 
@@ -165,6 +223,7 @@ function toFile(raw: RawFile): HandinFile {
     leftOutBy: raw.left_out_by,
     checkKind: raw.check_kind,
     afterHandin: raw.after_handin,
+    handedIn: raw.handed_in ?? false,
     driveFileId: raw.drive_file_id,
     driveName: raw.drive_name ?? null,
     trashedAt: raw.trashed_at ?? null,
@@ -177,20 +236,43 @@ function toFile(raw: RawFile): HandinFile {
     redo: raw.redo ?? false,
     redoneIn: raw.redone_in ?? null,
     movedEarlier: raw.moved_earlier ?? false,
+    link: raw.sender ? { sender: raw.sender } : null,
+    stuck: raw.stuck ?? false,
+    atLimit: raw.at_limit ?? false,
+    canLeaveOut: raw.can_leave_out ?? false,
+    canPutBack: raw.can_put_back ?? false,
+    canRetry: raw.can_retry ?? false,
   };
 }
 
-export async function readHandin(taskId: string): Promise<HandinRead> {
+async function readRaw(taskId: string): Promise<RawRead> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.rpc("handin_versions", { p_task_id: taskId });
   if (error) throw error;
-  const raw = data as unknown as RawRead;
+  return data as unknown as RawRead;
+}
+
+export async function readHandin(taskId: string): Promise<HandinRead> {
+  const raw = await readRaw(taskId);
   return {
     openVersion: raw.open_version,
     taskOpen: raw.task_open,
     canAdd: raw.can_add,
     drive: raw.drive,
     reviewer: raw.reviewer,
+    choices: {
+      files: raw.choices?.files ?? NO_CHOICE,
+      link: raw.choices?.link ?? NO_CHOICE,
+      drive: raw.choices?.drive ?? NO_CHOICE,
+    },
+    received: raw.received ?? null,
+    linkSending: raw.link_sending ?? null,
+    waiting: (raw.waiting ?? []).map((w) => ({
+      memberId: w.member_id,
+      name: w.name,
+      files: w.files,
+      mine: w.mine,
+    })),
     versions: raw.versions.map((v) => ({
       version: v.version,
       handedIn: v.handed_in,
@@ -199,7 +281,10 @@ export async function readHandin(taskId: string): Promise<HandinRead> {
       submittedBy: v.submitted_by,
       onBehalfOf: v.on_behalf_of,
       folderId: v.folder_id,
-      files: v.files.map(toFile),
+      files: [...v.files, ...(v.link?.rows ?? [])].map(toFile),
+      link: v.link
+        ? { files: v.link.files, bytes: Number(v.link.bytes), senders: v.link.senders }
+        : null,
     })),
   };
 }
@@ -223,12 +308,14 @@ export type StartAnswer =
         | "bad_name"
         | "too_big"
         | "type_not_allowed"
-        /** Left out while the page waited to ask again. */
+        /** Left out by someone while this device was sending it: it isn't started again. */
         | "left_out";
     };
 
 type RawStart = {
   outcome: "already_added" | "resume" | "wait" | "space_full" | "start";
+  /** Too big by a count of the space that is too old to refuse anybody on. */
+  count_is_old?: boolean;
   file_id?: string;
   version: number;
   seconds?: number;
@@ -312,28 +399,6 @@ async function appOrigin(): Promise<string> {
 }
 
 /**
- * Whether the caller's own file was left out since the page last asked: here, or on another device while
- * it waited for Google. `handin_file_start` carries on only with a file still on its way, so asked again
- * it would make this one anew and hand it in.
- */
-async function wasLeftOut(
-  caller: Awaited<ReturnType<typeof createServerSupabase>>,
-  fileId: string,
-): Promise<boolean> {
-  // Refuses anyone but the person who added it.
-  const { error: ownError } = await caller.rpc("handin_progress", {
-    p_file_id: fileId,
-    p_bytes: 0,
-  });
-  if (ownError) throw ownError;
-  const { data, error } = await createServiceSupabase().rpc("handin_session_get", {
-    p_file_id: fileId,
-  });
-  if (error) throw error;
-  return data?.[0]?.state === "left_out";
-}
-
-/**
  * One file added to the open version: the caller's own `handin_file_start` decides (who, the
  * task's state, Drive, limits); then, for a new file, the Worker makes the folders and opens the
  * session; for a resumed one it hands the stored session back.
@@ -345,25 +410,22 @@ export async function startFile(input: {
   size: number;
   mimeType: string | null;
   onBehalfOf: string | null;
-  /** Google answered 404/410 for the stored session: open a new one, never that one again. */
+  /** Google answered 404/410/499 for the stored session: open a new one, never that one again. */
   sessionGone?: boolean | undefined;
-  /** The page has asked for this file before and got this id (it waited, or its session was lost). */
+  /** The file this page is carrying on with, once it knows it. */
   fileId?: string | undefined;
 }): Promise<StartAnswer> {
-  const supabase = await createServerSupabase();
-  if (input.fileId && (await wasLeftOut(supabase, input.fileId))) {
+  // Left out from elsewhere while this page was sending it, or waiting to: sent on as a new file, that would
+  // be undone (v5.5). Whoever wants it after all picks it again.
+  if (input.fileId && (await isLeftOut(input.taskId, input.fileId)))
     return { kind: "refused", refused: "left_out" };
+  const service = createServiceSupabase();
+  let raw = await askToStart(input);
+  if (raw.count_is_old) {
+    const { orgId } = await taskForFolder(input.taskId);
+    await refreshDriveQuota({ service, orgId, fetchImpl: fetch, now: systemClock() });
+    raw = await askToStart(input);
   }
-  const { data, error } = await supabase.rpc("handin_file_start", {
-    p_task_id: input.taskId,
-    p_name: input.name,
-    p_relative_path: input.relativePath,
-    p_size_bytes: input.size,
-    ...(input.mimeType ? { p_mime_hint: input.mimeType } : {}),
-    ...(input.onBehalfOf ? { p_on_behalf_of: input.onBehalfOf } : {}),
-  });
-  if (error) throw error;
-  const raw = data as unknown as RawStart;
   if (raw.outcome === "wait") return { kind: "refused", refused: "limit" };
   if (raw.outcome === "space_full") return { kind: "refused", refused: "no_space" };
   const fileId = raw.file_id;
@@ -371,7 +433,6 @@ export async function startFile(input: {
   if (raw.outcome === "already_added")
     return { kind: "already_added", fileId, version: raw.version };
 
-  const service = createServiceSupabase();
   const { data: rows, error: readError } = await service.rpc("handin_session_get", {
     p_file_id: fileId,
   });
@@ -427,11 +488,26 @@ export async function startFile(input: {
     // Google takes no new file for now (§5C): the file stays on its way, and the page asks again.
     const refusal = error instanceof DriveApiError ? uploadRefusal(error) : null;
     if (refusal === "daily_limit" || refusal === "busy") {
+      if (refusal === "daily_limit") {
+        // Told apart from a page that was closed: Mark done waits for this one, however long it takes.
+        const { error: limitError } = await service.rpc("handin_file_at_limit", {
+          p_file_id: fileId,
+        });
+        if (limitError) captureException(limitError);
+      }
       return { kind: "wait", fileId, reason: refusal, version: raw.version };
     }
     if (error instanceof DriveBusyError) {
       return { kind: "wait", fileId, reason: "busy", version: raw.version };
     }
+    if (refusal === "full") {
+      // Google's own count is newer than ours.
+      const { error: fullError } = await service.rpc("handin_file_no_room", { p_file_id: fileId });
+      if (fullError) throw fullError;
+      return { kind: "refused", refused: "no_space" };
+    }
+    // Not on its way until it is asked for again: it must not hold Mark done meanwhile.
+    await markFailed(fileId, "gave_up").catch(captureException);
     throw error;
   }
   const { error: setError } = await service.rpc("handin_session_set", {
@@ -448,6 +524,92 @@ export async function startFile(input: {
     sessionUrl: opened.sessionUrl,
     resumed: false,
   };
+}
+
+/** The caller's own question to the database: may this file go now, and as which row? */
+async function askToStart(input: {
+  taskId: string;
+  name: string;
+  relativePath: string;
+  size: number;
+  mimeType: string | null;
+  onBehalfOf: string | null;
+}): Promise<RawStart> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("handin_file_start", {
+    p_task_id: input.taskId,
+    p_name: input.name,
+    p_relative_path: input.relativePath,
+    p_size_bytes: input.size,
+    ...(input.mimeType ? { p_mime_hint: input.mimeType } : {}),
+    ...(input.onBehalfOf ? { p_on_behalf_of: input.onBehalfOf } : {}),
+  });
+  if (error) throw error;
+  return data as unknown as RawStart;
+}
+
+/**
+ * Copies of a file that arrived damaged go to Drive's trash: **only once the good one is in**, or the file was
+ * left out. One that somebody removed, renamed or moved since stays as it is; one in another Google account
+ * than the connected one stays on the row, untouched. Throws when Drive doesn't answer: what is left stays on
+ * the row, for Try again or the daily check.
+ */
+async function putDamagedAway(
+  service: ReturnType<typeof createServiceSupabase>,
+  file: {
+    id: string;
+    org_id: string;
+    size_bytes: number;
+    account_sub: string;
+    drive_name: string | null;
+    drive_parent_id: string | null;
+    damaged_copies: readonly string[];
+  },
+): Promise<void> {
+  for (const driveFileId of file.damaged_copies) {
+    let trashed = true;
+    try {
+      await driveSetTrashed({
+        service,
+        orgId: file.org_id,
+        driveFileId,
+        accountId: file.account_sub,
+        recorded: {
+          name: file.drive_name,
+          sizeBytes: Number(file.size_bytes),
+          parentId: file.drive_parent_id,
+        },
+        trashed: true,
+        fetchImpl: fetch,
+        now: systemClock(),
+      });
+    } catch (error) {
+      if (!(error instanceof NotTheRecordedFileError)) throw error;
+      if (error.otherAccount) continue;
+      trashed = false;
+    }
+    const { error } = await service.rpc("handin_damaged_put_away", {
+      p_file_id: file.id,
+      p_drive_file_id: driveFileId,
+      p_trashed: trashed,
+    });
+    if (error) throw error;
+  }
+}
+
+/** What `putDamagedAway` needs of a row. */
+const DAMAGED_COPIES =
+  "id, org_id, size_bytes, account_sub, drive_name, drive_parent_id, damaged_copies";
+
+async function isLeftOut(taskId: string, fileId: string): Promise<boolean> {
+  const { data, error } = await createServiceSupabase()
+    .from("handin_files")
+    .select("state")
+    .eq("id", fileId)
+    .eq("task_id", taskId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.state === "left_out";
 }
 
 export async function reportProgress(fileId: string, bytes: number): Promise<void> {
@@ -472,8 +634,9 @@ export async function markFailed(
  * The browser says Google finished a file (the engine's `done` report: Google's id for it and the
  * engine's own MD5 of the bytes Google confirmed). Only the file's adder may say so (their own
  * `handin_progress` refuses anyone else: FORBIDDEN / NOT_FOUND). The Worker then asks Google
- * itself and records Google's answer, checked against the size and folder the session was opened
- * with (v4.5 F1); a checksum that differs fails the file as damaged.
+ * itself which file the upload made (`driveFinishedFile`) and records Google's answer, checked against
+ * the size and folder the session was opened with (v4.5 F1); a checksum that differs fails the file as
+ * damaged.
  */
 export async function finishFile(input: {
   fileId: string;
@@ -495,32 +658,45 @@ export async function finishFile(input: {
   const file = rows?.[0];
   if (!file) throw new AppError("NOT_FOUND");
   if (file.state === "done") return "done";
-  const { data: task, error: taskError } = await service
-    .from("tasks")
-    .select("org_id")
-    .eq("id", file.task_id)
-    .single();
+  const [
+    { data: task, error: taskError },
+    { data: driveRows, error: driveError },
+    { data: before, error: beforeError },
+  ] = await Promise.all([
+    service.from("tasks").select("org_id").eq("id", file.task_id).single(),
+    service.rpc("handin_file_drive", { p_file_id: input.fileId }),
+    service.from("handin_files").select(DAMAGED_COPIES).eq("id", input.fileId).single(),
+  ]);
   if (taskError) throw taskError;
+  if (driveError) throw driveError;
+  if (beforeError) throw beforeError;
+  const sizeBytes = Number(file.size_bytes);
   if (file.state === "left_out") {
     // It is never part of the version; if it did reach Drive, it goes to the trash.
     await settleLeftOutAgain(input.fileId, {
       orgId: task.org_id,
-      size: Number(file.size_bytes),
+      size: sizeBytes,
       parentId: file.drive_parent_id,
     });
     return "failed";
   }
-  const facts = await driveFileFacts({
+  const facts = await driveFinishedFile({
     service,
     orgId: task.org_id,
-    driveFileId: input.driveFileId,
+    sealedSession: file.session_uri_encrypted,
+    recorded: {
+      name: driveRows?.[0]?.drive_name ?? null,
+      sizeBytes,
+      parentId: file.drive_parent_id,
+    },
+    browserDriveFileId: input.driveFileId,
     fetchImpl: fetch,
     now: systemClock(),
   });
   const parentId = file.drive_parent_id ?? "";
-  const problem = finishedFileProblem(facts, { sizeBytes: Number(file.size_bytes), parentId });
+  const problem = finishedFileProblem(facts, { sizeBytes, parentId });
   if (problem === "missing" || !facts) {
-    // Google holds no such file in reach: the browser's claim is wrong; the file can be retried.
+    // Google holds no such file: the browser's claim is wrong; the file can be retried.
     await markFailed(input.fileId, "unreadable");
     return "failed";
   }
@@ -534,7 +710,10 @@ export async function finishFile(input: {
     ...(input.localMd5 ? { p_md5_page: input.localMd5 } : {}),
   });
   if (doneError) throw doneError;
-  return outcome === "done" ? "done" : "failed";
+  if (outcome !== "done") return "failed";
+  // The good one is in, whatever happens to the copy it replaces: that is looked at again every morning.
+  await putDamagedAway(service, before).catch(captureException);
+  return "done";
 }
 
 /**
@@ -622,7 +801,7 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
     return { step: "none" };
   const { data: orgRow, error: orgError } = await service
     .from("handin_files")
-    .select("org_id, size_bytes")
+    .select(DAMAGED_COPIES)
     .eq("id", fileId)
     .single();
   if (orgError) throw orgError;
@@ -631,6 +810,8 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
   let done: "cancel" | "trash" | "untrash" = step;
   let driveFileId = file.drive_file_id;
   try {
+    // Copies that arrived damaged before first: its folder then holds at most the one file this step is about.
+    if (step !== "untrash") await putDamagedAway(service, orgRow);
     if (step === "cancel" && file.cancel_session_encrypted) {
       // The owner's re-walk (19 Dec 2026): a file still marked as uploading may have finished at
       // Google; a finished one is trashed (never "nothing kept"), an open session is cancelled.
@@ -757,7 +938,9 @@ export async function moveRedoneFiles(taskId: string): Promise<number> {
         .maybeSingle(),
       service
         .from("handin_redo")
-        .select("handin_files(name, drive_name, relative_path, version)")
+        .select(
+          "handin_files(name, drive_name, relative_path, version), upload_files(name, upload_uploaders(folder_name))",
+        )
         .eq("task_id", taskId)
         .not("moved_at", "is", null),
     ]);
@@ -770,10 +953,14 @@ export async function moveRedoneFiles(taskId: string): Promise<number> {
     relative_path: string;
     version: number;
   }) => (f.relative_path === "" ? (f.drive_name ?? f.name) : `v${f.version} - ${f.name}`);
+  // The names already there. One that came by the upload link has its sender's before it, as
+  // `handin_redo_claim` gives it ("Sam - clip.mp4").
   const taken = new Set<string>();
   for (const row of moved ?? []) {
-    const f = row.handin_files as unknown as Parameters<typeof nameIn>[0] | null;
-    if (f) taken.add(nameIn(f));
+    if (row.handin_files) taken.add(nameIn(row.handin_files));
+    if (row.upload_files) {
+      taken.add(`${row.upload_files.upload_uploaders.folder_name} - ${row.upload_files.name}`);
+    }
   }
   const files = due
     .filter((row) => row.account_sub === accountSub && row.drive_file_id && row.drive_parent_id)
@@ -855,39 +1042,72 @@ export async function countHandinFiles(
 
 /**
  * "Removed in Drive" (WORKFLOWS §5C, as §5B): for a reviewer with the card on screen, the
- * handed-in files of this task not checked in the last 10 minutes are claimed (one Drive read
- * for two reviewers opening at once), then asked of Google by metadata only. Only 404 or the bin
- * counts as removed; any other answer records nothing. Never on the page's first render.
+ * handed-in files of this task, and those that came by its upload link (v5.5), not checked in the last
+ * 10 minutes are claimed (one Drive read for two reviewers opening at once), then asked of Google by
+ * metadata only. Only 404 or the bin counts as removed; any other answer records nothing. Never on the
+ * page's first render. Returns how many files Google answered for (the card re-reads when any were).
  */
-/** Returns how many files Google answered for (the card re-reads when any were). */
 export async function checkHandinFiles(taskId: string): Promise<number> {
-  const read = await readHandin(taskId);
+  const read = await readRaw(taskId);
   if (!read.reviewer) throw new AppError("FORBIDDEN");
   const ids = read.versions
-    .filter((version) => version.handedIn)
+    .filter((version) => version.handed_in)
     .flatMap((version) => version.files)
     .filter((file) => file.state === "done" || file.state === "missing_in_drive")
     .map((file) => file.id);
-  if (ids.length === 0) return 0;
+  const sent = new Map<string, string[]>();
+  for (const row of read.versions.flatMap((version) => version.link?.rows ?? [])) {
+    if (row.state !== "done" || !row.sender_id) continue;
+    sent.set(row.sender_id, [...(sent.get(row.sender_id) ?? []), row.id]);
+  }
   const service = createServiceSupabase();
-  const { data: claimed, error } = await service.rpc("handin_drive_check_claim", {
-    p_file_ids: ids,
-  });
-  if (error) throw error;
-  if (!claimed || claimed.length === 0) return 0;
+  const now = systemClock();
+  const claimed = (
+    await Promise.all([
+      ids.length === 0 ? [] : claimAdded(service, ids),
+      ...[...sent].map(([senderId, fileIds]) => claimSent(service, senderId, fileIds, now)),
+    ])
+  ).flat();
+  if (claimed.length === 0) return 0;
   const { data: task, error: taskError } = await service
     .from("tasks")
     .select("org_id")
     .eq("id", taskId)
     .single();
   if (taskError) throw taskError;
-  const { checked } = await recordSeen(
-    service,
-    task.org_id,
-    claimed.map((file) => ({ fileId: file.file_id, driveFileId: file.drive_file_id })),
-    systemClock(),
-  );
+  const { checked } = await recordSeen(service, task.org_id, claimed, now);
   return checked;
+}
+
+/** A file due for a look in Drive, and where the answer is recorded. */
+type DueCheck = { fileId: string; driveFileId: string | null; byLink?: true };
+
+async function claimAdded(
+  service: ReturnType<typeof createServiceSupabase>,
+  fileIds: string[],
+): Promise<DueCheck[]> {
+  const { data, error } = await service.rpc("handin_drive_check_claim", { p_file_ids: fileIds });
+  if (error) throw error;
+  return (data ?? []).map((file) => ({ fileId: file.file_id, driveFileId: file.drive_file_id }));
+}
+
+async function claimSent(
+  service: ReturnType<typeof createServiceSupabase>,
+  senderId: string,
+  fileIds: string[],
+  now: Date,
+): Promise<DueCheck[]> {
+  const { data, error } = await service.rpc("upload_drive_check_claim", {
+    p_uploader_id: senderId,
+    p_file_ids: fileIds,
+    p_now: now.toISOString(),
+  });
+  if (error) throw error;
+  return (data ?? []).map((file) => ({
+    fileId: file.file_id,
+    driveFileId: file.drive_file_id,
+    byLink: true,
+  }));
 }
 
 /**
@@ -898,11 +1118,11 @@ export async function checkHandinFiles(taskId: string): Promise<number> {
 async function recordSeen(
   service: ReturnType<typeof createServiceSupabase>,
   orgId: string,
-  files: readonly { fileId: string; driveFileId: string | null }[],
+  files: readonly DueCheck[],
   now: Date,
 ): Promise<{ checked: number; skipped: number }> {
   const withIds = files.filter(
-    (file): file is { fileId: string; driveFileId: string } => file.driveFileId !== null,
+    (file): file is DueCheck & { driveFileId: string } => file.driveFileId !== null,
   );
   let seen: Map<string, FileSeen>;
   try {
@@ -920,10 +1140,13 @@ async function recordSeen(
   for (const file of withIds) {
     const answer = seen.get(file.driveFileId);
     if (!answer) continue;
-    const { error } = await service.rpc("handin_drive_seen", {
-      p_file_id: file.fileId,
-      p_seen: answer,
-    });
+    const { error } = file.byLink
+      ? await service.rpc("upload_drive_seen", {
+          p_file_id: file.fileId,
+          p_outcome: answer,
+          p_at: now.toISOString(),
+        })
+      : await service.rpc("handin_drive_seen", { p_file_id: file.fileId, p_seen: answer });
     if (error) throw error;
     checked += 1;
   }
@@ -967,5 +1190,38 @@ export async function runHandinDailyCheck(now: Date): Promise<HandinDailyReport>
       captureException(caught);
     }
   }
+  await putDueDamagedAway(service);
   return report;
+}
+
+/**
+ * Damaged copies Drive didn't take to its trash when the good file came in, or when the file was left out.
+ * Only the connected account's: the others can't be reached, and must not take their place.
+ */
+async function putDueDamagedAway(service: ReturnType<typeof createServiceSupabase>): Promise<void> {
+  const { data: accounts, error: accountsError } = await service
+    .from("drive_account")
+    .select("google_sub")
+    .eq("state", "connected");
+  if (accountsError) throw accountsError;
+  const { data: due, error } = await service
+    .from("handin_files")
+    .select(`${DAMAGED_COPIES}, cleanup`)
+    .in("state", ["done", "left_out"])
+    .in(
+      "account_sub",
+      (accounts ?? []).map((account) => account.google_sub),
+    )
+    .not("damaged_copies", "eq", "{}")
+    .limit(50);
+  if (error) throw error;
+  for (const file of due ?? []) {
+    try {
+      await putDamagedAway(service, file);
+      // Left out, and its own step is still owed: these copies went first, now the rest of it.
+      if (file.cleanup === "cancel" || file.cleanup === "trash") await runCleanup(file.id);
+    } catch (caught) {
+      captureException(caught);
+    }
+  }
 }

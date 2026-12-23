@@ -685,10 +685,6 @@
   background-color: var(--muted);
   color: var(--muted-foreground);
 }
-/* An overlap stack: each face after the first tucks 6 px under the one before. */
-[data-slot="avatar-stack"] > [data-slot="person-avatar"] + [data-slot="person-avatar"] {
-  margin-left: -6px;
-}
 /* An alert's row is its own shade (read, or one lighter unread): its avatar's ring follows it. */
 [data-slot="notification-row"] {
   --avatar-ring: var(--row-read);

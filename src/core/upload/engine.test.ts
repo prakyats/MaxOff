@@ -487,6 +487,114 @@ describe("the upload engine", () => {
     ]);
   });
 
+  describe("askAgain: the module hears that a failed file is on its way again (v5.5)", () => {
+    /** The module's server: one session a file, handed back as resumed when asked for again. */
+    function asking(overrides: Partial<EngineOptions> = {}) {
+      const kept = new Map<string, string>();
+      const said: string[] = [];
+      const h = harness({
+        askAgain: true,
+        openSession: async (item) => {
+          said.push(`start ${item.key}`);
+          const url = kept.get(item.key);
+          if (url) return { sessionUrl: url, fileId: `row-${item.key}`, resumed: true };
+          const fresh = h.google.open(item.file.size);
+          kept.set(item.key, fresh);
+          return { sessionUrl: fresh, fileId: `row-${item.key}` };
+        },
+        report: async (event) => {
+          if (event.kind !== "progress") said.push(`${event.kind} ${event.fileId}`);
+        },
+        ...overrides,
+      });
+      return { h, said };
+    }
+
+    it("by hand: asked again, then where Google stands, then only the rest", async () => {
+      const { h, said } = asking();
+      const size = 2 * KIB256;
+      let down = true;
+      h.google.overrides.push((request) =>
+        down && request.body && !request.range.startsWith("bytes 0-") ? { status: 500 } : undefined,
+      );
+      h.engine.add([itemOf("a", size)]);
+      await until(() => h.last("a")?.state === "failed", 1000);
+      await until(() => said.includes("failed row-a"));
+
+      down = false;
+      const before = h.google.requests.length;
+      h.engine.retry("a");
+      await until(() => said.includes("done row-a"));
+      expect(said).toEqual(["start a", "failed row-a", "start a", "done row-a"]);
+      expect(h.google.requests.slice(before).map((request) => request.range)).toEqual([
+        `bytes */${size}`,
+        `bytes ${KIB256}-${size - 1}/${size}`,
+      ]);
+    });
+
+    it("by itself, half a minute later: asked again too", async () => {
+      const { h, said } = asking();
+      let down = true;
+      h.google.overrides.push((request) => (down && request.body ? { status: 500 } : undefined));
+      h.engine.add([itemOf("a", 100)]);
+      await until(() => h.last("a")?.state === "failed", 1000);
+      down = false;
+      await until(() => said.includes("done row-a"), 1000);
+      expect(said).toEqual(["start a", "failed row-a", "start a", "done row-a"]);
+    });
+
+    it("a failure still being told when it goes on again is never told after that", async () => {
+      const said: string[] = [];
+      let reachable = false;
+      const { h } = asking({
+        report: async (event) => {
+          if (event.kind === "progress") return;
+          if (!reachable) throw new Error("no answer");
+          said.push(event.kind);
+        },
+      });
+      let down = true;
+      h.google.overrides.push((request) => (down && request.body ? { status: 500 } : undefined));
+      h.engine.add([itemOf("a", 100)]);
+      await until(() => h.last("a")?.state === "failed", 1000);
+      down = false;
+      h.engine.retry("a");
+      await until(() => h.last("a")?.state === "done");
+      reachable = true;
+      await until(() => said.length > 0, 1000);
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(said).toEqual(["done"]);
+    });
+  });
+
+  it("asks for a new session when Google says the last one was cancelled (499, v5.5)", async () => {
+    const h = harness();
+    let cancelled = false;
+    h.google.overrides.push((request) => {
+      if (cancelled || !request.range.startsWith(`bytes ${KIB256}-`)) return undefined;
+      cancelled = true;
+      return { status: 499 };
+    });
+    h.engine.add([itemOf("a", 2 * KIB256)]);
+    await until(() => h.last("a")?.state === "done");
+    expect(h.openSession.mock.calls.map(([, context]) => context?.sessionGone)).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it("a file whose start never gets an answer keeps no other waiting (v5.5)", async () => {
+    const h = harness({ maxOpen: 1, concurrency: 1 });
+    const open = h.openSession.getMockImplementation()!;
+    h.openSession.mockImplementation(async (item, context) => {
+      if (item.key === "bad") throw new Error("no answer");
+      return open(item, context);
+    });
+    h.engine.add([itemOf("bad", 100), itemOf("b", 100), itemOf("c", 100), itemOf("d", 100)]);
+    await until(() => ["b", "c", "d"].every((key) => h.last(key)?.state === "done"));
+    expect(h.last("bad")?.state).not.toBe("failed");
+  });
+
   it("fails for good on another 4xx", async () => {
     const h = harness();
     h.google.overrides.push(() => ({ status: 403 }));
@@ -698,6 +806,26 @@ describe("the upload engine", () => {
       await until(() => h.last("a")?.state === "done");
       h.engine.pause();
       expect(h.opened).toHaveLength(1);
+    });
+
+    it("isn't stopped by the late answer to its try before, which was cancelled", async () => {
+      const h = harness();
+      let answer: () => void = () => undefined;
+      h.openSession.mockImplementationOnce(
+        () => new Promise((resolve) => (answer = () => resolve({ refused: "limit" }))),
+      );
+      h.engine.add([itemOf("a", 100)]);
+      await until(() => h.openSession.mock.calls.length === 1);
+      h.engine.cancel("a");
+      // Chosen again, and waiting for its turn, when that answer comes.
+      h.engine.pause();
+      h.engine.add([itemOf("a", 100)]);
+      answer();
+      for (let turn = 0; turn < 10; turn += 1) await new Promise((next) => setImmediate(next));
+      expect(h.last("a")).toEqual({ state: "waiting" });
+      h.engine.resume();
+      await until(() => h.last("a")?.state === "done");
+      expect(h.openSession).toHaveBeenCalledTimes(2);
     });
 
     it("starts once after a failure: its own automatic retry stops", async () => {

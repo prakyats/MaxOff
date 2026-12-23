@@ -252,7 +252,7 @@ function TaskTypeDialog({
   const [kind, setKind] = useState<TaskTypeKind>(type?.kind ?? "normal");
   const [showsOnCalendar, setShowsOnCalendar] = useState(type?.showsOnCalendar ?? true);
   const [hasLocation, setHasLocation] = useState(type?.hasLocation ?? false);
-  // v5.0 "Has hand-in" (owner 25 Nov 2026): every kind, on unless the Owner turns it off.
+  // "Takes files" (v5.0 "Has hand-in", owner 25 Nov 2026): every kind, on unless the Owner turns it off.
   const [hasHandin, setHasHandin] = useState(type?.hasHandin ?? true);
   const [color, setColor] = useState<TaskTypeColor>(type?.color ?? DEFAULT_TASK_TYPE_COLOR);
   const colorName = useId();
@@ -382,12 +382,11 @@ function TaskTypeDialog({
                 checked={hasHandin}
                 onCheckedChange={(next) => setHasHandin(next === true)}
               />
-              <span>Has hand-in</span>
+              <span>Takes files</span>
             </Label>
             <span className="text-muted-foreground text-xs">
-              Its tasks show the Hand-in panel, where the person doing it adds photos and videos to
-              Google Drive. Files are never required to mark a task done. Turn it off for meetings,
-              calls and site visits.
+              Its tasks have a place for photos, videos and files, never required. Turned off,
+              nobody can add files or make an upload link. Turn it off for meetings and calls.
             </span>
           </div>
           <fieldset className="flex min-w-0 flex-col gap-2" data-slot="task-type-colors">
@@ -434,7 +433,7 @@ function TaskTypeDialog({
             error={remindersError}
           />
           <ActionStatus action={action} />
-          {/* Sticky at every width (owner's re-walk, 19 Dec: "Has hand-in" made the dialog taller and
+          {/* Sticky at every width (owner's re-walk, 19 Dec: "Takes files" made the dialog taller and
               Cancel / Save went under the fold at 656 px): the dialog's own surface, no band. Its
               surface reaches 2 px past its edge (the dialog clips it): at 150 % on Windows the
               footer and the dialog end on a third of a pixel, and a 1 px line of the colour dots

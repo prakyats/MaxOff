@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentType, type ReactNode, useEffect, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { reportLazyFailure } from "@/core/ui/lazy/lazy-failed";
 
@@ -37,17 +37,24 @@ function whenIdle(run: () => void): () => void {
  * (`defaultOpen`), and the menu opens once its code is in (16 of 16).
  *
  * `load` is read once per mount: pass a module-level function. A failed import (offline, a chunk
- * from an older deploy) leaves the fallback in place; the next mount tries again. A chunk from
+ * from an older deploy) leaves the fallback in place; the next mount tries again, and so does each tap that
+ * asks for it (`wanted`), which then hears that it didn't come either (`onLost`). A chunk from
  * an older deploy also turns on "MaxOff was updated · Reload" (`reportLazyFailure`, `lazy-failed.ts`).
  */
 export function AfterPage<P extends object>({
   load,
   props,
   fallback = null,
+  wanted = false,
+  onLost,
 }: {
   load: () => Promise<ComponentType<P>>;
   props: P;
   fallback?: ReactNode;
+  /** A tap has opened it: it is asked for at once, whatever came of the first time. */
+  wanted?: boolean;
+  /** It was wanted and couldn't be had: say so, and take `wanted` back for the next tap. */
+  onLost?: () => void;
 }) {
   const [Loaded, setLoaded] = useState<ComponentType<P> | null>(null);
   useEffect(() => {
@@ -65,5 +72,27 @@ export function AfterPage<P extends object>({
     // `load` is a module-level function by contract: loaded once per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const missing = wanted && Loaded === null;
+  const lost = useRef(onLost);
+  useEffect(() => {
+    lost.current = onLost;
+  });
+  useEffect(() => {
+    if (!missing) return;
+    let cancelled = false;
+    load().then(
+      (component) => {
+        if (!cancelled) setLoaded(() => component);
+      },
+      (error: unknown) => {
+        reportLazyFailure(error);
+        if (!cancelled) lost.current?.();
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missing]);
   return Loaded ? <Loaded {...props} /> : fallback;
 }

@@ -36,7 +36,7 @@ private repo (`maxoff_data/advisor/2026-12-22-phase-v75b-handoff.md`); this file
    - Chat: 60 messages in 5 minutes on a task and 1,000 a day by one person; the text stays in the box.
    - A name with half of a character in it (`core/lib/savable-text`) is that file's own "can't be sent", so the files
      after it go on; anywhere else the message says a character can't be saved.
-   - **Order:** `public.handin_file_start` is also re-created by `uploads-one-place` (`20261222131802`). Its builder has
+   - **Order:** `public.handin_file_start` is also re-created by `uploads-one-place` (`20261222184000`). Its builder has
      this branch's 15 minutes and six in that body, tried the two together (every database check passes) and dates that
      migration after these before the second of the two merges.
 4. **Alerts follow what a person may see now** (migration `20261222151500_v75_alerts_follow_access`, pgTAP `203`;

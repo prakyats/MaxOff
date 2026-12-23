@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { sizeWords } from "@/core/lib/size-words";
 import { cn } from "@/core/lib/utils";
 import type { ItemState, UploadEngine } from "@/core/upload";
+import { type Dropped, droppedFiles, unreadWords } from "@/core/upload/folders";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { Button } from "@/core/ui/primitives/button";
 
@@ -135,6 +136,8 @@ export function UploadPage() {
   const [hidden, setHidden] = useState<File[]>([]);
   /** Empty files left out when chosen (review 1, M2): Google takes no empty file. */
   const [emptySkipped, setEmptySkipped] = useState(0);
+  /** What the browser couldn't read of a dropped folder. */
+  const [unread, setUnread] = useState<readonly string[]>([]);
   const [hiddenOpen, setHiddenOpen] = useState(false);
   const hiddenCount = useRef(0);
   useEffect(() => {
@@ -415,68 +418,75 @@ export function UploadPage() {
   }, [anyChosen]);
 
   // ---- choosing and sending ------------------------------------------------------------------
-  const choose = useCallback((chosen: readonly File[], all = false) => {
-    const fresh: PageFile[] = [];
-    // Hidden and system files inside a chosen folder wait in their own list (owner, 10 Dec 2026),
-    // unless the person asked for them ("Send these too").
-    const left = all ? [] : chosen.filter((blob) => hiddenInFolder(fullPathOf(blob)));
-    const empty = chosen.filter((blob) => blob.size === 0 && !left.includes(blob));
-    // A new batch (everything before it has finished) starts its own notes (owner's walk W5: "716
-    // hidden system files skipped" stayed on a later batch); added to while a batch is going.
-    const newBatch = !all && filesRef.current.every((file) => rowOf(file).finished);
-    if (newBatch) {
-      setHidden(left);
-      setEmptySkipped(empty.length);
-    } else {
-      if (left.length > 0) setHidden((list) => [...list, ...left]);
-      if (empty.length > 0) setEmptySkipped((n) => n + empty.length);
-    }
-    // The same file chosen again while it is still on its way (a double drop, "Add more" over the
-    // same folder): left out, so one file never has two uploads (review 3, B3).
-    const onTheirWay = new Set(
-      filesRef.current
-        .filter((file) => !rowOf(file).finished)
-        .map((file) => batchKey(file.relativePath, file.name, file.size)),
-    );
-    for (const blob of chosen) {
-      if (left.includes(blob) || blob.size === 0) continue;
-      const blobKey = batchKey(relativeOf(blob), blob.name, blob.size);
-      if (onTheirWay.has(blobKey)) continue;
-      onTheirWay.add(blobKey);
-      const pageKey = crypto.randomUUID();
-      blobs.current.set(pageKey, blob);
-      fresh.push({
-        key: pageKey,
-        name: blob.name,
-        relativePath: relativeOf(blob),
-        size: blob.size,
-        queued: true,
-        engine: null,
-        verdict: null,
-        waiting: null,
-        notSent: false,
-      });
-    }
-    if (fresh.length > 0) {
-      // A file chosen again replaces its row that could not be sent (review 1, S11).
-      const again = new Set(fresh.map((file) => batchKey(file.relativePath, file.name, file.size)));
-      setFiles((list) => [
-        ...list.filter(
-          (file) =>
-            !(rowOf(file).dead && again.has(batchKey(file.relativePath, file.name, file.size))),
-        ),
-        ...fresh,
-      ]);
-    }
-    // R1 (walk): the whole batch, kept on this device for the screen after a close or a reload.
-    const tok = token.current;
-    if (tok && fresh.length > 0) {
-      void rememberBatch(
-        tok,
-        fresh.map((file) => batchKey(file.relativePath, file.name, file.size)),
+  const choose = useCallback(
+    (chosen: readonly File[], all = false, unreadNow: readonly string[] = []) => {
+      const fresh: PageFile[] = [];
+      // Hidden and system files inside a chosen folder wait in their own list (owner, 10 Dec 2026),
+      // unless the person asked for them ("Send these too").
+      const left = all ? [] : chosen.filter((blob) => hiddenInFolder(fullPathOf(blob)));
+      const empty = chosen.filter((blob) => blob.size === 0 && !left.includes(blob));
+      // A new batch (everything before it has finished) starts its own notes (owner's walk W5: "716
+      // hidden system files skipped" stayed on a later batch); added to while a batch is going.
+      const newBatch = !all && filesRef.current.every((file) => rowOf(file).finished);
+      if (newBatch) {
+        setHidden(left);
+        setEmptySkipped(empty.length);
+        setUnread(unreadNow);
+      } else {
+        if (left.length > 0) setHidden((list) => [...list, ...left]);
+        if (empty.length > 0) setEmptySkipped((n) => n + empty.length);
+        if (unreadNow.length > 0) setUnread((list) => [...list, ...unreadNow]);
+      }
+      // The same file chosen again while it is still on its way (a double drop, "Add more" over the
+      // same folder): left out, so one file never has two uploads (review 3, B3).
+      const onTheirWay = new Set(
+        filesRef.current
+          .filter((file) => !rowOf(file).finished)
+          .map((file) => batchKey(file.relativePath, file.name, file.size)),
       );
-    }
-  }, []);
+      for (const blob of chosen) {
+        if (left.includes(blob) || blob.size === 0) continue;
+        const blobKey = batchKey(relativeOf(blob), blob.name, blob.size);
+        if (onTheirWay.has(blobKey)) continue;
+        onTheirWay.add(blobKey);
+        const pageKey = crypto.randomUUID();
+        blobs.current.set(pageKey, blob);
+        fresh.push({
+          key: pageKey,
+          name: blob.name,
+          relativePath: relativeOf(blob),
+          size: blob.size,
+          queued: true,
+          engine: null,
+          verdict: null,
+          waiting: null,
+          notSent: false,
+        });
+      }
+      if (fresh.length > 0) {
+        // A file chosen again replaces its row that could not be sent (review 1, S11).
+        const again = new Set(
+          fresh.map((file) => batchKey(file.relativePath, file.name, file.size)),
+        );
+        setFiles((list) => [
+          ...list.filter(
+            (file) =>
+              !(rowOf(file).dead && again.has(batchKey(file.relativePath, file.name, file.size))),
+          ),
+          ...fresh,
+        ]);
+      }
+      // R1 (walk): the whole batch, kept on this device for the screen after a close or a reload.
+      const tok = token.current;
+      if (tok && fresh.length > 0) {
+        void rememberBatch(
+          tok,
+          fresh.map((file) => batchKey(file.relativePath, file.name, file.size)),
+        );
+      }
+    },
+    [],
+  );
 
   /** "Send these too": the hidden files join the batch. */
   const sendHidden = useCallback(() => {
@@ -821,11 +831,12 @@ export function UploadPage() {
   const returning =
     info.uploader && files.length === 0 ? welcomeWords(info.uploader.files, batch) : null;
   const sorted = [...started].sort((a, b) => rowOrder(a) - rowOrder(b));
+  const unreadLine = unreadWords(unread);
 
   return (
     <Shell
       name={shownName}
-      onDrop={stopped ? undefined : choose}
+      onDrop={stopped ? undefined : (dropped) => choose(dropped.files, false, dropped.unread)}
       onChangeName={
         moving
           ? undefined
@@ -938,6 +949,12 @@ export function UploadPage() {
             onRemove={(file) => setFiles((list) => list.filter((one) => one.key !== file.key))}
           />
         </section>
+      ) : null}
+
+      {unreadLine ? (
+        <Band tone="attention" slot="upload-unread">
+          <b>{unreadLine}</b> Choose {unread.length === 1 ? "it" : "them"} with the button instead.
+        </Band>
       ) : null}
 
       {emptySkipped > 0 ? (
@@ -1143,7 +1160,7 @@ function Shell({
 }: {
   name: string | null;
   children?: React.ReactNode;
-  onDrop?: ((files: File[]) => void) | undefined;
+  onDrop?: ((dropped: Dropped) => void) | undefined;
   onChangeName?: (() => void) | undefined;
 }) {
   const [over, setOver] = useState(false);
@@ -1672,44 +1689,6 @@ function NameStep({
       </Dock>
     </form>
   );
-}
-
-/** Files from a drop, folders walked (their path kept as `maxoffPath`), the laptop's §4. */
-async function droppedFiles(data: DataTransfer, onFound: (count: number) => void): Promise<File[]> {
-  const entries = [...data.items]
-    .map((item) => (item.kind === "file" ? item.webkitGetAsEntry?.() : null))
-    .filter((entry): entry is FileSystemEntry => Boolean(entry));
-  if (entries.length === 0) return [...data.files];
-  const out: File[] = [];
-  const walk = async (entry: FileSystemEntry, folder: string): Promise<void> => {
-    if (entry.isFile) {
-      const file = await new Promise<File>((resolve, reject) =>
-        (entry as FileSystemFileEntry).file(resolve, reject),
-      ).catch(() => null);
-      if (file) {
-        Object.defineProperty(file, "maxoffPath", {
-          value: folder ? `${folder}/${file.name}` : file.name,
-        });
-        out.push(file);
-        // Told at most every 50 files: a 5,000-file folder doesn't repaint 5,000 times.
-        if (out.length % 50 === 0) onFound(out.length);
-      }
-      return;
-    }
-    if (entry.isDirectory) {
-      const reader = (entry as FileSystemDirectoryEntry).createReader();
-      const path = folder ? `${folder}/${entry.name}` : entry.name;
-      for (;;) {
-        const batch = await new Promise<FileSystemEntry[]>((resolve) =>
-          reader.readEntries(resolve, () => resolve([])),
-        );
-        if (batch.length === 0) break;
-        for (const child of batch) await walk(child, path);
-      }
-    }
-  };
-  for (const entry of entries) await walk(entry, "");
-  return out;
 }
 
 /** MaxOff's mark: the app icon's logo tile with its geometric M (`public/icons/icon.svg`). */
