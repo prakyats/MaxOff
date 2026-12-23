@@ -295,14 +295,17 @@ async function doIt(page: Page, info: TestInfo): Promise<void> {
       return 4;
     });
     files +=
-      await test.step("closes MaxOff while a big file is sent: it asks first, and staying finishes it", () =>
+      await test.step("closes MaxOff while a file is sent: it asks first, and staying finishes it", () =>
         closing(page, info));
   }
   await test.step("marks it done", () => markDone(page, info, files, NOTE));
   await shot(page, info, "handed-in");
 }
 
-/** A big file on a slow line, another screen of MaxOff, and the tab closed: the browser asks first. */
+/**
+ * A file on a slow line (small: it goes into a real Drive), another screen of MaxOff, and the tab closed:
+ * the browser asks first.
+ */
 async function closing(page: Page, info: TestInfo): Promise<number> {
   const cdp = await page.context().newCDPSession(page);
   const line = (uploadThroughput: number) =>
@@ -313,10 +316,10 @@ async function closing(page: Page, info: TestInfo): Promise<number> {
       uploadThroughput,
     });
   const big = info.outputPath("walk-big.mov");
-  await writeFile(big, Buffer.alloc(24 * 1024 * 1024, 7));
+  await writeFile(big, Buffer.alloc(6 * 1024 * 1024, 7));
   const task = page.url();
   await cdp.send("Network.enable");
-  await line(1.5 * 1024 * 1024);
+  await line(384 * 1024);
   await place(page).locator('[data-slot="uploads-files-input"]').setInputFiles(big);
   await expect(fileRow(page, "walk-big.mov")).toContainText("Uploading");
   await expect(place(page).locator('[data-slot="uploads-keep-open"]')).toBeVisible();
