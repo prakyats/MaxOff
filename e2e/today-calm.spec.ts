@@ -1054,25 +1054,27 @@ test.describe("the Crew", () => {
 test.describe("a block of Today's whose file does not load", () => {
   // Blocked, so every script request reaches the route.
   test.use({ serviceWorkers: "block" });
+  // After every check: a script still on its way when the test ends has nothing left to answer.
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
 
   /**
    * From now on the block's own file does not arrive: every script holding `marker` (the build makes a
    * copy for the page and one for Try again) is dropped, as a weak signal does, or gone, as after a
    * deploy. The answer says when the signal is back.
    */
-  async function lose(
-    page: Page,
-    marker: string,
-    how: "dropped" | "gone",
-  ): Promise<() => Promise<void>> {
-    const scripts = "**/_next/static/chunks/**";
-    await page.route(scripts, async (route) => {
+  async function lose(page: Page, marker: string, how: "dropped" | "gone"): Promise<() => void> {
+    // The route stays and lets everything through once the signal is back: taken away (`unroute`), it lets go of
+    // the requests whose answers are still on their way, and those then find them already handled.
+    let lost = true;
+    await page.route("**/_next/static/chunks/**", async (route) => {
       const response = await route.fetch();
-      if (!(await response.text()).includes(marker)) return route.fulfill({ response });
+      if (!lost || !(await response.text()).includes(marker)) return route.fulfill({ response });
       if (how === "dropped") return route.abort("connectionreset");
       return route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" });
     });
-    return () => page.unroute(scripts);
+    return () => {
+      lost = false;
+    };
   }
 
   /** Today without that file: the block says so, and nothing else is lost or replaced. */
@@ -1099,7 +1101,7 @@ test.describe("a block of Today's whose file does not load", () => {
     await expect(page.locator('[data-slot="app-updated"]')).toBeVisible();
     await expect(page.locator('[data-slot="rows-lost"]')).toHaveCount(1);
     await expect(page.locator('[data-slot="error-state"]')).toHaveCount(0);
-    await back();
+    back();
   }
 
   test.describe("the Owner", () => {
@@ -1144,7 +1146,7 @@ test.describe("a block of Today's whose file does not load", () => {
       await expect(again).toBeEnabled();
       await expect(lost).toHaveCount(1);
 
-      await back();
+      back();
       await again.click();
       for (const who of ["Anika", "Chitra"]) {
         await expect(approvalRow(page, who).getByRole("button", { name: "Approve" })).toBeEnabled();
@@ -1196,7 +1198,7 @@ test.describe("a block of Today's whose file does not load", () => {
       const lost = await losesOnly(page, "Couldn't load your client work.");
       await expect(page.locator('[data-slot="attendance-strip"]')).toBeVisible();
       await expect(page.locator('[data-slot^="team-today"]:visible').first()).toBeVisible();
-      await back();
+      back();
       await lost.getByRole("button", { name: "Try again" }).click();
       await expect(rows).toContainText("Calm lost reel");
       await expect(lost).toHaveCount(0);
