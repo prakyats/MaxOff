@@ -567,6 +567,8 @@ export async function makeRows(studio, { log = () => {} } = {}) {
   for (let n = 25; n <= 32; n += 1) {
     await note(await task(`more${n}`, `Lamp errand ${n}`, { day: 3 + (n % 2), stages: [] }));
   }
+  // On a Sunday too somebody has work this week and nothing late.
+  await task("taskNothingLate", "Label the lamp drives", { day: 0, people: [ids.overtime] });
   log("tasks");
 
   await makeFiles(studio, { task, note, missed });

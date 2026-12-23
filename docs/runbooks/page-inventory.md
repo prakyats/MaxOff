@@ -99,9 +99,19 @@ files anybody can read, `owner`, `admin` and `crew` at 1280 and 375 px.
   look at the difference, commit it, and `pnpm db:reset` once more. `pnpm inventory` refuses to write while something is
   gone without a yes. A file edited by hand to get past it shows in the pull request as deleted lines.
 - **Which pages:** every address of the app once, for every role that opens it (a unit test holds that), and of a task,
-  a client and a project the states whose buttons differ most (`KEPT` in `routes.mjs`). Each sheet is opened once.
-- **What it leaves to the whole comparison:** the other states of a task (new, late, on hold, sent back, cancelled…), of a
-  client and of a project; the empty pages and the other days (scenes); the same sheet on a second page; other counts and
-  fewer rows.
+  a client and a project the states whose buttons differ most (`KEPT` in `routes.mjs`). Each is loaded once and read at
+  both widths. The pages that open on this month are opened on last month or the last seven weeks, because on the 1st this
+  month says almost nothing.
+- **When a page is told about, not judged** (`inMotion` in `routes.mjs`): in the first and last five days of a month the ten
+  pages that say how this month goes (a client, a project, a person, the calendar and the Owner's reports: nothing is stuck
+  yet on the 1st), and from nine in the evening to six in the morning, India, the twelve that say how the day goes (Today,
+  My Day, Tasks, Approvals…: at half past midnight nothing can be two hours late). What differs there stands in the run's
+  notes, their part of the files stays as it was, and the first run after that judges them again. Every other page is
+  judged always. Whoever changes one of these pages in those days looks at the notes, and runs `pnpm inventory` once more
+  when the days are over.
+- **What it opens:** the ⋯ menus only, one of each kind a page. It takes about two minutes on two processors.
+- **What it leaves to the whole comparison:** what stands behind every other button (sheets, dialogs, folds, tabs, pickers);
+  the other states of a task (new, late, on hold, sent back, cancelled…), of a client and of a project; the empty pages and
+  the other days (scenes); other counts and fewer rows. So a big change of a screen still gets `scripts/page-inventory.sh`.
 - **Where it runs:** last in shard 15 (`working-hours-430`), both widths there. Its studio is a second organisation, after
   which the history can't tell whose another spec's service write is, so nothing may run after it on the same database.

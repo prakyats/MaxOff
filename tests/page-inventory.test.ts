@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { compare, likeness, table } from "../scripts/lib/page-inventory/compare.mjs";
 import { openerCheck, provedOpeners, routesOf } from "../scripts/lib/page-inventory/openers.mjs";
-import { KEPT, PAGES, pagesFor } from "../scripts/lib/page-inventory/routes.mjs";
+import { inMotion, KEPT, PAGES, pagesFor } from "../scripts/lib/page-inventory/routes.mjs";
 import { SCENES } from "../scripts/lib/page-inventory/scenes.mjs";
 import { approvedRemovals, fromText, toText } from "../scripts/lib/page-inventory/text.mjs";
 import {
@@ -38,6 +38,10 @@ describe("words that hold for any data", () => {
     ["2 days late", ["<length> late"]],
     ["16 h late", ["<length> late"]],
     ["December 2026 · ₹1,20,000 of ₹2 lakh", ["<month>", "₹# of ₹#"]],
+    [
+      "No revenue Jul–Nov · 1½ of 3, ½ left · none by now in Oct",
+      ["No revenue <month>", "# of #, # left", "none by now in <month>"],
+    ],
     ["₹ ••• of ₹ •••", ["₹ ••• of ₹ •••"]],
     ["Deliverables 9/12 done", ["Deliverables #/# done"]],
     ["Hello, Ananya", ["Hello, {person}"]],
@@ -710,6 +714,23 @@ describe("the list of pages", () => {
         ),
       );
     expect([...patterns(PAGES)].filter((each) => !patterns(KEPT).has(each))).toEqual([]);
+  });
+
+  it("does not judge a page while its words follow the month's turn or the night", () => {
+    const judged = (day: string, hour: number) =>
+      KEPT.map(([page]) => page).filter((page) => !inMotion(day, hour)(page));
+    expect(judged("2026-12-24", 11)).toHaveLength(KEPT.length);
+    expect(judged("2026-12-26", 11)).toHaveLength(KEPT.length);
+    expect(judged("2027-01-06", 20)).toHaveLength(KEPT.length);
+    expect(judged("2026-12-27", 11)).not.toContain("/clients/:client");
+    expect(judged("2027-01-05", 11)).not.toContain("/reports/close/:lastMonth");
+    expect(judged("2027-02-24", 11)).not.toContain("/reports/revenue");
+    expect(judged("2026-12-24", 21)).not.toContain("/my-day");
+    expect(judged("2026-12-24", 5)).not.toContain("/reports/month?month=:lastMonth");
+    // Each name on those lists is a page the test opens, and most pages are judged at any time.
+    const open = new Set(KEPT.map(([page]) => page));
+    expect(open.size - judged("2026-12-31", 23).length).toBe(21);
+    expect(judged("2026-12-31", 23).length).toBeGreaterThan(30);
   });
 
   it("reads each scene on pages of its roles, and none with a record before a row is made", () => {

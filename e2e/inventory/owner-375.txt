@@ -12,120 +12,69 @@ title Approvals
   text “# waiting” [header-bell] only heard
   text “#” [header-bell]
   text “Notifications” [header-bell] only heard
--- Attendance # waiting
-  button “Approve all # on-time day…” [routine-approve-all]
+-- Attendance# waiting
+  button “Approve # on time…” [routine-approve-all]
   button “Approve” [approval-row] in a row
-  button “Review” [approval-row] in a row
-  heading “Attendance #” [approval-group]
-  text “<date>” [approval-detail] in a row
-  text “Absent (proposed)” [status-badge-label] in a row
-  text “Present on a day off” [status-badge-label] in a row
-  text “Present” [status-badge-label] in a row
-  text “Today” [approval-detail] in a row
-  text “Waiting under <length>” [approval-waiting] in a row
-  text “started <time>” [approval-detail] in a row
-  text “waiting” [approval-group] only heard
-  text “{person}” [approval-title] in a row
-  row Lohit: “<date>” + “Absent (proposed)” + “Waiting under <length>” + “[Approve]” + “[Review]” + “{person}” [approval-title]
-  row Devan: “<date>” + “Present on a day off” + “Waiting under <length>” + “[Approve]” + “[Review]” + “started <time>” + “{person}” [approval-title]
-  row Tara: “<date>” + “Present on a day off” + “Waiting under <length>” + “[Approve]” + “[Review]” + “started <time>” + “{person}” [approval-title]
-  row Devan: “<date>” + “Present” + “Waiting under <length>” + “[Approve]” + “[Review]” + “started <time>” + “{person}” [approval-title]
-  row Dhruvi: “<date>” + “Present” + “Waiting under <length>” + “[Approve]” + “[Review]” + “started <time>” + “{person}” [approval-title]
-  row Jeevan: “<date>” + “Present” + “Waiting under <length>” + “[Approve]” + “[Review]” + “started <time>” + “{person}” [approval-title]
-  row Tara: “<date>” + “Present” + “Waiting under <length>” + “[Approve]” + “[Review]” + “started <time>” + “{person}” [approval-title]
-  row Lohit: “Absent (proposed)” + “Today” + “Waiting under <length>” + “[Approve]” + “[Review]” + “{person}” [approval-title]
-  row Devan: “Present” + “Today” + “Waiting under <length>” + “[Approve]” + “[Review]” + “started <time>” + “{person}” [approval-title]
-  row Kiara: “Present” + “Today” + “Waiting under <length>” + “[Approve]” + “[Review]” + “started <time>” + “{person}” [approval-title]
-  row Mishti: “Present” + “Today” + “Waiting under <length>” + “[Approve]” + “[Review]” + “started <time>” + “{person}” [approval-title]
-  row Tara: “Present” + “Today” + “Waiting under <length>” + “[Approve]” + “[Review]” + “started <time>” + “{person}” [approval-title]
-  row Ira: “Present” + “Today” + “Waiting under <length>” + “[Approve]” + “[Review]” + “{person}” [approval-title]
--- Crew tasks # waiting
-  button “Approve all #” [approval-group]
+  button “Show all #” [approval-show-all] in a row
+  button “{person}” [approval-row-open] in a row
+  heading “Attendance# waiting” [approval-group] only heard
+  text “<date>” [approval-row-open] in a row
+  text “Present” [approval-row-open] in a row
+  row Devan: “<date>” + “Present” + “[Approve]” + “[{person}]” [approval-row-open]
+  row Tara: “<date>” + “Present” + “[Approve]” + “[{person}]” [approval-row-open]
+-- Crew tasks# waiting
+  button “Approve all…” [approval-group]
   button “Approve” [approval-row] in a row
-  button “Review” [approval-row] in a row
-  heading “Crew tasks #” [approval-group]
-  text “Admin approved” [status-badge-label] in a row
-  text “Done by {person}, <date>, <time>” [approval-detail] in a row
-  text “Needs you” [status-badge-label] in a row
-  text “Waiting under <length>” [approval-waiting] in a row
-  text “needs you” [status-badge-label] in a row
-  text “waiting” [approval-group] only heard
-  text “{task}” [approval-title] in a row
-  row Mix the lamp sound: “Admin approved” + “Done by {person}, <date>, <time>” + “Waiting under <length>” + “[Approve]” + “[Review]” + “needs you” + “{task}” [approval-title]
-  row Design the lamp card: “Done by {person}, <date>, <time>” + “Needs you” + “Waiting under <length>” + “[Approve]” + “[Review]” + “{task}” [approval-title]
--- Expenses # waiting
-  button “Review” [approval-row] in a row
-  heading “Expenses #” [approval-group]
-  text “<date>” [approval-detail] in a row
-  text “No receipt” [status-badge-label] in a row
-  text “Travel” [approval-detail] in a row
-  text “Waiting under <length>” [approval-waiting] in a row
-  text “waiting” [approval-group] only heard
-  text “{person}” [approval-title] in a row
-  text “₹#” [approval-detail] in a row
-  row Devan: “<date>” + “No receipt” + “Travel” + “Waiting under <length>” + “[Review]” + “{person}” + “₹#” [approval-title]
-  row Tara: “<date>” + “No receipt” + “Travel” + “Waiting under <length>” + “[Review]” + “{person}” + “₹#” [approval-title]
--- Extra work # waiting
-  button “Review” [approval-row] in a row
-  heading “Extra work #” [approval-group]
-  text “<date>” [approval-detail] in a row
-  text “<length>” [approval-detail] in a row
-  text “Day off worked” [status-badge-label] in a row
-  text “Overtime” [approval-detail] in a row
-  text “Overtime” [status-badge-label] in a row
-  text “Waiting under <length>” [approval-waiting] in a row
-  text “Worked on a day off” [approval-detail] in a row
-  text “waiting” [approval-group] only heard
-  text “{person}” [approval-title] in a row
-  row Tara: “<date>” + “<length>” + “Overtime” + “Waiting under <length>” + “[Review]” + “{person}” [approval-title]
-  row Tara: “<date>” + “Day off worked” + “Waiting under <length>” + “Worked on a day off” + “[Review]” + “{person}” [approval-title]
--- Leave # waiting
-  button “Approve all #” [approval-group]
+  button “{task}” [approval-row-open] in a row
+  heading “Crew tasks# waiting” [approval-group] only heard
+  text “Due tomorrow” [approval-row-open] in a row
+  row Design the lamp card: “Due tomorrow” + “[Approve]” + “[{task}]” [approval-row-open]
+  row Mix the lamp sound: “Due tomorrow” + “[Approve]” + “[{task}]” [approval-row-open]
+-- Expenses# waiting
+  button “{person}” [approval-row-open] in a row
+  heading “Expenses# waiting” [approval-group] only heard
+  text “Travel” [approval-row-open] in a row
+  text “₹#” [approval-row-open] in a row
+  row Devan: “Travel” + “[{person}]” + “₹#” [approval-row-open]
+  row Tara: “Travel” + “[{person}]” + “₹#” [approval-row-open]
+-- Extra work# waiting
+  button “{person}” [approval-row-open] in a row
+  heading “Extra work# waiting” [approval-group] only heard
+  text “<date>” [approval-row-open] in a row
+  text “Overtime <length>” [approval-row-open] in a row
+  text “Worked on a day off” [approval-row-open] in a row
+  row Tara: “<date>” + “Overtime <length>” + “[{person}]” [approval-row-open]
+  row Tara: “<date>” + “Worked on a day off” + “[{person}]” [approval-row-open]
+-- Leave# waiting
+  button “Approve all…” [approval-group]
   button “Approve” [approval-row] in a row
-  button “Review” [approval-row] in a row
-  heading “Leave #” [approval-group]
-  text “<date>” [approval-detail] in a row
-  text “<length>” [approval-title] in a row
-  text “Cancel leave” [approval-title] in a row
-  text “Cancellation” [status-badge-label] in a row
-  text “Change to leave” [approval-title] in a row
-  text “Change” [status-badge-label] in a row
-  text “Comp leave” [approval-title] in a row
-  text “Full day” [approval-title] in a row
-  text “Half day” [approval-title] in a row
-  text “Leave” [approval-title] in a row
-  text “Waiting” [status-badge-label] in a row
-  text “morning off” [approval-title] in a row
-  text “waiting” [approval-group] only heard
-  text “{person}” [approval-detail] in a row
-  text “½ comp (morning) + ½ leave” [approval-title] in a row
-  row Tara: “<date>” + “<length>” + “Cancel leave” + “Cancellation” + “[Approve]” + “[Review]” + “{person}” [approval-title]
-  row Tara: “<date>” + “<length>” + “Change” + “Change to leave” + “[Approve]” + “[Review]” + “{person}” [approval-title]
-  row Tara: “<date>” + “<length>” + “Comp leave” + “Waiting” + “[Approve]” + “[Review]” + “{person}” [approval-title]
-  row Falak: “<date>” + “<length>” + “Leave” + “Waiting” + “[Approve]” + “[Review]” + “{person}” [approval-title]
-  row Tara: “<date>” + “<length>” + “Leave” + “Waiting” + “[Approve]” + “[Review]” + “{person}” [approval-title]
-  row Tara: “<date>” + “Full day” + “Waiting” + “[Approve]” + “[Review]” + “{person}” + “½ comp (morning) + ½ leave” [approval-title]
-  row Devan: “<date>” + “Half day” + “Waiting” + “[Approve]” + “[Review]” + “morning off” + “{person}” [approval-title]
--- Leaving early # waiting
+  button “Show all #” [approval-show-all] in a row
+  button “{person}” [approval-row-open] in a row
+  heading “Leave# waiting” [approval-group] only heard
+  text “# comp (morning) + # leave” [approval-row-open] in a row
+  text “<date>” [approval-row-open] in a row
+  text “Morning off” [approval-row-open] in a row
+  row Tara: “# comp (morning) + # leave” + “<date>” + “[Approve]” + “[{person}]” [approval-row-open]
+  row Devan: “<date>” + “Morning off” + “[Approve]” + “[{person}]” [approval-row-open]
+  row Tara: “<date>” + “[Approve]” + “[{person}]” [approval-row-open]
+-- Leaving early# waiting
   button “Approve” [early-leave-approve] in a row
   button “Stay” [early-leave-stay] in a row
-  heading “Leaving early #” [approval-group]
-  text “Doctor at five” [approval-detail] in a row
-  text “leave at <time>” [approval-title] in a row
+  heading “Leaving early# waiting” [approval-group] only heard
+  text “<time>” [approval-detail] in a row
+  text “Doctor at five” [early-leave-reason] in a row
   text “waiting <length>” [approval-detail] in a row
-  text “waiting” [approval-group] only heard
   text “{person}” [approval-title] in a row
-  row Tara: “Doctor at five” + “[Approve]” + “[Stay]” + “leave at <time>” + “waiting <length>” + “{person}” [approval-title]
--- Left early, not answered # waiting
+  row Tara: “<time>” + “Doctor at five” + “[Approve]” + “[Stay]” + “waiting <length>” + “{person}” [approval-title]
+-- Left early, not answered# waiting
   button “Approve” [early-leave-approve] in a row
   button “Correct…” [approval-row] in a row
-  heading “Left early, not answered #” [approval-group]
-  text “Asked at <time>” [approval-detail] in a row
-  text “ended <time>” [approval-title] in a row
-  text “waiting” [approval-group] only heard
+  heading “Left early, not answered# waiting” [approval-group] only heard
+  text “Asked at <time>” [early-leave-reason] in a row
+  text “Ended <time>” [approval-detail] in a row
   text “{person}” [approval-title] in a row
-  text ““Family function”” [approval-detail] in a row
-  row Kiara: “Asked at <time>” + “[Approve]” + “[Correct…]” + “ended <time>” + “{person}” + ““Family function”” [approval-title]
+  text ““Family function”” [early-leave-reason] in a row
+  row Kiara: “Asked at <time>” + “Ended <time>” + “[Approve]” + “[Correct…]” + “{person}” + ““Family function”” [approval-title]
 
 == /calendar
 title Calendar
@@ -145,20 +94,11 @@ title Calendar
   text “# waiting” [header-bell] only heard
   text “#” [header-bell]
   text “Notifications” [header-bell] only heard
--- Crew busy
-  button “New task on <date>” [new-task-on-day]
+-- Client work
+  button “New task” [new-task-on-day]
 -- Today · <date>
   heading “Today” [calendar-day-title]
   text “<date>” [calendar-day-title]
-  text “Free:” [calendar-free] in a row
-  text “Half day, {person}” [calendar-on-leave] in a row
-  text “Leave requested” [calendar-leave]
-  text “On leave:” [calendar-on-leave] in a row
-  text “{person}” [calendar-free] in a row
-  text “{person}” [calendar-leave]
-  text “{person}” [calendar-on-leave] in a row
-  row Devan: “Free:” + “{person}” [calendar-free]
-  row Charul: “Half day, {person}” + “On leave:” + “{person}” [calendar-on-leave]
 -- Today · <date> › Client work
   heading “Client work” [calendar-items-list]
   link “{client}” → /clients/:id/projects/:id?cycle=:id&item=:id [calendar-item] in a row
@@ -166,43 +106,51 @@ title Calendar
   text “{deliverable}” [calendar-item] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   text “{project}” [calendar-item] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   row Lamp reel three: “{client}” + “{deliverable}” + “{project}” → /clients/:id/projects/:id?cycle=:id&item=:id [calendar-item]
--- Today · <date> › Crew busy
-  heading “Crew busy” [calendar-bookings-title]
-  text “#” [calendar-bookings-title]
+-- Today · <date> › Crew
   text “<time>” [calendar-booking] in a row
-  text “Meeting” [calendar-booking] in a row
-  text “Shoot / Site Visit” [calendar-booking] in a row
-  text “booked by you” [calendar-booking] in a row
-  text “booked by {person}” [calendar-booking] in a row
+  text “Booked:” [calendar-away-free] in a row
+  text “Free:” [calendar-away-free] in a row
+  text “Half day” [calendar-on-leave] in a row
+  text “Leave requested” [calendar-leave-requested] in a row only heard
+  text “On leave:” [calendar-away-free] in a row
+  text “You” [calendar-booking] in a row
+  text “by you” [calendar-booking] in a row
+  text “by {person}” [calendar-booking] in a row
   text “{person}” [calendar-booking] in a row
-  row Gargi: “<time>” + “Meeting” + “booked by you” + “{person}” [calendar-booking]
-  row Charul: “<time>” + “Meeting” + “booked by {person}” + “{person}” [calendar-booking]
-  row Hriday: “<time>” + “Meeting” + “booked by {person}” + “{person}” [calendar-booking]
-  row Ishani: “<time>” + “Meeting” + “booked by {person}” + “{person}” [calendar-booking]
-  row Anvi: “<time>” + “Shoot / Site Visit” + “booked by {person}” + “{person}” [calendar-booking]
-  row Bodhi: “<time>” + “Shoot / Site Visit” + “booked by {person}” + “{person}” [calendar-booking]
-  row Tara: “<time>” + “Shoot / Site Visit” + “booked by {person}” + “{person}” [calendar-booking]
--- Today · <date> › Tasks
-  heading “Tasks” [calendar-tasks-title]
+  text “{person}” [calendar-free] in a row
+  text “{person}” [calendar-leave-requested] in a row
+  text “{person}” [calendar-on-leave] in a row
+  row Devan: “Free:” + “{person}” [calendar-away-free]
+  row Devan: “<time>” + “You” + “by {person}” [calendar-booking]
+  row Gargi: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Anvi: “<time>” + “by {person}” + “{person}” [calendar-booking]
+  row Bodhi: “<time>” + “by {person}” + “{person}” [calendar-booking]
+  row Charul: “<time>” + “by {person}” + “{person}” [calendar-booking]
+  row Hriday: “<time>” + “by {person}” + “{person}” [calendar-booking]
+  row Tara: “<time>” + “by {person}” + “{person}” [calendar-booking]
+  row Charul: “Half day” + “{person}” [calendar-on-leave]
+-- Today · <date> › On this day
   link “{task}” → /tasks/:id [calendar-due] in a row
   link “{task}” → /tasks/:id [calendar-event] in a row
-  text “#” [calendar-tasks-title]
-  text “<time>” [calendar-due] of /tasks/:id in a row
   text “<time>” [calendar-event] of /tasks/:id in a row
+  text “Due <time>” [calendar-due] of /tasks/:id in a row
+  text “You” [calendar-due] of /tasks/:id in a row
+  text “You” [calendar-event] of /tasks/:id in a row
   text “{client}” [calendar-event] of /tasks/:id in a row
   text “{person}” [calendar-due] of /tasks/:id in a row
   text “{person}” [calendar-event] of /tasks/:id in a row
   text “{place}” [calendar-event] of /tasks/:id in a row
-  row Call the lamp vendor: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Export the lamp reel: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 1: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 13: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 19: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 7: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Sign the lamp contract: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Trim the lamp intro: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Sign the lamp contract: “Due <time>” + “You” + “{task}” → /tasks/:id [calendar-due]
+  row Call the lamp vendor: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Export the lamp reel: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Label the lamp drives: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 1: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 13: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 19: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 7: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Trim the lamp intro: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp budget meeting: “<time>” + “You” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp product shoot: “<time>” + “{client}” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
-  row Lamp budget meeting: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp client meeting: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp morning shoot: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp rehearsal: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
@@ -236,20 +184,11 @@ title Calendar
   text “# waiting” [header-bell] only heard
   text “#” [header-bell]
   text “Notifications” [header-bell] only heard
--- Crew busy
-  button “New task on <date>” [new-task-on-day]
+-- Client work
+  button “New task” [new-task-on-day]
 -- Today · <date>
   heading “Today” [calendar-day-title]
   text “<date>” [calendar-day-title]
-  text “Free:” [calendar-free] in a row
-  text “Half day, {person}” [calendar-on-leave] in a row
-  text “Leave requested” [calendar-leave]
-  text “On leave:” [calendar-on-leave] in a row
-  text “{person}” [calendar-free] in a row
-  text “{person}” [calendar-leave]
-  text “{person}” [calendar-on-leave] in a row
-  row Devan: “Free:” + “{person}” [calendar-free]
-  row Charul: “Half day, {person}” + “On leave:” + “{person}” [calendar-on-leave]
 -- Today · <date> › Client work
   heading “Client work” [calendar-items-list]
   link “{client}” → /clients/:id/projects/:id?cycle=:id&item=:id [calendar-item] in a row
@@ -257,43 +196,51 @@ title Calendar
   text “{deliverable}” [calendar-item] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   text “{project}” [calendar-item] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   row Lamp reel three: “{client}” + “{deliverable}” + “{project}” → /clients/:id/projects/:id?cycle=:id&item=:id [calendar-item]
--- Today · <date> › Crew busy
-  heading “Crew busy” [calendar-bookings-title]
-  text “#” [calendar-bookings-title]
+-- Today · <date> › Crew
   text “<time>” [calendar-booking] in a row
-  text “Meeting” [calendar-booking] in a row
-  text “Shoot / Site Visit” [calendar-booking] in a row
-  text “booked by you” [calendar-booking] in a row
-  text “booked by {person}” [calendar-booking] in a row
+  text “Booked:” [calendar-away-free] in a row
+  text “Free:” [calendar-away-free] in a row
+  text “Half day” [calendar-on-leave] in a row
+  text “Leave requested” [calendar-leave-requested] in a row only heard
+  text “On leave:” [calendar-away-free] in a row
+  text “You” [calendar-booking] in a row
+  text “by you” [calendar-booking] in a row
+  text “by {person}” [calendar-booking] in a row
   text “{person}” [calendar-booking] in a row
-  row Gargi: “<time>” + “Meeting” + “booked by you” + “{person}” [calendar-booking]
-  row Charul: “<time>” + “Meeting” + “booked by {person}” + “{person}” [calendar-booking]
-  row Hriday: “<time>” + “Meeting” + “booked by {person}” + “{person}” [calendar-booking]
-  row Ishani: “<time>” + “Meeting” + “booked by {person}” + “{person}” [calendar-booking]
-  row Anvi: “<time>” + “Shoot / Site Visit” + “booked by {person}” + “{person}” [calendar-booking]
-  row Bodhi: “<time>” + “Shoot / Site Visit” + “booked by {person}” + “{person}” [calendar-booking]
-  row Tara: “<time>” + “Shoot / Site Visit” + “booked by {person}” + “{person}” [calendar-booking]
--- Today · <date> › Tasks
-  heading “Tasks” [calendar-tasks-title]
+  text “{person}” [calendar-free] in a row
+  text “{person}” [calendar-leave-requested] in a row
+  text “{person}” [calendar-on-leave] in a row
+  row Devan: “Free:” + “{person}” [calendar-away-free]
+  row Devan: “<time>” + “You” + “by {person}” [calendar-booking]
+  row Gargi: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Anvi: “<time>” + “by {person}” + “{person}” [calendar-booking]
+  row Bodhi: “<time>” + “by {person}” + “{person}” [calendar-booking]
+  row Charul: “<time>” + “by {person}” + “{person}” [calendar-booking]
+  row Hriday: “<time>” + “by {person}” + “{person}” [calendar-booking]
+  row Tara: “<time>” + “by {person}” + “{person}” [calendar-booking]
+  row Charul: “Half day” + “{person}” [calendar-on-leave]
+-- Today · <date> › On this day
   link “{task}” → /tasks/:id [calendar-due] in a row
   link “{task}” → /tasks/:id [calendar-event] in a row
-  text “#” [calendar-tasks-title]
-  text “<time>” [calendar-due] of /tasks/:id in a row
   text “<time>” [calendar-event] of /tasks/:id in a row
+  text “Due <time>” [calendar-due] of /tasks/:id in a row
+  text “You” [calendar-due] of /tasks/:id in a row
+  text “You” [calendar-event] of /tasks/:id in a row
   text “{client}” [calendar-event] of /tasks/:id in a row
   text “{person}” [calendar-due] of /tasks/:id in a row
   text “{person}” [calendar-event] of /tasks/:id in a row
   text “{place}” [calendar-event] of /tasks/:id in a row
-  row Call the lamp vendor: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Export the lamp reel: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 1: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 13: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 19: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 7: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Sign the lamp contract: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Trim the lamp intro: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Sign the lamp contract: “Due <time>” + “You” + “{task}” → /tasks/:id [calendar-due]
+  row Call the lamp vendor: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Export the lamp reel: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Label the lamp drives: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 1: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 13: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 19: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 7: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Trim the lamp intro: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp budget meeting: “<time>” + “You” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp product shoot: “<time>” + “{client}” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
-  row Lamp budget meeting: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp client meeting: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp morning shoot: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp rehearsal: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
@@ -433,7 +380,7 @@ about Lantern House
   link “<address>” → https://drive.google.com/… [record-link] in a row
   link “<address>” → https://lantern.example/… [record-link] in a row
   link “<email>” → mailto:<mailto> [record-value] in a row
-  text “# Falnir Main Road” [record-value] in a row
+  text “#, Falnir Main Road” [record-value] in a row
   text “#ABCDE#F#Z#” [record-value] in a row
   text “<address>” [record-link] of https://drive.google.com/… in a row
   text “<address>” [record-link] of https://lantern.example/… in a row
@@ -448,7 +395,7 @@ about Lantern House
   text “Phone:” [record-value] of tel:<tel> in a row
   text “Website:” [record-value] of https://lantern.example/… in a row
   text “{client}” [record-value] in a row
-  row “# Falnir Main Road” + “Address:” [record-value]
+  row “#, Falnir Main Road” + “Address:” [record-value]
   row “#ABCDE#F#Z#” + “GSTIN:” [record-value]
   row “City:” + “Mangaluru” [record-value]
   row Lantern House Private Limited: “Legal or business name:” + “{client}” [record-value]
@@ -888,7 +835,6 @@ title Me
   text “Opens step-by-step help for your role.” [me-guide-link]
   text “Reload app” [card]
   text “Version local” [app-version]
-  text “e#e” [app-version]
   row “For a lost or shared device. Notifications stop here until you sign in again.” + “[Sign out of this device]” [me-sign-out]
 -- Me
   link “#” → /notifications [header-bell]
@@ -933,15 +879,15 @@ title How MaxOff works
   row “Every notification, one tap from what it is about.” + “[Use the Alerts screen]” [guide-topic-toggle]
   row “Set it up once on each device, from Me.” + “[Turn on push notifications]” [guide-topic-toggle]
 -- Approvals
+  button “Approve a row, or open it first” [guide-topic-toggle] in a row
   button “Approve a whole group” [guide-topic-toggle] in a row
   button “Read the Approvals screen” [guide-topic-toggle] in a row
-  button “Review or approve a row” [guide-topic-toggle] in a row
   heading “Approvals” [guide-section]
-  text “Approve all N at once. There is no undo.” [guide-topic-toggle] in a row
+  text “Approve a whole group at once. There is no undo.” [guide-topic-toggle] in a row
   text “Approve in one tap, with a #-second Undo.” [guide-topic-toggle] in a row
   text “One grouped list of everything waiting for you.” [guide-topic-toggle] in a row
-  row “Approve all N at once. There is no undo.” + “[Approve a whole group]” [guide-topic-toggle]
-  row “Approve in one tap, with a #-second Undo.” + “[Review or approve a row]” [guide-topic-toggle]
+  row “Approve a whole group at once. There is no undo.” + “[Approve a whole group]” [guide-topic-toggle]
+  row “Approve in one tap, with a #-second Undo.” + “[Approve a row, or open it first]” [guide-topic-toggle]
   row “One grouped list of everything waiting for you.” + “[Read the Approvals screen]” [guide-topic-toggle]
 -- Attendance, leave and expenses
   button “Answer a request to leave early” [guide-topic-toggle] in a row
@@ -959,7 +905,7 @@ title How MaxOff works
   text “Fix a recorded day, or approve a waiting one, from the Attendance tab.” [guide-topic-toggle] in a row
   text “Grant or revoke comp leave, edit or cancel approved leave.” [guide-topic-toggle] in a row
   text “Only you decide attendance. Approve it, or correct it.” [guide-topic-toggle] in a row
-  text “Review the note, then grant a day, half a day, or none.” [guide-topic-toggle] in a row
+  text “Read the note, then grant a day, half a day, or none.” [guide-topic-toggle] in a row
   text “Set Stay until on a person's row; they are told at once.” [guide-topic-toggle] in a row
   row “Approve a claim, or reject it with a reason.” + “[Decide an expense claim]” [guide-topic-toggle]
   row “Approve it, or ask them to stay. Only you decide.” + “[Answer a request to leave early]” [guide-topic-toggle]
@@ -967,7 +913,7 @@ title How MaxOff works
   row “Fix a recorded day, or approve a waiting one, from the Attendance tab.” + “[Correct a person's attendance]” [guide-topic-toggle]
   row “Grant or revoke comp leave, edit or cancel approved leave.” + “[Manage a person's leave]” [guide-topic-toggle]
   row “Only you decide attendance. Approve it, or correct it.” + “[Decide an attendance day]” [guide-topic-toggle]
-  row “Review the note, then grant a day, half a day, or none.” + “[Turn extra work into comp leave]” [guide-topic-toggle]
+  row “Read the note, then grant a day, half a day, or none.” + “[Turn extra work into comp leave]” [guide-topic-toggle]
   row “Set Stay until on a person's row; they are told at once.” + “[Ask someone to stay late]” [guide-topic-toggle]
 -- Billing
   button “Adjust what was achieved” [guide-topic-toggle] in a row
@@ -1362,54 +1308,35 @@ title Alerts
   text “<date> to <date>” [notification-row] of /open?n=:id in a row
   text “<date>” [notification-row] of /open?n=:id in a row
   text “<time>” [notification-row] of /open?n=:id in a row
-  text “A free <date>” [notification-row] of /open?n=:id in a row
   text “A long weekend” [notification-row] of /open?n=:id in a row
   text “A wedding” [notification-row] of /open?n=:id in a row
   text “Backed up the drives.” [notification-row] of /open?n=:id in a row
-  text “Bank work” [notification-row] of /open?n=:id in a row
   text “Edited the lamp teaser at home.” [notification-row] of /open?n=:id in a row
-  text “Family function” [notification-row] of /open?n=:id in a row
-  text “Moving house” [notification-row] of /open?n=:id in a row
   text “Not sure yet” [notification-row] of /open?n=:id in a row
   text “Parents visiting” [notification-row] of /open?n=:id in a row
-  text “Rest day” [notification-row] of /open?n=:id in a row
   text “The hotel night shoot ran late.” [notification-row] of /open?n=:id in a row
   text “The wedding moved” [notification-row] of /open?n=:id in a row
   text “They are not coming” [notification-row] of /open?n=:id in a row
   text “Travel” [notification-row] of /open?n=:id in a row
-  text “comp in the morning” [notification-row] of /open?n=:id in a row
   text “{person} added an expense claim” [notification-row] of /open?n=:id in a row
   text “{person} added an overtime note” [notification-row] of /open?n=:id in a row
   text “{person} asked to cancel their leave” [notification-row] of /open?n=:id in a row
   text “{person} asked to change their leave” [notification-row] of /open?n=:id in a row
-  text “{person} requested a full day: ½ comp + ½ leave” [notification-row] of /open?n=:id in a row
-  text “{person} requested a half day” [notification-row] of /open?n=:id in a row
-  text “{person} requested comp leave” [notification-row] of /open?n=:id in a row
   text “{person} requested leave” [notification-row] of /open?n=:id in a row
   text “{person} worked on a day off” [notification-row] of /open?n=:id in a row
   row Tara: “<date> to <date>” + “<time>” + “A wedding” + “{person} requested leave” → /open?n=:id [notification-row]
     heard in it “Unread:”
-  row Tara: “<date> to <date>” + “<time>” + “Family function” + “{person} requested leave” → /open?n=:id [notification-row]
-    heard in it “Unread:”
   row Tara: “<date> to <date>” + “<time>” + “The wedding moved” + “{person} asked to change their leave” → /open?n=:id [notification-row]
-    heard in it “Unread:”
-  row Tara: “<date>” + “<time>” + “A free <date>” + “{person} requested comp leave” → /open?n=:id [notification-row]
     heard in it “Unread:”
   row Tara: “<date>” + “<time>” + “A long weekend” + “{person} requested leave” → /open?n=:id [notification-row]
     heard in it “Unread:”
   row Tara: “<date>” + “<time>” + “Backed up the drives.” + “{person} added an overtime note” → /open?n=:id [notification-row]
     heard in it “Unread:”
-  row Devan: “<date>” + “<time>” + “Bank work” + “{person} requested a half day” → /open?n=:id [notification-row]
-    heard in it “Unread:”
   row Tara: “<date>” + “<time>” + “Edited the lamp teaser at home.” + “{person} worked on a day off” → /open?n=:id [notification-row]
-    heard in it “Unread:”
-  row Tara: “<date>” + “<time>” + “Moving house” + “comp in the morning” + “{person} requested a full day: ½ comp + ½ leave” → /open?n=:id [notification-row]
     heard in it “Unread:”
   row Tara: “<date>” + “<time>” + “Not sure yet” + “{person} requested leave” → /open?n=:id [notification-row]
     heard in it “Unread:”
   row Tara: “<date>” + “<time>” + “Parents visiting” + “{person} requested leave” → /open?n=:id [notification-row]
-    heard in it “Unread:”
-  row Devan: “<date>” + “<time>” + “Rest day” + “{person} requested comp leave” → /open?n=:id [notification-row]
     heard in it “Unread:”
   row Tara: “<date>” + “<time>” + “The hotel night shoot ran late.” + “{person} added an overtime note” → /open?n=:id [notification-row]
     heard in it “Unread:”
@@ -1558,21 +1485,20 @@ about Tara
   text “#” [person-summary-cell] of /people/:id/attendance in a row
   text “#” [person-summary-cell] of /people/:id/leave in a row
   text “Review” [person-summary-cell] of /people/:id/attendance in a row
-  text “½” [person-summary-cell] of /people/:id/leave in a row
   row “#” + “Days waiting for you” + “Review” → /people/:id/attendance [person-summary-cell]
+  row “#” + “Comp leave left” → /people/:id/leave [person-summary-cell]
   row “#” + “Leave in <month>” → /people/:id/leave [person-summary-cell]
-  row “Comp leave left” + “½” → /people/:id/leave [person-summary-cell]
 
-== /people/:staff/attendance
-address /people/:id/attendance
+== /people/:staff/attendance?month=:lastMonth
+address /people/:id/attendance?month=:month
 title {person}
 about Tara
   button “Actions for {person}” [person-menu] only heard
   button “History” [history-open] only heard
-  button “Next month (off)” [leave-pager] only heard
   heading “{person}” [page-header]
   link “#” → /notifications [header-bell]
   link “Back to People” → /people [page-back] only heard
+  link “Next month” → /people/:id/attendance?month=:month [leave-pager] only heard
   link “Previous month” → /people/:id/attendance?month=:month [leave-pager] only heard
   link “Skip to content” → /#main [app-shell] only heard
   text “# waiting” [header-bell] only heard
@@ -1602,16 +1528,15 @@ about Tara
   text “Worked on a day off” [data-card] in a row
   text ““The bus broke down”” [data-card] in a row
   text ““The bus was late”” [data-card] in a row
-  text ““Traffic on the way”” [data-card] in a row
   row “Absent” + “Approved” + “[<date>]” [data-card]
   row “Approved” + “End of day not recorded” + “Present” + “[<date>]” [data-card]
   row “Approved” + “Half day” + “[<date>]” [data-card]
   row “Approved” + “Late <length>” + “Present” + “[<date>]” + ““The bus broke down”” [data-card]
+  row “Approved” + “Late <length>” + “Present” + “[<date>]” + ““The bus was late”” [data-card]
   row “Approved” + “Overtime” + “Present” + “[<date>]” [data-card]
+  row “Approved” + “Present” + “Worked on a day off” + “[<date>]” [data-card]
   row “Approved” + “Present” + “[<date>]” [data-card]
-  row “Changed by you” + “Half day” + “Late <length>” + “[<date>]” + ““The bus was late”” [data-card]
-  row “Late <length>” + “Present” + “Waiting for you” + “[<date>]” + ““Traffic on the way”” [data-card]
-  row “Present” + “Waiting for you” + “Worked on a day off” + “[<date>]” [data-card]
+  row “Changed by you” + “Half day” + “[<date>]” [data-card]
   row “Present” + “Waiting for you” + “[<date>]” [data-card]
 
 == /people/:staff/leave
@@ -1625,6 +1550,8 @@ about Tara
   link “#” → /notifications [header-bell]
   link “Back to People” → /people [page-back] only heard
   link “Skip to content” → /#main [app-shell] only heard
+  text “# day of comp leave” [comp-balance]
+  text “# left” [comp-credit] in a row
   text “# waiting” [header-bell] only heard
   text “#” [header-bell]
   text “<length>” [comp-credit] in a row
@@ -1640,9 +1567,7 @@ about Tara
   text “use by <date>” [comp-balance]
   text “use by <date>” [comp-credit] in a row
   text “· Started <time>” [person-today]
-  text “½ day of comp leave” [comp-balance]
-  text “½ left” [comp-credit] in a row
-  row “<length>” + “Available” + “Your note: The <date> edit” + “granted <date>” + “use by <date>” + “½ left” [comp-credit]
+  row “# left” + “<length>” + “Available” + “Your note: The <date> edit” + “granted <date>” + “use by <date>” [comp-credit]
   row “<length>” + “Waiting on a request” + “Your note: The night shoot” + “granted <date>” + “use by <date>” [comp-credit]
 -- Person
   link “Attendance” → /people/:id/attendance [person-tabs]
@@ -1653,30 +1578,30 @@ about Tara
   button “Comp leave” [data-card] in a row
   button “Full day” [data-card] in a row
   button “Leave” [data-card] in a row
+  text “# comp + # leave” [data-card] in a row
   text “<date>” [data-card] in a row
   text “<length>” [data-card] in a row
   text “Approved” [data-card] in a row
   text “Not approved” [data-card] in a row
   text “Waiting” [data-card] in a row
   text “Withdrawn” [data-card] in a row
-  text “½ comp + ½ leave” [data-card] in a row
+  row “# comp + # leave” + “<date>” + “Waiting” + “[Full day]” [data-card]
   row “<date>” + “<length>” + “Approved” + “[Leave]” [data-card]
   row “<date>” + “<length>” + “Not approved” + “[Leave]” [data-card]
   row “<date>” + “<length>” + “Waiting” + “[Comp leave]” [data-card]
   row “<date>” + “<length>” + “Waiting” + “[Leave]” [data-card]
   row “<date>” + “<length>” + “Withdrawn” + “[Leave]” [data-card]
-  row “<date>” + “Waiting” + “[Full day]” + “½ comp + ½ leave” [data-card]
 
-== /people/:staff/month
-address /people/:id/month
+== /people/:staff/month?month=:lastMonth
+address /people/:id/month?month=:month
 title {person}
 about Tara
   button “Actions for {person}” [person-menu] only heard
   button “History” [history-open] only heard
-  button “Next month (off)” [leave-pager] only heard
   heading “{person}” [page-header]
   link “#” → /notifications [header-bell]
   link “Back to People” → /people [page-back] only heard
+  link “Next month” → /people/:id/month?month=:month [leave-pager] only heard
   link “Previous month” → /people/:id/month?month=:month [leave-pager] only heard
   link “Skip to content” → /#main [app-shell] only heard
   text “# waiting” [header-bell] only heard
@@ -1721,6 +1646,7 @@ about Tara
   link “Profile” → /people/:id [person-tabs]
 -- Their month
   text “# of <length> worked” [person-month-ring] only heard
+  text “# × # half day + # absent” [person-month-additional]
   text “#” [person-month-additional]
   text “#” [person-month-comp]
   text “#” [person-month-counts] in a row
@@ -1733,7 +1659,6 @@ about Tara
   text “Leave:” [person-month-counts] in a row
   text “Not decided:” [person-month-counts] in a row
   text “Overtime notes” [person-month-overtime]
-  text “½ × # half day + # absent” [person-month-additional]
   row “#” + “Absent:” [person-month-counts]
   row “#” + “Late starts:” [person-month-counts]
   row “#” + “Leave:” [person-month-counts]
@@ -1746,7 +1671,6 @@ about Tara
   link “<date>: Not decided” → /people/:id/attendance?day=:date&month=:month [day-calendar] in a row only heard
   link “<date>: Off” → /people/:id/attendance?day=:date&month=:month [day-calendar] in a row only heard
   text “#” [day-calendar] of /people/:id/attendance?day=:date&month=:month in a row
-  text “#” [day-calendar] in a row
   text “<time>” [day-calendar] of /people/:id/attendance?day=:date&month=:month in a row
   text “Absent” [day-calendar] of /people/:id/attendance?day=:date&month=:month in a row
   text “Half day” [day-calendar] of /people/:id/attendance?day=:date&month=:month in a row
@@ -1766,7 +1690,605 @@ about Tara
   row “#” + “Off” → /people/:id/attendance?day=:date&month=:month [day-calendar]
     heard in it “<date>: Off”
 
-== /reports
+== /reports/client-work?from=:weeksAgo&to=:today
+address /reports/client-work?from=:date&to=:date
+title Client work
+  heading “Client work” [page-header]
+  link “Back to Reports” → /reports [page-back] only heard
+  link “Skip to content” → /#main [app-shell] only heard
+-- Client work
+  button “About this screen” [sheet-trigger] only heard
+  button “Show” [custom-range]
+  field “From” [date-time-field]
+  field “To” [date-time-field]
+  link “#” → /notifications [header-bell]
+  text “# more than the day before” [team-strip]
+  text “# of # done” [team-strip]
+  text “# of #” [team-strip]
+  text “# waiting” [header-bell] only heard
+  text “#” [header-bell]
+  text “#” [team-strip]
+  text “#%” [team-strip]
+  text “<date>” [date-time-field] only heard
+  text “Compared with the same number of days before.” [team-strip-compared]
+  text “Done” [team-strip]
+  text “From” [custom-range]
+  text “Not done” [team-strip]
+  text “Notifications” [header-bell] only heard
+  text “On time” [team-strip]
+  text “Overdue” [team-strip]
+  text “To” [custom-range]
+  text “oldest <length>” [team-strip]
+-- Clients
+  heading “Clients” [client-work-report]
+  link “{client}” → /clients/:id [by-client-row] in a row
+  text “# of # done” [by-client-row] of /clients/:id in a row
+  text “# on hold” [by-client-row] of /clients/:id in a row
+  text “# on track” [by-client-row] of /clients/:id in a row
+  text “# overdue” [by-client-row] of /clients/:id in a row
+  text “# stuck” [by-client-row] of /clients/:id in a row
+  text “Admin {person}” [by-client-row] of /clients/:id in a row
+  text “Nothing planned” [by-client-row] of /clients/:id in a row
+  text “Overdue ↓” [by-client-order]
+  text “name” [by-client-order]
+  text “no date ↓” [by-client-order]
+  text “nothing planned” [by-client-order]
+  text “stuck ↓” [by-client-order]
+  row Lantern House: “# of # done” + “# on hold” + “# on track” + “# overdue” + “# stuck” + “Admin {person}” + “{client}” → /clients/:id [by-client-row]
+  row Quiet Orchard: “Admin {person}” + “Nothing planned” + “{client}” → /clients/:id [by-client-row]
+-- Group by
+  link “By Admin” → /reports/client-work?from=:date&to=:date&view=admin [client-work-view]
+  link “By client (on)” → /reports/client-work?from=:date&to=:date [client-work-view]
+-- Report period
+  link “Custom (on)” → /reports/client-work?from=:date&to=:date [report-period]
+  link “Month” → /reports/client-work?at=:date&period=month [report-period]
+  link “Week” → /reports/client-work?at=:date&period=week [report-period]
+
+== /reports/close/:lastMonth
+address /reports/close/:month
+title Month close
+  heading “Month close” [page-header]
+  link “Back to Revenue” → /reports/revenue?month=:month [page-back] only heard
+  link “Skip to content” → /#main [app-shell] only heard
+-- Month close
+  button “About this screen” [sheet-trigger] only heard
+  heading “<month>” [month-close-month]
+  link “#” → /notifications [header-bell]
+  text “# waiting” [header-bell] only heard
+  text “#” [header-bell]
+  text “Notifications” [header-bell] only heard
+-- Still waiting
+  button “Close <month> with # thing still waiting” [month-close-button]
+  heading “Still waiting #” [month-close-section]
+  link “Attendance” → /approvals?all=attendance [month-close-waiting-row] in a row
+  link “Carry decisions” → /clients/items/decide [month-close-waiting-row] in a row
+  link “Expense claims” → /approvals?all=expenses [month-close-waiting-row] in a row
+  text “#” [month-close-waiting-row] of /approvals?all=attendance in a row
+  text “#” [month-close-waiting-row] of /approvals?all=expenses in a row
+  text “#” [month-close-waiting-row] of /clients/items/decide in a row
+  text “Attendance #, Claims #, Carry #” [month-close-waiting-bars] only heard
+  text “Claims not approved or rejected yet.” [month-close-waiting-row] of /approvals?all=expenses in a row
+  text “Days still waiting for your decision.” [month-close-waiting-row] of /approvals?all=attendance in a row
+  text “Ended cycles with deliverables not carried, closed or left pending yet.” [month-close-waiting-row] of /clients/items/decide in a row
+  text “None of this stops the close: it stays open and can be settled afterwards.” [month-close-not-blocking]
+  row “#” + “Attendance” + “Days still waiting for your decision.” → /approvals?all=attendance [month-close-waiting-row]
+  row “#” + “Claims not approved or rejected yet.” + “Expense claims” → /approvals?all=expenses [month-close-waiting-row]
+  row “#” + “Carry decisions” + “Ended cycles with deliverables not carried, closed or left pending yet.” → /clients/items/decide [month-close-waiting-row]
+
+== /reports/end-of-day/:today
+address /reports/end-of-day/:date
+title End of day
+  button “Next day (off)” [eod-day-arrows] only heard
+  heading “End of day” [page-header]
+  link “Back to End of day” → /reports/end-of-day [page-back] only heard
+  link “Previous day” → /reports/end-of-day/:date [eod-day-arrows] only heard
+  link “Skip to content” → /#main [app-shell] only heard
+  text “Live: today so far. It saves tomorrow morning.” [eod-live-note]
+-- Attendance
+  button “The team” [eod-attendance-row] in a row
+  heading “Attendance” [eod-attendance]
+  text “# absent” [eod-attendance-row] in a row
+  text “# late ({person}, <time>; {person}, <time>)” [eod-attendance-row] in a row
+  text “# left early” [eod-attendance-row] in a row
+  text “# not decided” [eod-attendance-row] in a row
+  text “# overtime” [eod-attendance-row] in a row
+  text “In #” [eod-attendance-row] in a row
+  row Devan: “# absent” + “# late ({person}, <time>; {person}, <time>)” + “# left early” + “# not decided” + “# overtime” + “In #” + “[The team]” [eod-attendance-row]
+-- Decisions that day
+  button “Decisions” [eod-decisions-row] in a row
+  heading “Decisions that day” [eod-decisions]
+  text “# attendance decision” [eod-decisions-row] in a row
+  text “# comp leave granted” [eod-decisions-row] in a row
+  text “# expense claim decided” [eod-decisions-row] in a row
+  text “# extra work note reviewed” [eod-decisions-row] in a row
+  text “# leave request approved” [eod-decisions-row] in a row
+  text “# leave request rejected” [eod-decisions-row] in a row
+  text “Changes requested #” [eod-decisions-row] in a row
+  text “{person}: Approved #” [eod-decisions-row] in a row
+  row Ishani: “# attendance decision” + “# comp leave granted” + “# expense claim decided” + “# extra work note reviewed” + “# leave request approved” + “# leave request rejected” + “Changes requested #” + “[Decisions]” + “{person}: Approved #” [eod-decisions-row]
+-- Deliverables by Admin
+  button “{person}” [eod-client-admin]
+  heading “Deliverables by Admin” [eod-client-work]
+  text “# closed” [eod-client-admin]
+  text “# done” [eod-client-admin]
+  text “# overdue” [eod-client-admin]
+  text “# project completed” [eod-client-admin]
+  text “# sent back” [eod-client-admin]
+  text “Behind” [eod-client-admin]
+-- End of day
+  button “About this screen” [sheet-trigger] only heard
+  heading “<date>” [eod-date]
+  link “#” → /notifications [header-bell]
+  text “# waiting” [header-bell] only heard
+  text “#” [header-bell]
+  text “Notifications” [header-bell] only heard
+-- Tasks
+  button “Done” [eod-tasks-row] in a row
+  heading “Tasks” [eod-tasks]
+  text “# handed in, waiting for you” [eod-tasks-row] in a row
+  text “#” [eod-tasks-row] in a row
+  text “Cancelled” [eod-tasks-row] in a row
+  text “Created” [eod-tasks-row] in a row
+  text “Handed in” [eod-tasks-row] in a row
+  text “Overdue” [eod-tasks-row] in a row
+  row “#” + “# handed in, waiting for you” + “Cancelled” + “Created” + “Handed in” + “Overdue” + “[Done]” [eod-tasks-row]
+-- The day in numbers
+  link “Deliverables done” → /reports/client-work?view=admin [eod-strip-done]
+  link “Overdue now” → /reports/client-work?view=admin [eod-strip-overdue]
+  link “Tasks completed” → /tasks/all?state=completed [eod-strip-tasks]
+  link “Waiting in Approvals” → /approvals?all=all [eod-strip-wait]
+  text “#” [eod-strip-done]
+  text “#” [eod-strip-overdue]
+  text “#” [eod-strip-tasks]
+  text “#” [eod-strip-wait]
+-- Tomorrow's events
+  heading “Tomorrow's events” [eod-tomorrow]
+  link “{task}” → /tasks/:id [eod-event] in a row
+  text “#” [eod-tomorrow]
+  text “<time>” [eod-event] of /tasks/:id in a row
+  text “All day” [eod-event] of /tasks/:id in a row
+  text “{person}” [eod-event] of /tasks/:id in a row
+  text “{place}” [eod-event] of /tasks/:id in a row
+  row Lamp backdrop shoot: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [eod-event]
+  row Lamp site visit: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [eod-event]
+  row Lamp fair visit: “All day” + “{person}” + “{place}” + “{task}” → /tasks/:id [eod-event]
+
+== /reports/end-of-day?month=:lastMonth
+address /reports/end-of-day?month=:month
+title End of day
+  heading “End of day” [page-header]
+  link “Back to Reports” → /reports [page-back] only heard
+  link “Skip to content” → /#main [app-shell] only heard
+-- Deliverables done a day · last # closed working day
+  heading “Deliverables done a day” [eod-pace]
+  text “# a day needed to finish <month>” [eod-pace-quiet]
+  text “No closed working day saved yet” [eod-pace-quiet]
+  text “last # closed working day” [eod-pace]
+-- End of day
+  button “About this screen” [sheet-trigger] only heard
+  link “#” → /notifications [header-bell]
+  link “Today” → /reports/end-of-day/:date [eod-list-row] in a row
+  link “Yesterday” → /reports/end-of-day/:date [eod-list-row] in a row
+  text “# waiting” [header-bell] only heard
+  text “#” [header-bell]
+  text “<date>” [eod-list-row] of /reports/end-of-day/:date in a row
+  text “Live, so far” [eod-list-row] of /reports/end-of-day/:date in a row
+  text “Not saved” [eod-list-row] of /reports/end-of-day/:date in a row
+  text “Notifications” [header-bell] only heard
+  row “<date>” + “Live, so far” + “Today” → /reports/end-of-day/:date [eod-list-row]
+  row “<date>” + “Not saved” + “Yesterday” → /reports/end-of-day/:date [eod-list-row]
+-- The month's reports
+  button “Next month (off)” [eod-pager] only heard
+  button “Previous month (off)” [eod-pager] only heard
+  link “#” → /reports/end-of-day/:date [eod-day]
+  text “#” [eod-day]
+  text “<month>” [eod-pager]
+  text “Deliverables done” [eod-calendar-key]
+  text “One scale for all three: full height = #.” [eod-calendar-key]
+  text “Overdue at close” [eod-calendar-key]
+  text “Tasks completed” [eod-calendar-key]
+
+== /reports/exports
+title Exports
+  heading “Exports” [page-header]
+  link “Back to Reports” → /reports [page-back] only heard
+  link “Skip to content” → /#main [app-shell] only heard
+-- Everything, for your AI assistant
+  button “Export everything (.md)” [everything-build]
+  heading “Everything, for your AI assistant” [everything-card]
+  text “Includes: today so far” [everything-includes]
+  text “No export yet” [everything-last]
+  text “One file with everything in MaxOff, for your AI assistant.” [everything-card]
+  text “client work, stuck and undated” [everything-includes]
+  text “expenses to pay” [everything-includes]
+  text “open, overdue and tomorrow's tasks” [everything-includes]
+  text “revenue” [everything-includes]
+  text “the team's month” [everything-includes]
+  text “tomorrow's events” [everything-includes]
+  text “what changed in the last <length>” [everything-includes]
+  text “what waits for you” [everything-includes]
+-- Everything, for your AI assistant › What to include
+  choice “Full (on)” [everything-mode]
+  choice “Since my last export (off)” [everything-mode]
+-- Exports
+  button “About this screen” [sheet-trigger] only heard
+  link “#” → /notifications [header-bell]
+  text “# waiting” [header-bell] only heard
+  text “#” [header-bell]
+  text “Notifications” [header-bell] only heard
+
+== /reports/month?month=:lastMonth
+address /reports/month?month=:month
+title Month
+  heading “Month” [page-header]
+  link “Back to Reports” → /reports [page-back] only heard
+  link “Skip to content” → /#main [app-shell] only heard
+-- By person
+  heading “By person one cell a day” [team-month-people]
+  link “{person}” → /people/:id/month?month=:month [team-month-row] in a row
+  text “#” [team-month-row] of /people/:id/month?month=:month in a row
+  text “Absent” [day-strip-key] in a row
+  text “Day off” [day-strip-key] in a row
+  text “Half day” [day-strip-key] in a row
+  text “Half not decided” [day-strip-key] in a row
+  text “Late start” [day-strip-key] in a row
+  text “Leave” [day-strip-key] in a row
+  text “Not decided” [day-strip-key] in a row
+  text “Worked” [day-strip-key] in a row
+  text “of #” [team-month-row] of /people/:id/month?month=:month in a row
+  text “opens the person's month” [team-month-people]
+  text “₹# to pay” [team-month-row] of /people/:id/month?month=:month in a row
+  row Tara: “#” + “of #” + “{person}” + “₹# to pay” → /people/:id/month?month=:month [team-month-row]
+  row Anvi: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Bodhi: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Charul: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Devan: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Dhruvi: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Eklavya: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Falak: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Gargi: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Hriday: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Ira: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Jeevan: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Kiara: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Lohit: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Meher: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Mishti: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Nakul: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+  row Ojas: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
+-- Expenses to pay
+  heading “Expenses to pay” [month-expenses]
+  text “# claim” [month-expenses-count]
+  text “# from earlier month” [month-expenses-count]
+  text “₹#” [month-expenses-total]
+-- Expenses to pay › People to pay
+  button “Mark paid” [month-expenses-mark-paid] of /people/:id/month?month=:month in a row
+  link “{person}” → /people/:id/month?month=:month [month-expenses-open] in a row
+  text “# claim” [month-expenses-open] of /people/:id/month?month=:month in a row
+  text “Mark paid” [month-expenses-mark-paid] of /people/:id/month?month=:month in a row
+  text “₹#” [month-expenses-open] of /people/:id/month?month=:month in a row
+  row Tara: “# claim” + “Mark paid” + “[Mark paid]” + “{person}” + “₹#” → /people/:id/month?month=:month [month-expenses-open]
+-- Month
+  button “About this screen” [sheet-trigger] only heard
+  link “#” → /notifications [header-bell]
+  link “Next month” → /reports/month?month=:month [leave-pager] only heard
+  link “Previous month” → /reports/month?month=:month [leave-pager] only heard
+  text “# waiting” [header-bell] only heard
+  text “#” [header-bell]
+  text “<month>” [leave-pager]
+  text “Notifications” [header-bell] only heard
+-- The team's month
+  heading “Team” [team-month-glance]
+  link “<length> waiting for your review” → /approvals?all=all [team-month-waiting]
+  text “# Comp leave earned” [team-month-comp]
+  text “# Late start” [team-month-late]
+  text “# Left early, not answered” [team-month-unanswered]
+  text “# Overtime note” [team-month-overtime]
+  text “# of <length> worked” [month-ring] only heard
+  text “# people” [team-month-glance]
+  text “# people” [team-month-late]
+  text “# used” [team-month-comp]
+  text “# working day” [team-month-glance]
+  text “#” [team-month-counts] in a row
+  text “<month>” [team-month-glance]
+  text “Absent:” [team-month-counts] in a row
+  text “Approvals” [team-month-waiting] of /approvals?all=all
+  text “Half days:” [team-month-counts] in a row
+  text “Leave:” [team-month-counts] in a row
+  text “Not decided:” [team-month-counts] in a row
+  text “Worked #, absent #, not decided #” [month-bar] only heard
+  text “{person} #” [team-month-waiting] of /approvals?all=all
+  row “#” + “Absent:” [team-month-counts]
+  row “#” + “Half days:” [team-month-counts]
+  row “#” + “Leave:” [team-month-counts]
+  row “#” + “Not decided:” [team-month-counts]
+
+== /reports/people?from=:weeksAgo&to=:today
+address /reports/people?from=:date&to=:date
+title Tasks by person
+  heading “Tasks by person” [page-header]
+  link “Back to Reports” → /reports [page-back] only heard
+  link “Skip to content” → /#main [app-shell] only heard
+-- Late and overdue tasks
+  heading “Late and overdue tasks” [delay-report]
+  link “{task}” → /tasks/:id [delay-row] in a row
+  text “# in the period: # completed late” [late-counts]
+  text “# overdue now” [late-counts]
+  text “Employees” [late-counts]
+  text “Normal” [delay-row] of /tasks/:id in a row
+  text “overdue <length>” [delay-row] of /tasks/:id in a row
+  text “{client}” [delay-row] of /tasks/:id in a row
+  text “{person}” [delay-row] of /tasks/:id in a row
+  text ““The power went out”” [delay-row] of /tasks/:id in a row
+  row Subtitle the lamp reel: “Normal” + “overdue <length>” + “{client}” + “{person}” + “{task}” → /tasks/:id [delay-row]
+  row Grade the lamp stills: “Normal” + “overdue <length>” + “{person}” + “{task}” + ““The power went out”” → /tasks/:id [delay-row]
+  row Lamp errand 12: “Normal” + “overdue <length>” + “{person}” + “{task}” → /tasks/:id [delay-row]
+-- Late and overdue tasks › By client label
+  text “By client label” [delays-by-label]
+  text “By client label: No label #, {client} #” [delays-by-label] only heard
+-- Late and overdue tasks › By task type
+  text “By task type” [delays-by-type]
+  text “By task type: Normal #, Shoot / Site Visit #” [delays-by-type] only heard
+-- Late and overdue tasks › See all # Freelancer apart: # completed late · # overdue
+  button “See all #” [delay-see-all]
+  text “# overdue” [delay-see-all]
+  text “Freelancers apart: # completed late” [delay-see-all]
+-- Report period
+  link “Custom (on)” → /reports/people?from=:date&to=:date [report-period]
+  link “Month” → /reports/people?at=:date&period=month [report-period]
+  link “Week” → /reports/people?at=:date&period=week [report-period]
+-- Tasks by person
+  button “About this screen” [sheet-trigger] only heard
+  button “Show” [custom-range]
+  field “From” [date-time-field]
+  field “To” [date-time-field]
+  heading “Employees” [people-block]
+  heading “Freelancers” [people-block]
+  link “#” → /notifications [header-bell]
+  link “{person}: # done, # open, # overdue” → /people/:id [person-row] in a row only heard
+  text “# done” [person-row] of /people/:id in a row
+  text “# late” [people-subtotal]
+  text “# on time” [people-subtotal]
+  text “# open” [people-subtotal]
+  text “# open” [person-row] of /people/:id in a row
+  text “# overdue” [people-subtotal]
+  text “# overdue” [person-row] of /people/:id in a row
+  text “# sent back for change” [people-subtotal]
+  text “# waiting” [header-bell] only heard
+  text “#” [header-bell]
+  text “<date>” [date-time-field] only heard
+  text “Admin” [person-row] of /people/:id in a row
+  text “Crew” [person-row] of /people/:id in a row
+  text “Done: tasks completed as primary owner (on time” [people-footnote]
+  text “Employees: # of # due done” [people-subtotal]
+  text “First handed in <length>” [person-row] of /people/:id in a row
+  text “First handed in” [person-row] of /people/:id in a row
+  text “Freelancer” [person-row] of /people/:id in a row
+  text “Freelancers: # done” [people-subtotal]
+  text “From” [custom-range]
+  text “Noted within <length>” [person-row] of /people/:id in a row
+  text “Notifications” [header-bell] only heard
+  text “Sent back #” [person-row] of /people/:id in a row
+  text “Sort:” [people-sort]
+  text “To” [custom-range]
+  text “late; tasks helped on are not added). First handed in: the typical days to the first hand-in. Noted within: the typical working hours before Task Noted.” [people-footnote]
+  text “listed apart” [people-block]
+  text “not in the landing's totals” [people-block]
+  text “{person}” [person-row] of /people/:id in a row
+  text “· Noted within <length>” [person-row] of /people/:id in a row
+  text “· Noted within —” [person-row] of /people/:id in a row
+  row Devan: “# done” + “# open” + “# overdue” + “Admin” + “First handed in” + “Sent back #” + “{person}” + “· Noted within <length>” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Meher: “# done” + “# open” + “# overdue” + “Admin” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Tara: “# done” + “# open” + “# overdue” + “Crew” + “First handed in <length>” + “Noted within <length>” + “Sent back #” + “{person}” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Anvi: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Bodhi: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Charul: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Dhruvi: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Eklavya: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Falak: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Gargi: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Hriday: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Ira: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Jeevan: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Kiara: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Lohit: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Mishti: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Nakul: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Ojas: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+  row Falguni: “# done” + “# open” + “# overdue” + “First handed in” + “Freelancer” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
+    heard in it “{person}: # done, # open, # overdue”
+-- Tasks by person › Sort:
+  link “Name (on)” → /reports/people?from=:date&to=:date [people-sort]
+  link “Open” → /reports/people?from=:date&sort=open&to=:date [people-sort]
+  link “Overdue” → /reports/people?from=:date&sort=overdue&to=:date [people-sort]
+
+== /reports/revenue?month=:lastMonth
+address /reports/revenue?month=:month
+title Revenue
+  heading “Revenue” [page-header]
+  link “Back to Reports” → /reports [page-back] only heard
+  link “Skip to content” → /#main [app-shell] only heard
+-- By category
+  link “Extra work” → /reports/revenue?category=additional_work&month=:month [revenue-category] in a row
+  link “Project” → /reports/revenue?category=project&month=:month [revenue-category] in a row
+  link “Retainer” → /reports/revenue?category=retainer&month=:month [revenue-category] in a row
+  text “of ₹#” [revenue-category] of /reports/revenue?category=additional_work&month=:month in a row
+  text “of ₹#” [revenue-category] of /reports/revenue?category=project&month=:month in a row
+  text “of ₹#” [revenue-category] of /reports/revenue?category=retainer&month=:month in a row
+  text “₹#” [revenue-category] of /reports/revenue?category=additional_work&month=:month in a row
+  text “₹#” [revenue-category] of /reports/revenue?category=project&month=:month in a row
+  text “₹#” [revenue-category] of /reports/revenue?category=retainer&month=:month in a row
+  row “Extra work” + “of ₹#” + “₹#” → /reports/revenue?category=additional_work&month=:month [revenue-category]
+  row “Project” + “of ₹#” + “₹#” → /reports/revenue?category=project&month=:month [revenue-category]
+  row “Retainer” + “of ₹#” + “₹#” → /reports/revenue?category=retainer&month=:month [revenue-category]
+-- By client achieved of potential
+  button “{client}” [revenue-client]
+  heading “By client achieved of potential” [revenue]
+  text “# not priced” [revenue-client]
+  text “of ₹#” [revenue-client]
+  text “₹#” [revenue-client]
+-- Category
+  link “All (on)” → /reports/revenue?month=:month [revenue-filter]
+  link “Extra work” → /reports/revenue?category=additional_work&month=:month [revenue-filter]
+  link “Project” → /reports/revenue?category=project&month=:month [revenue-filter]
+  link “Retainer” → /reports/revenue?category=retainer&month=:month [revenue-filter]
+-- Last <length> open the month
+  heading “Last <length> open the month” [revenue-months]
+  link “<month>, Not closed: ₹# achieved of ₹# (on)” → /reports/revenue?month=:month [revenue-month-row] in a row only heard
+  text “<month>” [revenue-month-row] of /reports/revenue?month=:month in a row
+  text “Filled: earned” [revenue-months-key]
+  text “Mark: could have earned” [revenue-months-key]
+  text “No revenue <month>” [revenue-months-none] in a row
+  text “Not closed” [revenue-month-row] of /reports/revenue?month=:month in a row
+  text “₹# of ₹#” [revenue-month-row] of /reports/revenue?month=:month in a row
+  row “<month>” + “Not closed” + “₹# of ₹#” → /reports/revenue?month=:month [revenue-month-row]
+    heard in it “<month>, Not closed: ₹# achieved of ₹#”
+-- Month
+  button “Previous month (off)” [revenue-month] only heard
+  link “Close month” → /reports/close/:month [revenue-close-link]
+  link “Next month” → /reports/revenue [revenue-month] only heard
+  text “<month>” [revenue-month-label]
+-- Needs a look
+  heading “Needs a look” [revenue]
+  link “# not priced” → /clients/:id/projects/:id?cycle=:id#project-billing [revenue-exception] in a row
+  text “<month>” [revenue-exception] of /clients/:id/projects/:id?cycle=:id#project-billing in a row
+  text “{client}” [revenue-exception] of /clients/:id/projects/:id?cycle=:id#project-billing in a row
+  text “{project}” [revenue-exception] of /clients/:id/projects/:id?cycle=:id#project-billing in a row
+  row Festive campaign: “# not priced” + “<month>” + “{client}” + “{project}” → /clients/:id/projects/:id?cycle=:id#project-billing [revenue-exception]
+-- Revenue
+  button “About this screen” [sheet-trigger] only heard
+  button “Mark # billed” [revenue-mark-all-billed]
+  link “#” → /notifications [header-bell]
+  text “# line not billed yet” [revenue-mark-all]
+  text “# line not priced yet” [revenue-potential]
+  text “# waiting” [header-bell] only heard
+  text “#” [header-bell]
+  text “Achieved:” [revenue-achieved] in a row
+  text “Billing” [revenue-mark-all]
+  text “Closed, not achieved:” [revenue-closed] in a row
+  text “Notifications” [header-bell] only heard
+  text “On hold:” [revenue-on-hold] in a row
+  text “Potential ₹#” [revenue-potential]
+  text “Remaining:” [revenue-remaining] in a row
+  text “₹# achieved of ₹# (#%)” [revenue-ring] only heard
+  text “₹#” [revenue-achieved] in a row
+  text “₹#” [revenue-closed] in a row
+  text “₹#” [revenue-on-hold] in a row
+  text “₹#” [revenue-remaining] in a row
+  row “Achieved:” + “₹#” [revenue-achieved]
+  row “Closed, not achieved:” + “₹#” [revenue-closed]
+  row “On hold:” + “₹#” [revenue-on-hold]
+  row “Remaining:” + “₹#” [revenue-remaining]
+
+== /reports/stages?from=:weeksAgo&to=:today
+address /reports/stages?from=:date&to=:date
+title Where work is stuck
+  heading “Where work is stuck” [page-header]
+  link “Back to Reports” → /reports [page-back] only heard
+  link “Skip to content” → /#main [app-shell] only heard
+-- Open work by stage
+  heading “Open work by stage” [open-by-stage]
+  text “# stuck” [open-stage] in a row
+  text “#” [open-stage] in a row
+  text “now” [open-by-stage]
+  text “{stage}” [open-stage] in a row
+  row “# stuck” + “{stage}” [open-stage]
+  row “#” + “{stage}” [open-stage]
+-- Projects · <date>
+  heading “Projects” [project-stages]
+  text “<date>” [project-stages]
+  text “each project's slowest stage” [project-stages]
+-- Projects · <date> › {client} · {project} every stage under an hour < <length>
+  button “{client}” [project-stage-row] in a row
+  text “< <length>” [project-stage-row] in a row
+  text “every stage under an hour” [project-stage-row] in a row
+  text “{project}” [project-stage-row] in a row
+  row Launch film: “< <length>” + “[{client}]” + “every stage under an hour” + “{project}” [project-stage-row]
+  row Opening day edit: “< <length>” + “[{client}]” + “every stage under an hour” + “{project}” [project-stage-row]
+-- Projects · <date> › {client} · {project} slowest: {stage} <length>
+  button “{client}” [project-stage-row] in a row
+  text “<length>” [project-stage-row] in a row
+  text “slowest: {stage}” [project-stage-row] in a row
+  text “{project}” [project-stage-row] in a row
+  row Monthly lantern reels: “<length>” + “[{client}]” + “slowest: {stage}” + “{project}” [project-stage-row]
+-- Report period
+  link “Custom (on)” → /reports/stages?from=:date&to=:date [report-period]
+  link “Month” → /reports/stages?at=:date&period=month [report-period]
+  link “Week” → /reports/stages?at=:date&period=week [report-period]
+-- Slowest steps · <date>
+  heading “Slowest steps” [slowest-steps]
+  text “<date>” [slowest-steps]
+  text “<length>” [slow-step] in a row
+  text “bar = typical” [slowest-steps]
+  text “done # time” [slow-step] in a row
+  text “longest <length>” [slow-step] in a row
+  text “mark = longest” [slowest-steps]
+  text “{stage}” [slow-step] in a row
+  row “<length>” + “done # time” + “longest <length>” + “{stage}” [slow-step]
+-- Slowest steps · <date> › # quick step, ticked together (under an hour)
+  button “# quick step, ticked together (under an hour)” [steps-quick]
+-- Stuck now
+  button “+ # more” [stuck-more]
+  heading “Stuck now” [stuck-now]
+  link “Yours #” → /reports/client-work?period=month&view=admin#admin-unassigned [stuck-admin]
+  link “{client}” → /clients/:id/projects/:id?cycle=:id&item=:id [stuck-row] in a row
+  link “{person} #” → /reports/client-work?period=month&view=admin#admin-:id [stuck-admin]
+  text “#” [stuck-now]
+  text “Admin {person}” [stuck-row] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
+  text “At {stage}” [stuck-row] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
+  text “Open deliverables whose next stage has waited more than <length>. Amber over <length>, red from #.” [stuck-now]
+  text “Who to ask” [stuck-by-admin]
+  text “waiting <length>” [stuck-row] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
+  text “{deliverable}” [stuck-row] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
+  row Extra lamp poster: “Admin {person}” + “At {stage}” + “waiting <length>” + “{client}” + “{deliverable}” → /clients/:id/projects/:id?cycle=:id&item=:id [stuck-row]
+  row Festival poster: “Admin {person}” + “At {stage}” + “waiting <length>” + “{client}” + “{deliverable}” → /clients/:id/projects/:id?cycle=:id&item=:id [stuck-row]
+  row Lamp reel five: “Admin {person}” + “At {stage}” + “waiting <length>” + “{client}” + “{deliverable}” → /clients/:id/projects/:id?cycle=:id&item=:id [stuck-row]
+  row Lamp reel four: “Admin {person}” + “At {stage}” + “waiting <length>” + “{client}” + “{deliverable}” → /clients/:id/projects/:id?cycle=:id&item=:id [stuck-row]
+-- Waiting by age
+  heading “Waiting by age” [waiting-by-age]
+  text “# open deliverable” [waiting-by-age]
+  text “None reach <length> tomorrow.” [waiting-tomorrow]
+-- Waiting by age › <<length>: #, #–<length>: #, #–<length>: #, #–<length>: #, #+ days:
+  text “#” [age-bucket] in a row
+  text “#+ days” [age-bucket] in a row
+  text “#–<length>” [age-bucket] in a row
+  text “<<length>” [age-bucket] in a row
+  row “#” + “#+ days” [age-bucket]
+  row “#” + “#–<length>” [age-bucket]
+  row “#” + “<<length>” [age-bucket]
+-- Where work is stuck
+  button “About this screen” [sheet-trigger] only heard
+  button “Show” [custom-range]
+  field “From” [date-time-field]
+  field “To” [date-time-field]
+  link “#” → /notifications [header-bell]
+  text “# waiting” [header-bell] only heard
+  text “#” [header-bell]
+  text “<date>” [date-time-field] only heard
+  text “From” [custom-range]
+  text “Notifications” [header-bell] only heard
+  text “To” [custom-range]
+
+== /reports?from=:weeksAgo&to=:today
+address /reports?from=:date&to=:date
 title Reports
   heading “Reports” [page-header]
   link “MaxOff, go to your home screen” → / [home-mark] only heard
@@ -1828,7 +2350,7 @@ title Reports
   text “Sent back for changes” [tasks-loops]
   text “Tasks by person” [tasks-most-open]
   text “employees, by primary owner” [tasks-late]
-  text “none by now in Nov” [tasks-on-time]
+  text “none by now in <month>” [tasks-on-time]
   text “of # due this month done” [tasks-due]
   text “{person} #” [tasks-most-open] of /reports/people
 -- Team
@@ -1838,542 +2360,18 @@ title Reports
   text “# absent” [team-away]
   text “# claim” [team-expenses]
   text “# earned comp leave” [team-overtime]
+  text “# from earlier” [team-expenses] of /people/:id/month
   text “# leave” [team-away]
   text “# not decided yet” [team-away]
+  text “# of <length> worked” [team-worked-bar] only heard
   text “#” [team-late]
   text “#” [team-overtime]
-  text “#½ of <length> worked” [team-worked-bar] only heard
-  text “#½” [team-worked]
+  text “#” [team-worked]
   text “Late starts” [team-late]
   text “Month” [team-expenses]
   text “Overtime notes” [team-overtime]
   text “most: {person} #” [team-late]
   text “of <length> worked” [team-worked]
-
-== /reports/client-work
-title Client work
-  heading “Client work” [page-header]
-  link “Back to Reports” → /reports [page-back] only heard
-  link “Skip to content” → /#main [app-shell] only heard
--- Client work
-  button “About this screen” [sheet-trigger] only heard
-  link “#” → /notifications [header-bell]
-  link “Previous month” → /reports/client-work?at=:date&period=month [report-period] only heard
-  text “# more than Nov” [team-strip]
-  text “# of # done” [team-strip]
-  text “# of #” [team-strip]
-  text “# waiting” [header-bell] only heard
-  text “#” [header-bell]
-  text “#” [team-strip]
-  text “#%” [team-strip]
-  text “Compared with the same point in <month> (working day #).” [team-strip-compared]
-  text “Done” [team-strip]
-  text “Not done” [team-strip]
-  text “Notifications” [header-bell] only heard
-  text “On time” [team-strip]
-  text “Overdue” [team-strip]
-  text “This month” [report-period-label]
-  text “oldest <length>” [team-strip]
--- Clients
-  heading “Clients” [client-work-report]
-  link “{client}” → /clients/:id [by-client-row] in a row
-  text “# no date” [by-client-row] of /clients/:id in a row
-  text “# of # done” [by-client-row] of /clients/:id in a row
-  text “# on hold” [by-client-row] of /clients/:id in a row
-  text “# on track” [by-client-row] of /clients/:id in a row
-  text “# overdue” [by-client-row] of /clients/:id in a row
-  text “# stuck” [by-client-row] of /clients/:id in a row
-  text “Admin {person}” [by-client-row] of /clients/:id in a row
-  text “Nothing planned” [by-client-row] of /clients/:id in a row
-  text “Overdue ↓” [by-client-order]
-  text “name” [by-client-order]
-  text “no date ↓” [by-client-order]
-  text “nothing planned” [by-client-order]
-  text “on time #%” [by-client-row] of /clients/:id in a row
-  text “stuck ↓” [by-client-order]
-  row Lantern House: “# no date” + “# of # done” + “# on hold” + “# on track” + “# overdue” + “# stuck” + “Admin {person}” + “on time #%” + “{client}” → /clients/:id [by-client-row]
-  row Quiet Orchard: “Admin {person}” + “Nothing planned” + “{client}” → /clients/:id [by-client-row]
--- Group by
-  link “By Admin” → /reports/client-work?at=:date&period=month&view=admin [client-work-view]
-  link “By client (on)” → /reports/client-work?at=:date&period=month [client-work-view]
--- Report period
-  link “Custom” → /reports/client-work?from=:date&to=:date [report-period]
-  link “Month (on)” → /reports/client-work?at=:date&period=month [report-period]
-  link “Week” → /reports/client-work?at=:date&period=week [report-period]
-
-== /reports/close/:lastMonth
-address /reports/close/:month
-title Month close
-  heading “Month close” [page-header]
-  link “Back to Revenue” → /reports/revenue?month=:month [page-back] only heard
-  link “Skip to content” → /#main [app-shell] only heard
--- Month close
-  button “About this screen” [sheet-trigger] only heard
-  heading “<month>” [month-close-month]
-  link “#” → /notifications [header-bell]
-  text “# waiting” [header-bell] only heard
-  text “#” [header-bell]
-  text “Notifications” [header-bell] only heard
--- Still waiting
-  button “Close <month> with # thing still waiting” [month-close-button]
-  heading “Still waiting #” [month-close-section]
-  link “Carry decisions” → /clients/items/decide [month-close-waiting-row] in a row
-  text “#” [month-close-waiting-row] of /clients/items/decide in a row
-  text “Carry #” [month-close-waiting-bars] only heard
-  text “Ended cycles with deliverables not carried, closed or left pending yet.” [month-close-waiting-row] of /clients/items/decide in a row
-  text “None of this stops the close: it stays open and can be settled afterwards.” [month-close-not-blocking]
-  row “#” + “Carry decisions” + “Ended cycles with deliverables not carried, closed or left pending yet.” → /clients/items/decide [month-close-waiting-row]
-
-== /reports/end-of-day
-title End of day
-  heading “End of day” [page-header]
-  link “Back to Reports” → /reports [page-back] only heard
-  link “Skip to content” → /#main [app-shell] only heard
--- Deliverables done a day · last # closed working day
-  heading “Deliverables done a day” [eod-pace]
-  text “# a day needed to finish <month>” [eod-pace-quiet]
-  text “No closed working day saved yet” [eod-pace-quiet]
-  text “last # closed working day” [eod-pace]
--- End of day
-  button “About this screen” [sheet-trigger] only heard
-  link “#” → /notifications [header-bell]
-  link “Today” → /reports/end-of-day/:date [eod-list-row] in a row
-  link “Yesterday” → /reports/end-of-day/:date [eod-list-row] in a row
-  text “# waiting” [header-bell] only heard
-  text “#” [header-bell]
-  text “<date>” [eod-list-row] of /reports/end-of-day/:date in a row
-  text “Live, so far” [eod-list-row] of /reports/end-of-day/:date in a row
-  text “Not saved” [eod-list-row] of /reports/end-of-day/:date in a row
-  text “Notifications” [header-bell] only heard
-  row “<date>” + “Live, so far” + “Today” → /reports/end-of-day/:date [eod-list-row]
-  row “<date>” + “Not saved” + “Yesterday” → /reports/end-of-day/:date [eod-list-row]
--- The month's reports
-  button “Next month (off)” [eod-pager] only heard
-  button “Previous month (off)” [eod-pager] only heard
-  link “#” → /reports/end-of-day/:date [eod-day]
-  text “#” [eod-day]
-  text “<month>” [eod-pager]
-  text “Deliverables done” [eod-calendar-key]
-  text “One scale for all three: full height = #.” [eod-calendar-key]
-  text “Overdue at close” [eod-calendar-key]
-  text “Tasks completed” [eod-calendar-key]
-
-== /reports/end-of-day/:yesterday
-address /reports/end-of-day/:date
-title End of day
-  heading “End of day” [page-header]
-  link “Back to End of day” → /reports/end-of-day [page-back] only heard
-  link “Next day” → /reports/end-of-day/:date [eod-day-arrows] only heard
-  link “Previous day” → /reports/end-of-day/:date [eod-day-arrows] only heard
-  link “Skip to content” → /#main [app-shell] only heard
-  text “Not saved yet” [empty-state]
-  text “This day's report saves at <time> the morning after, and this one hasn't been saved. Reports began with the end-of-day job.” [empty-state]
--- End of day
-  button “About this screen” [sheet-trigger] only heard
-  heading “<date>” [eod-date]
-  link “#” → /notifications [header-bell]
-  text “# waiting” [header-bell] only heard
-  text “#” [header-bell]
-  text “Notifications” [header-bell] only heard
-
-== /reports/exports
-title Exports
-  heading “Exports” [page-header]
-  link “Back to Reports” → /reports [page-back] only heard
-  link “Skip to content” → /#main [app-shell] only heard
--- Everything, for your AI assistant
-  button “Export everything (.md)” [everything-build]
-  heading “Everything, for your AI assistant” [everything-card]
-  text “Includes: today so far” [everything-includes]
-  text “No export yet” [everything-last]
-  text “One file with everything in MaxOff, for your AI assistant.” [everything-card]
-  text “client work, stuck and undated” [everything-includes]
-  text “expenses to pay” [everything-includes]
-  text “open, overdue and tomorrow's tasks” [everything-includes]
-  text “revenue” [everything-includes]
-  text “the team's month” [everything-includes]
-  text “tomorrow's events” [everything-includes]
-  text “what changed in the last <length>” [everything-includes]
-  text “what waits for you” [everything-includes]
--- Everything, for your AI assistant › What to include
-  choice “Full (on)” [everything-mode]
-  choice “Since my last export (off)” [everything-mode]
--- Exports
-  button “About this screen” [sheet-trigger] only heard
-  link “#” → /notifications [header-bell]
-  text “# waiting” [header-bell] only heard
-  text “#” [header-bell]
-  text “Notifications” [header-bell] only heard
-
-== /reports/month
-title Month
-  heading “Month” [page-header]
-  link “Back to Reports” → /reports [page-back] only heard
-  link “Skip to content” → /#main [app-shell] only heard
--- By person
-  heading “By person one cell a day” [team-month-people]
-  link “{person}” → /people/:id/month?month=:month [team-month-row] in a row
-  text “# comp leave” [team-month-row] of /people/:id/month?month=:month in a row
-  text “# left early, not answered” [team-month-row] of /people/:id/month?month=:month in a row
-  text “# overtime” [team-month-row] of /people/:id/month?month=:month in a row
-  text “#” [team-month-row] of /people/:id/month?month=:month in a row
-  text “#½” [team-month-row] of /people/:id/month?month=:month in a row
-  text “Absent” [day-strip-key] in a row
-  text “Day off” [day-strip-key] in a row
-  text “Half day” [day-strip-key] in a row
-  text “Half not decided” [day-strip-key] in a row
-  text “Late start” [day-strip-key] in a row
-  text “Leave” [day-strip-key] in a row
-  text “Not decided” [day-strip-key] in a row
-  text “Worked” [day-strip-key] in a row
-  text “of #” [team-month-row] of /people/:id/month?month=:month in a row
-  text “opens the person's month” [team-month-people]
-  text “₹# to pay” [team-month-row] of /people/:id/month?month=:month in a row
-  row Tara: “#” + “# comp leave” + “# overtime” + “of #” + “{person}” + “₹# to pay” → /people/:id/month?month=:month [team-month-row]
-  row Devan: “#” + “# comp leave” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Kiara: “#” + “# left early, not answered” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Gargi: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Jeevan: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Meher: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Mishti: “#” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Anvi: “#½” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Bodhi: “#½” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Charul: “#½” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Dhruvi: “#½” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Eklavya: “#½” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Falak: “#½” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Hriday: “#½” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Ira: “#½” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Lohit: “#½” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Nakul: “#½” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
-  row Ojas: “#½” + “of #” + “{person}” → /people/:id/month?month=:month [team-month-row]
--- Expenses to pay
-  heading “Expenses to pay” [month-expenses]
-  text “# claim” [month-expenses-count]
-  text “₹#” [month-expenses-total]
--- Expenses to pay › People to pay
-  button “Mark paid” [month-expenses-mark-paid] of /people/:id/month?month=:month in a row
-  link “{person}” → /people/:id/month?month=:month [month-expenses-open] in a row
-  text “# claim” [month-expenses-open] of /people/:id/month?month=:month in a row
-  text “Mark paid” [month-expenses-mark-paid] of /people/:id/month?month=:month in a row
-  text “₹#” [month-expenses-open] of /people/:id/month?month=:month in a row
-  row Tara: “# claim” + “Mark paid” + “[Mark paid]” + “{person}” + “₹#” → /people/:id/month?month=:month [month-expenses-open]
--- Month
-  button “About this screen” [sheet-trigger] only heard
-  button “Next month (off)” [leave-pager] only heard
-  link “#” → /notifications [header-bell]
-  link “Previous month” → /reports/month?month=:month [leave-pager] only heard
-  text “# waiting” [header-bell] only heard
-  text “#” [header-bell]
-  text “<month>” [leave-pager]
-  text “Notifications” [header-bell] only heard
--- The team's month
-  heading “Team” [team-month-glance]
-  link “<length> waiting for your review” → /approvals [team-month-waiting]
-  text “# Comp leave earned” [team-month-comp]
-  text “# Late start” [team-month-late]
-  text “# Left early, not answered” [team-month-unanswered]
-  text “# Overtime note” [team-month-overtime]
-  text “# gone, # left including today” [team-month-glance]
-  text “# people” [team-month-glance]
-  text “# people” [team-month-late]
-  text “# used” [team-month-comp]
-  text “#” [team-month-counts] in a row
-  text “#½ of <length> worked” [month-ring] only heard
-  text “<month> so far” [team-month-glance]
-  text “Absent:” [team-month-counts] in a row
-  text “Approvals” [team-month-waiting] of /approvals
-  text “Half days:” [team-month-counts] in a row
-  text “Leave:” [team-month-counts] in a row
-  text “Not decided:” [team-month-counts] in a row
-  text “Worked #½, absent # not decided #” [month-bar] only heard
-  text “Working day # of #” [team-month-glance]
-  text “{person} #” [team-month-waiting] of /approvals
-  row “#” + “Absent:” [team-month-counts]
-  row “#” + “Half days:” [team-month-counts]
-  row “#” + “Leave:” [team-month-counts]
-  row “#” + “Not decided:” [team-month-counts]
-
-== /reports/people
-title Tasks by person
-  heading “Tasks by person” [page-header]
-  link “Back to Reports” → /reports [page-back] only heard
-  link “Skip to content” → /#main [app-shell] only heard
--- Late and overdue tasks
-  heading “Late and overdue tasks” [delay-report]
-  link “{task}” → /tasks/:id [delay-row] in a row
-  text “# in the period: # completed late” [late-counts]
-  text “# overdue now” [late-counts]
-  text “Employees” [late-counts]
-  text “Normal” [delay-row] of /tasks/:id in a row
-  text “overdue <length>” [delay-row] of /tasks/:id in a row
-  text “{client}” [delay-row] of /tasks/:id in a row
-  text “{person}” [delay-row] of /tasks/:id in a row
-  text ““The power went out”” [delay-row] of /tasks/:id in a row
-  row Subtitle the lamp reel: “Normal” + “overdue <length>” + “{client}” + “{person}” + “{task}” → /tasks/:id [delay-row]
-  row Grade the lamp stills: “Normal” + “overdue <length>” + “{person}” + “{task}” + ““The power went out”” → /tasks/:id [delay-row]
-  row Lamp errand 12: “Normal” + “overdue <length>” + “{person}” + “{task}” → /tasks/:id [delay-row]
--- Late and overdue tasks › By client label
-  text “By client label” [delays-by-label]
-  text “By client label: No label # {client} #” [delays-by-label] only heard
--- Late and overdue tasks › By task type
-  text “By task type” [delays-by-type]
-  text “By task type: Normal # Shoot / Site Visit #” [delays-by-type] only heard
--- Late and overdue tasks › See all # Freelancer apart: # completed late · # overdue
-  button “See all #” [delay-see-all]
-  text “# overdue” [delay-see-all]
-  text “Freelancers apart: # completed late” [delay-see-all]
--- Report period
-  link “Custom” → /reports/people?from=:date&to=:date [report-period]
-  link “Month (on)” → /reports/people?at=:date&period=month [report-period]
-  link “Week” → /reports/people?at=:date&period=week [report-period]
--- Tasks by person
-  button “About this screen” [sheet-trigger] only heard
-  heading “Employees” [people-block]
-  heading “Freelancers” [people-block]
-  link “#” → /notifications [header-bell]
-  link “Previous month” → /reports/people?at=:date&period=month [report-period] only heard
-  link “{person}: # done, # open, # overdue” → /people/:id [person-row] in a row only heard
-  text “# done” [person-row] of /people/:id in a row
-  text “# late” [people-subtotal]
-  text “# on time” [people-subtotal]
-  text “# open” [people-subtotal]
-  text “# open” [person-row] of /people/:id in a row
-  text “# overdue” [people-subtotal]
-  text “# overdue” [person-row] of /people/:id in a row
-  text “# sent back for change” [people-subtotal]
-  text “# waiting” [header-bell] only heard
-  text “#” [header-bell]
-  text “Admin” [person-row] of /people/:id in a row
-  text “Crew” [person-row] of /people/:id in a row
-  text “Done: tasks completed as primary owner (on time” [people-footnote]
-  text “Employees: # of # due done” [people-subtotal]
-  text “First handed in <length>” [person-row] of /people/:id in a row
-  text “First handed in” [person-row] of /people/:id in a row
-  text “Freelancer” [person-row] of /people/:id in a row
-  text “Freelancers: # done” [people-subtotal]
-  text “Noted within <length>” [person-row] of /people/:id in a row
-  text “Notifications” [header-bell] only heard
-  text “Sent back #” [person-row] of /people/:id in a row
-  text “Sort:” [people-sort]
-  text “This month” [report-period-label]
-  text “late; tasks helped on are not added). First handed in: the typical days to the first hand-in. Noted within: the typical working hours before Task Noted.” [people-footnote]
-  text “listed apart” [people-block]
-  text “not in the landing's totals” [people-block]
-  text “{person}” [person-row] of /people/:id in a row
-  text “· Noted within <length>” [person-row] of /people/:id in a row
-  text “· Noted within —” [person-row] of /people/:id in a row
-  row Devan: “# done” + “# open” + “# overdue” + “Admin” + “First handed in” + “Sent back #” + “{person}” + “· Noted within <length>” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Meher: “# done” + “# open” + “# overdue” + “Admin” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Tara: “# done” + “# open” + “# overdue” + “Crew” + “First handed in <length>” + “Noted within <length>” + “Sent back #” + “{person}” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Anvi: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Bodhi: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Charul: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Dhruvi: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Eklavya: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Falak: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Gargi: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Hriday: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Ira: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Jeevan: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Kiara: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Lohit: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Mishti: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Nakul: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Ojas: “# done” + “# open” + “# overdue” + “Crew” + “First handed in” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
-  row Falguni: “# done” + “# open” + “# overdue” + “First handed in” + “Freelancer” + “Sent back #” + “{person}” + “· Noted within —” → /people/:id [person-row]
-    heard in it “{person}: # done, # open, # overdue”
--- Tasks by person › Sort:
-  link “Name (on)” → /reports/people?at=:date&period=month [people-sort]
-  link “Open” → /reports/people?at=:date&period=month&sort=open [people-sort]
-  link “Overdue” → /reports/people?at=:date&period=month&sort=overdue [people-sort]
-
-== /reports/revenue
-title Revenue
-  heading “Revenue” [page-header]
-  link “Back to Reports” → /reports [page-back] only heard
-  link “Skip to content” → /#main [app-shell] only heard
--- By category
-  link “Extra work” → /reports/revenue?category=additional_work [revenue-category] in a row
-  link “Project” → /reports/revenue?category=project [revenue-category] in a row
-  link “Retainer” → /reports/revenue?category=retainer [revenue-category] in a row
-  text “of ₹#” [revenue-category] of /reports/revenue?category=additional_work in a row
-  text “of ₹#” [revenue-category] of /reports/revenue?category=project in a row
-  text “of ₹#” [revenue-category] of /reports/revenue?category=retainer in a row
-  text “₹#” [revenue-category] of /reports/revenue?category=additional_work in a row
-  text “₹#” [revenue-category] of /reports/revenue?category=project in a row
-  text “₹#” [revenue-category] of /reports/revenue?category=retainer in a row
-  row “Extra work” + “of ₹#” + “₹#” → /reports/revenue?category=additional_work [revenue-category]
-  row “Project” + “of ₹#” + “₹#” → /reports/revenue?category=project [revenue-category]
-  row “Retainer” + “of ₹#” + “₹#” → /reports/revenue?category=retainer [revenue-category]
--- By client achieved of potential
-  button “{client}” [revenue-client]
-  heading “By client achieved of potential” [revenue]
-  text “# not priced” [revenue-client]
-  text “of ₹#” [revenue-client]
-  text “₹#” [revenue-client]
--- Category
-  link “All (on)” → /reports/revenue [revenue-filter]
-  link “Extra work” → /reports/revenue?category=additional_work [revenue-filter]
-  link “Project” → /reports/revenue?category=project [revenue-filter]
-  link “Retainer” → /reports/revenue?category=retainer [revenue-filter]
--- Last <length> open the month
-  heading “Last <length> open the month” [revenue-months]
-  link “<month>, So far: ₹# achieved of ₹# (on)” → /reports/revenue [revenue-month-row] in a row only heard
-  text “<month>” [revenue-month-row] of /reports/revenue in a row
-  text “Filled: earned” [revenue-months-key]
-  text “Mark: could have earned” [revenue-months-key]
-  text “No revenue Jul–Nov” [revenue-months-none] in a row
-  text “So far” [revenue-month-row] of /reports/revenue in a row
-  text “₹# of ₹#” [revenue-month-row] of /reports/revenue in a row
-  row “<month>” + “So far” + “₹# of ₹#” → /reports/revenue [revenue-month-row]
-    heard in it “<month>, So far: ₹# achieved of ₹#”
--- Month
-  link “Next month” → /reports/revenue?month=:month [revenue-month] only heard
-  link “Previous month” → /reports/revenue?month=:month [revenue-month] only heard
-  text “<month>” [revenue-month-label]
--- Needs a look
-  heading “Needs a look” [revenue]
-  link “# not priced” → /clients/:id/projects/:id?cycle=:id#project-billing [revenue-exception] in a row
-  link “No amount set” → /clients/:id/projects/:id#project-billing [revenue-exception] in a row
-  link “No amount set” → /clients/:id/projects/:id?cycle=:id#project-billing [revenue-exception] in a row
-  text “<month>” [revenue-exception] of /clients/:id/projects/:id?cycle=:id#project-billing in a row
-  text “{client}” [revenue-exception] of /clients/:id/projects/:id#project-billing in a row
-  text “{client}” [revenue-exception] of /clients/:id/projects/:id?cycle=:id#project-billing in a row
-  text “{project}” [revenue-exception] of /clients/:id/projects/:id#project-billing in a row
-  text “{project}” [revenue-exception] of /clients/:id/projects/:id?cycle=:id#project-billing in a row
-  row Opening day edit: “No amount set” + “{client}” + “{project}” → /clients/:id/projects/:id#project-billing [revenue-exception]
-  row Rainy season series: “No amount set” + “{client}” + “{project}” → /clients/:id/projects/:id#project-billing [revenue-exception]
-  row Monthly lantern reels: “# not priced” + “<month>” + “{client}” + “{project}” → /clients/:id/projects/:id?cycle=:id#project-billing [revenue-exception]
-  row Festive campaign: “<month>” + “No amount set” + “{client}” + “{project}” → /clients/:id/projects/:id?cycle=:id#project-billing [revenue-exception]
--- Revenue
-  button “About this screen” [sheet-trigger] only heard
-  button “Mark # billed” [revenue-mark-all-billed]
-  link “#” → /notifications [header-bell]
-  text “# line not billed yet” [revenue-mark-all]
-  text “# line not priced yet” [revenue-potential]
-  text “# waiting” [header-bell] only heard
-  text “#” [header-bell]
-  text “Achieved #%, Remaining #%, Closed, not achieved #%” [revenue-bar] only heard
-  text “Achieved:” [revenue-achieved] in a row
-  text “Advances received ₹#” [revenue-advances]
-  text “Billing” [revenue-mark-all]
-  text “Closed, not achieved:” [revenue-closed] in a row
-  text “Notifications” [header-bell] only heard
-  text “On hold:” [revenue-on-hold] in a row
-  text “Potential ₹#” [revenue-potential]
-  text “Remaining:” [revenue-remaining] in a row
-  text “₹# achieved of ₹# (#%)” [revenue-ring] only heard
-  text “₹#” [revenue-achieved] in a row
-  text “₹#” [revenue-closed] in a row
-  text “₹#” [revenue-on-hold] in a row
-  text “₹#” [revenue-remaining] in a row
-  row “Achieved:” + “₹#” [revenue-achieved]
-  row “Closed, not achieved:” + “₹#” [revenue-closed]
-  row “On hold:” + “₹#” [revenue-on-hold]
-  row “Remaining:” + “₹#” [revenue-remaining]
-
-== /reports/stages
-title Where work is stuck
-  heading “Where work is stuck” [page-header]
-  link “Back to Reports” → /reports [page-back] only heard
-  link “Skip to content” → /#main [app-shell] only heard
--- Open work by stage
-  heading “Open work by stage” [open-by-stage]
-  text “# stuck” [open-stage] in a row
-  text “#” [open-stage] in a row
-  text “now” [open-by-stage]
-  text “{stage}” [open-stage] in a row
-  row “# stuck” + “{stage}” [open-stage]
-  row “#” + “{stage}” [open-stage]
--- Projects · This month
-  heading “Projects” [project-stages]
-  text “This month” [project-stages]
-  text “each project's slowest stage” [project-stages]
--- Projects · This month › {client} · {project} every stage under an hour < <length>
-  button “{client}” [project-stage-row] in a row
-  text “< <length>” [project-stage-row] in a row
-  text “every stage under an hour” [project-stage-row] in a row
-  text “{project}” [project-stage-row] in a row
-  row Launch film: “< <length>” + “[{client}]” + “every stage under an hour” + “{project}” [project-stage-row]
-  row Opening day edit: “< <length>” + “[{client}]” + “every stage under an hour” + “{project}” [project-stage-row]
--- Projects · This month › {client} · {project} slowest: {stage} <length>
-  button “{client}” [project-stage-row] in a row
-  text “<length>” [project-stage-row] in a row
-  text “slowest: {stage}” [project-stage-row] in a row
-  text “{project}” [project-stage-row] in a row
-  row Monthly lantern reels: “<length>” + “[{client}]” + “slowest: {stage}” + “{project}” [project-stage-row]
--- Report period
-  link “Custom” → /reports/stages?from=:date&to=:date [report-period]
-  link “Month (on)” → /reports/stages?at=:date&period=month [report-period]
-  link “Week” → /reports/stages?at=:date&period=week [report-period]
--- Slowest steps · This month
-  heading “Slowest steps” [slowest-steps]
-  text “<length>” [slow-step] in a row
-  text “This month” [slowest-steps]
-  text “bar = typical” [slowest-steps]
-  text “done # time” [slow-step] in a row
-  text “longest <length>” [slow-step] in a row
-  text “mark = longest” [slowest-steps]
-  text “{stage}” [slow-step] in a row
-  row “<length>” + “done # time” + “longest <length>” + “{stage}” [slow-step]
--- Slowest steps · This month › # quick step, ticked together (under an hour)
-  button “# quick step, ticked together (under an hour)” [steps-quick]
--- Stuck now
-  button “+ # more” [stuck-more]
-  heading “Stuck now” [stuck-now]
-  link “Yours #” → /reports/client-work?period=month&view=admin#admin-unassigned [stuck-admin]
-  link “{client}” → /clients/:id/projects/:id?cycle=:id&item=:id [stuck-row] in a row
-  link “{person} #” → /reports/client-work?period=month&view=admin#admin-:id [stuck-admin]
-  text “#” [stuck-now]
-  text “Admin {person}” [stuck-row] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
-  text “At {stage}” [stuck-row] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
-  text “Open deliverables whose next stage has waited more than <length>. Amber over <length>, red from #.” [stuck-now]
-  text “Who to ask” [stuck-by-admin]
-  text “waiting <length>” [stuck-row] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
-  text “{deliverable}” [stuck-row] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
-  row Extra lamp poster: “Admin {person}” + “At {stage}” + “waiting <length>” + “{client}” + “{deliverable}” → /clients/:id/projects/:id?cycle=:id&item=:id [stuck-row]
-  row Festival poster: “Admin {person}” + “At {stage}” + “waiting <length>” + “{client}” + “{deliverable}” → /clients/:id/projects/:id?cycle=:id&item=:id [stuck-row]
-  row Lamp reel five: “Admin {person}” + “At {stage}” + “waiting <length>” + “{client}” + “{deliverable}” → /clients/:id/projects/:id?cycle=:id&item=:id [stuck-row]
-  row Lamp reel four: “Admin {person}” + “At {stage}” + “waiting <length>” + “{client}” + “{deliverable}” → /clients/:id/projects/:id?cycle=:id&item=:id [stuck-row]
--- Waiting by age
-  heading “Waiting by age” [waiting-by-age]
-  text “# open deliverable” [waiting-by-age]
-  text “None reach <length> tomorrow.” [waiting-tomorrow]
--- Waiting by age › <<length>: # #–<length>: # #–<length>: # #–<length>: # #+ days:
-  text “#” [age-bucket] in a row
-  text “#+ days” [age-bucket] in a row
-  text “#–<length>” [age-bucket] in a row
-  text “<<length>” [age-bucket] in a row
-  row “#” + “#+ days” [age-bucket]
-  row “#” + “#–<length>” [age-bucket]
-  row “#” + “<<length>” [age-bucket]
--- Where work is stuck
-  button “About this screen” [sheet-trigger] only heard
-  link “#” → /notifications [header-bell]
-  link “Previous month” → /reports/stages?at=:date&period=month [report-period] only heard
-  text “# waiting” [header-bell] only heard
-  text “#” [header-bell]
-  text “Notifications” [header-bell] only heard
-  text “This month” [report-period-label]
 
 == /settings
 title Settings
@@ -2858,8 +2856,6 @@ title Tasks
   text “Waiting for check” [task-row] of /tasks/:id in a row
   text “{person}” [task-row] of /tasks/:id in a row only heard
   text “{task}” [task-row] of /tasks/:id in a row
-  row Lamp backdrop shoot: “<time>” + “{task}” → /tasks/:id [task-row]
-    heard in it “{person}”
   row Lamp client meeting: “<time>” + “{task}” → /tasks/:id [task-row]
     heard in it “{person}”
   row Lamp product shoot: “<time>” + “{task}” → /tasks/:id [task-row]
@@ -2879,6 +2875,8 @@ title Tasks
   row Export the lamp reel: “Due <time>” + “Urgent” + “{task}” → /tasks/:id [task-row]
     heard in it “{person}”
   row Print the lamp labels: “Due <time>” + “Waiting for check” + “{task}” → /tasks/:id [task-row]
+    heard in it “{person}”
+  row Label the lamp drives: “Due <time>” + “{task}” → /tasks/:id [task-row]
     heard in it “{person}”
   row Lamp errand 1: “Due <time>” + “{task}” → /tasks/:id [task-row]
     heard in it “{person}”
@@ -3277,11 +3275,11 @@ title All tasks
   row Lamp errand 6: “<length> late” + “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Send the lamp quote: “<length> late” + “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Mix the lamp sound: “Admin approved” + “Due <date>, <time>” + “needs you” + “{person}” + “{task}” → /tasks/:id [data-card-link]
-  row Retouch the lamp photos: “Changes requested” + “Due <date>, <time>” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Export the lamp reel: “Due <date>, <time>” + “In progress” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Design the lamp card: “Due <date>, <time>” + “Needs you” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Sign the lamp contract: “Due <date>, <time>” + “To do” + “You” + “{task}” → /tasks/:id [data-card-link]
   row Call the lamp vendor: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
+  row Label the lamp drives: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Lamp errand 1: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Lamp errand 13: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Lamp errand 19: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
@@ -3344,6 +3342,11 @@ title Today
     heard in it “{person}”
   row Subtitle the lamp reel: “<length> late” + “{task}” → /tasks/:id [risk-row]
     heard in it “{person}”
+-- Attention › Attention, last
+  link “# email held back today” → /settings/thresholds [risk-emails-held] in a row
+  text “# by the email plan', which can't be changed here” [risk-emails-held] of /settings/thresholds in a row
+  text “# by the per-person limit (change it in Threshold)” [risk-emails-held] of /settings/thresholds in a row
+  row “# by the email plan', which can't be changed here” + “# by the per-person limit (change it in Threshold)” + “# email held back today” → /settings/thresholds [risk-emails-held]
 -- Attention › See all
   button “See all #” [today-risk-rows-more]
 -- Needs you
@@ -3355,25 +3358,28 @@ title Today
   button “Approve” [early-leave-approve] of /approvals#early-leave in a row
   button “Approve” [early-leave-approve] of /approvals#early-leave-unanswered in a row
   link “+# more of your own task” → /tasks/all?person=:id [today-see-all-my-tasks] in a row
-  link “+# more” → /approvals [today-see-all-approvals] in a row
-  link “{person}” → /approvals [approval-person-row] in a row
+  link “+# more” → /approvals?all=all [today-see-all-approvals] in a row
   link “{person}” → /approvals#early-leave [approval-row-open] in a row
   link “{person}” → /approvals#early-leave-unanswered [approval-row-open] in a row
-  text “<length> to review” [approval-person-row] of /approvals in a row
+  link “{person}” → /approvals?all=attendance [approval-person-row] in a row
+  text “<length> to review” [approval-person-row] of /approvals?all=attendance in a row
   text “<time>” [approval-row-open] of /approvals#early-leave in a row
   text “<time>” [approval-row-open] of /approvals#early-leave-unanswered in a row
   text “Leaving early” [approval-row-open] of /approvals#early-leave in a row
   text “Left early” [approval-row-open] of /approvals#early-leave-unanswered in a row
-  text “Review” [approval-person-row] of /approvals in a row
+  text “Review” [approval-person-row] of /approvals?all=attendance in a row
+  text ““Doctor at five”” [approval-row-open] of /approvals#early-leave in a row
+  text ““Family function”” [approval-row-open] of /approvals#early-leave-unanswered in a row
   row “[<length>, all on time]” + “[Approve all…]” [routine-days-open]
-  row Devan: “<length> to review” + “Review” + “{person}” → /approvals [approval-person-row]
-  row Tara: “<length> to review” + “Review” + “{person}” → /approvals [approval-person-row]
-  row Tara: “<time>” + “Leaving early” + “[Approve]” + “{person}” → /approvals#early-leave [approval-row-open]
-  row Kiara: “<time>” + “Left early” + “[Approve]” + “{person}” → /approvals#early-leave-unanswered [approval-row-open]
+  row Tara: “<time>” + “Leaving early” + “[Approve]” + “{person}” + ““Doctor at five”” → /approvals#early-leave [approval-row-open]
+  row Kiara: “<time>” + “Left early” + “[Approve]” + “{person}” + ““Family function”” → /approvals#early-leave-unanswered [approval-row-open]
+  row Devan: “<length> to review” + “Review” + “{person}” → /approvals?all=attendance [approval-person-row]
+  row Tara: “<length> to review” + “Review” + “{person}” → /approvals?all=attendance [approval-person-row]
 -- Team today
   button “Show all #” [team-today-more]
   heading “Team today” [team-today-narrow]
   link “Calendar” → /calendar?date=:date&view=day [team-today-calendar]
+  text “# free” [team-today-more]
   text “# on leave” [team-today-more]
   text “Leave requested” [team-today-more] only heard
 -- Team today › Who is on what today
@@ -3390,9 +3396,9 @@ title Today
     heard in it “Meeting”
   row Hriday: “<time>” + “booked by {person}” + “{person}” [team-today-line]
     heard in it “Meeting”
+  row Ishani: “<time>” + “booked by {person}” + “{person}” [team-today-line]
+    heard in it “Meeting”
   row Bodhi: “<time>” + “booked by {person}” + “{person}” [team-today-line]
-    heard in it “Shoot / Site Visit”
-  row Tara: “<time>” + “booked by {person}” + “{person}” [team-today-line]
     heard in it “Shoot / Site Visit”
 -- This week
   heading “This week” [today-events]
@@ -3408,7 +3414,7 @@ title Today
   row Lamp product shoot: “<time>” + “{task}” → /tasks/:id [week-row]
   row Lamp rehearsal: “<time>” + “{task}” → /tasks/:id [week-row]
   row Lamp window shoot: “<time>” + “{task}” → /tasks/:id [week-row]
-  row Lamp errand 19: “Due <time>” + “{task}” → /tasks/:id [week-row]
+  row Label the lamp drives: “Due <time>” + “{task}” → /tasks/:id [week-row]
 -- Today
   link “#” → /notifications [header-bell]
   text “# waiting” [header-bell] only heard

@@ -7,9 +7,9 @@ import { compare, type Finding } from "../scripts/lib/page-inventory/compare.mjs
 import { startLock } from "../scripts/lib/page-inventory/lock.mjs";
 import { namesOf } from "../scripts/lib/page-inventory/names.mjs";
 import { openerCheck, provedOpeners } from "../scripts/lib/page-inventory/openers.mjs";
-import { KEPT, pagesFor, ROLES, WIDTHS } from "../scripts/lib/page-inventory/routes.mjs";
+import { inMotion, KEPT, pagesFor, ROLES, WIDTHS } from "../scripts/lib/page-inventory/routes.mjs";
 import { makeRows } from "../scripts/lib/page-inventory/rows.mjs";
-import { istDay } from "../scripts/lib/page-inventory/stack.mjs";
+import { istDay, now as clock } from "../scripts/lib/page-inventory/stack.mjs";
 import { makeStudio } from "../scripts/lib/page-inventory/studio.mjs";
 import { approvedRemovals, fromText, toText } from "../scripts/lib/page-inventory/text.mjs";
 import { startWalk } from "../scripts/lib/page-inventory/walk.mjs";
@@ -124,6 +124,9 @@ test("nothing is gone without the owner's yes", () => {
   const gone: string[] = [];
   const changed: string[] = [];
   const written: [string, string][] = [];
+  // Pages whose words follow the month or the hour: told, not judged, and their lists stay as they were.
+  const later: string[] = [];
+  const moving = inMotion(istDay(), new Date(clock().getTime() + 330 * 60_000).getUTCHours());
   const removals = approvedRemovals(readFileSync(APPROVED, "utf8"));
   for (const { role, walk } of readers) {
     for (const width of WIDTHS) {
@@ -146,16 +149,33 @@ test("nothing is gone without the owner's yes", () => {
         // A list in another order may fold away another line of it: still there, one tap further.
         if (each.status === "line" && !lost) continue;
         const spot = [each.place, each.part].filter(Boolean).join(", ") || "the page itself";
-        if (!lost) changed.push(`${who} ${width}, ${each.page}: ${each.what} is now ${each.now}`);
+        if (moving(each.page))
+          later.push(`${who} ${width}, ${each.page}: ${each.what} is ${lost ? "gone" : each.now}`);
+        else if (!lost)
+          changed.push(`${who} ${width}, ${each.page}: ${each.what} is now ${each.now}`);
         else if (!allowed(each))
           gone.push(
             `${istDay()} | ${who} | ${each.page} | ${each.what} | (his words) (${width} px, stood in ${spot})`,
           );
       }
-      changed.push(...added.map(({ page, what }) => `${who} ${width}, ${page}: new: ${what}`));
-      written.push([file, toText(now, "What this role finds on each page (`pnpm inventory`).")]);
+      for (const { page, what } of added)
+        (moving(page) ? later : changed).push(`${who} ${width}, ${page}: new: ${what}`);
+      const kinds = new Set(kept.places.map(({ page }) => page));
+      const places = [
+        ...now.places.filter(({ page }) => !(moving(page) && kinds.has(page))),
+        ...kept.places.filter(({ page }) => moving(page)),
+      ];
+      written.push([
+        file,
+        toText({ ...now, places }, "What this role finds on each page (`pnpm inventory`)."),
+      ]);
     }
   }
+  if (later.length > 0)
+    test.info().annotations.push({
+      type: "not judged at this hour or on this day of the month",
+      description: later.join("\n"),
+    });
   expect.soft(wrong, "every page answered and came to rest").toEqual([]);
   expect
     .soft(gone, `gone. Put it back, or with the owner's yes a line each in ${APPROVED}`)

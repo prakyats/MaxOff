@@ -47,20 +47,11 @@ title Calendar
   text “# waiting” [header-bell] only heard
   text “#” [header-bell]
   text “Notifications” [header-bell] only heard
--- Crew busy
-  button “New task on <date>” [new-task-on-day]
+-- Client work
+  button “New task” [new-task-on-day]
 -- Today · <date>
   heading “Today” [calendar-day-title]
   text “<date>” [calendar-day-title]
-  text “Free:” [calendar-free] in a row
-  text “Half day, {person}” [calendar-on-leave] in a row
-  text “Leave requested” [calendar-leave]
-  text “On leave:” [calendar-on-leave] in a row
-  text “{person}” [calendar-free] in a row
-  text “{person}” [calendar-leave]
-  text “{person}” [calendar-on-leave] in a row
-  row Devan: “Free:” + “{person}” [calendar-free]
-  row Charul: “Half day, {person}” + “On leave:” + “{person}” [calendar-on-leave]
 -- Today · <date> › Client work
   heading “Client work” [calendar-items-list]
   link “{client}” → /clients/:id/projects/:id?cycle=:id&item=:id [calendar-item] in a row
@@ -68,40 +59,46 @@ title Calendar
   text “{deliverable}” [calendar-item] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   text “{project}” [calendar-item] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   row Lamp reel three: “{client}” + “{deliverable}” + “{project}” → /clients/:id/projects/:id?cycle=:id&item=:id [calendar-item]
--- Today · <date> › Crew busy
-  heading “Crew busy” [calendar-bookings-title]
-  text “#” [calendar-bookings-title]
+-- Today · <date> › Crew
   text “<time>” [calendar-booking] in a row
-  text “Meeting” [calendar-booking] in a row
-  text “Shoot / Site Visit” [calendar-booking] in a row
-  text “booked by Owner” [calendar-booking] in a row
-  text “booked by you” [calendar-booking] in a row
+  text “Booked:” [calendar-away-free] in a row
+  text “Free:” [calendar-away-free] in a row
+  text “Half day” [calendar-on-leave] in a row
+  text “Leave requested” [calendar-leave-requested] in a row only heard
+  text “On leave:” [calendar-away-free] in a row
+  text “You, {person}” [calendar-free] in a row
+  text “by Owner” [calendar-booking] in a row
+  text “by you” [calendar-booking] in a row
   text “{person}” [calendar-booking] in a row
-  row Gargi: “<time>” + “Meeting” + “booked by Owner” + “{person}” [calendar-booking]
-  row Charul: “<time>” + “Meeting” + “booked by you” + “{person}” [calendar-booking]
-  row Hriday: “<time>” + “Meeting” + “booked by you” + “{person}” [calendar-booking]
-  row Ishani: “<time>” + “Meeting” + “booked by you” + “{person}” [calendar-booking]
-  row Anvi: “<time>” + “Shoot / Site Visit” + “booked by you” + “{person}” [calendar-booking]
-  row Bodhi: “<time>” + “Shoot / Site Visit” + “booked by you” + “{person}” [calendar-booking]
-  row Tara: “<time>” + “Shoot / Site Visit” + “booked by you” + “{person}” [calendar-booking]
--- Today · <date> › Your tasks
-  heading “Your tasks” [calendar-tasks-title]
+  text “{person}” [calendar-leave-requested] in a row
+  text “{person}” [calendar-on-leave] in a row
+  row Jeevan: “Free:” + “You, {person}” [calendar-away-free]
+  row Gargi: “<time>” + “by Owner” + “{person}” [calendar-booking]
+  row Anvi: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Bodhi: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Charul: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Hriday: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Ishani: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Tara: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Charul: “Half day” + “{person}” [calendar-on-leave]
+-- Today · <date> › On this day
   link “{task}” → /tasks/:id [calendar-due] in a row
   link “{task}” → /tasks/:id [calendar-event] in a row
-  text “#” [calendar-tasks-title]
-  text “<time>” [calendar-due] of /tasks/:id in a row
   text “<time>” [calendar-event] of /tasks/:id in a row
+  text “Due <time>” [calendar-due] of /tasks/:id in a row
+  text “You” [calendar-due] of /tasks/:id in a row
   text “{client}” [calendar-event] of /tasks/:id in a row
   text “{person}” [calendar-due] of /tasks/:id in a row
   text “{person}” [calendar-event] of /tasks/:id in a row
   text “{place}” [calendar-event] of /tasks/:id in a row
-  row Call the lamp vendor: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Export the lamp reel: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 1: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 13: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 19: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 7: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Trim the lamp intro: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Call the lamp vendor: “Due <time>” + “You” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 19: “Due <time>” + “You” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 7: “Due <time>” + “You” + “{task}” → /tasks/:id [calendar-due]
+  row Export the lamp reel: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Label the lamp drives: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 1: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 13: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Trim the lamp intro: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
   row Lamp product shoot: “<time>” + “{client}” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp budget meeting: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp client meeting: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
@@ -135,20 +132,11 @@ title Calendar
   text “# waiting” [header-bell] only heard
   text “#” [header-bell]
   text “Notifications” [header-bell] only heard
--- Crew busy
-  button “New task on <date>” [new-task-on-day]
+-- Client work
+  button “New task” [new-task-on-day]
 -- Today · <date>
   heading “Today” [calendar-day-title]
   text “<date>” [calendar-day-title]
-  text “Free:” [calendar-free] in a row
-  text “Half day, {person}” [calendar-on-leave] in a row
-  text “Leave requested” [calendar-leave]
-  text “On leave:” [calendar-on-leave] in a row
-  text “{person}” [calendar-free] in a row
-  text “{person}” [calendar-leave]
-  text “{person}” [calendar-on-leave] in a row
-  row Devan: “Free:” + “{person}” [calendar-free]
-  row Charul: “Half day, {person}” + “On leave:” + “{person}” [calendar-on-leave]
 -- Today · <date> › Client work
   heading “Client work” [calendar-items-list]
   link “{client}” → /clients/:id/projects/:id?cycle=:id&item=:id [calendar-item] in a row
@@ -156,40 +144,46 @@ title Calendar
   text “{deliverable}” [calendar-item] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   text “{project}” [calendar-item] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   row Lamp reel three: “{client}” + “{deliverable}” + “{project}” → /clients/:id/projects/:id?cycle=:id&item=:id [calendar-item]
--- Today · <date> › Crew busy
-  heading “Crew busy” [calendar-bookings-title]
-  text “#” [calendar-bookings-title]
+-- Today · <date> › Crew
   text “<time>” [calendar-booking] in a row
-  text “Meeting” [calendar-booking] in a row
-  text “Shoot / Site Visit” [calendar-booking] in a row
-  text “booked by Owner” [calendar-booking] in a row
-  text “booked by you” [calendar-booking] in a row
+  text “Booked:” [calendar-away-free] in a row
+  text “Free:” [calendar-away-free] in a row
+  text “Half day” [calendar-on-leave] in a row
+  text “Leave requested” [calendar-leave-requested] in a row only heard
+  text “On leave:” [calendar-away-free] in a row
+  text “You, {person}” [calendar-free] in a row
+  text “by Owner” [calendar-booking] in a row
+  text “by you” [calendar-booking] in a row
   text “{person}” [calendar-booking] in a row
-  row Gargi: “<time>” + “Meeting” + “booked by Owner” + “{person}” [calendar-booking]
-  row Charul: “<time>” + “Meeting” + “booked by you” + “{person}” [calendar-booking]
-  row Hriday: “<time>” + “Meeting” + “booked by you” + “{person}” [calendar-booking]
-  row Ishani: “<time>” + “Meeting” + “booked by you” + “{person}” [calendar-booking]
-  row Anvi: “<time>” + “Shoot / Site Visit” + “booked by you” + “{person}” [calendar-booking]
-  row Bodhi: “<time>” + “Shoot / Site Visit” + “booked by you” + “{person}” [calendar-booking]
-  row Tara: “<time>” + “Shoot / Site Visit” + “booked by you” + “{person}” [calendar-booking]
--- Today · <date> › Your tasks
-  heading “Your tasks” [calendar-tasks-title]
+  text “{person}” [calendar-leave-requested] in a row
+  text “{person}” [calendar-on-leave] in a row
+  row Jeevan: “Free:” + “You, {person}” [calendar-away-free]
+  row Gargi: “<time>” + “by Owner” + “{person}” [calendar-booking]
+  row Anvi: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Bodhi: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Charul: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Hriday: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Ishani: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Tara: “<time>” + “by you” + “{person}” [calendar-booking]
+  row Charul: “Half day” + “{person}” [calendar-on-leave]
+-- Today · <date> › On this day
   link “{task}” → /tasks/:id [calendar-due] in a row
   link “{task}” → /tasks/:id [calendar-event] in a row
-  text “#” [calendar-tasks-title]
-  text “<time>” [calendar-due] of /tasks/:id in a row
   text “<time>” [calendar-event] of /tasks/:id in a row
+  text “Due <time>” [calendar-due] of /tasks/:id in a row
+  text “You” [calendar-due] of /tasks/:id in a row
   text “{client}” [calendar-event] of /tasks/:id in a row
   text “{person}” [calendar-due] of /tasks/:id in a row
   text “{person}” [calendar-event] of /tasks/:id in a row
   text “{place}” [calendar-event] of /tasks/:id in a row
-  row Call the lamp vendor: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Export the lamp reel: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 1: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 13: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 19: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Lamp errand 7: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
-  row Trim the lamp intro: “<time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Call the lamp vendor: “Due <time>” + “You” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 19: “Due <time>” + “You” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 7: “Due <time>” + “You” + “{task}” → /tasks/:id [calendar-due]
+  row Export the lamp reel: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Label the lamp drives: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 1: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Lamp errand 13: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
+  row Trim the lamp intro: “Due <time>” + “{person}” + “{task}” → /tasks/:id [calendar-due]
   row Lamp product shoot: “<time>” + “{client}” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp budget meeting: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
   row Lamp client meeting: “<time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [calendar-event]
@@ -339,7 +333,7 @@ about Lantern House
   link “<address>” → https://drive.google.com/… [record-link] in a row
   link “<address>” → https://lantern.example/… [record-link] in a row
   link “<email>” → mailto:<mailto> [record-value] in a row
-  text “# Falnir Main Road” [record-value] in a row
+  text “#, Falnir Main Road” [record-value] in a row
   text “#ABCDE#F#Z#” [record-value] in a row
   text “<address>” [record-link] of https://drive.google.com/… in a row
   text “<address>” [record-link] of https://lantern.example/… in a row
@@ -354,7 +348,7 @@ about Lantern House
   text “Phone:” [record-value] of tel:<tel> in a row
   text “Website:” [record-value] of https://lantern.example/… in a row
   text “{client}” [record-value] in a row
-  row “# Falnir Main Road” + “Address:” [record-value]
+  row “#, Falnir Main Road” + “Address:” [record-value]
   row “#ABCDE#F#Z#” + “GSTIN:” [record-value]
   row “City:” + “Mangaluru” [record-value]
   row Lantern House Private Limited: “Legal or business name:” + “{client}” [record-value]
@@ -742,18 +736,19 @@ title Attendance
   row “<date>” + “<length>” + “Approved” + “[Comp leave]” [data-card]
   row “<date>” + “Waiting” + “[Half day]” + “morning off” [data-card]
 
-== /leave/attendance
+== /leave/attendance?month=:lastMonth
+address /leave/attendance?month=:month
 title Attendance
   heading “Attendance” [page-header]
   link “MaxOff, go to your home screen” → / [home-mark] only heard
   link “Skip to content” → /#main [app-shell] only heard
 -- Attendance
   button “About this screen” [sheet-trigger] only heard
-  button “Next month (off)” [leave-pager] only heard
   button “Request leave” [page-actions]
   link “#” → /notifications [header-bell]
   link “Attendance (on)” → /leave/attendance [leave-tabs]
   link “Leave requests” → /leave [leave-tabs]
+  link “Next month” → /leave/attendance?month=:month [leave-pager] only heard
   link “Previous month” → /leave/attendance?month=:month [leave-pager] only heard
   text “# waiting” [header-bell] only heard
   text “#” [header-bell]
@@ -780,10 +775,9 @@ title Attendance
   row “Approved” + “Late <length>” + “Present” + “[<date>]” + ““The bus broke down”” [data-card]
   row “Approved” + “Late <length>” + “Present” + “[<date>]” + ““The bus was late”” [data-card]
   row “Approved” + “Overtime” + “Present” + “[<date>]” [data-card]
+  row “Approved” + “Present” + “Worked on a day off” + “[<date>]” [data-card]
   row “Approved” + “Present” + “[<date>]” [data-card]
   row “Changed by the Owner” + “Half day” + “[<date>]” [data-card]
-  row “Late <length>” + “Present” + “Waiting for the Owner” + “[<date>]” [data-card]
-  row “Present” + “Waiting for the Owner” + “Worked on a day off” + “[<date>]” [data-card]
   row “Present” + “Waiting for the Owner” + “[<date>]” [data-card]
 
 == /leave/expenses
@@ -856,7 +850,6 @@ title Me
   text “Opens step-by-step help for your role.” [me-guide-link]
   text “Reload app” [card]
   text “Version local” [app-version]
-  text “e#e” [app-version]
   row “For a lost or shared device. Notifications stop here until you sign in again.” + “[Sign out of this device]” [me-sign-out]
 -- Me
   link “#” → /notifications [header-bell]
@@ -1053,7 +1046,7 @@ title How MaxOff works
   text “Mark a deliverable done. Done is the approval.” [guide-topic-toggle] in a row
   text “Name a project, choose how it repeats and add its deliverables.” [guide-topic-toggle] in a row
   text “One more revision stage on a deliverable, in one tap.” [guide-topic-toggle] in a row
-  text “One name and a number makes Reel # Reel # and so on.” [guide-topic-toggle] in a row
+  text “One name and a number makes Reel #, Reel # and so on.” [guide-topic-toggle] in a row
   text “Open a row's bar and tick from its checklist, or tap Next.” [guide-topic-toggle] in a row
   text “Pause your client's project with a reason; settle its dates when it resumes.” [guide-topic-toggle] in a row
   text “Pick a template, or search and preview them.” [guide-topic-toggle] in a row
@@ -1071,7 +1064,7 @@ title How MaxOff works
   row “Mark a deliverable done. Done is the approval.” + “[Mark a deliverable done]” [guide-topic-toggle]
   row “Name a project, choose how it repeats and add its deliverables.” + “[Create a project]” [guide-topic-toggle]
   row “One more revision stage on a deliverable, in one tap.” + “[Add another revision round]” [guide-topic-toggle]
-  row “One name and a number makes Reel # Reel # and so on.” + “[Add deliverables with × N]” [guide-topic-toggle]
+  row “One name and a number makes Reel #, Reel # and so on.” + “[Add deliverables with × N]” [guide-topic-toggle]
   row “Open a row's bar and tick from its checklist, or tap Next.” + “[Tick stages from the list]” [guide-topic-toggle]
   row “Pause your client's project with a reason; settle its dates when it resumes.” + “[Put a project on hold, and resume it]” [guide-topic-toggle]
   row “Pick a template, or search and preview them.” + “[Start a project from a template]” [guide-topic-toggle]
@@ -1387,22 +1380,27 @@ about Tara
   row Tara: “Full name:” + “{person}” [record-value]
   row “Job title:” + “Video Editor” [record-value]
 
-== /reports
+== /reports?from=:weeksAgo&to=:today
+address /reports?from=:date&to=:date
 title Reports
   heading “Reports” [page-header]
   link “MaxOff, go to your home screen” → / [home-mark] only heard
   link “Skip to content” → /#main [app-shell] only heard
 -- Report period
-  link “Custom” → /reports?from=:date&to=:date [report-period]
-  link “Month (on)” → /reports?at=:date&period=month [report-period]
+  link “Custom (on)” → /reports?from=:date&to=:date [report-period]
+  link “Month” → /reports?at=:date&period=month [report-period]
   link “Week” → /reports?at=:date&period=week [report-period]
 -- Reports
+  button “Show” [custom-range]
+  field “From” [date-time-field]
+  field “To” [date-time-field]
   link “#” → /notifications [header-bell]
-  link “Previous month” → /reports?at=:date&period=month [report-period] only heard
   text “# waiting” [header-bell] only heard
   text “#” [header-bell]
+  text “<date>” [date-time-field] only heard
+  text “From” [custom-range]
   text “Notifications” [header-bell] only heard
-  text “This month” [report-period-label]
+  text “To” [custom-range]
 -- Tasks you can see
   heading “Tasks you can see” [admin-task-tiles]
   link “Overdue now” → /tasks/all?overdue=overdue [admin-tile-overdue]
@@ -1416,7 +1414,7 @@ title Reports
   text “Nothing handed in” [admin-tile-on-time]
   text “Rework” [admin-tile-rework]
   text “Sent back, of hand-ins” [admin-tile-rework]
-  text “vs the same point in <month>” [admin-task-tiles]
+  text “vs the days before” [admin-task-tiles]
   text “{person} #” [admin-tile-overdue]
 -- Where your deliverables sit
   heading “Where your deliverables sit” [admin-deliverables-sit]
@@ -1435,7 +1433,7 @@ title Reports
   link “{person} # open, # overdue” → /tasks/all?person=:id [admin-load-row] in a row
   text “Employees” [admin-load]
   text “open tasks due by <date>” [admin-load]
--- Your clients · <month>
+-- Your clients · <date>
   heading “Your clients” [admin-my-clients]
   link “# stuck over <length>” → /clients/:id [admin-stuck]
   link “Oldest overdue: {deliverable} ({client}), <length>” → /clients/:id/projects/:id?cycle=:id&item=:id [next-action]
@@ -1443,23 +1441,23 @@ title Reports
   text “# Sent back” [admin-my-facts]
   text “# client” [admin-my-clients-sub]
   text “# done, # overdue, # no date, # on track, # on hold” [parts-bar] only heard
-  text “# not done this month” [month-clock]
+  text “# not done in this period” [month-clock]
   text “# of # done (#%)” [done-ring] only heard
   text “# overdue” [admin-my-client] of /clients/:id in a row
-  text “# working day left, including today” [admin-my-clients-sub]
   text “#” [admin-card-count]
-  text “#% On time” [admin-my-facts]
   text “#% done” [month-clock-caption]
   text “#% of working days gone” [month-clock-caption]
+  text “<date>” [admin-my-clients]
   text “<length> You approve in” [admin-my-facts]
-  text “<month>” [admin-my-clients]
   text “Behind” [pace-status]
+  text “Last working day of the month” [admin-my-clients-sub]
   text “No date” [admin-card-count]
   text “Nothing planned” [admin-my-client] of /clients/:id in a row
   text “On hold” [admin-card-count]
   text “On track” [admin-card-count]
   text “Overdue” [admin-card-count]
   text “{client}” [admin-stuck]
+  text “— On time” [admin-my-facts]
   row Lantern House: “# overdue” + “{client}” → /clients/:id [admin-my-client]
   row Quiet Orchard: “Nothing planned” + “{client}” → /clients/:id [admin-my-client]
 
@@ -1557,6 +1555,7 @@ title Notifications
   row Dhruvi: “Notifications never turned on” + “{person}” [reachability-row]
   row Gargi: “Notifications never turned on” + “{person}” [reachability-row]
   row Hriday: “Notifications never turned on” + “{person}” [reachability-row]
+  row Ira: “Notifications never turned on” + “{person}” [reachability-row]
   row Ishani: “Notifications never turned on” + “{person}” [reachability-row]
   row Tara: “Notifications never turned on” + “{person}” [reachability-row]
 -- Notifications
@@ -1669,10 +1668,10 @@ title Tasks
   row Mix the lamp sound: “Checked” + “Due <date>, <time>” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Cut the lamp teaser: “Due <date>, <time>” + “High” + “To do” + “{client}” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Export the lamp reel: “Due <date>, <time>” + “In progress” + “Urgent” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
-  row Collect the lamp footage: “Due <date>, <time>” + “In progress” + “{client}” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Call the lamp vendor: “Due <date>, <time>” + “To do” + “Urgent” + “{task}” → /tasks/:id [list-row-opener]
   row Lamp errand 20: “Due <date>, <time>” + “To do” + “{client}” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Frame the lamp stills: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
+  row Label the lamp drives: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Lamp errand 1: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Lamp errand 13: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Lamp errand 14: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
@@ -2059,7 +2058,7 @@ title All tasks
   row Call the lamp vendor: “Due <date>, <time>” + “To do” + “You” + “{task}” → /tasks/:id [data-card-link]
   row Lamp errand 19: “Due <date>, <time>” + “To do” + “You” + “{task}” → /tasks/:id [data-card-link]
   row Lamp errand 7: “Due <date>, <time>” + “To do” + “You” + “{task}” → /tasks/:id [data-card-link]
-  row Sort the lamp footage: “Due <date>, <time>” + “To do” + “{client}” + “{person}” + “{task}” → /tasks/:id [data-card-link]
+  row Label the lamp drives: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Lamp errand 1: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Lamp errand 13: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Print the lamp labels: “Due <date>, <time>” + “Waiting for check” + “{person}” + “{task}” → /tasks/:id [data-card-link]
@@ -2190,6 +2189,7 @@ title Today
   button “Show all #” [team-today-more]
   heading “Team today” [team-today-narrow]
   link “Calendar” → /calendar?date=:date&view=day [team-today-calendar]
+  text “# free” [team-today-more]
   text “# on leave” [team-today-more]
   text “Leave requested” [team-today-more] only heard
 -- Team today › Who is on what today

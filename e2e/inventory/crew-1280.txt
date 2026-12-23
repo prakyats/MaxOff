@@ -51,6 +51,7 @@ title Attendance
   button “Request leave” [page-actions]
   link “Attendance” → /leave/attendance [leave-tabs]
   link “Leave requests (on)” → /leave [leave-tabs]
+  text “# day” [comp-leave-balance] in a row
   text “<length>” [leave-taken] in a row
   text “<month>, to today” [leave-taken] in a row
   text “Comp leave to take:” [comp-leave-balance] in a row
@@ -58,8 +59,7 @@ title Attendance
   text “Leave that has ended can't be changed here. Ask the Owner to correct it.” [leave-ended-hint]
   text “Request leave, change or cancel it, and see how each day was recorded.” [page-header]
   text “use by <date>” [comp-leave-balance] in a row
-  text “½ day” [comp-leave-balance] in a row
-  row “Comp leave to take:” + “use by <date>” + “½ day” [comp-leave-balance]
+  row “# day” + “Comp leave to take:” + “use by <date>” [comp-leave-balance]
   row “<length>” + “<month>, to today” + “Leave taken this month:” [leave-taken]
 -- Your leave requests
   button “Ask to cancel” [table-cell] in a row
@@ -69,6 +69,9 @@ title Attendance
   column “Dates” [table-head] in a row
   column “Leave” [table-head] in a row
   column “Status” [table-head] in a row
+  text “# comp + # leave” [table-cell] in a row
+  text “# comp” [leave-pair-half] in a row
+  text “# leave” [leave-pair-half] in a row
   text “<date>” [table-cell] in a row
   text “<length>” [table-cell] in a row
   text “Afternoon” [leave-pair-half] in a row
@@ -86,11 +89,9 @@ title Attendance
   text “Waiting” [status-dot] in a row
   text “Withdrawn” [status-badge-label] in a row
   text “Your leave requests” [table] only heard
-  text “½ comp + ½ leave” [table-cell] in a row
-  text “½ comp” [leave-pair-half] in a row
-  text “½ leave” [leave-pair-half] in a row
-  row “Afternoon” + “Waiting” + “½ leave” [leave-pair-half]
-  row “Morning” + “Waiting” + “½ comp” [leave-pair-half]
+  row “# comp” + “Morning” + “Waiting” [leave-pair-half]
+  row “# leave” + “Afternoon” + “Waiting” [leave-pair-half]
+  row “# comp + # leave” + “<date>” + “Full day” + “Waiting” + “[Withdraw]” [table-cell]
   row “<date>” + “<length>” + “Approved” + “Leave” + “Set by the Owner” + “[Ask to cancel]” + “[Change]” [table-cell]
   row “<date>” + “<length>” + “Approved” + “Leave” [table-cell]
   row “<date>” + “<length>” + “Cancellation of this leave” + “Leave” + “Waiting” + “[Withdraw]” [table-cell]
@@ -99,19 +100,19 @@ title Attendance
   row “<date>” + “<length>” + “Leave” + “Not approved” + “The Owner's reason: The launch is that day” [table-cell]
   row “<date>” + “<length>” + “Leave” + “Waiting” + “[Withdraw]” [table-cell]
   row “<date>” + “<length>” + “Leave” + “Withdrawn” [table-cell]
-  row “<date>” + “Full day” + “Waiting” + “[Withdraw]” + “½ comp + ½ leave” [table-cell]
   row “[Dates]” + “[Leave]” + “[Status]” [table-head]
     heard in it “[Actions]”
 
-== /leave/attendance
+== /leave/attendance?month=:lastMonth
+address /leave/attendance?month=:month
 title Attendance
   heading “Attendance” [page-header]
   link “Skip to content” → /#main [app-shell] only heard
 -- Attendance
-  button “Next month (off)” [leave-pager] only heard
   button “Request leave” [page-actions]
   link “Attendance (on)” → /leave/attendance [leave-tabs]
   link “Leave requests” → /leave [leave-tabs]
+  link “Next month” → /leave/attendance?month=:month [leave-pager] only heard
   link “Previous month” → /leave/attendance?month=:month [leave-pager] only heard
   text “<month>” [leave-pager]
   text “Request leave, change or cancel it, and see how each day was recorded.” [page-header]
@@ -139,15 +140,14 @@ title Attendance
   text “end” [table-head] in a row
   text ““The bus broke down”” [table-cell] in a row
   text ““The bus was late”” [table-cell] in a row
-  text ““Traffic on the way”” [table-cell] in a row
   row “<time>” + “Approved” + “End of day not recorded” + “Not recorded” + “Present” + “[<date>]” [table-cell]
   row “<time>” + “Approved” + “Half day” + “[<date>]” [table-cell]
   row “<time>” + “Approved” + “Late <length>” + “Present” + “[<date>]” + ““The bus broke down”” [table-cell]
+  row “<time>” + “Approved” + “Late <length>” + “Present” + “[<date>]” + ““The bus was late”” [table-cell]
   row “<time>” + “Approved” + “Overtime” + “Present” + “[<date>]” [table-cell]
+  row “<time>” + “Approved” + “Present” + “Worked on a day off” + “[<date>]” [table-cell]
   row “<time>” + “Approved” + “Present” + “[<date>]” [table-cell]
-  row “<time>” + “Changed by the Owner” + “Half day” + “Late <length>” + “[<date>]” + ““The bus was late”” [table-cell]
-  row “<time>” + “Late <length>” + “Present” + “Waiting for the Owner” + “[<date>]” + ““Traffic on the way”” [table-cell]
-  row “<time>” + “Present” + “Waiting for the Owner” + “Worked on a day off” + “[<date>]” [table-cell]
+  row “<time>” + “Changed by the Owner” + “Half day” + “[<date>]” [table-cell]
   row “<time>” + “Present” + “Waiting for the Owner” + “[<date>]” [table-cell]
   row “Absent” + “Approved” + “Not recorded” + “[<date>]” [table-cell]
   row “[Attendance]” + “[Date]” + “[Notes]” + “[Start]” + “end” [table-head]
@@ -195,6 +195,8 @@ title Claims
   heading “Extra work #” [route]
   link “Expenses” → /leave/expenses [leave-tabs]
   link “Extra work (on)” → /leave/extra-work [leave-tabs]
+  text “# day of comp leave” [comp-balance]
+  text “# left” [comp-credit] in a row
   text “<length>” [comp-credit] in a row
   text “Available” [status-dot] in a row
   text “Comp leave” [card-title]
@@ -205,9 +207,7 @@ title Claims
   text “granted <date>” [comp-credit] in a row
   text “use by <date>” [comp-balance]
   text “use by <date>” [comp-credit] in a row
-  text “½ day of comp leave” [comp-balance]
-  text “½ left” [comp-credit] in a row
-  row “<length>” + “Available” + “The Owner's note: The <date> edit” + “granted <date>” + “use by <date>” + “½ left” [comp-credit]
+  row “# left” + “<length>” + “Available” + “The Owner's note: The <date> edit” + “granted <date>” + “use by <date>” [comp-credit]
   row “<length>” + “The Owner's note: The night shoot” + “Waiting on a request” + “granted <date>” + “use by <date>” [comp-credit]
 -- Extra work
   button “Add note” [add-note]
@@ -249,7 +249,6 @@ title Me
   text “Opens step-by-step help for your role.” [me-guide-link]
   text “Reload app” [card]
   text “Version local” [app-version]
-  text “e#e” [app-version]
   row “For a lost or shared device. Notifications stop here until you sign in again.” + “[Sign out of this device]” [me-sign-out]
 -- Me
   text “Your profile, your work, notifications and help.” [page-header]
@@ -537,24 +536,24 @@ title My Day
   heading “This week” [my-day-events]
   link “Calendar” → /calendar [open-calendar]
 -- This week › The next <length>
-  link “All day” → /calendar?date=:date [week-row] in a row
+  link “Due <time>” → /tasks/:id [week-row] in a row
+  link “Holiday” → /calendar?date=:date [week-row] in a row
   link “{task}” → /tasks/:id [week-row] in a row
   text “<date>” [week-day-label] in a row
   text “<time>” [week-row] of /tasks/:id in a row
-  text “Due” [week-row] of /tasks/:id in a row
-  text “Holiday: Festival of Lamps” [week-row] of /calendar?date=:date in a row
+  text “Festival of Lamps” [week-row] of /calendar?date=:date in a row
   text “Today” [week-day-label] in a row
-  text “until <time>” [week-row] of /tasks/:id in a row
   text “{client}” [week-row] of /tasks/:id in a row
   text “{place}” [week-row] of /tasks/:id in a row
-  row “All day” + “Holiday: Festival of Lamps” → /calendar?date=:date [week-row]
-  row Collect the lamp footage: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
-  row Colour the lamp reel: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
-  row Lamp errand 26: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
-  row Lamp errand 28: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
-  row Pack the lamp props: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
-  row Plan the lamp exhibition: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
-  row Lamp product shoot: “<time>” + “until <time>” + “{client}” + “{place}” + “{task}” → /tasks/:id [week-row]
+  text “{task}” [week-row] of /tasks/:id in a row
+  row “Festival of Lamps” + “Holiday” → /calendar?date=:date [week-row]
+  row Lamp product shoot: “<time>” + “{client}” + “{place}” + “{task}” → /tasks/:id [week-row]
+  row Collect the lamp footage: “Due <time>” + “{task}” → /tasks/:id [week-row]
+  row Colour the lamp reel: “Due <time>” + “{task}” → /tasks/:id [week-row]
+  row Lamp errand 26: “Due <time>” + “{task}” → /tasks/:id [week-row]
+  row Lamp errand 28: “Due <time>” + “{task}” → /tasks/:id [week-row]
+  row Pack the lamp props: “Due <time>” + “{task}” → /tasks/:id [week-row]
+  row Plan the lamp exhibition: “Due <time>” + “{task}” → /tasks/:id [week-row]
 -- This week › The rest of the week
   link “See the week” → /calendar?view=week [today-see-the-week] in a row
 
@@ -620,12 +619,6 @@ title Alerts
   row Collect the lamp footage: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
     heard in it “Unread:”
   row Edit the lamp interview: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
-    heard in it “Unread:”
-  row Lamp errand 27: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
-    heard in it “Unread:”
-  row Lamp errand 28: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
-    heard in it “Unread:”
-  row Lamp errand 29: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
     heard in it “Unread:”
   row Lamp errand 30: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
     heard in it “Unread:”
@@ -718,10 +711,10 @@ title My tasks
   heading “This week” [tasks-week]
   link “Calendar” → /calendar [open-calendar]
 -- This week › The next <length>
-  link “All day” → /calendar?date=:date [week-row] in a row
+  link “Holiday” → /calendar?date=:date [week-row] in a row
   text “<date>” [week-day-label] in a row
-  text “Holiday: Festival of Lamps” [week-row] of /calendar?date=:date in a row
-  row “All day” + “Holiday: Festival of Lamps” → /calendar?date=:date [week-row]
+  text “Festival of Lamps” [week-row] of /calendar?date=:date in a row
+  row “Festival of Lamps” + “Holiday” → /calendar?date=:date [week-row]
 -- Upcoming
   heading “Upcoming” [tasks-group-upcoming]
   link “{task}” → /tasks/:id [list-row-opener] in a row

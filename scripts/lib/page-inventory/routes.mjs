@@ -106,6 +106,7 @@ export const PAGES = [
  * every role that opens it, and of a task, a client and a project the states whose buttons differ most.
  */
 const NOT_KEPT = new Set([
+  "/reports/end-of-day/:yesterday",
   "/tasks/:taskNew",
   "/tasks/:taskLate",
   "/tasks/:taskChecked",
@@ -143,16 +144,66 @@ const WHOLE = /** @type {Readonly<Record<string, string>>} */ ({
   "/leave/attendance": LAST_MONTH,
   "/reports/month": LAST_MONTH,
   "/reports/end-of-day": LAST_MONTH,
+  "/reports/revenue": LAST_MONTH,
   "/reports": SEVEN_WEEKS,
   "/reports/people": SEVEN_WEEKS,
   "/reports/stages": SEVEN_WEEKS,
   "/reports/client-work": SEVEN_WEEKS,
 });
 /** @type {typeof PAGES} */
-export const KEPT = PAGES.filter(([page]) => !NOT_KEPT.has(page)).map(([page, roles]) => [
-  `${page}${WHOLE[page] ?? ""}`,
-  roles,
-]);
+export const KEPT = [
+  ...PAGES.filter(([page]) => !NOT_KEPT.has(page)).map(
+    ([page, roles]) => /** @type {const} */ ([`${page}${WHOLE[page] ?? ""}`, roles]),
+  ),
+  // Today's report counts at any hour; yesterday's is saved by a job the test has no part in.
+  ["/reports/end-of-day/:today", LEADS],
+];
+
+/** What these say follows this month's own days: nothing is stuck yet on the 1st, nothing is left on the 31st. */
+const BY_THE_MONTH = [
+  "/calendar",
+  "/clients/:client",
+  "/clients/:client/projects/:project",
+  "/people/:staff",
+  "/reports",
+  "/reports/stages",
+  "/reports/client-work",
+  "/reports/end-of-day",
+  "/reports/revenue",
+  "/reports/close/:lastMonth",
+];
+/** What these say follows the working day: at half past midnight nothing can be two hours late. */
+const BY_THE_DAY = [
+  "/today",
+  "/today/people",
+  "/my-day",
+  "/approvals",
+  "/tasks",
+  "/tasks/all",
+  "/calendar",
+  "/people",
+  "/reports/people",
+  "/reports/month",
+  "/reports/end-of-day",
+  "/reports/end-of-day/:today",
+];
+
+/**
+ * The pages the permanent test only tells about now, and does not judge: in the first and last five days
+ * of a month, and from nine in the evening to six in the morning (India). Every other page is judged always.
+ * @param {string} day "2026-12-24"
+ * @param {number} hour 0 to 23
+ * @returns {(page: string) => boolean}
+ */
+export function inMotion(day, hour) {
+  const [year = 0, month = 0, date = 0] = day.split("-").map(Number);
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const pages = new Set([
+    ...(date <= 5 || date > days - 5 ? BY_THE_MONTH : []),
+    ...(hour >= 21 || hour < 6 ? BY_THE_DAY : []),
+  ]);
+  return (page) => pages.has(page.split(/[ ?]/)[0] ?? "");
+}
 
 /**
  * @param {Role} role

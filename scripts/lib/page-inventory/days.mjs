@@ -59,7 +59,9 @@ export async function makeDays(studio, { missed }) {
   ) => {
     const path = `attendance_days?member_id=eq.${who}&work_date=eq.${istDay(days)}`;
     const [known] = await db.select(`${path}&select=id`);
-    if (known) return (await db.update(path, row))[0];
+    // `makePast` may have made that day a late one: only what `row` says counts.
+    const plain = { late_minutes: null, late_reason: null, overtime_flag: false };
+    if (known) return (await db.update(path, days === 0 ? row : { ...plain, ...row }))[0];
     return db.insert("attendance_days", { member_id: who, work_date: istDay(days), ...row });
   };
   const waiting = { state: "pending_review", submitted_choice: "present", final_status: null };
@@ -126,6 +128,9 @@ export async function makeDays(studio, { missed }) {
       overtime_reason: "The export ran late",
     }),
     (days) => ({ ...waiting, started_at: at(days, "10:02"), ended_at: at(days, "18:05") }),
+    // What `makePast` gives everybody now and then, so a month always has it.
+    (days) => ({ ...present(days, "09:50", "13:30"), final_status: "half_day" }),
+    (days) => ({ ...present(days, "10:40"), late_minutes: 40, late_reason: "The bus was late" }),
   ]);
   // In the last ten days, and once more within last month: on the 1st this month holds none of them.
   const lastMonth = Number(today.slice(8));
@@ -143,7 +148,7 @@ export async function makeDays(studio, { missed }) {
       if (fever.some((start) => back === start || back === start - 1)) continue;
       if (isOff(-back)) {
         await day(who, -back, {
-          ...waiting,
+          ...(back <= 10 ? waiting : present(-back)),
           is_day_off: true,
           started_at: at(-back, "11:00"),
           ended_at: at(-back, "15:00"),
@@ -338,18 +343,28 @@ export async function makeDays(studio, { missed }) {
     /** @type {string | null} */ reason = null,
   ) => db.rpc(owner, "expense_claim_decide", { claim_id: id, decision, reason });
   // One of each kind, this week and once more last month.
-  for (const back of [0, lastMonth + 11]) {
-    await claim(staff, -1 - back, 80, "Auto to the shoot");
-    await decide(await claim(staff, -1 - back, 140, "Props for the lamp"), "approve").catch(
+  // The app takes a claim for last month only until the 5th, so those get their day afterwards.
+  for (const early of [false, true]) {
+    if (early) {
+      for (const [index, row] of (
+        await db.select(`expense_claims?member_id=eq.${ids.staff}&select=id&order=created_at`)
+      ).entries()) {
+        await db.update(`expense_claims?id=eq.${row.id}`, {
+          expense_date: istDay(-lastMonth - 11 - (index % 3)),
+        });
+      }
+    }
+    await claim(staff, -1, 80, "Auto to the shoot");
+    await decide(await claim(staff, -1, 140, "Props for the lamp"), "approve").catch(
       missed("approved claim"),
     );
-    const refused = await claim(staff, -2 - back, 90, "Snacks");
+    const refused = await claim(staff, -2, 90, "Snacks");
     await decide(refused, "reject", "Snacks are not paid back").catch(missed("refused claim"));
-    const paid = await claim(staff, -3 - back, 110, "Parking at the mall");
+    const paid = await claim(staff, -3, 110, "Parking at the mall");
     await decide(paid, "approve")
       .then(() => db.rpc(owner, "expense_claim_mark_paid", { claim_id: paid }))
       .catch(missed("paid claim"));
-    await claim(staff, -2 - back, 60, "Tape")
+    await claim(staff, -2, 60, "Tape")
       .then((id) => db.rpc(staff, "expense_claim_withdraw", { claim_id: id }))
       .catch(missed("claim taken back"));
   }
