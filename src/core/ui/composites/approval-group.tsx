@@ -29,6 +29,7 @@ import {
   CARD_ROW_TRAILING,
   LIST_ROW_MIN_H,
 } from "./row-metrics";
+import { RowIntent } from "./row-intent";
 import { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line";
 import { StatusBadge } from "./status-badge";
 
@@ -151,7 +152,7 @@ export function ApprovalGroup<T>({
    */
   approveHandle?: { current: ((id: string) => void) | null };
   /**
-   * A row is about to be opened (the pointer rests on it, presses it, or focus enters it): the
+   * A row is about to be opened (the mouse rests on it, a press, or focus enters it; `RowIntent`): the
    * group's Review reads its context now, so the panel opens complete (PP-approvals-2).
    */
   onIntent?: (id: string) => void;
@@ -193,10 +194,12 @@ export function ApprovalGroup<T>({
   const router = useRouter();
 
   // The latest callbacks, for sends that fire after a re-render or while unmounting.
-  const latest = useRef({ approve, onApproved, onHeld, router });
+  const latest = useRef({ approve, onApproved, onHeld, onIntent, router });
   useEffect(() => {
-    latest.current = { approve, onApproved, onHeld, router };
+    latest.current = { approve, onApproved, onHeld, onIntent, router };
   });
+  const [intent] = useState(() => new RowIntent((rowId) => latest.current.onIntent?.(rowId)));
+  useEffect(() => () => intent.leave(), [intent]);
   useEffect(() => latest.current.onHeld?.(heldHere), [heldHere]);
 
   // The waiting sends live for as long as the group is on screen, and none is ever lost.
@@ -295,7 +298,7 @@ export function ApprovalGroup<T>({
       onReview={() => onReview(row.id)}
       onApprove={approve ? () => approveOne(row) : null}
       review={layout === "rows" && !approve}
-      onIntent={onIntent ? () => onIntent(row.id) : undefined}
+      intent={onIntent ? intentHandlers(intent, row.id) : undefined}
     />
   );
   if (layout === "rows") return <>{rows.map(compactRow)}</>;
@@ -410,7 +413,7 @@ export function ApprovalGroup<T>({
               key={row.id}
               data-slot="approval-row"
               data-state={isHeld ? "approved" : "waiting"}
-              {...intentHandlers(onIntent ? () => onIntent(row.id) : undefined)}
+              {...(onIntent ? intentHandlers(intent, row.id) : undefined)}
               className={cn(
                 "flex flex-col gap-2 px-4 py-3 transition-opacity duration-300 md:flex-row md:items-center md:gap-4",
                 LIST_ROW_MIN_H,
@@ -537,7 +540,7 @@ function CompactRow({
   onReview,
   onApprove,
   review,
-  onIntent,
+  intent,
 }: {
   row: ApprovalRow;
   group: string;
@@ -549,7 +552,7 @@ function CompactRow({
   onApprove: (() => void) | null;
   /** With no Approve: a Review button (Today) instead of ›. */
   review: boolean;
-  onIntent: (() => void) | undefined;
+  intent: ReturnType<typeof intentHandlers> | undefined;
 }) {
   const waiting = held ? { label: "Approved", tone: "muted" as const } : row.waiting;
   const onlyOpens = !onApprove && !review;
@@ -559,7 +562,7 @@ function CompactRow({
       data-group={group}
       data-member={row.avatar?.id}
       data-state={held ? "approved" : "waiting"}
-      {...intentHandlers(onIntent)}
+      {...intent}
       className={cn(
         "flex min-w-0 items-center gap-x-3 transition-opacity duration-300",
         !onlyOpens && "pr-4",
@@ -618,10 +621,15 @@ function CompactRow({
 
 const toastId = (rowId: string) => `approve-${rowId}`;
 
-/** A row's "about to open" signals: the pointer resting on it or pressing it, focus entering. */
-function intentHandlers(onIntent: (() => void) | undefined) {
-  if (!onIntent) return {};
-  return { onPointerEnter: onIntent, onPointerDown: onIntent, onFocus: onIntent };
+/** A row's "about to open" signals: the mouse resting on it, a press, focus entering. */
+function intentHandlers(intent: RowIntent, rowId: string) {
+  const now = () => intent.now(rowId);
+  return {
+    onPointerEnter: () => intent.enter(rowId),
+    onPointerLeave: () => intent.leave(),
+    onPointerDown: now,
+    onFocus: now,
+  };
 }
 
 function without(set: ReadonlySet<string>, id: string): ReadonlySet<string> {

@@ -4,6 +4,11 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## A mouse passing over Approvals asks for nothing (`hover-rests`), goes with a later release
+
+**Not released yet.** Nothing looks different. On a laptop, a line's details are read ahead once the mouse rests on it, no
+longer for every line it crosses. No migration.
+
 ## v4.14.0: The calm Approvals, with the Crew's week (`calm-approvals`)
 
 **Not released yet.** Built on top of the calm Today and the calm Tasks. The Owner tags it after the phone walk
