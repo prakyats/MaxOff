@@ -4,6 +4,12 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## An Admin's sent-back deliverable says its project (`today-sent-back-project`), goes with the next release
+
+**Not released yet.** On an Admin's Today, a deliverable the Owner sent back says its client, **its project**, who sent it
+back and why ("Harbour Hotel · Diwali reels · Sent back by Asha: the logo is wrong"). The project had been missing since
+v4.11.0. No migration, no read added.
+
 ## v4.14.0: The calm Approvals, with the Crew's week (`calm-approvals`)
 
 **Not released yet.** Built on top of the calm Today and the calm Tasks. The Owner tags it after the phone walk
