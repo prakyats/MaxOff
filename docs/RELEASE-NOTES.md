@@ -11,11 +11,14 @@ READY FOR OWNER post. The Owner tags it after the phone walk (`docs/handoff/calm
 
 **What ships (the Owner's approved sample, 22 Dec 2026):** one Tasks page a role. A task is listed once, and whatever a line
 leaves off is one tap in, with Back to the same place.
-- **The Owner's Tasks:** "Needs you" is a name and why it needs you ("To approve" and its deadline, or "2 days late").
-  "Open tasks" goes day by day, the time and then the name, beside it on a laptop.
+- **The Owner's Tasks:** "Needs you" is a name and why it needs you ("To approve" and its deadline, "2 days late", or
+  "Not noted · 26 h" beside the photo of who hasn't). A shoot still to come says when it is ("Tomorrow, 2 pm").
+  "Open tasks" goes day by day, the time and then the name, beside it on a laptop. A task handed in whose day has gone by
+  says "Waiting for check".
 - **The Admin's Tasks:** every detail stays. A task waiting for their check is a row under "Needs you", so no line counts it
-  a second time and "Open tasks" no longer repeats it. A shoot that is late or not noted is under "Needs you" only, and
-  back under "Upcoming shoots and visits" once it needs nobody. On a phone a task's name is never cut.
+  a second time and "Open tasks" no longer repeats it; "Urgent" and "High" and who still hasn't noted it stand on it. A shoot
+  that is late or not noted is under "Needs you" only, with everyone on it, and back under "Upcoming shoots and visits" once
+  it needs nobody. On a phone a task's name is never cut.
 - **The Crew's My tasks:** each task says who is with them and what to hand in, and nothing is cut. "This week" beside the
   list (laptop) says only what the list doesn't: a holiday, their own leave.
 - **A shoot whose deadline is not its end** says both, on the Admin's and the Crew's rows and in All tasks ("Today · 2 – 4 pm ·
@@ -23,7 +26,8 @@ leaves off is one tap in, with Back to the same place.
 - **New task, "Who's on it?":** "Free" is said once, by the heading, and people go by first name, so more of them are in view.
   Who is booked, by whom and when is still said.
 - **New task and Edit stay still while MaxOff checks someone's day** (Owner and Admins). The answer used to push the form
-  down, so a tap could land on the wrong field. In Edit, what is wrong with someone's day is said once, under the names.
+  down, so a tap could land on the wrong field. In Edit, what is wrong with someone's day, and who is busy that day, is said
+  once, under the names.
 
 **What the Crew will notice:** My tasks tells them more on each task, as My Day does.
 
