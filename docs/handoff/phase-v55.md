@@ -34,7 +34,7 @@ All of staging shares **one** Drive connection: the staging site, `main`'s previ
 
 ## The owner's steps on production, later (before c2 is of use)
 1. Make the studio's own app, signed in to Google as the studio's account: the staging steps, with one return address, `https://app.maxoff.in/api/drive/callback`, and permission for the whole Drive.
-2. GitHub → Environments → `production`: the two `GOOGLE_PERSONAL_*` values. They reach MaxOff with the next `v*` release: its Deploy run lists both names under "Secrets in this deployment" (with only one of them set, it sends neither and says nothing).
+2. GitHub → Environments → `production`: the two `GOOGLE_PERSONAL_*` values. They reach MaxOff with the next `v*` release: its Deploy run lists both names under "Secrets in this deployment" (with only one of them set, it sends neither and says nothing). **That list says a value is there, not that it is right.** The page decides: Settings → Google Drive must show the box that asks to reconnect. If it says "isn't fully set up here. Missing or wrong: …" instead, paste the value it names again (a Client ID ends in `.apps.googleusercontent.com`).
 3. After that release: Settings → Google Drive → Reconnect, the same account, Allow.
 4. A week later, in the Google account → Security → Third-party connections: remove the first MaxOff app.
 
