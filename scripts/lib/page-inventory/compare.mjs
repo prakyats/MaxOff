@@ -15,7 +15,7 @@ import { beyond } from "./words.mjs";
 /**
  * @typedef {{
  *   status: "gone" | "line" | "unseen" | "moved" | "heard" | "reworded" | "fewer" | "number",
- *   page: string, place: string, part: string, what: string, kind: string,
+ *   page: string, address: string, place: string, part: string, what: string, kind: string,
  *   now: string, taps: number | null, beside?: string, numbers?: string[],
  * }} Finding `beside`: what it stood with in one row, when only that is lost; `numbers`: what a lone
  *   figure said, so a reader knows which one it was; "unseen": it stood behind a button that is still
@@ -372,6 +372,7 @@ export function compare(live, fresh) {
       findings.push({
         status: "gone",
         page,
+        address: had[0]?.address ?? page,
         place: "",
         part: "",
         what: "the whole page",
@@ -407,8 +408,10 @@ export function compare(live, fresh) {
                 PRESSED.has(item.kind) && item.to === undefined && bare(item.name) === opener,
             ),
         );
+      const { address } = place;
       const finding = (/** @type {Item} */ item) => ({
         page,
+        address,
         place: placeName(place),
         part: item.part,
         what: item.to === undefined ? item.name : `${item.name} → ${item.to}`,
@@ -656,6 +659,7 @@ export function compare(live, fresh) {
           findings.push({
             status: heard ? "heard" : full ? "moved" : "gone",
             page,
+            address,
             place: placeName(place),
             part: row.part,
             what: plainFact(fact),
@@ -696,6 +700,7 @@ export function compare(live, fresh) {
           findings.push({
             status: "line",
             page,
+            address,
             place: placeName(place),
             part,
             what: name,
@@ -724,6 +729,7 @@ export function compare(live, fresh) {
         findings.push({
           status: "fewer",
           page,
+          address,
           place: placeName(place),
           part,
           what: `${count} rows`,
@@ -775,12 +781,32 @@ const LABELS = { owner: "Owner", admin: "Admin", staff: "Crew" };
  * @param {{ live: string, fresh: string, note?: string }} names
  */
 export function table(parts, names) {
-  // One change is one line, for whoever it concerns: the same list with "Show all" pressed, or the
-  // same page on another day, says it again.
+  // One change is one line, for whoever it concerns: the same list with "Show all" pressed, the same
+  // page on another day and the same screen with another record say it again.
   /** @typedef {Finding & { who: Set<string>, again: Set<string> }} Line */
   /** @type {Map<string, Line[]>} */
   const changes = new Map();
   const onPage = (/** @type {string} */ page) => page.replace(/ \([^()]*\)$/, "");
+  const again = (/** @type {Line[]} */ group) => {
+    const pages = new Set(
+      group.flatMap((line) => [...line.again].map((each) => each.split(" ")[0])),
+    );
+    for (const line of group) pages.delete(onPage(line.page));
+    const views = new Set(
+      group.flatMap((line) =>
+        [...line.again].filter((each) => each.split(" ")[0] === onPage(line.page)),
+      ),
+    );
+    const says = [
+      ...(views.size > 0
+        ? [`in ${views.size} more ${views.size === 1 ? "view" : "views"} of it`]
+        : []),
+      ...(pages.size > 0
+        ? [`on ${pages.size} more ${pages.size === 1 ? "page" : "pages"} like it`]
+        : []),
+    ];
+    return says.length > 0 ? ` (and ${says.join(", and ")})` : "";
+  };
   const all = parts
     .flatMap(({ role, width, comparison }) =>
       comparison.findings.map((finding) => ({ ...finding, by: `${role} ${width}` })),
@@ -793,11 +819,11 @@ export function table(parts, names) {
   for (const { by, ...finding } of all) {
     const key = JSON.stringify([
       finding.status,
-      onPage(finding.page),
+      finding.address,
       lastOf(finding.part),
       finding.what,
       finding.beside ?? "",
-      finding.status === "moved" || finding.status === "reworded" ? finding.now : "",
+      /^(moved|reworded|line)$/.test(finding.status) ? finding.now : "",
     ]);
     const known = changes.get(key) ?? [];
     changes.set(key, known);
@@ -884,10 +910,9 @@ export function table(parts, names) {
       const line = group[0];
       if (!line) continue;
       const inParts = [...new Set(group.map((each) => each.part))];
-      const again = new Set(group.flatMap((each) => [...each.again])).size;
       const spot =
         [line.place, inParts.length === 1 ? inParts[0] : ""].filter(Boolean).join(" · ") +
-        (again > 0 ? ` (and in ${again} more ${again === 1 ? "view" : "views"} of it)` : "");
+        again(group);
       out.push(
         `| ${who(line.who)} | ${cell(line.page)} | ${cell(spot)} | ${cell(group.map(say).join("; "))} | ${cell(line.now || (line.status === "unseen" ? "not read" : "nowhere for this role"))} | ${line.taps ?? ""} |`,
       );

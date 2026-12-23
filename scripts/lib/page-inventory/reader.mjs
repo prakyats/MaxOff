@@ -228,10 +228,15 @@ export function readPage({ inLayer, from = 1 }) {
     const eye = {};
     if (kind !== "field" && kind !== "choice" && kind !== "select") {
       const seen = unseen(el) || el.closest(".sr-only") ? "" : seenIn(el);
-      const words = plainWords(name);
-      if (!plainWords(seen).includes(words)) {
+      const eyeReads = (/** @type {string} */ text) => plainWords(seen).includes(plainWords(text));
+      if (!eyeReads(name)) {
+        // "Cut the teaser, Meera" with the name for a screen reader alone is read as "Cut the teaser".
+        const rest = heardIn(el)
+          .reduce((text, part) => text.replace(textOf(part), " "), name)
+          .replace(/^[\s,·:;–-]+|[\s,·:;–-]+$/g, "");
+        if (rest !== "" && rest !== name && eyeReads(rest)) eye.seen = tidy(rest);
         // "Show all 12" with "Leave requested" for a screen reader after it is read as "Show all 12".
-        if (seen !== "" && words.includes(plainWords(seen))) eye.seen = seen;
+        else if (seen !== "" && plainWords(name).includes(plainWords(seen))) eye.seen = seen;
         else eye.heard = true;
       }
     }
