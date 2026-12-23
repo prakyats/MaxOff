@@ -2,6 +2,8 @@
 
 From main c4de3b8f. Expand-only migration `20261223034300_month_close_saves_reports`, pgTAP 220, no new screen, no new permission.
 With it, on its own commit: **the 08:00 message as a notification only** (below), migration `20261223034400_morning_message_push_only`, pgTAP 221.
+And `today-client-counts`, joined for one run: an Admin's My clients says both numbers again, and Extra work fits a phone
+(`docs/handoff/today-client-counts.md`; no migration, one read back on an Admin's Today).
 **It must be live before 6 January 2027**, when the first priced month (December) can be closed. The rules: WORKFLOWS §7.1 "As built (every report)";
 the document: DATA-MODEL §9a; who sees it: PERMISSIONS "Month close". The approved pictures are in the private repo (`2026-12-22-month-close-sample`).
 
@@ -57,10 +59,11 @@ move → who moved → Correct → today's figures, at 1280, 375 and 430, with t
 on every one of the four views in a build made to recount.
 Cost on the measure seed (154 people, 7,200 deliverables): close 0.22 s, the close screen's read 0.26 to 0.33 s, a saved report 2 to 4 ms.
 
-## The walk (the Owner, on the preview; about 5 minutes)
-The builder prepares staging first, with the walk job as the Owner: `month-close-items` (October and November can be closed), `month-close` (closes
-October by taps and checks the three pages, the line, Back and Revenue), `month-close-items` again (one day, one task and one deliverable of October
-changed), `month-close` once more, then `month-close` as an Admin and as the Crew. November stays open for the Owner.
+## The walk (the Owner, on the preview; about 6 minutes)
+The builder prepares staging first, with the walk job: `month-close-items` as the Crew (a note about a day off they worked), then as the Owner:
+`month-close-items` (answers that note; October and November can be closed), `month-close` (closes October by taps and checks the three pages, the line,
+Back and Revenue), `month-close-items` again (one day, one task and one deliverable of October changed) and `month-close` once more. Last,
+`month-close` as an Admin and as the Crew. November stays open for the Owner.
 
 **Close November on the test copy only. Do not close it in the live app before this release is out:** a month closed there today would keep only its
 Revenue.
@@ -92,6 +95,10 @@ Revenue.
    month leaves those two words out, as on your picture.
 10. An Admin and a Crew member: /reports/month, /reports/people and /reports/client-work say "not allowed", as before.
 11. Help → "Close a month" and "Correct a closed month": the text says all this. "Your 08:00 morning message" says it is a notification only.
+12. **As the test Admin:** Today → My clients. Each client says what is overdue, then both numbers ("1 overdue · 3 open tasks · Deliverables 4/6 done"),
+    the summary you asked for on 17 December. A tap opens the client; Back returns.
+13. **As the test Crew, on a phone:** Me → Claims → Extra work. The page fits: the answer "1 comp leave granted · use by 31 Dec · Counted as a day
+    worked" wraps, and Add note opens whole.
 
 The 08:00 message can't be tried on the preview: from the morning after the release it comes as a notification, and no email.
 
@@ -99,5 +106,7 @@ The 08:00 message can't be tried on the preview: from the morning after the rele
 **A closed month stays as you closed it.** Closing a month now keeps Month, Tasks by person and Client work too, not only Revenue. The three pages
 say "Closed 2 Jan · saved figures" by the month's name; tap it to see what has moved since and who, and Correct saves today's figures as a new
 version. What is due after that month is not in it, so Open and Overdue on Tasks by person can drop when you close: those tasks are on this month.
-Admins and the Crew see nothing new.
+Admins and the Crew see nothing of it.
 **Your 08:00 morning message comes as a notification only,** no longer by email too. Your weekly summary still comes by email.
+**Admins:** on Today, each of their clients says both numbers again, the open tasks and the deliverables done. **Admins and the Crew:** Extra work no
+longer slides sideways on a phone.

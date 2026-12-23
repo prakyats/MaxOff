@@ -11,8 +11,13 @@ import { type Api, asMember } from "./as-member";
  * three times: this (both months get an amount if they need one), then `month-close` (it closes the
  * month before last by taps), then this again (the changes). Each run makes only what is missing,
  * through the Owner's own session, so the app's own rules decide.
+ *
+ * And for Extra work on a phone (docs/handoff/today-client-counts.md): a day off the Crew worked, which
+ * the Owner counted as worked, the longest answer a note gets. Run as `staff` first (the note), then as
+ * `owner` (the answer).
  */
 const WHY = "WALK month close · changed after the close, for the Owner's walk";
+const NOTE = "WALK month close · covered a shoot on a day off";
 const thisMonth = `${todayIST().slice(0, 8)}01`;
 const monthBefore = (month: string) => `${addISTDays(month, -1).slice(0, 8)}01`;
 const last = monthBefore(thisMonth);
@@ -24,6 +29,11 @@ type CloseRead = {
   changed_reports: Record<"team" | "people" | "client_work", { name: string }[]> | null;
 };
 const read = (api: Api, month: string) => api<CloseRead>("rpc/month_close_read", { month });
+
+const notes = (api: Api) =>
+  api<{ id: string; state: string }[]>(
+    `extra_work_notes?note=eq.${encodeURIComponent(NOTE)}&select=id,state`,
+  );
 
 /** A month can be closed from the first priced one on: one cycle of it gets an amount if it can't. */
 async function priced(api: Api, month: string): Promise<void> {
@@ -37,6 +47,26 @@ async function priced(api: Api, month: string): Promise<void> {
   expect((await read(api, month)).can_close, `${month} can be closed`).toBe(true);
 }
 
+test("a day off the Crew worked: their note, for the Owner to answer", async ({ page }, info) => {
+  test.skip(process.env.WALK_ROLE !== "staff", "written as the Crew");
+  test.skip(info.project.name.startsWith("phone"), "made once, at the laptop width");
+  await page.goto("/my-day");
+  await hydrated(page);
+  const api = await asMember(page);
+  if ((await notes(api)).length > 0) return;
+  // The app knows which days were off: the last one it takes, within the seven a note may go back.
+  for (let back = 1; back <= 7; back += 1) {
+    const work_date = addISTDays(todayIST(), -back);
+    try {
+      await api("rpc/extra_work_note_submit", { kind: "day_off", work_date, note: NOTE });
+      break;
+    } catch (error) {
+      if (!/That was a working day|You already added a note/.test(String(error))) throw error;
+    }
+  }
+  expect(await notes(api), "a day off in the last seven, with no note yet").toHaveLength(1);
+});
+
 test("a closed month with a day, a task and a deliverable changed since, and last month open", async ({
   page,
 }, info) => {
@@ -45,6 +75,15 @@ test("a closed month with a day, a task and a deliverable changed since, and las
   await page.goto("/today");
   await hydrated(page);
   const api = await asMember(page);
+
+  for (const { id, state } of await notes(api))
+    if (state === "submitted")
+      await api("rpc/extra_work_note_decide", {
+        note_id: id,
+        decision: "grant",
+        days: 1,
+        mark_day_worked: true,
+      });
 
   await priced(api, closed);
   await priced(api, last);

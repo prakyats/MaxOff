@@ -1,7 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { addISTDays, formatIST, istDayStart, todayIST } from "../../src/core/time";
-import { hydrated } from "../helpers";
+import { expectNoHorizontalScroll, hydrated } from "../helpers";
+import { justLooking } from "./role";
 
 /**
  * A closed month keeps every report (docs/handoff/month-close-saves-reports.md, the owner's walk),
@@ -9,7 +10,8 @@ import { hydrated } from "../helpers";
  * stays open, for the owner to close himself. The Owner's part gets it to "saved figures" through
  * the app's own screens first: it closes the month when it is open, and corrects it when it was
  * closed before this release ("live figures"). A close is for good on staging too, so a second run
- * finds it closed and goes on.
+ * finds it closed and goes on. Then what ships beside it (docs/handoff/today-client-counts.md): an
+ * Admin's My clients on Today, and the Crew's Extra work on a phone.
  */
 const ROLE = process.env.WALK_ROLE ?? "owner";
 const today = todayIST();
@@ -19,13 +21,24 @@ const closed = `${addISTDays(last, -1).slice(0, 8)}01`;
 const slug = closed.slice(0, 7);
 const nameOf = (month: string) => formatIST(istDayStart(month), "MMMM");
 const name = nameOf(closed);
+/** The words a report's header has only while its figures are live; Tasks by person has none. */
+const LIVE = { Month: "IST month, live:", "Client work": "on hold now." } as const;
 const REPORTS = [
-  { title: "Month", path: `/reports/month?month=${slug}` },
-  { title: "Tasks by person", path: `/reports/people?period=month&at=${closed}` },
-  { title: "Client work", path: `/reports/client-work?period=month&at=${closed}` },
-  { title: "Client work", path: `/reports/client-work?period=month&at=${closed}&view=admin` },
+  { title: "Month", path: `/reports/month?month=${slug}`, live: LIVE.Month },
+  { title: "Tasks by person", path: `/reports/people?period=month&at=${closed}`, live: null },
+  {
+    title: "Client work",
+    path: `/reports/client-work?period=month&at=${closed}`,
+    live: LIVE["Client work"],
+  },
+  {
+    title: "Client work",
+    path: `/reports/client-work?period=month&at=${closed}&view=admin`,
+    live: LIVE["Client work"],
+  },
 ];
 const line = (page: Page) => page.locator('[data-slot="closed-month-link"]');
+const header = (page: Page) => page.locator('[data-slot="page-header"]');
 const SAVED = /^(Closed|Corrected) \d{1,2} [A-Z][a-z]{2} · saved figures$/;
 
 async function open(page: Page, path: string): Promise<void> {
@@ -64,13 +77,14 @@ test.describe("the Owner", () => {
     }
   });
 
-  for (const { title, path } of REPORTS) {
+  for (const { title, path, live } of REPORTS) {
     test(`${title} at ${path.split("?")[1]}: the line, Month close, and Back`, async ({
       page,
       isMobile,
     }) => {
       await open(page, path);
       await expect(line(page)).toHaveText(SAVED);
+      if (live) await expect(header(page)).not.toContainText(live);
       const middle = (await line(page).locator("xpath=..").boundingBox())!;
       // On a phone the month's own name is the tap too.
       if (isMobile) await page.touchscreen.tap(middle.x + middle.width / 2, middle.y + 4);
@@ -113,6 +127,9 @@ test.describe("the Owner", () => {
       await open(page, path);
       await expect(page.locator('[data-slot="page-header"]:visible')).toBeVisible();
       await expect(line(page), path).toHaveCount(0);
+      if (path.startsWith("/reports/month")) await expect(header(page)).toContainText(LIVE.Month);
+      if (path.startsWith("/reports/client-work"))
+        await expect(header(page)).toContainText(LIVE["Client work"]);
     }
   });
 
@@ -137,5 +154,61 @@ test.describe("an Admin and the Crew", () => {
       await page.goto(path);
       await expect(page).toHaveURL(/\/forbidden/);
     }
+  });
+});
+
+test.describe("an Admin's Today", () => {
+  test.skip(ROLE !== "admin", "the Admin's part");
+
+  test("My clients: what is overdue, the open tasks and the deliverables done; a tap, and Back", async ({
+    page,
+  }) => {
+    await open(page, "/today");
+    await justLooking(page);
+    const rows = page.locator('[data-slot="today-client-row"]:visible');
+    await expect(rows.first(), "the test Admin runs a client on staging").toBeVisible();
+    for (const row of await rows.all())
+      await expect(row.locator('[data-slot="today-client-counts"]')).toHaveText(
+        /^(\d+ overdue\s·\s)?\d+ open tasks?(\s·\sDeliverables \d+\/\d+ done)?$/,
+      );
+    await expect(
+      rows.filter({ hasText: /Deliverables \d+\/\d+ done/ }).first(),
+      "one of those clients has deliverables now",
+    ).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    const first = rows.first().getByRole("link");
+    const href = await first.getAttribute("href");
+    await first.click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await hydrated(page);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(rows.first()).toBeVisible();
+  });
+});
+
+test.describe("the Crew's Extra work", () => {
+  test.skip(ROLE !== "staff", "the Crew's part");
+
+  test("Me, Claims, Extra work: the longest answer wraps, the page and Add note fit", async ({
+    page,
+  }) => {
+    await open(page, "/me");
+    await justLooking(page);
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: /^Claims/ })
+      .click();
+    await expect(page).toHaveURL(/\/leave\/extra-work$/);
+    await hydrated(page);
+    const answer = page
+      .getByRole("main")
+      .getByText(/^1 comp leave granted · .+ · Counted as a day worked$/)
+      .first();
+    await expect(answer, "`month-close-items` ran as `staff`, then as `owner`").toBeVisible();
+    await expectNoHorizontalScroll(page);
+    await page.getByRole("button", { name: "Add note" }).click();
+    await expect(page.locator('[data-slot="extra-work-note-dialog"]')).toBeVisible();
+    await expectNoHorizontalScroll(page);
   });
 });
