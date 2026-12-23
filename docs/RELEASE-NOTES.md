@@ -29,10 +29,60 @@ leaves off is one tap in, with Back to the same place.
 
 **After the release, on its own:** nothing runs. No migration.
 
+## A closed month stays as you closed it (`month-close-saves-reports`, its number comes with its slot)
+
+**Not released yet.** Ships on its own tag before 6 January 2027, after its PR run, speed gate and the Owner's short walk
+(`docs/handoff/month-close-saves-reports.md`). Two migrations: one only adds, one switches off the email of the 08:00 message.
+
+### What the Owner will notice
+- **Closing a month keeps every report of it.** Month, Tasks by person and Client work stay as they were at the close, as
+  Revenue does. By the month's name they say "Closed 2 Jan · saved figures".
+- **Tap that line to see what has moved since:** Month close lists who, report by report, before the amounts. Correct saves
+  today's figures as a new version, and the pages then say "Corrected 8 Jan · saved figures".
+- **A closed month holds its own work only.** Open and Overdue on Tasks by person can drop at the tap on Close: a task due
+  after that month is on this month. The sheet says so.
+- **Revenue, Last 6 months:** a closed month shows its saved figure, as its page does.
+- **Always today's figures:** Expenses to pay and "To pay", a person's own month, a client's page, Where work is stuck.
+- **Your 08:00 morning message comes as a notification only,** no longer by email too, as you asked on 23 Dec. The words are the
+  same, and tapping it opens Today. Without a phone with notifications on, no email replaces it. Your weekly summary still
+  comes by email.
+
+### What Admins will notice
+- **Today, My clients: both numbers are back.** Each client says what is overdue first, then its open tasks and the deliverables
+  done ("1 overdue · 3 open tasks · Deliverables 4/6 done"), in one line under the name. The Owner asked for this summary on
+  17 Dec; the calm Today had left one of the two out (`docs/handoff/today-client-counts.md`).
+
+### What Admins and the Crew will notice
+- **Extra work fits the phone.** A note answered with "Counted as a day worked" made the whole page wider than the screen. The
+  answer wraps now, and the bottom menu and the Add note form stay whole.
+- Nothing about closing a month: only the Owner sees that a month is closed.
+
+### What happens on its own
+- The emails of the 08:00 message stop with the release.
+- A month is closed only when the Owner closes it, from the first month that has an amount.
+
+## Google Drive: ready for the studio's own Google app (`phase-v55`)
+
+**Not released yet.** Ships on its own tag after its PR run and the proof on staging (`docs/handoff/phase-v55.md`). It
+prepares the Drive connection for pasted Drive links, which come later. Nothing about adding, opening or leaving out files
+changes.
+
+### What the Owner will notice
+- **Settings → Google Drive says what is true today:** handed-in files and files sent by an upload link are saved there. It
+  no longer promises that archiving comes later.
+- **Later, once the studio's own Google app is set up:** the same page asks you to reconnect once, says what Google will ask,
+  and then reads "Through the studio's own Google app." Reconnect with the same Google account.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+### What happens on its own
+- One database change: MaxOff remembers which Google app made the connection, and renews it with that one. No data is touched.
+
 ## v4.11.0: The calm Today (`calm-today`)
 
-**Not released yet.** Release candidate: `calm-today` at the head named in the READY FOR OWNER post. The Owner tags it after
-the phone walk (`docs/handoff/calm-today-owner-walk-script.md`).
+**Not released yet.** The Owner walked it on 23 Dec 2026 and approved it (`docs/handoff/calm-today-owner-walk-script.md`). It goes
+out on its own tag once its pull request's full run is green and it is on `main`.
 
 **What ships (the Owner's approved sample, 22 Dec 2026):** three calmer first screens. Nothing is said twice, and whatever
 a line leaves off is one tap in, with Back to the same place.
@@ -63,11 +113,54 @@ there no longer repeats the list, and a task they finish leaves it. A change the
 its own line in Leave.
 
 **After the release, on its own:** nothing runs. No migration.
+## Phone speed timing (`phone-speed`)
+
+**Not released yet.** Ships on its own tag, or with the next one: nothing on any screen changes.
+
+**What ships:**
+- **Real speed from the team's own phones** (owner 2 Dec 2026). Each screen a phone opens from the server, by a tap or
+  by opening the app, reports two times: tap to the server's first answer, and tap to the whole answer being in. With
+  them go the kind of screen ("a task", never which one), the MaxOff version, whether it was a tap or the app being
+  opened, and whether the server was only just starting. Laptops send nothing, and the wait on a back is not measured.
+- **Nobody is named.** No name, member, role, record, search text or IP address is sent, and nothing in a time links it to
+  a person or to an error report. The screens only the Owner opens are left out, because their name alone would say who
+  it was. Sentry keeps the times 30 days.
+- **Less sent on every tap.** The error reporter used to send two small requests each time a screen opened, with the
+  member's id and the time. Nothing used them; they are switched off. Errors are reported exactly as before.
+
+**What the Crew will notice:** nothing.
+
+**After the release, on its own:** phones start reporting as they are used; the first comparison is possible after the
+release that follows. The day-after look: `docs/runbooks/phone-speed.md`. No migration.
+
+## v4.10.3: Text and date limits, and the Owner's own tasks (`v75-protections`)
+
+**Not released yet.** Ships on its own tag, after v4.10.2. No screen moves or looks different. Four expand-only migrations.
+
+### What anyone might notice
+- **"Check the year."** beside a date outside 2000 to 2100. What you typed stays there.
+- **Text limits.** Spaces at the two ends are taken off. A text with no limit of its own takes up to 5,000 characters, a
+  name in a list up to 200.
+- **Chat:** up to 60 messages in five minutes from one person on a task. The next waits in the box.
+- **A task only the Owner is on is the Owner's own.** An Admin sees it when they made it or check it; the Calendar and
+  People show that the Owner is busy.
+- **Alerts about a task go to the people who can open it.**
+- **When your session has ended,** a tap says "You're signed out" and keeps what you typed. Sign in brings you back to the
+  page.
+
+### What happens on its own
+- An upload link takes 120 files on their way at once; the next starts when one is done, or has stopped moving for 15
+  minutes. A handed-in file that has not finished in 8 days is let go, as a link's already was.
+- Error reports say what broke and where, without people's names, file names or amounts.
+- A rare "Couldn't reach MaxOff" on a good connection is gone: a tap that MaxOff passes on inside, right after one of its
+  timed jobs.
+
+**What the Crew will notice:** nothing, unless their session has ended while a page was open.
 
 ## v4.10.2: Every tap counts (`fix-taps-text`)
 
-**Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's short walk
-(`docs/handoff/fix-taps-text-walk.md`). Bug fixes only: no screen is redesigned.
+**Live since 23 Dec 2026, 07:52 IST** (tag `v4.10.2`, main `b2f3cd46`), after the Owner's walk the same morning
+(`docs/handoff/fix-taps-text-walk.md`). The Owner's first morning message came at 08:00 that day. Bug fixes only: no screen is redesigned.
 
 ### What everyone will notice (Owner, Admins, Crew)
 - **A quick tap never shows an empty page.** Tapped while a page was still opening, the next one could stay blank until

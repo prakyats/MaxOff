@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { readDriveEnv } from "./env";
+import { driveApp, readDriveEnv } from "./env";
 import { type CachedFolder, ensureTaskFolder, type FolderStore } from "./ensure";
 import { todayIST } from "@/core/time";
 
 import { folderName, type FolderStep, taskFolderName, taskFolderPath } from "./folders";
 import {
   about,
+  APP_SCOPE,
   consentUrl,
   createFolder,
   DRIVE_FILE_SCOPE,
+  DRIVE_SCOPE,
   DriveApiError,
   DriveAuthError,
   exchangeCode,
@@ -26,6 +28,7 @@ const noRename = async () => {
   throw new Error("nothing should be renamed");
 };
 const NOW = new Date("2026-11-18T10:00:00Z");
+const CLIENT = { clientId: "id", clientSecret: "sec" };
 
 describe("the Drive settings", () => {
   const good = {
@@ -34,8 +37,77 @@ describe("the Drive settings", () => {
     DRIVE_TOKEN_KEY: KEY,
   };
 
-  it("is on with all three", () => {
-    expect(readDriveEnv(good)).toMatchObject({ mode: "on", clientId: good.GOOGLE_OAUTH_CLIENT_ID });
+  const main = {
+    clientId: good.GOOGLE_OAUTH_CLIENT_ID,
+    clientSecret: good.GOOGLE_OAUTH_CLIENT_SECRET,
+  };
+
+  it("is on with all three, and signs in with the main app", () => {
+    expect(readDriveEnv(good)).toEqual({
+      mode: "on",
+      tokenKey: KEY,
+      apps: { main, personal: null },
+      connectWith: { app: "main", client: main },
+      personalFaults: [],
+    });
+  });
+
+  it("signs in with the studio's own app once both its values are here, and keeps the main one", () => {
+    const own = { clientId: "9-own.apps.googleusercontent.com", clientSecret: "its-own-secret" };
+    const env = readDriveEnv({
+      ...good,
+      GOOGLE_PERSONAL_CLIENT_ID: ` ${own.clientId}\n`,
+      GOOGLE_PERSONAL_CLIENT_SECRET: own.clientSecret,
+    });
+    expect(env).toMatchObject({
+      mode: "on",
+      apps: { main, personal: own },
+      connectWith: { app: "personal", client: own },
+      personalFaults: [],
+    });
+  });
+
+  it("a half set up own app is named, and never turns Drive off", () => {
+    const half = (values: Record<string, string>) => {
+      const env = readDriveEnv({ ...good, ...values });
+      expect(env).toMatchObject({
+        mode: "on",
+        apps: { main, personal: null },
+        connectWith: { app: "main" },
+      });
+      return env.mode === "on" ? env.personalFaults : null;
+    };
+    const id = "9-own.apps.googleusercontent.com";
+    expect(half({ GOOGLE_PERSONAL_CLIENT_ID: id })).toEqual(["GOOGLE_PERSONAL_CLIENT_SECRET"]);
+    expect(half({ GOOGLE_PERSONAL_CLIENT_SECRET: "its-own-secret" })).toEqual([
+      "GOOGLE_PERSONAL_CLIENT_ID",
+    ]);
+    // The two pasted into each other's box.
+    expect(
+      half({ GOOGLE_PERSONAL_CLIENT_ID: "its-own-secret", GOOGLE_PERSONAL_CLIENT_SECRET: id }),
+    ).toEqual(["GOOGLE_PERSONAL_CLIENT_ID"]);
+    expect(half({ GOOGLE_PERSONAL_CLIENT_ID: " ", GOOGLE_PERSONAL_CLIENT_SECRET: "" })).toEqual([]);
+  });
+
+  it("the studio's own app alone is not enough: connections made so far need the main one", () => {
+    expect(
+      readDriveEnv({
+        GOOGLE_PERSONAL_CLIENT_ID: "9-own.apps.googleusercontent.com",
+        GOOGLE_PERSONAL_CLIENT_SECRET: "its-own-secret",
+        DRIVE_TOKEN_KEY: KEY,
+      }).mode,
+    ).toBe("off");
+  });
+
+  it("knows its two apps by name, and nothing else", () => {
+    expect(["main", "personal", "later", "", null, undefined].map((app) => driveApp(app))).toEqual([
+      "main",
+      "personal",
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("is not set up with none", () => {
@@ -163,6 +235,7 @@ describe("the Google calls", () => {
     const url = new URL(
       consentUrl({
         clientId: "id.apps.googleusercontent.com",
+        scope: APP_SCOPE.main,
         redirectUri: "https://app.example/cb",
         state: "s1",
       }),
@@ -189,30 +262,72 @@ describe("the Google calls", () => {
     ]);
     const grant = await exchangeCode(
       google.impl,
-      { code: "c", clientId: "id", clientSecret: "sec", redirectUri: "https://app.example/cb" },
+      { code: "c", client: CLIENT, redirectUri: "https://app.example/cb" },
       NOW,
     );
     expect(grant).toEqual({
       accessToken: "at",
       refreshToken: "rt",
       expiresAt: new Date(NOW.getTime() + 3599_000),
+      refreshEndsAt: null,
       scopes: [DRIVE_FILE_SCOPE],
     });
     const body = new URLSearchParams(String(google.calls[0]!.init!.body));
     expect(body.get("grant_type")).toBe("authorization_code");
+    expect([body.get("client_id"), body.get("client_secret")]).toEqual(["id", "sec"]);
     expect(google.calls[0]!.url).toBe("https://oauth2.googleapis.com/token");
   });
 
-  it("a refused refresh is a reconnect, not a crash", async () => {
+  it("the studio's own app asks for the whole Drive", () => {
+    expect(APP_SCOPE).toEqual({ main: DRIVE_FILE_SCOPE, personal: DRIVE_SCOPE });
+    expect(DRIVE_SCOPE).toBe("https://www.googleapis.com/auth/drive");
+  });
+
+  it("keeps the day Google ends an access by itself, when it says so", async () => {
     const google = fakeFetch([
       {
-        status: 400,
-        body: { error: "invalid_grant", error_description: "Token has been expired or revoked." },
+        status: 200,
+        body: { access_token: "at", refresh_token: "rt", refresh_token_expires_in: 604_800 },
       },
     ]);
-    await expect(
-      refreshAccess(google.impl, { refreshToken: "rt", clientId: "id", clientSecret: "sec" }, NOW),
-    ).rejects.toBeInstanceOf(DriveAuthError);
+    const grant = await exchangeCode(
+      google.impl,
+      { code: "c", client: CLIENT, redirectUri: "https://app.example/cb" },
+      NOW,
+    );
+    expect(grant.refreshEndsAt).toEqual(new Date("2026-11-25T10:00:00Z"));
+  });
+
+  it("a refused refresh is a reconnect, not a crash", async () => {
+    for (const body of [
+      { error: "invalid_grant", error_description: "Token has been expired or revoked." },
+      // The app that issued it was replaced, or deleted.
+      { error: "unauthorized_client", error_description: "Unauthorized" },
+      { error: "deleted_client", error_description: "The OAuth client was deleted." },
+    ]) {
+      const refused = refreshAccess(
+        fakeFetch([{ status: 400, body }]).impl,
+        { refreshToken: "rt", client: CLIENT },
+        NOW,
+      );
+      await expect(refused).rejects.toBeInstanceOf(DriveAuthError);
+      await expect(refused).rejects.toThrow(body.error_description);
+    }
+  });
+
+  it("a wrong secret or an outage is not a reconnect", async () => {
+    for (const [status, error] of [
+      [401, "invalid_client"],
+      [503, "temporarily_unavailable"],
+    ] as const) {
+      const failed = refreshAccess(
+        fakeFetch([{ status, body: { error } }]).impl,
+        { refreshToken: "rt", client: CLIENT },
+        NOW,
+      );
+      await expect(failed).rejects.toBeInstanceOf(DriveApiError);
+      await expect(failed).rejects.not.toBeInstanceOf(DriveAuthError);
+    }
   });
 
   it("reads the account and its storage under drive.file", async () => {

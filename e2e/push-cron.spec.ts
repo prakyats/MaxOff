@@ -7,6 +7,7 @@ import {
   pageHeader,
   rpcAs,
   serviceDelete,
+  serviceInsert,
   serviceRest,
   serviceSelect,
   serviceUpdate,
@@ -229,16 +230,15 @@ test.describe("push and email dispatch (cron)", () => {
 });
 
 /**
- * The Owner's morning summary (5B slice 7, owner decisions 2026-10-03): pg_cron calls
- * `digest_daily` at 08:00 IST; here the same function is called through the service role, then
- * one dispatch run emails it. One email to the Owner, nothing in their bell or Alerts, and a
- * second call the same day writes and sends nothing. The e2e server has no RESEND_API_KEY, so the
- * one email is recorded `not_configured` after being claimed and rendered (attempts 1): nothing
- * leaves the machine, and the claim is the proof it went out once.
+ * The Owner's morning message (v3.1 "One truth", owner-approved 30 Nov 2026; a push only since 23 Dec
+ * 2026, owner: "Only the notification"): pg_cron calls `digest_daily` at 08:00 IST; here the same
+ * function is called through the service role, then one dispatch run. Its title is the decisions
+ * waiting and its one delivery the push (tapping it opens Today). The same run emails the weekly
+ * summary beside it, so the email pass did run. Nothing in the Owner's bell or Alerts, and a second
+ * call the same day writes and sends nothing. The e2e server has no RESEND_API_KEY, so the weekly's
+ * email is recorded `not_configured` after being claimed (attempts 1): nothing leaves the machine.
  */
-// v3.1 "One truth" (owner-approved 30 Nov 2026): digest_daily writes the morning message: its title is the
-// decisions waiting, and it also goes as a push (tapping it opens Today); still once a day, never in Alerts.
-test.describe("the Owner's morning summary (digest_daily)", () => {
+test.describe("the Owner's morning message (digest_daily)", () => {
   test.describe.configure({ mode: "serial" });
   test.use({ storageState: storageStateFor("owner") });
 
@@ -248,9 +248,9 @@ test.describe("the Owner's morning summary (digest_daily)", () => {
     attempts: number;
     last_error: string | null;
   };
-  const deliveries = () =>
+  const deliveries = (kind: "owner_digest" | "owner_digest_weekly" = "owner_digest") =>
     serviceSelect<DigestDelivery>(
-      `notification_deliveries?select=channel,state,attempts,last_error,notifications!inner(kind)&notifications.kind=eq.owner_digest`,
+      `notification_deliveries?select=channel,state,attempts,last_error,notifications!inner(kind)&notifications.kind=eq.${kind}`,
     );
   const runDigest = async () =>
     (await (
@@ -260,37 +260,51 @@ test.describe("the Owner's morning summary (digest_daily)", () => {
   test.beforeAll(async () => {
     // The local stack keeps rows between runs: an earlier run's digest of today, or the database's own
     // 08:00 IST job (since v4.10.2), would make this one write nothing.
-    await serviceDelete("notifications?kind=eq.owner_digest");
+    await serviceDelete("notifications?kind=in.(owner_digest,owner_digest_weekly)");
     await ownTheDispatchQueue();
   });
 
-  test("one email and one push to the Owner, never in the bell or Alerts, and once a day", async ({
+  test("one push to the Owner and no email, never in the bell or Alerts, and once a day", async ({
     page,
     request,
   }) => {
     const ownerId = await memberIdOf(USERS.owner.email);
     expect(await runDigest()).toBe(1);
     const [row] = await serviceSelect<{
+      org_id: string;
       recipient_id: string;
       title: string;
       read_at: string | null;
-    }>("notifications?kind=eq.owner_digest&select=recipient_id,title,read_at");
+    }>("notifications?kind=eq.owner_digest&select=org_id,recipient_id,title,read_at");
     expect(row?.recipient_id).toBe(ownerId);
     expect(row?.title).toMatch(
       /^(Nothing waits for you|1 decision waits for you|\d+ decisions wait for you)$/,
     );
     expect(row?.read_at).toBeTruthy();
-    // One push row is queued with the message (v3.1); the email is the dispatcher's.
+    // One push row is queued with the message (v3.1). The weekly summary, written the same moment, is
+    // the digest that is emailed: the dispatcher's run takes it, and nothing for the morning message.
     expect((await deliveries()).map((d) => d.channel)).toEqual(["push"]);
+    const now = systemClock().toISOString();
+    await serviceInsert("notifications", {
+      org_id: row?.org_id,
+      recipient_id: ownerId,
+      kind: "owner_digest_weekly",
+      title: "Your week",
+      link: "/reports/end-of-day",
+      created_at: now,
+      read_at: now,
+    });
 
     await runDispatch(request);
-    const sent = await deliveries();
-    const email = sent.filter((d) => d.channel === "email");
-    expect(email).toHaveLength(1);
-    expect(email[0]).toMatchObject({ channel: "email", attempts: 1 });
-    expect(["sent", "failed"]).toContain(email[0]!.state);
-    if (email[0]!.state === "failed") expect(email[0]!.last_error).toBe("not_configured");
-    expect(sent.filter((d) => d.channel === "push")).toHaveLength(1);
+    expect(await deliveries("owner_digest_weekly")).toEqual([
+      expect.objectContaining({
+        channel: "email",
+        state: "failed",
+        attempts: 1,
+        last_error: "not_configured",
+      }),
+    ]);
+    expect((await deliveries()).map((d) => d.channel)).toEqual(["push"]);
 
     // Never in the Owner's Alerts, read or unread, and never counted.
     for (const unreadOnly of [false, true]) {
@@ -311,6 +325,6 @@ test.describe("the Owner's morning summary (digest_daily)", () => {
     // A second call the same IST day writes nothing, and the next run sends nothing more.
     expect(await runDigest()).toBe(0);
     await runDispatch(request);
-    expect(await deliveries()).toHaveLength(2);
+    expect(await deliveries()).toHaveLength(1);
   });
 });

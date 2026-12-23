@@ -122,6 +122,26 @@ describe("mapPostgresError", () => {
     expect(unique.message).not.toContain("members_email_key");
   });
 
+  it("says a character can't be saved, whichever layer refused it (v7.5)", () => {
+    // The two answers a real request gets: half of a character stops at the API, a zero in Postgres.
+    for (const [code, message] of [
+      ["PGRST102", "Empty or invalid json"],
+      ["22P05", "unsupported Unicode escape sequence"],
+    ] as const) {
+      const error = mapPostgresError({ code, message });
+      expect(error.code).toBe("VALIDATION");
+      expect(error.message).toBe(
+        "There's a character here that can't be saved. Remove it and try again.",
+      );
+    }
+  });
+
+  it("keeps any other request the API can't read a bug of ours, never the person's text", () => {
+    for (const message of ["All object keys must match", "Unexpected body"]) {
+      expect(mapPostgresError({ code: "PGRST102", message }).code).toBe("INTERNAL");
+    }
+  });
+
   it("maps unknown codes to INTERNAL", () => {
     expect(mapPostgresError({ code: "XX000", message: "internal" }).code).toBe("INTERNAL");
   });

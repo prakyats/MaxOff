@@ -243,9 +243,9 @@ select is((select array_agg(kind order by kind) from public.notification_kinds w
   'the actionable kinds (email fallback, kickoff 5 decision 6): assigned, changes requested and the decisions; 7A''s cycle generated, item sent back and items to decide; v4.0 D1''s two Drive notices to the Owner; v4.5''s files received, space held and daily limit; v5.0''s hand-in space notice to the Owner');
 select is((select array_agg(kind order by kind) from public.notification_kinds where always_email),
   array['escalation_cycle_undecided', 'escalation_delivery_missed', 'escalation_item_overdue', 'escalation_not_noted',
-        'escalation_overdue', 'member_unreachable', 'owner_digest', 'owner_digest_weekly', 'reminder_before_due_last',
+        'escalation_overdue', 'member_unreachable', 'owner_digest_weekly', 'reminder_before_due_last',
         'reminder_delivery_missed', 'reminder_event', 'reminder_item_overdue', 'reminder_overdue'],
-  'always emailed (5B decision 12): only 5.3''s last before-due, overdue and event reminders, the escalations, the Owner digest and the unreachable alert, and amendment C''s client-item overdue notice, escalations and the Owner''s missed-delivery reminder (Q9); no 5.1 kind (task assigned is fallback only)');
+  'always emailed (5B decision 12): only 5.3''s last before-due, overdue and event reminders, the escalations, the Owner''s weekly summary (his morning message is a push only since 23 Dec 2026, 221) and the unreachable alert, and amendment C''s client-item overdue notice, escalations and the Owner''s missed-delivery reminder (Q9); no 5.1 kind (task assigned is fallback only)');
 select ok(not (select actionable or always_email from public.notification_kinds where kind = 'task_comment'),
   'a comment is never email (5A decision 15)');
 select is((select schedule from cron.job where jobname = 'reminders_tick'), '*/5 * * * *',
@@ -256,6 +256,15 @@ select pg_temp.as_member('owner');
 insert into fx values ('asha', public.member_add_freelancer('Asha', null, null, pg_temp.fx('old')));
 select public.member_set_coordinator(pg_temp.fx('asha'), pg_temp.fx('coord'), 'handover');
 select pg_temp.as_system();
+-- v7.5: an alert about a task is written for somebody who can open it, so the two records these rows
+-- are about are real tasks with those people on them (taken away again after section 3).
+insert into public.tasks (id, org_id, title, task_type_id, priority, due_at, created_by, primary_owner_id)
+select pg_temp.fx(k), pg_temp.fx('org'), 'Fixture ' || k, pg_temp.type_id('Normal'), 'medium', pg_temp.due(),
+       pg_temp.fx('owner'), pg_temp.fx('staff1')
+from unnest(array['client_a', 'client_b']) k;
+insert into public.task_assignees (task_id, member_id, is_primary) values
+  (pg_temp.fx('client_a'), pg_temp.fx('staff1'), true), (pg_temp.fx('client_a'), pg_temp.fx('staff2'), false),
+  (pg_temp.fx('client_a'), pg_temp.fx('asha'), false), (pg_temp.fx('client_b'), pg_temp.fx('staff1'), true);
 select pg_temp.clear();
 
 select throws_ok($$ select app.notify(array[pg_temp.fx('staff1')], 'not_a_kind', 'x') $$,
@@ -342,6 +351,9 @@ select throws_ok($$ select public.notifications_mark_read('tasks', pg_temp.fx('c
 select pg_temp.as_member('staff1');
 select throws_ok(format($$ update public.notifications set recipient_id = %L $$, pg_temp.fx('owner')), '42501', null,
   'a row cannot be handed to someone else');
+select pg_temp.as_system();
+delete from public.task_assignees where task_id in (pg_temp.fx('client_a'), pg_temp.fx('client_b'));
+delete from public.tasks where id in (pg_temp.fx('client_a'), pg_temp.fx('client_b'));
 
 -- 4. push_subscriptions: own rows ---------------------------------------------------------------------
 select pg_temp.as_member('staff1');

@@ -460,6 +460,11 @@ export function clientCounts<C extends { id: string }>(
   });
 }
 
+/** "1 open task", "3 open tasks": beside a client of the Admin's, or someone who can't be reached. */
+export function openTaskWords(count: number): string {
+  return count === 1 ? "1 open task" : `${count} open tasks`;
+}
+
 // A risk's words -----------------------------------------------------------------------------------
 
 /**
@@ -548,7 +553,7 @@ export function riskWords(
       };
     }
     case "unreachable": {
-      const work = risk.openTasks === 1 ? "1 open task" : `${risk.openTasks} open tasks`;
+      const work = openTaskWords(risk.openTasks);
       return {
         title: context.nameOf(risk.memberId),
         detail: `No notification has reached them for 2 days · ${work}`,

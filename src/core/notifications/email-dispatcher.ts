@@ -27,9 +27,13 @@ import { type NotificationEmail, renderCombinedEmail } from "./email-content";
  * one `batchId`; they go as one email (`renderCombinedEmail`: the most urgent item names the
  * subject) and each row records the same outcome. A row without a batch is an email of its own.
  *
- * **The Owner's morning summary (5B slice 7)** is always an email of its own, rendered from its
- * payload (`renderDigestEmail`); a payload that is not a digest's is recorded failed
+ * **The Owner's weekly summary (6.5)** is always an email of its own, rendered from its payload
+ * (`renderWeeklyDigestEmail`); a payload that is not a digest's is recorded failed
  * `invalid_payload` at once (and reported), never retried, never sent half-rendered.
+ *
+ * **The Owner's morning message is a push only** (owner, 23 Dec 2026): `always_email` is off for
+ * its kind, so the claim hands none over. That flag is the one switch; its email is still rendered
+ * here, so turning the flag on again is all it would take.
  *
  * No `RESEND_API_KEY` (`sender` null): every claimed row is recorded failed `not_configured`
  * (visible in the deliveries, never counted against the ceilings), nothing is sent and nothing
@@ -164,7 +168,8 @@ async function dispatchEmailGroup(
   }
   let content: NotificationEmail;
   if (first.kind === DIGEST_KIND) {
-    // v3.1: the morning message (payload version 2); a digest queued before it keeps its own email.
+    // Never claimed while the morning message is a push only (see above). v3.1: payload version 2;
+    // an older payload keeps its own email.
     const morning = parseMorningPayload(first.payload);
     const payload = morning ? null : parseDigestPayload(first.payload);
     if (morning) {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { addISTDays } from "@/core/time";
+import { businessDate } from "@/core/time/business-date-schema";
 
 import { LEAVE_MAX_DAYS, LEAVE_REASON_MAX_LENGTH, OWNER_REASON_MIN_LENGTH } from "./limits";
 
@@ -13,7 +14,7 @@ const reason = z
   .optional()
   .transform((value) => (value ? value : null));
 
-const isoDate = (message: string) => z.iso.date({ error: message });
+const isoDate = businessDate;
 
 /** Which half of a half day (v1.9 W4): morning off or afternoon off; none for older requests. */
 const half = z

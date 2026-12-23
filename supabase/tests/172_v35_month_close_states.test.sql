@@ -232,12 +232,14 @@ select is(public.month_close_states() -> 'months', '[]'::jsonb, 'nothing closed 
 select is(public.month_close(pg_temp.mo('m3')), 1, 'the Owner closes m3');
 select is(public.month_close(pg_temp.mo('m1')), 1, 'and m1');
 select is(public.month_close_states() -> 'months',
-  (select jsonb_agg(jsonb_build_object('month', s.month, 'version', s.version, 'first_closed_at', s.closed_at)
+  (select jsonb_agg(jsonb_build_object('month', s.month, 'version', s.version, 'first_closed_at', s.closed_at,
+       'potential', s.data #> '{revenue,totals,potential}', 'achieved', s.data #> '{revenue,totals,achieved}')
      order by s.month)
    from public.month_snapshots s where s.org_id = pg_temp.fx('org')),
-  'the two closed months, oldest first: version 1 and its close time');
-select is(pg_temp.keys(public.month_close_states() -> 'months' -> 0), array['first_closed_at', 'month', 'version'],
-  'a month holds its month, version and first close only (no data, note or amount)');
+  'the two closed months, oldest first: version 1, its close time and its saved Potential and Achieved');
+select is(pg_temp.keys(public.month_close_states() -> 'months' -> 0),
+  array['achieved', 'first_closed_at', 'month', 'potential', 'version'],
+  'a month holds its month, version, first close and those two figures only (no other data, no note)');
 select public.billing_set_cycle_amount(pg_temp.fx('c3'), 7000);
 select is(public.month_correct(pg_temp.mo('m3'), 'The amount was agreed lower.'), 2, 'the Owner corrects m3');
 select ok((select (m ->> 'version')::int = 2

@@ -7,6 +7,10 @@ import { encryptToken } from "./token-crypto";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/db/service", () => ({ createServiceSupabase: () => null }));
+const captured: string[] = [];
+vi.mock("@/core/observability/capture", () => ({
+  captureException: (error: Error) => captured.push(error.message),
+}));
 
 const { connectionFor, runDriveSpaceCheck, withDrive } = await import("./server");
 
@@ -34,6 +38,7 @@ async function row(overrides: Record<string, unknown> = {}) {
     access_token_encrypted: await encryptToken("access-old", KEY),
     token_expires_at: new Date(NOW.getTime() + 30 * 60_000).toISOString(),
     root_folder_id: "root-1",
+    oauth_app: "main",
     ...overrides,
   };
 }
@@ -44,8 +49,13 @@ function google(script: {
   drive?: Array<{ status: number; body: unknown }>;
 }) {
   const seen: string[] = [];
+  /** Which app each token call named. */
+  const clients: (string | null)[] = [];
   const impl = (async (url: string | URL | Request, init?: RequestInit) => {
     const href = String(url);
+    if (href.includes("/token")) {
+      clients.push(new URLSearchParams(String(init?.body)).get("client_id"));
+    }
     seen.push(
       `${init?.method ?? "GET"} ${href.split("?")[0]} ${new Headers(init?.headers).get("authorization") ?? ""}`.trim(),
     );
@@ -54,7 +64,7 @@ function google(script: {
     if (!next) throw new Error(`no scripted answer for ${href}`);
     return new Response(JSON.stringify(next.body), { status: next.status });
   }) as typeof fetch;
-  return { impl, seen };
+  return { impl, seen, clients };
 }
 
 const service = (db: ReturnType<typeof fakeDb>) => db.client as unknown as ServiceSupabase;
@@ -132,6 +142,76 @@ describe("the Worker's access to Drive", () => {
       }),
     ).rejects.toThrow("invalid_client");
     expect(db.calls).toEqual([]);
+  });
+
+  describe("two Google apps (ADR-0020)", () => {
+    const OWN = {
+      GOOGLE_PERSONAL_CLIENT_ID: "own.apps.googleusercontent.com",
+      GOOGLE_PERSONAL_CLIENT_SECRET: "its-own-secret",
+    };
+    const renewed = { status: 200, body: { access_token: "access-new", expires_in: 3600 } };
+
+    it("a connection is renewed by the app that issued it, whichever one new sign-ins use", async () => {
+      for (const [name, value] of Object.entries(OWN)) vi.stubEnv(name, value);
+      for (const [app, client] of [
+        ["main", ENV.GOOGLE_OAUTH_CLIENT_ID],
+        ["personal", OWN.GOOGLE_PERSONAL_CLIENT_ID],
+      ] as const) {
+        const g = google({ token: [renewed] });
+        const connection = await connectionFor({
+          service: service(fakeDb({ rpc: () => ({ data: true }) })),
+          row: await row({ oauth_app: app, access_token_encrypted: null }),
+          fetchImpl: g.impl,
+          now: NOW,
+        });
+        expect(connection?.accessToken).toBe("access-new");
+        expect(g.clients).toEqual([client]);
+      }
+    });
+
+    it("an access of a replaced app tells the Owner to reconnect", async () => {
+      const db = fakeDb({ rpc: () => ({ data: true }) });
+      const g = google({ token: [{ status: 401, body: { error: "unauthorized_client" } }] });
+      expect(
+        await connectionFor({
+          service: service(db),
+          row: await row({ access_token_encrypted: null }),
+          fetchImpl: g.impl,
+          now: NOW,
+        }),
+      ).toBeNull();
+      expect(db.calls.map((c) => c.name)).toEqual(["drive_mark_needs_reconnect"]);
+    });
+
+    it("missing settings of its app: nothing asked, the connection kept, reported once", async () => {
+      const db = fakeDb({});
+      for (const app of ["personal", "personal", "a_later_one"]) {
+        const g = google({});
+        expect(
+          await connectionFor({
+            service: service(db),
+            row: await row({ oauth_app: app, access_token_encrypted: null }),
+            fetchImpl: g.impl,
+            now: NOW,
+          }),
+        ).toBeNull();
+        expect(g.seen).toEqual([]);
+      }
+      expect(db.calls).toEqual([]);
+      expect(captured).toEqual([
+        'Google Drive is connected through the "personal" app, whose settings are missing here',
+      ]);
+    });
+
+    it("an access that is still fresh needs no app at all", async () => {
+      const connection = await connectionFor({
+        service: service(fakeDb({})),
+        row: await row({ oauth_app: "personal" }),
+        fetchImpl: google({}).impl,
+        now: NOW,
+      });
+      expect(connection?.accessToken).toBe("access-old");
+    });
   });
 
   it("a changed DRIVE_TOKEN_KEY tells the Owner to reconnect (S3)", async () => {

@@ -145,6 +145,30 @@ export function trackCommit(track: NavTrack): NavTrack {
   return { ...track, committed: true };
 }
 
+/** A move as the person made it (`NavArrival`): when, from where, and whether it was a back. */
+export type NavDeparture = {
+  /** Where it goes, in full; null until something says (a tap made before hydration may not). */
+  to: string | null;
+  /** The address (path and search) it left. */
+  from: string;
+  /** When it was tapped, ms since the epoch. */
+  tappedAt: number;
+  /** A back or forward, not a tap or the app's own move. */
+  history: boolean;
+};
+
+/**
+ * A navigation begins while `current` is on its way (null: none is). A back or forward, and a tap
+ * that names another place, is a move of its own. Any other tap (the same link again, Retry, the
+ * outline of the screen on its way) is not: the person has waited since the first one, and left
+ * from there.
+ */
+export function departure(current: NavDeparture | null, next: NavDeparture): NavDeparture {
+  if (current === null || next.history) return next;
+  if (next.to === null || next.to === current.to) return current;
+  return current.to === null ? { ...current, to: next.to } : next;
+}
+
 /** What `NavProgress` knows about the navigation under way, each frame. */
 export type NavMoment = {
   /** The address shown differs from the one the navigation started from. */

@@ -5,7 +5,7 @@ import { DisconnectDriveButton } from "@/core/drive/components/disconnect-drive-
 import { DriveStatusRefresh } from "@/core/drive/components/drive-status-refresh";
 import { readDriveEnv } from "@/core/drive/env";
 import { readDriveStatus } from "@/core/drive/read";
-import { outcomeLine, spaceView, stateLine } from "@/core/drive/status";
+import { connectionView, outcomeLine, spaceView, stateLine } from "@/core/drive/status";
 import { checkThenRead } from "@/core/lib/start-early";
 import { cn } from "@/core/lib/utils";
 import { requirePermission } from "@/core/permissions/server";
@@ -29,9 +29,11 @@ const STATE_WORDS = {
 /**
  * Settings → Google Drive (v4.0, ADR-0010, `drive.manage`: the Owner only). First glance: is
  * the studio's Drive connected, which account, and how much space is left; the one action that
- * matters now (Connect, Reconnect) is the screen's solid button. Use another account and
- * Disconnect sit beside it. Without the Google settings on this environment, it says so and
- * offers nothing. Connect is a plain link: the Owner leaves for Google's own consent screen.
+ * matters now (Connect, Reconnect) is the screen's solid button. Use another account (the first
+ * Google app's only) and Disconnect sit beside it. Without the Google settings on this environment, it says so and
+ * offers nothing. Connect is a plain link: the Owner leaves for Google's own consent screen. Once
+ * the studio's own Google app is set up here (ADR-0020), it asks for one reconnect and says what
+ * Google will ask; until then nothing of it shows.
  */
 export default async function DriveSettingsPage({
   searchParams,
@@ -41,7 +43,8 @@ export default async function DriveSettingsPage({
   // Read together with the permission check, not after it (ARCHITECTURE §19).
   const [, status] = await checkThenRead(requirePermission("drive.manage"), readDriveStatus());
   const params = await searchParams;
-  const setUp = readDriveEnv().mode === "on";
+  const env = readDriveEnv();
+  const view = env.mode === "on" ? connectionView(status, env, formatDateTime) : null;
   const outcome = outcomeLine(typeof params.drive === "string" ? params.drive : null);
   const space = spaceView(status);
 
@@ -67,7 +70,7 @@ export default async function DriveSettingsPage({
           </p>
         ) : null}
 
-        {!setUp && status.state === "disconnected" ? (
+        {!view && status.state === "disconnected" ? (
           <EmptyState
             icon={CloudOffIcon}
             title="Not set up yet"
@@ -88,7 +91,14 @@ export default async function DriveSettingsPage({
                   {status.email}
                 </p>
               ) : null}
-              <p className="text-muted-foreground text-sm">{stateLine(status)}</p>
+              <p className="text-muted-foreground text-sm">
+                {stateLine(status, Boolean(view?.primary))}
+              </p>
+              {view?.through ? (
+                <p className="text-muted-foreground text-sm" data-slot="drive-through">
+                  {view.through}
+                </p>
+              ) : null}
             </div>
 
             {status.state === "connected" ? (
@@ -138,9 +148,29 @@ export default async function DriveSettingsPage({
               </div>
             ) : null}
 
-            {setUp ? (
+            {view?.notice || view?.consent ? (
+              <div
+                className="bg-attention-soft flex flex-col gap-1 rounded-md px-3 py-2 text-sm"
+                data-slot="drive-notice"
+              >
+                {view.notice ? <p>{view.notice}</p> : null}
+                {view.consent ? <p>{view.consent}</p> : null}
+              </div>
+            ) : null}
+
+            {view ? (
               <div className="flex flex-col gap-2 sm:flex-row" data-slot="drive-actions">
-                {status.state === "connected" ? (
+                {view.primary ? (
+                  <a
+                    href={CONNECT_HREF}
+                    data-variant="primary"
+                    data-size="default"
+                    className={cn(buttonVariants({ variant: "primary" }), "w-full sm:w-auto")}
+                  >
+                    {view.primary}
+                  </a>
+                ) : null}
+                {view.another ? (
                   <a
                     href={CONNECT_HREF}
                     data-variant="secondary"
@@ -149,16 +179,7 @@ export default async function DriveSettingsPage({
                   >
                     Use another account
                   </a>
-                ) : (
-                  <a
-                    href={CONNECT_HREF}
-                    data-variant="primary"
-                    data-size="default"
-                    className={cn(buttonVariants({ variant: "primary" }), "w-full sm:w-auto")}
-                  >
-                    {status.state === "needs_reconnect" ? "Reconnect" : "Connect Google Drive"}
-                  </a>
-                )}
+                ) : null}
                 {status.state !== "disconnected" ? <DisconnectDriveButton /> : null}
               </div>
             ) : (
@@ -167,6 +188,12 @@ export default async function DriveSettingsPage({
                 reconnected from here.
               </p>
             )}
+            {env.mode === "on" && env.personalFaults.length > 0 ? (
+              <p className="text-muted-foreground text-xs" data-slot="drive-app-faults">
+                The studio&apos;s own Google app isn&apos;t fully set up here. Missing or wrong:{" "}
+                <span className="[overflow-wrap:anywhere]">{env.personalFaults.join(", ")}</span>.
+              </p>
+            ) : null}
           </section>
         )}
       </div>

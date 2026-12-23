@@ -4,10 +4,10 @@
 // production. Real everything: the app's own screens, the studio's TEST Gmail Drive the Owner
 // connected on staging (never the studio account), Google's resumable sessions.
 //
-//   1. Signs in as the staging Owner the way `perf-probe.mjs` does (a magic link minted with the
-//      staging service key and never sent) and makes one test task as that member, through
-//      `task_create` with the member's own session: the Owner is its only person, so nobody else
-//      is told, and it has no client (it files under Internal/ in the test Drive).
+//   1. Signs in as the staging Owner (`scripts/lib/staging-signin.mjs`: a magic link minted with the
+//      staging service key and never sent; signed out when the run ends) and makes one test task as
+//      that member, through `task_create` with the member's own session: the Owner is its only
+//      person, so nobody else is told, and it has no client (it files under Internal/ in the test Drive).
 //   2. Opens the task on the preview and taps Get upload link; the link is masked in the log
 //      (::add-mask::) and never printed.
 //   3. In a fresh browser (no session), opens the link, types a name, and sends three small
@@ -26,8 +26,9 @@ import { join } from "node:path";
 
 import { chromium } from "@playwright/test";
 
+import { endSession, roleSession, stagingClients } from "./lib/staging-signin.mjs";
+
 const require = createRequire(import.meta.url);
-const { createClient } = require("@supabase/supabase-js");
 const { createServerClient } = require("@supabase/ssr");
 
 const env = (name) => {
@@ -73,31 +74,15 @@ function guard(base, supabaseUrl) {
   }
 }
 
-/** The staging Owner's session, as perf-probe.mjs mints it. */
-async function ownerSession(url, publishableKey, secretKey) {
-  const anon = createClient(url, publishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const service = createClient(url, secretKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const { data, error } = await service
-    .from("members")
-    .select("id, email")
-    .eq("role", "owner")
-    .eq("status", "active")
-    .limit(1);
-  if (error) throw new Error(`members read failed: ${error.message}`);
-  const member = data?.[0];
-  if (!member) throw new Error("no active Owner on staging");
-  const link = await service.auth.admin.generateLink({ type: "magiclink", email: member.email });
-  if (link.error) throw new Error(`generateLink failed: ${link.error.message}`);
-  const verified = await anon.auth.verifyOtp({
-    token_hash: link.data.properties.hashed_token,
-    type: "magiclink",
-  });
-  if (verified.error) throw new Error(`verifyOtp failed: ${verified.error.message}`);
-  return { session: verified.data.session, memberId: member.id, service };
+/** Ends the run's own session, once there is one (`ownerSession`). */
+let endSignIn = null;
+
+/** The staging Owner's session (`scripts/lib/staging-signin.mjs`), ended when the run ends. */
+async function ownerSession(supabaseUrl, publishableKey, secretKey) {
+  const clients = stagingClients({ supabaseUrl, publishableKey, secretKey });
+  const session = await roleSession(clients, "owner");
+  endSignIn = () => endSession(clients.service, session.access_token);
+  return { session, memberId: session.user.id, service: clients.service };
 }
 
 /** The session as the browser's cookies (the app's own writer, `@supabase/ssr`). */
@@ -385,6 +370,11 @@ async function main() {
 main()
   .catch((error) => {
     record("run", false, error instanceof Error ? error.message : String(error));
+  })
+  // The run's session ends with it, passed or failed.
+  .then(() => endSignIn?.())
+  .catch((error) => {
+    record("sign out", false, error instanceof Error ? error.message : String(error));
   })
   .finally(() => {
     const failed = results.filter((r) => !r.ok).length;

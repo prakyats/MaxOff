@@ -9,13 +9,14 @@ describe("workerSafeIntegrations", () => {
     { name: "InboundFilters" },
     { name: "ContextLines" },
     { name: "Http" },
+    { name: "ProcessSession" },
     { name: "Modules" },
     { name: "LocalVariablesAsync" },
     { name: "Context" },
     { name: "RequestData" },
   ];
 
-  it("drops every integration that reads the filesystem or the inspector", () => {
+  it("drops every integration that reads the filesystem or the inspector, and the sessions", () => {
     expect(workerSafeIntegrations(defaults).map((i) => i.name)).toEqual([
       "InboundFilters",
       "Http",

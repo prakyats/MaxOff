@@ -290,6 +290,11 @@ export function waitingWords(days: number): string {
   return `${dayFigure(days)} ${days <= 1 ? "day" : "days"} waiting for your review`;
 }
 
+/** A closed month's days that were still undecided when it was saved: "2½ days not decided at close". */
+export function undecidedAtCloseWords(days: number): string {
+  return `${dayFigure(days)} ${days <= 1 ? "day" : "days"} not decided at close`;
+}
+
 /**
  * v3.12 the person's month (the locked Reports design): additional leave shown with its sum,
  * "1 leave + 1 absent" (leave + ½ × half days + absent, only the parts above zero), or null when

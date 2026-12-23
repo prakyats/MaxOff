@@ -112,7 +112,7 @@ export const ADMIN_GUIDE: Guide = {
                   shot: "admin/today",
                 },
                 "Glance at Team today to see who is booked and who is free (“See who's free today” explains it).",
-                "Look at Client work and My clients for deliverables due soon.",
+                "Look at Client work for deliverables due soon, then at My clients: each one says what is overdue, how many tasks are open and how many deliverables are done.",
                 "Check My tasks, then This week for what is coming.",
               ],
             },
@@ -205,7 +205,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Client work lists deliverables on your clients that are overdue or due this week, each with its client and the day it is planned; its project and its stages are one tap in. After the first five, “See all N” opens the rest. Each row offers “Next: ‹stage›”, which ticks that stage with Undo, until every stage is ticked; then it offers Mark done. My clients is the clients you run, each with how many tasks are late, or how many are open when none is; one that is not Active shows its state beside its name (for example “· Paused”). My tasks shows your own tasks that are not noted (the amber “Note it” chip), have changes requested, are overdue or are due today. A shoot, visit or meeting says its day and time, and its deadline when that is not its end (“Mon 21 Dec · 2 – 4 pm · due today, 6 pm”). This week shows the next seven days, one line each, the time and then the name: holidays, events, your own deadlines (“Due 6 pm”) and your own leave. The place is on the event itself, one tap in. Issues appears only when something is wrong on a task you created or check: an assignee on leave on a deadline day, or someone who can’t be reached. Each issue shows the reason as a chip, such as “On leave”, with the plain words under the task. Tap anywhere on a task row, its chips included, to open the task.",
+              text: "Client work lists deliverables on your clients that are overdue or due this week, each with its client and the day it is planned; its project and its stages are one tap in. After the first five, “See all N” opens the rest. Each row offers “Next: ‹stage›”, which ticks that stage with Undo, until every stage is ticked; then it offers Mark done. My clients is the clients you run, each with what is overdue first (a red dot), then how many tasks are open and how many deliverables are done (“1 overdue · 3 open tasks · Deliverables 4/6 done”); one that is not Active shows its state beside its name (for example “· Paused”). My tasks shows your own tasks that are not noted (the amber “Note it” chip), have changes requested, are overdue or are due today. A shoot, visit or meeting says its day and time, and its deadline when that is not its end (“Mon 21 Dec · 2 – 4 pm · due today, 6 pm”). This week shows the next seven days, one line each, the time and then the name: holidays, events, your own deadlines (“Due 6 pm”) and your own leave. The place is on the event itself, one tap in. Issues appears only when something is wrong on a task you created or check: an assignee on leave on a deadline day, or someone who can’t be reached. Each issue shows the reason as a chip, such as “On leave”, with the plain words under the task. Tap anywhere on a task row, its chips included, to open the task.",
             },
             {
               kind: "note",
@@ -753,7 +753,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "All tasks shows every open task and the latest finished ones.",
+              text: "All tasks shows every open task you can see, and the latest finished ones: the tasks you are on, the ones you made or check, and those on your clients. A task only the Owner is on is not listed, even on your client, unless you made it or check it. The Calendar shows when the Owner is busy.",
             },
             {
               kind: "steps",

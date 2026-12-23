@@ -1,8 +1,8 @@
 # The calm Today: the Owner's phone walk (about 6 minutes)
 
-Use the **app on your phone**, on the **preview** of this release (`https://calm-today-maxoff-staging.pixoraclips.workers.dev`, head ‹sha at READY›), never on the live app. Staging sign-ins only: you (Owner), the test Admin, the test Crew member.
+Use the **app on your phone**, on the **preview** of this release (`https://calm-today-maxoff-staging.pixoraclips.workers.dev`, head 4d28fd1), never on the live app. Staging sign-ins only: you (Owner), the test Admin, the test Crew member.
 
-Nothing to prepare: what you need is there already, named **WALK calm**. The builder takes it away after your walk.
+**Walked and approved on 23 December 2026.** What it used was named **WALK calm**; the builder takes it away.
 
 Each step: **do this → you should see this.**
 

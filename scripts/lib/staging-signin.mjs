@@ -1,8 +1,10 @@
-// Signing in on STAGING as one member, for tools that look at staging or a branch preview: the
-// design screenshots (`scripts/staging-shots.mjs`) and the builder's walk (`playwright.walk.config.ts`,
-// CLAUDE.md "builder walks it first"). The probe's magic-link mint: the first active member of the
-// role, a magic link from the service key, verified, then the SSR cookies the app reads.
-// Staging and its *.workers.dev previews only, never production's Supabase project.
+// Signing in as one member, for every tool that looks at staging or a branch preview: the design
+// screenshots (`scripts/staging-shots.mjs`), the builder's walk (`playwright.walk.config.ts`,
+// CLAUDE.md "builder walks it first"), the perf probe, and the upload round trip and pen test. The
+// first active member of the role, a magic link from the service key (never sent), verified, then the
+// SSR cookies the app reads. Staging and its *.workers.dev previews only, never production's project.
+// One place on purpose: no other script reads a member's address or mints a session, nothing here
+// returns the address, and whoever signs in ends the session (`tests/workflow-evidence.test.ts`).
 // Static imports, no `import.meta`: the walk's global setup loads this file through Playwright's
 // TypeScript loader, which compiles it to CommonJS (`import.meta` broke it there, 19 Dec 2026).
 import { createServerClient } from "@supabase/ssr";
@@ -128,16 +130,12 @@ export async function signEveryoneOut(clients, earlier = []) {
 }
 
 /**
- * Signs in as the first active staging member of `role` and returns the session, its cookies for the
- * app's host (Playwright's cookie shape), the member's email, the service client, and `end`, which signs
- * the session out (`endSession`).
+ * A session as the first active member of `role`, or of the account named by `email` (a local one).
+ * The session only: whose address it is stays here.
  */
-export async function stagingSession({ base, role, supabaseUrl, publishableKey, secretKey }) {
-  const hostname = assertStagingTarget({ base, supabaseUrl, role });
-  const clients = stagingClients({ supabaseUrl, publishableKey, secretKey });
-  const { service } = clients;
-
-  const members = await service
+export async function roleSession(clients, role, email) {
+  if (email) return sessionFor(clients, email);
+  const members = await clients.service
     .from("members")
     .select("email")
     .eq("role", role)
@@ -145,9 +143,21 @@ export async function stagingSession({ base, role, supabaseUrl, publishableKey, 
     .order("created_at", { ascending: true })
     .limit(1);
   if (members.error) throw new Error(`members read failed: ${members.error.message}`);
-  const email = members.data?.[0]?.email;
-  if (!email) throw new Error(`no active ${role} on staging`);
-  const session = await sessionFor(clients, email);
+  const first = members.data?.[0]?.email;
+  if (!first) throw new Error(`no active ${role} on this project`);
+  return sessionFor(clients, first);
+}
+
+/**
+ * Signs in as the first active staging member of `role` and returns the session, its cookies for the
+ * app's host (Playwright's cookie shape), the service client, and `end`, which signs the session out
+ * (`endSession`).
+ */
+export async function stagingSession({ base, role, supabaseUrl, publishableKey, secretKey }) {
+  const hostname = assertStagingTarget({ base, supabaseUrl, role });
+  const clients = stagingClients({ supabaseUrl, publishableKey, secretKey });
+  const { service } = clients;
+  const session = await roleSession(clients, role);
 
   const jar = new Map();
   const ssr = createServerClient(supabaseUrl, publishableKey, {
@@ -172,5 +182,5 @@ export async function stagingSession({ base, role, supabaseUrl, publishableKey, 
     sameSite: "Lax",
   }));
   const end = () => endSession(service, session.access_token);
-  return { cookies, email, service, session, end };
+  return { cookies, service, session, end };
 }

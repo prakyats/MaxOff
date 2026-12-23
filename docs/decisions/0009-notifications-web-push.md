@@ -28,3 +28,5 @@ Notifications are core to accountability (acknowledgement, reminders, escalation
 - **Email has two ceilings:** the per-person daily cap (20) and an **org-wide daily ceiling** (`org_settings.email_daily_cap_org`, default 90, because Resend's free plan is 100 a day for the whole account). Over either, the delivery is recorded `skipped_cap`. Invites, password and email-change mails are never counted and never skipped.
 - **Email fallback for people with no working push is limited to actionable kinds** (WORKFLOWS "Settled at kickoff 5").
 
+## Amendment 2026-12-23 (owner: "Only the notification"): the morning message is a push only
+- The Owner's 08:00 IST morning message goes out by push alone, with no email in its place when no phone of the Owner's has notifications on (what waits is on Today). "The Owner digest" above is the weekly summary, which stays an email. The rule and the switch: WORKFLOWS §9a "The morning message".

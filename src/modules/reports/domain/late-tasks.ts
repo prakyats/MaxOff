@@ -98,9 +98,12 @@ export function lateCharts(facts: readonly DelayFact[]): {
   };
 }
 
-/** "Employees · 14 in the period: 6 completed late · 8 overdue now". */
-export function lateHeadingWords(counts: LateCounts): string {
-  return `Employees · ${counts.total} in the period: ${counts.late} completed late · ${counts.overdue} overdue now`;
+/**
+ * "Employees · 14 in the period: 6 completed late · 8 overdue now"; a closed month's saved figures
+ * say "2 overdue at close" (owner 22 Dec 2026).
+ */
+export function lateHeadingWords(counts: LateCounts, saved = false): string {
+  return `Employees · ${counts.total} in the period: ${counts.late} completed late · ${counts.overdue} overdue ${saved ? "at close" : "now"}`;
 }
 
 /** "Freelancers apart: 1 completed late · 1 overdue". */

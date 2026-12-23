@@ -106,6 +106,21 @@ smoke step failed, Sentry errors spike with the new release tag, UptimeRobot ale
   - The rolled-back Worker keeps the secrets of the deployment it goes back to _(unverified: check in
     the dashboard)_. If a secret was rotated in the bad release, check the app still answers.
   - The next `v*` tag deploys forward again, so the rollback holds only until the fix is tagged.
+  - **Google Drive (v5.5, ADR-0020).** Settings → Google Drive says "Through the studio's own Google app"
+    once the Owner has moved to it. From then on, **don't roll back to a deployment from before the one that
+    first carried the two `GOOGLE_PERSONAL_*` values**, the release that brought the second app included: a
+    deployment keeps the secrets it was made with, and without those two the connection can't be renewed.
+    Uploads fail within the hour. Fix forward, or roll back only as far as that deployment.
+    - **If it has happened: deploy the newer release again.** The connection then works as before. Don't tap
+      Disconnect: the same account can't come back through the first app.
+    - On the release that brought the second app, Settings says that the app's settings are missing. On an
+      older one it may still say Connected, or "Needs reconnecting" if Google refused the renewal; then the
+      Owner taps Reconnect once when the newer release is back.
+    - Only if an older release has to run for longer: there, Use another account → the same account makes it
+      work, but files added since the move read "Removed in Drive", and a task first filed since the move gets a
+      second folder of the same name, which MaxOff then stays in. After the newer release is back, the Owner
+      taps Reconnect once.
+    - Nothing in Drive is lost either way.
 - **Fix forward:** a PR with the fix, its tests and full CI green on `main`, then the **Owner** tags the
   next `v*` patch (for example `v2.0.1`) and approves the `production` environment. No session tags or
   approves.
