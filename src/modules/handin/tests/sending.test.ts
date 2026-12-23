@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Result } from "@/core/errors/result";
 import type * as Upload from "@/core/upload";
 import type { SendChunk } from "@/core/upload";
-import { anySending } from "@/core/upload/sending";
+import { anySending, stopAllSending } from "@/core/upload/sending";
 import { signedOutShown } from "@/core/ui/connection/app-updated";
 
 /**
@@ -19,7 +19,14 @@ type Row = {
   reason: string | null;
   session: string | null;
 };
-type Body = { name: string; size: number; fileId?: string; sessionGone?: boolean; reason?: string };
+type Body = {
+  viewerId: string;
+  name: string;
+  size: number;
+  fileId?: string;
+  sessionGone?: boolean;
+  reason?: string;
+};
 
 const world = {
   rows: [] as Row[],
@@ -35,6 +42,10 @@ const world = {
   damaged: false,
   /** The person's session has ended. */
   signedOut: false,
+  /** Who is signed in here. */
+  who: "rohan",
+  /** MaxOff can't be reached for the end of a file, good or bad. */
+  noEnds: false,
   hashed: 0,
   cancelled: 499,
   /** Starts asked for. */
@@ -102,6 +113,9 @@ vi.mock("@/core/http/background", () => ({
   postInBackground: async (path: string, body: Body): Promise<Result<unknown>> => {
     await Promise.resolve();
     if (world.signedOut) return { ok: false, error: { code: "UNAUTHENTICATED", message: "" } };
+    if (body.viewerId !== world.who) return { ok: false, error: { code: "CONFLICT", message: "" } };
+    if (world.noEnds && ["/api/handin/finish", "/api/handin/fail"].includes(path))
+      return { ok: false, error: { code: "INTERNAL", message: "" } };
     if (path === "/api/handin/start") {
       const answer = answerStart(body);
       await world.answers;
@@ -113,6 +127,8 @@ vi.mock("@/core/http/background", () => ({
       file.reason = world.damaged ? "damaged" : null;
       file.session = null;
     }
+    if (path === "/api/handin/finish")
+      return ok({ state: file?.state === "done" ? "done" : "failed" });
     if (path === "/api/handin/fail" && file?.state === "uploading") {
       file.state = "failed";
       file.reason = body.reason ?? null;
@@ -199,6 +215,8 @@ beforeEach(() => {
     busy: false,
     damaged: false,
     signedOut: false,
+    who: "rohan",
+    noEnds: false,
     hashed: 0,
     cancelled: 499,
   });
@@ -316,6 +334,99 @@ describe("sending files to a task", () => {
     expect(world.rows).toHaveLength(1);
     // Read once, however often it is sent: a big video takes a while.
     expect(world.hashed).toBe(1);
+  });
+
+  it.each(["Try again", "picked again"])(
+    "%s while MaxOff still can't be told that it failed: the old failure doesn't arrive afterwards",
+    async (how) => {
+      world.down = true;
+      world.noEnds = true;
+      addFiles(adding(), [photo("reel.mp4")], nothing);
+      await until("given up", () => status("reel.mp4") === "failed", 1000);
+      expect(row("reel.mp4").state).toBe("uploading");
+
+      // The line is back: the file goes on, and what is still owed gets through too.
+      world.down = false;
+      const go = hold();
+      if (how === "Try again") sendAgain(adding(), [keyOf("reel.mp4")]);
+      else addFiles(adding(), [photo("reel.mp4")], nothing);
+      world.noEnds = false;
+      const seen = new Set<string>();
+      for (let turn = 0; turn < 60; turn += 1) {
+        await vi.advanceTimersByTimeAsync(1000);
+        seen.add(row("reel.mp4").state);
+      }
+      expect([...seen]).toEqual(["uploading"]);
+      go();
+      await until("in", () => status("reel.mp4") === "in", 100);
+    },
+  );
+
+  it("Google has it but MaxOff hasn't answered: it says Finishing…, and closing MaxOff is still asked about", async () => {
+    world.noEnds = true;
+    const asked = world.starts;
+    addFiles(adding(), [photo("reel.mp4")], nothing);
+    await until("Google has it", () => status("reel.mp4") === "finishing");
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect([status("reel.mp4"), anySending()]).toEqual(["finishing", true]);
+    // Picked again meanwhile: it is on its way already.
+    expect(addFiles(adding(), [photo("reel.mp4")], nothing)).toEqual([]);
+    expect(world.starts).toBe(asked + 1);
+
+    world.noEnds = false;
+    await until("in", () => status("reel.mp4") === "in", 1000);
+    expect([row("reel.mp4").state, anySending()]).toEqual(["done", false]);
+  });
+
+  it("MaxOff finds it damaged: it never reads In Drive", async () => {
+    world.damaged = true;
+    const seen = new Set<string | null>();
+    adding().listeners.add(() => seen.add(status("clip.mp4")));
+    addFiles(adding(), [photo("clip.mp4")], nothing);
+    await until("said", () => status("clip.mp4") === "failed");
+    expect(seen).not.toContain("in");
+    expect(anySending()).toBe(false);
+  });
+
+  it("somebody else signs in here meanwhile: nothing goes under their name, and it goes on for its own person", async () => {
+    const go = hold();
+    const names = Array.from({ length: 9 }, (_, index) => `C_${index + 1}.jpg`);
+    addFiles(adding(), names.map(photo), nothing);
+    await until("six on their way", () => world.rows.length === 6);
+    world.who = "asha";
+    go();
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    expect(world.rows.map((one) => one.state)).toEqual(Array(6).fill("uploading"));
+    // Nobody is signed out, so nobody is told so.
+    expect(signedOutShown()).toBe(false);
+
+    world.who = "rohan";
+    const failed = () => shown().filter((one) => one.status === "failed");
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    sendAgain(
+      adding(),
+      failed().map((one) => one.key),
+    );
+    await until("all in", () => shown().every((one) => one.status === "in"), 1000);
+    expect(world.rows.filter((one) => one.state === "done")).toHaveLength(9);
+  });
+
+  it("signing out stops them all; back again, the same files carry on", async () => {
+    const go = hold();
+    const names = Array.from({ length: 9 }, (_, index) => `D_${index + 1}.jpg`);
+    addFiles(adding(), names.map(photo), nothing);
+    await until("six on their way", () => world.rows.length === 6);
+    stopAllSending();
+    const asked = world.starts;
+    go();
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    expect(world.starts).toBe(asked);
+    expect(anySending()).toBe(false);
+    expect(world.rows.map((one) => one.state)).toEqual(Array(6).fill("uploading"));
+
+    addFiles(adding(), names.map(photo), nothing);
+    await until("all in", () => shown().every((one) => one.status === "in"), 500);
+    expect(world.rows).toHaveLength(9);
   });
 
   it("one that goes on again by itself half a minute later is on its way in MaxOff too", async () => {

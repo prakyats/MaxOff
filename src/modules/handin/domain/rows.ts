@@ -12,9 +12,14 @@ export type SendState =
   | { state: "waiting" }
   | { state: "uploading"; sent: number; total: number; inFlight?: number }
   | { state: "paused"; sent: number; total: number }
+  /** Google has all of it, MaxOff hasn't said so yet. */
+  | { state: "finishing" }
   | { state: "done" }
   | { state: "failed"; reason: string; canRetry: boolean }
   | { state: "refused"; refused: string };
+
+/** MaxOff looked at it in Drive and didn't take it: its own list says why. */
+export const NOT_WHOLE = "not taken by MaxOff";
 
 /** A file this device was given, for as long as MaxOff stays open. */
 export type SendingFile = {
@@ -66,6 +71,7 @@ export type RowStatus =
   | "starting"
   | "waiting"
   | "paused"
+  | "finishing"
   | "failed"
   | "not_added"
   | "stuck"
@@ -138,6 +144,8 @@ function sendStanding(send: SendState): Standing {
         : standing("uploading", { percent: percentOf(send) });
     case "paused":
       return standing("paused");
+    case "finishing":
+      return standing("finishing");
     case "done":
       return standing("in");
     case "failed":
@@ -147,7 +155,9 @@ function sendStanding(send: SendState): Standing {
           ? null
           : send.reason.startsWith("unreadable")
             ? "This device couldn't read it. Add it again."
-            : "Google refused it. Add it again.",
+            : send.reason === NOT_WHOLE
+              ? "Add it again."
+              : "Google refused it. Add it again.",
       });
     case "refused":
       return standing("not_added", {
@@ -190,7 +200,8 @@ function saysNothing(send: SendState): boolean {
  * is the server's to say.
  */
 function serverKnows(file: ListedFile, send: SendState): boolean {
-  if (file.state === "failed") return send.state === "done";
+  if (file.state === "failed")
+    return send.state === "done" || (send.state === "failed" && send.reason === NOT_WHOLE);
   return file.state === "done" || file.state === "missing_in_drive";
 }
 
@@ -298,7 +309,7 @@ export function uploadRows({
 
 /** On its way, from here or from someone else's device. */
 export function isComing(row: Pick<UploadRow, "status">): boolean {
-  return ["uploading", "starting", "waiting", "paused"].includes(row.status);
+  return ["uploading", "starting", "waiting", "paused", "finishing"].includes(row.status);
 }
 
 /** The viewer is the one who can put it right. */
@@ -348,6 +359,7 @@ const STATUS_WORDS: Record<RowStatus, string> = {
   starting: "Starting…",
   waiting: "Waiting",
   paused: "Waiting for a connection",
+  finishing: "Finishing…",
   failed: "Failed",
   not_added: "Not added",
   stuck: "Stuck",
@@ -377,16 +389,16 @@ export function sentSoFar(sending: Iterable<SendingFile>): SoFar {
     if (send.state === "done") {
       sum.done += 1;
       sum.bytesDone += size;
-    } else if (send.state === "uploading" || send.state === "paused") sum.bytesDone += send.sent;
+    } else if (send.state === "finishing") sum.bytesDone += size;
+    else if (send.state === "uploading" || send.state === "paused") sum.bytesDone += send.sent;
   }
   return sum;
 }
 
-/** This device is still sending: MaxOff has to stay open. */
+/** This device is still sending, or MaxOff doesn't know yet that a file is in: it has to stay open. */
 export function isSending(sending: Iterable<SendingFile>): boolean {
   for (const { send } of sending) {
-    if (send.state === "uploading" || send.state === "waiting" || send.state === "paused")
-      return true;
+    if (["uploading", "waiting", "paused", "finishing"].includes(send.state)) return true;
   }
   return false;
 }

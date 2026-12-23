@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { droppedFiles } from "@/core/upload/folders";
+import { toast } from "sonner";
+
+import { droppedFiles, unreadWords } from "@/core/upload/folders";
 
 /** The browser says "still over" several times a second; without a word for this long, they left. */
 const LEFT_MS = 700;
 
 /**
- * Files or folders dropped anywhere on the page are added (a laptop): true while some are held over it.
+ * Files or folders dropped anywhere on the page are added (a laptop), and what couldn't be read is said:
+ * true while some are held over it.
  */
 export function useDrop(on: boolean, add: (files: readonly File[]) => void): boolean {
   const [over, setOver] = useState(false);
@@ -35,7 +38,16 @@ export function useDrop(on: boolean, add: (files: readonly File[]) => void): boo
       if (!carriesFiles(event) || !event.dataTransfer || event.defaultPrevented) return;
       event.preventDefault();
       isOver(false);
-      void droppedFiles(event.dataTransfer).then((files) => latest.current(files));
+      void droppedFiles(event.dataTransfer).then(({ files, unread }) => {
+        latest.current(files);
+        const words = unreadWords(unread);
+        // It stays until it is read: the list has no row for a file the browser couldn't open.
+        if (words)
+          toast.error(`${words} Pick them with Upload files.`, {
+            duration: Infinity,
+            action: { label: "OK", onClick: () => undefined },
+          });
+      });
     };
     window.addEventListener("dragover", onOver);
     window.addEventListener("drop", onDrop);
