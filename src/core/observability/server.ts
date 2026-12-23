@@ -18,8 +18,12 @@ export const WORKER_UNSAFE_INTEGRATIONS: readonly string[] = [
   "Context",
 ];
 
+/** "Release health": a session sent beside every error, that nobody reads (`client-sdk.ts`). */
+const SERVER_UNUSED_INTEGRATIONS: readonly string[] = ["ProcessSession"];
+
 export function workerSafeIntegrations<T extends { name: string }>(defaults: T[]): T[] {
-  return defaults.filter((integration) => !WORKER_UNSAFE_INTEGRATIONS.includes(integration.name));
+  const left = [...WORKER_UNSAFE_INTEGRATIONS, ...SERVER_UNUSED_INTEGRATIONS];
+  return defaults.filter((integration) => !left.includes(integration.name));
 }
 
 /** Called once from `src/instrumentation.ts` on the Node.js runtime (the Worker). */

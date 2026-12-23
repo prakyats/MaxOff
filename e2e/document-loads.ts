@@ -1,7 +1,8 @@
-import { type BrowserContext, type Page, type Request } from "@playwright/test";
+import { type BrowserContext, type Page, type Request, test as base } from "@playwright/test";
 
 import { systemClock } from "../src/core/time";
 
+import { LANDS_WITHIN_MS, markStepsBack, stepBackLanded } from "./step-back";
 import { TraversalAllowance } from "./traversal-allowance";
 
 /**
@@ -79,9 +80,10 @@ export class DocumentLoadWatcher {
     context.on("page", (page) => this.watch(page));
   }
 
-  /** Attached before any page: the tap trace for every document the context opens. */
+  /** Attached before any page: the tap trace and the steps back of every document it opens. */
   static async install(context: BrowserContext): Promise<DocumentLoadWatcher> {
     await context.addInitScript(traceTaps);
+    await context.addInitScript(markStepsBack);
     return new DocumentLoadWatcher(context);
   }
 
@@ -109,9 +111,22 @@ export class DocumentLoadWatcher {
       });
     };
     const originalGoto = page.goto.bind(page);
-    page.goto = (url, options) => expectAround(() => originalGoto(url, options));
+    // Neither meets a step back of the app's that is still landing (`step-back.ts`).
+    const landed = async () => {
+      if (await stepBackLanded(page)) return;
+      const description = `history.back() on ${page.url()} did not land in ${LANDS_WITHIN_MS} ms`;
+      this.note(description);
+      base.info().annotations.push({ type: "a step back that never landed", description });
+    };
+    page.goto = async (url, options) => {
+      await landed();
+      return expectAround(() => originalGoto(url, options));
+    };
     const originalReload = page.reload.bind(page);
-    page.reload = (options) => expectAround(() => originalReload(options));
+    page.reload = async (options) => {
+      await landed();
+      return expectAround(() => originalReload(options));
+    };
     // A traversal Playwright resolved `null` on a same-document write of the page it left (Next's
     // hydration `replaceState`): its real load of the target entry starts after the call, and is
     // let through once, strictly (`TraversalAllowance`, fix-goback-guard).

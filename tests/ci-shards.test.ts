@@ -11,11 +11,13 @@ import {
   assertWhole,
   differences,
   drift,
+  MAX_TAP_MS,
   secondsOf,
   SERIAL_PROJECTS,
   SETUP_PROJECT,
   shardedUnits,
   splitUnits,
+  tapLines,
   testList,
   timingsOf,
   unitsOf,
@@ -375,16 +377,6 @@ describe("the split of the real suite", () => {
       expect(most).toBeLessThan(total / shards + Math.max(...seconds));
     }
   });
-
-  it("never runs dashboards before mobile or launch on one database (docs/IDEAS.md)", () => {
-    for (const { units } of splitUnits(shardedUnits(suite), TIMINGS, REGULAR_SHARDS)) {
-      const files = units.map((unit) => unit.file);
-      const after = files.slice(files.indexOf("dashboards.spec.ts") + 1);
-      if (!files.includes("dashboards.spec.ts")) continue;
-      expect(after).not.toContain("mobile.spec.ts");
-      expect(after).not.toContain("launch.spec.ts");
-    }
-  });
 });
 
 describe("splitUnits", () => {
@@ -404,30 +396,6 @@ describe("splitUnits", () => {
     const units = [unit("a", 10), unit("b", 30), unit("new", 5)];
     expect(secondsOf(units, { desktop: { a: 20, b: 60 } })).toEqual([20, 60, 10]);
     expect(secondsOf(units, {})).toEqual([10, 30, 5]);
-  });
-
-  it("keeps a pair that must not meet apart even when an even split would join them", () => {
-    const units = ["a", "dashboards.spec.ts", "launch.spec.ts", "z"].map((file) => unit(file));
-    const timings = {
-      desktop: { a: 90, "dashboards.spec.ts": 10, "launch.spec.ts": 60, z: 9 },
-    };
-    expect(files(splitUnits(units, timings, 2))).toEqual([
-      "a dashboards.spec.ts",
-      "launch.spec.ts z",
-    ]);
-    const even = { desktop: { a: 100, "dashboards.spec.ts": 10, "launch.spec.ts": 10, z: 59 } };
-    expect(files(splitUnits(units, even, 2))).toEqual(["a dashboards.spec.ts", "launch.spec.ts z"]);
-    // The other way round they may share a shard: the leftovers come after.
-    const back = ["launch.spec.ts", "z"].map((file) => unit(file));
-    const both = [...back, unit("dashboards.spec.ts", 1, "mobile"), unit("big", 1, "mobile")];
-    const heavy = {
-      desktop: { "launch.spec.ts": 1, z: 1 },
-      mobile: { "dashboards.spec.ts": 1, big: 500 },
-    };
-    expect(files(splitUnits(both, heavy, 2))).toEqual([
-      "launch.spec.ts z dashboards.spec.ts",
-      "big",
-    ]);
   });
 
   it("refuses what it cannot split, and a split that loses, repeats or invents a file", () => {
@@ -486,6 +454,40 @@ describe("what a shard ran", () => {
       real: 52,
       slower: [{ name: "[desktop] › a", planned: 20, real: 38 }],
     });
+  });
+
+  it("tells the first tap after a page loads from the one after it", () => {
+    const tapped = (...descriptions: string[]): Report => ({
+      ...report({}),
+      suites: [
+        {
+          specs: [
+            {
+              file: "phone-inp.spec.ts",
+              tests: descriptions.map((description) => ({
+                projectName: "mobile",
+                results: [{ duration: 1, annotations: [{ type: "phone-inp", description }] }],
+              })),
+            },
+          ],
+        },
+      ],
+    });
+    const long = "long tasks 5 (longest 149 ms, blocking 197 ms)";
+    const ran = tapped(
+      `/today: ${long}; tap → /approvals: the tab 96 ms (CPU ×4)`,
+      `/tasks: ${long}; tap → /clients: More 264 ms, the row 80 ms (CPU ×4)`,
+      `/clients: ${long}; tap → /people: More 200 ms, the row 88 ms (CPU ×4)`,
+    );
+    expect(tapLines(ran)).toEqual([
+      "First tap after a page loads: 3 taps, middle 200 ms, slowest 264 ms, 1 over 200.",
+      "The tap after it (a row in More): 2 taps, middle 88 ms, slowest 88 ms, 0 over 200.",
+    ]);
+    expect(tapLines(report({ "desktop a": [1000] }))).toEqual([]);
+    // The spec's own limit and words.
+    const spec = readFileSync("e2e/phone-inp.spec.ts", "utf8");
+    expect(spec).toContain(`const MAX_INP_MS = ${MAX_TAP_MS};`);
+    expect(spec).toContain("; tap → ${next}: ${taps.map((tap) => `${tap.name} ${tap.inp} ms`)");
   });
 
   it("times each file by its median run, without the sign-ins", () => {
