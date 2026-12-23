@@ -6,7 +6,7 @@ import type { ISODate } from "@/core/time";
 import { StickyActions } from "@/core/ui/composites/sticky-actions";
 import { markLive } from "@/core/ui/navigation/attributes";
 
-import { type CalendarDay, type CalendarScope, weekLabel } from "../domain/calendar";
+import { type CalendarDay, weekLabel } from "../domain/calendar";
 import { crewNames, type CrewSource, crewOn } from "../domain/crew";
 import { CalmDay } from "./calm-day";
 import { DayView } from "./day-view";
@@ -30,11 +30,8 @@ export function CrewViews({
   days,
   selected,
   today,
-  scope,
   crew,
-  person,
   filtered,
-  others,
   action,
   onDay,
 }: {
@@ -43,14 +40,9 @@ export function CrewViews({
   days: readonly CalendarDay[];
   selected: ISODate;
   today: ISODate;
-  scope: CalendarScope;
   crew: CrewSource;
-  /** The people filter's one person, or null: whose bookings the Week's lines say. */
-  person: string | null;
   /** Any filter is on: an empty day is the filter's. */
   filtered: boolean;
-  /** The Week says someone else's bookings among an Admin's lines (`WeekTable`). */
-  others: boolean;
   /** The day's action in this part's look: the phone's bar, the Day's card; none on the Week. */
   action: ReactNode;
   /** The phone never calls it; a pill shows its day, a Week row opens the Day view on it. */
@@ -70,9 +62,6 @@ export function CrewViews({
           label={weekLabel({ from: first.date, to: last.date })}
           crewOf={(date) => crewOn(crew, date)}
           nameOf={nameOf}
-          person={person}
-          others={others}
-          scope={scope}
           onDay={onDay}
         />
       ) : part === "day" ? (

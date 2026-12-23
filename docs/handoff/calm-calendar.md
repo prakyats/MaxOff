@@ -5,7 +5,7 @@ Branch `calm-calendar`, on top of `calm-tasks` (it needs that branch's rows and 
 **The Owner's words:** "The week, yeah, as it is, I've put already. The day, proceed with the one, and don't change the pop-up. Keep it as it is, because I believe that we will be changing it later again when we switch to the soft look."
 
 ## What changed, by screen (`src/modules/calendar/`)
-- **The Week** (`week-table.tsx`): Day · What's on · On leave · Free. A booking is one line, once: when, what, who (`dayLines`, `domain/crew.ts`). An Admin's unreadable ones (`CrewBooking.hidden`, from `member_availability()`) are lines too: the time, "booked by Vikram", who. The old "Crew busy" column and the help line are gone. "Client work" takes those lines out, as it takes "Ravi busy" out of the month; the other filters leave them, as in the month (IDEAS, 22 Dec).
+- **The Week** (`week-table.tsx`): Day · What's on · On leave · Free. A booking is one line, once: when, what, who (`dayLines`, `domain/crew.ts`). **Every other booking of the day is a quiet line** (`every`): the time, "booked by Vikram", who. That is an Admin's unreadable ones (`CrewBooking.taskId` missing, from `member_availability()`) and, since 23 Dec, whatever a filter, "Client work" or a type kept off the calendar leaves out of the events. The old "Crew busy" column and the help line are gone.
 - **Which bookings are an Admin's own to read** (`isBookingOf`, `domain/crew.ts`): the same person, time, type and booker, each event standing for one booking. By person and start alone, someone else's booking at that hour was never said.
 - **Away and asking for more** (`CrewDay.onLeave[].waiting`): a half day approved with the other half still waiting, or a change asked, has the hourglass beside the leave in the Day, the phone's day and the Week. The pop-up and the sheet say it as before, in their chip.
 - **The laptop's Day** (`day-view.tsx`, `calm-day.tsx`): the pills, the day's lines (`day-lines.tsx`), and a card with who booked whom, who is away and who is free (`crew-lists.tsx`), then "+ New task".
@@ -15,13 +15,22 @@ Branch `calm-calendar`, on top of `calm-tasks` (it needs that branch's rows and 
 - **Back keeps the chosen day** (`openingDay`, `domain/calendar.ts`; every role): a day tapped in the month on screen is written to the address only, so Back from its task brought the page back on the day it had first opened on. It is so in the live app (v6.5); found by the walk.
 - **The now line** (`timeline.tsx`, the Crew's hour timelines): behind the words of the booking it crosses. The booking rises above the line and each line of words has its own ground.
 
+## Put back on 23 Dec 2026 (the owner's rule: nothing on the live page is lost, nothing works differently, without their yes)
+An independent comparison with the live page found these; each is back, with a test:
+- **The Week names everyone booked, whatever is filtered** (above), so nobody who is booked looks free and the lines agree with Free.
+- **The whole time** in the Owner's Week too; **first names** in Free when one or two are free, a dash with nobody (`week-table.tsx`; the column is 7 rem).
+- **A finished event** in the Week is quiet, with the Day's tick (read out "Done:"). **Names wrap** after a comma and are never cut (`wholeNames`, now beside `wholeTime`).
+- **"Nothing on this day."** never stands beside someone away or asking for leave, on the laptop's Day too (`calm-day.tsx`).
+- **Two bookings at the same time** stand on the Day as in the month's pop-up (`agendaEvents`).
+- **"+ New task"** says its day aloud ("New task on Fri 30 Oct"); the eye reads "New task" (`NewTaskOnDayButton`).
+
 ## Not touched, on purpose
 - **The month's pop-up and the phone's day sheet**: v6.0's code and look (`crew-day.tsx`, `crew-sections.tsx`, `day-agenda.tsx`), compared pixel by pixel with the live app.
 - The phone's months, the toolbar, the filters, the Crew's calendar (but for the now line and Back).
 - The month's names: two people with one first name read the same there, as live (IDEAS, 22 Dec).
 
 ## Reads, permissions, money
-No read added, no migration, no permission change, no money. An Admin's page holds what it held: `hidden` says only that the task is not among the ones they read.
+No read added, no migration, no permission change, no money. An Admin's page holds what it held: a booking carries its task's id (`taskId`) only where they read that task.
 
 ## Tests
 - `e2e/calendar.spec.ts` (1280, 375, 430; installed back on the phones): the Week, the Day and the phone's day moved to the lines and lists; the hourglass; the pop-up's and the sheet's tests are as they were. New: "the now line on Crew's day" (8 and 28 minutes into a booking, on the browser's clock, by pixels), "back from a day's task", and a Crew member's own request keeps its words in the month.

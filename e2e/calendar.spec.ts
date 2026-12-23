@@ -854,6 +854,11 @@ test.describe("the calendar, as an Admin", () => {
     // An Admin creates tasks: "+ New task" (the phone's pinned bar, the laptop Day's Crew card),
     // not "Suggest a task".
     await expect(dayButton(page, info)).toBeVisible();
+    // The day is on the screen, so the eye reads "New task"; the ear hears which day.
+    await expect(dayButton(page, info)).toHaveText("New task");
+    await expect(dayButton(page, info)).toHaveAccessibleName(
+      `New task on ${formatIST(istDayStart(todayIST()), "EEE d MMM")}`,
+    );
     await expect(page.locator('[data-slot="suggest-task"]')).toHaveCount(0);
 
     if (!isPhone(info)) {
@@ -869,12 +874,11 @@ test.describe("the calendar, as an Admin", () => {
       await expect(columnsOf(line)).toHaveText(["10 – 11 am", "booked by Owner", /^Local S\b/]);
       await expect(row).not.toContainText(shoot.title);
       await expect(row).not.toContainText(SHOOT_TYPE);
-      // "Client work" leaves the bookings out of What's on, as the month does.
+      // "Client work" hides the tasks, never who is booked: nobody booked looks free (owner, 23 Dec 2026).
       await chooseShow(page, "client");
       await expect(page.locator('[data-slot="calendar-week-row"]')).toHaveCount(7);
-      await expect(
-        page.locator('[data-slot="calendar-week-events"] [data-slot="calendar-booking"]'),
-      ).toHaveCount(0);
+      await expect(page.locator('[data-slot="calendar-week-event"]')).toHaveCount(0);
+      await expect(columnsOf(line)).toHaveText(["10 – 11 am", "booked by Owner", /^Local S\b/]);
       await chooseShow(page, "all");
       await expect(line).toBeVisible();
       // The Month's day popup: the bordered table, a row a booking, a column a fact, the popup as
@@ -1096,7 +1100,7 @@ test.describe("the calendar, as an Admin", () => {
       /^(Local S, Reset|Reset, Local S)$/,
     ]);
     await expect(rowOf(week.mon).locator('[data-slot="calendar-booking"]')).toHaveCount(0);
-    // Free is how many (owner 22 Dec 2026), "All" when everyone is.
+    // Free is how many (one or two by name: `calm-views.test.tsx`) (owner 22 Dec 2026), "All" when everyone is.
     await expect(cell(week.mon, "free")).toHaveText(/^[1-9]\d* free$/);
     // The Owner's, which this Admin may not read: when, who booked it, and whom.
     const others = cell(week.tue, "events").locator('[data-slot="calendar-booking"]');
@@ -1115,6 +1119,24 @@ test.describe("the calendar, as an Admin", () => {
       "Reset · Half day",
     ]);
     await expectNoHorizontalScroll(page);
+
+    // Filtered to someone who is not on it, the Admin's own booking is no event here, but its two people
+    // are booked: a quiet line says when, by whom and who (owner, 23 Dec 2026).
+    await page.goto(
+      `/calendar?view=week&date=${week.mon}&person=${await memberIdOf(USERS.admin.email)}`,
+    );
+    await hydrated(page);
+    await expect(ownLine).toHaveCount(0);
+    const quiet = cell(week.mon, "events").locator('[data-slot="calendar-booking"]');
+    await expect(columnsOf(quiet)).toHaveText([
+      "2 – 4 pm",
+      "booked by you",
+      /^(Local S, Reset|Reset, Local S)$/,
+    ]);
+    await expect(rowOf(week.mon)).not.toContainText(week.own.title);
+    await expect(columnsOf(others)).toHaveText(["All day", "booked by Owner", "Local S"]);
+    await page.goto(`/calendar?view=week&date=${week.mon}`);
+    await hydrated(page);
 
     // A click on a row opens that day's Day view: view state, the address replaced, no history.
     const historyLength = () => page.evaluate(() => window.history.length);
@@ -1616,7 +1638,7 @@ test.describe("the calendar, as the Owner", () => {
     await expect(page.locator('[data-fit-viewport="laptop"]')).toHaveCount(0);
     const row = week.locator(`[data-slot="calendar-week-row"][data-date="${day}"]`);
     const events = row.locator('[data-slot="calendar-week-events"]');
-    // The events the Owner sees, one a line in time order: when each starts, what, who (owner 22 Dec
+    // The events the Owner sees, one a line in time order: the whole time, what, who (owner 22 Dec
     // 2026: a booking is said once); then what is due by name (owner's audit, 19 Dec 2026: never only
     // a count; the Owner sees every spec's tasks, so this test's is one).
     const lines = events.locator('[data-slot="calendar-week-event"]');
@@ -1624,8 +1646,8 @@ test.describe("the calendar, as the Owner", () => {
     expect(titles.indexOf(shootTitle)).toBeGreaterThanOrEqual(0);
     expect(titles.indexOf(shootTitle)).toBeLessThan(titles.indexOf(`${prefix}long shoot`));
     for (const [title, when] of [
-      [shootTitle, "10 am"],
-      [`${prefix}long shoot`, "1 pm"],
+      [shootTitle, "10 – 11 am"],
+      [`${prefix}long shoot`, "1 – 3:30 pm"],
     ] as const) {
       await expect(columnsOf(lines.filter({ hasText: title }))).toHaveText([
         when,

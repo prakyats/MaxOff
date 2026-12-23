@@ -677,11 +677,8 @@ export function CalendarScreen({
             days={weekDays}
             selected={selected}
             today={today}
-            scope={scope}
             crew={crew}
-            person={query.person}
             filtered={count > 0 || show !== "all"}
-            others={show !== "client"}
             action={action(selected, "bar")}
             onDay={go}
           />
@@ -814,11 +811,8 @@ export function CalendarScreen({
             days={weekDays}
             selected={selected}
             today={today}
-            scope={scope}
             crew={crew}
-            person={query.person}
             filtered={count > 0 || show !== "all"}
-            others={show !== "client"}
             action={view === "day" ? action(selected, "card") : null}
             onDay={view === "day" ? go : (date) => switchView("day", date)}
           />

@@ -21,7 +21,7 @@ Cancel the two tasks and withdraw the leave at the end.
 6. **Open Calendar, tap tomorrow** → the morning shoot in full. Your meeting is only in **Booked**: the Crew member, 4 – 5 pm, by Owner. Its name is nowhere.
 
 ## On a laptop, as Owner (1 minute)
-7. **Calendar → Week** → a row a day, each booking once: when, what, who. On leave shows the hourglass; Free is a number. **Click tomorrow** → its Day.
+7. **Calendar → Week** → a row a day, each booking once: the whole time ("11 am – 1 pm"), what, who. On leave shows the hourglass; Free is a number, or the names when only one or two are free. **Filters → the test Admin** → tomorrow's two bookings are still there, as quiet lines ("booked by …"), so the Crew member never looks free. Clear the filter. **Click tomorrow** → its Day.
 8. **Day** → the bookings on the left; who booked whom, and who is free, on the right.
 9. **Month** → the leave request is the name and an hourglass; point at it to read the words. **Click the day** → the pop-up, as it was.
 
@@ -32,7 +32,15 @@ Cancel the two tasks and withdraw the leave at the end.
 11. **Open Calendar** → their own day on its hours, as it was.
 12. **As you again: Help → "Use the calendar"** → it says what you just saw. (Pictures are retaken at the end, as you decided.)
 
-## Differences from the pictures you approved
-None.
+## Small things that differ
+From the app you have now:
+- With a filter on one person, the Day and the phone's day now also list other people's leave requests under On leave. Until now the filter hid them, so someone who had asked for leave was in no list at all.
+- An empty day says "Nothing of yours on this day." when only others are booked, and "Nothing matches your filters." when a filter hides everything.
+- Back from a task shows the day you had chosen, for everyone (step 2). Until now it jumped to the day the calendar had first opened on.
+
+From the pictures you approved:
+- The Owner's Week says the whole time of a booking ("3 – 5 pm"), as today; the picture had only its start.
+- Free says the names when one or two people are free, as today. The pictures had no such day.
+- A finished shoot is grey with a tick in the Week, as in the Day.
 
 **Everything above as described? Yes / No** (and what differed).

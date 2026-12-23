@@ -4,24 +4,37 @@ import { cn } from "@/core/lib/utils";
 import type { ISODate } from "@/core/time";
 import { markLive } from "@/core/ui/navigation/attributes";
 
-import { type CalendarDay, type CalendarScope, dueNames } from "../domain/calendar";
-import { type CrewDay, dayLines, shortDayName, weekEvents, wholeTime } from "../domain/crew";
+import { type CalendarDay, dueNames } from "../domain/calendar";
+import {
+  type CrewDay,
+  dayLines,
+  shortDayName,
+  weekEvents,
+  wholeNames,
+  wholeTime,
+} from "../domain/crew";
 import { dayLabel } from "../domain/strips";
+import { DoneTick } from "./calendar-chip";
 import { LeaveWaiting } from "./leave-waiting";
 
 /**
  * The laptop's **Week** for the Owner and Admins (v6.0 "Admin calendar"; calmer since the owner's
  * approval of 22 Dec 2026, version A): a table, one row a day, each booking said **once**. **Day**
  * ("Sat 14", "Today" under today's, whose row is tinted); **What's on** (a line each, in time
- * order: when, the event, the people on it; an Admin reads someone else's as the time, the people
- * and "booked by Vikram", gone with "Client work" chosen as in the month), then what is due by name, or
- * the day off it is; **On leave** (one line a person: who is away, then who has asked, with the month's
- * amber hourglass, which someone away who asks for more has too); **Free**, how many. People go
- * by their first name. Where What's on has no room for its three columns (a narrow window, an upright
+ * order: the whole time, the event, the people on it, a finished one quiet with its tick), then what is
+ * due by name, or the day off it is; **On leave** (one line a person: who is away, then who has asked, with
+ * the month's amber hourglass, which someone away who asks for more has too); **Free**, by name for one or
+ * two, else how many. **Everyone booked is always said** (owner, 23 Dec 2026): a booking an Admin may not
+ * read, or one a filter leaves out, is a quiet line, the time, "booked by Vikram" and the people, so nobody
+ * who is booked looks free. People go by their first name, and names are never cut: they take the lines they
+ * need. Where What's on has no room for its three columns (a narrow window, an upright
  * tablet, large text) a line is two: what, then when and who. A click anywhere on a row, or Enter on
  * its day, opens that day's Day view (view state: replace, never history, ARCHITECTURE §14.2 d).
  */
 
+/** When, what and who: three columns, or two lines where there is no room for them. */
+const COLUMNS =
+  "grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 @min-[22rem]:gap-x-3 @min-[22rem]:grid-cols-[7.5rem_minmax(0,2.4fr)_minmax(6.5rem,1fr)]";
 const HEAD = "px-3 py-2.5 text-left text-xs font-semibold tracking-wide uppercase";
 const CELL = "px-3 py-3 align-top break-words";
 /** The hourglass of someone away who has asked for more that day. */
@@ -38,9 +51,6 @@ export function WeekTable({
   label,
   crewOf,
   nameOf,
-  person,
-  others,
-  scope,
   onDay,
 }: {
   days: readonly CalendarDay[];
@@ -50,21 +60,8 @@ export function WeekTable({
   crewOf: (date: ISODate) => CrewDay;
   /** A person as the table names them: the first name (`crewNames`). */
   nameOf: (name: string) => string;
-  /** The people filter's one person, or null. */
-  person: string | null;
-  /** Someone else's bookings are among an Admin's lines: not with "Client work" chosen, as the month. */
-  others: boolean;
-  scope: CalendarScope;
   onDay: (date: ISODate) => void;
 }) {
-  const owner = scope === "owner";
-  // The Owner's lines say when each starts; an Admin plans around others, so theirs say until when.
-  const columns = cn(
-    "grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 @min-[22rem]:gap-x-3",
-    owner
-      ? "@min-[22rem]:grid-cols-[4rem_minmax(0,2.4fr)_minmax(6.5rem,1fr)]"
-      : "@min-[22rem]:grid-cols-[7.5rem_minmax(0,2.4fr)_minmax(6.5rem,1fr)]",
-  );
   return (
     <div data-slot="calendar-week-view" className="flex min-w-0 flex-col gap-3">
       <div className="border-border overflow-hidden rounded-xl border">
@@ -74,11 +71,12 @@ export function WeekTable({
           className="w-full table-fixed text-sm"
         >
           <colgroup>
-            {/* What's on takes the room; On leave holds a first name and "Half day" on one line. */}
+            {/* What's on takes the room; On leave holds a first name and "Half day" on one line, Free a
+                first name. */}
             <col className="w-20" />
             <col />
             <col className="w-36" />
-            <col className="w-16" />
+            <col className="w-28" />
           </colgroup>
           <thead className="bg-muted/50 text-muted-foreground">
             <tr>
@@ -106,7 +104,7 @@ export function WeekTable({
                 crew.busy.length === 0 &&
                 crew.onLeave.length === 0 &&
                 crew.requested.length === 0;
-              const lines = dayLines(day, crew, { spans: !owner, others, nameOf, person });
+              const lines = dayLines(day, crew, { every: true, nameOf });
               return (
                 <tr
                   key={day.date}
@@ -148,7 +146,11 @@ export function WeekTable({
                             <li
                               key={line.key}
                               data-slot={line.event ? "calendar-week-event" : "calendar-booking"}
-                              className={columns}
+                              data-completed={line.event?.completed ? "" : undefined}
+                              className={cn(
+                                COLUMNS,
+                                line.event?.completed && "text-muted-foreground",
+                              )}
                             >
                               <span className="text-muted-foreground col-start-1 row-start-2 text-xs tabular-nums @min-[22rem]:row-start-1 @min-[22rem]:text-sm @min-[22rem]:whitespace-nowrap">
                                 {wholeTime(line.when)}
@@ -160,16 +162,22 @@ export function WeekTable({
                                   line.event ? "font-medium" : "text-muted-foreground",
                                 )}
                               >
+                                {line.event?.completed ? (
+                                  <>
+                                    <DoneTick className="mr-1" />
+                                    <span className="sr-only">Done: </span>
+                                  </>
+                                ) : null}
                                 {line.what}
                               </span>
                               <span
-                                title={line.who}
+                                data-slot="calendar-week-people"
                                 className={cn(
-                                  "col-start-2 row-start-2 truncate text-xs @min-[22rem]:col-start-3 @min-[22rem]:row-start-1 @min-[22rem]:text-sm",
+                                  "col-start-2 row-start-2 text-xs break-words @min-[22rem]:col-start-3 @min-[22rem]:row-start-1 @min-[22rem]:text-sm",
                                   line.event && "text-muted-foreground",
                                 )}
                               >
-                                {line.who}
+                                {wholeNames(line.who)}
                               </span>
                             </li>
                           ))}
@@ -179,7 +187,7 @@ export function WeekTable({
                         <span
                           className={cn(
                             "text-muted-foreground not-first:mt-2.5 @min-[22rem]:not-first:mt-1",
-                            columns,
+                            COLUMNS,
                           )}
                         >
                           <span>Due</span>
@@ -232,6 +240,20 @@ export function WeekTable({
                       NONE
                     ) : crew.free.length === crew.people ? (
                       "All"
+                    ) : crew.free.length === 0 ? (
+                      // A dash in a table cell, never words (owner, 19 Dec 2026); heard in full.
+                      <>
+                        <span aria-hidden className="text-muted-foreground">
+                          —
+                        </span>
+                        <span className="sr-only">Nobody free</span>
+                      </>
+                    ) : crew.free.length <= 2 ? (
+                      <ul className="flex flex-col gap-1">
+                        {crew.free.map((person) => (
+                          <li key={person.memberId}>{wholeNames(nameOf(person.name))}</li>
+                        ))}
+                      </ul>
                     ) : (
                       <>
                         {crew.free.length}

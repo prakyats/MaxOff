@@ -1,6 +1,6 @@
 import { bookedByWord, bookingTime } from "@/core/lib/booking-words";
 import { nameShortener } from "@/core/lib/short-name";
-import { addISTDays, formatIST, formatTime, type ISODate, istDayStart } from "@/core/time";
+import { addISTDays, formatIST, type ISODate, istDayStart } from "@/core/time";
 
 import {
   type AvailabilityBlock,
@@ -57,8 +57,8 @@ export type CrewBooking = {
   color: string;
   /** "you", "Owner" or the creator's full name; null when unknown. */
   by: string | null;
-  /** An Admin's: a booking they may not open, said as when, who and who booked it only. */
-  hidden?: true;
+  /** The task it is, where the viewer reads it; without one, only when, who and who booked it are said. */
+  taskId?: string;
 };
 
 export type CrewSource = {
@@ -103,7 +103,7 @@ export type CrewBusyRow = {
   color: string;
   /** "booked by you", "booked by Owner", "booked by Nikhil Rao"; "" when unknown. */
   bookedBy: string;
-  hidden?: true;
+  taskId?: string;
 };
 
 export type CrewDay = {
@@ -187,8 +187,7 @@ export function buildCrew(input: {
       for (const block of row.blocks) {
         const type = block.typeId ? typeOf.get(block.typeId) : undefined;
         const at = reads.findIndex((event) => isBookingOf(event, block));
-        const read = at >= 0;
-        if (read) reads.splice(at, 1);
+        const [read] = at >= 0 ? reads.splice(at, 1) : [];
         dayOf(row.day).busy.push({
           memberId: row.memberId,
           startAt: block.startAt,
@@ -200,7 +199,7 @@ export function buildCrew(input: {
             input.viewerId,
             ownerId,
           ),
-          ...(read ? {} : { hidden: true as const }),
+          ...(read ? { taskId: read.id } : {}),
         });
       }
     }
@@ -222,6 +221,7 @@ export function buildCrew(input: {
             input.viewerId,
             ownerId,
           ),
+          taskId: event.id,
         });
       }
     }
@@ -314,7 +314,7 @@ export function crewOn(source: CrewSource, date: ISODate): CrewDay {
         typeName: booking.typeName ?? BOOKING_FALLBACK_TYPE,
         color: booking.color,
         bookedBy: booking.by ? `booked by ${booking.by}` : "",
-        ...(booking.hidden ? { hidden: true as const } : {}),
+        ...(booking.taskId ? { taskId: booking.taskId } : {}),
       },
     });
   }
@@ -459,63 +459,59 @@ const FREELANCER = / \(freelancer\)$/;
 export type DayLine = {
   key: string;
   when: string;
-  /** The event's title; for a booking the viewer may not read, who made it: "booked by Asha". */
+  /** The event's title; for a booking no event here says, who made it: "booked by Asha". */
   what: string;
   who: string;
-  /** The event it opens; null for a booking the viewer may not read (when, who, by whom only). */
+  /** The event it opens; null for a booking said as when, who and by whom only. */
   event: EventItem | null;
   /** Quietly, under the title: "Riverside Cafe · Temple Road". */
   place: string;
 };
 
 /**
- * A day as lines in time order: the events the viewer reads with the people on them and, with
- * `others` (the Week, which has no list of bookings beside it), an Admin's unreadable ones as the
- * time, the people and who booked them, never a title and never the task type (PERMISSIONS §2; owner
- * 22 Dec 2026). `spans`: the whole time ("11 am – 1 pm"); else the start ("11 am"). `person`: the
- * filter's one person, whose bookings alone are said.
+ * A day as lines in time order: the events the viewer reads with the people on them, the whole time
+ * ("11 am – 1 pm") and, with `every` (the Week, which has no list of bookings beside it), **every other
+ * booking of that day** as the time, the people and who booked them, never a title and never the task
+ * type (PERMISSIONS §2; owner 22 Dec 2026): one an Admin may not read, and one a filter or the
+ * calendar's own switch (a type kept off it) leaves out of the events. So nobody who is booked ever
+ * looks free (owner, 23 Dec 2026), and the lines agree with how many are.
  */
 export function dayLines(
   day: { events: readonly EventItem[] },
   crew: CrewDay | null,
-  options: {
-    spans: boolean;
-    others: boolean;
-    nameOf: (name: string) => string;
-    person?: string | null;
-  },
+  options: { every: boolean; nameOf: (name: string) => string },
 ): DayLine[] {
-  const { spans, others, nameOf, person = null } = options;
+  const { every, nameOf } = options;
   const at = (startAt: string | null) => (startAt ? new Date(startAt).getTime() : -1);
-  const when = (booking: { startAt: string | null; endAt: string | null }) =>
-    spans ? bookingTime(booking) : booking.startAt ? formatTime(booking.startAt) : "All day";
   const lines: { at: number; line: DayLine }[] = day.events.map((event) => ({
     at: at(event.startAt),
     line: {
       key: event.id,
-      when: when(event),
+      when: bookingTime(event),
       what: event.title,
       who: event.people.map(nameOf).join(", "),
       event,
       place: [event.clientName, event.location].filter(Boolean).join(" · "),
     },
   }));
-  const hidden = new Map<string, { row: CrewBusyRow; names: string[] }>();
-  for (const row of others ? (crew?.busy ?? []) : []) {
-    if (!row.hidden || (person !== null && row.memberId !== person)) continue;
-    const key = `${row.when}|${row.typeName}|${row.bookedBy}`;
-    const group = hidden.get(key) ?? { row, names: [] };
+  const said = new Set(day.events.map((event) => event.id));
+  const rest = new Map<string, { row: CrewBusyRow; names: string[] }>();
+  for (const row of every ? (crew?.busy ?? []) : []) {
+    if (row.taskId && said.has(row.taskId)) continue;
+    // One task's people stand on one line; unread bookings alike in time, type and booker too.
+    const key = row.taskId ?? `${row.when}|${row.typeName}|${row.bookedBy}`;
+    const group = rest.get(key) ?? { row, names: [] };
     // Booked twice at that hour by the same person: named once.
     const name = nameOf(row.name);
     if (!group.names.includes(name)) group.names.push(name);
-    hidden.set(key, group);
+    rest.set(key, group);
   }
-  for (const { row, names } of hidden.values()) {
+  for (const { row, names } of rest.values()) {
     lines.push({
       at: at(row.startAt),
       line: {
         key: `booking-${lines.length}`,
-        when: spans || !row.startAt ? row.when : formatTime(row.startAt),
+        when: row.when,
         what: row.bookedBy ? `booked by ${bookerName(row.bookedBy, nameOf)}` : "booked",
         who: names.join(", "),
         event: null,
@@ -529,6 +525,11 @@ export function dayLines(
 /** "10:30 am – 12:30 pm" as the lines draw it: with no room it breaks at its dash, never before "am". */
 export function wholeTime(when: string): string {
   return when.replace(/ (am|pm)\b/g, "\u00a0$1");
+}
+
+/** "Ravi S, Divya" as the lines draw it: with no room it breaks after a comma, never inside a name. */
+export function wholeNames(names: string): string {
+  return names.replace(/(?<!,) /g, "\u00a0");
 }
 
 /**

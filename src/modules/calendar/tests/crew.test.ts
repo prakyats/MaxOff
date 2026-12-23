@@ -96,7 +96,6 @@ describe("the Crew on a day (v6.0)", () => {
         typeName: "Shoot",
         color: "#f5a524",
         bookedBy: "booked by Owner",
-        hidden: true,
       },
       {
         memberId: "a",
@@ -107,7 +106,6 @@ describe("the Crew on a day (v6.0)", () => {
         typeName: "Shoot",
         color: "#f5a524",
         bookedBy: "booked by you",
-        hidden: true,
       },
     ]);
     expect(crew.onLeave).toEqual([{ memberId: "r", name: "Arjun", kind: "half" }]);
@@ -149,7 +147,6 @@ describe("the Crew on a day (v6.0)", () => {
         typeName: "Meeting",
         color: "#b48cff",
         bookedBy: "booked by Owner",
-        hidden: true,
       },
     ]);
   });

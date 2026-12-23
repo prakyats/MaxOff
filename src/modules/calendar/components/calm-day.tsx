@@ -12,6 +12,7 @@ import {
   NOTHING_OF_YOURS,
 } from "../domain/calendar";
 import { type CrewDay, crewSaysSomething, dayLines } from "../domain/crew";
+import { agendaEvents } from "../domain/laptop";
 import { ClientItemsList } from "./client-items-list";
 import { CrewLists } from "./crew-lists";
 import { AllDayChips } from "./day-detail";
@@ -45,11 +46,25 @@ export function CalmDay({
   headingId: string;
 }) {
   const phone = layout === "phone";
-  // Someone else's booking is only in the lists beside or under this: it is no line here.
-  const lines = dayLines(day, crew, { spans: true, others: false, nameOf });
+  // Every booking is in the lists beside or under this: one no event says is no line here. Two at the
+  // same time stand as in the month's pop-up of the day.
+  const lines = dayLines({ events: agendaEvents(day) }, crew, { every: false, nameOf });
   // Leave is said once, in the lists, asked or approved.
   const off = day.holiday !== null || day.weeklyOff;
   const empty = lines.length + day.due.length + day.items.length === 0;
+  // "Nothing on this day." never stands beside someone away or asking for leave (owner's walk, 19 Dec
+  // 2026). A phone's lists are right under this, so it says none of the three while they say anything.
+  const nothing = !crewSaysSomething(crew)
+    ? filtered
+      ? NO_MATCH
+      : EMPTY_DAY
+    : phone
+      ? null
+      : filtered
+        ? NO_MATCH
+        : crew.busy.length > 0
+          ? NOTHING_OF_YOURS
+          : null;
   return (
     <section
       aria-labelledby={phone ? headingId : undefined}
@@ -68,9 +83,9 @@ export function CalmDay({
           <AllDayChips day={{ ...day, leave: [] }} today={today} dueAsChip={false} events={false} />
         </div>
       ) : null}
-      {empty && !off && (!phone || !crewSaysSomething(crew)) ? (
+      {empty && !off && nothing ? (
         <p data-slot="calendar-empty-day" className="text-muted-foreground text-sm">
-          {filtered ? NO_MATCH : crew.busy.length > 0 ? NOTHING_OF_YOURS : EMPTY_DAY}
+          {nothing}
         </p>
       ) : null}
       <DayLines day={day} lines={lines} today={today} nameOf={nameOf} />

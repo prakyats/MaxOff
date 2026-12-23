@@ -10,8 +10,9 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 post. The Owner tags it after the phone walk (`docs/handoff/calm-calendar-owner-walk-script.md`).
 
 **What ships (the Owner's approved pictures, 22 Dec 2026), for the Owner and the Admins:**
-- **The Week** says each booking once: when, what, who. To an Admin, a booking they can't open says the time, who booked it
-  and who is on it, never what it is. "Free" is how many people are free.
+- **The Week** says each booking once: when, what, who. A booking an Admin can't open, or one your filters hide, says the time,
+  who booked it and who is on it, never what it is, so nobody who is booked looks free. "Free" names one or two people, or says
+  how many. A finished shoot is grey with a tick.
 - **The Day, and the day on a phone,** say who booked whom, and when ("Ravi K · 11 am – 1 pm · by Asha"), who is on leave and
   who is free, by first name, beside or under the day's own lines. No headings, no counts.
 - **A leave request still waiting** is an amber hourglass beside the name, on the laptop's month too; the words are one tap in.

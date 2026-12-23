@@ -98,22 +98,13 @@ describe("a day's lines", () => {
         ],
       },
       null,
-      { spans: true, others: false, nameOf },
+      { every: false, nameOf },
     );
     expect(lines.map((line) => [line.when, line.what, line.who])).toEqual([
       ["All day", "Event all", "You"],
       ["11 am – 1 pm", "Event early", "Ravi K, Meera"],
       ["3 – 5 pm", "Event late", "Ravi K"],
     ]);
-  });
-
-  it("say only when each starts where the whole time is not asked for (the Owner's Week)", () => {
-    const [line] = dayLines({ events: [event("a")] }, null, {
-      spans: false,
-      others: false,
-      nameOf,
-    });
-    expect(line?.when).toBe("11 am");
   });
 
   it("hold the client and the place for the quiet line under the title", () => {
@@ -126,7 +117,7 @@ describe("a day's lines", () => {
         ],
       },
       null,
-      { spans: true, others: false, nameOf },
+      { every: false, nameOf },
     );
     expect(lines.map((line) => line.place)).toEqual([
       "Riverside Cafe · Temple Road",
@@ -157,8 +148,7 @@ describe("a day's lines", () => {
       },
     ]);
     const lines = dayLines({ events: [event("mine")] }, day, {
-      spans: true,
-      others: true,
+      every: true,
       nameOf: names,
     });
     expect(lines.map((line) => [line.when, line.what, line.who, line.event !== null])).toEqual([
@@ -169,7 +159,7 @@ describe("a day's lines", () => {
     expect(JSON.stringify(lines.filter((line) => !line.event))).not.toContain("Shoot");
     // The Day has a list of bookings beside it, so its own lines leave these out.
     expect(
-      dayLines({ events: [event("mine")] }, day, { spans: true, others: false, nameOf: names }),
+      dayLines({ events: [event("mine")] }, day, { every: false, nameOf: names }),
     ).toHaveLength(1);
   });
 
@@ -185,10 +175,9 @@ describe("a day's lines", () => {
       ],
       [read()],
     );
-    expect(day.busy.map((row) => row.hidden)).toEqual([undefined]);
+    expect(day.busy.map((row) => row.taskId)).toEqual(["read"]);
     const lines = dayLines({ events: [event("read")] }, day, {
-      spans: true,
-      others: true,
+      every: true,
       nameOf: names,
     });
     expect(lines.map((line) => line.key)).toEqual(["read"]);
@@ -202,9 +191,11 @@ describe("a day's lines", () => {
         [{ memberId: "k", day: DAY, leave: null, blocks: [mine, other] }],
         events,
       );
-      return dayLines({ events: [] }, day, { spans: true, others: true, nameOf: names }).map(
-        (line) => `${line.when} ${line.what}`,
-      );
+      // The events they read have lines of their own; what is left is said quietly.
+      return dayLines({ events: events.map((mineToo) => event(mineToo.id)) }, day, {
+        every: true,
+        nameOf: names,
+      }).flatMap((line) => (line.event ? [] : [`${line.when} ${line.what}`]));
     };
     expect(said(block("11:00", "15:00", "Vikram Deshpande"))).toEqual([
       "11 am – 3 pm booked by Vikram",
@@ -240,21 +231,69 @@ describe("a day's lines", () => {
       ],
       [read({ eventEndAt: null }), read({ id: "day", eventStartAt: null, eventEndAt: null })],
     );
-    expect(day.busy.map((row) => row.hidden)).toEqual([undefined, undefined]);
+    expect(day.busy.map((row) => row.taskId)).toEqual(["day", "read"]);
   });
 
-  it("with the people filter on, only that person's bookings are said", () => {
-    const { day, nameOf: names } = admins([
-      { memberId: "s", day: DAY, leave: null, blocks: [block("14:00", "16:00", "Asha Rao")] },
-      { memberId: "m", day: DAY, leave: null, blocks: [block("16:00", "17:00", "Asha Rao")] },
-    ]);
-    const lines = dayLines({ events: [] }, day, {
-      spans: true,
-      others: true,
-      nameOf: names,
-      person: "m",
+  it("whatever a filter leaves out of the events, everyone booked is still said (owner, 23 Dec 2026)", () => {
+    const { day, nameOf: names } = admins(
+      [
+        {
+          memberId: "k",
+          day: DAY,
+          leave: null,
+          blocks: [block("11:00", "13:00", "Nikhil Rao", "n")],
+        },
+        {
+          memberId: "m",
+          day: DAY,
+          leave: null,
+          blocks: [block("11:00", "13:00", "Nikhil Rao", "n")],
+        },
+        { memberId: "s", day: DAY, leave: null, blocks: [block("16:00", "17:00", "Asha Rao")] },
+      ],
+      [read({ assigneeIds: ["k", "m"] })],
+    );
+    const said = (events: EventItem[]) =>
+      dayLines({ events }, day, { every: true, nameOf: names }).map((line) => [
+        line.when,
+        line.what,
+        line.who,
+      ]);
+    const others = ["4 – 5 pm", "booked by Asha", "Ravi S"];
+    // On the page: its own line. Filtered away, or of a type kept off the calendar: one quiet line with
+    // both its people, so neither looks free.
+    expect(
+      said([event("read", { title: "Range shoot", people: ["Ravi Kumar", "Meera Nair"] })]),
+    ).toEqual([["11 am – 1 pm", "Range shoot", "Ravi K, Meera"], others]);
+    expect(said([])).toEqual([["11 am – 1 pm", "booked by you", "Meera, Ravi K"], others]);
+  });
+
+  it("the Owner's say it too, by the whole time, and never of an event that is over", () => {
+    const crew = buildCrew({
+      scope: "owner",
+      viewerId: "o",
+      owner: { id: "o", name: "Prakash Menon" },
+      people,
+      types: [{ id: "shoot", name: "Shoot", color: "#f5a524" }],
+      nameOf: (id) => people.find((person) => person.id === id)?.name ?? null,
+      fallbackColor: "#2563eb",
+      events: [
+        read(),
+        read({ id: "other", assigneeIds: ["s"], createdById: "o" }),
+        read({ id: "done", assigneeIds: ["m"], state: "completed" }),
+      ],
+      leave: [],
+      availability: null,
+    })!;
+    // A filter shows the first alone.
+    const lines = dayLines({ events: [event("read")] }, crewOn(crew, DAY), {
+      every: true,
+      nameOf: crewNames(crew),
     });
-    expect(lines.map((line) => line.who)).toEqual(["Meera"]);
+    expect(lines.map((line) => [line.when, line.what, line.who])).toEqual([
+      ["11 am – 1 pm", "Event read", "Ravi K"],
+      ["11 am – 1 pm", "booked by you", "Ravi S"],
+    ]);
   });
 });
 
@@ -289,9 +328,7 @@ describe("who booked whom", () => {
       },
     ]);
     expect(bookedLines(day, nameOf)[0]?.by).toBe("");
-    expect(dayLines({ events: [] }, day, { spans: true, others: true, nameOf })[0]?.what).toBe(
-      "booked",
-    );
+    expect(dayLines({ events: [] }, day, { every: true, nameOf })[0]?.what).toBe("booked");
   });
 });
 

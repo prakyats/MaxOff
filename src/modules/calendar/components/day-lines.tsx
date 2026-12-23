@@ -8,7 +8,7 @@ import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { formatTime, type ISODate } from "@/core/time";
 
 import type { CalendarDay, DueItem } from "../domain/calendar";
-import { type DayLine, wholeTime } from "../domain/crew";
+import { type DayLine, wholeNames, wholeTime } from "../domain/crew";
 import { DoneTick, HeldWord, TypeDot } from "./calendar-chip";
 import { eventLink } from "./day-detail";
 
@@ -30,9 +30,6 @@ const COLUMNS =
 const ROW = "@min-[38rem]:col-span-full @min-[38rem]:grid @min-[38rem]:grid-cols-subgrid";
 const LINE =
   "grid min-h-14 grid-cols-[0.5rem_minmax(0,1fr)_1rem] content-center items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm @max-[15rem]:gap-x-2 @max-[15rem]:px-3 @min-[38rem]:col-span-full @min-[38rem]:min-h-11 @min-[38rem]:grid-cols-subgrid @min-[38rem]:gap-x-4";
-
-/** "Ravi S, Divya" breaks after a comma, never inside a name. */
-const wholeNames = (names: string) => names.replace(/(?<!,) /g, "\u00a0");
 
 function Line({
   when,
