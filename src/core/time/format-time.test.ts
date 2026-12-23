@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { formatDateTime, formatHour, formatTime, formatWallTime } from "./ist";
+import { formatDateTime, formatHour, formatShortDay, formatTime, formatWallTime } from "./ist";
 
 describe("formatTime (B1: one time format)", () => {
   it("is lower-case on the 12-hour clock, in IST", () => {
@@ -14,6 +14,14 @@ describe("formatTime (B1: one time format)", () => {
   it("shows midnight and noon as 12", () => {
     expect(formatTime("2026-10-19T18:30:00Z")).toBe("12 am");
     expect(formatTime("2026-10-19T06:30:00Z")).toBe("12 pm");
+  });
+});
+
+describe("formatShortDay (the Owner's Today, 22 Dec 2026)", () => {
+  it("leaves the month out in today's month only", () => {
+    expect(formatShortDay("2026-12-21", "2026-12-22")).toBe("Mon 21");
+    expect(formatShortDay("2026-11-30", "2026-12-01")).toBe("Mon 30 Nov");
+    expect(formatShortDay("2027-12-22", "2026-12-22")).toBe("Wed 22 Dec");
   });
 });
 

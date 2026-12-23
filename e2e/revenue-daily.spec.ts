@@ -656,11 +656,11 @@ test.describe("the Owner's Today line", () => {
       await expect(line).toBeVisible();
       const month = formatIST(istDayStart(today), "MMMM");
       const toggle = line.locator('[data-slot="today-revenue-toggle"]');
-      // v3.2.1: one row, "December · ₹ ••• of ₹ •••" over "Revenue achieved", and a real Show.
-      await expect(line.locator('[data-slot="today-revenue-masked"]')).toHaveText(
-        `${month} · ₹ ••• of ₹ •••`,
+      // One line (owner 22 Dec 2026): "December revenue", "₹ ••• of ₹ •••", and a real Show.
+      await expect(line.locator('[data-slot="today-revenue-open"]')).toHaveText(
+        `${month} revenue₹ ••• of ₹ •••`,
       );
-      await expect(line).toContainText("Revenue achieved");
+      await expect(line.locator('[data-slot="today-revenue-masked"]')).toHaveText("₹ ••• of ₹ •••");
       await expect(toggle).toHaveText("Show");
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await expect(page.locator("main")).not.toContainText(AMOUNT);
@@ -670,13 +670,18 @@ test.describe("the Owner's Today line", () => {
       }
       expect(asked, "and the page asks for none").toEqual([]);
 
-      // The main column's last line (Q12(a)); on a phone This week follows the main column.
+      // The main column's last line (Q12(a)), under Attendance in one card; on a phone This week
+      // follows the main column.
       expect(
-        await line.evaluate(
-          (element) =>
-            element.parentElement?.getAttribute("data-slot") === "owner-today" &&
-            element.parentElement.lastElementChild === element,
-        ),
+        await line.evaluate((element) => {
+          const card = element.parentElement;
+          return (
+            card?.getAttribute("data-slot") === "today-glance" &&
+            card.lastElementChild === element &&
+            card.parentElement?.getAttribute("data-slot") === "owner-today" &&
+            card.parentElement.lastElementChild === card
+          );
+        }),
         "the last line of the main column",
       ).toBe(true);
       const top = (await line.boundingBox())!.y;
@@ -690,12 +695,16 @@ test.describe("the Owner's Today line", () => {
       await toggle.click();
       const figures = line.locator('[data-slot="today-revenue-figures"]');
       await expect(figures).toBeVisible();
-      await expect(figures).toHaveText(new RegExp(`^${month} · ₹[\\d,.]+ of ₹[\\d,.]+$`));
+      await expect(figures).toHaveText(/^₹[\d,.]+ of ₹[\d,.]+$/);
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
       await expect(toggle).toHaveText("Hide");
-      await expect(line).toContainText(
-        /Revenue achieved( · On hold ₹[\d,.]+)?( · \d+ not priced)?( · \d+ with no amount)?/,
-      );
+      // What needs a look follows on a line of its own, only when there is something.
+      const note = line.locator('[data-slot="today-revenue-note"]');
+      if ((await note.count()) > 0) {
+        await expect(note).toHaveText(
+          /^(On hold ₹[\d,.]+)?( · )?(\d+ not priced)?( · )?(\d+ with no amount)?$/,
+        );
+      }
       expect(await page.evaluate(() => history.length)).toBe(entries);
       expect(asked, "one request on the tap").toHaveLength(1);
       expect(
@@ -766,11 +775,11 @@ test.describe("the Owner's Today line", () => {
       await expectSettled(page);
       await toggle.click();
       const failed = line.locator('[data-slot="today-revenue-failed"]');
-      await expect(failed).toHaveText("Revenue couldn't load");
+      await expect(failed).toHaveText("Couldn't load");
       await expect(failed).toHaveClass(/text-muted-foreground/);
       await expect(line.locator('[data-slot="today-revenue-open"]')).toBeVisible();
       // The words (the link to Revenue) and the button beside them (the gaps are layout).
-      await expect(line).toHaveText(/^Revenue couldn't load\s*Revenue achieved\s*Show$/);
+      await expect(line).toHaveText(/^[A-Z][a-z]+ revenue\s*Couldn't load\s*Show$/);
       await expect(page.locator("main")).not.toContainText(AMOUNT);
     } finally {
       failing.release();

@@ -1,9 +1,17 @@
 import { bookingTime } from "@/core/lib/booking-words";
-import { addISTDays, formatIST, type ISODate, istDayStart } from "@/core/time";
+import {
+  addISTDays,
+  formatIST,
+  formatTime,
+  type ISODate,
+  istDayStart,
+  toISTDate,
+} from "@/core/time";
 
 import type { EventTask } from "./dashboards";
 import type { MyGroup, MyTaskItem, TaskListRow } from "./lists";
 import { activeAssignees, isFinal } from "./task";
+import { eventWindow } from "./warnings";
 
 /**
  * The Tasks tab's "Upcoming shoots and visits" (v6.5; plan unit 11; the approved sample S2, 19 Dec
@@ -99,6 +107,46 @@ export function eventLead(row: TaskListRow, today: ISODate): string | undefined 
 }
 
 /**
+ * An event task's deadline **when it is not the event's end** (set by hand: the shoot is over at 4, the
+ * footage is due at 6), said after the event's time: "due 6 pm" on the event's own day, else "due
+ * today, 6 pm", "due tomorrow, 6 pm", "due Thu 24 Dec, 6 pm". Null when the event says it (an all-day
+ * event: any time that day), and for a task with no event.
+ */
+export function dueBesideEvent(
+  row: Pick<TaskListRow, "dueAt" | "event">,
+  today: ISODate,
+): string | null {
+  const { dueAt, event } = row;
+  if (!event) return null;
+  const day = toISTDate(dueAt);
+  const window = eventWindow(event.startAt, event.endAt);
+  if (window ? Date.parse(window.endAt) === Date.parse(dueAt) : day === event.date) return null;
+  const time = formatTime(dueAt);
+  return day === event.date ? `due ${time}` : `due ${dayWords(day, today).inline}, ${time}`;
+}
+
+/**
+ * What leads an event task's row on Today and My Day: its day and time, and its deadline when that is
+ * another moment (`dueBesideEvent`), "Mon 21 Dec · 2 – 4 pm · due today, 6 pm"; undefined for any other
+ * task. `place`: the Crew's rows say where too; an Admin set it.
+ */
+export function eventDayTime(
+  row: TaskListRow,
+  today: ISODate,
+  { place = false }: { place?: boolean } = {},
+): string | undefined {
+  const event = eventOf(row);
+  if (!event) return undefined;
+  return [
+    upcomingWhen({ ...event, location: null }, today),
+    dueBesideEvent(row, today),
+    place ? event.location?.trim() : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
  * An Upcoming row's one line: "Today · 2:00 pm – 4:00 pm · Riverside Cafe · Ravi Kumar" (day,
  * time, place, people; an empty part left out), no deadline.
  */
@@ -140,6 +188,14 @@ export function upcomingIds(upcoming: readonly UpcomingEvent[]): Set<string> {
   return new Set(upcoming.map((item) => item.row.id));
 }
 
+/** A day's words: "Today", "Tomorrow" or "Thu 24 Dec", and the same inside a sentence. */
+function dayWords(date: ISODate, today: ISODate): { alone: string; inline: string } {
+  if (date === today) return { alone: "Today", inline: "today" };
+  if (date === addISTDays(today, 1)) return { alone: "Tomorrow", inline: "tomorrow" };
+  const words = formatIST(istDayStart(date), "EEE d MMM");
+  return { alone: words, inline: words };
+}
+
 /**
  * "Today · 11:00 am – 1:00 pm · Coastal Cafe", "Tomorrow · All day", "Mon 21 Dec · 10:00 am –
  * 11:00 am": an event task's day, time and place (the approved sample S2, 19 Dec 2026), on the
@@ -147,12 +203,7 @@ export function upcomingIds(upcoming: readonly UpcomingEvent[]): Set<string> {
  * left out (the owner's empty-field rule).
  */
 export function upcomingWhen(event: EventTask, today: ISODate): string {
-  const day =
-    event.eventDate === today
-      ? "Today"
-      : event.eventDate === addISTDays(today, 1)
-        ? "Tomorrow"
-        : formatIST(istDayStart(event.eventDate), "EEE d MMM");
+  const day = dayWords(event.eventDate, today).alone;
   const time = bookingTime({ startAt: event.eventStartAt, endAt: event.eventEndAt });
   const place = event.location?.trim();
   return [day, time, place].filter(Boolean).join(" · ");
@@ -163,10 +214,17 @@ export function upcomingWhen(event: EventTask, today: ISODate): string {
  * ("you"); null with nobody on it.
  */
 export function upcomingPeople(event: EventTask, nameOf: (id: string) => string): string | null {
-  if (event.assigneeIds.length === 0) return null;
-  const ids = [...event.assigneeIds].sort(
-    (a, b) => Number(b === event.primaryOwnerId) - Number(a === event.primaryOwnerId),
+  return namedPeople(
+    [...event.assigneeIds].sort(
+      (a, b) => Number(b === event.primaryOwnerId) - Number(a === event.primaryOwnerId),
+    ),
+    nameOf,
   );
+}
+
+/** "PShetty, Kiran +2": the first two by name, then how many more; null with nobody. */
+export function namedPeople(ids: readonly string[], nameOf: (id: string) => string): string | null {
+  if (ids.length === 0) return null;
   const named = ids.slice(0, PEOPLE_NAMED).map(nameOf).join(", ");
   const more = ids.length - PEOPLE_NAMED;
   return more > 0 ? `${named} +${more}` : named;

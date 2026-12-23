@@ -2,15 +2,13 @@
  * modules/attendance: the public API (ARCHITECTURE §3.1: `app → modules (index.ts only) → core`).
  * The working day (3b.1): the Start-day prompt the `(app)` layout mounts, the attendance strip,
  * Start day / End day, the attendance history and, since 2.4, the Owner's review: the Attendance
- * group of Approvals, today's card and people board.
+ * group of Approvals, today's line and people board.
  *
  * Client components are not exported here: a route imports them one file at a time from
  * `components/` (ADR-0011 amendment, task 2.8), because a barrel is not tree-shaken per route.
  */
-export {
-  TodayAttendanceStrip,
-  TodayAttendanceStripSkeleton,
-} from "./components/today-attendance-strip";
+export { TodayAttendanceStrip } from "./components/today-attendance-strip";
+export { TodayAttendanceStripSkeleton } from "./components/today-attendance-strip-skeleton";
 export { dayLabel, promptDue } from "./domain/today";
 export { getOwnToday, listDays, listLateStarts } from "./data/attendance";
 /** Working hours (v1.9 W4): the reads behind the strip, Approvals, Today, the board and the month. */
@@ -22,14 +20,13 @@ export {
   listEarlyLeaveRequests,
 } from "./data/hours";
 export {
-  afterEndLineWords,
   boardHoursDetail,
   canSetStayUntil,
+  earlyLeavePreviewDetail,
   type EarlyLeaveRequest,
   type LateRule,
-  hoursTodayCounts,
+  lateToday,
   type HoursToday,
-  lateLineWords,
   type MonthHours,
   monthHoursCounts,
 } from "./domain/hours";
@@ -39,9 +36,8 @@ export {
   PersonRowsSkeleton,
   PersonTodayLine,
   PersonTodayLineSkeleton,
-  TodayAttendanceCard,
-  TodayBoardSkeleton,
-  TodayCardSkeleton,
+  TodayAttendanceRow,
+  TodayAttendanceRowSkeleton,
 } from "./components/today-board";
 export {
   countPendingDays,
@@ -52,13 +48,14 @@ export {
 /** Extra work notes (3b.2): the member's list and note days, the Owner's group and its count. */
 export { countPendingNotes, getNoteDays, listOwnNotes, listPendingNotes } from "./data/notes";
 export { ExtraWorkNotesList } from "./components/extra-work-notes-list";
-export type { NoteDay } from "./domain/notes";
+export { type NoteDay, noteDetail } from "./domain/notes";
 export {
   pendingDayRows,
   isRoutineDay,
   mayHaveRoutineDays,
   routineSelection,
   setHoursMembers,
+  pendingDetail,
   routineDaysLabel,
   type PendingDay,
   type PendingDayRow,

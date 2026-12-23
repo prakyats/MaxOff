@@ -1,6 +1,8 @@
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { RevenueSkeleton } from "@/modules/revenue";
 
+import { FROM_TODAY } from "../../today/back";
+
 import { REVENUE_DESCRIPTION } from "./copy";
 
 /**
@@ -13,7 +15,7 @@ export default function Loading() {
   return (
     <>
       <PageHeader
-        back={{ href: "/reports", label: "Reports" }}
+        back={{ href: "/reports", label: "Reports", from: FROM_TODAY }}
         title="Revenue"
         description={REVENUE_DESCRIPTION}
         help={REVENUE_DESCRIPTION}

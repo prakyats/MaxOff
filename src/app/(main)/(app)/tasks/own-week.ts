@@ -1,8 +1,15 @@
 import "server-only";
 
 import { withSessionUserId } from "@/core/auth/server";
-import { addISTDays, type ISODate } from "@/core/time";
-import { MY_DAY_AHEAD_DAYS, ownLeaveDays, ownWeekDays, weekBlocks } from "@/modules/dashboards";
+import { addISTDays, formatTime, type ISODate } from "@/core/time";
+import {
+  isStillToCome,
+  MY_DAY_AHEAD_DAYS,
+  ownLeaveDays,
+  ownWeekDays,
+  weekBlocks,
+  withoutSaid,
+} from "@/modules/dashboards";
 import { listApprovedLeaveBetween } from "@/modules/leave";
 import { forLabel, type myTaskGroups } from "@/modules/tasks";
 
@@ -64,6 +71,13 @@ export function ownWeek(input: {
   groups: ReturnType<typeof myTaskGroups>;
   nameOf: (id: string) => string;
   today: ISODate;
+  /** My Day: an event also says until when and for which client (owner 22 Dec 2026). */
+  clientName?: (id: string) => string | null;
+  /**
+   * My Day: the tasks its own list shows, never said twice (`withoutSaid`). Its week is then only what
+   * is still to come: a shoot marked Done has left the list and must not come back here.
+   */
+  said?: ReadonlySet<string>;
 }) {
   const [events, holidays, leave] = input.read;
   const { viewerId, own, groups, today } = input;
@@ -79,20 +93,33 @@ export function ownWeek(input: {
       .flatMap((group) => groups[group])
       .map((item) => [item.row.id, item.row] as const),
   );
+  const days = ownWeekDays({
+    from: today,
+    to: last,
+    holidays,
+    events: events
+      .filter((event) => event.assigneeIds.some((id) => mine.has(id)))
+      .filter((event) => !input.said || isStillToCome(event))
+      .map((event) => ({
+        ...event,
+        detail:
+          [
+            input.clientName && event.eventStartAt && event.eventEndAt
+              ? `until ${formatTime(event.eventEndAt)}`
+              : null,
+            event.location,
+            event.clientId ? input.clientName?.(event.clientId) : null,
+            forWhom(event),
+          ]
+            .filter(Boolean)
+            .join(" · ") || null,
+      })),
+    due: [...ownRows.values()],
+  });
   return weekBlocks({
-    days: ownWeekDays({
-      from: today,
-      to: last,
-      holidays,
-      events: events
-        .filter((event) => event.assigneeIds.some((id) => mine.has(id)))
-        .map((event) => ({
-          ...event,
-          detail: [event.location, forWhom(event)].filter(Boolean).join(" · ") || null,
-        })),
-      due: [...ownRows.values()],
-    }),
-    leave: ownLeaveDays(viewerId, leave, { from: today, to: last }),
+    days: input.said ? withoutSaid(days, input.said) : days,
+    // One day past the week, so leave that goes on after it says so (`weekBlocks`).
+    leave: ownLeaveDays(viewerId, leave, { from: today, to: addISTDays(last, 1) }),
     nameOf: () => "You",
     today,
     selfId: viewerId,

@@ -61,13 +61,14 @@ describe("extra work notes (PRODUCT §4.3a, kickoff 3b decisions 10-13)", () => 
     ).toBe("Worked on a day off · Sun, 27 Sep");
   });
 
-  it("writes the Owner's Today row's short meta line (owner 2026-10-09)", () => {
-    expect(noteDetail(note({}))).toBe("Overtime 2 h · Wed 23 Sep");
-    expect(noteDetail(note({ durationMinutes: 90 }))).toBe("Overtime 1½ h · Wed 23 Sep");
-    expect(noteDetail(note({ durationMinutes: null }))).toBe("Overtime · Wed 23 Sep");
+  it("writes the Owner's Today row's one fact, the month only when it is another", () => {
+    const today = "2026-09-28";
+    expect(noteDetail(note({}), today)).toBe("Overtime 2 h · Wed 23");
+    expect(noteDetail(note({ durationMinutes: 90 }), today)).toBe("Overtime 1½ h · Wed 23");
+    expect(noteDetail(note({ durationMinutes: null }), "2026-10-01")).toBe("Overtime · Wed 23 Sep");
     expect(
-      noteDetail(note({ kind: "day_off", workDate: "2026-09-27", durationMinutes: null })),
-    ).toBe("Worked on a day off · Sun 27 Sep");
+      noteDetail(note({ kind: "day_off", workDate: "2026-09-27", durationMinutes: null }), today),
+    ).toBe("Worked on a day off · Sun 27");
   });
 
   it("gives the outcome in the member's words (decision 13)", () => {

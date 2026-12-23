@@ -2,33 +2,34 @@ import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { ApprovalRowsSkeleton } from "@/core/ui/composites/approval-group-skeleton";
 import { PageHeader } from "@/core/ui/composites/page-header";
-import { TodayAttendanceStripSkeleton, TodayCardSkeleton } from "@/modules/attendance";
-import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { TodayAttendanceRowSkeleton, TodayAttendanceStripSkeleton } from "@/modules/attendance";
 import { todayIST } from "@/core/time";
 import {
   dateLine,
   DashSectionHeadingSkeleton,
   DayColumns,
-  dayContext,
   PhoneDateLine,
+  RowList,
   ThisWeekSkeleton,
 } from "@/modules/dashboards";
+import { TodayRevenueLineSkeleton } from "@/modules/revenue";
 import { TaskRowsSkeleton } from "@/modules/tasks";
 
-import { TeamTodaySkeleton } from "./team-today";
+import { ClientWorkRowsSkeleton } from "./client-work-skeleton";
+import { TeamTodayPlace, TeamTodaySkeleton } from "./team-today";
 
 /**
- * Today as it renders (6.2, 6.3), traced per role (ARCHITECTURE §14.1). **The Owner's** (v3.2, one
- * truth spec §A): "Needs you", its heading and two one-line approval rows (the same row height, the
- * kind label from `sm`, the person's photo, the name and detail, the one outlined button), then the
- * attendance card (`TodayCardSkeleton`: its heading and the three counts; M4). Attention, shown only
- * when something is there, comes between them once the data arrives. **An Admin's:** the one-line attendance strip, then "Needs
- * you": its heading and two `TaskRow`s (led by the primary owner's photo), then Client work (7.3): its heading and two rows. A Crew
- * member who types the address is taken to My Day, whose shape this is too (the strip and a
- * section). **V5b major change 1:** the header's date line (and the phone's), and the two
- * columns (`DayColumns`): from an 896 px content width "This week" is the right column, traced
- * (`ThisWeekSkeleton`); below that it sits under the rest, out of the first screen. The `(app)`
- * layout already read the member for this request (`cache()`), so asking costs no query.
+ * Today as it renders (6.2, 6.3), traced per role (ARCHITECTURE §14.1; the calm rows since the
+ * owner's 22 Dec 2026). **The Owner's:** "Needs you", its heading and two approval rows (the photo,
+ * the name and its one fact, the one outlined button), then the attendance line and the month's
+ * revenue line in one card (the revenue's own words: they hold no figure). Attention, shown only
+ * when something is there, comes in between once the data arrives. **An Admin's:** the one-line
+ * attendance strip, "Needs you" with two `TaskRow`s (led by the primary owner's photo), then Client
+ * work (7.3) with two items. A Crew member who types the address is taken to My Day, whose shape this
+ * is too (the strip and a section). **Two columns** (`DayColumns`, V5b major change 1): from an 896 px
+ * content width Team today and "This week" are the right column; below that Team today follows Needs
+ * you and This week sits under the rest, out of the first screen. The `(app)` layout already read the
+ * member for this request (`cache()`), so asking costs no query.
  */
 export default async function Loading() {
   const member = await getCurrentMember();
@@ -36,10 +37,11 @@ export default async function Loading() {
   const strip = member !== null && can(member.role, "attendance.self");
   // v6.5 S1: the Team today card, for whoever reads the team's availability (the Owner and Admins).
   const team = member !== null && can(member.role, "availability.view");
+  const revenue = member !== null && can(member.role, "finance.view");
   const today = todayIST();
   return (
     <>
-      <PageHeader title="Today" description={dayContext(today, member?.name)} />
+      <PageHeader title="Today" description={dateLine(today)} />
       <PhoneDateLine line={dateLine(today)} />
       {strip ? <TodayAttendanceStripSkeleton /> : null}
       <DayColumns
@@ -48,11 +50,11 @@ export default async function Loading() {
         week={
           <>
             {team ? (
-              <div className="hidden @min-[56rem]:mb-6 @min-[56rem]:block">
-                <TeamTodaySkeleton slot="team-today" />
-              </div>
+              <TeamTodayPlace narrow={false}>
+                <TeamTodaySkeleton slot="team-today" forOwner={owner} />
+              </TeamTodayPlace>
             ) : null}
-            <ThisWeekSkeleton />
+            <ThisWeekSkeleton variant="agenda" />
           </>
         }
         main={
@@ -62,40 +64,26 @@ export default async function Loading() {
               {owner ? (
                 <ApprovalRowsSkeleton rows={2} avatars />
               ) : (
-                <TaskRowsSkeleton rows={2} notes={2} label="Needs you" avatars />
+                <TaskRowsSkeleton rows={2} label="Needs you" avatars />
               )}
             </section>
             {team ? (
-              <div className="@min-[56rem]:hidden">
-                <TeamTodaySkeleton slot="team-today-narrow" />
-              </div>
+              <TeamTodayPlace narrow>
+                <TeamTodaySkeleton slot="team-today-narrow" forOwner={owner} />
+              </TeamTodayPlace>
             ) : null}
-            {/* v3.2 (M4): the Owner's attendance card after Needs you. Attention, only when something
-                is there, comes in between once the data arrives. */}
-            {owner ? <TodayCardSkeleton /> : null}
-            {owner ? null : (
-              // The Admin's Client work (7.3): its heading and two item rows (title over the project ·
-              // client · date line and the stages in miniature, 6b.11) with their Mark done.
+            {owner ? (
+              <RowList label="Attendance and revenue" slot="loading-today-glance">
+                <TodayAttendanceRowSkeleton />
+                {revenue ? <TodayRevenueLineSkeleton today={today} /> : null}
+              </RowList>
+            ) : (
               <section
                 className="flex min-w-0 flex-col gap-2"
                 data-slot="loading-today-client-work"
               >
                 <DashSectionHeadingSkeleton width="w-24" />
-                <ul className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border">
-                  {[0, 1].map((row) => (
-                    <li key={row} className="flex items-center gap-3 px-4 py-2">
-                      <span className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1.5">
-                        <Skeleton className="h-4 w-1/2" />
-                        <Skeleton className="h-3 w-2/3" />
-                        <span className="flex items-center gap-2">
-                          <Skeleton className="h-1.5 w-20 rounded-full" />
-                          <Skeleton className="h-3 w-6" />
-                        </span>
-                      </span>
-                      <Skeleton className="h-11 w-24 shrink-0 rounded-lg md:h-7" />
-                    </li>
-                  ))}
-                </ul>
+                <ClientWorkRowsSkeleton rows={2} />
               </section>
             )}
             <span className="sr-only">Loading Today</span>

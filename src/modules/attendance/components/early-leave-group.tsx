@@ -21,6 +21,8 @@ import { Button } from "@/core/ui/primitives/button";
 import { describeError, toastResult } from "@/core/ui/toast";
 
 import { decideEarlyLeave } from "../actions/hours";
+import { formatShortDay } from "@/core/time";
+
 import { historyDate } from "../domain/history";
 import {
   earlyLeavePreviewDetail,
@@ -248,16 +250,28 @@ function Row({
  */
 export function EarlyLeavePreviewRows({
   requests,
+  today,
   waiting,
+  names,
 }: {
   requests: EarlyLeaveRequest[];
+  /** Today's IST date: a request from today says only the time. */
+  today: string;
   /** How long each has waited, by id (the page's clock; Today's words). */
   waiting: Readonly<Record<string, ApprovalWaiting | null>>;
+  /** Each member as a Today row names them: the first name (`core/lib/short-name`). */
+  names: Readonly<Record<string, string>>;
 }) {
   return (
     <>
       {requests.map((request) => (
-        <PreviewRow key={request.id} request={request} waiting={waiting[request.id] ?? null} />
+        <PreviewRow
+          key={request.id}
+          request={request}
+          name={names[request.memberId] ?? request.memberName}
+          today={today}
+          waiting={waiting[request.id] ?? null}
+        />
       ))}
     </>
   );
@@ -265,9 +279,13 @@ export function EarlyLeavePreviewRows({
 
 function PreviewRow({
   request,
+  name,
+  today,
   waiting,
 }: {
   request: EarlyLeaveRequest;
+  name: string;
+  today: string;
   waiting: ApprovalWaiting | null;
 }) {
   const router = useRouter();
@@ -321,10 +339,13 @@ function PreviewRow({
             name: request.memberName,
             avatarFileId: request.memberAvatarFileId,
           }}
-          title={request.memberName}
-          detail={error ?? earlyLeavePreviewDetail(request, historyDate)}
+          title={name}
+          detail={
+            error ?? earlyLeavePreviewDetail(request, today, (date) => formatShortDay(date, today))
+          }
           detailError={Boolean(error)}
           waiting={waiting}
+          person
         />
       </Link>
       <Button

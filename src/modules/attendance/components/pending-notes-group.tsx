@@ -55,7 +55,9 @@ export type PendingNote = ExtraWorkNote & {
 export function PendingNotesGroup({
   notes,
   preview = false,
+  today = "",
   waiting,
+  names,
 }: {
   notes: PendingNote[];
   /**
@@ -63,8 +65,12 @@ export function PendingNotesGroup({
    * each with Review alone, as here: every decision needs the review (owner 2026-10-09).
    */
   preview?: boolean;
+  /** Today's IST date, with `preview`: a day of this month is said without it. */
+  today?: string;
   /** Each note's waiting words on the Owner's Today, worked out on the server. */
   waiting?: Readonly<Record<string, ApprovalWaiting>>;
+  /** Each member as a Today row names them: the first name (`core/lib/short-name`). */
+  names?: Readonly<Record<string, string>>;
 }) {
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [decideId, setDecideId] = useState<string | null>(null);
@@ -79,14 +85,14 @@ export function PendingNotesGroup({
         noun={{ one: "note", other: "notes" }}
         rows={notes.map((note) => ({
           id: note.id,
-          title: note.memberName,
+          title: names?.[note.memberId] ?? note.memberName,
           avatar: {
             id: note.memberId,
             name: note.memberName,
             avatarFileId: note.memberAvatarFileId ?? null,
           },
-          // A compact row's first meta line is the short form, never cut short.
-          subtitle: preview ? noteDetail(note) : noteTitle(note),
+          // A compact row's one fact, in its short form.
+          subtitle: preview ? noteDetail(note, today) : noteTitle(note),
           status: "submitted",
           statusLabel: note.kind === "day_off" ? "Day off worked" : "Overtime",
           approvedLabel: "",
@@ -94,7 +100,8 @@ export function PendingNotesGroup({
         }))}
         onReview={setReviewId}
         layout={preview ? "rows" : "group"}
-        kind="Extra work"
+        // Today's rows say what the work was themselves ("Overtime 2 h").
+        kind={preview ? "" : "Extra work"}
       />
       <ReviewSheet
         open={review !== null}

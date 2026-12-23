@@ -6,8 +6,8 @@ import { cn } from "@/core/lib/utils";
 import { addISTDays, formatTime, systemClock } from "@/core/time";
 
 import { FollowUpHost } from "@/core/ui/composites/follow-up";
+import { KeepTogether } from "@/core/ui/composites/keep-together";
 import { StatusBadge, StatusDot } from "@/core/ui/composites/status-badge";
-import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { getOwnToday } from "../data/attendance";
 import { getEarlyLeaveWait, getOwnHours } from "../data/hours";
@@ -83,7 +83,8 @@ export async function TodayAttendanceStrip({
       <Link
         href={HISTORY_HREF}
         aria-label={`Today's attendance: ${strip.text}`}
-        className="pressable-row focus-visible:ring-ring flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg pl-3 outline-none select-none focus-visible:ring-2"
+        // At least 10 rem for the words: at large text the button drops under them, to the right.
+        className="pressable-row focus-visible:ring-ring flex min-h-11 min-w-[min(100%,10rem)] flex-1 items-center gap-2 rounded-lg pl-3 outline-none select-none focus-visible:ring-2"
       >
         {leave ? (
           <PalmtreeIcon
@@ -94,8 +95,13 @@ export async function TodayAttendanceStrip({
         ) : (
           <StatusDot status={strip.dot} label="" className="shrink-0" />
         )}
-        <span data-slot="attendance-status" className="truncate text-sm font-medium">
-          {strip.text}
+        {/* Beside a phone's button the words take a second line, never "…" (22 Dec 2026): two lines
+            fit the same 44 px. */}
+        <span
+          data-slot="attendance-status"
+          className="min-w-0 py-0.5 text-sm font-medium break-words"
+        >
+          <KeepTogether text={strip.text} />
         </span>
         {strip.action ? null : (
           <ChevronRightIcon className="text-muted-foreground ml-auto size-4 shrink-0" aria-hidden />
@@ -105,7 +111,7 @@ export async function TodayAttendanceStrip({
           slow or failed line after Start day wraps to a full row under the strip's text rather
           than widening the cell past a phone's width (v1.0.0 review). */}
       {strip.action ? (
-        <div className="contents">
+        <div className="contents [&>button]:ml-auto">
           <StripActionButton
             action={strip.action}
             workDate={today.workDate}
@@ -256,26 +262,6 @@ function HoursRow({
           {facts.early.tone === "approved" ? <ClaimExpensesLink date={workDate} /> : null}
         </p>
       ) : null}
-    </div>
-  );
-}
-
-/**
- * The strip's tracing for `loading.tsx` (ARCHITECTURE §14.1): one 44px row inside the border, as
- * the strip's own 44px link sits inside its border, with the dot, the text and the button.
- */
-export function TodayAttendanceStripSkeleton() {
-  return (
-    <div
-      data-slot="attendance-strip-skeleton"
-      aria-hidden
-      className="border-border bg-card mb-4 rounded-lg border px-3"
-    >
-      <div className="flex min-h-11 items-center gap-2">
-        <Skeleton className="size-2 shrink-0 rounded-full" />
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="ml-auto h-8 w-20 shrink-0 rounded-md" />
-      </div>
     </div>
   );
 }

@@ -47,6 +47,7 @@ import { getSettings, listHolidays } from "@/modules/settings";
 import type { TeamMember } from "@/modules/team";
 
 import { readDirectory } from "../../tasks/reads";
+import { FROM_TODAY } from "../../today/back";
 import { ClosedMonthLink, savedOr } from "../closed-month";
 import { CLIENT_WORK_DESCRIPTION } from "../copy";
 import { CustomRange } from "../custom-range";
@@ -119,7 +120,7 @@ export default async function ClientWorkReportPage({
   return (
     <>
       <PageHeader
-        back={{ href: "/reports", label: "Reports" }}
+        back={{ href: "/reports", label: "Reports", from: FROM_TODAY }}
         title="Client work"
         description={CLIENT_WORK_DESCRIPTION}
         help={CLIENT_WORK_DESCRIPTION}

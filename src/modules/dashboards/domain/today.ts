@@ -341,27 +341,23 @@ export function leaveWindow(
 export type HeldEmails = { orgCap: number; memberCap: number };
 
 /**
- * "N emails held back today by the daily limit", naming the limit that held them: the per-person
- * cap (editable in Thresholds) or the org-wide one, the email plan's daily limit, which Settings
- * can't change. Null when none were held.
+ * "5 emails held back today" and the limit that held them: the per-person one (the row opens
+ * Thresholds, where it is set) or the email plan's own daily limit, which Settings can't change.
+ * One limit is named alone, both with their counts. Null when none were held.
  */
-export function heldEmailsLine(held: HeldEmails): { title: string; detail: string } | null {
-  const total = held.orgCap + held.memberCap;
+export function heldEmailsLine(held: HeldEmails): { title: string; fact: string } | null {
+  const { memberCap, orgCap } = held;
+  const total = memberCap + orgCap;
   if (total === 0) return null;
-  const title =
-    total === 1
-      ? "1 email held back today by the daily limit"
-      : `${total} emails held back today by the daily limit`;
-  const parts: string[] = [];
-  if (held.memberCap > 0) {
-    parts.push(`${held.memberCap} by the per-person limit, which you can change in Thresholds`);
-  }
-  if (held.orgCap > 0) {
-    parts.push(
-      `${held.orgCap} by the organisation's limit: the email plan's daily limit, which can't be changed in Settings`,
-    );
-  }
-  return { title, detail: `${parts.join("; ")}.` };
+  return {
+    title: `${total} ${total === 1 ? "email" : "emails"} held back today`,
+    fact:
+      memberCap > 0 && orgCap > 0
+        ? `${memberCap} by the per-person limit · ${orgCap} by the email plan's`
+        : memberCap > 0
+          ? "By the per-person limit"
+          : "By the email plan's limit",
+  };
 }
 
 // The events strip (decision 12) -----------------------------------------------------------------------
@@ -439,8 +435,7 @@ export const STRIP_EMPTY = "Nothing on the calendar in the next 7 days.";
 export const ADMIN_NEEDS_YOU_EMPTY = "Nothing needs you right now.";
 
 /**
- * Each assigned client's open and overdue labelled tasks (decision 9; cycle progress in 7.3), in
- * the clients' order. Open = not completed or cancelled; overdue = open, past its deadline and not
+ * Each assigned client's open and overdue labelled tasks (decision 9), in the clients' order. Open = not completed or cancelled; overdue = open, past its deadline and not
  * On hold (v1.9 W7).
  */
 export function clientCounts<C extends { id: string }>(
@@ -465,11 +460,6 @@ export function clientCounts<C extends { id: string }>(
   });
 }
 
-export function clientCountsLine({ open, overdue }: { open: number; overdue: number }): string {
-  const openWords = open === 1 ? "1 open task" : `${open} open tasks`;
-  return overdue > 0 ? `${openWords} · ${overdue} overdue` : openWords;
-}
-
 // A risk's words -----------------------------------------------------------------------------------
 
 /**
@@ -483,6 +473,12 @@ export type RiskWords = {
   detail: string;
   /** The reason, as a chip. */
   chip: string;
+  /**
+   * The reason on one line, for the Owner's Attention (owner 22 Dec 2026: a name and its one fact):
+   * the chip's words, with who and when for a leave clash ("Meera on leave tomorrow") and the work
+   * at stake for someone who can't be reached. The rest is on the page the row opens.
+   */
+  fact: string;
   /** The chip's colour: red for late work (decision 24), else amber. */
   tone: "danger" | "attention";
   href: string;
@@ -509,23 +505,28 @@ export function riskWords(
 ): RiskWords {
   const hoursSince = (instant: string) => (context.now.getTime() - Date.parse(instant)) / 3_600_000;
   switch (risk.kind) {
-    case "overdue":
+    case "overdue": {
+      const late = lateWords(context.now.getTime() - Date.parse(risk.dueAt));
       return {
         title: risk.title,
         detail: context.nameOf(risk.ownerId),
-        chip: lateWords(context.now.getTime() - Date.parse(risk.dueAt)),
+        chip: late,
+        fact: late,
         tone: "danger",
         href: `/tasks/${risk.taskId}`,
         icon: "overdue",
       };
+    }
     case "not_noted": {
       const first = risk.waiting[0];
       const more = risk.waiting.length > 1 ? ` and ${risk.waiting.length - 1} more` : "";
       const who = first ? context.nameOf(first.memberId) : "Someone";
+      const waited = first ? `Not noted · ${spanWords(hoursSince(first.since))}` : "Not noted";
       return {
         title: risk.title,
         detail: `${who}${more} hasn't noted it`,
-        chip: first ? `Not noted · ${spanWords(hoursSince(first.since))}` : "Not noted",
+        chip: waited,
+        fact: waited,
         tone: "attention",
         href: `/tasks/${risk.taskId}`,
         icon: "not_noted",
@@ -535,25 +536,28 @@ export function riskWords(
       const day = inlineDay(risk.date, context.today);
       const when = day === "today" || day === "tomorrow" ? day : `on ${day}`;
       const what = risk.on === "event" ? "the day of the event" : "the day it's due";
+      const who = context.nameOf(risk.memberId);
       return {
         title: risk.title,
-        detail: `${context.nameOf(risk.memberId)} is ${LEAVE_PHRASE[risk.leave]} ${when}, ${what}`,
+        detail: `${who} is ${LEAVE_PHRASE[risk.leave]} ${when}, ${what}`,
         chip: risk.leave === "half_day" ? "Half day" : "On leave",
+        fact: `${who} ${LEAVE_PHRASE[risk.leave]} ${when}`,
         tone: "attention",
         href: `/tasks/${risk.taskId}`,
         icon: "on_leave",
       };
     }
-    case "unreachable":
+    case "unreachable": {
+      const work = risk.openTasks === 1 ? "1 open task" : `${risk.openTasks} open tasks`;
       return {
-        title: risk.name,
-        detail: `No notification has reached them for 2 days · ${
-          risk.openTasks === 1 ? "1 open task" : `${risk.openTasks} open tasks`
-        }`,
+        title: context.nameOf(risk.memberId),
+        detail: `No notification has reached them for 2 days · ${work}`,
         chip: "Can't be reached",
+        fact: `Can't be reached · ${work}`,
         tone: "attention",
         href: "/settings/notifications",
         icon: "unreachable",
       };
+    }
   }
 }

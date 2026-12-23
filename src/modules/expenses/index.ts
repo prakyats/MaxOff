@@ -24,6 +24,7 @@ export {
 } from "./data/claims";
 export type { ClaimSetup, ExpenseClaim } from "./domain/claims";
 export {
+  claimDetail,
   claimsLabel,
   formatRupees,
   payGroups,
