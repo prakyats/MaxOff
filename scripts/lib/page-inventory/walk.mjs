@@ -40,7 +40,7 @@ import { watchWork } from "./work.mjs";
  */
 
 /** Presses one page may take, and how deep: a sheet, a menu in it, a dialog from that menu. */
-const MOST_PRESSES = 90;
+const MOST_PRESSES = 250;
 /** The same control under names that are data (a month's days, the guide's topics): so many are opened. */
 const MOST_ALIKE = 4;
 const DEEPEST = 3;
