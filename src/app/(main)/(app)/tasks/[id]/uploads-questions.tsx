@@ -23,22 +23,25 @@ export type Asking =
 /** Every question of the card, loaded after the page as its windows are. */
 export function UploadsQuestions({
   asking,
+  coming,
   onClose,
   onLeave,
   onLeaveLink,
   onStop,
 }: {
   asking: Asking | null;
+  /** What somebody is still sending by the upload link (`StopQuestion`). */
+  coming: string | null;
   onClose: () => void;
   onLeave: (key: string) => Promise<boolean>;
   onLeaveLink: (link: ListedLink) => Promise<boolean>;
-  onStop: (tell: boolean) => Promise<boolean>;
+  onStop: (tell: string | null) => Promise<boolean>;
 }) {
   return (
     <>
       <LeaveQuestion asking={asking} onClose={onClose} onLeave={onLeave} />
       <LeaveLinkQuestion asking={asking} onClose={onClose} onLeave={onLeaveLink} />
-      <StopQuestion asking={asking} onClose={onClose} onStop={onStop} />
+      <StopQuestion asking={asking} coming={coming} onClose={onClose} onStop={onStop} />
     </>
   );
 }
