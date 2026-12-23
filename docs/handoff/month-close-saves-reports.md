@@ -25,7 +25,7 @@ None on the six page pictures: the build matches them pixel for pixel (1280 and 
   is never "At risk" and has no next action and no open escalations; a person or a client who came later is not listed. **At the tap on Close,
   Open and Overdue on Tasks by person can drop**, so the Close sheet has one new line: "Work due after 31 Dec stays in January." (closed later than the next month: "in its own month").
 - The close's confirmation says what is saved: "Revenue, Month, Tasks by person and Client work".
-- Days undecided at the close: "2½ days not decided at close" with who, in place of the way to Approvals.
+- Days undecided at the close: "2½ days not decided at close" with who, in place of "waiting for your review". The tap to Approvals stays.
 - At 200% text the line wraps under the month's name (the sample's was cut at 360 to 390 px).
 - The line under the title is as in the pictures: an open month's is today's ("IST month, live: …", "… on hold now."), a closed month's has neither word. The
   loading screen can't know which it is and says the open month's, so on a closed month the word goes when the page arrives.
@@ -79,7 +79,7 @@ September is there for you to close. September was added to the test client for 
 **Reminders, on a closed month only; these were not on your pictures:**
 - The sheet at Close says "Work due after 30 Sep stays in its own month." and names all four reports. In January, for December: "stays in January."
 - Client work, By Admin: no next thing to do, no escalations, never "At risk". This month's page keeps them.
-- Month: days you had not decided read "2½ days not decided at close", without the way to Approvals.
+- Month: days you had not decided read "2½ days not decided at close". A tap still opens Approvals.
 - Revenue, Last 6 months: the saved figure, not today's.
 - After a correction the three pages say "Corrected ‹day› · saved figures"; Revenue keeps "Closed ‹day› · v2".
 - The three pages list the people and clients of that month, by the names they had then; Revenue uses today's names.

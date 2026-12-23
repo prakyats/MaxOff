@@ -24,6 +24,21 @@ export function isInAppPath(value: string): boolean {
   );
 }
 
+/**
+ * Approvals with every group in full. The Owner's folds a long group to its oldest three (22 Dec 2026)
+ * when he opens the tab himself; whoever comes from an alert, the morning message, a report or Today's
+ * "+n more" came for something on it, so nothing is behind "Show all n" (put back on 23 Dec 2026).
+ */
+export const APPROVALS_IN_FULL = "/approvals?all=all";
+
+/**
+ * Where a notification's own link opens: Approvals in full, at its tasks when the reminder says so
+ * (`/approvals#tasks`), and every other link as it is. Leaving early (`#early-leave`) never folds.
+ */
+export function landingOf(path: string): string {
+  return path.replace(/^\/approvals(?=$|#tasks$)/, APPROVALS_IN_FULL);
+}
+
 /** Pages whose parent is not one segment up (5B decision 3). */
 const PARENTS: Readonly<Record<string, string>> = {
   "/leave/extra-work": "/me",

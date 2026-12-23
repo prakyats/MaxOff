@@ -7,8 +7,11 @@ import { expect, test } from "./fixtures";
 import {
   actionId,
   animationsSettled,
+  approvalRowOf,
   hydrated,
   memberIdOf,
+  openApprovals,
+  openReview,
   pageHeader,
   removeTasksTitled,
   resetAttendanceAndLeave,
@@ -755,8 +758,8 @@ test.describe("a failed action never retries onto another item", () => {
   // Both tests arrange and remove the same two claims: in parallel, one test's clean-up removed
   // the claim the other was about to open.
   test.describe.configure({ mode: "serial" });
-  const A = { id: IDS.desktop ?? "", name: "Test Tap (desktop)", note: "Tap A: taxi" };
-  const B = { id: IDS.mobile ?? "", name: "Test Tap (mobile)", note: "Tap B: parking" };
+  const A = { id: IDS.desktop ?? "", note: "Tap A: taxi" };
+  const B = { id: IDS.mobile ?? "", note: "Tap B: parking" };
 
   test.beforeEach(async ({ isMobile }) => {
     test.skip(isMobile, "shared components: checked once, on the desktop");
@@ -779,8 +782,7 @@ test.describe("a failed action never retries onto another item", () => {
     for (const claim of [A, B]) await resetExpenseClaims(claim.id);
   });
 
-  const row = (page: Page, name: string) =>
-    page.locator('[data-slot="approval-group"][data-group="expenses"] li', { hasText: name });
+  const row = (page: Page, member: { id: string }) => approvalRowOf(page, "expenses", member.id);
 
   test("Approve fails on one claim; the next claim's sheet offers no Retry", async ({ page }) => {
     const trap = callTo(CLAIMS, "approveExpenseClaim");
@@ -790,16 +792,14 @@ test.describe("a failed action never retries onto another item", () => {
       failNext = false;
       return route.abort("internetdisconnected");
     });
-    await page.goto("/approvals");
-    await hydrated(page);
-    await row(page, A.name).getByRole("button", { name: "Review" }).click();
-    const sheet = page.locator('[data-slot="review-sheet"]');
+    await openApprovals(page);
+    const sheet = await openReview(row(page, A));
     await sheet.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(sheet.locator('[data-slot="action-failed"]')).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
 
-    await row(page, B.name).getByRole("button", { name: "Review" }).click();
+    await openReview(row(page, B));
     await expect(sheet).toContainText(B.note);
     await expect(sheet.locator('[data-slot="action-failed"]')).toHaveCount(0);
     await expect(sheet.getByRole("button", { name: "Retry" })).toHaveCount(0);
@@ -815,10 +815,8 @@ test.describe("a failed action never retries onto another item", () => {
       failNext = false;
       return route.abort("internetdisconnected");
     });
-    await page.goto("/approvals");
-    await hydrated(page);
-    const sheet = page.locator('[data-slot="review-sheet"]');
-    await row(page, A.name).getByRole("button", { name: "Review" }).click();
+    await openApprovals(page);
+    const sheet = await openReview(row(page, A));
     await sheet.getByRole("button", { name: "Reject…" }).click();
     const dialog = page.getByRole("dialog", { name: /Reject .*'s claim\?/ });
     await dialog.getByLabel("Reason").fill("Not a work trip");
@@ -833,7 +831,7 @@ test.describe("a failed action never retries onto another item", () => {
     await expect(sheet).toBeVisible();
     await sheet.getByRole("button", { name: "Close" }).click();
     await expect(sheet).toBeHidden();
-    await row(page, B.name).getByRole("button", { name: "Review" }).click();
+    await openReview(row(page, B));
     await sheet.getByRole("button", { name: "Reject…" }).click();
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('[data-slot="action-failed"]')).toHaveCount(0);
@@ -867,15 +865,11 @@ test.describe("a failed action never retries onto another item", () => {
         failNext = false;
         return route.abort("internetdisconnected");
       });
-      await page.goto("/approvals");
-      await hydrated(page);
-      const group = page.locator('[data-slot="approval-group"][data-group="extra-work"]');
-      const noteRow = (name: string) =>
-        group.locator('[data-slot="approval-row"]').filter({ hasText: name });
-      const sheet = page.locator('[data-slot="review-sheet"]');
+      await openApprovals(page);
+      const noteRow = (member: { id: string }) => approvalRowOf(page, "extra-work", member.id);
       const decide = page.locator('[data-slot="decide-note-dialog"]');
 
-      await noteRow(A.name).getByRole("button", { name: "Review" }).click();
+      const sheet = await openReview(noteRow(A));
       await sheet.getByRole("button", { name: "Decide…" }).click();
       await decide.getByRole("radio", { name: "Grant 1 day of comp leave" }).check();
       await decide.getByRole("button", { name: "Grant comp leave" }).click();
@@ -887,7 +881,7 @@ test.describe("a failed action never retries onto another item", () => {
       await sheet.getByRole("button", { name: "Close" }).click();
       await expect(sheet).toBeHidden();
 
-      await noteRow(B.name).getByRole("button", { name: "Review" }).click();
+      await openReview(noteRow(B));
       await expect(sheet).toContainText("Tap B: weekend shoot");
       await sheet.getByRole("button", { name: "Decide…" }).click();
       await expect(decide).toBeVisible();

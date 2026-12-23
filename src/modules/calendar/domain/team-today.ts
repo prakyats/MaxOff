@@ -91,8 +91,6 @@ export function teamToday(
   now: Date,
   options: {
     shortName?: ShortName;
-    /** Left out: the Owner on their own card, whose own day is in Needs you and This week. */
-    except?: string | undefined;
   } = {},
 ): TeamLine[] {
   const at = now.getTime();
@@ -112,7 +110,6 @@ export function teamToday(
   const free: { line: TeamLine; from: number }[] = [];
   const awayLines: TeamLine[] = [];
   for (const person of [...source.people, ...source.busyOnly]) {
-    if (person.id === options.except) continue;
     const bookings = [...(byPerson.get(person.id) ?? [])].sort((a, b) => startOf(a) - startOf(b));
     const kind = leave.get(person.id);
     const away: TeamLine["away"] =
@@ -190,15 +187,17 @@ export function teamRows(lines: readonly TeamLine[]): TeamRow[] {
 }
 
 /**
- * Who is away among the rows "Show all 11" folds, for its own line: "1 on leave · 1 half day", and
- * whether a request still waiting is there. Nothing else on Today says who is away today.
+ * Who is free and who is away among the rows "Show all 11" folds, for its own line: "6 free · 1 on leave ·
+ * 1 half day", and whether a request still waiting is there. Nothing else on Today says either.
  */
-export function foldedAway(rows: readonly TeamRow[]): { words: string | null; waiting: boolean } {
-  const away = rows.flatMap((row) => ("line" in row && row.line.away ? [row.line.away] : []));
-  const count = (of: TeamLine["away"]) => away.filter((one) => one === of).length;
+export function foldedWords(rows: readonly TeamRow[]): { words: string | null; waiting: boolean } {
+  const lines = rows.flatMap((row) => ("line" in row ? [row.line] : row.free));
+  const count = (of: TeamLine["away"]) => lines.filter((line) => line.away === of).length;
+  const free = lines.filter((line) => line.kind === "free").length;
   const leave = count("leave");
   const half = count("half");
   const words = [
+    free > 0 ? `${free} free` : null,
     leave > 0 ? `${leave} on leave` : null,
     half > 0 ? `${half} half ${half === 1 ? "day" : "days"}` : null,
   ].filter(Boolean);

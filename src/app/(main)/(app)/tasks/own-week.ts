@@ -1,7 +1,7 @@
 import "server-only";
 
 import { withSessionUserId } from "@/core/auth/server";
-import { addISTDays, formatTime, type ISODate } from "@/core/time";
+import { addISTDays, type ISODate } from "@/core/time";
 import {
   isStillToCome,
   MY_DAY_AHEAD_DAYS,
@@ -60,8 +60,9 @@ export function readOwnWeekEscalation(today: ISODate) {
 export type OwnWeekRead = Awaited<ReturnType<typeof readOwnWeek>>;
 
 /**
- * The holidays, their events (the place, and whose when it is a freelancer's), each of their own
- * deadlines by name, and their own leave; never anyone else's event (decision 2).
+ * The holidays, their events (from when until when, where, for which client, and whose when it is a
+ * freelancer's), each of their own deadlines by name, and their own leave; never anyone else's event
+ * (decision 2). The same rows on My Day and on Tasks.
  */
 export function ownWeek(input: {
   read: OwnWeekRead;
@@ -71,8 +72,7 @@ export function ownWeek(input: {
   groups: ReturnType<typeof myTaskGroups>;
   nameOf: (id: string) => string;
   today: ISODate;
-  /** My Day: an event also says until when and for which client (owner 22 Dec 2026). */
-  clientName?: (id: string) => string | null;
+  clientName: (id: string) => string | null;
   /**
    * My Day: the tasks its own list shows, never said twice (`withoutSaid`). Its week is then only what
    * is still to come: a shoot marked Done has left the list and must not come back here.
@@ -102,15 +102,9 @@ export function ownWeek(input: {
       .filter((event) => !input.said || isStillToCome(event))
       .map((event) => ({
         ...event,
+        endAt: event.eventEndAt,
         detail:
-          [
-            input.clientName && event.eventStartAt && event.eventEndAt
-              ? `until ${formatTime(event.eventEndAt)}`
-              : null,
-            event.location,
-            event.clientId ? input.clientName?.(event.clientId) : null,
-            forWhom(event),
-          ]
+          [event.location, event.clientId ? input.clientName(event.clientId) : null, forWhom(event)]
             .filter(Boolean)
             .join(" · ") || null,
       })),
@@ -123,6 +117,7 @@ export function ownWeek(input: {
     nameOf: () => "You",
     today,
     selfId: viewerId,
+    crew: true,
   });
 }
 

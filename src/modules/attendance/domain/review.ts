@@ -1,7 +1,8 @@
 import { attendanceIsIn } from "@/core/lib/one-truth";
 import type { AttendanceChoice, AttendanceState, DayStatus, LeaveType } from "./choices";
 import { STATUS_LABELS } from "./choices";
-import { clockTime, historyDate } from "./history";
+import { clockTime } from "./history";
+import { minutesWords } from "./hours";
 import { displayName } from "@/core/lib/display-name";
 import { formatShortDay, formatTime } from "@/core/time";
 
@@ -29,6 +30,8 @@ export type PendingDay = {
   startedAt: string | null;
   /** v1.9 W0: minutes late at Start day (null: on time, or no working hours). */
   lateMinutes?: number | null;
+  /** Why, in their own words, when they gave a reason (v1.9 W4). */
+  lateReason?: string | null;
   note: string | null;
   submittedAt: string | null;
   /**
@@ -72,7 +75,7 @@ export function setHoursMembers(
 
 /**
  * The routine days, one selection for the Owner's Today row and Approvals → Attendance's
- * "Approve all n on-time days…" (owner 19 Dec 2026): today's on-time Present days (`isRoutineDay`)
+ * "Approve 5 on time…" (owner 19 Dec 2026): today's on-time Present days (`isRoutineDay`)
  * when there are two or more, else none; every other day stays its own row.
  */
 export function routineSelection(
@@ -110,6 +113,15 @@ export function pendingStart(day: Pick<PendingDay, "startedAt">): {
   return { label: "Started", value: "Not recorded" };
 }
 
+/** A late start's own line in the panel: by how much, and why if they said ("31 min · “Rain”"). */
+export function pendingLate(
+  day: Pick<PendingDay, "lateMinutes" | "lateReason">,
+): { label: "Late"; value: string }[] {
+  if (!day.lateMinutes) return [];
+  const by = minutesWords(day.lateMinutes);
+  return [{ label: "Late", value: day.lateReason ? `${by} · “${day.lateReason}”` : by }];
+}
+
 /** What approving the day would record: the choice, or the proposed absence. */
 export function pendingOutcome(
   day: Pick<PendingDay, "submittedChoice" | "finalStatus">,
@@ -127,41 +139,36 @@ export function pendingLabel(day: PendingDay): string {
 }
 
 /**
- * An on-time Present waiting for the Owner reads neutral, not amber (owner 19 Dec 2026, v4.7.2):
- * the person chose Present, started and wasn't late (no late minutes), and nothing about the day is odd
- * (not proposed, not a day off, not on leave). A proposed absence, a late start, a half day and a
- * leave choice keep the waiting amber. Only the pending row's chip; Present stays green elsewhere.
+ * What a waiting day is, on the Owner's Approvals (owner 22 Dec 2026): "Absent (proposed)", "31 min late",
+ * "Day off worked", "Half day", "Present". "(proposed)" stays on the line (owner 9 Oct, again 23 Dec 2026):
+ * MaxOff marked that absence itself, and it does not count until it is approved.
  */
-export function pendingNeedsNoLook(day: PendingDay): boolean {
-  return (
-    day.submittedChoice === "present" &&
-    !day.proposedBySystem &&
-    day.startedAt !== null &&
-    (day.lateMinutes ?? null) === null &&
-    !day.isDayOff &&
-    !day.onApprovedLeave
-  );
+function pendingWhat(day: PendingDay): string {
+  if (day.submittedChoice !== "present" || day.onApprovedLeave) return pendingLabel(day);
+  if (day.lateMinutes) return `${minutesWords(day.lateMinutes)} late`;
+  return day.isDayOff ? "Day off worked" : STATUS_LABELS.present;
 }
 
-/** The row's second line: the date, and when they started. */
-export function pendingSubtitle(day: PendingDay, today: string): string {
-  const date = day.workDate === today ? "Today" : historyDate(day.workDate);
-  return day.startedAt ? `${date} · started ${clockTime(day.startedAt)}` : date;
+/** An Approvals row's one fact: "Absent (proposed) · Fri 18", "31 min late · Sat 19", "Present · Today". */
+export function pendingShort(day: PendingDay, today: string): string {
+  const when = day.workDate === today ? "Today" : formatShortDay(day.workDate, today);
+  return `${pendingWhat(day)} · ${when}`;
 }
 
 /**
  * The Owner's Today row's one fact (owner 2026-10-09; calmer since 22 Dec 2026): what, and when.
  * Today's day says when they started ("Present · started 10:12 am": it is here because it is not on
- * time), an earlier one which day ("Absent (proposed) · Thu 8", with the month when it is another).
- * An earlier day's start is in the review panel, one tap in.
+ * time), an earlier one which day ("Absent (proposed) · Thu 8", with the month when it is another) and
+ * when they started, so a late start never reads as any other day beside Approve ("Present · Wed 7,
+ * started 2:05 pm"; put back on 23 Dec 2026). An absence is only proposed until he approves it, and
+ * Today says so.
  */
 export function pendingDetail(day: PendingDay, today: string): string {
+  const started = day.startedAt ? `started ${formatTime(day.startedAt)}` : null;
   const when =
-    day.workDate !== today
-      ? formatShortDay(day.workDate, today)
-      : day.startedAt
-        ? `started ${formatTime(day.startedAt)}`
-        : "today";
+    day.workDate === today
+      ? (started ?? "today")
+      : [formatShortDay(day.workDate, today), started].filter(Boolean).join(", ");
   return `${pendingLabel(day)} · ${when}`;
 }
 

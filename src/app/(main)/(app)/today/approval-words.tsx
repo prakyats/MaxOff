@@ -69,7 +69,7 @@ export function approvalWords(
     claims: shown.claims.map((claim) => ({
       kind: "Expense",
       title: nameOf(claim.memberId),
-      detail: claimDetail(claim),
+      detail: claimDetail(claim, today),
       waiting: waiting.claims[claim.id],
       person: true,
       button: "Review",

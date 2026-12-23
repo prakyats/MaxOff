@@ -4,7 +4,7 @@ import { nameShortener } from "@/core/lib/short-name";
 
 import type { CrewBooking, CrewSource } from "../domain/crew";
 import {
-  foldedAway,
+  foldedWords,
   nextBookedLine,
   type PeopleGlance,
   peopleToday,
@@ -195,16 +195,17 @@ describe("Team today (v6.5 S1)", () => {
     expect(line("tara")).toMatchObject({ kind: "free", away: null });
   });
 
-  it("the Owner's own card leaves out the Owner's own booking, an Admin's names it", () => {
+  it("the Owner booked by an Admin has a line, with who booked them and until when (23 Dec 2026)", () => {
     const booked: CrewSource["days"][string] = {
-      busy: [booking("owner", "16:30", "17:30", { typeName: "Meeting", by: "Owner" })],
+      busy: [booking("owner", "16:30", "17:30", { typeName: "Meeting", by: "Asha Nair" })],
       leave: [],
     };
-    const ids = (except?: string) =>
-      teamToday(source(booked), DAY, NOW, { except }).map((line) => line.memberId);
-    expect(ids()).toContain("owner");
-    expect(ids("owner")).not.toContain("owner");
-    expect(ids("owner")).toHaveLength(people.length);
+    const line = teamToday(source(booked), DAY, NOW).find((one) => one.memberId === "owner");
+    expect(line?.text).toBe("Meeting 4:30 – 5:30 pm · booked by Asha Nair");
+    // Not booked, the Owner has none.
+    expect(teamToday(source(undefined), DAY, NOW).some((one) => one.memberId === "owner")).toBe(
+      false,
+    );
   });
 
   it("names who booked it by the short name it is given (owner 20 Dec 2026)", () => {
@@ -221,7 +222,7 @@ describe("Team today (v6.5 S1)", () => {
   });
 });
 
-describe("foldedAway (what 'Show all 11' says it hides)", () => {
+describe("foldedWords (what 'Show all 11' says it hides)", () => {
   it("counts who is on leave and on a half day, booked or not, and whether a request waits", () => {
     const lines = teamToday(
       source(
@@ -247,17 +248,19 @@ describe("foldedAway (what 'Show all 11' says it hides)", () => {
     const rows = teamRows(lines);
     expect(rows).toHaveLength(7);
     // The first five are the bookings at 2 pm; Isha's evening and Divya's leave are folded.
-    expect(foldedAway(rows.slice(TEAM_FIRST_LINES))).toEqual({
+    expect(foldedWords(rows.slice(TEAM_FIRST_LINES))).toEqual({
       words: "1 on leave · 1 half day",
       waiting: false,
     });
-    expect(foldedAway(rows)).toEqual({ words: "1 on leave · 1 half day", waiting: true });
+    expect(foldedWords(rows)).toEqual({ words: "1 on leave · 1 half day", waiting: true });
   });
 
-  it("says nothing when nobody it hides is away", () => {
-    const free = teamRows(teamToday(source(undefined, false), DAY, NOW));
-    expect(foldedAway(free)).toEqual({ words: null, waiting: false });
-    expect(foldedAway([])).toEqual({ words: null, waiting: false });
+  it("counts how many are free among them, in one line or on their own (put back 23 Dec 2026)", () => {
+    const lines = teamToday(source(undefined, false), DAY, NOW);
+    expect(foldedWords(teamRows(lines))).toEqual({ words: `${lines.length} free`, waiting: false });
+    const one = lines.slice(0, 1);
+    expect(foldedWords(teamRows(one))).toEqual({ words: "1 free", waiting: false });
+    expect(foldedWords([])).toEqual({ words: null, waiting: false });
   });
 });
 

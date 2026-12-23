@@ -1,5 +1,5 @@
 import { formatRupees } from "@/core/lib/rupees";
-import { addISTDays, formatIST, istDayStart } from "@/core/time";
+import { addISTDays, formatIST, formatShortDay, istDayStart } from "@/core/time";
 
 /** Moved to core in v2.1 so revenue shares it; kept here so the module's own imports stay put. */
 export { formatRupees };
@@ -86,16 +86,23 @@ export function claimDate(date: string): string {
 }
 
 /**
- * The Owner's Today row's one fact (owner 2026-10-09; calmer since 22 Dec 2026): how much and what
- * for, then "No receipt" when there is none ("₹385 · Food · No receipt"). The day it was spent is in
- * the claim's own panel, one tap in.
+ * An Approvals row's one fact (owner 22 Dec 2026): how much and what for ("₹385 · Food"). The day and the
+ * receipt (or "No receipt photo.") are in its panel, where it is approved.
+ */
+export function claimShort(claim: Pick<ExpenseClaim, "amount" | "categoryName">): string {
+  return `${formatRupees(claim.amount)} · ${claim.categoryName}`;
+}
+
+/**
+ * The Owner's Today row's fact (owner 2026-10-09; calmer since 22 Dec 2026): the same, then the day it was
+ * spent (put back on 23 Dec 2026) and "No receipt" when there is none ("₹385 · Food · Thu 8 · No receipt").
  */
 export function claimDetail(
-  claim: Pick<ExpenseClaim, "amount" | "categoryName" | "receiptFileId">,
+  claim: Pick<ExpenseClaim, "amount" | "categoryName" | "expenseDate" | "receiptFileId">,
+  today: string,
 ): string {
-  const parts = [formatRupees(claim.amount), claim.categoryName];
-  if (!claim.receiptFileId) parts.push("No receipt");
-  return parts.join(" · ");
+  const spent = `${claimShort(claim)} · ${formatShortDay(claim.expenseDate, today)}`;
+  return claim.receiptFileId ? spent : `${spent} · No receipt`;
 }
 
 /** "3 Oct 2026". */

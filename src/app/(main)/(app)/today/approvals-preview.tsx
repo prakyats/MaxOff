@@ -76,15 +76,8 @@ export const PreviewEarly = keepsThePage(
     ),
 );
 export const PreviewTasks = keepsThePage(
-  dynamic(() =>
-    import("@/modules/tasks/components/task-approval-group").then(
-      (module) => module.TaskApprovalGroup,
-    ),
-  ),
-  () =>
-    import("@/modules/tasks/components/task-approval-group").then(
-      (module) => module.TaskApprovalGroup,
-    ),
+  dynamic(() => import("../approvals/owner-tasks").then((module) => module.OwnerTasks)),
+  () => import("../approvals/owner-tasks").then((module) => module.OwnerTasks),
 );
 /** v3.2: the routine attendance days folded into one row with Approve all… (its own chunk). */
 export const PreviewRoutineDays = keepsThePage(

@@ -70,7 +70,8 @@ test("the first screen: calm rows, each opening what it left out, and Back to th
   await expectNoHorizontalScroll(page);
 
   if (ROLE === "owner") {
-    // Needs you: a name and one fact, one outlined button; the panel says the rest.
+    // Needs you: a name and one fact, one outlined button (none where the panel decides); the panel
+    // says the rest.
     const rows = main.locator('[data-slot="today-approval-rows"] > li');
     const kinds = new Map<string, number>();
     for (let at = 0; at < (await rows.count()); at += 1) {
@@ -81,9 +82,9 @@ test("the first screen: calm rows, each opening what it left out, and Back to th
       const opener = row.locator(
         '[data-slot="approval-row-open"], [data-slot="routine-days-open"], a',
       );
-      await expect(
-        row.getByRole("button", { name: /^(Approve|Approve all…|Review)$/ }),
-      ).toHaveCount(/^(today-|approval-person)/.test(kind) ? 0 : 1);
+      await expect(row.getByRole("button", { name: /^(Approve|Approve all…)$/ })).toHaveCount(
+        /^(today-|approval-person|extra-work|expenses)/.test(kind) ? 0 : 1,
+      );
       await openAndBack(page, info, opener.first(), async () => {
         if (kind === "routine-days-row") {
           await expect(page.getByRole("dialog")).toContainText("started on time");

@@ -194,9 +194,8 @@ export function MoreRow({
 /**
  * One person's several approvals folded into one row of the Owner's Today Needs you (L8): the name,
  * what is waiting ("5 days proposed absent") and how long the oldest has waited, with Review, the
- * same outline as a single row's. The whole row opens Approvals, where each day is decided (Approve,
- * Review, Approve all). Shaped as the compact approval row beside it (`ApprovalGroup` layout
- * "rows"), so the list reads as one.
+ * same outline as a single row's. The whole row opens Approvals, where each day is decided. Shaped as
+ * the compact approval row beside it (`ApprovalGroup` layout "rows"), so the list reads as one.
  */
 export function ApprovalPersonRow({
   href,
@@ -407,18 +406,20 @@ export function QuietTextSkeleton({ width = "w-48" }: { width?: string }) {
  * One card: the first `shown` rows, then the rest behind a native "See all N", the card's last row
  * (decision 6: "5, then See all"; one card since 22 Dec 2026): a view control that opens in place,
  * adds no history and needs no script. It takes a row's height itself, so it comes only when it
- * hides two or more.
+ * hides two or more. `last` is the card's own last row, never behind it.
  */
 export function ShowFirst({
   rows,
   shown,
   label,
   slot,
+  last,
 }: {
   rows: readonly ReactNode[];
   shown: number;
   label: string;
   slot: string;
+  last?: ReactNode;
 }) {
   const cut = rows.length > shown + 1 ? shown : rows.length;
   const first = rows.slice(0, cut);
@@ -430,6 +431,7 @@ export function ShowFirst({
     >
       <ul aria-label={label} className="divide-border divide-y">
         {first}
+        {rest.length === 0 ? last : null}
       </ul>
       {rest.length > 0 ? (
         <details className="group border-border border-t" data-slot={`${slot}-more`}>
@@ -453,6 +455,11 @@ export function ShowFirst({
             {rest}
           </ul>
         </details>
+      ) : null}
+      {rest.length > 0 && last ? (
+        <ul aria-label={`${label}, last`} className="border-border border-t">
+          {last}
+        </ul>
       ) : null}
     </div>
   );

@@ -7,6 +7,7 @@ import {
   hydrated,
   memberIdOf,
   pageHeader,
+  pageLive,
   removeClientFixture,
   rpcAs,
   runInstalled,
@@ -107,6 +108,7 @@ test.describe("Reports → End of day, as the Owner", () => {
     await writeSavedReport(date);
     try {
       await page.goto("/reports");
+      await pageLive(page);
       await page.locator('[data-slot="report-link"]').filter({ hasText: "End of day" }).click();
       await expect(page).toHaveURL(/\/reports\/end-of-day$/);
       await expect(pageHeader(page)).toContainText("End of day");
@@ -127,6 +129,7 @@ test.describe("Reports → End of day, as the Owner", () => {
       const saved = page.locator(`[data-slot="eod-day"][data-date="${date}"]`);
       await expect(saved).toHaveAttribute("data-state", "saved");
       await page.goto("/reports/end-of-day");
+      await pageLive(page);
 
       // Today, live: the note, the attendance line, no money anywhere.
       await today.click();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { ApprovalGroup, type ApprovalWaiting } from "@/core/ui/composites/approval-group";
 import type { AvatarPerson } from "@/core/ui/composites/person-avatar";
@@ -24,14 +24,15 @@ const APPROVE_URL = "/api/approvals/approve";
 export type TaskApprovalItem = {
   id: string;
   title: string;
-  /** "Done by Ravi for Asha, 2 Oct, 5:10 pm · late"; on Today the deadline alone (`dueFact`). */
+  /** The Owner's row: the deadline (`approvalFact`). An Admin's: "Done by Ravi, 2 Oct, 5:10 pm · late". */
   subtitle: string;
-  /** The task state for the dot, and its word ("Waiting for your check"). */
+  /** The task state for an Admin's chip, and its word ("Waiting for your check"). */
   status: string;
   statusLabel: string;
   /** Whose work it is, for the reason's copy: "Asha will see this reason." */
   primaryName: string;
   deadline: string;
+  /** "Ravi S, 21 Dec, 5:20 pm" for the Owner, "Done by Ravi Subramaniam, 21 Dec, 5:20 pm" for an Admin. */
   handedIn: string;
   note: string | null;
   lateReason: string | null;
@@ -41,34 +42,41 @@ export type TaskApprovalItem = {
   unread: number;
   /** Whoever handed it in (else the primary owner): their 20 px photo leads the row (#89). */
   avatar?: AvatarPerson;
-  /** v5.0: the version handed in holds files (the ticks to redo are on the task page). */
-  hasFiles?: boolean;
+  /** v5.0: the files the handed-in version holds (`countHandinFiles`), and which version it is. */
+  fileCount: number;
+  submissionId: string | null;
 };
 
 /**
  * The Staff tasks group of Approvals (4.5; PRODUCT §4.7, WORKFLOWS §3.1, Kickoff 4 decision 5):
  * the tasks at the step the viewer decides, the oldest hand-in first. Approve is instant with a
- * 6-second Undo (a delayed send); "Approve all N" confirms with the count and approves only; a
- * change request lives behind Review, one task with a reason the people on it will read. Review
- * shows the hand-in (its links tappable), the late reason and a way to the task's page.
+ * 6-second Undo (a delayed send); "Approve all" confirms with the count and approves only; a
+ * change request lives behind the review, one task with a reason the people on it will read. The
+ * review shows the hand-in (its links tappable), the late reason and a way to the task's page.
+ * **The Owner's** (`list` on Approvals, `rows` on Today) is a task's name and its deadline, with who
+ * handed it in, the files by name (`files`) and the note in the panel; it goes through
+ * `app/…/approvals/owner-tasks.tsx`. **An Admin's** (`group`) keeps every detail in the row (owner 22
+ * Dec 2026).
  */
 export function TaskApprovalGroup({
   tasks,
   heading,
-  preview = false,
+  layout,
   waiting,
+  files,
+  onIntent,
 }: {
   tasks: TaskApprovalItem[];
   heading: string;
-  /**
-   * The Owner's Today: compact rows for its one list (the task's name and its deadline, how long it
-   * waited, Approve with Undo), no heading and no Approve all (owner 2026-10-09, 22 Dec 2026). The
-   * step, who handed it in and their note are in the panel a tap opens.
-   */
-  preview?: boolean;
-  /** Each task's waiting words on the Owner's Today, worked out on the server. */
-  waiting?: Readonly<Record<string, ApprovalWaiting>>;
+  layout: "list" | "rows" | "group";
+  /** Each task's waiting words, worked out on the server. */
+  waiting: Readonly<Record<string, ApprovalWaiting>>;
+  /** The hand-in's files in the panel, by name (the hand-in module's, joined in `app/`). */
+  files?: (task: TaskApprovalItem) => ReactNode;
+  /** A row is about to be opened: its files are read now, so the panel opens complete. */
+  onIntent?: (taskId: string) => void;
 }) {
+  const full = layout === "group";
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
   // The sheet's Approve takes the row's own path (instant, with Undo), as the attendance and
@@ -87,21 +95,22 @@ export function TaskApprovalGroup({
           id: task.id,
           title: task.title,
           subtitle: task.subtitle,
-          status: task.status,
-          statusLabel: task.statusLabel,
+          chip: { status: task.status, label: task.statusLabel },
           approvedLabel: task.approvedLabel,
           marker: <UnreadMarker count={task.unread} />,
-          waiting: waiting?.[task.id],
+          waiting: waiting[task.id],
           avatar: task.avatar,
         }))}
         approve={(taskId) => postKeepalive<null>(APPROVE_URL, { kind: "task", id: taskId })}
-        approveAll={preview ? undefined : (taskIds) => approveTasks({ taskIds })}
-        onReview={setReviewId}
-        layout={preview ? "rows" : "group"}
-        // A Today row is the task's name: no kind before its deadline.
-        kind=""
+        approveAll={(taskIds) => approveTasks({ taskIds })}
+        onReview={(taskId) => {
+          setReviewId(taskId);
+          onIntent?.(taskId);
+        }}
+        layout={layout}
         byPerson={false}
         approveHandle={approveHandle}
+        {...(onIntent ? { onIntent } : {})}
       />
       <ReviewSheet
         open={review !== null}
@@ -111,7 +120,12 @@ export function TaskApprovalGroup({
         actions={
           review ? (
             <>
-              <Button variant="ghost" asChild>
+              {/* On the Owner's laptop its words line up with the panel's, and all three share a line. */}
+              <Button
+                variant="ghost"
+                asChild
+                className={full ? undefined : "md:-ms-2.5 md:me-auto"}
+              >
                 <OverlayLink href={`/tasks/${review.id}`}>Open the task</OverlayLink>
               </Button>
               {/* A second choice, neutral as on the task page (the colour rule, ADR-0015). */}
@@ -143,14 +157,18 @@ export function TaskApprovalGroup({
                 ...(review.lateReason ? [{ label: "Late", value: review.lateReason }] : []),
               ]}
             />
-            <div className="flex flex-col gap-1">
-              <p className="text-muted-foreground text-xs">Their note</p>
-              {review.note ? (
-                <LinkedText text={review.note} slot="task-review-note" />
-              ) : (
-                <p className="text-muted-foreground">No note.</p>
-              )}
-            </div>
+            {files?.(review)}
+            {/* The Owner's says only what was written: nothing empty is announced. */}
+            {review.note || full ? (
+              <div className="flex flex-col gap-1">
+                <p className="text-muted-foreground text-xs">Their note</p>
+                {review.note ? (
+                  <LinkedText text={review.note} slot="task-review-note" />
+                ) : (
+                  <p className="text-muted-foreground">No note.</p>
+                )}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </ReviewSheet>
@@ -177,7 +195,7 @@ export function TaskApprovalGroup({
         }}
       >
         {/* Owner 18 Dec 2026: the files to redo are ticked on the task page (no read here). */}
-        {rejecting?.hasFiles ? (
+        {rejecting && rejecting.fileCount > 0 ? (
           <p className="text-muted-foreground text-xs" data-slot="task-review-redo-hint">
             To mark which files to redo, open the task.
           </p>

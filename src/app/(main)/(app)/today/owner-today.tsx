@@ -9,6 +9,7 @@ import { addISTDays, systemClock, todayIST, type ISODate } from "@/core/time";
 import { ApprovalRowSkeletons } from "@/core/ui/composites/approval-group-skeleton";
 import { EmptyRow } from "@/core/ui/composites/empty-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { APPROVALS_IN_FULL } from "@/core/ui/navigation/deep-link";
 import {
   getHoursToday,
   getTodayPeople,
@@ -22,6 +23,7 @@ import {
   TodayAttendanceRow,
 } from "@/modules/attendance";
 import { buildCalendar, parseCalendarQuery } from "@/modules/calendar";
+import { countHandinFiles } from "@/modules/handin";
 import { TodayRevenueLine } from "@/modules/revenue";
 import {
   ApprovalPersonRow,
@@ -54,7 +56,6 @@ import {
 } from "@/modules/dashboards";
 import {
   activeAssignees,
-  approvalFact,
   isOverdue,
   listUnreadCounts,
   ownTaskFact,
@@ -62,7 +63,7 @@ import {
   type TaskListRow,
 } from "@/modules/tasks";
 
-import { firstInGroupOrder, taskItem } from "../approvals/items";
+import { firstInGroupOrder, ownerTaskItem } from "../approvals/items";
 import { readDirectory, readOpenTasks, readTaskTypes } from "../tasks/reads";
 
 import { approvalWords, missingWords } from "./approval-words";
@@ -253,11 +254,16 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     rows: ownDue.rows.slice(0, Math.max(0, OWNER_APPROVALS_SHOWN - approvalRowsShown)),
     total: ownDue.total,
   };
-  // The task rows' unread comments (Kickoff 4 decision 28), for the rows shown only (A-S4).
-  const unread = await listUnreadCounts(shown.toDecide.map((item) => item.row.id));
+  // The task rows' unread comments (Kickoff 4 decision 28) and, for their panel, each hand-in's files
+  // (as on Approvals), for the rows shown only (A-S4): no task waiting, no read.
+  const [unread, files] = await Promise.all([
+    listUnreadCounts(shown.toDecide.map((item) => item.row.id)),
+    countHandinFiles(
+      shown.toDecide.flatMap((item) => (item.submission ? [item.submission.id] : [])),
+    ),
+  ]);
   const tasks = shown.toDecide.map((item) => ({
-    ...taskItem(item, nameRecord, true, faces),
-    subtitle: approvalFact({ dueAt: item.row.dueAt, lateReason: item.lateReason }, today),
+    ...ownerTaskItem(item, { names: nameRecord, faces, files }, today),
     unread: unread[item.row.id] ?? 0,
   }));
   // How long each has waited for the Owner (shown only from a day: `CompactLine`).
@@ -390,7 +396,8 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                     {folded.map((person) => (
                       <ApprovalPersonRow
                         key={person.memberId}
-                        href="/approvals"
+                        // Their days may stand behind "Show all": the group opens in full.
+                        href="/approvals?all=attendance"
                         name={nameOf(person.memberId)}
                         person={{
                           id: person.memberId,
@@ -442,6 +449,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                         <PreviewClaims
                           missing={missing.claims}
                           claims={shown.claims}
+                          today={today}
                           waiting={waiting.claims}
                           names={shortNames}
                           preview
@@ -455,7 +463,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                           tasks={tasks}
                           heading="Tasks"
                           waiting={waiting.tasks}
-                          preview
+                          layout="rows"
                         />
                       </Suspense>
                     ) : null}
@@ -474,7 +482,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                     ))}
                     {/* "+n more" only when the list is cut, the card's last row. */}
                     {more > 0 ? (
-                      <MoreRow href="/approvals" slot="today-see-all-approvals" tab>
+                      <MoreRow href={APPROVALS_IN_FULL} slot="today-see-all-approvals" tab>
                         +{more} more
                       </MoreRow>
                     ) : null}
