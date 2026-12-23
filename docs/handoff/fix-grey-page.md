@@ -29,6 +29,10 @@ screen's request, which alone was to bring its title.
 - **The wide round,** twelve spec files about moving between pages: 419 of 420. The one red, 302 ms against 300 in `instant-skeleton`
   (:786, 375 px), came while other tests ran beside it: 15 of 15 alone, with and without the line. The new checks also stand an
   alert every two seconds (126 of 126).
+- **CI's first run was red in the new checks only** (run 51415967911, every width), and the cause was the check: CI's browser, Chrome
+  153, reports most answers the page has read to their end as aborted, and Playwright's `response.finished()` never returns for
+  those. Measured inside the page, main and the line, Chrome 153 and 159: 1,677 loading-screen answers, all read to the end, none
+  cancelled, none left open. The checks now wait for the request's end under either name and ask for its 200.
 - One independent reader, twice. The first form of the line was changed after the first look.
 
 ## For whoever upgrades Next
