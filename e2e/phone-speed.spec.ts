@@ -1,16 +1,16 @@
 import type { Page, Request } from "@playwright/test";
 
-import { isAnswerTo, timedScreen } from "../src/core/observability/screen-speed";
+import { isAnswerTo, serverStart, timedScreen } from "../src/core/observability/screen-speed";
 import { systemClock } from "../src/core/time";
 import { NAV_ARRIVED_EVENT, type NavArrival } from "../src/core/ui/navigation/attributes";
 import { expect, test } from "./fixtures";
-import { hydrated, pageHeader, storageStateFor } from "./helpers";
+import { hydrated, pageHeader, serviceRest, storageStateFor } from "./helpers";
 
 /**
  * Phone speed (ARCHITECTURE §18.4, `core/observability/screen-speed.ts`): what the app says about
- * a move, which the measure turns into two times. Sentry is off in CI (no DSN), so what is sent is
- * the unit tests' (through the real SDK); here is the half they cannot see: a real tap, a real
- * server answer, a real back.
+ * a move, which the measure turns into two times. Sentry is off in CI (no DSN), so what it is sent
+ * is the unit tests' (through the real SDK); here is the half they cannot see: a real tap, a real
+ * server answer, a real back. What MaxOff itself is told needs no Sentry: the last tests here.
  */
 test.use({ storageState: storageStateFor("owner") });
 
@@ -209,5 +209,151 @@ test.describe("on a screen whose outline the bar waits on", () => {
     const [tapped] = await moves();
     expect(tapped).toMatchObject({ from: "/my-day", to: "/me", history: false });
     expect(tapped!.tappedAt, "the first tap").toBeLessThanOrEqual(between);
+  });
+});
+
+/**
+ * MaxOff's own count (`core/observability/app-speed.ts`; the Owner's App speed page): a real tap, the
+ * app put away as a phone switching apps does, one small request, and what the table then holds.
+ */
+test.describe("what a phone tells MaxOff", () => {
+  const PATH = "/api/app-speed";
+
+  const show = (page: Page, state: "hidden" | "visible") =>
+    page.evaluate((next) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => next });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+
+  /** Whatever the page sent before this is on its way by the time it answers. */
+  const roundTrip = (page: Page) =>
+    page.evaluate(() => fetch("/offline", { cache: "no-store" }).then(() => undefined));
+
+  /** The app open on Today, the count listening (it starts once the page is idle), the server up. */
+  async function opened(page: Page) {
+    const told: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === PATH) told.push(request.postData() ?? "");
+    });
+    await page.addInitScript((name) => {
+      const listening = { __listening: 0 };
+      const window_ = Object.assign(window, listening);
+      const listen = window.addEventListener.bind(window) as (...args: unknown[]) => void;
+      window.addEventListener = (...args: unknown[]) => {
+        if (args[0] === name) window_.__listening += 1;
+        listen(...args);
+      };
+    }, NAV_ARRIVED_EVENT);
+    const moves = await arrivals(page);
+    // A server that only just began is timed as one, and not counted (`serverStart`).
+    const server = async () => {
+      const timing = (await page.request.get("/api/warm")).headers()["server-timing"] ?? "";
+      const [, description = ""] = /isolate;desc="([^"]*)"/.exec(timing) ?? [];
+      return serverStart([{ name: "isolate", description }]);
+    };
+    await expect.poll(server, { timeout: 15_000 }).toBe("warm");
+    await page.goto("/today");
+    await hydrated(page);
+    // This test's own listener, and the app's.
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __listening: number }).__listening))
+      .toBe(2);
+    /** A tap on a tab, all the way: its screen is there and the browser has the answer's record. */
+    const visit = async (href: string) => {
+      const before = (await moves()).length;
+      await tab(page, href).click();
+      await expect.poll(async () => (await moves()).length).toBe(before + 1);
+      const { asked } = (await moves())[before]!;
+      await expect.poll(() => recordOf(page, asked)).toMatchObject({ inOrder: true });
+    };
+    return { told, visit };
+  }
+
+  test("each screen's times once, as the app is put away, and a laptop tells it nothing", async ({
+    page,
+    isMobile,
+  }) => {
+    const { told, visit } = await opened(page);
+    await visit("/tasks");
+    await visit("/approvals");
+    await roundTrip(page);
+    expect(told, "nothing while the app is in use").toEqual([]);
+
+    const answered = isMobile
+      ? page.waitForResponse((response) => new URL(response.url()).pathname === PATH)
+      : null;
+    await show(page, "hidden");
+    await roundTrip(page);
+    if (!answered) {
+      expect(told, "only the phones are timed").toEqual([]);
+      return;
+    }
+    const response = await answered;
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, data: null });
+    const said = JSON.parse(told[0]!) as { version: string; times: Record<string, number[]> };
+    expect(Object.keys(said)).toEqual(["version", "times"]);
+    // By name, not in the order they were opened; whole milliseconds.
+    expect(Object.keys(said.times)).toEqual(["/approvals", "/tasks"]);
+    const [ms] = said.times["/approvals"]!;
+    expect(ms).toEqual(expect.any(Number));
+    expect(told[0]!.length, "a few bytes").toBeLessThan(120);
+
+    // The table counts it, and has no place for whose it was.
+    const query = new URLSearchParams({
+      screen: "eq./approvals",
+      answer_ms: `eq.${ms}`,
+      version: `eq.${said.version}`,
+    });
+    const rows = (await (await serviceRest(`app_speed_times?${query}`)).json()) as object[];
+    expect(rows).toHaveLength(1);
+    expect(Object.keys(rows[0]!).sort()).toEqual([
+      "answer_ms",
+      "day",
+      "openings",
+      "org_id",
+      "screen",
+      "version",
+    ]);
+
+    // Put away again with nothing opened since: nothing to say.
+    await show(page, "visible");
+    await show(page, "hidden");
+    await roundTrip(page);
+    expect(told).toHaveLength(1);
+  });
+
+  test("offline they wait for the next time; a line that has stalled holds up no tap", async ({
+    page,
+    context,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "only a phone is timed");
+    const { told, visit } = await opened(page);
+    await visit("/tasks");
+    await context.setOffline(true);
+    await show(page, "hidden");
+    await show(page, "visible");
+    expect(told).toEqual([]);
+    await context.setOffline(false);
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(`**${PATH}`, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await show(page, "hidden");
+    await expect.poll(() => told.length).toBe(1);
+    expect(told[0]).toContain('"/tasks":[');
+    await show(page, "visible");
+    // Not answered yet, and the next tap opens its screen as ever; nothing is sent again.
+    await visit("/approvals");
+    await expect(pageHeader(page)).toContainText("Approvals");
+    await roundTrip(page);
+    expect(told).toHaveLength(1);
+    release();
   });
 });
