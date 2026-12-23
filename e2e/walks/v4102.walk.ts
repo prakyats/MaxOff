@@ -68,8 +68,13 @@ test("a back arrow pressed while the page loads, and let go when it is there, go
   await page.locator('#main a[href="/tasks/all"]:visible').first().click();
   await expect(page).toHaveURL(/\/tasks\/all$/);
   await expect(back(page)).toBeVisible();
-  const at = await back(page).boundingBox();
-  if (!at) throw new Error("the back arrow is not on screen");
+  // The loading screen's arrow gives way to the page's own at any moment; between the two there is no
+  // box to read, so it is read again.
+  let at = await back(page).boundingBox();
+  while (!at) {
+    await page.waitForTimeout(20);
+    at = await back(page).boundingBox();
+  }
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   await page.mouse.down();
   // The page itself is in: its list, or the words of an empty one.

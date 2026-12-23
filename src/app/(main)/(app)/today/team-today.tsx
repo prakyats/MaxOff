@@ -110,7 +110,7 @@ export async function TeamToday({
         <Count label="On leave" value={team.onLeave} slot="on-leave" />
       </dl>
       {team.lines.length > 0 ? (
-        <ul aria-label="Who is on what today" className="divide-border flex flex-col divide-y">
+        <ul aria-label="Who is on what today" className={cn(LINES, "flex")}>
           {first.map((line) => (
             <Line key={line.memberId} line={line} short={short} />
           ))}
@@ -121,7 +121,10 @@ export async function TeamToday({
           <ul
             id={moreId}
             aria-label="Everyone else today"
-            className="divide-border border-border -mt-2 hidden flex-col divide-y border-t group-has-[input:checked]/team:flex"
+            className={cn(
+              LINES,
+              "border-border -mt-2 hidden border-t group-has-[input:checked]/team:flex",
+            )}
           >
             {rest.map((line) => (
               <Line key={line.memberId} line={line} short={short} />
@@ -145,6 +148,9 @@ export async function TeamToday({
   );
 }
 
+/** A list of lines, and what a line's own reflow is measured against (`Line`). */
+const LINES = "divide-border @container/team-lines flex-col divide-y";
+
 /** The count tiles' grid, the card's and its skeleton's. */
 const COUNTS_GRID = "grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-2";
 
@@ -160,30 +166,35 @@ function Count({ label, value, slot }: { label: string; value: number; slot: str
 function Line({ line, short }: { line: TeamLine; short: (name: string) => string }) {
   // A booking reads its time and who booked it; the type's colour dot says the type, and its name
   // is in the tooltip and for screen readers (owner 20 Dec 2026). If the words still do not fit,
-  // they wrap to a second line: the time and "booked by" are never cut.
+  // they wrap to a second line: the time and "booked by" are never cut. A time never breaks, so where
+  // the list is under 15rem (a phone at large text, never at 100 %) the words go under the name:
+  // beside a long one, "10 – 11 am" ran off the screen at 200 % (22 Dec 2026).
   const said = line.typeName ? `${line.typeName} ${line.card}` : line.card;
   return (
     <li
       data-slot="team-today-line"
       data-kind={line.kind}
       data-member={line.memberId}
-      className="flex min-h-9 min-w-0 items-center gap-2 py-1.5 text-sm"
+      className="flex min-h-9 min-w-0 items-center gap-2 py-1.5 text-sm @max-[15rem]/team-lines:flex-wrap @max-[15rem]/team-lines:gap-y-0"
     >
       <span
         aria-hidden
         className="size-2 shrink-0 rounded-full"
         style={line.color ? { backgroundColor: line.color } : undefined}
       />
-      {/* The short name, then what they are on; the full name on hover (the sample). At large text a
-          long name wraps inside 60% of the line and the words wrap beside it, never past the card. */}
-      <span className="max-w-[60%] shrink-0 font-medium break-words" title={line.name}>
+      {/* The short name, then what they are on; the full name on hover (the sample). A long name
+          wraps inside 60% of the line and the words wrap beside it, never past the card. */}
+      <span
+        className="max-w-[60%] shrink-0 font-medium break-words @max-[15rem]/team-lines:max-w-[calc(100%-1rem)]"
+        title={line.name}
+      >
         {short(line.name)}
       </span>
       <span
         data-slot="team-today-words"
         title={`${line.name} · ${said}`}
         className={cn(
-          "min-w-0 text-xs",
+          "min-w-0 text-xs @max-[15rem]/team-lines:basis-full @max-[15rem]/team-lines:pl-4",
           line.kind === "free"
             ? "text-success"
             : line.kind === "requested"

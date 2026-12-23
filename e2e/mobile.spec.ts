@@ -2,7 +2,7 @@ import { type Locator, type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { addISTDays, istInstant, todayIST } from "../src/core/time";
+import { addISTDays, formatIST, istInstant, systemClock, todayIST } from "../src/core/time";
 
 import {
   acceptFixtureInvite,
@@ -421,6 +421,16 @@ async function longFixtures(project: string): Promise<void> {
     event_start_at: istInstant(todayIST(), "10:00"),
     location: "Rooftop studio, third floor",
   });
+  // On now, whatever the hour: Team today says a time only while it is on or still to come, and that
+  // line ran off the screen at night and in the morning only (22 Dec 2026).
+  const now = systemClock().getTime();
+  const todayAt = (time: string) => new Date(istInstant(todayIST(), time)).getTime();
+  const clock = (at: number) => formatIST(new Date(at), "HH:mm");
+  await create("look test", "Shoot / Site Visit", later, {
+    event_date: todayIST(),
+    event_start_at: istInstant(todayIST(), clock(Math.max(todayAt("00:00"), now - 30 * 60_000))),
+    event_end_at: istInstant(todayIST(), clock(Math.min(todayAt("23:59"), now + 60 * 60_000))),
+  });
   const late = await create("colour grade and subtitles", "Normal", later);
   await rpcAs(longEmail(project), LONG_PASSWORD, "task_acknowledge", { task_id: late });
   await rpcAs(admin.email, admin.password, "task_update_assignment", {
@@ -562,6 +572,16 @@ test.describe("large text with long words", () => {
               })
               .first(),
           ).toBeVisible();
+          // And in Team today their booking of this very hour (behind "Show all" when others come first).
+          const booked = page
+            .locator('[data-slot="team-today-line"][data-kind="booked"]')
+            .filter({ hasText: "Aaradhyalakshmi" })
+            .filter({ visible: true });
+          const everyone = page.locator('[data-slot="team-today-more"]:visible');
+          if ((await booked.count()) === 0 && (await everyone.count()) > 0) {
+            await everyone.first().click();
+          }
+          await expect(booked.first()).toBeVisible();
         } else {
           await expect(page.locator('[data-slot="eod-task-box"]:visible')).toHaveCount(5);
         }
