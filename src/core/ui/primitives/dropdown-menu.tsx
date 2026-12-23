@@ -5,7 +5,11 @@ import { cn } from "cn";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 
+import { menuIsSheet, openOnLift } from "@/core/ui/lazy/press-on-lift";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
+
+/** Opens or closes the menu a trigger stands in. */
+const ToggleMenu = React.createContext<() => void>(() => undefined);
 
 /**
  * An open menu is a layer: back (or the phone's back gesture) closes it before anything under
@@ -20,12 +24,14 @@ function DropdownMenu({
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   const [isOpen, setOpen] = useOverlayOpenState({ open, defaultOpen, onOpenChange });
   return (
-    <DropdownMenuPrimitive.Root
-      data-slot="dropdown-menu"
-      open={isOpen}
-      onOpenChange={setOpen}
-      {...props}
-    />
+    <ToggleMenu value={() => setOpen(!isOpen)}>
+      <DropdownMenuPrimitive.Root
+        data-slot="dropdown-menu"
+        open={isOpen}
+        onOpenChange={setOpen}
+        {...props}
+      />
+    </ToggleMenu>
   );
 }
 
@@ -35,10 +41,33 @@ function DropdownMenuPortal({
   return <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />;
 }
 
+/** Opens its menu: on a phone as the finger lifts (`openOnLift`), else as Radix does. */
 function DropdownMenuTrigger({
+  onPointerDown,
+  onPointerUp,
+  onClick,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
-  return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
+  const lift = openOnLift(React.useContext(ToggleMenu));
+  return (
+    <DropdownMenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      {...props}
+      onPointerDown={(event) => {
+        onPointerDown?.(event);
+        // Radix opens nothing on a press whose default is prevented.
+        if (menuIsSheet()) event.preventDefault();
+      }}
+      onPointerUp={(event) => {
+        onPointerUp?.(event);
+        lift.onPointerUp(event);
+      }}
+      onClick={(event) => {
+        onClick?.(event);
+        if (menuIsSheet()) lift.onClick(event);
+      }}
+    />
+  );
 }
 
 /**
