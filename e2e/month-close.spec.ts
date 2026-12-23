@@ -684,12 +684,26 @@ const REPORTS_BACK_MONTH: Record<string, number> = { mobile: 18, "mobile-lg": 19
 /** Two years back, the pager's end: before any amount a spec sets, so it can never be closed. */
 const UNPRICED_MONTH = 23;
 
-/** The three pages at a month, and what each calls itself. */
+/**
+ * The three pages at a month, what each calls itself, and the words its header has only while its
+ * figures are live (an open month's page reads as it always did; Tasks by person has none).
+ */
 const reportsAt = (month: string) => [
-  { name: "Month", path: `/reports/month?month=${slug(month)}` },
-  { name: "Tasks by person", path: `/reports/people?period=month&at=${month}` },
-  { name: "Client work", path: `/reports/client-work?period=month&at=${month}` },
+  { name: "Month", path: `/reports/month?month=${slug(month)}`, live: "IST month, live:" },
+  { name: "Tasks by person", path: `/reports/people?period=month&at=${month}`, live: null },
+  {
+    name: "Client work",
+    path: `/reports/client-work?period=month&at=${month}`,
+    live: "on hold now.",
+  },
 ];
+/** The page's header says `live` on an open month, and not on a closed one. */
+async function expectHeader(page: Page, live: string | null, closed: boolean) {
+  const header = page.locator('[data-slot="page-header"]');
+  if (live === null) await expect(header).toContainText("Days and leave are on Month.");
+  else if (closed) await expect(header).not.toContainText(live);
+  else await expect(header).toContainText(live);
+}
 const closedLink = (page: Page) => page.locator('[data-slot="closed-month-link"]');
 /** The row with the month's name and its arrows. */
 const pager = (page: Page) =>
@@ -814,7 +828,13 @@ test.describe("a closed month on Month, Tasks by person and Client work", () => 
     const [team, people, clientWork] = reportsAt(month);
     const lateTask = page.locator('[data-slot="delay-row"]').filter({ hasText: made.lateTask });
     /** Each page, the fixture's own row on it, and what else a closed month says there. */
-    const pages: { name: string; path: string; row: Locator; closed?: () => Promise<void> }[] = [
+    const pages: {
+      name: string;
+      path: string;
+      live: string | null;
+      row: Locator;
+      closed?: () => Promise<void>;
+    }[] = [
       {
         ...team!,
         row: page.locator('[data-slot="team-month-row"]').filter({ hasText: made.person }),
@@ -856,9 +876,10 @@ test.describe("a closed month on Month, Tasks by person and Client work", () => 
     try {
       // Before the close: no line, and what each page says then.
       const before: Record<string, { row: string; height: number }> = {};
-      for (const { path, row } of pages) {
+      for (const { path, live, row } of pages) {
         await open(path);
         await expect(closedLink(page)).toHaveCount(0);
+        await expectHeader(page, live, false);
         before[path] = {
           row: await says(row),
           height: (await pager(page).boundingBox())?.height ?? 0,
@@ -868,9 +889,10 @@ test.describe("a closed month on Month, Tasks by person and Client work", () => 
       // Closed, then things of that month move. The pages do not.
       expect(await rpcAs<number>(owner.email, owner.password, "month_close", { month })).toBe(1);
       await made.move();
-      for (const { name, path, row, closed } of pages) {
+      for (const { name, path, live, row, closed } of pages) {
         await open(path);
         expect(await says(row), `${path} as it was closed`).toBe(before[path]?.row);
+        await expectHeader(page, live, true);
         await closed?.();
         const link = closedLink(page);
         await expect(link).toHaveText(`Closed ${closedToday} · saved figures`);
@@ -928,9 +950,10 @@ test.describe("a closed month on Month, Tasks by person and Client work", () => 
       );
 
       // Corrected: the line says that day, and each page the figures of today.
-      for (const { path, row } of pages) {
+      for (const { path, live, row } of pages) {
         await open(path);
         await expect(closedLink(page)).toHaveText(`Corrected ${closedToday} · saved figures`);
+        await expectHeader(page, live, true);
         expect(await says(row), `${path} moved with the correction`).not.toBe(before[path]?.row);
         if (!isMobile) continue;
         // At 200% text the line wraps inside the row, never cut.
@@ -956,11 +979,12 @@ test.describe("a closed month on Month, Tasks by person and Client work", () => 
       await rpcAs(owner.email, owner.password, "month_saved_report", { month, report: "team" }),
       "it was never closed",
     ).toBeNull();
-    for (const { name, path } of reportsAt(month)) {
+    for (const { name, path, live } of reportsAt(month)) {
       await page.goto(path);
       await hydrated(page);
       await expectSettled(page);
       await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+      await expectHeader(page, live, false);
       await expect(pager(page)).toContainText(longMonth(month));
       await expect(pager(page)).not.toContainText(/closed|figures/i);
       await expect(closedLink(page)).toHaveCount(0);

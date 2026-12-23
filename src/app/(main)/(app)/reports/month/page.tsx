@@ -27,7 +27,7 @@ import { readSavedReport } from "@/modules/revenue";
 
 import { LeavePager } from "../../leave/leave-nav";
 import { ClosedMonthLink } from "../closed-month";
-import { MONTH_DESCRIPTION } from "../copy";
+import { MONTH_CLOSED_DESCRIPTION, MONTH_DESCRIPTION } from "../copy";
 import { readDirectory } from "../../tasks/reads";
 import { MONTH_EXPENSES, MONTH_GRID, MONTH_PEOPLE, MONTH_TEAM } from "./month-layout";
 
@@ -123,14 +123,15 @@ export default async function TeamMonthPage({
     [...unpaid].map(([memberId, paise]) => [memberId, formatRupees(paise / 100)]),
   );
   const href = (m: string) => `/reports/month?month=${m}`;
+  const description = saved ? MONTH_CLOSED_DESCRIPTION : MONTH_DESCRIPTION;
 
   return (
     <>
       <PageHeader
         back={{ href: "/reports", label: "Reports" }}
         title="Month"
-        description={MONTH_DESCRIPTION}
-        help={MONTH_DESCRIPTION}
+        description={description}
+        help={description}
       />
       <LeavePager
         compact

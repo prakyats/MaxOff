@@ -25,8 +25,8 @@ None on the six page pictures: the build matches them pixel for pixel (1280 and 
 - The close's confirmation says what is saved: "Revenue, Month, Tasks by person and Client work".
 - Days undecided at the close: "2½ days not decided at close" with who, in place of the way to Approvals.
 - At 200% text the line wraps under the month's name (the sample's was cut at 360 to 390 px).
-- The header's one line lost two words on **every** month, since the loading screen shares it: "live" on Month, "now" on Client work (the advisor, 23 Dec:
-  they stay gone, as in the approved pictures).
+- The line under the title is as in the pictures: an open month's is today's ("IST month, live: …", "… on hold now."), a closed month's has neither word. The
+  loading screen can't know which it is and says the open month's, so on a closed month the word goes when the page arrives.
 
 ## Stays live on a closed month
 Expenses to pay and Month's "To pay"; a person's own month (People → person → Month), which a row of Month opens; a client's page; Where work is
@@ -60,9 +60,17 @@ Cost on the measure seed (154 people, 7,200 deliverables): close 0.22 s, the clo
 ## The walk (the Owner, on the preview; about 5 minutes)
 The builder prepares staging first, with the walk job as the Owner: `month-close-items` (October and November can be closed), `month-close` (closes
 October by taps and checks the three pages, the line, Back and Revenue), `month-close-items` again (one day, one task and one deliverable of October
-changed), `month-close` once more, then `month-close` as an Admin and as the Crew. November stays open for him.
-**Close November on the test copy only. Do not close it in the live app before this release is out:** a month closed there today would keep only its
-Revenue.
+changed), `month-close` once more, then `month-close` as an Admin and as the Crew. November stays open for the Owner.
+
+**Reminders, before you start:**
+- **What you decided.** 9 October: closing a month saves everything its reports show, and a closed month never reopens; a mistake is corrected with a
+  note. 22 December: Month, Tasks by person and Client work stay as you closed them.
+- **A closed month keeps only its own work, so Open and Overdue can drop when you close it.** A task due in December leaves November's page and stays
+  on December's. The picture you approved still counted those: 15 open, 13 of them due in December; now it says 2. Late work left from before November
+  still counts.
+- **Close November on the test copy only. Do not close it in the live app before this release is out:** a month closed there today would keep only its
+  Revenue.
+
 1. **On the test copy:** Reports → Revenue → November → "Close month", then the button. **The sheet says "Work due after 30 Nov stays in December."**
    Close it.
 2. Reports → Tasks by person → Month → November: **"Closed ‹today› · saved figures"** by its name. Open and Overdue are November's tasks only.
@@ -72,7 +80,8 @@ Revenue.
 6. October's line, "Changed since close": Month, Tasks by person and Client work with who moved, then the revenue lines.
 7. "Correct October", a note, "Save version 2": the three pages say "Corrected ‹today› · saved figures" and show today's figures.
 8. Reports → Revenue, Last 6 months: October and November have the figures their own pages show.
-9. This month, a week and a custom range: no line, as before.
+9. This month, a week and a custom range: no line, and every word as before, "live" (Month) and "now" (Client work) under the title included. A closed
+   month leaves those two words out, as on your picture.
 10. An Admin and a Crew member: /reports/month, /reports/people and /reports/client-work say "not allowed", as before.
 11. Help → "Close a month" and "Correct a closed month": the text says all this. "Your 08:00 morning message" says it is a notification only.
 

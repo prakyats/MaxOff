@@ -49,7 +49,7 @@ import type { TeamMember } from "@/modules/team";
 import { readDirectory } from "../../tasks/reads";
 import { FROM_TODAY } from "../../today/back";
 import { ClosedMonthLink, savedOr } from "../closed-month";
-import { CLIENT_WORK_DESCRIPTION } from "../copy";
+import { CLIENT_WORK_CLOSED_DESCRIPTION, CLIENT_WORK_DESCRIPTION } from "../copy";
 import { CustomRange } from "../custom-range";
 import { ClientWorkSkeleton } from "./client-work-skeleton";
 
@@ -117,13 +117,14 @@ export default async function ClientWorkReportPage({
   const adminFacts =
     view === "admin" ? savedOr(saved?.facts, () => listAdminFacts(period.from, period.to)) : null;
   startEarly(...[facts, board, directory, adminFacts].filter((read) => read !== null));
+  const description = saved ? CLIENT_WORK_CLOSED_DESCRIPTION : CLIENT_WORK_DESCRIPTION;
   return (
     <>
       <PageHeader
         back={{ href: "/reports", label: "Reports", from: FROM_TODAY }}
         title="Client work"
-        description={CLIENT_WORK_DESCRIPTION}
-        help={CLIENT_WORK_DESCRIPTION}
+        description={description}
+        help={description}
       />
       <ClientWorkViewSwitch view={view} period={period} base={BASE} />
       <PeriodControls
