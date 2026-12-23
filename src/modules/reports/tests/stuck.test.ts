@@ -2,20 +2,25 @@ import { describe, expect, it } from "vitest";
 
 import { type StageFact, type StageProject } from "../domain/owner-reports";
 import {
+  ageFoldWords,
   barShare,
   otherWords,
   projectRows,
+  projectsFoldWords,
   projectWords,
   quickWords,
   shortDays,
   sortStuck,
   splitSteps,
+  stageFoldWords,
+  stepsFoldWords,
   stepWords,
   type StuckItem,
   stuckCount,
   stuckHref,
   stuckTone,
   stuckWhere,
+  type WaitingStage,
   waitingWords,
 } from "../domain/stuck";
 
@@ -159,5 +164,42 @@ describe("projects", () => {
     expect(rows.map((row) => row.project.projectId)).toEqual(["b", "a"]);
     expect(projectWords(rows[0]!)).toBe("slowest: Ideation");
     expect(projectWords(rows[1]!)).toBe("every stage under an hour");
+  });
+});
+
+describe("the page's four other cards, a line each", () => {
+  const stage = (stageName: string, buckets: WaitingStage["buckets"]): WaitingStage => ({
+    stageName,
+    buckets,
+    open: buckets.reduce((sum, count) => sum + count, 0),
+  });
+
+  it("says the ages that hold something, and the fullest stage", () => {
+    const stages = [stage("Shoot", [5, 0, 0, 0, 3]), stage("Design", [1, 0, 2, 0, 1])];
+    // Three ages would take a phone two lines: then what is stuck, and what is not.
+    expect(ageFoldWords(stages)).toBe("8 up to 3 days · 4 over 3 days");
+    expect(ageFoldWords([stage("Shoot", [5, 0, 0, 0, 3])])).toBe("5 under a day · 3 for 5+ days");
+    expect(ageFoldWords([stage("Shoot", [5, 1, 2, 0, 0])])).toBe("8 up to 3 days");
+    expect(stageFoldWords(stages)).toBe("most at Shoot, 8");
+    expect(ageFoldWords([])).toBe("none");
+    expect(stageFoldWords([])).toBe("none");
+  });
+
+  it("says the slowest step, and the project whose stage is slowest", () => {
+    const slow = fact({ stageName: "Design", medianDays: 22.3 });
+    const none = { slowest: [], other: [], quick: [] };
+    expect(stepsFoldWords({ ...none, slowest: [slow, fact({ medianDays: 2 })] })).toBe(
+      "Design, 22.3 d",
+    );
+    const project = { projectId: "p", projectName: "Café posts", clientName: "Coral Lane Café" };
+    expect(
+      projectsFoldWords([
+        { project: { ...project, stages: [slow] } as StageProject, slowest: slow },
+      ]),
+    ).toBe("Coral Lane Café · Café posts, 22.3 d");
+    expect(stepsFoldWords(none)).toBe("none");
+    // Steps were done, none of them slow three times: "none" alone would say nothing was done.
+    expect(stepsFoldWords({ ...none, other: [slow] })).toBe("none slow 3 or more times");
+    expect(projectsFoldWords([])).toBe("none");
   });
 });

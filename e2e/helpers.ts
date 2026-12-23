@@ -1142,13 +1142,19 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
       // fill the list ahead of the element that widened the page (CI 40034086893: the push band
       // and four of its spans, and nothing else named).
       wide: [...document.querySelectorAll<HTMLElement>("body *")]
-        .filter((el) => el.getBoundingClientRect().right > edge && !insideFittingScroller(el))
+        // Off the left edge counts too: it adds no scroll, so nobody can reach it (23 Dec 2026: "Week"
+        // above a report at 200 % text). Something wholly outside (a skip link) waits there on purpose.
+        .filter((el) => {
+          const { left, right, width } = el.getBoundingClientRect();
+          const cutLeft = left < -1 && right > 1 && width > 2 && el.checkVisibility();
+          return (right > edge || cutLeft) && !insideFittingScroller(el);
+        })
         .filter((el, _, all) => !all.some((other) => other !== el && other.contains(el)))
         .slice(0, 5)
         .map((el) => `${el.tagName.toLowerCase()}${el.dataset.slot ? `[${el.dataset.slot}]` : ""}`),
     };
   });
-  expect(overflow.wide, "nothing reaches past the right edge").toEqual([]);
+  expect(overflow.wide, "nothing reaches past either edge").toEqual([]);
   expect(overflow.scrollWidth, "the page does not scroll sideways").toBeLessThanOrEqual(
     overflow.clientWidth,
   );
