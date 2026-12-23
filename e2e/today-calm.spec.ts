@@ -557,7 +557,10 @@ test.describe("the Owner", () => {
       shows: async () => {
         const main = page.locator("main");
         await expect(main).toContainText("Temple Road");
-        await expect(main).toContainText(/booked by/);
+        // The calm Calendar's Day (owner 22 Dec 2026): who, when, and "by" whom.
+        await expect(main.locator('[data-slot="calendar-booking"]:visible').first()).toContainText(
+          /by (Local|you)/,
+        );
       },
     });
 
