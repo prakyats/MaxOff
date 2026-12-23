@@ -30,7 +30,7 @@ export function UploadsQuestions({
   onStop,
 }: {
   asking: Asking | null;
-  /** What somebody is still sending by the upload link (`StopQuestion`). */
+  /** Files on their way by the upload link right now, for the question before Stop link. */
   coming: string | null;
   onClose: () => void;
   onLeave: (key: string) => Promise<boolean>;

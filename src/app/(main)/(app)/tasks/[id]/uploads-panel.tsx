@@ -137,7 +137,7 @@ export function UploadsPanel({
               </div>
               <ul className="flex min-w-0 flex-col" aria-label={`Version ${version.version}`}>
                 <EarlierFiles files={version.files} />
-                <EarlierLinks links={version.pasted} />
+                <EarlierLinks links={version.pasted.filter((one) => one.state !== "left_out")} />
                 <EarlierLink
                   title={version.link?.files ? receivedWords(version.link.files) : null}
                   files={version.link}
@@ -151,6 +151,10 @@ export function UploadsPanel({
                 <LeftOutFiles
                   files={version.files.filter((file) => file.state === "left_out")}
                   actions={files}
+                />
+                <LeftOutLinks
+                  links={drive}
+                  rows={version.pasted.filter((one) => one.state === "left_out" && one.started)}
                 />
               </ul>
             </Part>
