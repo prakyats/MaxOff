@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
-import { DelayedSends, UNDO_MS } from "@/core/ui/delayed-sends";
+import { UNDO_MS } from "@/core/ui/delayed-sends";
 import { postKeepalive } from "@/core/ui/keepalive";
 import { describeError } from "@/core/ui/toast";
+import { useDelayedSends } from "@/core/ui/use-delayed-sends";
 
 import type { ReadyProject } from "../domain/projects";
 
@@ -46,7 +47,7 @@ export type UndoSends = {
 /**
  * **Instant, with the 6-second Undo** (WORKFLOWS §1 "Settled in 2.4"; the client-work rows'
  * Mark done, which approves since amendment D3, as Approvals' Approve): nothing is sent until the Undo toast has gone
- * (`DelayedSends`), Undo drops it, and every send still waiting leaves at once when the app is
+ * (`useDelayedSends`), Undo drops it, and every send still waiting leaves at once when the app is
  * hidden, left or the list unmounts, so nothing is ever lost. A held row stays, faded, until the
  * server's refreshed list arrives; a failed send puts the row back with its message.
  */
@@ -59,56 +60,40 @@ export function useUndoSends(config: UndoSendConfig): UndoSends {
     latest.current = { router, config };
   });
 
-  const sends = useRef<DelayedSends | null>(null);
-  useEffect(() => {
-    const release = (itemId: string) =>
-      setHeld((current) => {
-        const next = new Set(current);
-        next.delete(itemId);
-        return next;
-      });
-    const current = new DelayedSends((itemId) => {
-      const { config: now } = latest.current;
-      toast.dismiss(`${now.toastKey}-${itemId}`);
-      const failed = (message: string) => {
-        setErrors((shown) => ({ ...shown, [itemId]: message }));
-        release(itemId);
-      };
-      postKeepalive<{ ready?: ReadyProject | null } | null>(now.url, now.body(itemId)).then(
-        (result) => {
-          if (!result.ok) {
-            const { title, description } = describeError(result.error);
-            failed(description ?? title);
-            return;
-          }
-          // The mark left a one-time project with nothing open: say so, with the way on.
-          const ready = result.data?.ready;
-          if (ready) {
-            toastReadyToComplete(ready, () => {
-              const { config: then, router: route } = latest.current;
-              if (then.onReady) then.onReady(ready);
-              else route.push(ready.href);
-            });
-          }
-          latest.current.router.refresh();
-        },
-        () => failed(`${NETWORK_ERROR_MESSAGE} ${now.notDone}`),
-      );
-    }, UNDO_MS);
-    sends.current = current;
-    const onHidden = () => {
-      if (document.visibilityState === "hidden") current.flush();
+  const release = (itemId: string) =>
+    setHeld((current) => {
+      const next = new Set(current);
+      next.delete(itemId);
+      return next;
+    });
+  const sends = useDelayedSends((itemId) => {
+    const { config: now } = latest.current;
+    toast.dismiss(`${now.toastKey}-${itemId}`);
+    const failed = (message: string) => {
+      setErrors((shown) => ({ ...shown, [itemId]: message }));
+      release(itemId);
     };
-    const onPageHide = () => current.flush();
-    document.addEventListener("visibilitychange", onHidden);
-    window.addEventListener("pagehide", onPageHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onHidden);
-      window.removeEventListener("pagehide", onPageHide);
-      current.flush();
-      sends.current = null;
-    };
-  }, []);
+    postKeepalive<{ ready?: ReadyProject | null } | null>(now.url, now.body(itemId)).then(
+      (result) => {
+        if (!result.ok) {
+          const { title, description } = describeError(result.error);
+          failed(description ?? title);
+          return;
+        }
+        // The mark left a one-time project with nothing open: say so, with the way on.
+        const ready = result.data?.ready;
+        if (ready) {
+          toastReadyToComplete(ready, () => {
+            const { config: then, router: route } = latest.current;
+            if (then.onReady) then.onReady(ready);
+            else route.push(ready.href);
+          });
+        }
+        latest.current.router.refresh();
+      },
+      () => failed(`${NETWORK_ERROR_MESSAGE} ${now.notDone}`),
+    );
+  });
 
   function start(itemId: string, title: string) {
     const { config: now } = latest.current;
@@ -118,19 +103,15 @@ export function useUndoSends(config: UndoSendConfig): UndoSends {
       return next;
     });
     setHeld((current) => new Set(current).add(itemId));
-    sends.current?.schedule(itemId);
+    sends.schedule(itemId);
     toast(now.said(title), {
       id: `${now.toastKey}-${itemId}`,
       duration: UNDO_MS,
       action: {
         label: "Undo",
         onClick: () => {
-          if (sends.current?.undo(itemId)) {
-            setHeld((current) => {
-              const next = new Set(current);
-              next.delete(itemId);
-              return next;
-            });
+          if (sends.undo(itemId)) {
+            release(itemId);
           } else {
             toast("Already sent", { description: latest.current.config.tooLate });
           }

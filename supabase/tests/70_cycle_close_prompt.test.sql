@@ -282,8 +282,9 @@ select is((pg_temp.last('admin', 'items_to_decide')).title, '5 unfinished items 
 select is((select prompted_at is null from public.project_cycles
            where project_id = pg_temp.fx('pb') and period_start = (select two_months from d)), true,
   'the failed Admin''s new cycle stays unprompted, rolled back with their prompt');
-drop trigger test_fail_notify on public.notifications;
-drop function public.test_fail_notify();
+-- Off, not dropped: a drop needs a stronger lock than this file holds, and a scheduled job reading the
+-- table while it waits to write there would deadlock with it (lib/lock-job-tables.psql).
+alter table public.notifications disable trigger test_fail_notify;
 select is(app.cycle_close_prompt(pg_temp.p()), 1, 'so the next run prompts them');
 select is((pg_temp.last('admin2', 'items_to_decide')).title, '2 unfinished items to decide',
   'with both of their ended cycles'' items');

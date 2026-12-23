@@ -353,7 +353,8 @@ export function ClientList({
             <Button
               variant="ghost"
               size="sm"
-              className="self-start underline underline-offset-4"
+              // At large system text the line wraps instead of pushing past the phone's edge.
+              className="h-auto min-h-11 max-w-full self-start py-1 text-left whitespace-normal underline underline-offset-4 md:min-h-7"
               data-slot="clients-hidden-with-work"
               onClick={() => setFilter("state", ALL)}
             >
