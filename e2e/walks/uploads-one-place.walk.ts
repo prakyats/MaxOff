@@ -482,13 +482,11 @@ async function doIt(page: Page, info: TestInfo): Promise<void> {
       await drop(page, info, [
         await folderOf(page, info, "Walk day", ["walk-roll.jpg"], ".DS_Store"),
       ]);
-      await expect(
-        page.locator("[data-sonner-toast]", { hasText: "1 hidden file skipped." }),
-      ).toBeVisible();
-      for (const name of ["walk-drop-1.jpg", "walk-drop-2.jpg", "walk-roll.jpg"]) {
+      // Every file in the folder goes, the hidden one too: nothing is left out by itself.
+      for (const name of ["walk-drop-1.jpg", "walk-drop-2.jpg", ".DS_Store", "walk-roll.jpg"]) {
         await inDrive(page, name);
       }
-      return 3;
+      return 4;
     });
     files +=
       await test.step("closes MaxOff while a big file is sent: it asks first, and staying finishes it", () =>

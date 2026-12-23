@@ -70,13 +70,23 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 **Changed on the way, each for a reason**
 - A start call that got no answer is no refusal: the file waits and is asked for again by itself (before: "Files can't be added to this task now").
 - A file's end that never reached MaxOff is sent again (before: it stayed "Uploading" for the others).
-- A dropped folder is opened, its hidden files skipped (before: one row that failed).
+- A dropped folder is opened, with every file in it (before: one row that failed).
 - Two people asking for the link at once: the second finds the task's one link.
 - **On a task whose link's end would tell the person themselves, Stop link only stops the link** (before, "Received, mark Done" did both). Mark done is beside it, and stops the link too.
 - "Make a new link" for a working link is gone from the screen: Stop link, then Create an upload link. The database's `upload_link_renew` stays, used for a link made with an older key.
 - A ✕ whose call never reached MaxOff says so in its question, and the file goes on meanwhile (before: it was left hanging).
 - A file left out before MaxOff knew it is left out there from a route, `/api/handin/leave-out`, not a server action: no action runs outside a tap (ARCHITECTURE §4.4).
 - A version handed in without a file that never got there says "Not handed in" on it (before: "Failed", with a Try again that could only be refused).
+
+**Put back on 23 Dec 2026** (the owner: "don't remove anything explicitly without asking me"; an independent check and our own comparison of every page, both builds, 20 tasks, seven people), each with a test
+- **Older versions, whole again in the panel:** how many files and how big, why it was late, everyone who sent by the link (a tap opens their files, as on the live card), what was left out and by whom, and how its link ended.
+- **↗ on every file** also for an Owner or Admin who does the task's work; **Open in Drive** as long as the task has a folder, also right after changes were asked for; "Check before opening" on the card itself.
+- **A tap on any row opens the panel**, for the Crew too: Drive's name, sizes, who and when are one tap in for everyone.
+- **The link:** everyone together ("2 people · 30 of 33 files · 51.4 GB"; one person with two links is one), "2 in progress · 1 still to send", "looks finished", how long it works, and a link that stopped unused. Stop link warns while somebody sends, and says who has been told.
+- **A folder's every file is sent**, the hidden ones too. The line while sending says how much ("2 of 5 so far · 3.1 of 5.4 GB"); Mark done's window, how many files would stay behind.
+- **Who ticked a stage and when**, and why it can't be ticked, in every list; the chat's small lines from before its first message; "in 2 days" after a deadline; ⤢ only while the chat shows; a thin line with the task's name and deadline over the work once the header has scrolled away.
+- Sizes of the team's files are written as before ("512.4 MB"). The files to redo are in the card's own order.
+- `domain/panel-view.ts`: what only the panel and a sender's sheet say, loaded after the page (as the pasted links' branch has it).
 
 **From the second review, a hunt for bugs on the real store and engine** (each has a test that fails without its fix; the live card has most of them too)
 - **The app's own re-reads no longer end an upload.** Next answers a re-read that fails, or one from a server updated since, by loading the whole page, and every file on its way stopped with it: MaxOff opened again without a signal, a notice in a weak spot, a deploy during a long upload. While this device sends files, `rereadPage()` (`core/upload/sending.ts`) asks MaxOff for its version first, for a return, a notice, a pull and a file's end. Next has a flag of its own for this (`experimental.useOffline`), in IDEAS.
@@ -127,7 +137,7 @@ Approved by the owner on 22 Dec 2026, 18:41 IST: "Option B, but you can reduce t
 - What shows where is decided by CSS alone (container queries on the content's width), so the first paint is the page. Nothing asks for the window's size to decide what to draw.
 - `task-standing` is the one slot of the line on where the task stands, wherever it sits. `task-needed` is gone.
 - Any test that opens a task on a laptop: Chat is already open there. `taskView(page, "work" | "chat" | "details")` in the helpers goes to a view at any width.
-- The page's first load is 822 KB of 835 (live 776): the card's code comes with the page now. Little more fits without taking something out. **Splitting the card for whoever can't upload was looked at and left:** what only they need is about 9 KB of it, and this device's own files and the server's list are one row each on purpose (no row goes away under a tap), so the Owner would need a second card kept in step with the first.
+- The page's first load is 826 KB of 835 (live 776): the card's code comes with the page now. Little more fits without taking something out. **Splitting the card for whoever can't upload was looked at and left:** what only they need is about 9 KB of it, and this device's own files and the server's list are one row each on purpose (no row goes away under a tap), so the Owner would need a second card kept in step with the first.
 - What comes after the page weighs too: a part there takes its numbers from `domain/limits.ts`, never from `schemas.ts` (`light-parts.test.ts`), and nothing measures the page as it comes alive unless the answer is used (ARCHITECTURE §19).
 - **The walk:** `e2e/walks/uploads-one-place.walk.ts`, on the preview, one run (`job=walk`, `also=uploads-one-place`, any role): it signs in as each person in turn (`e2e/walks/as-role.ts`) and plays all six parts, on a laptop and at 375 px: Admin, Crew, Admin, Crew, Admin, Owner. One task goes all the way round, with real photos through every way files get in, and ends cancelled. The Owner's own is `uploads-one-place-owner-walk-script.md`.
 

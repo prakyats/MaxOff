@@ -683,7 +683,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: 'The count shows "N of M done". Who ticked what is in History (the clock at the top). Once the task is complete the stages fold to one row; tap it to open them.',
+              text: 'The count shows "N of M done", and each ticked stage says who ticked it and when. Once the task is complete the stages fold to one row; tap it to open them.',
             },
             {
               kind: "note",
@@ -739,9 +739,9 @@ export const CREW_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open the task.",
-                'In Uploads, tap "Upload files" ("Add more" once there are some) and choose your photos, videos or any other files. On a laptop you can also tap "Pick a folder", or drop files and folders anywhere on the page: folders stay as they are, without their hidden files.',
+                'In Uploads, tap "Upload files" ("Add more" once there are some) and choose your photos, videos or any other files. On a laptop you can also tap "Pick a folder", or drop files and folders anywhere on the page: folders stay as they are, with every file in them.',
                 'Keep MaxOff open until each file says "In Drive". They keep going while you move around MaxOff; closing it stops them. After a lost connection they carry on by themselves, and so do files that say "Waiting" because Google\'s daily limit is reached.',
-                'When everything is in, the primary owner taps "Mark done". It says how many files go with it.',
+                'When everything is in, the primary owner taps "Mark done". It says how many files go with it, and how many aren\'t in and would stay behind.',
               ],
             },
             {
@@ -750,7 +750,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'Added the wrong file? Tap ✕ on it, then "Leave it out". One that is in Drive goes to Drive\'s trash, and "Put back" brings it back until the task is marked done: on the message, or behind "1 left out". If Drive no longer has it, it stays left out; add it again if it is needed. You can leave out your own files, and the primary owner anyone\'s.',
+              text: 'Tap a file for everything about it: its name in Drive, its size, who added it and when. Added the wrong one? Tap ✕ on it, then "Leave it out". One that is in Drive goes to Drive\'s trash, and "Put back" brings it back until the task is marked done: on the message, or behind "1 left out". If Drive no longer has it, it stays left out; add it again if it is needed. You can leave out your own files, and the primary owner anyone\'s.',
             },
             {
               kind: "note",
@@ -818,7 +818,7 @@ export const CREW_GUIDE: Guide = {
                 "Open the task. On a laptop the chat is on the right and stays there while you scroll. On a phone, tap “Chat”: it opens full screen, and ‹ takes you back to the task.",
                 'Tap "Message everyone on this task…" at the bottom and type. The box grows as you write.',
                 "Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.",
-                "On a laptop, ⤢ at the top right of the chat opens it large. It appears once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
+                "On a laptop, ⤢ at the top right of the chat opens it large. It is there while the chat shows, once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
               ],
             },
             {

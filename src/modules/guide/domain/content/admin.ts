@@ -499,7 +499,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. Approvals says it too ("v2 · 14 files"). "Version 1 · Sent back" opens an earlier version and why it went back.',
+              text: 'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. Approvals says how many ("v2 · 14 files"), what came by the upload link included. "Version 1 · Sent back" opens an earlier version: its files, who sent by the link, and why it went back.',
             },
             {
               kind: "steps",
@@ -542,7 +542,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Assignees tick stages as they go; you read the list, with how many are done. The ticks lock once the task is marked done. Once the task is complete, its stages fold to one row, such as “Stages 3 of 6 done”: tap it to see who ticked what. A task with no stages shows none; add the first one with Add a stage in its ⋯ menu.",
+              text: "Assignees tick stages as they go; you read the list, with how many are done and who ticked each one. The ticks lock once the task is marked done. Once the task is complete, its stages fold to one row, such as “Stages 3 of 6 done”: tap it to see who ticked what. A task with no stages shows none; add the first one with Add a stage in its ⋯ menu.",
             },
             {
               kind: "steps",
@@ -660,7 +660,7 @@ export const ADMIN_GUIDE: Guide = {
                   shot: "admin/upload-card",
                 },
                 {
-                  text: 'When everyone has finished, "Stop link, tell ‹name›" is on Uploads itself (before that it is under the link, one tap in). Keep the tick to tell whoever marks the task done that the files are in; untick it to only stop the link.',
+                  text: 'When everyone has finished, "Stop link, tell ‹name›" is on Uploads itself (before that it is under the link, one tap in). Keep the tick to tell whoever marks the task done that the files are in; untick it to only stop the link. If somebody is still sending, the question says so.',
                   shot: "admin/upload-received",
                 },
               ],
@@ -679,7 +679,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: `Only you, the task's other Admins and the Owner see the link and who is sending. The ${CREW} see how many files came by it, nothing else.`,
+              text: `Every Admin of the task sees the link and who is sending, and is told when somebody gets stuck or has finished: whoever made it, checks it, is on it, or coordinates a freelancer on it. The Owner sees them too. The ${CREW} see how many files came by it, nothing else.`,
             },
           ],
           keywords: [
@@ -736,7 +736,7 @@ export const ADMIN_GUIDE: Guide = {
                 "Open the task. On a laptop the chat is on the right and stays there while you scroll; “Details” above it shows the people, the client and the approval in its place. On a phone, or in a narrow laptop window, tap “Chat” in the bar over the work; on a phone it opens full screen and ‹ takes you back to the task.",
                 "Type in “Message everyone on this task…” at the bottom. The box grows as you write.",
                 "Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.",
-                "On a laptop, ⤢ at the top right of the chat opens it large. It appears once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
+                "On a laptop, ⤢ at the top right of the chat opens it large. It is there while the chat shows, once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
               ],
             },
             {
