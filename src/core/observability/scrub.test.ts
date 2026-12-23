@@ -183,7 +183,7 @@ describe("Google Drive access and links (v5.5)", () => {
       },
     });
     expect(JSON.stringify(crumb)).not.toContain(DRIVE_ID);
-    expect(crumb.data?.url).toBe(`https://www.googleapis.com/drive/v3/files/${SCRUBBED}`);
+    expect(crumb?.data?.url).toBe(`https://www.googleapis.com/drive/v3/files/${SCRUBBED}`);
     // The Node SDK's own shape: the query sits beside the address.
     const http = scrubBreadcrumb({
       category: "http",
