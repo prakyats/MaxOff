@@ -68,6 +68,29 @@ export async function go(
   await expect(control).toHaveAttribute("aria-current", "true");
 }
 
+/** What of this task had been answered by now: the browser's own times, in ms since the page was opened. */
+const answered = (page: Page) =>
+  page.evaluate(() =>
+    performance
+      .getEntriesByType("resource")
+      .filter((entry) => entry.name.includes(location.pathname) || entry.name.includes("/api/"))
+      .slice(-14)
+      .map((entry) => {
+        const { startTime, responseStart, responseEnd } = entry as PerformanceResourceTiming;
+        const what = entry.name.includes("/api/") ? new URL(entry.name).pathname : "the task";
+        return `${what} ${[startTime, responseStart, responseEnd].map(Math.round).join("-")}`;
+      })
+      .concat(`now ${Math.round(performance.now())}`)
+      .join(", "),
+  );
+
+/** In the job's log and its report; times only. */
+async function note(page: Page, what: string): Promise<void> {
+  const line = `${what}, ${systemClock().toISOString()}; its answers, ms: ${await answered(page)}`;
+  test.info().annotations.push({ type: "late", description: line });
+  process.stdout.write(`[walk] ${line}\n`);
+}
+
 /**
  * The task's page is there and answers. One whose outline stands longer than 5 s is noted with the time and
  * with what of it had arrived by then, and loaded once more, as a person would; the walk goes on.
@@ -77,22 +100,20 @@ export async function onTask(page: Page): Promise<void> {
   try {
     await uploadsReady(page);
   } catch {
-    const arrived = await page.evaluate(() =>
-      performance
-        .getEntriesByType("resource")
-        .filter((entry) => entry.name.includes(location.pathname))
-        .map((entry) => {
-          const { startTime, responseEnd } = entry as PerformanceResourceTiming;
-          return `${Math.round(startTime)}-${Math.round(responseEnd)}`;
-        })
-        .concat(`now ${Math.round(performance.now())}`)
-        .join(", "),
-    );
-    const note = `the outline stood over 5 s, ${systemClock().toISOString()}; its answers, ms: ${arrived}`;
-    test.info().annotations.push({ type: "hang", description: note });
-    process.stdout.write(`[walk] ${note}\n`);
+    await note(page, "the outline stood over 5 s");
     await page.reload();
     await uploadsReady(page);
+  }
+}
+
+/** What a tap's own re-read of the page brings: noted when it takes over 5 s, red when it never comes. */
+export async function comes(page: Page, there: Locator, words: string): Promise<void> {
+  try {
+    await expect(there).toContainText(words);
+  } catch {
+    await note(page, `"${words}" wasn't there after 5 s`);
+    await expect(there).toContainText(words, { timeout: 40_000 });
+    await note(page, `"${words}" came`);
   }
 }
 
