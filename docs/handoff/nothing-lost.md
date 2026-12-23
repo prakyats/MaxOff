@@ -1,0 +1,22 @@
+# Handoff: nothing lost (branch `nothing-lost`)
+
+**Owner, 23 Dec 2026:** "whatever content, tabs, button, features … after redesigning it should be visible in one or the
+other way … don't remove anything explicitly without asking me." A test tool; **not one line of the app changes.**
+
+## What it is
+- **Part 1, the tool:** `scripts/page-inventory.sh <live> <new>` reads every page of two builds as the Owner, an Admin and
+  the Crew at 1280 and 375 px, opens every menu, sheet and dialog that is safe to open, and writes one table: gone, moved,
+  reworded. Runbook: `docs/runbooks/page-inventory.md`. Parts: `scripts/lib/page-inventory/`.
+- **Part 2, the permanent test:** `e2e/z-nothing-lost.spec.ts` against `e2e/inventory/` (one readable file a role and
+  width). Something gone fails unless `removed-with-approval.txt` names it with the date and the owner's words; anything
+  new, moved or reworded only needs `pnpm inventory`.
+
+## Decisions
+- **A studio of its own.** The rows are a second organisation, so nothing else in the database shows. The history can't
+  tell whose a service write is once there are two (`app.current_org_id()`), so the test is the last file of the last
+  project (`working-hours-430`, shard 15) and reads both widths there. No workflow file changes.
+- **Its week looks the same on any day:** the weekly day off is always three days ahead, the holiday two, the working
+  hours began five hours ago.
+- **Never presses what isn't proved** to change only the screen: the build's own source is followed call by call. Behind
+  that a lock that passes on reads only.
+- **It waits for the page's own work** (timers up to half a second, requests, scripts, steps back), never for a fixed time.

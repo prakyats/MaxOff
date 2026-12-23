@@ -1,0 +1,3 @@
+# What the owner said may go from a page. One line each:
+# date | owner, admin, crew or all | page | what, as the test says it | the owner's words, and where they stand
+# The test `e2e/nothing-lost.spec.ts` lets go only what stands here (docs/runbooks/page-inventory.md).

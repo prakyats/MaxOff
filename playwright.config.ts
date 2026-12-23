@@ -43,6 +43,10 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
 // Owner's Today to itself, and the hours on for a late start.
 const WORKING_HOURS_SPECS =
   /(working-hours|today-routine|today-calm|drive-settings|uploads-card|upload-page|upload-flows|handin)\.spec\.ts$/;
+// Nothing lost (owner, 23 Dec 2026): what each role finds on every page, against `e2e/inventory/`. Its
+// rows are a second organisation, after which other specs' service writes no longer know whose they
+// are: the last file (its name) of the last project, `working-hours-430`, for both its widths.
+const NOTHING_LOST_SPECS = /z-nothing-lost\.spec\.ts$/;
 // The push and email dispatch through the cron route (owner decision 29): the dispatcher is
 // organisation-wide and push-quiet moves the organisation's quiet hours, so these run serially,
 // one worker, after everything else, owning the queue (push-shared.ts `ownTheDispatchQueue`).
@@ -204,6 +208,7 @@ export default defineConfig({
         OWNER_BULK_SPECS,
         PUSH_CRON_SPECS,
         WORKING_HOURS_SPECS,
+        NOTHING_LOST_SPECS,
       ],
       use: { ...devices["Desktop Chrome"] },
     },
@@ -218,6 +223,7 @@ export default defineConfig({
         OWNER_BULK_SPECS,
         PUSH_CRON_SPECS,
         WORKING_HOURS_SPECS,
+        NOTHING_LOST_SPECS,
       ],
       use: { ...devices["Pixel 5"], viewport: { width: 375, height: 812 } },
     },
@@ -370,7 +376,7 @@ export default defineConfig({
     {
       name: "working-hours-430",
       dependencies: ["working-hours-375"],
-      testMatch: WORKING_HOURS_SPECS,
+      testMatch: [WORKING_HOURS_SPECS, NOTHING_LOST_SPECS],
       fullyParallel: false,
       workers: 1,
       use: { ...devices["Pixel 5"], viewport: { width: 430, height: 932 } },

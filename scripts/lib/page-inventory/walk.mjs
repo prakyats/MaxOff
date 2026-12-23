@@ -69,10 +69,12 @@ export function readable(
       .map((fact) => ({ name: words.read(fact), numbers: words.numbers(fact) }))
       .filter(({ name }) => name !== "");
     for (const [index, { name, numbers }] of facts.entries()) {
+      // A button that can't be pressed, a view that is not the one a page opens with: another thing.
+      const state = index > 0 ? "" : thing.off ? " (off)" : thing.on ? " (on)" : "";
       /** @type {Item} */
       const item = {
         kind: index === 0 ? thing.kind : "text",
-        name,
+        name: `${name}${state}`,
         ...(index === 0 && to !== undefined ? { to } : {}),
         part,
         slot: thing.slot,
@@ -575,7 +577,8 @@ export async function startWalk({
           const place = places.get(JSON.stringify([where, opened]));
           const to = addressOf(after.at, base);
           for (const item of place?.items ?? [])
-            if (item.name === name && item.kind === thing.kind) item.to ??= to;
+            if (item.name.replace(/ \(on\)$/, "") === name && item.kind === thing.kind)
+              item.to ??= to;
           if (follow) queueUp(after.at);
         } else if (
           after.layers > before.layers ||

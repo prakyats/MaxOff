@@ -271,10 +271,19 @@ export function compare(live, fresh) {
   const addresses = new Map(live.places.map((place) => [place.page, place.address]));
   const sameScreen = (/** @type {string} */ page, /** @type {Place} */ place) =>
     place.page !== page && place.address === addresses.get(page);
+  /** What the live build had where: a thing that stood in both places did not move, it went from one. */
+  const before = new Set(
+    live.places.flatMap((place) =>
+      place.items.map((item) => JSON.stringify([idOf(place), keyOf(item)])),
+    ),
+  );
+  const wasThere = (/** @type {Spot} */ { place, item }) =>
+    before.has(JSON.stringify([idOf(place), keyOf(item)]));
   /**
    * The same thing in another place of the role, never one that already answers for another spot of
    * this page. Words alone prove little ("Edit", "Late"): the address, the record it is about, its
-   * own spot in the code, its part's name, or three words of its own make it the same thing.
+   * own spot in the code or its part's name make it the same thing; so do three words of its own, in
+   * a place that did not say them before.
    */
   const elsewhere = (
     /** @type {string} */ page,
@@ -288,7 +297,8 @@ export function compare(live, fresh) {
     const about = item.of ? withoutView(item.of) : "";
     return nearest(
       page,
-      spots.filter(({ place, item: other }) => {
+      spots.filter((spot) => {
+        const { place, item: other } = spot;
         if (item.to !== undefined && other.to === item.to) return true;
         if (
           about !== "" &&
@@ -297,13 +307,13 @@ export function compare(live, fresh) {
           return true;
         if (ownSlot(item.slot) && item.slot === other.slot) return true;
         if (about === "" && item.part !== "" && samePart(item.part, other.part)) return true;
-        return bare(item.name).split(" ").length >= 3;
+        return bare(item.name).split(" ").length >= 3 && !wasThere(spot);
       }),
     );
   };
 
   for (const page of new Set(live.places.map((place) => place.page))) {
-    const before = live.places.filter((place) => place.page === page);
+    const had = live.places.filter((place) => place.page === page);
     const after = fresh.places.filter((place) => place.page === page);
     if (after.length === 0) {
       findings.push({
@@ -319,7 +329,7 @@ export function compare(live, fresh) {
     }
     // Everything of the page matched first, so a thing in other words is looked for only among what
     // no live thing answers for.
-    const places = before.map((place) => {
+    const places = had.map((place) => {
       const twin = twinOf(place, after);
       return { place, twin, ...matchPlace(place, twin) };
     });
@@ -450,7 +460,7 @@ export function compare(live, fresh) {
           findings.push({
             status: "moved",
             ...base,
-            now: whereIs(page, found.place),
+            now: `${whereIs(page, found.place)}${wasThere(found) ? ", as before" : ""}`,
             taps: found.taps,
           });
           continue;
@@ -488,7 +498,8 @@ export function compare(live, fresh) {
         const target = item.to === undefined ? null : nearest(page, byTarget.get(item.to) ?? []);
         if (target && !saysAFigure(item.name)) {
           findings.push({
-            status: "reworded",
+            // Another page's link to the same place is a way there, not this one in other words.
+            status: target.place.page === page ? "reworded" : "moved",
             ...base,
             now: `“${target.item.name}”, ${whereIs(page, target.place)}`,
             taps: target.taps,
@@ -591,9 +602,12 @@ export function compare(live, fresh) {
 
       // How many rows a part shows before it folds.
       for (const [part, count] of Object.entries(place.lines)) {
-        const now = Object.entries(twin?.lines ?? {}).find(
-          ([other]) => other === part || samePart(other, part) || renamed.get(part) === other,
-        )?.[1];
+        const lines = twin?.lines ?? {};
+        const now =
+          lines[part] ??
+          Object.entries(lines).find(
+            ([other]) => samePart(other, part) || renamed.get(part) === other,
+          )?.[1];
         if (now === undefined || now >= count) continue;
         findings.push({
           status: "fewer",
@@ -647,24 +661,45 @@ const LABELS = { owner: "Owner", admin: "Admin", staff: "Crew" };
  * @param {{ live: string, fresh: string, note?: string }} names
  */
 export function table(parts, names) {
-  /** @type {Map<string, Finding & { who: Set<string> }>} */
-  const lines = new Map();
-  for (const { role, width, comparison } of parts) {
-    for (const finding of comparison.findings) {
-      const key = JSON.stringify([
-        finding.status,
-        finding.page,
-        finding.place,
-        finding.part,
-        finding.what,
-        finding.now,
-        finding.beside ?? "",
-      ]);
-      const line = lines.get(key) ?? { ...finding, who: new Set() };
-      line.who.add(`${role} ${width}`);
-      lines.set(key, line);
+  // One change is one line, for whoever it concerns: the same list with "Show all" pressed, or the
+  // same page on another day, says it again.
+  /** @typedef {Finding & { who: Set<string>, again: Set<string> }} Line */
+  /** @type {Map<string, Line[]>} */
+  const changes = new Map();
+  const onPage = (/** @type {string} */ page) => page.replace(/ \([^()]*\)$/, "");
+  const all = parts
+    .flatMap(({ role, width, comparison }) =>
+      comparison.findings.map((finding) => ({ ...finding, by: `${role} ${width}` })),
+    )
+    .sort(
+      (a, b) =>
+        Number(onPage(a.page) !== a.page) - Number(onPage(b.page) !== b.page) ||
+        a.place.length - b.place.length,
+    );
+  for (const { by, ...finding } of all) {
+    const key = JSON.stringify([
+      finding.status,
+      onPage(finding.page),
+      lastOf(finding.part),
+      finding.what,
+      finding.beside ?? "",
+      finding.status === "moved" || finding.status === "reworded" ? finding.now : "",
+    ]);
+    const known = changes.get(key) ?? [];
+    changes.set(key, known);
+    const line = known.find(
+      ({ place }) =>
+        place === "" || finding.place === place || finding.place.startsWith(`${place} › `),
+    );
+    if (!line) {
+      known.push({ ...finding, who: new Set([by]), again: new Set() });
+      continue;
     }
+    line.who.add(by);
+    if (line.page !== finding.page || line.place !== finding.place)
+      line.again.add(`${finding.page} ${finding.place}`);
   }
+  const lines = [...changes.values()].flat();
   const who = (/** @type {Set<string>} */ set) => {
     /** @type {Map<string, string[]>} */
     const byRole = new Map();
@@ -681,9 +716,9 @@ export function table(parts, names) {
       })
       .join(", ");
   };
-  /** @type {Map<string, (Finding & { who: Set<string> })[]>} */
+  /** @type {Map<string, Line[]>} */
   const groups = new Map();
-  for (const line of lines.values()) {
+  for (const line of lines) {
     const alone =
       line.place === "" || (line.status !== "moved" && line.status !== "unseen")
         ? `${line.part}|${line.what}|${line.beside ?? ""}`
@@ -717,7 +752,7 @@ export function table(parts, names) {
     return `${line.kind === "text" ? "" : `${line.kind} `}“${line.what}”`;
   };
   const count = (/** @type {string} */ status) =>
-    [...lines.values()].filter((line) => line.status === status).length;
+    lines.filter((line) => line.status === status).length;
   const out = [
     `# ${names.live} → ${names.fresh}`,
     "",
@@ -731,7 +766,10 @@ export function table(parts, names) {
       const line = group[0];
       if (!line) continue;
       const inParts = [...new Set(group.map((each) => each.part))];
-      const spot = [line.place, inParts.length === 1 ? inParts[0] : ""].filter(Boolean).join(" · ");
+      const again = new Set(group.flatMap((each) => [...each.again])).size;
+      const spot =
+        [line.place, inParts.length === 1 ? inParts[0] : ""].filter(Boolean).join(" · ") +
+        (again > 0 ? ` (and in ${again} more ${again === 1 ? "view" : "views"} of it)` : "");
       out.push(
         `| ${who(line.who)} | ${cell(line.page)} | ${cell(spot)} | ${cell(group.map(say).join("; "))} | ${cell(line.now || (line.status === "unseen" ? "not read" : "nowhere for this role"))} | ${line.taps ?? ""} |`,
       );

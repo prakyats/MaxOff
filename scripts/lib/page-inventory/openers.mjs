@@ -70,6 +70,9 @@ const READ_BY_HAND = [
   "Decide it yourself", // the same: pick() → setDialog
   "Add expense", // expenses/components/add-expense-button.tsx: opens the claim form
   "Select", // client-work/components/cycle-items.tsx: turns on choosing rows
+  "Add a stage", // tasks/components/task-menu.tsx: pick() → setOpen
+  "Uploads", // tasks/[id]/uploads-card.tsx: asks which way, before anything is picked
+  "Add more", // the same with files there already; one way only is the device's own file window
 ];
 /** Libraries whose functions only compute. */
 const COMPUTES = /^(date-fns|date-fns-tz|clsx|tailwind-merge|react|react-dom)(\/|$)/;

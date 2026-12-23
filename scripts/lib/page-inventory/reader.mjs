@@ -14,6 +14,7 @@
  *   opens?: boolean,      // it says itself that it opens something
  *   commits?: boolean,    // a submit or a solid commit button
  *   off?: boolean,        // disabled
+ *   on?: boolean,         // chosen: a tab, a filter, a box
  *   shell?: boolean,      // part of the frame round every page
  * }} Thing
  */
@@ -225,6 +226,19 @@ export function readPage({ inLayer, from = 1 }) {
     return "button";
   };
 
+  /** The tab, the filter or the view that is chosen as the page stands. */
+  const isOn = (/** @type {Element} */ el) =>
+    ["aria-selected", "aria-checked", "aria-pressed"].some(
+      (state) => el.getAttribute(state) === "true",
+    ) ||
+    (el instanceof HTMLInputElement && /^(checkbox|radio)$/.test(el.type) && el.checked) ||
+    // A view kept in the address; in the menu it only says which page this is.
+    (/^(page|true)$/.test(el.getAttribute("aria-current") ?? "") && !el.closest(SHELL));
+  const plainWords = (/** @type {string} */ text) =>
+    ` ${text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()} `;
   /** A control's own lines of text: the first is its name, the others are facts of its row. */
   const lines = (/** @type {Element} */ el) => {
     /** @type {string[]} */
@@ -308,11 +322,15 @@ export function readPage({ inLayer, from = 1 }) {
           ? { commits: true }
           : {}),
         ...(el.matches(":disabled, [aria-disabled='true'], [data-disabled]") ? { off: true } : {}),
+        ...(isOn(el) ? { on: true } : {}),
       });
+      // What stands on it to be read, when its spoken name is another: "Everyone" on "Today's
+      // attendance: everyone today".
+      const spoken = plainWords(label ?? "");
       for (const line of many
         ? own.filter((line) => line !== main)
-        : label && el.closest(ROW)
-          ? own
+        : label
+          ? own.filter((line) => el.closest(ROW) !== null || !spoken.includes(plainWords(line)))
           : [])
         add(el, "text", line);
       if (kind === "select") return;

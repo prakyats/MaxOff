@@ -9,6 +9,8 @@
 //        --source <checkout> --out <folder> [--scene <name>] [--role owner,admin,staff]
 //        [--width 1280,375] [--only <regex>] [--tabs 2]
 //   node scripts/page-inventory.mjs compare --live <folder> --new <folder> [--out table.md]
+//   node scripts/page-inventory.mjs save      # `pnpm inventory`: writes e2e/inventory/ from this checkout
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
@@ -193,6 +195,14 @@ if (mode === "studio") {
     0,
   );
   say(`${parts.length} readings compared, ${gone} gone`);
+} else if (mode === "save") {
+  // The permanent test itself, told to write: what is gone without a yes still stops it.
+  const { status } = spawnSync(
+    "pnpm",
+    ["exec", "playwright", "test", "z-nothing-lost", "--project=working-hours-430", "--no-deps"],
+    { stdio: "inherit", shell: true, env: { ...process.env, INVENTORY: "write" } },
+  );
+  process.exitCode = status ?? 1;
 } else {
-  throw new Error("usage: page-inventory.mjs rows | read | compare …");
+  throw new Error("usage: page-inventory.mjs studio | rows | read | compare | save …");
 }

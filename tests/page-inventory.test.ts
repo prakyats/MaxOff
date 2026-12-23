@@ -150,6 +150,28 @@ describe("what became of each thing", () => {
     ]);
   });
 
+  it("says when the other place had it before too, and trusts a sentence only where it is new", () => {
+    const link = { kind: "link", name: "Approvals", to: "/approvals" };
+    const menu = { page: "every page", items: [link] };
+    expect(said([menu, { page: "/today", items: [link] }], [menu, { page: "/today" }])).toEqual([
+      {
+        status: "moved",
+        what: "Approvals → /approvals",
+        now: "the frame round every page, as before",
+        taps: 0,
+      },
+    ]);
+    const sentence = { name: "Waiting for the Owner" };
+    const other = { page: "/leave", items: [sentence] };
+    const [stood] = said(
+      [{ page: "/tasks", items: [sentence] }, other],
+      [{ page: "/tasks" }, other],
+    );
+    expect(stood).toMatchObject({ status: "gone" });
+    const [went] = said([{ page: "/tasks", items: [sentence] }], [{ page: "/tasks" }, other]);
+    expect(went).toMatchObject({ status: "moved", now: "/leave" });
+  });
+
   it("does not take one word on another page for the same thing: gone, and where to look", () => {
     const edit = { kind: "button", name: "Edit" };
     expect(
