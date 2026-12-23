@@ -4,9 +4,10 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## v4.16.1: One tap, one thing, on phones (`menu-one-tap`)
+## v4.15.1: One tap, one thing, on phones (`menu-one-tap`)
 
-**Not released yet.** The Owner tags it after a short phone walk. No migration.
+**Not released yet.** Goes out in one tag with `fix-grey-page`, after a short phone walk. No migration.
+
 - **Fixed, on phones, for everyone:** a ⋯ menu, and any button that opens a menu, opens as the finger lifts. It used to open as the
   finger went down, and for a button low on the screen the menu came up under the finger, so the same tap also chose a line. In a
   project's Select, "Tick a stage" could tick at once and "Edit" never showed its choices; a deliverable's ⋯ could add a revision

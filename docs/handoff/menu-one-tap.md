@@ -1,4 +1,4 @@
-# menu-one-tap: handoff (v4.16.1)
+# menu-one-tap: handoff (v4.15.1)
 
 Branch `menu-one-tap`, on `main` 453e705e. A fix of its own, for phones (advisor, 24 Dec 2026). No migration, read, permission or money change.
 
