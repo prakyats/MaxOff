@@ -41,12 +41,10 @@ export function useDrop(on: boolean, add: (files: readonly File[]) => void): boo
       void droppedFiles(event.dataTransfer).then(({ files, unread }) => {
         latest.current(files);
         const words = unreadWords(unread);
-        // It stays until it is read: the list has no row for a file the browser couldn't open.
-        if (words)
-          toast.error(`${words} Pick ${unread.length === 1 ? "it" : "them"} with Upload files.`, {
-            duration: Infinity,
-            action: { label: "OK", onClick: () => undefined },
-          });
+        // It stays until it is closed: the list has no row for a file the browser couldn't open. No button
+        // is named: it reads Upload files, Add more or Uploads, by who looks and what is in.
+        const apart = unread.length === 1 ? "Add it on its own." : "Add them on their own.";
+        if (words) toast.error(`${words} ${apart}`, { duration: Infinity });
       });
     };
     window.addEventListener("dragover", onOver);

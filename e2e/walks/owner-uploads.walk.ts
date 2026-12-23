@@ -24,6 +24,7 @@ import {
 } from "./task-steps";
 import {
   addFiles,
+  comeBackTo,
   fileRow,
   inDrive,
   leaveOut,
@@ -202,8 +203,7 @@ test.describe("as the Owner, on a laptop", () => {
     await test.step("9. the link, made, copied, and a photo sent by it", async () => {
       await expect(row(page, "uploads-button")).toHaveText("Create an upload link");
       await sendByLink(page, await makeLink(page, info, "owner"), GUEST);
-      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      await expect(row(page, "uploads-sender")).toContainText(GUEST, { timeout: 60_000 });
+      await comeBackTo(page, row(page, "uploads-sender").filter({ hasText: GUEST }));
       await shot(page, info, "09-sent");
     });
     await test.step("10. Stop link asks first, and tells", async () => {

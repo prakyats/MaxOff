@@ -371,8 +371,9 @@ export async function AdminToday({
                       slot="today-sent-back-row"
                       icon={<Undo2Icon className="size-4" aria-hidden />}
                       title={row.title}
-                      // The client too, as on Client work's rows: two clients can each have a "Reel 1".
-                      detail={`${row.clientName} · Sent back by ${nameOrYou(row.reviewerId)}${row.reason ? `: ${row.reason}` : ""}`}
+                      // The client too, as on Client work's rows: two clients can each have a "Reel 1", and
+                      // so can two projects of one client (back since 23 Dec 2026).
+                      detail={`${row.clientName} · ${row.projectName} · Sent back by ${nameOrYou(row.reviewerId)}${row.reason ? `: ${row.reason}` : ""}`}
                     />
                   ))}
                   {needs.map((item) => {

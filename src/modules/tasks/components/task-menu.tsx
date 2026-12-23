@@ -135,17 +135,36 @@ export function TaskMenu({
     }
   };
 
+  // Edit lists who is free at this task's time: asked as the menu opens, it is there with the form.
+  // Its code comes with that tap, never with the page (ARCHITECTURE §19); without it the form asks.
+  const askDay = () => {
+    if (!manage.edit || !setup) return;
+    void import("./day-check").then(
+      (dayCheck) => dayCheck.askAheadFor(task),
+      () => undefined,
+    );
+  };
+
   return (
     <>
       <AfterPage
         load={loadDropdown}
-        props={{ title: task.title, entries, onPick: pick, defaultOpen: wanted }}
+        props={{
+          title: task.title,
+          entries,
+          onPick: pick,
+          onOpen: askDay,
+          defaultOpen: wanted,
+        }}
         fallback={
           <TaskMenuTrigger
             aria-haspopup="menu"
             aria-expanded={false}
             data-state="closed"
-            {...menuStandInPress(() => setWanted(true))}
+            {...menuStandInPress(() => {
+              askDay();
+              setWanted(true);
+            })}
           />
         }
       />
