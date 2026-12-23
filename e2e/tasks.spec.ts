@@ -868,6 +868,49 @@ test.describe("staff tasks, the flows", () => {
       // `/api/` (`public/sw.js`).
       test.use({ serviceWorkers: "block" });
 
+      test("Edit's code comes as ⋯ opens: the tap on Edit waits for nothing", async ({
+        page,
+      }, info) => {
+        // The owner's walk, 23 Dec 2026: nothing was drawn after the tap until the form's code had come.
+        const title = `Edit ready ${info.project.name}`;
+        await removeTasksTitled(title);
+        const staffId = await memberIdOf(person("staff", info).email);
+        const taskId = await ownerCreates({
+          title,
+          assignees: [staffId],
+          primary: staffId,
+          due: istInstant(workingDay(24), "18:00"),
+        });
+        const code: string[] = [];
+        page.on("request", (request) => {
+          if (request.url().includes("/_next/static/chunks/")) code.push(request.url());
+        });
+        await page.goto(`/tasks/${taskId}`);
+        await hydrated(page);
+        await page.waitForLoadState("networkidle");
+        const before = code.length;
+        await page.getByRole("button", { name: "Task actions" }).click();
+        const edit = page.getByRole("menuitem", { name: "Edit task" });
+        await expect(edit).toBeVisible();
+        // The menu is read for a moment: long enough for what it asked for, and for what that asks for.
+        let asked = -1;
+        await expect
+          .poll(
+            () => {
+              const quiet = asked === code.length;
+              asked = code.length;
+              return quiet;
+            },
+            { intervals: [600] },
+          )
+          .toBe(true);
+        expect(asked, "the menu's opening asks for it").toBeGreaterThan(before);
+        await edit.click();
+        await expect(formDialog(page)).toBeVisible();
+        expect(code.slice(asked), "asked for only at the tap on Edit").toEqual([]);
+        await removeTasksTitled(title);
+      });
+
       test("Edit opens still: nothing moves as their day's check answers", async ({
         page,
       }, info) => {

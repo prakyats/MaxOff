@@ -21,7 +21,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **Upload files** ("Add more" once there are some). A picked or dropped folder keeps its folders, and every file in it goes.
 - **MaxOff asks before it is closed while files are on their way,** on any screen.
 - **A stuck file no longer holds Mark done.** One that hasn't moved for 15 minutes says "Stuck"; add it again and it goes on.
-- **"12 files received by link":** how many came from outside, and nothing else.
+- **"12 files received by link":** how many came from outside, and nothing else. It stays under a version that was sent back.
 
 ### What the Owner and Admins will notice
 - **An Admin can add files to a task they run** without being on it, and create its upload link.
@@ -32,14 +32,31 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 ### What happens on its own
 - A file that came damaged is sent again when it is added again. Once the good one is in, the damaged copy goes to Drive's
   trash.
-- One database change. No file and no record is touched, except that files received by link before are placed in the
+- Two database changes. No file and no record is touched, except that files received by link before are placed in the
   version they came for.
 
 ### Also
-- **An Admin's Today, a deliverable the Owner sent back** says its client, **its project**, who sent it back and why
-  ("Harbour Hotel · Diwali reels · Sent back by Asha: the logo is wrong"). The project had been missing since v4.11.0.
 - **One very long word** in a task's name no longer makes Tasks by day wider than the phone.
 - **"Who's on it?" in New task** always asks who is free now, also after a task's ⋯ was opened for the same day.
+
+## v4.17.1: Small repairs (`small-repairs`)
+
+**Not released yet.** No new read, nothing looks different unless the fault was there. One migration, for the part nobody sees.
+
+- **All tasks, on a laptop:** all six columns are on the page. What is long takes a second line in its own column: an address goes on
+  under its time. Until now Type was cut off, and one long unbroken address pushed Primary owner and Client away too.
+- **Edit on a task opens at once.** Its form is fetched while the ⋯ menu is read, no longer after the tap.
+- **At a phone's largest text:** "Started working?" stays as wide as the phone, and in a review panel an answer stands under a long
+  label instead of a letter a line.
+- **On a laptop, a menu is as wide as its longest line.** In a project's Select, "Tick a stage" and "Edit" were as narrow as their
+  button, and most lines broke into two or three; a deliverable's ⋯ did it too.
+- **An Admin's Today:** a deliverable that was sent back says its project again, between the client and who sent it back. It went
+  missing with the calm Today (v4.11.0).
+- A menu's button that is greyed out while something is saved opens nothing.
+
+**Nothing to see, with it** (`task-rule-once`): the rule that says who may see a task looks up who is asking once, instead of in each
+of its conditions. The same people see the same tasks; long lists read less. One migration, `task_rule_once`: one function, replaced
+with the same signature and grants.
 
 ## v4.17.0: The calm Settings (`calm-settings`)
 
@@ -141,7 +158,6 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 through a booking's name.
 
 **After the release, on its own:** nothing runs. No migration.
-
 
 ## v4.14.0: The calm Approvals, with the Crew's week (`calm-approvals`)
 

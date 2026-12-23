@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { menuStandInPress } from "./menu-stand-in";
 
 const click = {} as MouseEvent<HTMLElement>;
-const button = { contains: (node: unknown) => node === "the button" };
+const off = { now: false };
+const button = {
+  contains: (node: unknown) => node === "the button",
+  matches: (selector: string) => selector === ":disabled" && off.now,
+};
 
 /** A screen of that layout, with a finger over `under` when it lifts. */
 function screen(desktop: boolean, under: "the button" | "elsewhere" = "the button") {
@@ -16,6 +20,7 @@ function screen(desktop: boolean, under: "the button" | "elsewhere" = "the butto
   vi.stubGlobal("document", { elementFromPoint: () => under });
 }
 beforeEach(() => {
+  off.now = false;
   vi.useFakeTimers();
   screen(true);
 });
@@ -89,5 +94,24 @@ describe("a lazily loaded menu's stand-in takes a press as Radix's trigger does"
     handlers.onPointerUp(press({ pointerType: "touch" }).event);
     vi.runAllTimers();
     expect(opened).toBe(1);
+  });
+
+  it("greyed out it opens nothing, on a laptop or a phone, nor when it goes grey after the lift", () => {
+    let opened = 0;
+    const handlers = menuStandInPress(() => (opened += 1));
+    off.now = true;
+    for (const desktop of [true, false]) {
+      screen(desktop);
+      const touch = press({ pointerType: "touch" });
+      handlers.onPointerDown(touch.event);
+      handlers.onPointerUp(touch.event);
+      vi.runAllTimers();
+    }
+    expect(opened).toBe(0);
+    off.now = false;
+    handlers.onPointerUp(press({ pointerType: "touch" }).event);
+    off.now = true;
+    vi.runAllTimers();
+    expect(opened).toBe(0);
   });
 });
