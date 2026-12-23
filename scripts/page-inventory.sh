@@ -63,6 +63,12 @@ scene() {
   read_both --scene "$1"
 }
 
+for port in 3201 3202; do # another build answering there would be read in this one's place
+  if curl -s -o /dev/null "http://localhost:$port/login"; then
+    echo "Something already runs on port $port: stop it first." >&2
+    exit 1
+  fi
+done
 build "$live" 3201
 build "$new" 3202
 echo "the database"
