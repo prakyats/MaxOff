@@ -9,7 +9,7 @@ One branch name for the whole of v5.5, because `phase-v55-maxoff-staging…` is 
 | c2. Pasted Drive links and the copy | | after both |
 
 ## What is built
-- Migration `20261222124406_drive_two_google_apps`, pgTAP 211: `drive_account.oauth_app`, `drive_account.grant_ends_at`, a second signature of `drive_connect_complete`, `drive_status()` with both.
+- Migration `20261223021000_drive_two_google_apps`, pgTAP 211: `drive_account.oauth_app`, `drive_account.grant_ends_at`, a second signature of `drive_connect_complete`, `drive_status()` with both.
 - `core/drive`: two optional settings (`env.ts`), the sign-in through the studio's own app once they are there (`connect.ts`), the renewal by the issuing app (`server.ts`), what Settings offers (`status.ts`, `connectionView`).
 - Decision: ADR-0020. Runbooks: `incident.md` ("A bad release" → Google Drive), `secrets.md` (the Drive names were missing from the register).
 - Staging tools: `staging-drive-secrets` takes the new names when they are set (also `GOOGLE_DRIVE_API_KEY`, read from c2 on); `drive-cors-check` renews with the right app.
