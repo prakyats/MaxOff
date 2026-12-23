@@ -3,9 +3,11 @@
 #
 # What runs when (owner decision 2026-09-27, ARCHITECTURE §18 "CI"; speed, not minutes: the repo
 # is public):
-#   * every code push to main: typecheck, lint, format, unit, build, budget, and pgTAP. A push to a
-#     phase-* branch runs the same two jobs from branch-push.yml, under names of their own, unless
-#     a run here is already testing the head (owner 22 Dec 2026: no double work);
+#   * every code push to main: typecheck, lint, format, unit, build, budget, and pgTAP, unless its
+#     pull request ran them on exactly this code (fix-flaky-specs, 22 Dec 2026: the two jobs then
+#     report the same green without repeating it; the `changes` job decides). A push to a phase-*
+#     branch runs the same two jobs from branch-push.yml, under names of their own, unless a run
+#     here is already testing the head (owner 22 Dec 2026: no double work);
 #   * Playwright only where a full run is the gate: pull requests (to main), pushes to main (so
 #     Deploy, which waits for this workflow on main, always follows a full e2e run), and a manual
 #     dispatch with "full tests" on (`/run-phase` dispatches it on the phase branch after each
@@ -28,7 +30,11 @@ on:
       - "docs/**"
       - "**/*.md"
       - "screenshots/**"
+  # To main only. A run tests the head merged with its base, and `main` later trusts it (`changes`):
+  # one aimed at another branch would have tested something else. Pointed at main afterwards, it gets
+  # its run with its next push, and can't merge before that.
   pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       full:
@@ -77,6 +83,7 @@ jobs:
       code: ${{ steps.diff.outputs.code }}
       e2e: ${{ steps.e2e.outputs.e2e }}
       shards: ${{ steps.shards.outputs.shards }}
+      tested: ${{ steps.tested.outputs.tested }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -101,10 +108,12 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          files=$(git diff --name-only "$BASE...$HEAD")
+          # A moved file under both its names: a rename is listed by the new one alone, so a file moved
+          # out of src/ into docs/ would count as docs only.
+          files=$(git diff --no-renames --name-only "$BASE...$HEAD")
           echo "$files"
           if echo "$files" | grep -vqE '^(docs/|screenshots/)|\.md$'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
@@ -119,8 +128,8 @@ jobs:
       # concluded `success`. Each shard is read by its own name, never the aggregate `playwright`
       # (which passes when the shards were skipped). Anything else (a squash, a tree that differs,
       # a shard missing, red, still running or unreadable) runs them in full. `check` and `pgTAP`
-      # always run; Deploy follows this run's conclusion as before, and the `playwright` job passes
-      # on skipped shards. SHARDS is the matrix's size.
+      # have their own answer (`tested`, below); Deploy follows this run's conclusion as before, and
+      # the `playwright` job passes on skipped shards. SHARDS is the matrix's size.
       - id: e2e
         if: steps.diff.outputs.code == 'true'
         env:
@@ -145,6 +154,12 @@ jobs:
           if [ "$tree" != "$pr_tree" ]; then
             run_them "the merge's tree ($tree) is not its pull request head's ($pr_tree)."
           fi
+          # main as it was before the merge must be in that head, or the pull request's run (its head
+          # merged with the main of that moment) can have tested another tree: something main had then
+          # and took back since.
+          if ! git merge-base --is-ancestor 'HEAD^1' 'HEAD^2'; then
+            run_them "main before the merge ($(git rev-parse 'HEAD^1')) is not in the pull request's head."
+          fi
           # Only this workflow's own check runs count (#201 review): the check suites of the CI
           # workflow's runs on the head, from the github-actions app. A same-named check from
           # another workflow or app can never stand in for a shard.
@@ -168,6 +183,38 @@ jobs:
           fi
           echo "e2e=false" >> "$GITHUB_OUTPUT"
           echo "::notice::The Playwright shards skip: this merge's tree is its pull request head's ($pr_head), where all $SHARDS shards passed."
+      # Whether `check` and `pgTAP` repeat what the pull request's run already did (22 Dec 2026: no
+      # double work; they were 4 of the 7 minutes from a merge to staging). Asked only once the step
+      # above has found this push to be the very code of the pull request's head with every shard
+      # green on it (`e2e` is 'false' in that case alone: never on a dispatch, a squash or a tree that
+      # differs). Both checks must have concluded `success` on that head, in every run of this
+      # workflow for a pull request or a dispatch; one that is missing, skipped, red, still running or
+      # unreadable means they run here in full. The two jobs still run and end in a real `success`,
+      # with their steps off: Deploy's production gate asks for `success` on main's own commit, and a
+      # skipped job is not one.
+      - name: Whether check and pgTAP ran on this very code
+        id: tested
+        if: steps.e2e.outputs.e2e == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_them() { echo "tested=false" >> "$GITHUB_OUTPUT"; echo "check and pgTAP run: $1"; exit 0; }
+          pr_head="$(git rev-parse 'HEAD^2')"
+          suites="$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f head_sha="$pr_head" -f per_page=100 \
+            --jq '[.workflow_runs[] | select(.event == "pull_request" or .event == "workflow_dispatch") | .check_suite_id]')" \
+            || run_them "the CI workflow's runs on $pr_head could not be read."
+          for name in "typecheck · lint · format · unit · build" "pgTAP"; do
+            conclusion="$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$pr_head/check-runs" \
+              -f check_name="$name" -f filter=latest -f per_page=100 \
+              --jq "$suites"' as $suites | [.check_runs[] | select(.app.slug == "github-actions" and (.check_suite.id as $id | $suites | index($id) != null)) | .conclusion] | if length == 0 then "missing" elif all(. == "success") then "success" else (map(select(. != "success")) | .[0] // "in_progress") end')" \
+              || conclusion="unreadable"
+            echo "$name on $pr_head: $conclusion"
+            [ "$conclusion" = "success" ] || run_them "$name did not succeed on the pull request's head $pr_head."
+          done
+          echo "tested=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::check and pgTAP are not repeated: they passed on $pr_head, this merge's very code."
 
   check:
     name: typecheck · lint · format · unit · build
@@ -177,22 +224,37 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.tested != 'true'
       - uses: pnpm/action-setup@v4
+        if: needs.changes.outputs.tested != 'true'
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.tested != 'true'
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        if: needs.changes.outputs.tested != 'true'
       - run: pnpm typecheck
+        if: needs.changes.outputs.tested != 'true'
       - run: pnpm lint
+        if: needs.changes.outputs.tested != 'true'
       - run: pnpm format:check
+        if: needs.changes.outputs.tested != 'true'
       - run: pnpm test
+        if: needs.changes.outputs.tested != 'true'
       # The OpenNext build runs `next build` and then bundles the Worker, so a change the
       # Workers runtime can't take fails here, before merge (task 0.5).
       - run: pnpm build:worker
+        if: needs.changes.outputs.tested != 'true'
       # First-load JS per route against bundle-budget.json (task 2.8): /login went to 1.34 MB in
       # phase 1 without anyone noticing. Reads the manifests `next build` just wrote.
       - run: pnpm budget
+        if: needs.changes.outputs.tested != 'true'
+      # Already green on this very code (`changes`' `tested`): no step above ran, and the job is a
+      # real `success`.
+      - name: Passed on the pull request's head
+        if: needs.changes.outputs.tested == 'true'
+        run: echo "This merge's tree is its pull request head's, where this check passed. Not repeated."
 
   db:
     name: pgTAP
@@ -208,17 +270,23 @@ jobs:
       # or 54324: "failed to bind host port … address already in use" (runs 47058394383,
       # 47115447677, 3 Dec 2026). Reserved first, the kernel never hands them out as a source port.
       - name: Reserve the local stack's ports
+        if: needs.changes.outputs.tested != 'true'
         run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54332
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.tested != 'true'
       - uses: pnpm/action-setup@v4
+        if: needs.changes.outputs.tested != 'true'
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.tested != 'true'
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        if: needs.changes.outputs.tested != 'true'
       # Evidence, never a retry: any socket on the stack's ports before it starts, named with its
       # owner, so an "address already in use" says who held the port.
       - name: Nothing holds the local stack's ports
+        if: needs.changes.outputs.tested != 'true'
         run: |
           held="$(sudo ss -tanpH '( sport >= :54320 and sport <= :54332 )' || true)"
           if [ -n "$held" ]; then
@@ -229,11 +297,18 @@ jobs:
           fi
       # Only Postgres is needed for pgTAP; skipping the other services keeps the job short.
       - run: pnpm supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        if: needs.changes.outputs.tested != 'true'
       - run: pnpm db:test
-      - if: always()
+        if: needs.changes.outputs.tested != 'true'
+      - if: always() && needs.changes.outputs.tested != 'true'
         run: pnpm supabase stop --no-backup
-      - if: always()
+      - if: always() && needs.changes.outputs.tested != 'true'
         run: pnpm storage:stop
+      # Already green on this very code (`changes`' `tested`): no step above ran, and the job is a
+      # real `success`.
+      - name: Passed on the pull request's head
+        if: needs.changes.outputs.tested == 'true'
+        run: echo "This merge's tree is its pull request head's, where this check passed. Not repeated."
 
   # Playwright on fifteen runners (the repo is public, so runner minutes are free). Each shard builds
   # and starts its own stack, so the shards share nothing, and each runs 1 worker (never more per
@@ -382,6 +457,10 @@ jobs:
       - name: Every test of this shard's share ran
         if: matrix.regular
         run: node scripts/ci-shards.mjs ran --dir "$RUNNER_TEMP/shard" --report "$RUNNER_TEMP/shard/report.json"
+      # In the run's summary, green or red: the first tap after a page loads, and the one after it.
+      - name: How fast the taps were
+        if: matrix.regular && !cancelled()
+        run: node scripts/ci-shards.mjs taps --report "$RUNNER_TEMP/shard/report.json"
       - name: Approve all (owner-bulk), alone, after the last regular share
         if: matrix.shard == matrix.regular
         env:

@@ -1,0 +1,50 @@
+# The day-after look at phone speed (docs/runbooks/phone-speed.md): how fast the newest version opens
+# on the team's own phones beside an earlier one, read from Sentry. By hand only. Read only: it asks
+# Sentry and prints a table; it touches no database, no Worker and no secret but Sentry's.
+#
+# It runs in the `staging` environment for its key to Sentry, which reads the whole organisation,
+# production's times included; `production` would ask the Owner to approve every look. The key is
+# SENTRY_READ_TOKEN (read only, the Owner's steps are in the runbook); without one it tries the
+# deploy's own. The logs are public, so it prints times and never how often a screen was opened.
+name: Phone speed
+
+on:
+  workflow_dispatch:
+    inputs:
+      how:
+        description: "How the screen was opened: a tap, or the app being opened"
+        type: choice
+        options: [tap, launch]
+        default: tap
+      days:
+        description: "How many days back (1 to 30: Sentry keeps 30)"
+        type: string
+        default: "14"
+      against:
+        description: "Compare the newest version with this one (like v4.10.0); empty: the one before it"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: phone speed, the newest version against an earlier one
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Read the times and compare
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_READ_TOKEN || secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+          HOW: ${{ inputs.how }}
+          DAYS: ${{ inputs.days }}
+          AGAINST: ${{ inputs.against }}
+        run: node scripts/phone-speed.mjs --how "$HOW" --days "$DAYS" --against "$AGAINST"

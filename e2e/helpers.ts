@@ -1087,6 +1087,14 @@ export async function expectOneRightEdge(cells: Locator): Promise<void> {
 }
 
 /**
+ * What says a screen is still loading: a skeleton, or a loading screen by its own word. Settings' has
+ * no skeleton element (its rows are the page's words, unseen), so its list was measured while the
+ * page's own still stood hidden, 0 px wide (`mobile.spec`, 23 Dec 2026). `loading-screens.spec` checks
+ * that every loading screen is recognized by this.
+ */
+export const STILL_LOADING = '[data-slot="skeleton"], [role="status"][aria-busy="true"]';
+
+/**
  * The screen has streamed in: its title bar is up and no skeleton is left. `page.goto` resolves
  * on `load`, and that is not the end of a streamed page: React 19.2 reveals a server-rendered
  * Suspense boundary in batches (`$RC` schedules the swap up to 300 ms after the previous reveal),
@@ -1096,7 +1104,7 @@ export async function expectOneRightEdge(cells: Locator): Promise<void> {
  */
 export async function expectSettled(page: Page): Promise<void> {
   await expect(pageHeader(page)).toBeVisible();
-  await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
+  await expect(page.locator(STILL_LOADING)).toHaveCount(0);
 }
 
 /**

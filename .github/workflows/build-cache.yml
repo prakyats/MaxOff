@@ -1,0 +1,89 @@
+# main's Next build cache, for the first run of the next pull request (fix-flaky-specs, 22 Dec 2026).
+#
+# Every Playwright shard builds the app and keeps Next's build cache for the pull request it runs
+# for; GitHub shows a cache to the branch that wrote it and to branches made from `main` only when
+# `main` wrote it. `main` runs no shard after a merge (its pull request did), so nothing wrote one
+# and each pull request's first run built from nothing. This saves main's.
+#
+# What it gives (one machine, the whole `next build`): 80 s → 13 when the pull request changes no
+# app code (tests, CI), 12 with one file changed, 78 → 55 with 23 (#244), and nothing with 63
+# (v4.10.2): a release builds from nothing either way.
+#
+# Never required: the account runs about 20 jobs at once, which one pull request fills, so this stands
+# aside whenever one is waiting or being tested, asked at the start and again before the build (one
+# opened in the minute and a half after that shares the machines with it). A skipped or failed save
+# only means the next pull request starts from an older cache.
+name: Build cache
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "screenshots/**"
+
+# Only the newest main is worth saving.
+concurrency:
+  group: build-cache
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: true
+  # As in ci.yml. The shards' own key and address differ (the local stack's, known once it is up);
+  # Next compiles again only what holds them.
+  NEXT_PUBLIC_APP_URL: http://localhost:3000
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+
+jobs:
+  save:
+    name: save main's build cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    # No token for the job: Turbopack writes the build's whole environment, values too, into the cache
+    # that the last step saves, and `pnpm install` runs others' scripts. Only the two questions get it.
+    steps:
+      - uses: actions/checkout@v4
+      # Asked twice: a pull request may have been opened while the packages were installed.
+      - name: Is a pull request being tested?
+        id: first
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/pull-request-tests-running.sh
+      # The shards' own path and key (ci.yml), so they find it. Exactly this code's is there already:
+      # nothing to do.
+      - uses: actions/cache/restore@v4
+        id: cache
+        if: steps.first.outputs.free == 'true'
+        with:
+          path: .next/cache
+          key: nextjs-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'next.config.*') }}
+          lookup-only: true
+      - uses: pnpm/action-setup@v4
+        if: steps.first.outputs.free == 'true' && steps.cache.outputs.cache-hit != 'true'
+      - uses: actions/setup-node@v4
+        if: steps.first.outputs.free == 'true' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.first.outputs.free == 'true' && steps.cache.outputs.cache-hit != 'true'
+      - name: Is one being tested now?
+        id: again
+        if: steps.first.outputs.free == 'true' && steps.cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/pull-request-tests-running.sh
+      - run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54331 pnpm build
+        if: steps.again.outputs.free == 'true'
+      - uses: actions/cache/save@v4
+        if: steps.again.outputs.free == 'true'
+        with:
+          path: .next/cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
