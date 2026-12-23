@@ -287,7 +287,7 @@ export async function startWalk({
   /**
    * Sheets already looked into, by all they say: the same sheet on another page is not opened up
    * again, and what was found in it is copied there at the end, whichever page came first.
-   * @type {Map<string, { depth: number, found: { deeper: string[], title: string, things: Thing[], face?: string }[] }>}
+   * @type {Map<string, { depth: number, found: { deeper: string[], title: string, things: Thing[], sight?: Thing[], face?: string }[] }>}
    */
   const lookedInto = new Map();
   /** @type {{ page: string, opened: string[], face: string }[]} */
@@ -660,6 +660,8 @@ export async function startWalk({
             deeper: path.slice(sheet.from),
             title,
             things: found,
+            // The lines in sight go with it: a copy without them once read as 20 names gone (24 Dec 2026).
+            sight,
             ...(face ? { face } : {}),
           });
         }
@@ -992,10 +994,11 @@ export async function startWalk({
       /** @type {string[]} */ opened,
       /** @type {string} */ face,
     ) => {
-      for (const { deeper, title, things, face: again } of lookedInto.get(face)?.found ?? []) {
+      for (const { deeper, title, things, sight, face: again } of lookedInto.get(face)?.found ??
+        []) {
         const path = [...opened, ...deeper];
         if (path.length > deepest) continue;
-        keep(page, path, title, things);
+        keep(page, path, title, things, sight ?? things);
         if (again) copy(page, path, again);
       }
     };

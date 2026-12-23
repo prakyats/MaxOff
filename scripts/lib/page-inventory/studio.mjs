@@ -46,7 +46,7 @@ export const studioApi = (/** @type {Stack} */ stack, /** @type {Record<string, 
  * @param {string} [tag] what sets this studio's sign-ins apart from another's
  * @returns {Promise<Studio>}
  */
-export async function makeStudio(stack, tag = now().getTime().toString(36)) {
+export async function makeStudio(stack, tag = process.hrtime.bigint().toString(36)) {
   let db = api(stack);
   const orgId = String((await db.insert("organizations", { name: "Lamp Studio" })).id);
   await db.update(`org_settings?org_id=eq.${orgId}`, { weekly_off_days: [weeklyOff()] });

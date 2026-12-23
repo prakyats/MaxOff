@@ -567,6 +567,7 @@ export function comeToRest({ calm, most, unlike, patience = 0 }) {
     [...document.querySelectorAll(LOADING)].some((el) => el.getClientRects().length > 0) ||
     document
       .getAnimations()
+      .filter((animation) => animation.timeline === document.timeline)
       .some(
         (animation) =>
           animation.effect?.getComputedTiming().iterations !== Infinity &&
