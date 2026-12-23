@@ -1,0 +1,654 @@
+// Page inventory: which buttons only change what is on the screen, proved from a build's own source,
+// so nothing that saves, deletes, sends or uploads is ever pressed. A handler is proved when every
+// call it can reach is one that stays in the browser: a screen-state setter (`useState`'s second
+// name), a plain JavaScript or page method, an address change, a read (`fetch` with no method), or a
+// function of ours of which the same is true, followed across files. A server action, a request with
+// a method, a form submit, a prop some place hands down unproved, or anything unknown is not
+// proved: that button is left alone and listed as "not opened".
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+import ts from "typescript";
+
+/** @typedef {{ words: string, proved: boolean, why?: string }} NamedOpener `why`: the first call that could not be proved */
+/**
+ * @typedef {{ slots: Set<string>, inside: Set<string>, names: NamedOpener[] }} Openers `inside`: parts
+ *   whose buttons named by data ("Lamp reel two") are all proved
+ */
+
+/** Methods that stay in the browser: JavaScript's own, the page's, the router's and the table's. */
+const METHODS = new Set(
+  (
+    "map filter find findIndex findLast some every includes indexOf lastIndexOf slice splice push pop shift unshift concat join sort toSorted reverse " +
+    "reduce forEach flatMap flat fill at has get set add delete clear entries keys values from of isArray assign freeze fromEntries " +
+    "toString toISOString toFixed trim split replace replaceAll startsWith endsWith toLowerCase toUpperCase padStart padEnd charAt match test exec localeCompare " +
+    "min max round floor ceil abs now getTime parse stringify then catch finally all resolve " +
+    "focus blur select setSelectionRange scrollIntoView scrollTo scrollBy preventDefault stopPropagation stopImmediatePropagation closest querySelector querySelectorAll " +
+    "contains matches getBoundingClientRect getAttribute setAttribute removeAttribute toggleAttribute toggle getElementById hasAttribute " +
+    "addEventListener removeEventListener requestAnimationFrame cancelAnimationFrame setTimeout clearTimeout matchMedia getComputedStyle " +
+    "getItem setItem removeItem back forward refresh prefetch replaceState pushState " +
+    "previousPage nextPage setPageIndex setPageSize setSorting setGlobalFilter toggleSorting getToggleSortingHandler getColumn setFilterValue getFilterValue getState " +
+    "abort bind call apply isInteger isFinite checkVisibility randomUUID"
+  ).split(" "),
+);
+/** Bare names of the browser and of React that stay in the browser. */
+const GLOBALS = new Set(
+  (
+    "requestAnimationFrame cancelAnimationFrame setTimeout clearTimeout queueMicrotask String Number Boolean Array Object Set Map Date URL URLSearchParams " +
+    "parseInt parseFloat isNaN structuredClone flushSync startTransition encodeURIComponent decodeURIComponent Error CustomEvent Event AbortController"
+  ).split(" "),
+);
+
+/**
+ * Our own helpers the proof takes on their word, each read by hand. A callback handed to one is still
+ * checked.
+ */
+const TRUSTED = new Set([
+  "closeOverlaysThen", // core/ui/overlay: closes the open layers, then runs its callback
+  "whenOnPageEntry", // the same, once history is on the page's own entry
+  "afterBackOut", // the same, once a closing layer's step back has landed
+  "replaceViewAddress", // core/ui/navigation: writes the address bar only
+  "getInBackground", // core/http: a GET
+  "claimEditor", // core/ui/edit: which record is in edit mode, in memory
+  "releaseEditor",
+  "requestEdit",
+]);
+/** Libraries whose functions only compute. */
+const COMPUTES = /^(date-fns|date-fns-tz|clsx|tailwind-merge|react|react-dom)(\/|$)/;
+
+function* sources(/** @type {string} */ dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* sources(path);
+    else if (/\.tsx?$/.test(entry.name) && !/\.(test|d)\.tsx?$/.test(entry.name)) yield path;
+  }
+}
+
+/** @returns {node is ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration} */
+const isFunction = (/** @type {ts.Node | undefined} */ node) =>
+  node !== undefined &&
+  (ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node));
+
+const saysUseServer = (/** @type {ts.NodeArray<ts.Statement> | undefined} */ statements) => {
+  const first = statements?.[0];
+  return (
+    first !== undefined &&
+    ts.isExpressionStatement(first) &&
+    ts.isStringLiteral(first.expression) &&
+    first.expression.text === "use server"
+  );
+};
+
+/**
+ * @param {string} root a checkout
+ * @returns {Openers}
+ */
+export function provedOpeners(root) {
+  const src = join(root, "src");
+  /** @type {Map<string, ts.SourceFile>} */
+  const files = new Map();
+  for (const path of sources(src)) {
+    files.set(
+      path,
+      ts.createSourceFile(
+        path,
+        readFileSync(path, "utf8"),
+        ts.ScriptTarget.Latest,
+        true,
+        path.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+      ),
+    );
+  }
+
+  const fileFor = (/** @type {string} */ from, /** @type {string} */ specifier) => {
+    const base = specifier.startsWith("@/")
+      ? join(src, specifier.slice(2))
+      : specifier.startsWith(".")
+        ? resolve(dirname(from), specifier)
+        : null;
+    if (base === null) return null;
+    for (const path of [
+      `${base}.tsx`,
+      `${base}.ts`,
+      join(base, "index.ts"),
+      join(base, "index.tsx"),
+      base,
+    ]) {
+      const file = files.get(path);
+      if (file) return file;
+    }
+    return null;
+  };
+
+  /** A file's own top-level name, through re-exports. @returns {ts.Node | undefined} */
+  const exported = (/** @type {ts.SourceFile} */ file, /** @type {string} */ name, depth = 0) => {
+    if (depth > 6) return undefined;
+    for (const statement of file.statements) {
+      if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) return statement;
+      if (ts.isVariableStatement(statement)) {
+        for (const declaration of statement.declarationList.declarations) {
+          if (ts.isIdentifier(declaration.name) && declaration.name.text === name)
+            return declaration;
+        }
+      }
+      if (
+        ts.isExportDeclaration(statement) &&
+        statement.moduleSpecifier &&
+        ts.isStringLiteral(statement.moduleSpecifier)
+      ) {
+        const target = fileFor(file.fileName, statement.moduleSpecifier.text);
+        if (!target) continue;
+        if (!statement.exportClause) {
+          const found = exported(target, name, depth + 1);
+          if (found) return found;
+        } else if (ts.isNamedExports(statement.exportClause)) {
+          for (const part of statement.exportClause.elements) {
+            if (part.name.text === name)
+              return exported(target, (part.propertyName ?? part.name).text, depth + 1);
+          }
+        }
+      }
+    }
+    return undefined;
+  };
+
+  const tagOf = (/** @type {ts.JsxOpeningLikeElement} */ el) => el.tagName.getText();
+  /** @param {ts.JsxOpeningLikeElement} el @returns {[string, ts.Expression | string][]} */
+  const attributes = (el) =>
+    el.attributes.properties.flatMap((property) => {
+      if (!ts.isJsxAttribute(property)) return [];
+      const value = property.initializer;
+      if (!value) return [];
+      if (ts.isStringLiteral(value)) return [[property.name.getText(), value.text]];
+      if (ts.isJsxExpression(value) && value.expression)
+        return [[property.name.getText(), value.expression]];
+      return [];
+    });
+
+  /** Every handler handed to a component of ours, by "Component.prop". */
+  /** @type {Map<string, ts.Expression[]>} */
+  const handed = new Map();
+  /** Components given props by a spread: what they were handed is not all in sight. */
+  /** @type {ts.JsxOpeningLikeElement[]} */
+  const elements = [];
+  for (const file of files.values()) {
+    if (!file.fileName.endsWith(".tsx")) continue;
+    const visit = (/** @type {ts.Node} */ node) => {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        elements.push(node);
+        for (const [name, value] of attributes(node)) {
+          if (
+            typeof value === "string" ||
+            !/^on[A-Z]|^set[A-Z]|^open[A-Z]?|^(go|start|show|close|edit)/.test(name)
+          )
+            continue;
+          const key = `${tagOf(node)}.${name}`;
+          const known = handed.get(key);
+          if (known) known.push(value);
+          else handed.set(key, [value]);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(file);
+  }
+
+  /** What a name means where it is used: its declaration in the closest enclosing block. */
+  const declarationOf = (/** @type {string} */ name, /** @type {ts.Node} */ from) => {
+    for (let scope = /** @type {ts.Node | undefined} */ (from); scope; scope = scope.parent) {
+      /** @type {ts.Node | undefined} */
+      let found;
+      const bound = (/** @type {ts.BindingName} */ pattern) => {
+        if (ts.isIdentifier(pattern)) return;
+        for (const part of pattern.elements) {
+          if (!ts.isBindingElement(part)) continue;
+          if (ts.isIdentifier(part.name)) {
+            if (part.name.text === name) found = part;
+          } else bound(part.name);
+        }
+      };
+      const look = (/** @type {ts.Node} */ node) => {
+        if (found) return;
+        if (ts.isVariableDeclaration(node)) {
+          if (ts.isIdentifier(node.name)) {
+            if (node.name.text === name) found = node;
+          } else bound(node.name);
+          return;
+        }
+        if (ts.isFunctionDeclaration(node)) {
+          if (node.name?.text === name) found = node;
+          return;
+        }
+        if (ts.isImportDeclaration(node)) {
+          const names = node.importClause?.namedBindings;
+          if (names && ts.isNamedImports(names))
+            for (const part of names.elements) if (part.name.text === name) found = part;
+          return;
+        }
+        if (isFunction(node)) return;
+        ts.forEachChild(node, look);
+      };
+      if (isFunction(scope)) {
+        for (const parameter of scope.parameters) {
+          if (ts.isIdentifier(parameter.name)) {
+            if (parameter.name.text === name) return parameter;
+          } else {
+            bound(parameter.name);
+            if (found) return found;
+          }
+        }
+        if (scope.body) ts.forEachChild(scope.body, look);
+      } else if (ts.isSourceFile(scope)) ts.forEachChild(scope, look);
+      if (found) return found;
+    }
+    return undefined;
+  };
+
+  /** The component (or hook) a parameter belongs to. */
+  const ownerName = (/** @type {ts.Node} */ parameter) => {
+    let fn = /** @type {ts.Node | undefined} */ (parameter);
+    while (fn && !isFunction(fn)) fn = fn.parent;
+    if (!fn) return "";
+    if (ts.isFunctionDeclaration(fn)) return fn.name?.text ?? "";
+    let up = fn.parent;
+    while (up && ts.isCallExpression(up)) up = up.parent; // memo(…), forwardRef(…)
+    return up && ts.isVariableDeclaration(up) && ts.isIdentifier(up.name) ? up.name.text : "";
+  };
+
+  /** @type {Map<ts.Node, boolean>} */
+  const judged = new Map();
+  /** @type {Set<ts.Node>} */
+  const judging = new Set();
+  let assumed = 0;
+
+  /** Whether calling what this declaration holds stays in the browser. @returns {boolean} */
+  const staysHere = (/** @type {ts.Node} */ declaration) => {
+    const known = judged.get(declaration);
+    if (known !== undefined) return known;
+    if (judging.has(declaration)) {
+      assumed += 1; // a loop adds nothing of its own; its other calls decide
+      return true;
+    }
+    judging.add(declaration);
+    const before = assumed;
+    const answer = judge(declaration);
+    judging.delete(declaration);
+    if (!answer || assumed === before || judging.size === 0) judged.set(declaration, answer);
+    return answer;
+  };
+
+  /** @returns {boolean} */
+  const judge = (/** @type {ts.Node} */ declaration) => {
+    if (ts.isImportSpecifier(declaration)) {
+      const from = declaration.parent.parent.parent;
+      if (!ts.isImportDeclaration(from) || !ts.isStringLiteral(from.moduleSpecifier)) return false;
+      if (COMPUTES.test(from.moduleSpecifier.text)) return true;
+      const file = fileFor(declaration.getSourceFile().fileName, from.moduleSpecifier.text);
+      if (!file || saysUseServer(file.statements)) return false;
+      const target = exported(file, (declaration.propertyName ?? declaration.name).text);
+      if (!target || saysUseServer(target.getSourceFile().statements)) return false;
+      return staysHere(target);
+    }
+    if (ts.isFunctionDeclaration(declaration)) return functionStays(declaration);
+    if (ts.isVariableDeclaration(declaration))
+      return declaration.initializer !== undefined && valueStays(declaration.initializer);
+    if (ts.isParameter(declaration))
+      return handedStays(ownerName(declaration), declaration.name.getText());
+    if (ts.isBindingElement(declaration)) {
+      const pattern = declaration.parent;
+      let owner = /** @type {ts.Node} */ (pattern.parent);
+      if (ts.isParameter(owner) && ts.isObjectBindingPattern(pattern)) {
+        return handedStays(
+          ownerName(owner),
+          (declaration.propertyName ?? declaration.name).getText(),
+        );
+      }
+      if (!ts.isVariableDeclaration(owner) || !owner.initializer) return false;
+      const from = owner.initializer;
+      if (!ts.isCallExpression(from)) return false;
+      const hook = from.expression.getText().replace(/^React\./, "");
+      if (ts.isArrayBindingPattern(pattern)) {
+        const place = pattern.elements.indexOf(declaration);
+        if (/^use(State|Reducer|Optimistic|Transition)$/.test(hook)) return place === 1;
+        return hookGives(from, place);
+      }
+      return hookGives(from, (declaration.propertyName ?? declaration.name).getText());
+    }
+    return false;
+  };
+
+  /** @type {Map<string, ts.Expression>} */
+  const contexts = new Map();
+  for (const el of elements) {
+    const value = attributes(el).find(([name]) => name === "value")?.[1];
+    if (value !== undefined && typeof value !== "string")
+      contexts.set(tagOf(el).replace(/\.Provider$/, ""), value);
+  }
+  /** The object behind a value: through names, `useMemo`, `useContext` and its provider. @returns {ts.Expression} */
+  const held = (/** @type {ts.Expression} */ value, depth = 0) => {
+    let plain = value;
+    while (
+      ts.isAsExpression(plain) ||
+      ts.isParenthesizedExpression(plain) ||
+      ts.isSatisfiesExpression(plain) ||
+      ts.isNonNullExpression(plain)
+    )
+      plain = plain.expression;
+    if (depth > 6) return plain;
+    if (ts.isIdentifier(plain)) {
+      const declaration = declarationOf(plain.text, plain);
+      if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
+        return held(declaration.initializer, depth + 1);
+      return plain;
+    }
+    if (ts.isCallExpression(plain)) {
+      const callee = plain.expression.getText().replace(/^React\./, "");
+      const first = plain.arguments[0];
+      if (callee === "useMemo" && isFunction(first) && first.body) {
+        if (!ts.isBlock(first.body)) return held(first.body, depth + 1);
+        const back = first.body.statements.find(ts.isReturnStatement);
+        if (back?.expression) return held(back.expression, depth + 1);
+      }
+      if ((callee === "useContext" || callee === "use") && first && ts.isIdentifier(first)) {
+        const given = contexts.get(first.text);
+        if (given) return held(given, depth + 1);
+      }
+    }
+    return plain;
+  };
+
+  /** What one of our own hooks hands back under a name or a place. @returns {boolean} */
+  const hookGives = (
+    /** @type {ts.CallExpression} */ call,
+    /** @type {string | number} */ part,
+  ) => {
+    if (!ts.isIdentifier(call.expression)) return false;
+    let declaration = declarationOf(call.expression.text, call);
+    if (declaration && ts.isImportSpecifier(declaration)) {
+      const from = declaration.parent.parent.parent;
+      if (!ts.isImportDeclaration(from) || !ts.isStringLiteral(from.moduleSpecifier)) return false;
+      const file = fileFor(declaration.getSourceFile().fileName, from.moduleSpecifier.text);
+      declaration = file
+        ? exported(file, (declaration.propertyName ?? declaration.name).text)
+        : undefined;
+    }
+    const fn =
+      declaration && ts.isVariableDeclaration(declaration) ? declaration.initializer : declaration;
+    if (!isFunction(fn) || !fn.body) return false;
+    /** @type {ts.Expression[]} */
+    const given = [];
+    const look = (/** @type {ts.Node} */ node) => {
+      if (ts.isReturnStatement(node) && node.expression) given.push(node.expression);
+      else if (!isFunction(node)) ts.forEachChild(node, look);
+    };
+    if (ts.isBlock(fn.body)) ts.forEachChild(fn.body, look);
+    else given.push(fn.body);
+    const parts = given.map((value) => {
+      const plain = held(value);
+      if (typeof part === "number")
+        return ts.isArrayLiteralExpression(plain) ? plain.elements[part] : undefined;
+      if (!ts.isObjectLiteralExpression(plain)) return undefined;
+      for (const property of plain.properties) {
+        if (property.name?.getText() !== part) continue;
+        if (ts.isPropertyAssignment(property)) return property.initializer;
+        if (ts.isShorthandPropertyAssignment(property)) return property.name;
+      }
+      return undefined;
+    });
+    return parts.length > 0 && parts.every((value) => value !== undefined && valueStays(value));
+  };
+
+  /** Every place that hands a component this handler hands down one that stays. @returns {boolean} */
+  const handedStays = (/** @type {string} */ component, /** @type {string} */ prop) => {
+    if (!component) return false;
+    const uses = handed.get(`${component}.${prop}`) ?? [];
+    return uses.length > 0 && uses.every(valueStays);
+  };
+
+  /** @returns {boolean} */
+  const functionStays = (/** @type {ts.FunctionLikeDeclaration} */ fn) => {
+    if (!fn.body) return false;
+    if (ts.isBlock(fn.body) && saysUseServer(fn.body.statements)) return false;
+    return callsStay(fn.body);
+  };
+
+  /** A handler as it stands: an arrow, a name, a choice of two, or nothing. @returns {boolean} */
+  const valueStays = (/** @type {ts.Expression} */ value) => {
+    if (isFunction(value)) return functionStays(value);
+    if (
+      ts.isParenthesizedExpression(value) ||
+      ts.isAsExpression(value) ||
+      ts.isNonNullExpression(value)
+    )
+      return valueStays(value.expression);
+    if (ts.isConditionalExpression(value))
+      return (
+        callsStay(value.condition) && valueStays(value.whenTrue) && valueStays(value.whenFalse)
+      );
+    if (ts.isBinaryExpression(value))
+      return (
+        valueStays(value.right) &&
+        (value.left.kind === ts.SyntaxKind.NullKeyword ||
+          valueStays(value.left) ||
+          !ts.isIdentifier(value.left))
+      );
+    if (value.kind === ts.SyntaxKind.NullKeyword) return true;
+    if (ts.isIdentifier(value)) {
+      if (value.text === "undefined") return true;
+      const declaration = declarationOf(value.text, value);
+      return declaration !== undefined && staysHere(declaration);
+    }
+    if (ts.isCallExpression(value)) {
+      const callee = value.expression.getText().replace(/^React\./, "");
+      if (/^use(Callback|EffectEvent|Event)$/.test(callee) && value.arguments[0])
+        return valueStays(value.arguments[0]);
+      return callsStay(value) && ts.isPropertyAccessExpression(value.expression);
+    }
+    return false;
+  };
+
+  /** The first call of the handler in hand that could not be proved, for the list of what is not. */
+  let why = "";
+  /** Every call and every request under this node stays in the browser. @returns {boolean} */
+  const callsStay = (/** @type {ts.Node} */ node) => {
+    let ok = true;
+    const look = (/** @type {ts.Node} */ at) => {
+      if (!ok) return;
+      if (ts.isAwaitExpression(at) || ts.isCallExpression(at) || ts.isNewExpression(at)) {
+        if (!ts.isAwaitExpression(at) && !callStays(at)) {
+          ok = false;
+          why ||= at.expression.getText().replace(/\s+/g, " ").slice(0, 80);
+          return;
+        }
+      }
+      // `form.action = …`, `location.href = …`: a request of its own.
+      if (
+        ts.isBinaryExpression(at) &&
+        at.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+        /\.(action|href|src)$/.test(at.left.getText())
+      ) {
+        ok = false;
+        return;
+      }
+      ts.forEachChild(at, look);
+    };
+    look(node);
+    return ok;
+  };
+
+  /** @returns {boolean} */
+  const callStays = (/** @type {ts.CallExpression | ts.NewExpression} */ call) => {
+    const callee = call.expression;
+    if (ts.isPropertyAccessExpression(callee)) {
+      if (METHODS.has(callee.name.text)) return true;
+      // `mode.setSelected(…)`, where `mode` is what a hook of ours gave.
+      if (!ts.isIdentifier(callee.expression)) return false;
+      const from = declarationOf(callee.expression.text, call);
+      return (
+        from !== undefined &&
+        ts.isVariableDeclaration(from) &&
+        from.initializer !== undefined &&
+        ts.isCallExpression(from.initializer) &&
+        hookGives(from.initializer, callee.name.text)
+      );
+    }
+    if (!ts.isIdentifier(callee)) return false;
+    if (TRUSTED.has(callee.text)) return true;
+    if (callee.text === "fetch") {
+      const options = call.arguments?.[1];
+      return (
+        options === undefined ||
+        (ts.isObjectLiteralExpression(options) &&
+          options.properties.every(
+            (property) =>
+              property.name !== undefined && !/^(method|body)$/.test(property.name.getText()),
+          ))
+      );
+    }
+    const declaration = declarationOf(callee.text, call);
+    if (declaration === undefined) return GLOBALS.has(callee.text);
+    if (ts.isImportSpecifier(declaration) && GLOBALS.has(callee.text)) return true;
+    return staysHere(declaration);
+  };
+
+  /** Words a control may be named by: its own label, the words between its ends. */
+  const labelsOf = (/** @type {ts.JsxOpeningLikeElement} */ el) => {
+    /** @type {string[]} */
+    const labels = [];
+    for (const [name, value] of attributes(el)) {
+      if (!/^(aria-label|label|title|children|tip)$/.test(name)) continue;
+      if (typeof value === "string") labels.push(value);
+      else strings(value, labels);
+    }
+    if (ts.isJsxOpeningElement(el)) {
+      const inside = (/** @type {readonly ts.JsxChild[]} */ children) =>
+        children
+          .map((child) => {
+            if (ts.isJsxText(child)) return child.text;
+            if (ts.isJsxExpression(child) && child.expression)
+              return ts.isStringLiteral(child.expression) ? child.expression.text : "…";
+            return " ";
+          })
+          .join("")
+          .replace(/\s+/g, " ")
+          .trim();
+      labels.push(inside(el.parent.children));
+      const look = (/** @type {ts.Node} */ node) => {
+        if (ts.isJsxElement(node)) labels.push(inside(node.children));
+        if (ts.isJsxExpression(node) && node.expression) strings(node.expression, labels);
+        if (!ts.isJsxAttributes(node)) ts.forEachChild(node, look);
+      };
+      for (const child of el.parent.children) look(child);
+    }
+    return [
+      ...new Set(
+        labels.map((label) => label.replace(/&apos;/g, "’").replace(/&ldquo;|&rdquo;/g, '"')),
+      ),
+    ].filter((label) => /[A-Za-z]{2}/.test(label.replace(/…/g, "")));
+  };
+  const strings = (/** @type {ts.Node} */ node, /** @type {string[]} */ out) => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) out.push(node.text);
+    else if (ts.isTemplateExpression(node))
+      out.push([node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join("…"));
+    else if (ts.isConditionalExpression(node)) {
+      strings(node.whenTrue, out);
+      strings(node.whenFalse, out);
+    }
+  };
+
+  /** @type {Set<string>} */
+  const slots = new Set();
+  /** @type {Set<string>} */
+  const doubtful = new Set();
+  /** @type {Set<string>} */
+  const inside = new Set();
+  /** @type {Set<string>} */
+  const doubtfulInside = new Set();
+  const slotAround = (/** @type {ts.Node} */ el) => {
+    for (let up = el.parent?.parent; up; up = up.parent) {
+      if (!ts.isJsxElement(up)) continue;
+      const slot = attributes(up.openingElement).find(([name]) =>
+        /^(data-slot|slot)$/.test(name),
+      )?.[1];
+      if (typeof slot === "string") return slot;
+    }
+    return null;
+  };
+  /** @type {Map<string, NamedOpener>} */
+  const names = new Map();
+  for (const el of elements) {
+    const all = attributes(el);
+    const handlers = all.filter(([name]) => /^on(Click|Select|Press)$/.test(name));
+    if (handlers.length === 0) continue;
+    // A submit goes to the form's own action, whatever else its press does.
+    const submits = all.some(([name, value]) => name === "type" && value === "submit");
+    why = "";
+    const ok =
+      !submits && handlers.every(([, value]) => typeof value !== "string" && valueStays(value));
+    for (const [name, value] of all) {
+      if (/^(data-slot|slot|data-action)$/.test(name) && typeof value === "string")
+        (ok ? slots : doubtful).add(value);
+    }
+    const labels = labelsOf(el);
+    const hasSlot = all.some(
+      ([name, value]) => /^(data-slot|slot|data-action)$/.test(name) && typeof value === "string",
+    );
+    if (labels.length === 0 && !hasSlot) {
+      const around = slotAround(el);
+      if (around) (ok ? inside : doubtfulInside).add(around);
+    }
+    for (const label of labels) {
+      const known = names.get(label);
+      if (known) known.proved &&= ok;
+      else names.set(label, { words: label, proved: ok });
+      const named = names.get(label);
+      if (named && !ok) named.why ??= why || (submits ? "submits a form" : "handed down by a prop");
+    }
+  }
+  for (const slot of doubtful) slots.delete(slot);
+  for (const slot of doubtfulInside) inside.delete(slot);
+  return { slots, inside, names: [...names.values()] };
+}
+
+/**
+ * Asks a build's openers about one control on the page: its own slot decides, else the closest name
+ * (the pattern with the most words of its own; a tie with an unproved one is unproved).
+ * @param {Openers} openers
+ */
+export function openerCheck(openers) {
+  const escape = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const patterns = openers.names.map(({ words, proved }) => ({
+    proved,
+    weight: words.replace(/…/g, "").length,
+    pattern: new RegExp(`^${words.split("…").map(escape).join(".*")}…?$`, "s"),
+  }));
+  return (
+    /** @type {{ own?: string | undefined, slot: string, name: string }} */ { own, slot, name },
+  ) => {
+    if (own && openers.slots.has(own)) return true;
+    const plain = name.replace(/['’]/g, "’");
+    let best = { weight: -1, proved: false };
+    for (const { pattern, weight, proved } of patterns) {
+      if (weight < best.weight || !pattern.test(plain)) continue;
+      best = weight > best.weight ? { weight, proved } : { weight, proved: best.proved && proved };
+    }
+    return best.weight < 0 ? !own && openers.inside.has(slot) : best.proved;
+  };
+}
+
+/** The pages a checkout has, as routes ("/tasks/[id]"), to see that none is left out of a run. */
+export function routesOf(/** @type {string} */ root) {
+  const app = join(root, "src/app");
+  if (!existsSync(app)) return [];
+  /** @type {string[]} */
+  const routes = [];
+  const walk = (/** @type {string} */ dir, /** @type {string} */ path) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory())
+        walk(join(dir, entry.name), /^\(.*\)$/.test(entry.name) ? path : `${path}/${entry.name}`);
+      else if (entry.name === "page.tsx") routes.push(path || "/");
+    }
+  };
+  walk(app, "");
+  return routes.sort();
+}

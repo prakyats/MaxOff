@@ -1,0 +1,328 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+import { afterAll, describe, expect, it } from "vitest";
+
+import { compare, likeness, table } from "../scripts/lib/page-inventory/compare.mjs";
+import { openerCheck, provedOpeners, routesOf } from "../scripts/lib/page-inventory/openers.mjs";
+import { PAGES } from "../scripts/lib/page-inventory/routes.mjs";
+import {
+  type Inventory,
+  type Item,
+  readable,
+  type Row,
+} from "../scripts/lib/page-inventory/walk.mjs";
+import { addressOf, factsOf, wordsReader } from "../scripts/lib/page-inventory/words.mjs";
+
+const words = wordsReader([
+  ["Ananya Rao", "{person}"],
+  ["Local Admin", "{person}"],
+  ["Lantern House", "{client}"],
+  ["Cut the lamp teaser", "{task}"],
+]);
+const read = (text: string) => factsOf(words.read(text));
+
+describe("words that hold for any data", () => {
+  it.each([
+    ["3 open tasks · 1 overdue", ["# open task", "# overdue"]],
+    ["1 open task", ["# open task"]],
+    [
+      "Due Wed 23 Dec, 6 pm · Ananya Rao · Lantern House",
+      ["Due <date>, <time>", "{person}", "{client}"],
+    ],
+    ["Meeting 8 – 9:30 pm · booked by Local A", ["Meeting <time>", "booked by {person}"]],
+    ["until Thu 24", ["until <date>"]],
+    ["2 days late", ["<length> late"]],
+    ["16 h late", ["<length> late"]],
+    ["December 2026 · ₹1,20,000 of ₹2 lakh", ["<month>", "₹# of ₹#"]],
+    ["₹ ••• of ₹ •••", ["₹ ••• of ₹ •••"]],
+    ["Deliverables 9/12 done", ["Deliverables #/# done"]],
+    ["Hello, Ananya", ["Hello, {person}"]],
+  ])("%s", (text, facts) => {
+    expect(read(text)).toEqual(facts);
+  });
+
+  it("reads a first name that is also a word only where a name stands", () => {
+    expect(read("Local · Free all day")).toEqual(["{person}", "Free all day"]);
+    expect(read("Local storage is off")).toEqual(["Local storage is off"]);
+  });
+
+  it("puts ids, dates and numbers out of an address, and keeps its view", () => {
+    const id = "3000000a-0000-4000-8000-000000000001";
+    expect(addressOf(`/clients/${id}/projects/${id}?cycle=${id}`, "http://localhost:3201")).toBe(
+      "/clients/:id/projects/:id?cycle=:id",
+    );
+    expect(addressOf("/calendar?view=day&date=2026-12-23", "http://localhost:3201")).toBe(
+      "/calendar?date=:date&view=day",
+    );
+    expect(addressOf("/reports/close/2026-11", "http://localhost:3201")).toBe(
+      "/reports/close/:month",
+    );
+  });
+});
+
+// ── The comparison ─────────────────────────────────────────────────────────────────────────────
+
+type Told = {
+  page: string;
+  opened?: string[];
+  title?: string;
+  items?: Partial<Item>[];
+  rows?: Partial<Row>[];
+};
+const inventory = (places: Told[]): Inventory => ({
+  role: "admin",
+  width: 1280,
+  places: places.map(({ page, opened = [], title = "", items = [], rows = [] }) => ({
+    page,
+    address: page,
+    opened,
+    title,
+    items: items.map((item) => ({ kind: "text", name: "", part: "", slot: "", ...item })),
+    rows: rows.map((row) => ({ part: "", to: "", slot: "", says: [], ...row })),
+  })),
+  notOpened: [],
+  stopped: [],
+  warnings: [],
+  presses: 0,
+});
+const said = (live: Told[], fresh: Told[]) =>
+  compare(inventory(live), inventory(fresh)).findings.map(({ status, what, now, taps }) => ({
+    status,
+    what,
+    now,
+    taps,
+  }));
+
+describe("what became of each thing", () => {
+  const nav = { page: "every page", items: [{ kind: "link", name: "Clients", to: "/clients" }] };
+
+  it("finds nothing when both say the same", () => {
+    const places = [
+      nav,
+      {
+        page: "/today",
+        items: [{ kind: "button", name: "New task" }, { name: "Nothing needs you" }],
+      },
+    ];
+    expect(said(places, places)).toEqual([]);
+  });
+
+  it("calls a button that is nowhere gone", () => {
+    expect(
+      said([{ page: "/today", items: [{ kind: "button", name: "Export" }] }], [{ page: "/today" }]),
+    ).toEqual([{ status: "gone", what: "Export", now: "", taps: null }]);
+  });
+
+  it("calls it moved when the role can still reach it, with the page and the taps", () => {
+    const live = [nav, { page: "/today", items: [{ kind: "button", name: "Export" }] }];
+    const fresh = [
+      nav,
+      { page: "/today" },
+      { page: "/clients", items: [{ kind: "button", name: "More" }] },
+      { page: "/clients", opened: ["More"], items: [{ kind: "item", name: "Export" }] },
+    ];
+    expect(said(live, fresh)).toEqual([
+      { status: "moved", what: "Export", now: "/clients, in “More”", taps: 2 },
+    ]);
+  });
+
+  it("calls it reworded when it goes to the same place in other words", () => {
+    const link = (name: string) => ({
+      page: "/today",
+      items: [{ kind: "link", name, to: "/calendar?view=week" }],
+    });
+    expect(said([link("See the week")], [link("The week")])).toEqual([
+      {
+        status: "reworded",
+        what: "See the week → /calendar?view=week",
+        now: "“The week”",
+        taps: 0,
+      },
+    ]);
+  });
+
+  it("does not pass a figure off as reworded: the address is there, the figure is gone", () => {
+    const [finding] = said(
+      [{ page: "/today", items: [{ kind: "link", name: "# await your OK", to: "/approvals" }] }],
+      [{ page: "/today", items: [{ kind: "link", name: "Approvals", to: "/approvals" }] }],
+    );
+    expect(finding?.status).toBe("gone");
+  });
+
+  // The owner's case, 23 Dec 2026: "My clients" on the Admin's Today went from "3 open tasks ·
+  // 1 overdue" to one of the two, and another client's row still said the other.
+  it("finds a row that lost one of its two numbers, though another row still says it", () => {
+    const facts = (names: string[]) => names.map((name) => ({ name, of: "/clients/:id" }));
+    const live = [
+      nav,
+      {
+        page: "/today",
+        items: facts(["# open task", "# overdue"]),
+        rows: [
+          { to: "/clients/:id", says: ["# open task", "# overdue", "{client}"] },
+          { to: "/clients/:id", says: ["# open task", "{client}"] },
+        ],
+      },
+    ];
+    const calm = {
+      page: "/today",
+      items: facts(["# open task", "# overdue"]),
+      rows: [
+        { to: "/clients/:id", says: ["# overdue", "{client}"] },
+        { to: "/clients/:id", says: ["# open task", "{client}"] },
+      ],
+    };
+    expect(said(live, [nav, calm])).toEqual([
+      { status: "gone", what: "# open task", now: "", taps: null },
+    ]);
+    // With the client's own page saying it, it moved there: Today → the client is one tap.
+    const own = { page: "/clients/:id", items: [{ name: "# open task" }] };
+    const link = { kind: "link", name: "{client}", to: "/clients/:id" };
+    expect(said(live, [nav, { ...calm, items: [...calm.items, link] }, own])).toEqual([
+      { status: "moved", what: "# open task", now: "/clients/:id", taps: 1 },
+    ]);
+  });
+
+  it("knows a sheet by its title when the button that opens it changed", () => {
+    const sheet = (name: string) => ({
+      page: "/today",
+      opened: [name],
+      title: "Set dates",
+      items: [{ kind: "button", name: "Pick a date" }],
+    });
+    expect(
+      said([{ page: "/today" }, sheet("{client}")], [{ page: "/today" }, sheet("Set dates")]),
+    ).toEqual([]);
+  });
+
+  it("writes one line for the same finding at both widths", () => {
+    const comparison = compare(
+      inventory([{ page: "/today", items: [{ kind: "button", name: "Export" }] }]),
+      inventory([{ page: "/today" }]),
+    );
+    const text = table(
+      [
+        { role: "admin", width: 1280, comparison },
+        { role: "admin", width: 375, comparison },
+        { role: "staff", width: 375, comparison },
+      ],
+      { live: "v1", fresh: "v2" },
+    );
+    expect(text).toContain("**Gone 1 · moved 0 · reworded 0**");
+    expect(text).toContain(
+      "| Admin, Crew (phone) | /today |  | button “Export” | nowhere for this role |  |",
+    );
+  });
+
+  it("weighs how alike two texts are by their words", () => {
+    expect(likeness("Started late", "Late")).toBeCloseTo(2 / 3);
+    expect(likeness("See the week", "Calendar")).toBe(0);
+  });
+});
+
+describe("a row's facts stand together", () => {
+  it("keeps each row whole and drops the data", () => {
+    const thing = { at: ["My clients · 4"], row: 1, slot: "today-client-row" };
+    const { rows, items } = readable(
+      [
+        {
+          ...thing,
+          kind: "link",
+          name: "Lantern House",
+          to: "/clients/3000000a-0000-4000-8000-000000000001",
+        },
+        { ...thing, kind: "text", name: "4 open tasks · 1 overdue" },
+      ],
+      { words, base: "http://localhost:3201" },
+    );
+    expect(rows).toEqual([
+      {
+        part: "My clients",
+        to: "/clients/:id",
+        slot: "today-client-row",
+        says: ["# open task", "# overdue", "{client}"],
+      },
+    ]);
+    expect(items.map((item) => item.name)).toEqual(["{client}", "# open task", "# overdue"]);
+  });
+});
+
+// ── What may be pressed ────────────────────────────────────────────────────────────────────────
+
+describe("buttons proved to only change the screen", () => {
+  const root = mkdtempSync(join(tmpdir(), "openers-"));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  const file = (path: string, text: string) => {
+    mkdirSync(dirname(join(root, "src", path)), { recursive: true });
+    writeFileSync(join(root, "src", path), text);
+  };
+  file("actions.ts", `"use server";\nexport async function approve(id: string) { return id; }\n`);
+  file(
+    "save.ts",
+    `export function save() { return fetch("/api/x", { method: "POST" }); }\nexport function look() { return fetch("/api/x"); }\n`,
+  );
+  file(
+    "ui.tsx",
+    `export function Row({ onOpen }: { onOpen: () => void }) { return <button data-slot="row-open" onClick={onOpen}>Look</button>; }\n`,
+  );
+  file(
+    "screen.tsx",
+    `import { useState } from "react";
+import { approve } from "./actions";
+import { look, save } from "./save";
+import { Row } from "./ui";
+export function Screen({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const show = () => { look(); setOpen(true); };
+  return (<div>
+    <button onClick={() => setOpen(true)}>Edit details</button>
+    <button onClick={show}>Review</button>
+    <button onClick={() => { setOpen(false); approve(id); }}>Approve</button>
+    <button onClick={() => save()}>Keep it</button>
+    <button onClick={() => { setOpen(true); }} type="submit">Send in</button>
+    <button data-slot="mark-done" onClick={() => approve(id)}>Mark done</button>
+    <li data-slot="line"><button onClick={() => setOpen(!open)}>{id}</button></li>
+    <Row onOpen={() => setOpen(true)} />
+  </div>);
+}
+`,
+  );
+  file("app/(main)/today/page.tsx", "export default function Page() { return null; }\n");
+  const can = openerCheck(provedOpeners(root));
+  const named = (name: string, own?: string, slot = own ?? "") => can({ own, slot, name });
+
+  it("presses what only sets the screen's state, through a function, a prop or a read", () => {
+    expect(named("Edit details")).toBe(true);
+    expect(named("Review")).toBe(true);
+    expect(named("Look", "row-open")).toBe(true);
+    expect(named("Lamp reel two", undefined, "line")).toBe(true);
+  });
+
+  it("never presses a server action, a request that writes, a submit or what it does not know", () => {
+    expect(named("Approve")).toBe(false);
+    expect(named("Keep it")).toBe(false);
+    expect(named("Send in")).toBe(false);
+    expect(named("Mark done", "mark-done")).toBe(false);
+    expect(named("Something new")).toBe(false);
+  });
+
+  it("lists a checkout's pages without their groups", () => {
+    expect(routesOf(root)).toEqual(["/today"]);
+  });
+});
+
+describe("the list of pages", () => {
+  /** Pages with nothing of a role's own: signing in, the offline page, the client's upload page, a refusal. */
+  const NOT_LISTED =
+    /^\/($|login|forgot-password|set-password|auth|offline|upload|forbidden|open|\[\.\.\.)/;
+
+  it("has every page of the app", () => {
+    const listed = new Set(PAGES.map(([path]) => path.replace(/\?.*/, "").replace(/:\w+/g, "[]")));
+    const missing = routesOf(process.cwd()).filter(
+      (route) => !NOT_LISTED.test(route) && !listed.has(route.replace(/\[\w+\]/g, "[]")),
+    );
+    expect(missing).toEqual([]);
+  });
+});

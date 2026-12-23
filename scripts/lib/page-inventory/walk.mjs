@@ -1,0 +1,703 @@
+// Page inventory: opens every page one role can open, at one width, and lists what is there. It
+// presses only what says itself that it opens something, or what the build's own source proves only
+// changes the screen (`openers.mjs`); a submit or a solid commit button never. As a second lock every
+// request that is not a plain read is stopped in the browser before it leaves.
+import { stopWrites } from "./lock.mjs";
+import { comeToRest, pageMark, readPage, standing } from "./reader.mjs";
+import { addressOf, factsOf, isOnlyData } from "./words.mjs";
+
+/** @typedef {import("./reader.mjs").Thing} Thing */
+/** @typedef {import("@playwright/test").Page} Page */
+/** @typedef {import("@playwright/test").Browser} Browser */
+/**
+ * @typedef {{ kind: string, name: string, to?: string, part: string, slot: string, of?: string }} Item `of`:
+ *   what its row opens, so "3 overdue" of a client is not taken for a task's
+ * @typedef {{ part: string, to: string, slot: string, says: string[] }} Row
+ * @typedef {{
+ *   page: string, address: string, opened: string[], title: string, items: Item[], rows: Row[],
+ * }} Place `page`: the page by its record's state ("/tasks/:taskDone"); `address`: as links write it;
+ *   `opened`: what was pressed on the page to get here, empty for the page itself
+ * @typedef {{
+ *   role: string, width: number, places: Place[],
+ *   notOpened: string[], stopped: string[], warnings: string[], presses: number,
+ * }} Inventory
+ */
+
+/** Presses one page may take, and how deep: a sheet, a menu in it, a dialog from that menu. */
+const MOST_PRESSES = 60;
+/** The same control under names that are data (a month's days, the guide's topics): so many are opened. */
+const MOST_ALIKE = 4;
+const DEEPEST = 3;
+/** Never pressed, whatever the source says of a button by the same name. */
+const NEVER =
+  /^(sign out|log ?out|enable|turn on|send|approve$|delete$|save\b|install|refresh$|reload)/i;
+
+/** The page's rows and things in words that hold for any data. */
+export function readable(
+  /** @type {Thing[]} */ things,
+  /** @type {{ words: { read(text: string): string }, base: string }} */ { words, base },
+) {
+  /** @type {Map<string, Item>} */
+  const items = new Map();
+  /** @type {Map<number, { part: string, to: string, slot: string, says: Set<string> }>} */
+  const rows = new Map();
+  /** @type {Map<number, string>} */
+  const opens = new Map();
+  for (const thing of things) {
+    if (thing.row !== 0 && thing.to !== undefined && !opens.has(thing.row))
+      opens.set(thing.row, addressOf(thing.to, base));
+  }
+  for (const thing of things) {
+    const part = partOf(thing.at, words);
+    const to = thing.to === undefined ? undefined : addressOf(thing.to, base);
+    // A control is named by its first fact; what else it says stands beside it ("Show all 12 · 1 on leave").
+    const facts = factsOf(words.read(thing.name));
+    const of = thing.to === undefined ? opens.get(thing.row) : undefined;
+    for (const [index, name] of facts.entries()) {
+      const item =
+        index === 0
+          ? {
+              kind: thing.kind,
+              name,
+              ...(to === undefined ? {} : { to }),
+              part,
+              slot: thing.slot,
+              ...(of ? { of } : {}),
+            }
+          : { kind: "text", name, part, slot: thing.slot, ...((to ?? of) ? { of: to ?? of } : {}) };
+      items.set(JSON.stringify([item.kind, name, item.to ?? "", part, item.of ?? ""]), item);
+    }
+    if (thing.row === 0) continue;
+    const row = rows.get(thing.row) ?? { part, to: "", slot: thing.slot, says: new Set() };
+    if (to && !row.to) row.to = to;
+    for (const [index, name] of facts.entries()) {
+      row.says.add(
+        index > 0 || thing.kind === "text" || thing.kind === "link" ? name : `[${name}]`,
+      );
+    }
+    rows.set(thing.row, row);
+  }
+  /** @type {Map<string, Row>} */
+  const shapes = new Map();
+  for (const row of rows.values()) {
+    if (row.says.size < 2) continue;
+    const shape = { part: row.part, to: row.to, slot: row.slot, says: [...row.says].sort() };
+    shapes.set(JSON.stringify([shape.part, shape.to, shape.says]), shape);
+  }
+  const by = (/** @type {unknown} */ a, /** @type {unknown} */ b) => {
+    const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
+    return x < y ? -1 : x > y ? 1 : 0;
+  };
+  return { items: [...items.values()].sort(by), rows: [...shapes.values()].sort(by) };
+}
+
+/** The numbers controls are marked with never start over: a page opened again has none of the old ones. */
+let nextRef = 1;
+/** @returns {Promise<ReturnType<typeof readPage>>} */
+async function read(/** @type {Page} */ page, /** @type {boolean} */ inLayer) {
+  const found = await page.evaluate(readPage, { inLayer, from: nextRef });
+  nextRef = Math.max(nextRef, found.next);
+  return found;
+}
+
+/** What the lock stopped since it was last asked (`lock.mjs`), in the page. */
+function takeStopped() {
+  const list = /** @type {{ __inventoryStopped?: string[] }} */ (/** @type {unknown} */ (window))
+    .__inventoryStopped;
+  return list?.splice(0) ?? [];
+}
+
+/** "Needs you · 3 › Needs you" is one part: its name without its count, said once. */
+function partOf(/** @type {string[]} */ at, /** @type {{ read(text: string): string }} */ words) {
+  /** @type {string[]} */
+  const parts = [];
+  for (const name of at) {
+    const plain = words
+      .read(name)
+      .replace(/(?:\s·)?\s\(?#\)?$/, "")
+      .trim();
+    if (plain && !isOnlyData(plain) && parts.at(-1) !== plain) parts.push(plain);
+  }
+  return parts.join(" › ");
+}
+
+/**
+ * @param {{
+ *   browser: Browser, app: string, base: string, role: string, width: number, person: { email: string, password: string },
+ *   pages: { path: string, page: string }[], words: { read(text: string): string },
+ *   canOpen: (control: { own?: string | undefined, slot: string, name: string }) => boolean,
+ *   tabs?: number, only?: RegExp | null, follow?: boolean, log?: (line: string) => void,
+ * }} options
+ * @returns {Promise<Inventory>}
+ */
+export async function walk({
+  browser,
+  app,
+  base,
+  role,
+  width,
+  person,
+  pages,
+  words,
+  canOpen,
+  tabs = 2,
+  only = null,
+  follow = true,
+  log = () => {},
+}) {
+  const phone = width < 768;
+  const context = await browser.newContext({
+    viewport: { width, height: phone ? 812 : 900 },
+    ...(phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
+    // A request sent through the service worker would pass the lock below by.
+    serviceWorkers: "block",
+    timezoneId: "Asia/Kolkata",
+    locale: "en-IN",
+    reducedMotion: "reduce",
+    bypassCSP: true, // for the style below
+  });
+  // Nothing takes time to slide in or fade out: a sheet is there, and gone, at once.
+  await context.addInitScript(() => {
+    const style = document.createElement("style");
+    style.textContent =
+      "*, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }";
+    const add = () => (document.head ?? document.documentElement).append(style);
+    if (document.documentElement) add();
+    else document.addEventListener("readystatechange", add, { once: true });
+  });
+  /** @type {Set<string>} */
+  const stopped = new Set();
+  /** @type {Set<string>} */
+  const notOpened = new Set();
+  /** @type {string[]} */
+  const warnings = [];
+  /** @type {Map<string, Place>} */
+  const places = new Map();
+  /**
+   * Sheets already looked into, by all they say: the same sheet on another page is not opened up
+   * again, and what was found in it is copied there at the end, whichever page came first.
+   * @type {Map<string, { depth: number, found: { deeper: string[], title: string, things: Thing[], face?: string }[] }>}
+   */
+  const lookedInto = new Map();
+  /** @type {{ page: string, opened: string[], face: string }[]} */
+  const alike = [];
+  /**
+   * What each opener showed so far: a sheet or a list that said the same three times on three pages
+   * says it on the others too. A menu is opened every time, since it follows its record's state.
+   * @type {Map<string, { face: string, times: number, title: string, things: Thing[] }>}
+   */
+  const constant = new Map();
+  let presses = 0;
+  /** @type {string[]} */
+  const reloads = [];
+
+  try {
+    // Signing in is the one thing written, on the app's own address; the session's cookie is good for
+    // the locked one too.
+    const first = await context.newPage();
+    await first.goto(`${app}/login`);
+    await first.getByLabel("Email").fill(person.email);
+    await first.getByLabel("Password", { exact: true }).fill(person.password);
+    await first.getByRole("button", { name: "Sign in" }).click();
+    await first.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 20_000 });
+    await first.close();
+    await context.addInitScript(stopWrites);
+
+    /** @type {{ path: string, page: string }[]} */
+    const queue = [];
+    /** @type {Set<string>} */
+    const seen = new Set();
+    const queueUp = (/** @type {string} */ path, /** @type {string} */ asked = "") => {
+      const pattern = addressOf(path, base);
+      if (!pattern.startsWith("/") || pattern.startsWith("/api/") || pattern.startsWith("/auth/"))
+        return;
+      // A listed page is opened whatever its pattern: the same page with a record in another state.
+      const key = asked ? path : pattern;
+      if (seen.has(key) || (!asked && seen.has(pattern))) return;
+      seen.add(key);
+      seen.add(pattern);
+      if (only && !only.test(path)) return;
+      queue.push({ path, page: asked || pattern });
+    };
+    for (const { path, page } of pages) queueUp(path, page);
+
+    const worker = async () => {
+      const page = await context.newPage();
+      /** @type {Set<import("@playwright/test").Request>} */
+      const busy = new Set();
+      page.on("request", (request) => {
+        const headers = request.headers();
+        if (headers["next-router-prefetch"] || headers["purpose"] === "prefetch") return;
+        if (
+          ["image", "media", "font", "websocket", "eventsource", "ping"].includes(
+            request.resourceType(),
+          )
+        )
+          return;
+        busy.add(request);
+      });
+      page.on("requestfinished", (request) => busy.delete(request));
+      page.on("requestfailed", (request) => busy.delete(request));
+      const tool = {
+        page,
+        /**
+         * At rest: nothing on its way, nothing loading or moving, unchanged for `calm` ms; after a
+         * press, once the page stands otherwise than `before` it.
+         * @param {number} calm
+         * @param {ReturnType<typeof pageMark>} [before]
+         */
+        async settled(calm, before) {
+          const until = performance.now() + 9_000;
+          while (performance.now() < until) {
+            const rest = await page
+              .evaluate(comeToRest, {
+                calm,
+                most: 3_000,
+                ...(before ? { unlike: standing(before), patience: 600 } : {}),
+              })
+              .catch(() => false);
+            // What is on its way will change the page: rest again once it has come.
+            if (rest && busy.size === 0) return page.evaluate(pageMark);
+            if (busy.size > 0) await page.waitForTimeout(15);
+          }
+          return null;
+        },
+      };
+      for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+        const { path, page: name } = next;
+        await visit(tool, path, name).catch((error) => {
+          warnings.push(
+            `${name}: ${String(error instanceof Error ? error.message : error).split("\n")[0]}`,
+          );
+        });
+      }
+      await page.close();
+    };
+
+    /** @type {Map<string, string>} */
+    const addresses = new Map();
+    const keep = (
+      /** @type {string} */ page,
+      /** @type {string[]} */ opened,
+      /** @type {string} */ title,
+      /** @type {Thing[]} */ things,
+    ) => {
+      const { items, rows } = readable(things, { words, base });
+      const id = JSON.stringify([page, opened]);
+      const place = places.get(id);
+      if (!place) {
+        places.set(id, {
+          page,
+          address: addresses.get(page) ?? page,
+          opened,
+          title: words.read(title),
+          items,
+          rows,
+        });
+        return;
+      }
+      // The same place in another state (a task handed in, a task done): one list of both.
+      const add = (/** @type {any[]} */ to, /** @type {any[]} */ from) => {
+        const have = new Set(to.map((entry) => JSON.stringify(entry)));
+        for (const entry of from) if (!have.has(JSON.stringify(entry))) to.push(entry);
+        to.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+      };
+      add(place.items, items);
+      add(place.rows, rows);
+    };
+
+    const keyOf = (/** @type {Thing} */ thing) =>
+      JSON.stringify([thing.kind, words.read(thing.name), partOf(thing.at, words), thing.slot]);
+
+    /** What is worth pressing among these, once each: the same button in rows that differ, twice. */
+    const openersIn = (/** @type {Thing[]} */ things, /** @type {string} */ where) => {
+      /** @type {Map<string, Set<string>>} */
+      const taken = new Map();
+      /** @type {Map<number, string[]>} */
+      const rowWords = new Map();
+      for (const thing of things) {
+        if (thing.row === 0) continue;
+        const list = rowWords.get(thing.row) ?? [];
+        list.push(words.read(thing.name));
+        rowWords.set(thing.row, list);
+      }
+      /** @type {Map<string, number>} */
+      const likes = new Map();
+      return things.filter((thing) => {
+        if (thing.ref === undefined || thing.off || thing.commits) return false;
+        if (!["button", "tab", "item", "select"].includes(thing.kind)) return false;
+        const name = words.read(thing.name);
+        if (NEVER.test(name) || /-close$/.test(thing.own ?? "")) return false;
+        if (!thing.opens && !canOpen({ own: thing.own, slot: thing.slot, name: thing.name })) {
+          notOpened.add(`${where}: ${name || thing.slot}`);
+          return false;
+        }
+        const key = keyOf(thing);
+        const shape = (rowWords.get(thing.row) ?? []).sort().join("|");
+        const shapes = taken.get(key) ?? new Set();
+        if (shapes.has(shape) || shapes.size >= 2) return false;
+        const like = thing.own ? `${thing.kind} ${thing.own} ${partOf(thing.at, words)}` : key;
+        if ((likes.get(like) ?? 0) >= MOST_ALIKE) return false;
+        likes.set(like, (likes.get(like) ?? 0) + 1);
+        shapes.add(shape);
+        taken.set(key, shapes);
+        return true;
+      });
+    };
+
+    /** @typedef {{ url: string, mark: ReturnType<typeof pageMark>, own: Set<string>, had: Set<string> }} Home `own`: what the page says as it opens; `had`: and in what was looked into so far */
+    /** @typedef {{ page: Page, settled: (calm: number, before?: ReturnType<typeof pageMark>) => Promise<ReturnType<typeof pageMark> | null> }} Tool */
+
+    let shellDone = false;
+    const visit = async (
+      /** @type {Tool} */ tool,
+      /** @type {string} */ path,
+      /** @type {string} */ where,
+    ) => {
+      const { page } = tool;
+      const started = performance.now();
+      const answer = await page.goto(base + path, { waitUntil: "commit" });
+      const mark = await tool.settled(260);
+      const pattern = addressOf(path, base);
+      addresses.set(where, pattern);
+      if (!mark) warnings.push(`${where}: never came to rest`);
+      const landed = addressOf(
+        await page.evaluate(() => location.pathname + location.search),
+        base,
+      );
+      if (
+        landed.replace(/\?.*/, "") !== pattern.replace(/\?.*/, "") ||
+        (answer?.status() ?? 200) >= 400
+      ) {
+        // Not this role's page: say so, list nothing.
+        warnings.push(
+          `${where}: answered with ${(answer?.status() ?? 200) >= 400 ? answer?.status() : landed}`,
+        );
+        return;
+      }
+      // Parts that load once they come into view.
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.documentElement.scrollHeight; y += window.innerHeight) {
+          window.scrollTo(0, y);
+          await new Promise((next) => requestAnimationFrame(() => next(undefined)));
+        }
+        window.scrollTo(0, 0);
+      });
+      // Parts that load after the page, once the browser is idle (`core/ui/lazy/after-page.tsx`):
+      // theirs were asked for before this one, so they have started when it is answered.
+      await page.evaluate(
+        () =>
+          new Promise((next) =>
+            requestIdleCallback(() => setTimeout(() => next(undefined), 20), { timeout: 2_500 }),
+          ),
+      );
+      await tool.settled(100);
+      const view = await read(page, false);
+      const shell = view.things.filter((thing) => thing.shell);
+      const own = view.things.filter((thing) => !thing.shell);
+      keep(where, [], view.title, own);
+      const lookRound = !shellDone;
+      shellDone = true;
+      if (lookRound) keep("every page", [], "", shell);
+      if (follow) for (const thing of view.things) if (thing.to !== undefined) queueUp(thing.to);
+      const budget = { left: MOST_PRESSES };
+      const home = {
+        url: base + path,
+        mark: await page.evaluate(pageMark),
+        own: new Set(view.things.map(keyOf)),
+        had: new Set(view.things.map(keyOf)),
+      };
+      if (lookRound) await explore(tool, home, "every page", [], shell, [], budget);
+      await explore(tool, home, where, [], own, [], budget);
+      if (budget.left <= 0) warnings.push(`${where}: stopped after ${MOST_PRESSES} presses`);
+      log(
+        `${role} ${width} ${where} ${MOST_PRESSES - budget.left} presses, ${Math.round(performance.now() - started)} ms`,
+      );
+    };
+
+    /**
+     * Presses each opener once, lists what it shows, and puts the page back.
+     * @param {Tool} tool
+     * @param {Home} home
+     * @param {string} where
+     * @param {string[]} opened names pressed so far
+     * @param {Thing[]} things what stands in this place
+     * @param {string[]} trail the keys pressed so far, to come back to this place
+     * @param {{ left: number }} budget
+     * @param {{ face: string, from: number }[]} within the sheets being looked into on the way here
+     */
+    const explore = async (tool, home, where, opened, things, trail, budget, within = []) => {
+      /** Lists a place, and what it adds to each sheet it was found in. */
+      const note = (
+        /** @type {string[]} */ path,
+        /** @type {string} */ title,
+        /** @type {Thing[]} */ found,
+        /** @type {string} */ face = "",
+      ) => {
+        keep(where, path, title, found);
+        for (const sheet of within) {
+          lookedInto.get(sheet.face)?.found.push({
+            deeper: path.slice(sheet.from),
+            title,
+            things: found,
+            ...(face ? { face } : {}),
+          });
+        }
+      };
+      const { page } = tool;
+      const inLayer = trail.length > 0 && (await page.evaluate(pageMark)).layers > home.mark.layers;
+      const todo = openersIn(things, [where, ...opened].join(" › "));
+      /** Where each stood among its likes, so it is found again after the page was put back. */
+      const order = new Map(
+        todo.map((thing) => [
+          thing,
+          things.filter((other) => keyOf(other) === keyOf(thing)).indexOf(thing),
+        ]),
+      );
+      for (const thing of todo) {
+        if (budget.left <= 0) return;
+        const name = words.read(thing.name) || thing.slot;
+        const usual = opened.length === 0 ? constant.get(keyOf(thing)) : undefined;
+        if (usual && usual.times >= 3) {
+          keep(where, [name], usual.title, usual.things);
+          alike.push({ page: where, opened: [name], face: usual.face });
+          continue;
+        }
+        budget.left -= 1;
+        presses += 1;
+        const key = `${keyOf(thing)}#${order.get(thing)}`;
+        const here = [where, ...opened].join(" › ");
+        /** Presses it as the page stands: "" when it took the press, else why not. */
+        const press = async () => {
+          const target = await find(tool, home, trail, thing, key, inLayer);
+          if (!target) return { target: 0, before: null, refusal: "it was not there again" };
+          const before = await page.evaluate(pageMark);
+          await page.evaluate(takeStopped);
+          const refusal = await page
+            .locator(`[data-inventory-ref="${target}"]`)
+            .first()
+            .click({ timeout: 2_000 })
+            .then(() => "")
+            .catch((/** @type {Error} */ error) =>
+              (
+                /<[^>\n]*> intercepts pointer events/.exec(error.message)?.[0] ??
+                error.message.split("\n")[0] ??
+                ""
+              ).slice(0, 160),
+            );
+          return { target, before, refusal };
+        };
+        let { target, before, refusal } = await press();
+        if (refusal !== "") {
+          // A sheet still on its way out was over it: from the page as it opens, once more.
+          await reopen(tool, home);
+          ({ target, before, refusal } = await press());
+        }
+        if (refusal !== "" || before === null) {
+          warnings.push(`${here}: "${name}" would not take a press (${refusal})`);
+          await reopen(tool, home);
+          continue;
+        }
+        const after = (await tool.settled(70, before)) ?? (await page.evaluate(pageMark));
+        for (const tried of await page.evaluate(takeStopped)) {
+          // The app says by itself, a while after it opens, that it is open: no doing of this press.
+          if (!tried.endsWith("/api/app-report")) stopped.add(`${here}: "${name}" tried ${tried}`);
+        }
+        const path = [...opened, name];
+        if (after.at.replace(/\?.*/, "") !== before.at.replace(/\?.*/, "")) {
+          // It goes to another page: a link in all but name.
+          const place = places.get(JSON.stringify([where, opened]));
+          const to = addressOf(after.at, base);
+          for (const item of place?.items ?? [])
+            if (item.name === name && item.kind === thing.kind) item.to ??= to;
+          if (follow) queueUp(after.at);
+        } else if (
+          after.layers > before.layers ||
+          (inLayer && after.layers > 0 && !(await sameLayer(page, target)))
+        ) {
+          const view = await read(page, true);
+          if (follow)
+            for (const inside of view.things) if (inside.to !== undefined) queueUp(inside.to);
+          const face = JSON.stringify([
+            words.read(view.title),
+            view.things.map((inside) => `${inside.kind}${words.read(inside.name)}`).sort(),
+          ]);
+          if (opened.length === 0 && view.layer !== "menu") {
+            const before = constant.get(keyOf(thing));
+            constant.set(keyOf(thing), {
+              face,
+              times: before?.face === face ? before.times + 1 : 1,
+              title: view.title,
+              things: view.things,
+            });
+          }
+          if (thing.kind === "select" || trail.length + 1 >= DEEPEST) {
+            note(path, view.title, view.things);
+          } else if ((lookedInto.get(face)?.depth ?? DEEPEST) <= path.length) {
+            note(path, view.title, view.things, face);
+            alike.push({ page: where, opened: path, face });
+          } else {
+            // New, or seen only as deep as leaves less of it to look into.
+            note(path, view.title, view.things);
+            lookedInto.set(face, { depth: path.length, found: [] });
+            await explore(tool, home, where, path, view.things, [...trail, key], budget, [
+              ...within,
+              { face, from: path.length },
+            ]);
+          }
+        } else if (standing(after) !== standing(before)) {
+          // The page itself changed: a tab, a view, a list opened out. Only what was not there is listed.
+          const view = await read(page, inLayer);
+          // Listed against the page as it opens, so the list is the same whatever was opened before it.
+          const own = inLayer ? new Set(things.map(keyOf)) : home.own;
+          const fresh = view.things.filter((inside) => !inside.shell && !own.has(keyOf(inside)));
+          if (fresh.length > 0) {
+            note(path, view.title, fresh);
+            if (follow) for (const inside of fresh) if (inside.to !== undefined) queueUp(inside.to);
+            const unseen = inLayer ? fresh : fresh.filter((inside) => !home.had.has(keyOf(inside)));
+            for (const inside of unseen) home.had.add(keyOf(inside));
+            if (trail.length + 1 < DEEPEST)
+              await explore(tool, home, where, path, unseen, [...trail, key], budget, within);
+          }
+        }
+        if (!inLayer) await putBack(tool, home);
+        else await stepBack(tool, before);
+      }
+    };
+
+    /** Whether the control just pressed still stands in the top layer. */
+    const sameLayer = (/** @type {Page} */ page, /** @type {number} */ ref) =>
+      page.evaluate((wanted) => {
+        const layers = [
+          ...document.querySelectorAll(
+            '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+          ),
+        ].filter((el) => el.getClientRects().length > 0);
+        return layers.at(-1)?.querySelector(`[data-inventory-ref="${wanted}"]`) !== null;
+      }, ref);
+
+    /** Closes one layer; the place under it stays as it was. */
+    const stepBack = async (
+      /** @type {Tool} */ tool,
+      /** @type {ReturnType<typeof pageMark>} */ before,
+    ) => {
+      for (let tries = 0; tries < 3; tries += 1) {
+        const now = await tool.page.evaluate(pageMark);
+        if (now.layers <= before.layers) return;
+        await tool.page.keyboard.press("Escape");
+        await tool.settled(40, now);
+      }
+    };
+
+    /** The page as it was opened: layers closed with Escape, or opened again when that is not enough. */
+    const putBack = async (/** @type {Tool} */ tool, /** @type {Home} */ home) => {
+      const { page } = tool;
+      for (let tries = 0; tries < 4; tries += 1) {
+        const now = await page.evaluate(pageMark);
+        if (now.layers <= home.mark.layers) {
+          // Its words are what they were (parts loaded for a sheet may stay in the page unseen).
+          const { at, size, on, tall } = home.mark;
+          if (now.at === at && now.size === size && now.on === on && now.tall === tall) return;
+          break;
+        }
+        await page.keyboard.press("Escape");
+        await tool.settled(40, now);
+      }
+      await reopen(tool, home);
+    };
+
+    /** The page opened again from its address. */
+    const reopen = async (/** @type {Tool} */ tool, /** @type {Home} */ home) => {
+      const { page } = tool;
+      const now = await page.evaluate(pageMark);
+      reloads.push(
+        `${addressOf(home.url, base)}: ${JSON.stringify(home.mark)} → ${JSON.stringify(now)}`,
+      );
+      await page.goto(home.url, { waitUntil: "commit" });
+      await tool.settled(200);
+      home.mark = await page.evaluate(pageMark);
+    };
+
+    /**
+     * The ref of a thing as the page stands now: the same element, or the one in its place after the
+     * page was opened again and the way here pressed once more.
+     * @param {Tool} tool
+     * @param {Home} home
+     * @param {string[]} trail
+     * @param {Thing} thing
+     * @param {string} key
+     * @param {boolean} inLayer
+     * @returns {Promise<number | null>}
+     */
+    const find = async (tool, home, trail, thing, key, inLayer) => {
+      const { page } = tool;
+      const there = await page
+        .locator(`[data-inventory-ref="${thing.ref}"]`)
+        .first()
+        .isVisible()
+        .catch(() => false);
+      const layers = (await page.evaluate(pageMark)).layers;
+      if (there && (!inLayer || layers > home.mark.layers)) return thing.ref ?? null;
+      if (trail.length > 0) {
+        await putBack(tool, home);
+        for (const step of trail) {
+          const ref = await refOf(
+            page,
+            step,
+            (await page.evaluate(pageMark)).layers > home.mark.layers,
+          );
+          if (ref === null) return null;
+          const stood = await page.evaluate(pageMark);
+          await page
+            .locator(`[data-inventory-ref="${ref}"]`)
+            .first()
+            .click({ timeout: 2_500 })
+            .catch(() => undefined);
+          await tool.settled(70, stood);
+        }
+      }
+      return refOf(page, key, inLayer);
+    };
+    const refOf = async (
+      /** @type {Page} */ page,
+      /** @type {string} */ key,
+      /** @type {boolean} */ inLayer,
+    ) => {
+      const view = await read(page, inLayer);
+      const at = key.lastIndexOf("#");
+      const likes = view.things.filter((thing) => keyOf(thing) === key.slice(0, at));
+      return likes[Number(key.slice(at + 1))]?.ref ?? likes[0]?.ref ?? null;
+    };
+
+    await Promise.all(Array.from({ length: tabs }, worker));
+
+    // The same sheet on another page: what is a press or two further in it is there too.
+    const copy = (
+      /** @type {string} */ page,
+      /** @type {string[]} */ opened,
+      /** @type {string} */ face,
+    ) => {
+      for (const { deeper, title, things, face: again } of lookedInto.get(face)?.found ?? []) {
+        const path = [...opened, ...deeper];
+        if (path.length > DEEPEST) continue;
+        keep(page, path, title, things);
+        if (again) copy(page, path, again);
+      }
+    };
+    for (const { page, opened, face } of alike) copy(page, opened, face);
+  } finally {
+    await context.close();
+  }
+  return {
+    role,
+    width,
+    places: [...places.values()].sort((a, b) =>
+      JSON.stringify([a.page, a.opened]) < JSON.stringify([b.page, b.opened]) ? -1 : 1,
+    ),
+    notOpened: [...notOpened].sort(),
+    stopped: [...stopped].sort(),
+    warnings: warnings.sort(),
+    presses,
+    reloads,
+  };
+}
