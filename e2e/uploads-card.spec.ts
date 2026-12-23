@@ -1222,6 +1222,34 @@ test.describe("the Crew on the task", () => {
     await expect(place(page).getByRole("button", { name: "Add more" })).toBeVisible();
     await expectNoHorizontalScroll(page);
   });
+
+  test("handed in with nothing but files by the link: never said to be without files", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "crew by link");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    await seedFinishedSenders(taskId, await linkOn(taskId));
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+    await openTask(page, taskId);
+    await expect(place(page).locator('[data-slot="uploads-received"]')).toContainText(
+      "2 files received by link",
+    );
+    await expect(place(page)).not.toContainText("without files");
+
+    // Back with them, version 1 says who handed it in and when, and nothing of files it can't tell.
+    await rpcAs(admin.email, admin.password, "task_review", {
+      task_id: taskId,
+      decision: "rejected",
+      reason: "The drone clip is shaky",
+    });
+    await openTask(page, taskId);
+    await place(page).locator('[data-slot="uploads-version"]').getByRole("button").click();
+    const before = panel(page).locator('[data-slot="uploads-earlier"]');
+    await expect(before).toContainText(/Handed in by .+ (am|pm)/);
+    await expect(before).toContainText("The drone clip is shaky");
+    await expect(before).not.toContainText("no files");
+  });
 });
 
 /**
@@ -1280,13 +1308,18 @@ test.describe("the place is there from the first paint and nothing moves", () =>
       await seedSenders(taskId, await linkOn(taskId));
       const page = await as(browser, role);
       await page.addInitScript(watch);
-      // The app's font comes well after the first paint, as on a slow line: nothing moves with it.
+      // The app's font is held back until everything else is there, as on a slow line.
+      let fontIn = () => {};
+      const held = new Promise<void>((resolve) => {
+        fontIn = resolve;
+      });
       await page.route(/\.woff2(\?|$)/, async (route) => {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await held;
         await route.continue();
       });
-      await openTask(page, taskId);
-      await page.evaluate(() => document.fonts.ready);
+      // A page's load waits for its font.
+      await page.goto(`/tasks/${taskId}`, { waitUntil: "domcontentloaded" });
+      await uploadsReady(page);
       const { first, now, shifts } = await page.evaluate(() => {
         const store = window as unknown as {
           __shifts: { value: number; slots: string[] }[];
@@ -1307,6 +1340,39 @@ test.describe("the place is there from the first paint and nothing moves", () =>
       }
       expect(Math.abs((now.place?.height ?? -1) - (first?.place?.height ?? -999))).toBeLessThan(1);
       expect(shifts.filter((shift) => shift.value > 0.001)).toEqual([]);
+
+      // With the font the words get their own width, so they may move sideways: nothing goes up or down for
+      // it, and nothing grows.
+      const standing = async () => {
+        let last = "";
+        await expect
+          .poll(async () => {
+            const before = last;
+            last = JSON.stringify(
+              await page.evaluate(() =>
+                [...document.querySelectorAll<HTMLElement>("main [data-slot]")]
+                  // An inline box is the letters' own, so another font's is another height; its line isn't.
+                  .filter(
+                    (node) =>
+                      node.getClientRects().length > 0 &&
+                      getComputedStyle(node).display !== "inline",
+                  )
+                  .map((node) => {
+                    const { top, height } = node.getBoundingClientRect();
+                    return `${node.dataset.slot}: ${Math.round(top + scrollY)}, ${Math.round(height)}`;
+                  }),
+              ),
+            );
+            return last === before;
+          })
+          .toBe(true);
+        return JSON.parse(last) as string[];
+      };
+      const before = await standing();
+      expect(before.length).toBeGreaterThan(20);
+      fontIn();
+      await page.evaluate(() => document.fonts.ready);
+      expect(await standing()).toEqual(before);
       await page.context().close();
     });
   }

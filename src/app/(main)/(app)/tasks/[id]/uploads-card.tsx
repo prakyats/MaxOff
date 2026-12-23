@@ -280,7 +280,10 @@ export function UploadsCard(props: UploadsCardProps) {
             ) : null}
           </Head>
           {props.asked}
-          {props.handedIn !== null && count === 0 && files.rows.length === 0 ? (
+          {props.handedIn !== null &&
+          count === 0 &&
+          files.rows.length === 0 &&
+          received === null ? (
             <p data-slot="uploads-none" className="text-muted-foreground px-4 pb-2 text-sm">
               Handed in without files.
             </p>
