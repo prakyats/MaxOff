@@ -16,7 +16,7 @@ import {
   ownerHalfCompOption,
   type PendingLeave,
   pendingLeaveDetail,
-  pendingLeaveSubtitle,
+  pendingLeaveShort,
   pendingLeaveTitle,
   pendingPairHalves,
 } from "../domain/review";
@@ -283,18 +283,18 @@ describe("Approvals: a waiting split day is one row", () => {
     const [row] = mergePendingPairs([comp, other]);
     if (!row) throw new Error("no row");
     expect(pendingLeaveTitle(row)).toBe("Full day · ½ comp (morning) + ½ leave");
-    expect(pendingLeaveSubtitle(row)).toBe("Asha Rao · Fri, 27 Nov 2026");
-    // The Owner's row is short, so its date always shows; which half is comp is in the panel.
-    expect(pendingLeaveDetail(row)).toBe("½ comp + ½ leave · Fri 27 Nov");
+    // The Owner's row says which half is comp, then its date (put back 23 Dec 2026).
+    expect(pendingLeaveDetail(row)).toBe("½ comp (morning) + ½ leave · Fri 27 Nov");
+    expect(pendingLeaveShort(row, "2026-11-20")).toBe("½ comp (morning) + ½ leave · Fri 27");
     expect(approvedLeaveLabel(row, "Asha")).toBe("Approved Asha's full day");
     expect(pendingPairHalves("morning")).toBe(
       "Morning is comp leave (½ credit), the afternoon ordinary leave",
     );
   });
 
-  it("titles a single half by its half; the subtitle no longer repeats it", () => {
+  it("titles a single half by its half, and says it in the Owner's row", () => {
     const half = pending({ type: "half_day", half: "afternoon" });
     expect(pendingLeaveTitle(half)).toBe("Half day · afternoon off");
-    expect(pendingLeaveSubtitle(half)).toBe("Asha Rao · Fri, 27 Nov 2026");
+    expect(pendingLeaveShort(half, "2026-11-20")).toBe("Afternoon off · Fri 27");
   });
 });

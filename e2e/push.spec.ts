@@ -481,7 +481,8 @@ test.describe("the deep-link entry (ARCHITECTURE §14.2 h)", () => {
 
   test("a top-level screen sits on home; an outside or bad target goes home", async ({ page }) => {
     await page.goto("/open?to=%2Fapprovals");
-    await expect(page).toHaveURL(/\/approvals$/);
+    // With every group in full: what the alert is about is on screen (23 Dec 2026).
+    await expect(page).toHaveURL(/\/approvals\?all=all$/);
     await expectBackStack(page, [{ url: /\/today$/ }]);
     await page.goto("/open?to=https%3A%2F%2Fevil.example%2Fx");
     await expect(page).toHaveURL(/\/today$/);

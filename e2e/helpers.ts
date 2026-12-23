@@ -769,6 +769,52 @@ export async function hydrated(page: Page): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-chrome", /.+/);
 }
 
+/**
+ * The page works, not only the shell (`hydrated`): its title bar hydrates with it, and the bell and the
+ * back control there mark themselves `data-live` then. For a test whose first act is a tap on the page:
+ * before that, a button's tap is lost and a plain link's loads the whole document (23 Dec 2026).
+ */
+export async function pageLive(page: Page): Promise<void> {
+  await hydrated(page);
+  await expectSettled(page);
+  await expect(
+    page.locator(
+      '[data-slot="header-bell"]:not([data-live]), [data-slot="page-back"]:not([data-live])',
+    ),
+  ).toHaveCount(0);
+}
+
+/**
+ * The Owner's Approvals (owner 22 Dec 2026, the calm rows) with its long groups unfolded: on the
+ * shared database other specs' rows may stand before a test's own, behind "Show all n".
+ */
+export async function openApprovals(page: Page): Promise<void> {
+  await page.goto("/approvals");
+  await hydrated(page);
+  await unfoldApprovals(page);
+}
+
+/** "Show all n" on every group of the Owner's Approvals on screen. */
+export async function unfoldApprovals(page: Page): Promise<void> {
+  await expect(page.locator('[data-slot="approval-group"]').first()).toBeVisible();
+  const more = page.locator('[data-slot="approval-show-all"]');
+  for (let left = await more.count(); left > 0; left--) await more.first().click();
+  await expect(more).toHaveCount(0);
+}
+
+/** A person's row there, in one group. It says their first name, so it is found by who they are. */
+export function approvalRowOf(page: Page, group: string, memberId: string): Locator {
+  return page.locator(
+    `[data-slot="approval-group"][data-group="${group}"] [data-slot="approval-row"][data-member="${memberId}"]`,
+  );
+}
+
+/** Its line opens what the Owner decides on (there is no Review button). */
+export async function openReview(row: Locator): Promise<Locator> {
+  await row.locator('[data-slot="approval-row-open"]').click();
+  return row.page().locator('[data-slot="review-sheet"]');
+}
+
 /** One back press: what it must close (if anything), and where the page must be afterwards. */
 export type BackStep = { closes?: Locator; url: RegExp };
 

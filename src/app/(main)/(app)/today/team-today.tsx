@@ -10,7 +10,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import {
   buildCrew,
   DEFAULT_EVENT_COLOR,
-  foldedAway,
+  foldedWords,
   LeaveWaiting,
   TEAM_FIRST_LINES,
   teamRows,
@@ -46,7 +46,7 @@ export async function TeamToday({
   viewerId: string;
   today: ISODate;
   slot: string;
-  /** The Owner's: the words on the right, and never their own booking (Needs you or This week has it). */
+  /** The Owner's: the words on the right. */
   forOwner: boolean;
 }) {
   const [availability, directory, types] = await Promise.all([
@@ -84,17 +84,15 @@ export async function TeamToday({
   const short = nameShortener(
     directory.filter((member) => member.status === "active").map((member) => member.fullName),
   );
-  const lines = teamToday(crew, today, systemClock(), {
-    shortName: short,
-    except: forOwner ? viewerId : undefined,
-  });
+  // The Owner's own line stands here too while they are booked: who booked them, and until when.
+  const lines = teamToday(crew, today, systemClock(), { shortName: short });
   const rows = teamRows(lines);
   if (rows.length === 0) return null;
   // "Show all" is taller than a line, so it comes only when it hides two or more.
   const cut = rows.length > TEAM_FIRST_LINES + 1 ? TEAM_FIRST_LINES : rows.length;
   const first = rows.slice(0, cut);
   const rest = rows.slice(cut);
-  const away = foldedAway(rest);
+  const hidden = foldedWords(rest);
   const moreId = `${slot}-more`;
 
   return (
@@ -137,12 +135,12 @@ export async function TeamToday({
               className="pressable border-border focus-within:ring-ring text-muted-foreground hover:text-foreground flex min-h-11 cursor-pointer items-center justify-center border-t px-4 py-1 text-center text-sm font-medium focus-within:ring-2 focus-within:ring-inset"
             >
               <input type="checkbox" className="sr-only" aria-controls={moreId} />
-              {/* Who is away is said nowhere else on Today, so the fold says it hides them. */}
+              {/* Who is free and who is away is said nowhere else on Today, so the fold says it. */}
               <span className="group-has-[input:checked]/team:hidden">
                 <KeepTogether
-                  text={[`Show all ${lines.length}`, away.words].filter(Boolean).join(" · ")}
+                  text={[`Show all ${lines.length}`, hidden.words].filter(Boolean).join(" · ")}
                 />
-                {away.waiting ? <LeaveWaiting /> : null}
+                {hidden.waiting ? <LeaveWaiting /> : null}
               </span>
               <span className="hidden group-has-[input:checked]/team:inline">Show fewer</span>
             </label>

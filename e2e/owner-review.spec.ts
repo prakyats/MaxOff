@@ -5,10 +5,14 @@ import { expect, test } from "./fixtures";
 // The app's own IST clock (ADR-0008), so "today" here is the database's `app.today_ist()`.
 import { addISTDays, todayIST } from "../src/core/time";
 import { historyDate } from "../src/modules/attendance/domain/history";
+import { shortDates } from "../src/modules/leave/domain/review";
 
 import {
+  approvalRowOf,
   expectBackStack,
   hydrated,
+  openApprovals,
+  openReview,
   pageHeader,
   resetAttendanceAndLeave,
   rpcAs,
@@ -16,12 +20,13 @@ import {
   serviceInsert,
   serviceSelect,
   storageStateFor,
+  unfoldApprovals,
   USERS,
 } from "./helpers";
 
 /**
  * Owner review (task 2.4, WORKFLOWS §1/§2 "Settled in 2.4"): the Attendance and Leave groups of
- * Approvals (approve with Undo, which is a delayed send; Review → Correct or Reject with a
+ * Approvals (approve with Undo, which is a delayed send; a tap on the row → Correct or Reject with a
  * reason the member reads), the badge, today's card and people board, and a person's history
  * with Edit and Cancel. On a phone, the back order of every layer (ARCHITECTURE §14.2).
  *
@@ -139,8 +144,9 @@ test.beforeAll(async ({}, info) => {
 
 const group = (page: Page, id: "attendance" | "leave") =>
   page.locator(`[data-slot="approval-group"][data-group="${id}"]`);
-const approvalRow = (page: Page, id: "attendance" | "leave", text: string) =>
-  group(page, id).locator('[data-slot="approval-row"]').filter({ hasText: text });
+/** A fixture person's row in the Attendance or Leave group. */
+const approvalRow = (page: Page, id: "attendance" | "leave", who: Who, info: TestInfo) =>
+  approvalRowOf(page, id, ids(info)[who]);
 
 test("the Approvals badge counts what waits for the Owner", async ({ page }, info) => {
   await page.goto("/today");
@@ -159,17 +165,17 @@ test("Attendance offers no plain Approve all: only on-time days go together (v4.
 }, info) => {
   // This project's two days are not on-time Present days (the hours are off here), so the group
   // has no Approve all; the on-time batch and its sheet are today-routine.spec's.
-  await page.goto("/approvals");
-  await expect(approvalRow(page, "attendance", nameOf("day", info))).toBeVisible();
-  await expect(group(page, "attendance").getByRole("button", { name: /^Approve all/ })).toHaveCount(
-    0,
-  );
+  await openApprovals(page);
+  await expect(approvalRow(page, "attendance", "day", info)).toBeVisible();
+  await expect(
+    group(page, "attendance").getByRole("button", { name: /^Approve (all|\d)/ }),
+  ).toHaveCount(0);
   expect((await dayOf(ids(info).day))?.state).toBe("pending_review");
 });
 
 test("approve is a delayed send: Undo means nothing was recorded", async ({ page }, info) => {
-  await page.goto("/approvals");
-  const row = approvalRow(page, "attendance", nameOf("day", info));
+  await openApprovals(page);
+  const row = approvalRow(page, "attendance", "day", info);
   await expect(row).toHaveAttribute("data-state", "waiting");
 
   await row.getByRole("button", { name: "Approve" }).click();
@@ -197,8 +203,8 @@ test("a send that fails puts the row back with its message; nothing disappears",
   page,
 }, info) => {
   await page.route("**/api/approvals/approve", (route) => route.abort("internetdisconnected"));
-  await page.goto("/approvals");
-  const row = approvalRow(page, "leave", nameOf("leave", info));
+  await openApprovals(page);
+  const row = approvalRow(page, "leave", "leave", info);
   await row.getByRole("button", { name: "Approve" }).click();
   await expect(row).toHaveAttribute("data-state", "approved");
   await page.evaluate(() => {
@@ -218,10 +224,8 @@ test("installed: back closes the correct dialog, then the review sheet, then the
   await page.goto("/today");
   await page.locator('[data-slot="bottom-nav"] [data-nav="approvals"]').click();
   await expect(page).toHaveURL(/\/approvals$/);
-  await approvalRow(page, "attendance", nameOf("fix", info))
-    .getByRole("button", { name: "Review" })
-    .click();
-  const sheet = page.locator('[data-slot="review-sheet"]');
+  await unfoldApprovals(page);
+  const sheet = await openReview(approvalRow(page, "attendance", "fix", info));
   await expect(sheet).toBeVisible();
   // B4: both decisions in the panel, Approve its one solid action, with the person's week.
   await expect(sheet.getByRole("button", { name: "Approve" })).toHaveAttribute(
@@ -242,12 +246,9 @@ test("installed: back closes the correct dialog, then the review sheet, then the
   ]);
 });
 
-test("Review → Correct asks for a reason the person will read", async ({ page }, info) => {
-  await page.goto("/approvals");
-  await approvalRow(page, "attendance", nameOf("fix", info))
-    .getByRole("button", { name: "Review" })
-    .click();
-  const sheet = page.locator('[data-slot="review-sheet"]');
+test("a day's panel → Correct asks for a reason the person will read", async ({ page }, info) => {
+  await openApprovals(page);
+  const sheet = await openReview(approvalRow(page, "attendance", "fix", info));
   await expect(sheet).toContainText("chose");
   await sheet.getByRole("button", { name: "Correct…" }).click();
 
@@ -273,12 +274,15 @@ test("Review → Correct asks for a reason the person will read", async ({ page 
     });
 });
 
-test("Leave: Review → Reject with a reason", async ({ page }, info) => {
-  await page.goto("/approvals");
-  const row = approvalRow(page, "leave", nameOf("leave", info));
-  await expect(row).toContainText("Leave · 2 days");
-  await row.getByRole("button", { name: "Review" }).click();
-  const sheet = page.locator('[data-slot="review-sheet"]');
+test("Leave: the request's panel → Reject with a reason", async ({ page }, info) => {
+  await openApprovals(page);
+  // Under the heading "Leave", the dates alone (owner 22 Dec 2026); how long and why are the panel's.
+  const row = approvalRow(page, "leave", "leave", info);
+  await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(
+    shortDates(inDays(10), inDays(11), todayIST()),
+  );
+  const sheet = await openReview(row);
+  await expect(sheet).toContainText("Leave · 2 days");
   await expect(sheet).toContainText("Family function");
   await sheet.getByRole("button", { name: "Reject…" }).click();
   const dialog = page.locator('[data-slot="dialog-content"]');
@@ -378,15 +382,17 @@ test("Today: the attendance line and the board, and a person's history with Edit
 test("a proposed absence from the nightly job: reviewed and approved from the Review panel, and read on the history", async ({
   page,
 }, info) => {
-  await page.goto("/approvals");
-  const row = approvalRow(page, "attendance", nameOf("absent", info));
+  await openApprovals(page);
+  const row = approvalRow(page, "attendance", "absent", info);
   await expect(row).toHaveAttribute("data-state", "waiting");
-  await expect(row).toContainText("Absent (proposed)");
+  // The row says what it would be, and that MaxOff proposed it (owner 9 Oct, again 23 Dec 2026).
+  await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(
+    /^Absent \(proposed\)\s·\s/,
+  );
 
   // The review sheet says what the system proposed and that nobody signed in, with the context
   // to decide on (B4): the person's week with the day marked, and their comp leave.
-  await row.getByRole("button", { name: "Review" }).click();
-  const sheet = page.locator('[data-slot="review-sheet"]');
+  const sheet = await openReview(row);
   await expect(sheet).toContainText("Proposed");
   await expect(sheet).toContainText("Absent (proposed)");
   await expect(sheet).toContainText("Not recorded");
@@ -471,11 +477,8 @@ test("a corrected day reads in the Owner's words on the person's history, and co
   // Where the screen does not know the balance (Approvals lists many people), the option stays
   // and the database refuses: the alert says to grant a credit first.
   await submitDay("leave", info);
-  await page.goto("/approvals");
-  await approvalRow(page, "attendance", nameOf("leave", info))
-    .getByRole("button", { name: "Review" })
-    .click();
-  const sheet = page.locator('[data-slot="review-sheet"]');
+  await openApprovals(page);
+  const sheet = await openReview(approvalRow(page, "attendance", "leave", info));
   await sheet.getByRole("button", { name: "Correct…" }).click();
   dialog = page.locator('[data-slot="dialog-content"]');
   await dialog.getByRole("combobox", { name: "The day was" }).click();

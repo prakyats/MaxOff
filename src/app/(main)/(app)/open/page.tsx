@@ -7,7 +7,7 @@ import { systemClock } from "@/core/time";
 import { LoadingState } from "@/core/ui/composites/loading-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { DeepLinkEntry } from "@/core/ui/navigation/deep-link-entry";
-import { isInAppPath, isNotificationId, parentOf } from "@/core/ui/navigation/deep-link";
+import { isInAppPath, isNotificationId, landingOf, parentOf } from "@/core/ui/navigation/deep-link";
 import { homeFor } from "@/core/ui/shell/nav";
 
 export const metadata: Metadata = { title: "Opening" };
@@ -39,7 +39,8 @@ export default async function OpenPage({
   const writtenAt = systemClock().getTime();
   const home = homeFor(viewer.role);
   const requested = opened ? opened.link : to;
-  const target = typeof requested === "string" && isInAppPath(requested) ? requested : home;
+  const target =
+    typeof requested === "string" && isInAppPath(requested) ? landingOf(requested) : home;
   const parent = parentOf(target, home);
   return (
     <>

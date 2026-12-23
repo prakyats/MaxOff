@@ -3,8 +3,11 @@ import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import {
+  approvalRowOf,
   expectBackStack,
   memberIdOf,
+  openApprovals,
+  openReview,
   resetAttendanceAndLeave,
   rpcAs,
   runInstalled,
@@ -26,7 +29,6 @@ import {
 
 const PASSWORD = "split-local-password";
 const person = (info: TestInfo) => `split-${info.project.name}@maxoff.local`;
-const personName = (info: TestInfo) => `Test Split Leave (${info.project.name})`;
 const isPhone = (info: TestInfo) => info.project.name.startsWith("mobile");
 
 /** A request row: a card on a phone, a table row on a laptop. */
@@ -101,14 +103,17 @@ test("the member asks for a full day: ½ comp + ½ leave, in one go", async ({ p
     .toEqual(["afternoon:submitted:-", "morning:submitted:0.5"]);
 });
 
-test("the Owner sees one row and approves both halves with it", async ({ page }, info) => {
+test("the Owner sees one row and approves both halves with it", async ({ page }) => {
   await signIn(page, USERS.owner.email, USERS.owner.password);
-  await page.goto("/approvals");
-  const rows = page
-    .locator('[data-slot="approval-group"][data-group="leave"] [data-slot="approval-row"]')
-    .filter({ hasText: personName(info) });
+  await openApprovals(page);
+  const rows = approvalRowOf(page, "leave", memberId);
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText("Full day · ½ comp (morning) + ½ leave");
+  // Which half is the comp leave, on the row itself (put back 23 Dec 2026).
+  await expect(rows).toContainText("½ comp (morning) + ½ leave · ");
+  const panel = await openReview(rows);
+  await expect(panel).toContainText("Full day · ½ comp (morning) + ½ leave");
+  await page.goBack();
+  await expect(panel).toBeHidden();
   await rows.getByRole("button", { name: "Approve" }).click();
   await expect(rows).toHaveAttribute("data-state", "approved");
   // The delayed send goes at once when the app goes to the background.

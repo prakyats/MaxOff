@@ -29,8 +29,8 @@ import { addISTDays, istInstant, systemClock, timeRange, todayIST } from "../src
  *
  * Proof against the clock: the booking spans the moment the test runs (from half an hour before to an
  * hour after, inside today), so it is the line's "now" booking at any hour; the deadline is tomorrow,
- * never already past. The people are each project's own (`Test Day Crew (desktop)`…); lines are found
- * by member id, since many seeded people share a first name.
+ * never already past. The people are each project's own, the booked one this file's alone
+ * (`bookedPerson`); lines are found by member id, since many seeded people share a first name.
  */
 
 const SHOOT = "Shoot / Site Visit";
@@ -70,16 +70,24 @@ function aroundNow(today: string): { from: string; to: string } {
   return { from: istClock(start), to: istClock(end) };
 }
 
+/**
+ * Whom these tests book, and no other spec's person: a booking is a notice to them, which re-reads the
+ * screen they have open, and `dashboards.spec` counts what the seeded "Test Day Crew" reads (23 Dec 2026).
+ */
+const bookedPerson = (info: TestInfo) => ({
+  email: `team-today-booked-${info.project.name}@maxoff.local`,
+  name: `Test Team Booked (${info.project.name})`,
+});
+
 async function fixture(info: TestInfo) {
   const prefix = prefixOf(info);
   await removeTasksTitled(prefix);
   const project = info.project.name;
-  const [crewId, askerId, freelancerId] = await Promise.all(
-    [
-      `Test Day Crew (${project})`,
-      `Test Half Day (${project})`,
-      `Test Task Freelancer (${project})`,
-    ].map(async (name) => {
+  const booked = bookedPerson(info);
+  const { id: crewId } = await inviteFixturePerson(booked.email, booked.name);
+  await acceptFixtureInvite(crewId, booked.email, ROW_PASSWORD);
+  const [askerId, freelancerId] = await Promise.all(
+    [`Test Half Day (${project})`, `Test Task Freelancer (${project})`].map(async (name) => {
       const [row] = await serviceSelect<{ id: string }>(
         `members?full_name=eq.${encodeURIComponent(name)}&select=id`,
       );
@@ -108,7 +116,7 @@ async function fixture(info: TestInfo) {
       event_end_at: istInstant(today, to as "11:00"),
       location: null,
     });
-  await book(`${prefix}shoot`, crewId as string);
+  await book(`${prefix}shoot`, crewId);
   await book(`${prefix}freelancer shoot`, freelancerId as string);
   // A leave request still waiting, today: a line of its own, with the hourglass.
   await serviceInsert("leave_requests", {
@@ -121,7 +129,7 @@ async function fixture(info: TestInfo) {
   const time = timeRange(istInstant(today, from as "10:00"), istInstant(today, to as "11:00"));
   return {
     prefix,
-    crewId: crewId as string,
+    crewId,
     askerId: askerId as string,
     freelancerId: freelancerId as string,
     today,
@@ -204,6 +212,8 @@ async function removeCrowd(info: TestInfo, of: Crowd) {
 test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
   // One person and one leave request per project, so the tests take turns (each cleans up after itself).
   test.describe.configure({ mode: "serial" });
+  test.afterAll(async ({}, info) => removeFixturePerson(bookedPerson(info).email));
+
   test("an Admin: a booking now and who made it, a request waiting, the free on one line, no freelancer, no counts, Calendar", async ({
     page,
   }, info) => {
@@ -240,9 +250,7 @@ test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
       `members?email=eq.${encodeURIComponent(USERS.admin.email)}&select=full_name`,
     );
     await expect(free.getByTitle(self!.full_name, { exact: true })).toHaveCount(1);
-    await expect(
-      free.getByTitle(new RegExp(`^Test Day Crew \\(${info.project.name}\\)$`)),
-    ).toHaveCount(0);
+    await expect(free.getByTitle(bookedPerson(info).name, { exact: true })).toHaveCount(0);
     await expect(card.locator('[data-slot="team-today-calendar"]')).toHaveAttribute(
       "href",
       `/calendar?view=day&date=${fx.today}`,
@@ -284,9 +292,9 @@ test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
       await page.goto("/today");
       const card = page.locator('[data-slot^="team-today"]:visible').first();
       const more = card.locator('[data-slot="team-today-more"]');
-      // The fold says who is away among those it hides: nothing else on Today does.
+      // The fold says how many are free and who is away among those it hides: nothing else on Today does.
       const says = more.locator("> span:visible");
-      await expect(says).toHaveText(/^Show\sall\s\d+\s·\s\d+\son\sleave/);
+      await expect(says).toHaveText(/^Show\sall\s\d+\s·\s\d+\sfree\s·\s\d+\son\sleave/);
       await expect(says.locator('[data-slot="leave-waiting"]')).toBeVisible();
       const shown = card.locator('[data-slot="team-today-line"]:visible');
       await expect(shown).toHaveCount(5);

@@ -1,19 +1,40 @@
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
-  acceptFixtureInvite,
+  admin,
+  approvalRow,
+  at,
+  away,
+  calmTeam,
+  clearApprovals,
+  clientName,
+  emailOf,
+  expectSteady,
+  fact,
+  handedIn,
+  hoursAgo,
+  ids,
+  isPhone,
+  late,
+  makeTask,
+  openToday,
+  owner,
+  PASSWORD,
+  PEOPLE,
+  type Person,
+  PREFIX,
+  reviewSheet,
+  tab,
+  tapAndBack,
+  today,
+} from "./calm-day";
+import {
   expectNoHorizontalScroll,
   hydrated,
-  inviteFixturePerson,
   memberIdOf,
-  removeClientFixture,
-  removeFixturePerson,
-  removeTasksTitled,
   rpcAs,
   runInstalled,
-  scrollByHand,
-  scrollPlace,
   serviceDelete,
   serviceInsert,
   serviceRest,
@@ -21,11 +42,8 @@ import {
   serviceUpdate,
   signIn,
   storageStateFor,
-  streamedHeights,
-  taskTypeId,
-  USERS,
 } from "./helpers";
-import { addISTDays, formatShortDay, istInstant, systemClock, todayIST } from "../src/core/time";
+import { addISTDays, formatShortDay, systemClock } from "../src/core/time";
 import { dayHours, hhmm } from "./working-hours-day";
 
 /**
@@ -41,235 +59,12 @@ import { dayHours, hhmm } from "./working-hours-day";
  * on. Each project adds three people and a client of its own and removes them again.
  */
 
-const PASSWORD = "today-calm-local-password";
-const PEOPLE = {
-  // First names nobody else on the seeded team has, so each row shows the first name alone.
-  anika: "Anika Raghavan",
-  bhavin: "Bhavin Mehrotra",
-  chitra: "Chitra Lakshminarayanan",
-} as const;
-type Person = keyof typeof PEOPLE;
-
-const isPhone = (info: TestInfo) => /-(375|430)$/.test(info.project.name);
-const emailOf = (info: TestInfo, who: Person) => `calm-${who}-${info.project.name}@maxoff.local`;
-const clientName = (info: TestInfo) => `Calm Lantern House (${info.project.name})`;
-const PREFIX = "Calm ";
-const today = todayIST();
-const owner = USERS.owner;
-const admin = USERS.admin;
-const at = (days: number, clock: string) => istInstant(addISTDays(today, days), clock as "18:00");
-const hoursAgo = (hours: number) =>
-  new Date(systemClock().getTime() - hours * 3_600_000).toISOString();
-
-const ids = {} as Record<Person | "admin" | "client", string>;
-
-/** Everything waiting for the Owner, decided, so a test's own rows are all that Needs you holds. */
-async function clearApprovals(): Promise<void> {
-  const decide = (name: string, args: Record<string, unknown>) =>
-    rpcAs(owner.email, owner.password, name, args);
-  const waiting = (path: string) => serviceSelect<{ id: string }>(`${path}&select=id`);
-  for (const { id } of await waiting("early_leave_requests?state=in.(waiting,left_unanswered)")) {
-    await decide("early_leave_decide", { request_id: id, decision: "approve" });
-  }
-  for (const { id } of await waiting("attendance_days?state=eq.pending_review")) {
-    await decide("attendance_decide", { day_id: id, decision: "approve" });
-  }
-  for (const { id } of await waiting("leave_requests?state=eq.submitted")) {
-    await decide("leave_decide", { request_id: id, decision: "reject", reason: "Cleared" });
-  }
-  for (const { id } of await waiting("extra_work_notes?state=eq.submitted")) {
-    await decide("extra_work_note_decide", { note_id: id, decision: "no_comp_leave" });
-  }
-  for (const { id } of await waiting("expense_claims?state=eq.submitted")) {
-    await decide("expense_claim_decide", { claim_id: id, decision: "reject", reason: "Cleared" });
-  }
-  for (const { id } of await waiting("tasks?state=eq.admin_approved")) {
-    await decide("task_review", { task_id: id, decision: "approved" });
-  }
-}
-
-/** A task made by `by`, its people having noted it unless `noted` is false. */
-async function makeTask(
-  title: string,
-  who: string[],
-  due: string,
-  more: Record<string, unknown> & { noted?: boolean; by?: "owner" | "admin" } = {},
-): Promise<string> {
-  const { noted = true, by = "admin", ...rest } = more;
-  const maker = by === "owner" ? owner : admin;
-  const id = await rpcAs<string>(maker.email, maker.password, "task_create", {
-    title: `${PREFIX}${title}`,
-    description: null,
-    task_type_id: await taskTypeId(rest.event_date ? "Shoot / Site Visit" : "Normal"),
-    client_id: null,
-    priority: "medium",
-    due_at: due,
-    assignee_ids: who,
-    primary_owner_id: who[0],
-    approving_admin_id: null,
-    ...rest,
-  });
-  for (const member of noted ? who : []) {
-    await serviceUpdate(`task_assignees?task_id=eq.${id}&member_id=eq.${member}`, {
-      acknowledged_at: systemClock().toISOString(),
-      acknowledged_by: member,
-    });
-  }
-  return id;
-}
-
-/** Into the past, as time passing would (creating a task already late is refused). */
-async function late(id: string, days: number, clock = "18:00"): Promise<void> {
-  await rpcAs(admin.email, admin.password, "task_update_assignment", {
-    task_id: id,
-    changes: { due_at: at(-days, clock) },
-  });
-}
-
-/** One of the three on approved leave, or a half day, from `date`; taken off again after each test. */
-async function away(
-  who: Person,
-  date: string,
-  type: "leave" | "half_day" = "leave",
-  until: string = date,
-) {
-  await serviceInsert("leave_requests", {
-    member_id: ids[who],
-    type,
-    state: "approved",
-    start_date: date,
-    end_date: until,
-    source: "form",
-    decided_at: systemClock().toISOString(),
-    decided_by: await memberIdOf(owner.email),
-  });
-}
-
-/** Hands a task in as its person, then checks it as the Admin: it now waits for the Owner. */
-async function handedIn(info: TestInfo, id: string, who: Person, note: string): Promise<void> {
-  await rpcAs(emailOf(info, who), PASSWORD, "task_submit_done", { task_id: id, note });
-  await rpcAs(admin.email, admin.password, "task_review", { task_id: id, decision: "approved" });
-}
-
-/**
- * One tap from Today and back: `target` is tapped where it is, `shows` checks the fact the row no
- * longer says, and Back lands on the same screen at the same place. `sheet` is what a tap opens over
- * Today; without it the tap goes to a page (`opens`). `behind` is the "See all" the row stood under: that
- * list is folded again when Back returns, as it always was.
- */
-async function tapAndBack(
-  page: Page,
-  target: Locator,
-  {
-    opens,
-    sheet,
-    shows,
-    behind,
-  }: { opens?: RegExp; sheet?: Locator; shows: () => Promise<void>; behind?: Locator | undefined },
-): Promise<void> {
-  const home = new URL(page.url()).pathname;
-  await expect(target).toHaveCount(1);
-  const tapped = await scrollByHand(page, target);
-  await target.click();
-  if (sheet) await expect(sheet).toBeVisible();
-  if (opens) await expect(page).toHaveURL(opens);
-  await shows();
-  await page.goBack();
-  if (sheet) await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`${home}$`));
-  await hydrated(page);
-  if (behind) {
-    await expect(behind).toBeVisible();
-    return;
-  }
-  await expect(target).toBeVisible();
-  await expect
-    .poll(async () => Math.abs((await scrollPlace(page)) - tapped), {
-      message: "Back returns to the same place on the screen",
-    })
-    .toBeLessThanOrEqual(2);
-}
-
-/** Today (My Day for the Crew), installed on a phone, with its rows' own code in. */
-async function openToday(page: Page, info: TestInfo, path = "/today"): Promise<void> {
-  if (isPhone(info)) await runInstalled(page);
-  await page.goto(path);
-  await hydrated(page);
-  await expect(page.locator('[data-slot^="loading"]:visible')).toHaveCount(0);
-}
-
-/**
- * A list has the same height in the server's first flush as with its rows in (X5): the loading rows
- * hold the rows' own words, so a name or a fact that wraps on a phone moves nothing when they arrive.
- */
-async function expectSteady(page: Page, slot: string): Promise<void> {
-  const { firstFlush, allIn } = await streamedHeights(page, "/today", slot);
-  expect(firstFlush, `${slot} in the first flush, then with its rows in`).toBe(allIn);
-}
-
-/** A tab in the bar (the sidebar on a laptop). */
-const tab = (page: Page, name: string) =>
-  page.getByRole("link", { name, exact: true }).filter({ visible: true }).first();
-
-/** An approval row by its name (`CompactLine`'s title). */
-const approvalRow = (page: Page, title: string) =>
-  page
-    .locator('[data-slot="today-approval-rows"] > li')
-    .filter({ has: page.locator('[data-slot="approval-title"]', { hasText: title }) });
-const factOf = (row: Locator) =>
-  row.locator('[data-slot="approval-kind"], [data-slot="approval-detail"]');
-/** A row's one fact as read: the kind and the detail joined, spaces plain. */
-async function fact(row: Locator): Promise<string> {
-  const parts = await factOf(row).allTextContents();
-  return parts.join(" · ").replace(/\s/g, " ");
-}
-const reviewSheet = (page: Page) => page.locator('[data-slot="review-sheet"]');
-
-test.describe.configure({ mode: "serial" });
-
-test.beforeAll(async ({}, info) => {
-  await removeTasksTitled(PREFIX);
-  await removeClientFixture(clientName(info));
-  for (const who of Object.keys(PEOPLE) as Person[]) {
-    const person = await inviteFixturePerson(emailOf(info, who), PEOPLE[who]);
-    await acceptFixtureInvite(person.id, emailOf(info, who), PASSWORD);
-    // On the team for a month: a first day has no attendance and no set hours.
-    await serviceUpdate(`members?id=eq.${person.id}`, { joined_at: at(-30, "10:00") });
-    ids[who] = person.id;
-  }
-  ids.admin = await memberIdOf(admin.email);
-  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
-  const client = await serviceInsert<{ id: string }>("clients", {
-    org_id: org?.id,
-    name: clientName(info),
-    admin_id: ids.admin,
-  });
-  await rpcAs(owner.email, owner.password, "client_activate", { client_id: client.id });
-  ids.client = client.id;
-});
-
-test.afterEach(async () => {
-  await removeTasksTitled(PREFIX);
-  for (const who of Object.keys(PEOPLE) as Person[]) {
-    await serviceDelete(`leave_requests?member_id=eq.${ids[who]}&state=eq.approved`);
-  }
-  await serviceUpdate("org_settings?org_id=not.is.null", {
-    working_hours_on: false,
-    work_start_time: "10:00",
-    work_end_time: "18:00",
-    late_grace_minutes: 15,
-  });
-});
-
-test.afterAll(async ({}, info) => {
-  await removeClientFixture(clientName(info));
-  for (const who of Object.keys(PEOPLE) as Person[]) await removeFixturePerson(emailOf(info, who));
-});
+calmTeam();
 
 test.describe("the Owner", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("people's rows: a first name and one fact; the reason, the note and the day are one tap in", async ({
+  test("people's rows: a first name and what decides it; the rest is one tap in", async ({
     page,
   }, info) => {
     await clearApprovals();
@@ -316,12 +111,14 @@ test.describe("the Owner", () => {
     await expect(rows).toHaveCount(5);
     await expectSteady(page, "today-approval-rows");
 
-    // Leaving early: when. The reason is on Approvals' own row.
+    // Leaving early: when, and why, beside its Approve (put back 23 Dec 2026).
     const early = rows.filter({
       has: page.locator('[data-slot="approval-kind"]', { hasText: "Leaving early" }),
     });
     await expect(early.locator('[data-slot="approval-title"]')).toHaveText("Anika");
-    expect(await fact(early)).toMatch(/^Leaving early · \d{1,2}(:\d{2})? (am|pm)$/);
+    expect(await fact(early)).toMatch(
+      /^Leaving early · \d{1,2}(:\d{2})? (am|pm) · “Taking my brother to the airport”$/,
+    );
     await tapAndBack(page, early.locator('[data-slot="approval-row-open"]'), {
       opens: /\/approvals#early-leave$/,
       shows: async () => {
@@ -377,9 +174,12 @@ test.describe("the Owner", () => {
       },
     });
 
-    // An expense: how much and what for. The day and what it was are in its panel.
+    // An expense: how much, what for, the day it was spent and that it has no receipt. What it was is
+    // in its panel.
     const claim = rows.filter({ hasText: "₹385" });
-    expect(await fact(claim)).toMatch(/^Expense · ₹385 · .+/);
+    expect(await fact(claim)).toBe(
+      `Expense · ₹385 · ${category!.name} · ${formatShortDay(addISTDays(today, -1), today)} · No receipt`,
+    );
     await expect(claim).not.toContainText("Cab");
     await tapAndBack(page, claim.locator('[data-slot="approval-row-open"]'), {
       sheet: reviewSheet(page),
@@ -438,7 +238,7 @@ test.describe("the Owner", () => {
       await page.setViewportSize({ width: 360, height: 740 });
       await openToday(page, info);
       for (const [name, what] of [
-        ["Anika", "½ comp + ½ leave"],
+        ["Anika", "½ comp (afternoon) + ½ leave"],
         ["Bhavin", "Half day · comp (afternoon off)"],
         ["Chitra", "Change to half day · comp (afternoon off)"],
       ] as const) {
@@ -477,8 +277,20 @@ test.describe("the Owner", () => {
       by: "owner",
       description: "Which clients first, and who edits.",
     });
+    await serviceInsert("attendance_days", {
+      member_id: ids.chitra,
+      work_date: addISTDays(today, -1),
+      state: "pending_review",
+      submitted_choice: "present",
+      submitted_at: at(-1, "14:05"),
+      started_at: at(-1, "14:05"),
+    });
 
     await openToday(page, info);
+    // An earlier day still waiting: which day, and when they started (put back 23 Dec 2026).
+    expect(await fact(approvalRow(page, "Chitra"))).toBe(
+      `Present · ${formatShortDay(addISTDays(today, -1), today)}, started 2:05 pm`,
+    );
     const task = approvalRow(page, `${PREFIX}portraits at the library`);
     expect(await fact(task)).toMatch(/^Due [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
     await expect(task).not.toContainText(/Admin|Garden Lane|Calm Lantern/);
@@ -487,7 +299,7 @@ test.describe("the Owner", () => {
       sheet: reviewSheet(page),
       shows: async () => {
         await expect(reviewSheet(page)).toContainText("Admin approved · needs you");
-        await expect(reviewSheet(page)).toContainText(`Done by ${PEOPLE.anika}`);
+        await expect(reviewSheet(page)).toContainText(new RegExp(`Handed in\\s*${PEOPLE.anika}, `));
         await expect(reviewSheet(page)).toContainText("Every portrait, in two crops.");
       },
     });
@@ -515,23 +327,29 @@ test.describe("the Owner", () => {
     await clearApprovals();
   });
 
-  test("Attention: a name and what is wrong; who, why and which limit are one tap in", async ({
+  test("Attention: a name and what is wrong, and who has not noted it; the rest is one tap in", async ({
     page,
   }, info) => {
     await clearApprovals();
     // The hourly job marks everyone it can't reach, at whatever minute this runs: marked now, the list is
-    // as long at the end as at the start (and long enough for "See all").
+    // as long at the end as at the start.
     await serviceRest("rpc/reachability_check", { method: "POST", body: "{}" });
     const grade = await makeTask("colour grade the intro", [ids.bhavin], at(3, "18:00"), {
       client_id: ids.client,
     });
     await late(grade, 1);
+    // Two more late ones, so Attention is long enough to fold: the emails' line must not go with it.
+    for (const title of ["sort the raw files", "name the folders"]) {
+      await late(await makeTask(title, [ids.bhavin], at(3, "18:00")), 1);
+    }
     // Not noted past the Owner's escalation (its clock starts at the later of the two moments).
     const [settings] = await serviceSelect<{ ack_escalate_owner_hours: number }>(
       "org_settings?select=ack_escalate_owner_hours",
     );
     const long = hoursAgo((settings?.ack_escalate_owner_hours ?? 72) + 2);
-    const quiet = await makeTask("label the drives", [ids.anika], at(4, "18:00"), { noted: false });
+    const quiet = await makeTask("label the drives", [ids.anika, ids.bhavin], at(4, "18:00"), {
+      noted: false,
+    });
     await serviceUpdate(`task_assignees?task_id=eq.${quiet}`, { assigned_at: long });
     await serviceUpdate(`task_reminder_arms?task_id=eq.${quiet}`, { armed_at: long });
     // On leave on the day a task of theirs is due; and someone nobody can reach.
@@ -601,7 +419,9 @@ test.describe("the Owner", () => {
 
       const unnoted = risk("label the drives");
       const unnotedIn = await see(unnoted);
-      await expect(unnoted.locator('[data-slot="approval-waiting"]')).toHaveText(/^Not noted · /);
+      await expect(unnoted.locator('[data-slot="approval-waiting"]')).toHaveText(
+        /^(Anika|Bhavin) \+1 not noted · \d/,
+      );
       await tapAndBack(page, unnoted.getByRole("link"), {
         behind: unnotedIn,
         opens: new RegExp(`/tasks/${quiet}$`),
@@ -647,14 +467,16 @@ test.describe("the Owner", () => {
         },
       });
 
+      // The emails held back stand under "See all", never behind it, with what can be done about them.
       const emails = attention.locator('[data-slot="risk-emails-held"]');
-      const emailsIn = await see(emails);
-      // What held it back: the limit itself, which can be changed there.
+      await expect(all.locator("span:visible")).toHaveText(/^See all \d+$/);
+      await expect(emails).toBeVisible();
+      await expect(emails).toContainText(/per-person limit \(change it in Thresholds\)/);
+      // The limit itself is there.
       const [limit] = await serviceSelect<{ email_daily_cap_per_member: number }>(
         "org_settings?select=email_daily_cap_per_member",
       );
       await tapAndBack(page, emails.getByRole("link"), {
-        behind: emailsIn,
         opens: /\/settings\/thresholds$/,
         shows: async () => {
           await expect(page.locator("main")).toContainText(
@@ -682,6 +504,19 @@ test.describe("the Owner", () => {
       event_end_at: at(0, "23:59"),
       location: "Temple Road",
     });
+    // The Admin booked the Owner too.
+    const self = await memberIdOf(owner.email);
+    await makeTask("meet the venue", [self], at(0, "23:59"), {
+      event_date: today,
+      event_start_at: at(0, "23:00"),
+      event_end_at: at(0, "23:59"),
+    });
+    // Handed in, for the Admin to check: nothing else on the Owner's Today says so.
+    const check = await makeTask("rough cut of the intro", [ids.bhavin], at(1, "18:00"));
+    await rpcAs(emailOf(info, "bhavin"), PASSWORD, "task_submit_done", {
+      task_id: check,
+      note: "First cut, two minutes.",
+    });
     // Bhavin is on it too, on a half day; Anika is away from today to the day after tomorrow; Chitra has
     // asked for today off.
     await away("bhavin", today, "half_day");
@@ -703,6 +538,12 @@ test.describe("the Owner", () => {
     // Away and still booked: the line says both. A request still waiting is the sign beside the name.
     await expect(wordsOf("bhavin")).toHaveText(`${booked} · half day`);
     await expect(wordsOf("anika")).toHaveText(`${booked} · on leave`);
+    // The Owner's own line while they are booked: by whom, and until when (put back 23 Dec 2026).
+    await expect(
+      team.locator(
+        `[data-slot="team-today-line"][data-member="${self}"] [data-slot="team-today-words"]`,
+      ),
+    ).toHaveText(booked);
     const asked = team.locator('[data-slot="team-today-line"] [data-slot="leave-waiting"]');
     await expect(asked).toHaveCount(1);
     await expect(
@@ -738,6 +579,18 @@ test.describe("the Owner", () => {
       },
     });
 
+    // What an Admin still has to check stays in the week; once checked it is in Needs you, said once.
+    const cut = `${PREFIX}rough cut of the intro`;
+    await expect(week.locator('[data-slot="week-row"]').filter({ hasText: cut })).toHaveCount(1);
+    await expect(approvalRow(page, cut)).toHaveCount(0);
+    await rpcAs(admin.email, admin.password, "task_review", {
+      task_id: check,
+      decision: "approved",
+    });
+    await openToday(page, info);
+    await expect(approvalRow(page, cut)).toHaveCount(1);
+    await expect(week.locator('[data-slot="week-row"]').filter({ hasText: cut })).toHaveCount(0);
+
     // The revenue line: masked until Show, and its words open Revenue, whose own back says Today.
     await tapAndBack(page, page.locator('[data-slot="today-revenue-open"]'), {
       opens: /\/reports\/revenue$/,
@@ -745,6 +598,7 @@ test.describe("the Owner", () => {
         await expect(page.locator('[data-slot="page-header"]').first()).toContainText("Revenue");
       },
     });
+    await clearApprovals();
   });
 
   test("long lists: +n more, +n more of your own tasks, See all and See the week, each counted right", async ({
@@ -826,10 +680,11 @@ test.describe("the Owner", () => {
     await expect(page).toHaveURL(/\/today$/);
     await hydrated(page);
     await more.getByRole("link").click();
-    await expect(page).toHaveURL(/\/approvals$/);
-    await expect(
-      page.locator('[data-slot="approval-group"][data-group="leave"] [data-slot="approval-row"]'),
-    ).toHaveCount(7);
+    // Every one of them is on screen, the ones Today cut included: nothing behind "Show all".
+    await expect(page).toHaveURL(/\/approvals\?all=all$/);
+    const leave = page.locator('[data-slot="approval-group"][data-group="leave"]');
+    await expect(leave.locator('[data-slot="approval-count"]')).toHaveText("7");
+    await expect(leave.locator('[data-slot="approval-row"]')).toHaveCount(7);
     await page.goBack();
     await expect(page).toHaveURL(/\/today$/);
     await hydrated(page);
@@ -1035,6 +890,27 @@ test.describe("an Admin", () => {
         await expect(page.locator("main")).toContainText("Temple Road");
       },
     });
+    // Their own comp leave says so, never plain leave (put back 23 Dec 2026).
+    const comp = await serviceInsert<{ id: string }>("leave_requests", {
+      member_id: ids.admin,
+      type: "comp_leave",
+      state: "approved",
+      start_date: addISTDays(today, 1),
+      end_date: addISTDays(today, 3),
+      source: "form",
+      decided_at: systemClock().toISOString(),
+      decided_by: await memberIdOf(owner.email),
+    });
+    try {
+      await openToday(page, info);
+      await expect(
+        page
+          .locator('[data-slot="today-events"]:visible [data-slot="week-row"][data-kind="leave"]')
+          .filter({ hasText: /^Comp leave\s*You until / }),
+      ).toHaveCount(1);
+    } finally {
+      await serviceDelete(`leave_requests?id=eq.${comp.id}`);
+    }
     // Never money on an Admin's Today, and never another's attendance.
     await expect(page.locator("main")).not.toContainText(/₹|Revenue/);
     await expect(page.locator('[data-slot="today-attendance-row"]')).toHaveCount(0);
@@ -1116,13 +992,16 @@ test.describe("the Crew", () => {
       "the name is not cut",
     ).toBe(true);
 
-    // The week says until when, where and for whom, and nothing the list beside it says.
+    // The week says from when until when, where and for whom, and nothing the list beside it says; no
+    // label and no arrow on its lines (as drawn on 23 Dec 2026).
     const week = page.locator('[data-slot="my-day-events"]:visible');
     await expect(week).not.toContainText("founders day film");
     const event = week.locator('[data-slot="week-row"]').filter({ hasText: "workshop visit" });
+    await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("4 – 5 pm");
     await expect(event.locator('[data-slot="week-row-detail"]')).toHaveText(
-      `until 5 pm · MG Road · ${clientName(info)}`,
+      `MG Road · ${clientName(info)}`,
     );
+    await expect(week.locator('[data-slot="week-row"] svg')).toHaveCount(0);
     await tapAndBack(page, event.getByRole("link"), {
       opens: new RegExp(`/tasks/${visit}$`),
       shows: async () => {

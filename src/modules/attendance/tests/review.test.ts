@@ -9,8 +9,9 @@ import {
   type PendingDay,
   pendingDayRows,
   pendingDetail,
+  pendingShort,
   pendingLabel,
-  pendingNeedsNoLook,
+  pendingLate,
   pendingOutcome,
   sortPending,
   isRoutineDay,
@@ -310,7 +311,26 @@ describe("the Attendance group's rows", () => {
     );
   });
 
-  it("writes the Owner's Today row's one fact, what and when (22 Dec 2026)", () => {
+  it("writes the Owner's Approvals row's one fact: what the day is, and which (22 Dec 2026)", () => {
+    const today = "2026-10-09";
+    const row = (over: Parameters<typeof pending>[0]) => pendingShort(pending(over), today);
+    // Proposed by the 23:59 job: the line says so (owner 9 Oct, again 23 Dec 2026).
+    expect(row({ submittedChoice: null, finalStatus: "absent", workDate: "2026-10-08" })).toBe(
+      "Absent (proposed) · Thu 8",
+    );
+    expect(row({ workDate: "2026-10-07", lateMinutes: 31 })).toBe("31 min late · Wed 7");
+    // Exact, never rounded to the half hour.
+    expect(row({ workDate: today, lateMinutes: 65 })).toBe("1 h 5 min late · Today");
+    expect(row({ workDate: "2026-10-04", isDayOff: true })).toBe("Day off worked · Sun 4");
+    expect(row({ workDate: "2026-10-07", onApprovedLeave: true })).toBe(
+      "Present on a leave day · Wed 7",
+    );
+    expect(row({ workDate: today, submittedChoice: "half_day" })).toBe("Half day · Today");
+    expect(row({ workDate: today })).toBe("Present · Today");
+    expect(row({ workDate: "2026-09-30" })).toBe("Present · Wed 30 Sep");
+  });
+
+  it("writes the Owner's Today row's one fact, what and when, as he walked it (23 Dec 2026)", () => {
     // A proposed absence from the 23:59 job: which day.
     expect(
       pendingDetail(
@@ -325,13 +345,13 @@ describe("the Attendance group's rows", () => {
         "2026-10-09",
       ),
     ).toBe("Present · started 10:12 am");
-    // An earlier day says the day alone (its start is in the review panel), another month's its month.
+    // An earlier day says when it started too, so a late start never reads as any other day.
     expect(
       pendingDetail(
         pending({ workDate: "2026-10-07", startedAt: "2026-10-07T08:35:00Z" }),
         "2026-10-09",
       ),
-    ).toBe("Present · Wed 7");
+    ).toBe("Present · Wed 7, started 2:05 pm");
     expect(pendingDetail(pending({ workDate: "2026-09-30" }), "2026-10-01")).toBe(
       "Present · Wed 30 Sep",
     );
@@ -678,6 +698,16 @@ describe("pendingDayRows (L8: one row per person on the Owner's Today)", () => {
     ]);
     expect(mixed[0]?.kind === "person" && mixed[0].person.label).toBe("2 days to review");
   });
+
+  it("says a late start's own line in the panel: by how much, and why", () => {
+    expect(pendingLate(pending({ lateMinutes: 31, lateReason: "Rain, no autos" }))).toEqual([
+      { label: "Late", value: "31 min · “Rain, no autos”" },
+    ]);
+    expect(pendingLate(pending({ lateMinutes: 95, lateReason: null }))).toEqual([
+      { label: "Late", value: "1 h 35 min" },
+    ]);
+    expect(pendingLate(pending({}))).toEqual([]);
+  });
 });
 
 describe("v3.2 Today: the routine days and the In count", () => {
@@ -695,22 +725,6 @@ describe("v3.2 Today: the routine days and the In count", () => {
     );
     expect(isRoutineDay(pending({ startedAt: STARTED, isDayOff: true }), true)).toBe(false);
     expect(isRoutineDay(pending({ startedAt: STARTED, onApprovedLeave: true }), true)).toBe(false);
-  });
-
-  it("v4.7.2: only an on-time Present reads neutral on its pending chip; the rest stay amber", () => {
-    expect(pendingNeedsNoLook(pending({ startedAt: STARTED }))).toBe(true);
-    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, note: "Worked from home" }))).toBe(
-      true,
-    );
-    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, lateMinutes: 12 }))).toBe(false);
-    expect(pendingNeedsNoLook(pending({ startedAt: null }))).toBe(false);
-    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, proposedBySystem: true }))).toBe(false);
-    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, submittedChoice: null }))).toBe(false);
-    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, submittedChoice: "half_day" }))).toBe(
-      false,
-    );
-    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, isDayOff: true }))).toBe(false);
-    expect(pendingNeedsNoLook(pending({ startedAt: STARTED, onApprovedLeave: true }))).toBe(false);
   });
 
   it("a day with no set hours is never routine: no late minutes does not mean on time (M5)", () => {

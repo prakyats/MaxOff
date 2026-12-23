@@ -9,7 +9,9 @@ import { leaveDates } from "../src/modules/leave/domain/requests";
 
 import {
   animationsSettled,
-  hydrated,
+  approvalRowOf,
+  openApprovals,
+  openReview,
   resetAttendanceAndLeave,
   rpcAs,
   serviceSelect,
@@ -276,9 +278,6 @@ test("a change says which leave it changes, on the new request alone; a plain re
   browser,
 }, info) => {
   await resetAttendanceAndLeave(memberId(info));
-  const [member] = await serviceSelect<{ full_name: string }>(
-    `members?id=eq.${memberId(info)}&select=full_name`,
-  );
   const as = person(info);
   const ask = (from: number, to: number) =>
     rpcAs<string>(as, PASSWORD, "leave_submit", {
@@ -336,25 +335,23 @@ test("a change says which leave it changes, on the new request alone; a plain re
     );
   }
 
-  // The Owner: what each asks for, and in its panel the leave it changes or cancels.
+  // The Owner: what each asks for on its row, and in its panel the leave it changes or cancels.
   const context = await browser.newContext({ storageState: storageStateFor("owner") });
   const owner = await context.newPage();
-  await owner.goto("/approvals");
-  await hydrated(owner);
-  const waiting = owner
-    .locator('[data-slot="approval-group"][data-group="leave"] [data-slot="approval-row"]')
-    .filter({ hasText: member!.full_name });
+  await openApprovals(owner);
+  const waiting = approvalRowOf(owner, "leave", memberId(info));
   await expect(waiting).toHaveCount(3);
-  for (const [title, fact] of [
-    ["Change to half day · morning off", `Changes\nLeave ${changed}`],
-    ["Cancel leave · 4 days", `Cancels\nLeave on ${leaveDates(inDays(50), inDays(53))}`],
-    ["Leave · 2 days", null],
+  for (const [line, fact] of [
+    [/^Change to half day \(morning off\) · /, `Changes\nLeave ${changed}`],
+    [/^Cancel leave · /, `Cancels\nLeave on ${leaveDates(inDays(50), inDays(53))}`],
+    [/^[A-Z][a-z]{2} \d/, null],
   ] as const) {
-    const asked = waiting.filter({
-      has: owner.locator('[data-slot="approval-title"]', { hasText: new RegExp(`^${title}$`) }),
-    });
-    await asked.getByRole("button", { name: "Review" }).click();
-    const sheet = owner.locator('[data-slot="review-sheet"]');
+    const lines = (await waiting.locator('[data-slot="approval-detail"]').allInnerTexts()).map(
+      (text) => text.replace(/\s/g, " "),
+    );
+    const at = lines.findIndex((text) => line.test(text));
+    expect(at, `${line} among ${lines.join(" | ")}`).toBeGreaterThanOrEqual(0);
+    const sheet = await openReview(waiting.nth(at));
     await expect(sheet).toBeVisible();
     const words = (await sheet.innerText()).replace(/\n+/g, "\n");
     if (fact) expect(words).toContain(fact);

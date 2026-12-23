@@ -178,7 +178,7 @@ export const ADMIN_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open Today. On a laptop Team today sits on the right above This week; on a phone it comes right after Needs you.",
-                "When the list is long, tap “Show all 11 · 1 on leave” to see everyone in place: it says who is away among the names it hides. “Show fewer” folds it again.",
+                "When the list is long, tap “Show all 11 · 6 free · 1 on leave” to see everyone in place: it says how many are free and who is away among the names it hides. “Show fewer” folds it again.",
                 "Tap “Calendar ›” to open today on the Calendar, where the Day says who is booked, by whom and when, and who is free, and “+ New task” books someone.",
               ],
             },

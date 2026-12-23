@@ -1202,6 +1202,25 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
+  // The Owner's (22 Dec 2026): its first group's heading and first one-line row, whichever kind leads
+  // (what other specs left waiting, or the task made here).
+  {
+    role: "owner",
+    path: "/approvals",
+    marker: 'data-slot="loading-approvals"',
+    hold: "/rest/v1/tasks",
+    fixture: "task to check",
+    trace: {
+      "first heading": {
+        held: '[data-slot="loading-approval-group"] > :first-child',
+        settled: '[data-slot="approval-group"] > :first-child',
+      },
+      "first row": {
+        held: '[data-slot="loading-approval-group"] li',
+        settled: '[data-slot="approval-row"]',
+      },
+    },
+  },
 ];
 
 /** What a screen's own data is named by: two screens at one path (`name`) never share it. */
@@ -1404,9 +1423,15 @@ async function makeFixture(
     approving_admin_id: fixture === "task to check" ? await memberIdOf(admin.email) : null,
     ...(fixture === "task page" ? { stages: ["Rough cut", "Colour grade"] } : {}),
   });
-  // Handed in: it waits for the Admin's check.
+  // Handed in: it waits for the Admin's check; for the Owner's screen, checked: it waits for them.
   if (fixture === "task to check") {
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: id });
+    if (role === "owner") {
+      await rpcAs(admin.email, admin.password, "task_review", {
+        task_id: id,
+        decision: "approved",
+      });
+    }
   }
   // The task page's Chat: the Owner's comment and the Staff member's reply.
   if (fixture === "task page") {
