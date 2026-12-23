@@ -4,7 +4,7 @@ import { LinkIcon } from "lucide-react";
 import { useState } from "react";
 
 import { sizeWords } from "@/core/lib/size-words";
-import { DetailRow, RowTile } from "@/core/ui/composites/quiet-row";
+import { DetailRow, RowTile } from "@/core/ui/composites/detail-row";
 import { ReviewSheet } from "@/core/ui/composites/review-sheet";
 import type { ListedFile, ListedLink, ReceivedByLink } from "@/modules/handin";
 import {
