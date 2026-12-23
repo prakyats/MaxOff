@@ -9,7 +9,7 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 **On `main` with v7.5 and v4.10.2**, whose changes to the same files are settled here (below, "Joined with v7.5 and v4.10.2").
 
 **Built**
-- Migration `20261222184000_uploads_one_place`, pgTAP **210** (214 checks). Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
+- Migration `20261223022000_uploads_one_place`, pgTAP **210** (214 checks). Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
 - One rule for who may add files which way, `app.upload_way(task, way)`. The read and every write ask it.
 - The task's Admins (`app.upload_manager`) also are an Admin on the task and one who coordinates any freelancer on it. They add, leave out and put back their own files without being on the task (`app.handin_actor`). Noted, Start and Mark done are as strict as before.
 - Files that came by the upload link belong to a version: counted, handed in, ticked to redo, moved to "Earlier versions" as "‹sender› - ‹name›".
@@ -46,7 +46,8 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 - **New on top:** a file left out on another device stops on this one as soon as the page says so (`settleLeaving`), and picked again it is a new file. An answer about a try that was cancelled changes nothing any more (`core/upload/engine.ts`): before, a file picked again right after ✕ could wait for ever.
 - **When the session ends while files are sent**, they wait, v7.5's notice says why, and they go on after a sign-in from another tab (`answered` in `adding-engine.ts`). A file's end never re-reads the page meanwhile.
 - The rights v7.5 gave to functions re-created here stay. New for the server only: `app.upload_way`, `app.handin_actor`, `app.handin_waits_for`, `app.handin_link_files`, `app.handin_space_held`, `app.upload_was_gone`, `public.handin_file_no_room`. For members too: `app.upload_moving` (pure arithmetic on times).
-- `phase-v55` (the two Google apps) adds one internal helper: 183 once both are in.
+- **The Drive connection (#249) and the calm Today (#248) are joined too** (23 Dec): `00_core_base` counts 183 internal functions; the race test of a left-out file also has a file somebody put there by hand (`handin.spec.ts`); Settings names both Google values when they were pasted into each other's box.
+- **The owner's answers of 23 Dec** (every new way is a yes) are in `kickoff-decisions.md` and ADR-0010.
 - `removeTasksTitled` in `e2e/helpers.ts` now removes a task's upload links, senders and files too, in the right order.
 
 **Tell the owner on release day:** switch "Has hand-in" off for Meeting and on for Shoot (advisor's plan, release 8).

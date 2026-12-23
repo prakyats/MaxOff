@@ -147,6 +147,14 @@ Every "Kickoff N decisions" block that was in PROGRESS.md, unchanged, with its s
     - From Mark done on, nobody adds files; Request changes or Reopen opens it again. A task type with hand-in off has Uploads for nobody. The Crew see only the number of files that came by the upload link. When a pasted link has finished copying, nothing else happens: no notice, and the task does not move on by itself.
     - The first release has today's two ways. Paste a Drive link follows in a release of its own.
     - **Try again on a pasted link** that stopped or failed is always the Owner's and the task's Admins' too, whoever pasted it (owner, 22 Dec 2026, 22:08 IST). After Mark done nobody is asked to.
+    - **Held against what was decided before, and confirmed (owner, 23 Dec 2026, 09:07 IST, on a page with each earlier decision and its reason):** every new way is a yes.
+      - A file that came by the upload link and is ticked to redo moves into "Earlier versions" when the next version is handed in. It is never deleted. (19 Nov: MaxOff never moves these files, so nothing gets lost; 18 Dec: "Upload-link folders are unchanged".)
+      - Mark done doesn't wait for a file that has stood still for 15 minutes; it reads "Stuck" and isn't handed in. (25 Nov: it waits, so nothing half sent is handed in.)
+      - "Stop link" only stops the link; Mark done finishes the task, and stops the link too. (14 and 19 Nov: "All files received" also marked a freelancer's task done.)
+      - Stop link, then Create an upload link, in place of "Make a new link". (19 Nov: to replace a link that reached the wrong person at once.)
+      - An older version is one line, "Version 1 · Sent back". (18 Dec: the v2 / v1 switch.)
+      - Settings, Task types: "Takes files". (25 Nov: "Has hand-in"; the switch itself is unchanged.)
+      - On the task page: the empty chat box says "Message everyone on this task…" (23 Oct: "Message ‹first name›…"); opening a task on a laptop counts its chat as read, because the chat is beside the work; what is needed from the reader is written only when no button says it (30 Sep: always a line).
   - (3) **The page inside a task: option B, with the chat on the right.** On a laptop the action buttons stay at the top of the right column; under them, Details and Chat take turns. The column is 15 to 20 % narrower than drawn (about 390 px at 1280, 420 px at 1440). The chat keeps its enlarge button at the top, which opens it over the whole screen, as today. A phone keeps its layout. This is the chat beside the work left for later on 18 Dec; it replaces the laptop part of point (1) of "v5.0 task page layout" above.
   - (4) **Two-step sign-in is optional, and off by default:** "it should be an option in a settings to enable it. it shouldnt be on by default".
   - (5) **The Me page: version B.** A short list that fits one phone screen, with the devices one tap in.
