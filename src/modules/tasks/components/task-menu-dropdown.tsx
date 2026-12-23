@@ -30,6 +30,8 @@ export type TaskMenuDropdownProps = {
   title: string;
   entries: readonly TaskMenuEntry[];
   onPick: (key: TaskMenuPick) => void;
+  /** The menu is opening by a tap here (the stand-in says so itself). */
+  onOpen: () => void;
   /** The stand-in was tapped before this code had arrived: open at once. */
   defaultOpen: boolean;
 };
@@ -40,9 +42,20 @@ export type TaskMenuDropdownProps = {
  * Radix menu draws nothing until it is opened. Each pick hands off to `TaskMenu`, which holds the
  * dialogs.
  */
-export function TaskMenuDropdown({ title, entries, onPick, defaultOpen }: TaskMenuDropdownProps) {
+export function TaskMenuDropdown({
+  title,
+  entries,
+  onPick,
+  onOpen,
+  defaultOpen,
+}: TaskMenuDropdownProps) {
   return (
-    <DropdownMenu defaultOpen={defaultOpen}>
+    <DropdownMenu
+      defaultOpen={defaultOpen}
+      onOpenChange={(open) => {
+        if (open) onOpen();
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <TaskMenuTrigger />
       </DropdownMenuTrigger>

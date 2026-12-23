@@ -107,13 +107,14 @@ test.describe("as the Owner", () => {
     await chooseTaskType(page, form, "Shoot / Site Visit");
     const fields = form.locator('[data-slot="task-fields"]');
     await fields.getByLabel("When", { exact: true }).fill(tomorrow);
-    await fields.getByLabel("From", { exact: true }).fill("14:00");
-    await fields.getByLabel("To", { exact: true }).fill("16:00");
-    const picker = await openPeoplePicker(page, form);
-    await expect(picker.locator('[data-slot="picker-list"]')).not.toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
+    // The morning first: a small team can have nobody left at the film's own time (staging has one
+    // Admin and one Crew member, both on it), and then "Free then" is rightly not there.
+    await fields.getByLabel("From", { exact: true }).fill("10:00");
+    await fields.getByLabel("To", { exact: true }).fill("11:00");
+    let picker = await openPeoplePicker(page, form);
+    const answered = () =>
+      expect(picker.locator('[data-slot="picker-list"]')).not.toHaveAttribute("aria-busy", "true");
+    await answered();
     const words = (group: string) =>
       picker.locator(
         `[data-slot="picker-${group}"] :is([data-slot="picker-line"], [data-slot="picker-chip"])`,
@@ -122,12 +123,20 @@ test.describe("as the Owner", () => {
       "Free then",
     );
     await expect(words("free").filter({ hasText: /\bfree\b/i })).toHaveCount(0);
-    expect(
-      await words("busy")
-        .filter({ hasText: /^Shoot \/ Site Visit 2 – 4 pm · booked by / })
-        .count(),
-      "the two people on the film",
-    ).toBeGreaterThanOrEqual(2);
+    await closePeoplePicker(page);
+    await fields.getByLabel("From", { exact: true }).fill("14:00");
+    await fields.getByLabel("To", { exact: true }).fill("16:00");
+    picker = await openPeoplePicker(page, form);
+    await answered();
+    await expect
+      .poll(
+        () =>
+          words("busy")
+            .filter({ hasText: /^Shoot \/ Site Visit 2 – 4 pm · booked by / })
+            .count(),
+        { message: "the two people on the film" },
+      )
+      .toBeGreaterThanOrEqual(2);
     await closePeoplePicker(page);
     await press(info, form.getByRole("button", { name: "Cancel" }));
     await press(info, page.getByRole("alertdialog").getByRole("button", { name: "Discard task" }));

@@ -4,6 +4,31 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.15.0: The calm Calendar (`calm-calendar`)
+
+**Not released yet.** After the calm Tasks and the calm Approvals. Release candidate: `calm-calendar` at the head named in the READY FOR OWNER
+post. The Owner tags it after the phone walk (`docs/handoff/calm-calendar-owner-walk-script.md`).
+
+**What ships (the Owner's approved pictures, 22 Dec 2026), for the Owner and the Admins:**
+- **The Week** says each booking once: when, what, who. A booking an Admin can't open, or one your filters hide, says the time,
+  who booked it and who is on it, never what it is, so nobody who is booked looks free. "Free" names one or two people, or says
+  how many. A finished shoot is grey with a tick.
+- **The Day, and the day on a phone,** say who booked whom, and when ("Ravi K · 11 am – 1 pm · by Asha"), who is on leave and
+  who is free, by first name, beside or under the day's own lines. No headings, no counts.
+- **A leave request still waiting** is an amber hourglass beside the name, on the laptop's month too; the words are one tap in.
+- **"+ New task"** on the Day and the phone's day no longer repeats the date that is on the screen; it still opens on that day.
+- The pop-up from the month and the phone's day sheet are exactly as they were.
+- **Mended from the calm Tasks (v4.13.0): Edit's people list no longer moves under the pointer** (Owner and Admins). Who is free
+  is asked for as the ⋯ menu opens, so the list stands sorted when the form comes; on a slow connection it is a grey outline
+  until then. In New task the list still sorts itself when you set the date.
+- **Fixed for everyone:** Back from a task opened in the Day view, or in the day under the calendar on a phone, returns to the
+  day you had chosen. It used to show the day the calendar had opened on.
+
+**What the Crew will notice:** Back returns to the day they were on, and on their calendar the white "now" line no longer runs
+through a booking's name.
+
+**After the release, on its own:** nothing runs. No migration.
+
 ## v4.14.0: The calm Approvals, with the Crew's week (`calm-approvals`)
 
 **Not released yet.** Built on top of the calm Today and the calm Tasks. The Owner tags it after the phone walk
@@ -82,9 +107,9 @@ leaves off is one tap in, with Back to the same place.
   due 6 pm · Riverside Cafe"), as Today and My Day do.
 - **New task, "Who's on it?":** "Free" is said once, by the heading, and people go by first name, so more of them are in view.
   Who is booked, by whom and when is still said.
-- **New task and Edit stay still while MaxOff checks someone's day** (Owner and Admins). The answer used to push the form
-  down, so a tap could land on the wrong field. In Edit, what is wrong with someone's day, and who is busy that day, is said
-  once, under the names.
+- **In New task and Edit, the form stays still while MaxOff checks someone's day** (Owner and Admins). The answer used to push
+  the form down, so a tap could land on the wrong field. In Edit, what is wrong with someone's day is said once, under the
+  names. The people list beside the form still sorts itself when the answer comes, as before (Edit's is mended in v4.15.0).
 
 **What the Crew will notice:** My tasks tells them more on each task, as My Day does.
 
