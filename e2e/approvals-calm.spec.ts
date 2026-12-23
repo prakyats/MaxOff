@@ -345,8 +345,14 @@ test("from an alert, the bell, a report or a message every request is on screen,
     await inFull(/\/approvals\?all=all$/);
   }
 
-  // By the tab it opens calm: the oldest three.
-  await openApprovals(page, info);
+  // By the menu it opens calm, the oldest three, also right after an alert had shown them all.
+  await page.goto(`/open?to=${encodeURIComponent("/approvals")}`);
+  await inFull(/\/approvals\?all=all$/);
+  await tab(page, "Today").click();
+  await expect(page).toHaveURL(/\/today$/);
+  await hydrated(page);
+  await tab(page, "Approvals").click();
+  await expect(page).toHaveURL(/\/approvals$/);
   await expect(rows).toHaveCount(3);
   await clearApprovals();
 });

@@ -36,6 +36,7 @@ Each step: **do this → you should see this.**
 ## Small things that differ from before (one line each, as you asked on 23 December)
 On Approvals:
 - "Approve all…" sends only what stood there when you tapped it. A request that arrives while the question is open waits for you. The same on an Admin's Approvals.
+- "Approve 5 on time…" no longer counts a day you approved on its own line a moment before. The days approved are the same.
 - On a laptop the line under the title ("Everything waiting for your decision, oldest first.") is gone, as in your picture. The ? on a phone still has it.
 
 On Today, since this morning:

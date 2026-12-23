@@ -309,11 +309,10 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
     )
     .filter({ hasText: name });
   await expect(todayRow.locator('[data-slot="approval-kind"]')).toHaveText("Leaving early");
-  // The time alone (owner 22 Dec 2026): the reason is on the row it opens, below.
+  // When, and why, beside its Approve (the reason put back 23 Dec 2026).
   await expect(todayRow.locator('[data-slot="approval-detail"]')).toHaveText(
-    /^\d{1,2}(?::\d{2})?\s[ap]m$/,
+    /^\d{1,2}(?::\d{2})?\s[ap]m\s·\s“Doctor's\sappointment\sat\s5”$/,
   );
-  await expect(todayRow).not.toContainText("Doctor");
   // v3.2 (one truth spec §A): how long it waited shows only from a day; just asked, none.
   await expect(todayRow.locator('[data-slot="approval-waiting"]')).toHaveCount(0);
   await expect(todayRow.locator("[data-variant]")).toHaveCount(1);
