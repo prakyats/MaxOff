@@ -329,38 +329,38 @@ Daily work allotted to people. **Only the Owner and Admins create tasks.**
 ### 4.9 Work submissions: files and Drive links
 Submitting work on a task is **optional** and never required before Done. **Submissions are versioned** (v1, v2, …), nothing is replaced, and each version keeps its uploader, time, reviewer, comments and decision.
 
-There are two ways to submit, and MaxOff picks the right one automatically:
+**One Uploads place on the task, one button, three ways in** (owner, 22 Dec 2026, v5.5; WORKFLOWS §5C.1, §5D). It replaces September's plan (photos up to 25 MB and videos up to 100 MB kept in MaxOff, larger ones as a link to the person's own file), which was never built:
 
-| What | How | Limit |
+| Way in | For | Who has it |
 |---|---|---|
-| **Photos** and documents | Uploaded in MaxOff, straight from the browser to storage | **25 MB** per file |
-| **Short videos** | Uploaded in MaxOff the same way | **100 MB** per file |
-| **Large videos** | The person pastes a **Google Drive link** to their own file | No limit |
+| **Upload files** | What is on this phone or laptop | The Crew on the task; the task's Admins; the Owner on a task they are on |
+| **Upload link** (v4.5) | Someone outside the team sends files, with no login | The task's Admins and the Owner, never the Crew |
+| **Paste a Drive link** | A file or a whole folder in somebody's Google Drive: MaxOff copies it | As Upload files |
 
-- If a file is too big to upload, MaxOff says so and asks for a Drive link instead. Staff never need access to the company Drive.
-- **Originals are kept untouched, at full quality.** iPhone HEIC files, RAW files and large JPEGs are stored exactly as taken. For display, MaxOff makes a small JPEG **preview** so the photo opens in any browser, on any device. Reviewers can always open or download the original. Nothing is ever compressed or resized. Previews are kept even after the original leaves MaxOff (§4.10).
-- The Owner and Admin can preview (images, video, PDF), download, comment, approve or request changes, always against a specific version.
-- Downloads use short-lived private links. SVGs are sanitized. No transcoding.
+- **Any kind and any size, at full quality** (owner, 14 and 25 Nov, 10 Dec 2026). Originals are kept exactly as taken: nothing is compressed, resized or re-encoded, and MaxOff makes no small pictures of them. A file goes from the person's device straight into the studio's Drive; MaxOff keeps no copy of its own.
+- **Who opens them:** the Owner and the task's Admins, in Drive, from the task. The Crew read the names and sizes of the team's files and, of those that came by the upload link, only how many. They never get into the studio's Drive.
+- The Owner and the Admin comment, approve or request changes, always against a specific version, and tick the files to redo (owner, 18 Dec 2026).
+- A task type that never has files (meetings, calls) takes none: the Owner's setting per type.
+- A link written in the Mark done note, the brief or the chat stays an ordinary link.
 
-### 4.10 Google Drive archive
-> **Deferred past the launch** (owner, 2026-09-27; ROADMAP 8.3 and 8.4b). Until it lands, a pasted Drive link points at the person's **own** file (if they delete or unshare it, that version's content is gone), and uploaded originals stay in MaxOff storage with no retention cleanup; nothing is deleted before a Drive copy exists.
-
-Google Drive is the **permanent home** for everything submitted. MaxOff is the working copy.
+### 4.10 Google Drive
+The studio's **Google Drive is the permanent home** of everything handed in, and the only place it is kept (ADR-0010 and its amendments; built with v4.0, v4.5, v5.0 and v5.5).
 
 - MaxOff is connected to **one company Google account** (personal Gmail, no Workspace). Only the Owner connects or reconnects it in Settings. Staff have no access to it.
-- **Every uploaded file is copied to Drive.** **Every pasted video link is copied into the company Drive**, server to server through Google's own copy function, so nothing passes through MaxOff and it takes seconds. The company copy survives even if the employee later deletes theirs.
-- **Folders and names are created by MaxOff.** The person filling in the task fills in nothing:
+- **Folders and names are made by MaxOff.** The person filling in the task fills in nothing. One folder per task, so its final files sit together (owner, 10 and 18 Dec 2026):
   ```
-  MaxOff Archive/
-    Clients/<Client>/<YYYY-MM>/Photos|Videos/
-      2026-10-07_Reel-4-Ambience_v1_Rahul_01.HEIC
-    Internal/<YYYY-MM>/Photos|Videos/
+  Clients/<Client>/<YYYY-MM>/<DD> - <task>/      (Internal/… for a task with no client)
+    v2 - <file>                what the team added, with the version it was for
+    v2 - <folder or file>/     a pasted Drive link, copied with its folders
+    <sender>/…                 what came by the upload link, as it was sent
+    Earlier versions/          what a newer version replaced
   ```
-  Each Drive file's description holds a link back to its MaxOff task.
-- **A private or unreachable link** is detected the moment it's pasted. The task shows **"Link is private – not archived"**, the employee is notified with instructions to set *anyone with the link can view*, and MaxOff keeps retrying and archives as soon as access is granted. It **doesn't block** approval, but the Owner sees the warning.
-- **Storage cleanup:** MaxOff deletes its own copy of photos after **90 days** and videos after **30 days**, and **only when the Drive copy is confirmed**. The Drive archive is kept forever. Old versions are removed on the same rule. Only **originals** are subject to this rule; the small JPEG previews are kept so the task page still shows the work. Logos and avatars are not submissions and are never archived or cleaned up this way.
-- If the Google connection expires (which happens with personal accounts), MaxOff shows the Owner a **"Reconnect Google Drive"** banner and queues everything until it's back. Nothing is lost and nothing is deleted while the queue is waiting.
-- Settings show how much storage MaxOff and Drive are using, with a warning before either runs low.
+- **A pasted link is copied, never only linked:** Google copies it inside Drive, nothing passes through the person's phone or MaxOff, and every file is checked against its original. The studio keeps its copy even when the sender deletes theirs.
+- **Only what anyone with the link can open is copied.** A private link is said the moment it is pasted, and whoever pasted it is asked to have it opened. MaxOff looks again every day for 7 days, then stops and tells the task's Admins. It never holds up Mark done or approval.
+- **Leaving out a wrong file frees the space** until Mark done (Drive's trash, 30 days, with Put back). Nothing handed in is ever deleted or put in the trash by MaxOff.
+- If the Google connection expires, the Owner is told and uploads wait until it is back. Nothing is lost.
+- Settings show how full the Drive is; the Owner is warned at 80 % and at 90 %.
+- Logos, avatars and receipts aren't submissions: they stay in MaxOff's own storage.
 
 ### 4.11 Notifications
 - **Mandatory.** Users can't turn them off. They go only to the **relevant** people (see WORKFLOWS §9 for who receives what).
@@ -506,7 +506,7 @@ There's **no monthly paid-leave allowance** and **no salary in MaxOff**: the Own
 ## 5. Out of scope for the prototype
 **Freelancer payments** (owner decision 2026-09-27: out of scope for the pilot; when they come they are Owner-only money through `modules/revenue`, never on the person record) · GST invoice generation and invoicing · client login or portal · WhatsApp · native mobile app · timesheets or time tracking · social publishing · AI features inside MaxOff · HR leave policies and general leave balances (the only balance is Owner-granted comp leave, §4.3a) · task dependency engine · payroll and salary records (the Owner works out pay from the month summary, §4.18) · accounting integration · leads pipeline · client-facing financial reports · custom RBAC roles · multi-tenant SaaS (billing, sign-up, org admin).
 
-**Deferred past the launch** (owner decision 2026-09-27; ROADMAP "Deferred past the launch"): the Google Drive archive (§4.10) with the Drive half of link submissions, exports (§4.13), the activity-history search screen (§4.14) and global search (§4.15). Nothing is dropped: they follow the launch, in that order.
+**Deferred past the launch** (owner decision 2026-09-27; ROADMAP "Deferred past the launch"): ~~the Google Drive archive (§4.10) with the Drive half of link submissions~~ (built since: v4.0 to v5.5), exports (§4.13), the activity-history search screen (§4.14) and global search (§4.15). Nothing is dropped: they follow the launch, in that order.
 
 ## 6. Quality bar ("production level")
 | Area | Requirement |

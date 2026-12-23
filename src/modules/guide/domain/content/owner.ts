@@ -785,13 +785,13 @@ export const OWNER_GUIDE: Guide = {
               'Its row shows that it is copying, whoever pasted it; tap it to see how far it is ("34 of 118 files"). Once it is in, ↗ there opens the copy in Drive.',
             ),
             next(
-              "What was copied is handed in with the task, under the name of whoever pasted the link. Nobody is told when a copy finishes. Google's time is nobody's: a link pasted before the due time is on time, and the task isn't overdue while it is copied.",
+              "What was copied is handed in with the task, under the name of whoever pasted the link. Nobody is told when a copy finishes; whoever pasted the link hears only when more is missing than MaxOff said before the copy. Google's time is nobody's: a link pasted before the due time is on time, and the task isn't overdue while it is copied.",
             ),
             note(
               '"No room" is yours to put right, and you are told. A tenth of the studio\'s Drive always stays free, so a link that doesn\'t fit is refused before anything is copied. Free some space, then tap "Try again" on the link.',
             ),
             note(
-              '"Private" means MaxOff can\'t open the link: its owner has to set it to "Anyone with the link" in Google Drive. MaxOff looks again every day for 7 days. "2 not copied" means the rest is in: tap the row, then "See which" for the names and why.',
+              '"Private" means MaxOff can\'t open the link: its owner has to set it to "Anyone with the link" in Google Drive. MaxOff looks again every day for 7 days, then stops and tells the task\'s Admins. "2 not copied" means the rest is in: tap the row, then "See which" for the names and why.',
             ),
             note(
               '"Paused" carries on by itself: Google copies only so much a day, or Drive needs reconnecting (Settings, then Google Drive). "Stuck" hasn\'t moved for 30 minutes. "Try again" is yours on every task, whoever pasted the link, until it is marked done.',

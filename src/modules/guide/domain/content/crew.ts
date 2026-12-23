@@ -801,11 +801,11 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: '"Private" means MaxOff can\'t open the link. Tap "Ask the sender" and send them the message: they set the link to "Anyone with the link" in Google Drive. MaxOff looks again every day for 7 days; "Check again" looks now.',
+              text: '"Private" means MaxOff can\'t open the link. Tap "Ask the sender" and send them the message: they set the link to "Anyone with the link" in Google Drive. MaxOff looks again every day for 7 days, then stops and tells the task\'s Admin; "Check again" looks now.',
             },
             {
               kind: "note",
-              text: '"2 not copied" means the rest is in. Tap the row, then "See which" for the names and why. "Try again" takes only what is missing.',
+              text: '"2 not copied" means the rest is in. Tap the row, then "See which" for the names and why. "Try again" takes only what is missing. You are told when more is missing than MaxOff said before the copy.',
             },
             {
               kind: "note",
