@@ -80,6 +80,7 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 
 **Put back on 23 Dec 2026** (the owner: "don't remove anything explicitly without asking me"; our own comparison of every page, both builds, 20 tasks, seven people), each with a test
 - **Older versions, whole again in the panel:** how many files and how big, why it was late, everyone who sent by the link (a tap opens their files, as on the live card), what was left out and by whom, and how its link ended.
+- **"Handed in with a note only."** (or "without files.") with who and when, for everyone and also once the task is complete; in the panel for an older version. **A link made with an older key** says so on its row, and "Create an upload link" replaces it.
 - **↗ on every file** also for an Owner or Admin who does the task's work; **Open in Drive** as long as the task has a folder, also right after changes were asked for; "Check before opening" on the card itself.
 - **A tap on any row opens the panel**, for the Crew too: Drive's name, sizes, who and when are one tap in for everyone.
 - **The link:** everyone together ("2 people · 30 of 33 files · 51.4 GB"; one person with two links is one), "2 in progress · 1 still to send", "looks finished", how long it works, and a link that stopped unused. Stop link warns while somebody sends, and says who has been told.

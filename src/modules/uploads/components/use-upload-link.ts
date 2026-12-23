@@ -21,6 +21,7 @@ import {
   CARD_POLL_MS,
   cardIsMoving,
   everyoneSent,
+  madeWithOldKey,
   sendersInView,
   stillUploadingWords,
 } from "../domain/card-view";
@@ -194,6 +195,8 @@ export function useUploadLink({
     card,
     at: new Date(at),
     live,
+    /** Nobody stopped it, and it works for nobody: it isn't sealed with the key of now. */
+    oldKey: madeWithOldKey(card) && !making.pending,
     /** The version in view's link has stopped: who did and when is said, also when nobody used it. */
     stoppedHere: card?.state === "stopped" && inView,
     senders,

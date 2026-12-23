@@ -9,6 +9,7 @@ import {
   senderWord,
   stillUploadingWords,
   sendersInView,
+  madeWithOldKey,
 } from "../domain/card-view";
 import {
   activityWords,
@@ -654,5 +655,20 @@ describe("the sheet's groups (v4.5.1 G3)", () => {
     expect(current.map((f) => f.id)).toEqual(["2", "4"]);
     expect(removed.map((f) => f.id)).toEqual(["1", "3"]);
     expect(removedGroupWords(118)).toBe("118 removed in Drive");
+  });
+});
+
+describe("a link made with an older key", () => {
+  const card = (state: UploadCard["state"], sealed: boolean | null) =>
+    ({ state, link: sealed === null ? null : { sealed } }) as UploadCard;
+
+  it("is one nobody stopped that opens for nobody", () => {
+    expect(madeWithOldKey(card("active", false))).toBe(true);
+    expect(madeWithOldKey(card("looks_finished", false))).toBe(true);
+    // A working one, a stopped one, none, and a card that couldn't be read.
+    expect(madeWithOldKey(card("active", true))).toBe(false);
+    expect(madeWithOldKey(card("stopped", false))).toBe(false);
+    expect(madeWithOldKey(card("none", null))).toBe(false);
+    expect(madeWithOldKey(null)).toBe(false);
   });
 });

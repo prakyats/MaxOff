@@ -30,6 +30,7 @@ export { leftOutNote } from "./domain/left-out";
 export {
   formatSize,
   handedInSummary,
+  NO_FILES,
   handInTag,
   markDoneBlock,
   versionSummary,

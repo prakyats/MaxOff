@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(274);
+select plan(276);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -509,6 +509,12 @@ select is(pg_temp.arrives('sound'), 'done', 'another person''s arrives');
 select is(pg_temp.read('crew', 't') -> 'received', '{"files": 2, "more": true}'::jsonb, 'the Crew: two, and more are coming');
 select is(pg_temp.read('crew_k', 't') -> 'received', '{"files": 2, "more": true}'::jsonb, 'a freelancer''s coordinator the same');
 select is(pg_temp.read('adm_l', 't') -> 'received', 'null'::jsonb, 'the client''s Admin may only look: nothing of the link');
+-- A link made with an older key opens for nobody any more: nothing of its is coming (what came stays counted).
+create temp table older_key as select id, token_hash from public.upload_links where id = pg_temp.fx('link1');
+update public.upload_links set token_hash = null where id = pg_temp.fx('link1');
+select is(pg_temp.read('crew', 't') -> 'received', '{"files": 2, "more": false}'::jsonb, 'an older key: the Crew are not told that more are coming');
+select is(pg_temp.read('adm_c', 't') -> 'link_sending', '0'::jsonb, 'and nobody is sending');
+update public.upload_links l set token_hash = o.token_hash from older_key o where l.id = o.id;
 
 -- What each side reads -------------------------------------------------------------------------------------
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.read('crew', 't')) k),

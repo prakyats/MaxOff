@@ -90,6 +90,8 @@ export type UploadsCardProps = {
   /** The studio's Google Drive is connected: links are copied. */
   connected: boolean;
   handedIn: string | null;
+  /** Handed in, should it hold no files: "Handed in with a note only.", and who and when. */
+  without: { words: string; by: string | null } | null;
   /** Why the version in view was sent back, on a task cancelled since. */
   cameBack: ReactNode;
   earlier: EarlierVersion[];
@@ -202,6 +204,8 @@ export function UploadsCard(props: UploadsCardProps) {
   const ending = live && link.allSent && tell !== null;
   useTakesSolid(ending && props.solid);
   const linkFailed = props.link !== null && link.card === null;
+  /** There is a link, and it opens for nobody: said until a new one takes its place. */
+  const oldKey = open && link.oldKey;
   /** Only the upload link: it has its own row, and no Add more. */
   const linkOnly = ways.link && !ways.files && !ways.drive;
   const several = countWays(ways) > 1;
@@ -303,6 +307,7 @@ export function UploadsCard(props: UploadsCardProps) {
     link.senders.length === 0 &&
     !link.stoppedHere &&
     !live &&
+    !oldKey &&
     !linkFailed &&
     received === null &&
     earlier.length === 0;
@@ -384,12 +389,12 @@ export function UploadsCard(props: UploadsCardProps) {
             ) : null}
           </Head>
           {props.asked}
-          {props.handedIn !== null &&
+          {props.without !== null &&
           count === 0 &&
           files.rows.length + drive.rows.length === 0 &&
           received === null ? (
             <p data-slot="uploads-none" className="text-muted-foreground px-4 pb-2 text-sm">
-              Handed in without files.
+              <span>{props.without.words}</span> <span>{props.without.by}</span>
             </p>
           ) : null}
           <ul className="flex min-w-0 flex-col pb-2" aria-label="Files" data-slot="uploads-list">
@@ -424,6 +429,14 @@ export function UploadsCard(props: UploadsCardProps) {
                 label="Upload link"
                 state="Stopped"
                 onOpen={openPanel}
+              />
+            ) : null}
+            {oldKey ? (
+              <WorkingRow
+                slot="uploads-link-old-key"
+                mark={<LinkIcon className="size-4" />}
+                name="Upload link"
+                line="This link was made with an older key and no longer works. Make a new link."
               />
             ) : null}
             {linkFailed ? (

@@ -125,7 +125,9 @@ async function openTasks(page: Page, info: TestInfo): Promise<void> {
   if (isPhone(info)) await runInstalled(page);
   await page.goto("/tasks");
   await hydrated(page);
-  await expect(page.locator('[data-slot^="loading"]:visible')).toHaveCount(0);
+  // The page itself is up, not only its outline gone: before either stands there, no outline is on screen too,
+  // and a list read once in that moment is empty (CI 51398606071, 23 Dec 2026).
+  await expectSettled(page);
 }
 
 const part = (page: Page, slot: string) => page.locator(`[data-slot="${slot}"]:visible`);

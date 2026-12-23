@@ -781,8 +781,10 @@ begin
          or exists (select 1 from public.members f where f.id = v_task.primary_owner_id and f.engagement = 'freelance'
                     and f.status = 'active' and app.coordinator_of(f.id) = v_me.id));
   v_part := v_marks_done or v_no_files is distinct from 'not_yours';
-  -- People outside whose files are on their way by the upload link right now.
+  -- People outside whose files are on their way by the upload link right now. A link made with an older key
+  -- opens for nobody any more, so nothing of its is coming.
   select count(distinct f.uploader_id) into v_sending from public.upload_files f
+  join public.upload_links l on l.id = f.link_id and l.token_hash is not null
   where f.task_id = p_task_id and f.state = 'uploading'
     and app.upload_moving(f.last_moved_at, f.session_opened_at, f.created_at);
   -- The version in view: the open one, or the last one handed in.

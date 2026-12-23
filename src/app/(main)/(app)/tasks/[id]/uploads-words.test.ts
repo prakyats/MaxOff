@@ -10,6 +10,7 @@ import {
   receivedWords,
   redoChoice,
   waysOf,
+  withoutFiles,
 } from "./uploads-words";
 
 const none = { shown: false, reason: null } as const;
@@ -176,5 +177,13 @@ describe("Request changes' list tells two files of one name apart", () => {
     expect(
       redoChoice({ ...file, driveName: "v1 - C0001.MP4", relativePath: "Day 2", link: null }),
     ).toMatchObject({ name: "v1 - C0001.MP4", folder: "Day 2" });
+  });
+});
+
+describe("a version nobody added a file to", () => {
+  it("says what it was handed in with", () => {
+    expect(withoutFiles("The caption is in the brief")).toBe("Handed in with a note only.");
+    for (const none of [null, undefined, "", "  "])
+      expect(withoutFiles(none)).toBe("Handed in without files.");
   });
 });

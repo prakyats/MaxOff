@@ -750,7 +750,14 @@ test.describe("the approving Admin", () => {
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId, note: "Done" });
     await page.goto(`/tasks/${taskId}`);
     await hydrated(page);
-    await expect(place(page)).toHaveText("Handed in without files.");
+    // Who and when beside it, and it stays once the task is complete.
+    const noted = /^Handed in with a note only\. .+, .+ [ap]m$/;
+    await expect(place(page)).toHaveText(noted);
+    for (const { email, password } of [USERS.admin, owner])
+      await rpcAs(email, password, "task_review", { task_id: taskId, decision: "approved" });
+    await page.goto(`/tasks/${taskId}`);
+    await hydrated(page);
+    await expect(place(page)).toHaveText(noted);
 
     // The only one there was is left out: it still says so, and who did it is one tap in.
     await connectFakeDrive();
@@ -763,7 +770,7 @@ test.describe("the approving Admin", () => {
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: emptied });
     await page.goto(`/tasks/${emptied}`);
     await uploadsReady(page);
-    await expect(place(page)).toContainText("Handed in without files.1 left out");
+    await expect(place(page)).toContainText(/Handed in without files\. .+ [ap]m1 left out/);
     await openLeftOut(page);
     await expect(leftOutFile(page, "wrong.mp4")).toContainText(/4\.8 MB · .+ · left out by /);
   });

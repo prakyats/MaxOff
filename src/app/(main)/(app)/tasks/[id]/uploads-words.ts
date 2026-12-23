@@ -113,6 +113,11 @@ export function heldWords({
   return null;
 }
 
+/** A version nobody added a file to: what it was handed in with. Who and when stands beside it, quietly. */
+export function withoutFiles(note: string | null | undefined): string {
+  return note?.trim() ? "Handed in with a note only." : "Handed in without files.";
+}
+
 /** All the Crew are told of the upload link (owner: "only the number"). */
 export function receivedWords(files: number): string {
   return `${filesWords(files)} received by link`;
