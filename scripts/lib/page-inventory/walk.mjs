@@ -756,14 +756,17 @@ export async function startWalk({
             for (const inside of view.things) if (inside.to !== undefined) queueUp(inside.to);
           const face = JSON.stringify([
             // "Edit details" in a client's menu opens a form on one of its pages and leads there from
-            // the others: a menu is the same one only on the same page.
-            view.layer === "menu" ? addresses.get(where) : "",
+            // the others, and "Edit task" says another day on another task: a menu is the same one
+            // only on the same page of the same record.
+            view.layer === "menu" ? where : "",
             words.read(view.title),
             view.things
-              .map(
-                ({ kind, name: says, on, off }) =>
-                  `${kind}${words.read(says)}${on ? " on" : ""}${off ? " off" : ""}`,
-              )
+              .map(({ kind, name: says, on, off }) => {
+                // Another day is another sheet: who is free in "Edit task" follows the task's deadline.
+                const read = words.read(says);
+                const plain = read.includes("<date>") ? says : read;
+                return `${kind}${plain}${on ? " on" : ""}${off ? " off" : ""}`;
+              })
               .sort(),
           ]);
           if (opened.length === 0 && view.layer !== "menu") {
