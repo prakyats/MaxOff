@@ -1561,6 +1561,8 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/delete-unused",
     path: "/settings/job-titles",
+    // The icons show on the row that has the keyboard, or the pointer (which a picture keeps away).
+    prepare: (page) => button(page, "Rename Graphic Designer").focus(),
     highlight: (page) => button(page, "Delete Graphic Designer"),
     crop: main,
     alt: "Job titles with a row's red Delete highlighted.",

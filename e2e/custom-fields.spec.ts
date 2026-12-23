@@ -7,6 +7,7 @@ import {
   hydrated,
   memberIdOf,
   pageHeader,
+  pressRowIcon,
   removeClientFixture,
   removeFieldDefinitions,
   runInstalled,
@@ -130,9 +131,9 @@ test.describe("Owner", () => {
     await expect(row(page, k.industry)).toContainText("Industry / sector");
 
     // Archive (D6), then Undo from its toast: never destroyed.
-    await row(page, k.tier)
-      .getByRole("button", { name: `Archive Tier ${suffix(info)}` })
-      .click();
+    await pressRowIcon(
+      row(page, k.tier).getByRole("button", { name: `Archive Tier ${suffix(info)}` }),
+    );
     await page
       .getByRole("button", { name: `Archive Tier ${suffix(info)}`, exact: true })
       .last()

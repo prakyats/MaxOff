@@ -27,7 +27,6 @@ const rows = (over: Partial<Parameters<typeof AttentionRows>[0]> = {}) =>
       ownerId="owner"
       behind={[]}
       risks={[]}
-      held={null}
       nameOf={nameOf}
       faceOf={faceOf}
       today={TODAY}
@@ -42,36 +41,25 @@ const words = (html: string) =>
     .trim();
 
 describe("AttentionRows", () => {
-  it("puts the Admins behind first, then late work, then the emails held back", () => {
+  it("puts the Admins behind first, then late work", () => {
     const html = rows({
       behind: [{ adminId: "asha", overdue: 2 }],
       risks: [late("a", "2026-12-21T12:30:00.000Z")],
-      held: { orgCap: 3, memberCap: 0 },
     });
-    const order = ["Asha&#x27;s clients", "Task a", "risk-emails-held"].map((part) =>
-      html.indexOf(part),
-    );
+    const order = ["Asha&#x27;s clients", "Task a"].map((part) => html.indexOf(part));
     expect(order.every((at) => at > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(words(html)).toContain("2 overdue");
     expect(words(html)).toContain("17 h late");
-    expect(words(html)).toContain("3 emails held back today");
-    // No emails held: no row for them.
-    expect(rows({ held: { orgCap: 0, memberCap: 0 } })).not.toContain("risk-emails-held");
   });
 
-  it("never folds the emails held back, however many are wrong (put back 23 Dec 2026)", () => {
+  it("folds what is over five, and says nothing of the emails held back (Settings has them, 23 Dec 2026)", () => {
     const html = rows({
       risks: Array.from({ length: 8 }, (_, n) => late(`t${n}`, "2026-12-21T12:30:00.000Z")),
-      held: { orgCap: 0, memberCap: 2 },
     });
-    // The fold counts what it hides among the risks; the emails stand after it, as the card's last row.
     expect(words(html)).toContain("See all 8");
-    const fold = html.slice(html.indexOf("<details"), html.indexOf("</details>"));
-    expect(fold).toContain("Task t7");
-    expect(fold).not.toContain("risk-emails-held");
-    expect(html.indexOf("risk-emails-held")).toBeGreaterThan(html.indexOf("</details>"));
-    expect(words(html)).toContain("By the per-person limit (change it in Thresholds)");
+    expect(html.slice(html.indexOf("<details"), html.indexOf("</details>"))).toContain("Task t7");
+    expect(html).not.toContain("held back");
   });
 
   it("names who has not noted a task, and how many more (put back 23 Dec 2026)", () => {
@@ -98,13 +86,15 @@ describe("AttentionRows", () => {
     expect(person).not.toContain("sr-only");
   });
 
-  it("opens the task, By Admin or the settings each row is about", () => {
+  it("opens the task, By Admin or who can't be reached, whatever each row is about", () => {
     const html = rows({
       behind: [{ adminId: "asha", overdue: 2 }],
-      risks: [late("a", "2026-12-21T12:30:00.000Z")],
-      held: { orgCap: 3, memberCap: 0 },
+      risks: [
+        late("a", "2026-12-21T12:30:00.000Z"),
+        { kind: "unreachable", memberId: "arjun", name: "Arjun Fullname", openTasks: 1 },
+      ],
     });
-    for (const href of ["/reports/client-work?view=admin", "/tasks/a", "/settings/thresholds"]) {
+    for (const href of ["/reports/client-work?view=admin", "/tasks/a", "/settings/notifications"]) {
       expect(html).toContain(`href="${href}"`);
     }
   });

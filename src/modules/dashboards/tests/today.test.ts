@@ -6,7 +6,6 @@ import {
   boardForGroup,
   clientCounts,
   eventsStrip,
-  heldEmailsLine,
   leaveRisks,
   openTaskWords,
   leaveWindow,
@@ -334,22 +333,6 @@ describe("Overdue and risks (decision 6) and Issues (decision 10)", () => {
     });
     expect(spanWords(47.9)).toBe("47 h");
     expect(spanWords(50)).toBe("2 days");
-  });
-
-  it("names the limit that held emails back, and nothing at zero (decision 23)", () => {
-    expect(heldEmailsLine({ orgCap: 0, memberCap: 0 })).toBeNull();
-    expect(heldEmailsLine({ orgCap: 0, memberCap: 1 })).toEqual({
-      title: "1 email held back today",
-      fact: "By the per-person limit (change it in Thresholds)",
-    });
-    expect(heldEmailsLine({ orgCap: 4, memberCap: 0 })).toEqual({
-      title: "4 emails held back today",
-      fact: "By the email plan's limit, which can't be changed here",
-    });
-    expect(heldEmailsLine({ orgCap: 3, memberCap: 2 })).toEqual({
-      title: "5 emails held back today",
-      fact: "2 by the per-person limit (change it in Thresholds) · 3 by the email plan's, which can't be changed here",
-    });
   });
 });
 

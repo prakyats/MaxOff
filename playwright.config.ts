@@ -121,6 +121,8 @@ const WORK_STUCK_SPECS = /where-work-is-stuck\.spec\.ts$/;
 const APP_SPEED_SPECS = /app-speed\.spec\.ts$/;
 /** v3.4 Reports at a glance: the brief and the client summary at 375, 430 and 1280. */
 const REPORTS_GLANCE_SPECS = /reports-glance\.spec\.ts$/;
+/** The calm Settings (owner 23 Dec 2026): its lines, rows and held emails at 375, 430 and 1280. */
+const SETTINGS_CALM_SPECS = /settings-calm\.spec\.ts$/;
 
 /**
  * Web Push (5.2): the e2e server sends real, encrypted pushes to a fake push service the spec
@@ -333,6 +335,7 @@ export default defineConfig({
         MONTH_CLOSE_SPECS,
         REVENUE_DAILY_SPECS,
         SIDEBAR_RAIL_SPECS,
+        SETTINGS_CALM_SPECS,
       ],
       use: { ...devices["Pixel 5"], viewport: { width: 430, height: 932 } },
     },
