@@ -1289,8 +1289,8 @@ title People
   text “Free from <time>” [data-card-link] of /people/:id in a row
   text “Freelancer” [data-card-link] of /people/:id in a row
   text “Graphic Designer” [data-card-link] of /people/:id in a row
-  text “Half day” [data-card-link] of /people/:id in a row
   text “Leave requested” [data-card-link] of /people/:id in a row
+  text “Meeting <time>” [data-card-link] of /people/:id in a row
   text “Next: <date>” [data-card-link] of /people/:id in a row
   text “On leave” [data-card-link] of /people/:id in a row
   text “Owner” [data-card-link] of /people/:id in a row
@@ -1298,26 +1298,28 @@ title People
   text “Video Editor” [data-card-link] of /people/:id in a row
   text “back <date>” [data-card-link] of /people/:id in a row
   text “booked by Owner” [data-card-link] of /people/:id in a row
+  text “booked by you” [data-card-link] of /people/:id in a row
+  text “half day” [data-card-link] of /people/:id in a row
   text “with {person}” [data-card-link] of /people/:id in a row
   row Devan: “Admin” + “Free all day” + “{person}” → /people/:id [data-card-link]
     heard in it “[More for {person}]”
-  row Bodhi: “Crew” + “Free from <time>” + “Graphic Designer” + “{person}” → /people/:id [data-card-link]
-    heard in it “[More for {person}]”
   row Anvi: “Crew” + “Free from <time>” + “Next: <date>” + “Shoot / Site Visit <time>” + “Video Editor” + “booked by Owner” + “{person}” → /people/:id [data-card-link]
-    heard in it “[More for {person}]”
-  row Gargi: “Crew” + “Free from <time>” + “Video Editor” + “{person}” → /people/:id [data-card-link]
     heard in it “[More for {person}]”
   row Falak: “Crew” + “Graphic Designer” + “Leave requested” + “{person}” → /people/:id [data-card-link]
     heard in it “[More for {person}]”
   row Dhruvi: “Crew” + “Graphic Designer” + “On leave” + “back <date>” + “{person}” → /people/:id [data-card-link]
     heard in it “[More for {person}]”
-  row Charul: “Crew” + “Half day” + “Video Editor” + “{person}” → /people/:id [data-card-link]
+  row Bodhi: “Crew” + “Graphic Designer” + “Shoot / Site Visit <time>” + “booked by you” + “{person}” → /people/:id [data-card-link]
+    heard in it “[More for {person}]”
+  row Gargi: “Crew” + “Meeting <time>” + “Video Editor” + “booked by Owner” + “{person}” → /people/:id [data-card-link]
+    heard in it “[More for {person}]”
+  row Charul: “Crew” + “Meeting <time>” + “Video Editor” + “booked by you” + “half day” + “{person}” → /people/:id [data-card-link]
     heard in it “[More for {person}]”
   row Eklavya: “Crew” + “On leave” + “Video Editor” + “back <date>” + “{person}” → /people/:id [data-card-link]
     heard in it “[More for {person}]”
   row Falguni: “Freelancer” + “with {person}” + “{person}” → /people/:id [data-card-link]
     heard in it “[More for {person}]”
-  row Ishani: “Owner” + “{person}” → /people/:id [data-card-link]
+  row Ishani: “Meeting <time>” + “Owner” + “booked by you” + “{person}” → /people/:id [data-card-link]
     heard in it “[More for {person}]”
 
 == /people/:freelancer
@@ -1636,7 +1638,6 @@ title Tasks
   row Lamp morning shoot: “<length> late” + “<time>” + “To do” + “Today” + “due <time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
   row Grade the lamp stills: “<length> late” + “Changes requested” + “Due <date>, <time>” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Subtitle the lamp reel: “<length> late” + “Due <date>, <time>” + “In progress” + “{client}” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
-  row Lamp errand 13: “<length> late” + “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Sort the lamp footage: “<length>” + “Due <date>, <time>” + “Not noted” + “To do” + “{client}” + “{person}” + “{person} and # more hasn't noted it” + “{task}” → /tasks/:id [list-row-opener]
   row Trim the lamp intro: “Due <date>, <time>” + “High” + “Waiting for check” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Lamp errand 15: “Due <date>, <time>” + “Note it” + “To do” + “{client}” + “{task}” → /tasks/:id [list-row-opener]
@@ -1671,9 +1672,9 @@ title Tasks
   row Collect the lamp footage: “Due <date>, <time>” + “In progress” + “{client}” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Call the lamp vendor: “Due <date>, <time>” + “To do” + “Urgent” + “{task}” → /tasks/:id [list-row-opener]
   row Lamp errand 20: “Due <date>, <time>” + “To do” + “{client}” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
-  row Ask the lamp maker for photos: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Frame the lamp stills: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Lamp errand 1: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 13: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Lamp errand 14: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Lamp errand 2: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Lamp errand 8: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
@@ -2046,9 +2047,7 @@ title All tasks
   row Lamp morning shoot: “<length> late” + “<time>” + “To do” + “Today” + “due <time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [data-card-link]
   row Grade the lamp stills: “<length> late” + “Changes requested” + “Due <date>, <time>” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Subtitle the lamp reel: “<length> late” + “Due <date>, <time>” + “In progress” + “{client}” + “{person}” + “{task}” → /tasks/:id [data-card-link]
-  row Lamp errand 19: “<length> late” + “Due <date>, <time>” + “To do” + “You” + “{task}” → /tasks/:id [data-card-link]
   row Send the lamp quote: “<length> late” + “Due <date>, <time>” + “To do” + “You” + “{task}” → /tasks/:id [data-card-link]
-  row Lamp errand 13: “<length> late” + “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Lamp product shoot: “<time>” + “To do” + “Today” + “due tomorrow, <time>” + “{client}” + “{person}” + “{place}” + “{task}” → /tasks/:id [data-card-link]
   row Lamp budget meeting: “<time>” + “To do” + “Today” + “due tomorrow, <time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [data-card-link]
   row Lamp client meeting: “<time>” + “To do” + “Today” + “due tomorrow, <time>” + “{person}” + “{place}” + “{task}” → /tasks/:id [data-card-link]
@@ -2058,9 +2057,11 @@ title All tasks
   row Mix the lamp sound: “Checked” + “Due <date>, <time>” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Export the lamp reel: “Due <date>, <time>” + “In progress” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Call the lamp vendor: “Due <date>, <time>” + “To do” + “You” + “{task}” → /tasks/:id [data-card-link]
+  row Lamp errand 19: “Due <date>, <time>” + “To do” + “You” + “{task}” → /tasks/:id [data-card-link]
   row Lamp errand 7: “Due <date>, <time>” + “To do” + “You” + “{task}” → /tasks/:id [data-card-link]
   row Sort the lamp footage: “Due <date>, <time>” + “To do” + “{client}” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Lamp errand 1: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
+  row Lamp errand 13: “Due <date>, <time>” + “To do” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Print the lamp labels: “Due <date>, <time>” + “Waiting for check” + “{person}” + “{task}” → /tasks/:id [data-card-link]
   row Trim the lamp intro: “Due <date>, <time>” + “Waiting for check” + “{person}” + “{task}” → /tasks/:id [data-card-link]
 
@@ -2183,24 +2184,32 @@ title Today
   row Lamp reel seven: “Sent back by {person}: The logo is the old one” + “{client}” + “{deliverable}” → /clients/:id/projects/:id?cycle=:id [today-sent-back-row]
   row Lamp morning shoot: “<length> late” + “<time>” + “Today” + “due <time>” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Grade the lamp stills: “<length> late” + “Due <date>, <time>” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
-  row Lamp errand 13: “<length> late” + “Due <date>, <time>” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Subtitle the lamp reel: “<length> late” + “Due <date>, <time>” + “{person}” + “{task}” → /tasks/:id [list-row-opener]
   row Sort the lamp footage: “<length>” + “Due <date>, <time>” + “Not noted” + “{person} +#” + “{task}” → /tasks/:id [list-row-opener]
 -- Team today
   button “Show all #” [team-today-more]
   heading “Team today” [team-today-narrow]
   link “Calendar” → /calendar?date=:date&view=day [team-today-calendar]
-  text “# half day” [team-today-more]
   text “# on leave” [team-today-more]
   text “Leave requested” [team-today-more] only heard
 -- Team today › Who is on what today
-  text “Free from <time>” [team-today-words] in a row
+  text “<time>” [team-today-words] in a row
+  text “Meeting” [team-today-words] in a row only heard
+  text “Shoot / Site Visit” [team-today-words] in a row only heard
+  text “booked by Owner” [team-today-words] in a row
+  text “booked by you” [team-today-words] in a row
+  text “half day” [team-today-words] in a row
   text “{person}” [team-today-line] in a row
-  row Anvi: “Free from <time>” + “{person}” [team-today-line]
-  row Bodhi: “Free from <time>” + “{person}” [team-today-line]
-  row Gargi: “Free from <time>” + “{person}” [team-today-line]
-  row Hriday: “Free from <time>” + “{person}” [team-today-line]
-  row Tara: “Free from <time>” + “{person}” [team-today-line]
+  row Gargi: “<time>” + “booked by Owner” + “{person}” [team-today-line]
+    heard in it “Meeting”
+  row Charul: “<time>” + “booked by you” + “half day” + “{person}” [team-today-line]
+    heard in it “Meeting”
+  row Hriday: “<time>” + “booked by you” + “{person}” [team-today-line]
+    heard in it “Meeting”
+  row Ishani: “<time>” + “booked by you” + “{person}” [team-today-line]
+    heard in it “Meeting”
+  row Bodhi: “<time>” + “booked by you” + “{person}” [team-today-line]
+    heard in it “Shoot / Site Visit”
 -- This week
   heading “This week” [today-events]
 -- This week › The next <length>
@@ -2220,7 +2229,7 @@ title Today
   row Lamp errand 7: “Due <time>” + “{task}” → /tasks/:id [week-row]
 -- Today
   button “Add a reason” [late-add-reason]
-  button “End day” [end-day]
+  button “Ask to leave early” [ask-leave-early]
   link “#” → /notifications [header-bell]
   link “Started <time>” → /leave/attendance [attendance-strip]
   text “# waiting” [header-bell] only heard

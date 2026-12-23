@@ -101,6 +101,16 @@ title Approvals
   row Tara: “<date>” + “<length>” + “Leave” + “Waiting” + “[Approve]” + “[Review]” + “{person}” [approval-title]
   row Tara: “<date>” + “Full day” + “Waiting” + “[Approve]” + “[Review]” + “{person}” + “½ comp (morning) + ½ leave” [approval-title]
   row Devan: “<date>” + “Half day” + “Waiting” + “[Approve]” + “[Review]” + “morning off” + “{person}” [approval-title]
+-- Leaving early # waiting
+  button “Approve” [early-leave-approve] in a row
+  button “Stay” [early-leave-stay] in a row
+  heading “Leaving early #” [approval-group]
+  text “Doctor at five” [approval-detail] in a row
+  text “leave at <time>” [approval-title] in a row
+  text “waiting <length>” [approval-detail] in a row
+  text “waiting” [approval-group] only heard
+  text “{person}” [approval-title] in a row
+  row Tara: “Doctor at five” + “[Approve]” + “[Stay]” + “leave at <time>” + “waiting <length>” + “{person}” [approval-title]
 -- Left early, not answered # waiting
   button “Approve” [early-leave-approve] in a row
   button “Correct…” [approval-row] in a row
@@ -2825,11 +2835,7 @@ title Tasks
     heard in it “{person}”
   row Lamp errand 12: “<length> late” + “{task}” → /tasks/:id [task-row]
     heard in it “{person}”
-  row Lamp errand 13: “<length> late” + “{task}” → /tasks/:id [task-row]
-    heard in it “{person}”
   row Lamp errand 18: “<length> late” + “{task}” → /tasks/:id [task-row]
-    heard in it “{person}”
-  row Lamp errand 19: “<length> late” + “{task}” → /tasks/:id [task-row]
     heard in it “{person}”
   row Lamp errand 24: “<length> late” + “{task}” → /tasks/:id [task-row]
     heard in it “{person}”
@@ -2890,13 +2896,13 @@ title Tasks
     heard in it “{person}”
   row Print the lamp labels: “Due <time>” + “Waiting for check” + “{task}” → /tasks/:id [task-row]
     heard in it “{person}”
-  row Frame the lamp stills: “Due <time>” + “{task}” → /tasks/:id [task-row]
-    heard in it “{person}”
   row Lamp errand 1: “Due <time>” + “{task}” → /tasks/:id [task-row]
     heard in it “{person}”
-  row Lamp errand 7: “Due <time>” + “{task}” → /tasks/:id [task-row]
+  row Lamp errand 13: “Due <time>” + “{task}” → /tasks/:id [task-row]
     heard in it “{person}”
-  row Retouch the lamp photos: “Due <time>” + “{task}” → /tasks/:id [task-row]
+  row Lamp errand 19: “Due <time>” + “{task}” → /tasks/:id [task-row]
+    heard in it “{person}”
+  row Lamp errand 7: “Due <time>” + “{task}” → /tasks/:id [task-row]
     heard in it “{person}”
 -- Tasks
   button “New task” [new-task]
@@ -3466,9 +3472,7 @@ title All tasks
   row Grade the lamp stills: “<date>, <time>” + “<length> late” + “Changes requested” + “Normal” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Subtitle the lamp reel: “<date>, <time>” + “<length> late” + “In progress” + “Normal” + “{client}” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Lamp errand 12: “<date>, <time>” + “<length> late” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
-  row Lamp errand 13: “<date>, <time>” + “<length> late” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Lamp errand 18: “<date>, <time>” + “<length> late” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
-  row Lamp errand 19: “<date>, <time>” + “<length> late” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Lamp errand 24: “<date>, <time>” + “<length> late” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Lamp errand 6: “<date>, <time>” + “<length> late” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Send the lamp quote: “<date>, <time>” + “<length> late” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
@@ -3489,7 +3493,9 @@ title All tasks
   row Call the lamp vendor: “<date>, <time>” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Frame the lamp stills: “<date>, <time>” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Lamp errand 1: “<date>, <time>” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 13: “<date>, <time>” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Lamp errand 14: “<date>, <time>” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 19: “<date>, <time>” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Lamp errand 2: “<date>, <time>” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Lamp errand 21: “<date>, <time>” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
   row Lamp errand 26: “<date>, <time>” + “Normal” + “To do” + “{person}” + “{task}” → /tasks/:id [table-cell]
@@ -3572,20 +3578,23 @@ title Today
 -- Needs you › Waiting for you
   button “<length>, all on time” [routine-days-open] in a row
   button “Approve all…” [routine-days-approve-all] in a row
+  button “Approve” [early-leave-approve] of /approvals#early-leave in a row
   button “Approve” [early-leave-approve] of /approvals#early-leave-unanswered in a row
   link “+# more of your own task” → /tasks/all?person=:id [today-see-all-my-tasks] in a row
   link “+# more” → /approvals [today-see-all-approvals] in a row
   link “{person}” → /approvals [approval-person-row] in a row
+  link “{person}” → /approvals#early-leave [approval-row-open] in a row
   link “{person}” → /approvals#early-leave-unanswered [approval-row-open] in a row
-  text “<length> proposed absent” [approval-person-row] of /approvals in a row
   text “<length> to review” [approval-person-row] of /approvals in a row
+  text “<time>” [approval-row-open] of /approvals#early-leave in a row
   text “<time>” [approval-row-open] of /approvals#early-leave-unanswered in a row
+  text “Leaving early” [approval-row-open] of /approvals#early-leave in a row
   text “Left early” [approval-row-open] of /approvals#early-leave-unanswered in a row
   text “Review” [approval-person-row] of /approvals in a row
   row “[<length>, all on time]” + “[Approve all…]” [routine-days-open]
-  row Lohit: “<length> proposed absent” + “Review” + “{person}” → /approvals [approval-person-row]
   row Devan: “<length> to review” + “Review” + “{person}” → /approvals [approval-person-row]
   row Tara: “<length> to review” + “Review” + “{person}” → /approvals [approval-person-row]
+  row Tara: “<time>” + “Leaving early” + “[Approve]” + “{person}” → /approvals#early-leave [approval-row-open]
   row Kiara: “<time>” + “Left early” + “[Approve]” + “{person}” → /approvals#early-leave-unanswered [approval-row-open]
 -- This week
   heading “This week” [today-events]
@@ -3593,17 +3602,26 @@ title Today
   button “Show all #” [team-today-more]
   heading “Team today” [team-today]
   link “Calendar” → /calendar?date=:date&view=day [team-today-calendar]
-  text “# half day” [team-today-more]
   text “# on leave” [team-today-more]
   text “Leave requested” [team-today-more] only heard
 -- This week › Team today › Who is on what today
-  text “Free from <time>” [team-today-words] in a row
+  text “<time>” [team-today-words] in a row
+  text “Meeting” [team-today-words] in a row only heard
+  text “Shoot / Site Visit” [team-today-words] in a row only heard
+  text “booked by you” [team-today-words] in a row
+  text “booked by {person}” [team-today-words] in a row
+  text “half day” [team-today-words] in a row
   text “{person}” [team-today-line] in a row
-  row Anvi: “Free from <time>” + “{person}” [team-today-line]
-  row Bodhi: “Free from <time>” + “{person}” [team-today-line]
-  row Gargi: “Free from <time>” + “{person}” [team-today-line]
-  row Hriday: “Free from <time>” + “{person}” [team-today-line]
-  row Tara: “Free from <time>” + “{person}” [team-today-line]
+  row Gargi: “<time>” + “booked by you” + “{person}” [team-today-line]
+    heard in it “Meeting”
+  row Charul: “<time>” + “booked by {person}” + “half day” + “{person}” [team-today-line]
+    heard in it “Meeting”
+  row Hriday: “<time>” + “booked by {person}” + “{person}” [team-today-line]
+    heard in it “Meeting”
+  row Bodhi: “<time>” + “booked by {person}” + “{person}” [team-today-line]
+    heard in it “Shoot / Site Visit”
+  row Tara: “<time>” + “booked by {person}” + “{person}” [team-today-line]
+    heard in it “Shoot / Site Visit”
 -- This week › The next <length>
   link “Due <time>” → /tasks/:id [week-row] in a row
   link “See the week” → /calendar?view=week [today-see-the-week] in a row
@@ -3616,7 +3634,7 @@ title Today
   row Lamp product shoot: “<time>” + “{task}” → /tasks/:id [week-row]
   row Lamp rehearsal: “<time>” + “{task}” → /tasks/:id [week-row]
   row Lamp window shoot: “<time>” + “{task}” → /tasks/:id [week-row]
-  row Lamp errand 7: “Due <time>” + “{task}” → /tasks/:id [week-row]
+  row Lamp errand 19: “Due <time>” + “{task}” → /tasks/:id [week-row]
 -- Today
   text “<date>” [page-header]
 
@@ -3670,6 +3688,7 @@ title Everyone today
   heading “Waiting for a decision #” [people-board]
   link “{person}” → /people/:id/leave [board-row] in a row
   text “Absent (proposed)” [board-row] of /people/:id/leave in a row
+  text “Asked to leave early” [board-row] of /people/:id/leave in a row
   text “Ended <time>” [board-row] of /people/:id/leave in a row
   text “Graphic Designer” [board-row] of /people/:id/leave in a row
   text “Late <length>” [board-row] of /people/:id/leave in a row
@@ -3680,9 +3699,9 @@ title Everyone today
   text “Stayed past end time” [board-row] of /people/:id/leave in a row
   text ““Traffic on the way”” [board-row] of /people/:id/leave in a row
   row Lohit: “Absent (proposed)” + “Graphic Designer” + “{person}” → /people/:id/leave [board-row]
+  row Tara: “Asked to leave early” + “Late <length>” + “Present” + “Started <time>” + “{person}” + ““Traffic on the way”” → /people/:id/leave [board-row]
   row Kiara: “Ended <time>” + “Left early, not answered” + “Present” + “Started <time>” + “{person}” → /people/:id/leave [board-row]
   row Mishti: “Ended <time>” + “Present” + “Started <time>” + “Stayed past end time” + “{person}” → /people/:id/leave [board-row]
-  row Tara: “Late <length>” + “Present” + “Started <time>” + “{person}” + ““Traffic on the way”” → /people/:id/leave [board-row]
   row Devan: “Late <length>” + “Present” + “Started <time>” + “{person}” → /people/:id/leave [board-row]
   row Ira: “Overtime” + “Present” + “{person}” → /people/:id/leave [board-row]
 

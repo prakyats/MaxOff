@@ -512,9 +512,12 @@ title My Day
   text “# waiting” [header-bell] only heard
   text “#” [header-bell]
   text “<date>” [day-date]
+  text “<length> ago. No answer yet: you can end your day. It' marked "Left early, not answered".” [attendance-early]
+  text “Asked to leave at <time>” [attendance-early]
   text “Late <length>” [status-badge-label]
+  text “No answer” [status-badge-label]
   text “Notifications” [header-bell] only heard
-  text “Your day ends at <time>” [attendance-end-line]
+  text “Your shoot runs till <time>, so today ends at <time>.” [attendance-end-line]
   text “waiting for approval” [attendance-strip] of /leave/attendance
   text ““Traffic on the way”” [attendance-late-reason]
 -- Not noted
