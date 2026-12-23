@@ -4,23 +4,23 @@ One branch name for the whole of v5.5, because `phase-v55-maxoff-staging…` is 
 
 | Release | What | State |
 |---|---|---|
-| **Two Google apps** (this one) | A second Google app beside the first; each connection is renewed by the app that issued it. Nothing new shows until its settings exist | built, on `handin-put-back`; proven on staging on 23 Dec |
+| **Two Google apps** (this one) | A second Google app beside the first; each connection is renewed by the app that issued it. Nothing new shows until its settings exist | built, on main with v4.10.2; the proof on staging comes next, from 14:00 IST on 23 Dec |
 | c1. One Uploads place | One card and one button on a task for every way of adding files | its own branch, `uploads-one-place` |
 | c2. Pasted Drive links and the copy | A folder or file shared by link is copied into the task's folder by Google itself | database, copier and actions built (local, on both of the above); the screens come after c1; see the last part here |
 
 ## What is built
-- Migration `20261222124406_drive_two_google_apps`, pgTAP 211: `drive_account.oauth_app`, `drive_account.grant_ends_at`, a second signature of `drive_connect_complete`, `drive_status()` with both.
+- Migration `20261223021000_drive_two_google_apps`, pgTAP 211: `drive_account.oauth_app`, `drive_account.grant_ends_at`, a second signature of `drive_connect_complete`, `drive_status()` with both.
 - `core/drive`: two optional settings (`env.ts`), the sign-in through the studio's own app once they are there (`connect.ts`), the renewal by the issuing app (`server.ts`), what Settings offers (`status.ts`, `connectionView`).
 - Decision: ADR-0020. Runbooks: `incident.md` ("A bad release" → Google Drive), `secrets.md` (the Drive names were missing from the register).
-- Staging tools: `staging-drive-secrets` takes the new names when they are set (also `GOOGLE_DRIVE_API_KEY`, read from c2 on); `drive-cors-check` renews with the right app.
+- Staging tools: `staging-drive-secrets` takes the new names when they are set (also `GOOGLE_DRIVE_API_KEY`, read from c2 on); `drive-cors-check` knows both apps, but its job in `preview.yml` still gets the first one's two values only: once staging stays on the new app, that job needs `GOOGLE_PERSONAL_CLIENT_ID` and `GOOGLE_PERSONAL_CLIENT_SECRET` too (two lines, with the owner's yes).
 - Expand-only both ways: an older Worker goes on using the first signature and the first app.
 
 ## What people see
 - **Production, on release day:** the Owner reads two corrected lines in Settings → Google Drive (it no longer promises that archiving comes later, and it names handed-in files). Nothing else: the new app's settings don't exist there.
 - **Once they exist**, only the Owner, in Settings → Google Drive: one reconnect, what Google will ask, and afterwards "Through the studio's own Google app."
 
-## `deploy.yml`: the change it needs (its own commit, the last one here)
-It waits for the owner's own OK, so it is the branch's last commit and is pushed only after that OK. It has to be on `main` before the owner's steps on production below; staging's proof doesn't need it. Without the two values it changes nothing (run through the step's own `jq` for both environments: with both, with neither, with one).
+## `deploy.yml`: the change it needs (its own commit)
+The owner said yes to its three names on 23 Dec 2026, and to the same three in `preview.yml`'s `staging-drive-secrets` job. It has to be on `main` before the owner's steps on production below; staging's proof doesn't need it. Without the two values it changes nothing (run through the step's own `jq` for both environments: with both, with neither, with one).
 
 ## On staging, in this order
 All of staging shares **one** Drive connection: the staging site, `main`'s preview and every branch's preview. A build without this release can't renew a connection made by the new app: about an hour after the move, uploads fail there until it is moved back or the build has this release. So the proof is one sitting, at a quiet moment, and the other builders are told first.

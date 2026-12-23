@@ -34,6 +34,24 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - One database change. No file and no record is touched, except that files received by link before are placed in the
   version they came for.
 
+## Google Drive: ready for the studio's own Google app (`phase-v55`)
+
+**Not released yet.** Ships on its own tag after its PR run and the proof on staging (`docs/handoff/phase-v55.md`). It
+prepares the Drive connection for pasted Drive links, which come later. Nothing about adding, opening or leaving out files
+changes.
+
+### What the Owner will notice
+- **Settings → Google Drive says what is true today:** handed-in files and files sent by an upload link are saved there. It
+  no longer promises that archiving comes later.
+- **Later, once the studio's own Google app is set up:** the same page asks you to reconnect once, says what Google will ask,
+  and then reads "Through the studio's own Google app." Reconnect with the same Google account.
+
+### What Admins and the Crew will notice
+- Nothing.
+
+### What happens on its own
+- One database change: MaxOff remembers which Google app made the connection, and renews it with that one. No data is touched.
+
 ## v4.10.3: Text and date limits, and the Owner's own tasks (`v75-protections`)
 
 **Not released yet.** Ships on its own tag, after v4.10.2. No screen moves or looks different. Four expand-only migrations.
