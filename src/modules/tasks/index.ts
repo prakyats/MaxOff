@@ -39,6 +39,7 @@ export {
   listOpenTaskRows,
   listOpenTaskRowsDueBetween,
   listOpenTaskRowsWithBriefs,
+  listTaskBriefs,
   listTasksAtBothSteps,
   listTasksToDecide,
   type TaskToDecide,
@@ -81,6 +82,7 @@ export {
   heldOpen,
   isOwnWork,
   managesTask,
+  namedPerson,
   MY_GROUP_TITLES,
   MY_GROUPS,
   MY_LIST_GROUPS,
@@ -96,17 +98,19 @@ export {
   type MyTaskItem,
   type NeedsYouItem,
   type NeedsYouReason,
+  type NeedsYouSummary,
   type OwnPart,
   type TaskListEvent,
   type TaskListRow,
 } from "./domain/lists";
 export {
+  dueBesideEvent,
   eventDayTime,
-  eventLead,
   eventOf,
   UPCOMING_EVENT_DAYS,
   upcomingEvents,
   upcomingEventsUntil,
+  upcomingBesides,
   upcomingFromRows,
   upcomingIds,
   upcomingLine,
@@ -115,7 +119,15 @@ export {
   type UpcomingEvent,
   withoutUpcoming,
 } from "./domain/upcoming";
-export { approvalFact, notNotedMeta, ownTaskFact, withPeople } from "./domain/today-rows";
+export { openByDay } from "./domain/by-day";
+export {
+  approvalFact,
+  dueFact,
+  needsYouFact,
+  notNotedMeta,
+  ownTaskFact,
+  withPeople,
+} from "./domain/today-rows";
 export {
   ALL,
   FILTER_DEFAULT_LABELS,

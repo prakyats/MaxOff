@@ -529,6 +529,28 @@ export async function listOpenTaskRowsWithBriefs(): Promise<
 }
 
 /**
+ * What to hand in on these tasks, cut for a row (`rowBrief`), by task; a task with no brief has none.
+ * The Crew's Tasks tab, whose rows say it as My Day's do: its list read is every role's, so the briefs
+ * are not a column of it.
+ */
+export async function listTaskBriefs(ids: readonly string[]): Promise<Record<string, string>> {
+  if (ids.length === 0) return {};
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("tasks")
+    .select("id, description")
+    .in("id", [...ids])
+    .not("description", "is", null);
+  if (error) throw error;
+  return Object.fromEntries(
+    data.flatMap((row) => {
+      const brief = rowBrief(row.description);
+      return brief ? [[row.id, brief]] : [];
+    }),
+  );
+}
+
+/**
  * The open tasks due in `[from, to)` (instants), the calendar's Due lists and counts for the range
  * it draws (6.4b; 6B review later item (f): the calendar no longer reads every open task). Page by
  * page under PostgREST's 1000-row answer (6A mechanics (1)). RLS decides which tasks.
