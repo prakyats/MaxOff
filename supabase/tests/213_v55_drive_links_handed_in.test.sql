@@ -5,7 +5,7 @@
 -- Neutral names, example.com addresses and made-up ids only. People and helpers as in 212.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(137);
+select plan(140);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -699,6 +699,16 @@ select pg_temp.act_as('service_role');
 select is((select array_agg(c.drive_file_id) from public.handin_drive_check_claim(array(select h.id from public.handin_files h where h.drive_file_id like 'in-the-%')) c),
   array['in-the-new'], 'the same for files added on the task: only those in the connected account');
 select is((select array_agg(d.drive_file_id) from public.handin_drive_check_daily(now() + interval '1 hour') d where d.drive_file_id like 'in-the-%'), array['in-the-new'], 'daily too');
+select is((select count(*) from public.activity_log a join public.handin_files h on a.meta ->> 'file_id' = h.id::text
+           where h.drive_file_id = 'in-the-old' and a.action = 'handin_file_missing_in_drive'), 0::bigint, 'and nothing is written about the others');
+-- One that read "Removed in Drive" after a change of account before this rule: back in the old account, it is asked about and comes back.
+select pg_temp.act_as('system');
+update public.handin_files set state = 'missing_in_drive', missing_seen_at = now(), drive_checked_at = null where drive_file_id = 'in-the-old';
+update public.drive_account set google_sub = 'sub-a' where org_id = pg_temp.fx('org');
+select pg_temp.act_as('service_role');
+select is((select array_agg(d.drive_file_id) from public.handin_drive_check_daily(now() + interval '2 hours') d where d.drive_file_id like 'in-the-%'), array['in-the-old'],
+  'back in the old account: its files are the ones asked about');
+select is((select public.handin_drive_seen(h.id, 'present') from public.handin_files h where h.drive_file_id = 'in-the-old'), 'done', 'and one marked as removed meanwhile is right again');
 rollback to savepoint another_account;
 select pg_temp.act_as('system');
 savepoint fewer_than_handed_in;
