@@ -2203,7 +2203,7 @@ handin_redo          id, org_id, task_id → tasks, review_id → task_reviews, 
 
 ### 8b.2 One Uploads place (v5.5, owner 22 Dec 2026)
 
-> The owner's table (PERMISSIONS §1, 18:03 IST) and "Uploads approved, A" (18:17 IST). Migration `20261223160000_uploads_one_place`, pgTAP 210. Expand-only: four nullable columns and a list that starts empty, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures and the rights they have.
+> The owner's table (PERMISSIONS §1, 18:03 IST) and "Uploads approved, A" (18:17 IST). Migration `20261223170000_uploads_one_place`, pgTAP 210. Expand-only: four nullable columns and a list that starts empty, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures and the rights they have.
 
 ```
 upload_files (added) version null (≥ 1: the version the file belongs to, set when it arrives), submission_id
@@ -2769,6 +2769,7 @@ The Owner's reports read four functions; no table is added. Each is `security in
 
 **Indexes** (EXPLAIN on `scripts/measure-seed.sql` + `scripts/measure-seed-work.sql`) let the period reach its rows by index, so the row policy runs only on them:
 - `tasks_org_completed_at_idx (org_id, completed_at) where state = 'completed'`;
+- `tasks_open_due_idx (due_at)` over the tasks with neither `completed_at` nor `cancelled_at`, and `tasks_finished_updated_idx (updated_at desc)` over the rest (migration `20261223160000_task_list_indexes`, pgTAP 239): the task lists' own (ARCHITECTURE §19 "A list asks by its dates");
 - `tasks_org_open_idx (org_id, due_at)` over open, unarchived tasks;
 - `task_assignees_acknowledged_at_idx`;
 - `project_item_stage_list_org_done_at_idx`.
