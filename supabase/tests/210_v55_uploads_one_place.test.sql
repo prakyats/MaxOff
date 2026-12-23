@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(223);
+select plan(224);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -507,7 +507,8 @@ select pg_temp.sends('clip2', 'link1', 'Sam', '', 700);
 select pg_temp.sends('sound', 'link1', 'Ana', '', 60);
 select is(pg_temp.arrives('sound'), 'done', 'another person''s arrives');
 select is(pg_temp.read('crew', 't') -> 'received', '{"files": 2, "more": true}'::jsonb, 'the Crew: two, and more are coming');
-select is(pg_temp.read('adm_l', 't') -> 'received', '{"files": 2, "more": true}'::jsonb, 'the client''s Admin the same');
+select is(pg_temp.read('crew_k', 't') -> 'received', '{"files": 2, "more": true}'::jsonb, 'a freelancer''s coordinator the same');
+select is(pg_temp.read('adm_l', 't') -> 'received', 'null'::jsonb, 'the client''s Admin may only look: nothing of the link');
 
 -- What each side reads -------------------------------------------------------------------------------------
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.read('crew', 't')) k),

@@ -1208,8 +1208,9 @@ begin
         'reason', case when v_no_files in ('task_closed', 'drive_off', 'too_many') then v_no_files end),
       'link', jsonb_build_object('shown', v_no_link is null,
         'reason', case when v_no_link in ('task_closed', 'drive_off') then v_no_link end)),
-    -- All anyone but the task's Admins is told of the upload link: a number, and whether more are coming.
-    'received', case when not v_reviewer and (v_received > 0 or v_sending > 0)
+    -- All that whoever is on the task, but not one of its Admins, is told of the upload link: a number, and whether more
+    -- are coming. Somebody who may only look reads nothing of it.
+    'received', case when v_part and not v_reviewer and (v_received > 0 or v_sending > 0)
                      then jsonb_build_object('files', v_received, 'more', v_sending > 0) end,
     'link_sending', case when v_reviewer then v_sending end,
     -- Whose uploads Mark done waits for (app.handin_waits_for says it in words).
@@ -1304,8 +1305,8 @@ $$;
 comment on function public.handin_versions(uuid) is
   'v5.0, v5.5: a task''s uploads by version, newest first, for anyone who sees the task (NOT_FOUND otherwise). '
   'drive_file_id, the task folder''s id, link_sending and each version''s link (what came by the upload link) only for '
-  'app.upload_manager (the Owner and the task''s Admins). Everyone else gets received: a number and whether more are '
-  'coming. choices says which ways the viewer may add files now (app.upload_way). Never a session address.';
+  'app.upload_manager (the Owner and the task''s Admins). Everyone else on the task gets received: a number and whether '
+  'more are coming; who may only look, nothing. choices says which ways the viewer may add files now (app.upload_way). Never a session address.';
 
 -- 7. What leans on it ---------------------------------------------------------------------------------------------
 -- Every task function locks the task before its children, but a file that comes by the upload link locks its link and

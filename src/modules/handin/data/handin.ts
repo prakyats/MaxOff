@@ -137,7 +137,7 @@ export type HandinRead = {
   reviewer: boolean;
   /** The ways the viewer may add files to this task now (v5.5). */
   choices: UploadChoices;
-  /** For everyone but the Owner and the task's Admins; null when nothing came by link. */
+  /** For whoever is on the task but not one of its Admins; null for anyone else, and when nothing came by link. */
   received: ReceivedByLink | null;
   /** For the Owner and the task's Admins: how many people outside are sending right now; else null. */
   linkSending: number | null;

@@ -178,7 +178,7 @@
 |---|---|---|---|---|---|
 | Owner | every task | names, senders, sizes | every task | own files; any as the primary | as the primary owner (own task: completes) |
 | The task's Admin (`app.upload_manager`) | ✅ | names, senders, sizes | ✅ | own files, on the task or not; any as a freelancer primary's coordinator | as today |
-| Another Admin who sees the task | ✅ | the number only | ❌ (null) | ❌ | ❌ |
+| Another Admin who sees the task | ✅ | ❌ nothing | ❌ (null) | ❌ | ❌ |
 | Crew on the task (assignee, primary, a Crew coordinator) | ✅ | **the number only** | ❌ never | own files; any as the primary | the primary only |
 | Crew not on the task, an Admin who can't see it | `NOT_FOUND` | — | — | `NOT_FOUND` | — |
 | A deactivated member | `UNAUTHENTICATED` | — | — | `UNAUTHENTICATED` | — |
