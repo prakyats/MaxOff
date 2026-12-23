@@ -2203,7 +2203,7 @@ handin_redo          id, org_id, task_id → tasks, review_id → task_reviews, 
 
 ### 8b.2 One Uploads place (v5.5, owner 22 Dec 2026)
 
-> The owner's table (PERMISSIONS §1, 18:03 IST) and "Uploads approved, A" (18:17 IST). Migration `20261222184000_uploads_one_place`, pgTAP 210. Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures and the rights they have.
+> The owner's table (PERMISSIONS §1, 18:03 IST) and "Uploads approved, A" (18:17 IST). Migration `20261223022000_uploads_one_place`, pgTAP 210. Expand-only: three nullable columns, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures and the rights they have.
 
 ```
 upload_files (added) version null (≥ 1: the version the file belongs to, set when it arrives), submission_id

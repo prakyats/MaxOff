@@ -676,7 +676,7 @@ v4.5's two answers, by the primary owner:
 
 ### 5C.1 One Uploads place (v5.5; owner, 22 Dec 2026)
 
-> The owner's table of who gets which way (18:03 IST) and "Uploads approved, A" (18:17 IST). PERMISSIONS §1 holds the table, DATA-MODEL §8b.2 the rules in the database. Migration `20261222184000_uploads_one_place`, pgTAP 210.
+> The owner's table of who gets which way (18:03 IST) and "Uploads approved, A" (18:17 IST). PERMISSIONS §1 holds the table, DATA-MODEL §8b.2 the rules in the database. Migration `20261223022000_uploads_one_place`, pgTAP 210.
 
 - **One place, one button.** A task's page has one **Uploads** card. Its button opens the ways this person may use, never one they can't, and never greyed. One way left: no question, the button is that way. The ways are **Upload files** and **Upload link**; **Paste a Drive link** comes with the next part of v5.5.
 - **Who:** the Crew on the task, Upload files. The task's Admins, both, whether they are on the task or not. The Owner, both on a task he is on, and only the link on the others ("if it's a drive link then they can paste it in the brief or the chat").
