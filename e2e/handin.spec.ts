@@ -1221,6 +1221,8 @@ test.describe("adding files (fake Google)", () => {
     await removeTasksTitled(prefixOf(info));
     const taskId = await handinTask(`${prefixOf(info)}shared laptop`);
     await started(taskId);
+    // The page's own clock, to move minutes on without waiting for them.
+    await page.clock.install();
     await signIn(page, staff.email, staff.password);
     await page.goto(`/tasks/${taskId}`);
     await uploadsReady(page);
@@ -1249,8 +1251,11 @@ test.describe("adding files (fake Google)", () => {
     await page.getByLabel("Password", { exact: true }).fill(USERS.admin.password);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).not.toHaveURL(/\/login/);
-    // The engine asks again within half a minute at most.
-    await page.waitForTimeout(35_000);
+    // A file that waits asks again within a minute: three pass, and nothing does.
+    for (let minute = 0; minute < 3; minute += 1) {
+      await page.clock.fastForward("01:00");
+      await page.waitForTimeout(500);
+    }
     expect(asked).toBe(0);
     expect(await serviceSelect(`handin_files?task_id=eq.${taskId}&select=id`)).toEqual([]);
     await context.close();
@@ -1491,10 +1496,27 @@ test.describe("adding files (fake Google)", () => {
     // One the computer won't hand over (a path too long, no right to it): the browser says so on asking.
     await writeFile(join(shoot, "Cam B", "locked.mov"), "x");
     await page.evaluate(() => {
-      const read = FileSystemFileEntry.prototype.file;
-      FileSystemFileEntry.prototype.file = function (ok, no) {
-        if (this.name === "locked.mov") no?.(new DOMException("", "NotReadableError"));
-        else read.call(this, ok, no);
+      const as = (entry: FileSystemEntry): FileSystemEntry => {
+        const { name, isFile, isDirectory } = entry;
+        if (name === "locked.mov") {
+          const file = (_: unknown, no: (error: DOMException) => void) =>
+            no(new DOMException("", "NotReadableError"));
+          return { name, isFile, isDirectory, file } as unknown as FileSystemEntry;
+        }
+        if (isFile) return entry;
+        const createReader = () => {
+          const reader = (entry as FileSystemDirectoryEntry).createReader();
+          return {
+            readEntries: (ok: (entries: FileSystemEntry[]) => void, no: () => void) =>
+              reader.readEntries((entries) => ok(entries.map(as)), no),
+          };
+        };
+        return { name, isFile, isDirectory, createReader } as unknown as FileSystemEntry;
+      };
+      const get = DataTransferItem.prototype.webkitGetAsEntry;
+      DataTransferItem.prototype.webkitGetAsEntry = function () {
+        const entry = get.call(this);
+        return entry && as(entry);
       };
     });
 

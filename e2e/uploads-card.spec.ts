@@ -855,46 +855,53 @@ test.describe("the task's Admin", () => {
     await expect(sheet(page)).toContainText("VID_0001.mp4");
   });
 
-  test("the window's code is lost on the way: the tap says so, and the next one gets it", async ({
-    page,
-  }, info) => {
-    const title = titleOf(info, "lost code");
-    await removeTasksTitled(title);
-    const taskId = await adminTask(title);
-    let lose = true;
-    let lost = 0;
-    await page.route(/\/_next\/static\/chunks\/[^?]*\.js(\?|$)/, async (route) => {
-      const answer = await route.fetch();
-      // The one file that draws the question "Where are the files now?".
-      if (!lose || !(await answer.text()).includes("uploads-choice"))
-        return route.fulfill({ response: answer });
-      lost += 1;
-      return route.abort();
-    });
-    await openTask(page, taskId);
-    await expect.poll(() => lost, { message: "asked for after the page" }).toBeGreaterThan(0);
-    const button = place(page).getByRole("button", { name: "Uploads" });
-    await button.click();
-    await expect(toastSaying(page, "Couldn't reach MaxOff")).toBeVisible();
-    await expect(asked(page)).toHaveCount(0);
-    lose = false;
-    await button.click();
-    await expect(asked(page)).toBeVisible();
-  });
+  test.describe("the page's code late or lost", () => {
+    // The service worker answers for the app's code by itself, past the route these hold.
+    test.use({ serviceWorkers: "block" });
 
-  test("a tap before the page is alive opens the window once it is", async ({ page }, info) => {
-    const title = titleOf(info, "early tap");
-    await removeTasksTitled(title);
-    const taskId = await adminTask(title);
-    const release = await holdCode(page);
-    await page.goto(`/tasks/${taskId}`, { waitUntil: "commit" });
-    const button = place(page).getByRole("button", { name: "Uploads" });
-    await expect(button).toBeVisible();
-    await expect(button, "the tap lands before the page is alive").not.toHaveAttribute("data-live");
-    const box = (await button.boundingBox())!;
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await release();
-    await expect(asked(page)).toBeVisible();
+    test("the window's code is lost on the way: the tap says so, and the next one gets it", async ({
+      page,
+    }, info) => {
+      const title = titleOf(info, "lost code");
+      await removeTasksTitled(title);
+      const taskId = await adminTask(title);
+      let lose = true;
+      let lost = 0;
+      await page.route(/\/_next\/static\/chunks\/[^?]*\.js(\?|$)/, async (route) => {
+        const answer = await route.fetch();
+        // The one file that draws the question "Where are the files now?".
+        if (!lose || !(await answer.text()).includes("uploads-choice"))
+          return route.fulfill({ response: answer });
+        lost += 1;
+        return route.abort();
+      });
+      await openTask(page, taskId);
+      await expect.poll(() => lost, { message: "asked for after the page" }).toBeGreaterThan(0);
+      const button = place(page).getByRole("button", { name: "Uploads" });
+      await button.click();
+      await expect(toastSaying(page, "Couldn't reach MaxOff")).toBeVisible();
+      await expect(asked(page)).toHaveCount(0);
+      lose = false;
+      await button.click();
+      await expect(asked(page)).toBeVisible();
+    });
+
+    test("a tap before the page is alive opens the window once it is", async ({ page }, info) => {
+      const title = titleOf(info, "early tap");
+      await removeTasksTitled(title);
+      const taskId = await adminTask(title);
+      const release = await holdCode(page);
+      await page.goto(`/tasks/${taskId}`, { waitUntil: "commit" });
+      const button = place(page).getByRole("button", { name: "Uploads" });
+      await expect(button).toBeVisible();
+      await expect(button, "the tap lands before the page is alive").not.toHaveAttribute(
+        "data-live",
+      );
+      const box = (await button.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await release();
+      await expect(asked(page)).toBeVisible();
+    });
   });
 
   test("late, sent back, then cancelled: why is still said, and what there was of the next version", async ({
@@ -1415,37 +1422,42 @@ test.describe("the Crew on the task", () => {
     await expectNoHorizontalScroll(page);
   });
 
-  test("reopened, then fifty files and more: what the Owner asked still leads the card, and their button waits for the page", async ({
-    page,
-  }, info) => {
-    const title = titleOf(info, "reopened");
-    await removeTasksTitled(title);
-    const taskId = await adminTask(title);
-    await crewFile(taskId, 1, "first.mp4");
-    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
-    for (const who of [admin, owner])
-      await rpcAs(who.email, who.password, "task_review", {
+  test.describe("the page's code late", () => {
+    // The service worker answers for the app's code by itself, past the route these hold.
+    test.use({ serviceWorkers: "block" });
+
+    test("reopened, then fifty files and more: what the Owner asked still leads the card, and their button waits for the page", async ({
+      page,
+    }, info) => {
+      const title = titleOf(info, "reopened");
+      await removeTasksTitled(title);
+      const taskId = await adminTask(title);
+      await crewFile(taskId, 1, "first.mp4");
+      await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+      for (const who of [admin, owner])
+        await rpcAs(who.email, who.password, "task_review", {
+          task_id: taskId,
+          decision: "approved",
+        });
+      await rpcAs(owner.email, owner.password, "task_reopen", {
         task_id: taskId,
-        decision: "approved",
+        reason: "Use the new logo",
       });
-    await rpcAs(owner.email, owner.password, "task_reopen", {
-      task_id: taskId,
-      reason: "Use the new logo",
+      await manyInHistory(taskId);
+      const release = await holdCode(page);
+      await page.goto(`/tasks/${taskId}`, { waitUntil: "commit" });
+      await expect(place(page).locator('[data-slot="uploads-asked"]')).toHaveText(
+        "Reopened: Use the new logo",
+      );
+      // Their picker opens only within a tap, so the button is no button yet until the page is alive.
+      const add = place(page).getByRole("button", { name: "Add more" });
+      await expect(add).toBeDisabled();
+      await release();
+      await expect(add).toBeEnabled();
+      await expect(place(page).locator('[data-slot="uploads-version"]')).toHaveText(
+        "Version 1Reopened",
+      );
     });
-    await manyInHistory(taskId);
-    const release = await holdCode(page);
-    await page.goto(`/tasks/${taskId}`, { waitUntil: "commit" });
-    await expect(place(page).locator('[data-slot="uploads-asked"]')).toHaveText(
-      "Reopened: Use the new logo",
-    );
-    // Their picker opens only within a tap, so the button is no button yet until the page is alive.
-    const add = place(page).getByRole("button", { name: "Add more" });
-    await expect(add).toBeDisabled();
-    await release();
-    await expect(add).toBeEnabled();
-    await expect(place(page).locator('[data-slot="uploads-version"]')).toHaveText(
-      "Version 1Reopened",
-    );
   });
 
   test("handed in with nothing but files by the link: never said to be without files", async ({
