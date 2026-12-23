@@ -1080,6 +1080,12 @@ test.describe("the task lists, installed: back and large text", () => {
       assignees: [staffId],
       due: istInstant(workingDay(36), "18:00"),
     }).then((handed) => rpcAs(who.staff.email, PASSWORD, "task_submit_done", { task_id: handed }));
+    // One word wider than the phone, as a file's name is: it breaks, and the page stays as wide as it is.
+    await adminCreates(who.admin.email, {
+      title: `${prefix}${"final_cut_v12_".repeat(6)}mp4`,
+      assignees: [staffId],
+      due: istInstant(workingDay(36), "18:00"),
+    });
     await serviceUpdate(`task_assignees?task_id=eq.${id}`, {
       assigned_at: new Date(systemClock().getTime() - 30 * 3_600_000).toISOString(),
     });
