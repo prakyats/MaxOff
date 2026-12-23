@@ -4,6 +4,22 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## A page that has come is always shown (`fix-grey-page`, its number comes with its slot)
+
+**Not released yet.** Ships on its own tag after its PR run (`docs/handoff/fix-grey-page.md`). No migration. One more line in
+our correction of Next's router (ADR-0018, the Owner's yes of 23 Dec 2026).
+
+### What the Owner, Admins and the Crew will notice
+- **On a weak signal, a task, a client or a person opens as soon as its page is there.** Until now a tap in the moment its
+  row came into view could wait for a second answer that was slow or lost. The page had arrived and was not shown: a task
+  kept its grey outline and then the list came back, a client or a person kept the list under "Still loading".
+- **On a laptop, the browser tab then says the page's own name.** After a lost answer it kept the list's.
+- Nothing else looks different. Tap within a tenth of a second of a row appearing, and the page's loading picture can come a
+  little sooner and its content a little later, 0.3 s at most.
+
+### What happens on its own
+- Nothing.
+
 ## v4.14.0: The calm Approvals, with the Crew's week (`calm-approvals`)
 
 **Not released yet.** Built on top of the calm Today and the calm Tasks. The Owner tags it after the phone walk

@@ -1,7 +1,25 @@
 import { type Page, type Route } from "@playwright/test";
 
+import { systemClock } from "../src/core/time";
 import { expect, test } from "./fixtures";
-import { holdReads, hydrated, ownSession, storageStateFor, USERS } from "./helpers";
+import {
+  acceptFixtureInvite,
+  holdReads,
+  hydrated,
+  inviteFixturePerson,
+  memberIdOf,
+  ownSession,
+  removeClientFixture,
+  removeFixturePerson,
+  removeTasksTitled,
+  rpcAs,
+  serviceInsert,
+  serviceSelect,
+  serviceUpdate,
+  storageStateFor,
+  taskTypeId,
+  USERS,
+} from "./helpers";
 
 /**
  * A tap in a screen's first moments shows the next screen's loading screen, never an empty page
@@ -156,4 +174,305 @@ test.describe("a quick tap shows the loading screen, never an empty page", () =>
       }
     });
   }
+});
+
+/**
+ * **A page that has come is shown, whatever became of its loading screen's request** (23 Dec 2026;
+ * ADR-0018's second amendment, the same patch).
+ *
+ * Next knows the shape of a task's page from another task's, so for a row that has just come into view one
+ * request brings both its loading screen and its title. Tapped while that request was out, the page took
+ * its title from there alone, and nothing is drawn without one: on a weak signal that lost the request, the
+ * old screen stayed although the page had long arrived. (Found as
+ * `instant-skeleton.spec`'s "a tapped task that is gone", red in 4 to 9 of 60.)
+ *
+ * Each check holds that one request and taps. The page's own answer is never held, but where the order of
+ * the two is what is checked.
+ */
+test.describe("a page that has come is shown, whatever became of its loading screen's request", () => {
+  /**
+   * Beside what the check opens there is one like it, whose loading screen teaches the router the shape. Clients
+   * are listed by name: "A …" keeps both among the first rows, however many there are.
+   */
+  const TEACHER = "A first";
+
+  async function makeTask(title: string): Promise<string> {
+    const staff = await memberIdOf(USERS.staff.email);
+    const id = await rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
+      title,
+      description: null,
+      task_type_id: await taskTypeId("Normal"),
+      client_id: null,
+      priority: "medium",
+      due_at: new Date(systemClock().getTime() + 2 * 60 * 60 * 1000).toISOString(),
+      assignee_ids: [staff],
+      primary_owner_id: staff,
+      approving_admin_id: null,
+      stages: [],
+    });
+    // Longest overdue of all: among the list's first rows, however many tasks there are.
+    await serviceUpdate(`tasks?id=eq.${id}`, { due_at: "2025-01-02T06:30:00Z" });
+    return `/tasks/${id}`;
+  }
+
+  async function makeClient(name: string): Promise<string> {
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const { id } = await serviceInsert<{ id: string }>("clients", {
+      org_id: org!.id,
+      name,
+      admin_id: await memberIdOf(USERS.admin.email),
+    });
+    // The list shows active clients.
+    await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", { client_id: id });
+    return `/clients/${id}`;
+  }
+
+  const taskPage = (page: Page) => page.locator('[data-slot="task-page"]:visible');
+  const clientPage = (page: Page) => page.locator('[data-slot="client-overview"]:visible');
+  /** The tab, once the page has named it. */
+  const tab = (name: string) => `${name} · MaxOff`;
+  const row = (page: Page, to: string) => page.locator(`#main a[href="${to}"]:visible`).first();
+
+  /**
+   * Opens `list` and brings the rows of `paths` into view once the router knows their pages' shape from
+   * `teacher`'s. Their loading screens' requests are held, all out when this returns. `own` holds what the
+   * pages themselves answer as well, until it is let go.
+   */
+  async function open(
+    page: Page,
+    list: string,
+    teacher: string,
+    paths: readonly string[],
+    own = false,
+  ) {
+    // A list that reads itself again meanwhile (a notification) asks for them once more: every one is held.
+    const loading = new Map<string, Route[]>();
+    const letGo = new Set<string>();
+    const pages = new Map<string, Route>();
+    const shapesAsked: string[] = [];
+    const ended: string[] = [];
+    page.on("requestfailed", (request) => ended.push(new URL(request.url()).pathname));
+    await page.route(
+      (url) => paths.includes(url.pathname),
+      async (route) => {
+        const headers = route.request().headers();
+        const to = new URL(route.request().url()).pathname;
+        if (headers["next-router-segment-prefetch"] !== undefined) {
+          shapesAsked.push(to);
+          await route.continue();
+        } else if (headers["next-router-prefetch"] !== undefined && !letGo.has(to))
+          loading.set(to, [...(loading.get(to) ?? []), route]);
+        else if (own && headers["next-router-prefetch"] === undefined) pages.set(to, route);
+        else await route.continue();
+      },
+    );
+    // Not drawn at all until then: a list shorter than the screen has every row in view at once.
+    await page.addInitScript((hrefs) => {
+      const sheet = new CSSStyleSheet();
+      const rows = hrefs.map((href) => `#main a[href="${href}"]`).join(", ");
+      sheet.replaceSync(`${rows} { display: none !important; }`);
+      document.adoptedStyleSheets = [sheet];
+      Object.assign(window, { __rowsBelow: sheet });
+    }, paths);
+    const taught = page.waitForResponse((response) => {
+      const headers = response.request().headers();
+      return (
+        new URL(response.url()).pathname === teacher &&
+        headers["next-router-prefetch"] !== undefined &&
+        headers["next-router-segment-prefetch"] === undefined
+      );
+    });
+    await page.goto(list);
+    await hydrated(page);
+    await (await taught).finished();
+    await page.evaluate(() => {
+      (window as unknown as { __rowsBelow: CSSStyleSheet }).__rowsBelow.disabled = true;
+    });
+    for (const to of paths)
+      await expect(async () => {
+        // A list that reads itself again draws its rows anew.
+        await row(page, to).scrollIntoViewIfNeeded({ timeout: 1000 });
+        expect(loading.has(to), "its loading screen is asked for").toBe(true);
+      }).toPass();
+    expect(shapesAsked, "the router knows the shape: it asks for none").toEqual([]);
+    return {
+      /** Ends the request for its loading screen (and any asked again): answered, unless `end` says how. */
+      loading: async (to: string, end: (route: Route) => Promise<void> = (r) => r.continue()) => {
+        letGo.add(to);
+        for (const route of loading.get(to) ?? []) await end(route).catch(() => undefined);
+      },
+      /** What the server says to it now, for later. */
+      loadingAnswer: (to: string) => loading.get(to)![0]!.fetch(),
+      page: async (to: string) => {
+        await expect.poll(() => pages.has(to), "the tap asked for the page").toBe(true);
+        return pages.get(to)!;
+      },
+      ended: (to: string) => ended.includes(to),
+    };
+  }
+
+  test("a client: lost, then Back and the same tap again, then late", async ({ page }, info) => {
+    const name = `A quick lost ${info.project.name}`;
+    for (const each of [name, `${TEACHER} ${name}`]) await removeClientFixture(each);
+    const teacher = await makeClient(`${TEACHER} ${name}`);
+    const to = await makeClient(name);
+    try {
+      const requests = await open(page, "/clients", teacher, [to]);
+      await row(page, to).click();
+      await expect(clientPage(page)).toBeVisible();
+      await expect(page).toHaveTitle(tab(name));
+      await page.goBack();
+      await expect(page).toHaveURL(/\/clients$/);
+      await row(page, to).click();
+      await expect(clientPage(page)).toBeVisible();
+      await expect(page).toHaveTitle(tab(name));
+      // Answered after all, when nobody waits for it any more: nothing moves.
+      await requests.loading(to);
+      await page.waitForLoadState("networkidle");
+      await expect(clientPage(page)).toBeVisible();
+      await expect(page).toHaveTitle(tab(name));
+    } finally {
+      for (const each of [name, `${TEACHER} ${name}`]) await removeClientFixture(each);
+    }
+  });
+
+  test("a client whose loading screen fails still has its own title", async ({ page }, info) => {
+    const name = `A quick failed ${info.project.name}`;
+    for (const each of [name, `${TEACHER} ${name}`]) await removeClientFixture(each);
+    const teacher = await makeClient(`${TEACHER} ${name}`);
+    const to = await makeClient(name);
+    try {
+      const requests = await open(page, "/clients", teacher, [to], true);
+      await row(page, to).click();
+      const own = await requests.page(to);
+      await requests.loading(to, (route) => route.abort("internetdisconnected"));
+      await own.continue();
+      await expect(clientPage(page)).toBeVisible();
+      await expect(page).toHaveTitle(tab(name));
+    } finally {
+      for (const each of [name, `${TEACHER} ${name}`]) await removeClientFixture(each);
+    }
+  });
+
+  test("a client renamed on the way: the page first, under its own title, which stays", async ({
+    page,
+  }, info) => {
+    const [old, now] = [`A quick old ${info.project.name}`, `A quick new ${info.project.name}`];
+    for (const each of [old, now, `${TEACHER} ${old}`]) await removeClientFixture(each);
+    const teacher = await makeClient(`${TEACHER} ${old}`);
+    const to = await makeClient(old);
+    try {
+      const requests = await open(page, "/clients", teacher, [to]);
+      // The loading screen's request read the old name.
+      const withOldName = await requests.loadingAnswer(to);
+      await serviceUpdate(`clients?id=eq.${to.split("/")[2]}`, { name: now });
+      await row(page, to).click();
+      await expect(clientPage(page)).toBeVisible();
+      await expect(page).toHaveTitle(tab(now));
+      await requests.loading(to, (route) => route.fulfill({ response: withOldName }));
+      await page.waitForLoadState("networkidle");
+      await expect(page).toHaveTitle(tab(now));
+    } finally {
+      for (const each of [old, now, `${TEACHER} ${old}`]) await removeClientFixture(each);
+    }
+  });
+
+  test("a client, its loading screen first, as nearly always", async ({ page }, info) => {
+    const name = `A quick usual ${info.project.name}`;
+    for (const each of [name, `${TEACHER} ${name}`]) await removeClientFixture(each);
+    const teacher = await makeClient(`${TEACHER} ${name}`);
+    const to = await makeClient(name);
+    try {
+      const requests = await open(page, "/clients", teacher, [to], true);
+      await row(page, to).click();
+      const own = await requests.page(to);
+      await requests.loading(to);
+      await expect(page).toHaveTitle(tab(name));
+      await expect(clientPage(page)).toHaveCount(0);
+      await own.continue();
+      await expect(clientPage(page)).toBeVisible();
+      await expect(page).toHaveTitle(tab(name));
+    } finally {
+      for (const each of [name, `${TEACHER} ${name}`]) await removeClientFixture(each);
+    }
+  });
+
+  test("a task that is gone says so", async ({ page }, info) => {
+    const title = `Quick gone ${info.project.name}.`;
+    for (const each of [title, `${TEACHER} ${title}`]) await removeTasksTitled(each);
+    const teacher = await makeTask(`${TEACHER} ${title}`);
+    const to = await makeTask(title);
+    try {
+      await open(page, "/tasks", teacher, [to]);
+      await removeTasksTitled(title);
+      await row(page, to).click();
+      await expect(page.locator('#main [data-slot="error-state"]')).toContainText("Page not found");
+    } finally {
+      for (const each of [title, `${TEACHER} ${title}`]) await removeTasksTitled(each);
+    }
+  });
+
+  test("a person who is not theirs to see any more says so", async ({ page }, info) => {
+    const email = `quick-tap-${info.project.name}@maxoff.local`;
+    const password = "quick-tap-local-password";
+    const { id } = await inviteFixturePerson(email, "Test Quick Tap", "admin");
+    try {
+      await acceptFixtureInvite(id, email, password);
+      await ownSession(page, email, password);
+      // Whoever the list starts with, however many there are.
+      await page.goto("/people");
+      await hydrated(page);
+      const links = page.locator('#main a[href^="/people/"]:visible');
+      await expect(links.first()).toBeVisible();
+      const [teacher, to] = (
+        await links.evaluateAll((all) => all.map((link) => link.getAttribute("href")!))
+      ).filter((href) => /^\/people\/[0-9a-f-]{36}$/.test(href));
+      // This first visit's own requests are over: they teach the next one nothing.
+      await page.waitForLoadState("networkidle");
+      await open(page, "/people", teacher!, [to!]);
+      await serviceUpdate(`members?id=eq.${id}`, { role: "staff" });
+      await row(page, to!).click();
+      await expect(page).toHaveURL(/\/forbidden(\?|$)/);
+      await expect(page.getByRole("heading", { name: "No access" })).toBeVisible();
+    } finally {
+      await removeFixturePerson(email);
+    }
+  });
+
+  test("two quick taps open the second one, and another row's loading screen goes on", async ({
+    page,
+  }, info) => {
+    const titles = ["one", "two", "three"].map((n) => `Quick ${n} ${info.project.name}.`);
+    const all = [...titles, `${TEACHER} quick ${info.project.name}.`];
+    for (const each of all) await removeTasksTitled(each);
+    const teacher = await makeTask(all[3]!);
+    const paths: string[] = [];
+    for (const title of titles) paths.push(await makeTask(title));
+    const [one, two, three] = paths as [string, string, string];
+    try {
+      const requests = await open(page, "/tasks", teacher, paths, true);
+      // In one go: the app's own outline covers the list 120 ms after a tap.
+      await page.evaluate(
+        (hrefs) => {
+          for (const href of hrefs)
+            [...document.querySelectorAll<HTMLElement>(`#main a[href="${href}"]`)]
+              .find((link) => link.offsetParent !== null)
+              ?.click();
+        },
+        [one, two],
+      );
+      // Neither page was there before the second tap.
+      await (await requests.page(one)).continue().catch(() => undefined);
+      await (await requests.page(two)).continue();
+      await expect(page).toHaveURL(new RegExp(`${two}$`));
+      await expect(taskPage(page)).toContainText(titles[1]!);
+      await expect(page).toHaveTitle(tab(titles[1]!));
+      expect(requests.ended(three), "its row is still wanted: its request is not ended").toBe(
+        false,
+      );
+      await requests.loading(three);
+    } finally {
+      for (const each of all) await removeTasksTitled(each);
+    }
+  });
 });

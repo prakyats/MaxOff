@@ -1,6 +1,7 @@
 MaxOff patch of next@16.3.5 (v1.9, owner option (b) of 3 Nov 2026; widened by owner options A and A2
-of 1 Dec 2026, v3.1.1; issue #89 in prakyats/MaxOff; and by "a missing prefetch is not an empty
-page", 22 Dec 2026, ADR-0018's amendment).
+of 1 Dec 2026, v3.1.1; issue #89 in prakyats/MaxOff; by "a missing prefetch is not an empty page",
+22 Dec 2026; and by "a page that has come is not held back by its prefetch", 23 Dec 2026: ADR-0018's
+two amendments).
 pnpm applies everything from the first "diff --git" line down; this header is for people.
 
 WHAT IT CHANGES (the same three edits in dist/client and dist/esm/client):
@@ -58,7 +59,28 @@ and dist/esm/client:
   loading screen, no back control) on every width. Measured with the answer landing 0-60 ms after
   the tap's own request, CPU x6: 36 of 48 taps empty before, 0 of 48 after, the page's data on
   screen as fast as before (e2e/quick-tap.spec.ts). No fetch is added and nothing
-  can loop. The head's prefetch (title, viewport) is left as upstream: it must never hold a page back.
+  can loop. The head's prefetch (title, viewport) has a line of its own, the next section.
+
+A PAGE THAT HAS COME IS NOT HELD BACK BY ITS PREFETCH (owner, 23 Dec 2026: "Yes, correct it"), the same in
+dist/client and dist/esm/client:
+  router-reducer/ppr-navigations  createCacheNodeForSegment, one line, right after the head. A
+                                  loading-screen prefetch (next-router-prefetch: 1) also brings the
+                                  page's head (title, viewport), marked complete. A navigation that meets
+                                  it still on its way takes that head as the page's only one, and leaves
+                                  out the head its own answer brings. Now there is one head that either
+                                  settles: whichever comes first, and it stays.
+  Why: the head stands above every loading screen, so nothing is drawn without it. A prefetch that was
+  slow or lost held back a page that had long arrived. It takes a tap while that
+  one request is out and the router already knows the page's shape: from another page like it (a task's
+  from another task's), or after a router.refresh(), which drops the loading screens and keeps the shapes.
+  Found as instant-skeleton.spec's "a tapped task that is gone", red in 4 of 60 on main; held on purpose,
+  it happens every time (e2e/quick-tap.spec.ts). No fetch is added, none is ended, nothing can loop.
+  Why one head, not the prefetched one first and the page's own after it: exchanging the two mounts the
+  title's Suspense boundary again, and React then holds the page's content back for up to 300 ms. So a
+  prefetched title that came first stays, as upstream. The same rule can apply, once, when the page's own
+  head comes first and its title is read later than the head (ADR-0018 has the numbers).
+  Left: when the page comes before its loading screen and nothing else on the way to it is there yet, the
+  nearest loading screen above it can show for a moment. Without this line nothing was shown at all.
 
 REMOVE IT when upstream fixes the issue below. On every Next upgrade: pnpm refuses to install while
 this names a version that is not installed, so drop the entry in pnpm-workspace.yaml, upgrade,
@@ -102,9 +124,21 @@ READY-TO-FILE UPSTREAM ISSUE (github.com/vercel/next.js/issues/new, "Bug report"
     suspends on null only for a DeferredRsc or a literal null, so this null is rendered.
     Suggested fix: as here, or unwrap every promise there and treat null as missing. Check on every
     upgrade with e2e/quick-tap.spec.ts.
+  Fourth issue to file: "A navigation waits for the head of a prefetch in flight although its own
+    response has arrived" (16.3.5).
+    Repro: /[id] has a loading.tsx and generateMetadata; `/` links to /1 and /2. Let /1's prefetch
+    answer (the router now predicts /2's route), hold /2's (next-router-prefetch: 1), click /2.
+    Expected: /2, as soon as its own response is there. Actual: the old page stays until the prefetch
+    ends; if it fails, /2 has no title.
+    Cause: the head of a loading-boundary prefetch is marked complete while it is still pending
+    (isPartial: false), so createCacheNodeForSegment (EntryStatus.Pending) makes the prefetch's promise
+    the head itself and never asks its own response for one. Head renders above every Suspense
+    boundary, so the transition cannot commit.
+    Suggested fix: as here: one head that the prefetch or the response settles, whichever is first. Check
+    on every upgrade with e2e/quick-tap.spec.ts.
 
 diff --git a/dist/client/components/router-reducer/ppr-navigations.js b/dist/client/components/router-reducer/ppr-navigations.js
-index 4d7571b5e7ee3e644659ec919652314f710554c1..20cf09e1ed29fea67177f3f3ba083555fca4bbe5 100644
+index 4d7571b5e7ee3e644659ec919652314f710554c1..99c5e89dc204c252c76d685c966829e2100fda90 100644
 --- a/dist/client/components/router-reducer/ppr-navigations.js
 +++ b/dist/client/components/router-reducer/ppr-navigations.js
 @@ -7,6 +7,7 @@ Object.defineProperty(exports, "__esModule", {
@@ -137,7 +171,18 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..20cf09e1ed29fea67177f3f3ba083555
                      // Because the request is still pending, we typically don't know yet
                      // whether the response will be partial. We shouldn't skip this segment
                      // during the dynamic navigation request. Otherwise, we might need to
-@@ -862,6 +869,29 @@ function compareSegments(newSegment, oldSegment) {
+@@ -805,6 +812,10 @@ restrictToShell) {
+             }
+             doesHeadNeedDynamicRequest = isCachedHeadPartial;
+         }
++        // MaxOff patch (see patches/next@16.3.5.patch's header): the page's own answer brings its title and
++        // viewport as well, so a prefetch that is slow or lost never holds back a page that has come. One
++        // head, settled by whichever comes first.
++        if (cachedHead instanceof Promise && (seedHead !== null || doesSegmentNeedDynamicRequest)) { const own = head = seedHead ?? createDeferredRsc(); prefetchHead = null; if (seedHead === null) cachedHead.then((prefetched)=>prefetched !== null && own.resolve(prefetched, null)); }
+     }
+     // Now that we're creating a new segment, write its data to the BFCache. A
+     // subsequent back/forward navigation will reuse this same data, until or
+@@ -862,6 +873,29 @@ function compareSegments(newSegment, oldSegment) {
  // A mismatch results in a refresh of the page. If there are two successive
  // mismatches, we will fall back to an MPA navigation, to prevent a retry loop.
  let previousNavigationDidMismatch = false;
@@ -167,7 +212,7 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..20cf09e1ed29fea67177f3f3ba083555
  function spawnDynamicRequests(task, primaryUrl, nextUrl, freshnessPolicy, accumulation, // The route cache entry used for this navigation, if it came from route
  // prediction. Passed through so it can be marked as having a dynamic rewrite
  // if the server returns a different pathname than expected (indicating
-@@ -928,12 +958,12 @@ map, signal) {
+@@ -928,12 +962,12 @@ map, signal) {
      }
      // Further async operations are moved into this separate function to
      // discourage sequential network requests.
@@ -182,7 +227,7 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..20cf09e1ed29fea67177f3f3ba083555
      // Wait for all the requests to finish, or for the first one to fail.
      let exitStatus = await waitForRequestsToFinish(primaryRequestPromise, refreshRequestPromises);
      // Once the all the requests have finished, check the tree for any remaining
-@@ -959,7 +989,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -959,7 +993,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
              {
                  // The task has completely finished. There's no missing data. Exit.
                  previousNavigationDidMismatch = false;
@@ -191,7 +236,7 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..20cf09e1ed29fea67177f3f3ba083555
              }
          case 1:
              {
-@@ -970,7 +1000,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -970,7 +1004,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // happen in a row, fall back to a hard retry.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
@@ -200,7 +245,7 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..20cf09e1ed29fea67177f3f3ba083555
                  return;
              }
          case 3:
-@@ -981,7 +1011,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -981,7 +1015,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // (HistoryTraversal) instead of re-fetching it. See issue #95195.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
@@ -209,7 +254,7 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..20cf09e1ed29fea67177f3f3ba083555
                  return;
              }
          case 2:
-@@ -1053,7 +1083,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
+@@ -1053,7 +1087,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
  // tree's dynamic data (used for genuine tree mismatches). `HistoryTraversal`
  // reuses the data already in the tree (used when only the URL needs
  // correcting after a redirect).
@@ -219,7 +264,7 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..20cf09e1ed29fea67177f3f3ba083555
      // If the navigation used a route prediction, mark it as having a dynamic
      // rewrite since it resulted in a mismatch.
      if (routeCacheEntry !== null) {
-@@ -1102,7 +1133,8 @@ retryFreshnessPolicy) {
+@@ -1102,7 +1137,8 @@ retryFreshnessPolicy) {
          seed,
          mpa: isHardRetry,
          navigateType: retryNavigateType,
@@ -302,7 +347,7 @@ index c10676759cfdfaeb8987d7d9c9da9d24bae04439..b6a9f8c35e8b6d3dfbe8c8a36998ae03
      // We special case navigations to the exact same URL as the current location.
      // It's a common UI pattern for apps to refresh when you click a link to the
 diff --git a/dist/esm/client/components/router-reducer/ppr-navigations.js b/dist/esm/client/components/router-reducer/ppr-navigations.js
-index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ad32de85c425eb57047deb27235dc9af3127d8fa 100644
+index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..f0aa5c1f9a809bc62e1af9ae0e61fc70ae9d41b9 100644
 --- a/dist/esm/client/components/router-reducer/ppr-navigations.js
 +++ b/dist/esm/client/components/router-reducer/ppr-navigations.js
 @@ -640,7 +640,10 @@ restrictToShell) {
@@ -317,7 +362,18 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ad32de85c425eb57047deb27235dc9af
                      // Because the request is still pending, we typically don't know yet
                      // whether the response will be partial. We shouldn't skip this segment
                      // during the dynamic navigation request. Otherwise, we might need to
-@@ -845,6 +848,29 @@ function compareSegments(newSegment, oldSegment) {
+@@ -788,6 +791,10 @@ restrictToShell) {
+             }
+             doesHeadNeedDynamicRequest = isCachedHeadPartial;
+         }
++        // MaxOff patch (see patches/next@16.3.5.patch's header): the page's own answer brings its title and
++        // viewport as well, so a prefetch that is slow or lost never holds back a page that has come. One
++        // head, settled by whichever comes first.
++        if (cachedHead instanceof Promise && (seedHead !== null || doesSegmentNeedDynamicRequest)) { const own = head = seedHead ?? createDeferredRsc(); prefetchHead = null; if (seedHead === null) cachedHead.then((prefetched)=>prefetched !== null && own.resolve(prefetched, null)); }
+     }
+     // Now that we're creating a new segment, write its data to the BFCache. A
+     // subsequent back/forward navigation will reuse this same data, until or
+@@ -845,6 +852,29 @@ function compareSegments(newSegment, oldSegment) {
  // A mismatch results in a refresh of the page. If there are two successive
  // mismatches, we will fall back to an MPA navigation, to prevent a retry loop.
  let previousNavigationDidMismatch = false;
@@ -347,7 +403,7 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ad32de85c425eb57047deb27235dc9af
  // Writes a dynamic server response into the tree created by
  // updateCacheNodeOnNavigation. All pending promises that were spawned by the
  // navigation will be resolved, either with dynamic data from the server, or
-@@ -926,12 +952,12 @@ map, signal) {
+@@ -926,12 +956,12 @@ map, signal) {
      }
      // Further async operations are moved into this separate function to
      // discourage sequential network requests.
@@ -362,7 +418,7 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ad32de85c425eb57047deb27235dc9af
      // Wait for all the requests to finish, or for the first one to fail.
      let exitStatus = await waitForRequestsToFinish(primaryRequestPromise, refreshRequestPromises);
      // Once the all the requests have finished, check the tree for any remaining
-@@ -957,7 +983,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -957,7 +987,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
              {
                  // The task has completely finished. There's no missing data. Exit.
                  previousNavigationDidMismatch = false;
@@ -371,7 +427,7 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ad32de85c425eb57047deb27235dc9af
              }
          case 1:
              {
-@@ -968,7 +994,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -968,7 +998,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // happen in a row, fall back to a hard retry.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
@@ -380,7 +436,7 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ad32de85c425eb57047deb27235dc9af
                  return;
              }
          case 3:
-@@ -979,7 +1005,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -979,7 +1009,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // (HistoryTraversal) instead of re-fetching it. See issue #95195.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
@@ -389,7 +445,7 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ad32de85c425eb57047deb27235dc9af
                  return;
              }
          case 2:
-@@ -1051,7 +1077,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
+@@ -1051,7 +1081,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
  // tree's dynamic data (used for genuine tree mismatches). `HistoryTraversal`
  // reuses the data already in the tree (used when only the URL needs
  // correcting after a redirect).
@@ -399,7 +455,7 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..ad32de85c425eb57047deb27235dc9af
      // If the navigation used a route prediction, mark it as having a dynamic
      // rewrite since it resulted in a mismatch.
      if (routeCacheEntry !== null) {
-@@ -1100,7 +1127,8 @@ retryFreshnessPolicy) {
+@@ -1100,7 +1131,8 @@ retryFreshnessPolicy) {
          seed,
          mpa: isHardRetry,
          navigateType: retryNavigateType,
