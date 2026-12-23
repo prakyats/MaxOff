@@ -6937,6 +6937,14 @@ export type Database = {
         };
         Returns: number;
       };
+      emails_held_back: {
+        Args: never;
+        Returns: {
+          cap: string;
+          held: number;
+          yesterday: boolean;
+        }[];
+      };
       emails_held_today: {
         Args: never;
         Returns: {
@@ -8411,6 +8419,7 @@ export type Database = {
         Args: { ip_hash?: string; user_agent?: string };
         Returns: string;
       };
+      settings_overview: { Args: never; Returns: Json };
       task_acknowledge: {
         Args: { on_behalf_of?: string; task_id: string };
         Returns: string;

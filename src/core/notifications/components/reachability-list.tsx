@@ -21,17 +21,23 @@ export function ReachabilityList({
   rows,
   detailed,
   label,
+  framed = true,
 }: {
   rows: readonly ReachabilityRow[];
   /** The Owner's view: platform and last success (an Admin sees status and reason only). */
   detailed: boolean;
   label: string;
+  /** Its own card; off inside one (`FoldCard`). */
+  framed?: boolean;
 }) {
   return (
     <ul
       aria-label={label}
       data-slot="reachability-list"
-      className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border"
+      className={cn(
+        "border-border divide-border divide-y",
+        framed && "bg-card shadow-raised rounded-lg border",
+      )}
     >
       {rows.map((row) => (
         <li

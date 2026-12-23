@@ -755,8 +755,10 @@ test("the library's search narrows both lists; a preview opens and back closes i
       (await boxOf(row.getByRole("button", { name: `Preview ${name}` }))).h,
     ).toBeGreaterThanOrEqual(44);
     for (const verb of phone(page) ? [] : ["Edit", "Archive"]) {
-      const button = row.getByRole("button", { name: `${verb} ${name}` });
-      await expect(button).toHaveAttribute("title", `${verb} ${name}`);
+      // By its tooltip: Edit's is the pencil, the pointer's twin of the row's own button (23 Dec 2026).
+      const button = row.getByTitle(`${verb} ${name}`, { exact: true });
+      await expect(button).toHaveCount(1);
+      await expect(row.getByRole("button", { name: `${verb} ${name}` })).toHaveCount(1);
       expect((await boxOf(button)).h).toBeGreaterThanOrEqual(32);
     }
   }

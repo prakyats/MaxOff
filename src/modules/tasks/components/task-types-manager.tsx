@@ -25,7 +25,7 @@ import {
   ListRowActions,
 } from "@/core/ui/composites/list-rows";
 import { ReminderRulesEditor } from "@/core/ui/composites/reminder-rules-editor";
-import { CARD_ROW_TITLE } from "@/core/ui/composites/row-metrics";
+import { CARD_ROW_TITLE, SETTINGS_ROW } from "@/core/ui/composites/row-metrics";
 import { UnusedDeleteDialog } from "@/core/ui/composites/unused-delete-dialog";
 import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
@@ -129,11 +129,7 @@ export function TaskTypesManager({
             className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border"
           >
             {active.map((type, index) => (
-              <li
-                key={type.id}
-                data-slot="task-type"
-                className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4"
-              >
+              <li key={type.id} data-slot="task-type" className={SETTINGS_ROW}>
                 <div className={cn("flex min-w-0 flex-col gap-0.5", CARD_ROW_TITLE)}>
                   <span className="flex min-w-0 items-center gap-2">
                     <span
