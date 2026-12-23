@@ -58,7 +58,13 @@ afterEach(() => {
 type Answer = { status: number; body: unknown };
 
 /** Google: the token exchange, about, folder reads and creates, and revoke, by URL. */
-function google(input: { token?: Answer; account?: string; folderGet?: Answer }) {
+function google(input: {
+  token?: Answer;
+  account?: string;
+  folderGet?: Answer;
+  /** The app used until now: its access renewed, and what it sees of the folder. */
+  before?: { token?: Answer; folderGet?: Answer };
+}) {
   const seen: string[] = [];
   /** What each token call carried. */
   const tokenCalls: Record<string, string>[] = [];
@@ -69,7 +75,16 @@ function google(input: { token?: Answer; account?: string; folderGet?: Answer })
     const reply = (answer: Answer) =>
       new Response(JSON.stringify(answer.body), { status: answer.status });
     if (href.includes("/token")) {
-      tokenCalls.push(Object.fromEntries(new URLSearchParams(String(init?.body))));
+      const call = Object.fromEntries(new URLSearchParams(String(init?.body)));
+      tokenCalls.push(call);
+      if (call.grant_type === "refresh_token") {
+        return reply(
+          input.before?.token ?? {
+            status: 200,
+            body: { access_token: "access-0", expires_in: 3600, scope: DRIVE_FILE_SCOPE },
+          },
+        );
+      }
       return reply(
         input.token ?? {
           status: 200,
@@ -94,8 +109,15 @@ function google(input: { token?: Answer; account?: string; folderGet?: Answer })
     }
     if (href.includes("/files") && method === "POST")
       return reply({ status: 200, body: { id: "root-new" } });
-    if (href.includes("/files"))
-      return reply(input.folderGet ?? { status: 200, body: { id: "root-old", trashed: false } });
+    if (href.includes("/files")) {
+      const older = new Headers(init?.headers).get("authorization") === "Bearer access-0";
+      return reply(
+        (older ? input.before?.folderGet : input.folderGet) ?? {
+          status: 200,
+          body: { id: "root-old", trashed: false },
+        },
+      );
+    }
     throw new Error(`unexpected ${href}`);
   }) as typeof fetch;
   return { impl, seen, tokenCalls };
@@ -503,5 +525,97 @@ describe("a Reconnect never changes the account", () => {
     expect(url.origin).toBe("https://accounts.google.com");
     expect(url.searchParams.has("login_hint")).toBe(false);
     expect(captured).toHaveLength(1);
+  });
+});
+
+describe("the studio's own app takes over: MaxOff's folder stays the one it is (January's step)", () => {
+  const GONE: Answer = { status: 404, body: { error: { message: "File not found" } } };
+  const BINNED: Answer = { status: 200, body: { id: "root-old", trashed: true } };
+  const wholeDrive: Answer = {
+    status: 200,
+    body: { access_token: "access-1", refresh_token: "r", expires_in: 3600, scope: DRIVE_SCOPE },
+  };
+  const stored = () => userDb.calls.find((c) => c.name === "drive_connect_complete")?.args;
+  const madeOne = (g: ReturnType<typeof google>) =>
+    g.seen.some((line) => line.startsWith("POST") && line.includes("/files"));
+
+  beforeEach(async () => {
+    vi.stubEnv("GOOGLE_PERSONAL_CLIENT_ID", "own.apps.googleusercontent.com");
+    vi.stubEnv("GOOGLE_PERSONAL_CLIENT_SECRET", "its-own-secret");
+    jar.set("maxoff_drive_state", `${STATE}.owner-1.personal.same`);
+    databases({
+      action: "reconnected",
+      cachedRoot: true,
+      previous: {
+        google_sub: "acct-1",
+        google_email: "studio@example.com",
+        state: "connected",
+        oauth_app: "main",
+        refresh_token_encrypted: await encryptToken("refresh-0", KEY),
+      },
+    });
+  });
+
+  it("only the first app sees it: nothing made, nothing stored, the connection as it was", async () => {
+    const g = google({ token: wholeDrive, folderGet: GONE });
+    expect(await completeDriveConnect(callback(), g.impl)).toBe(
+      "/settings/drive?drive=folder_not_seen",
+    );
+    // Asked with the access and the settings of the app in use until now.
+    expect(g.tokenCalls[1]).toMatchObject({
+      grant_type: "refresh_token",
+      refresh_token: "refresh-0",
+      client_id: "id.apps.googleusercontent.com",
+    });
+    expect(stored()).toBeUndefined();
+    expect(madeOne(g)).toBe(false);
+    expect(serviceDb.calls.map((c) => c.name)).toEqual(["drive_folder_find"]);
+    expect(g.seen.some((line) => line.includes("revoke"))).toBe(false);
+    expect(captured).toEqual([]);
+  });
+
+  it.each([
+    ["gone for both", GONE, GONE],
+    ["in the bin", BINNED, BINNED],
+    ["in the bin, where only the first app sees it", GONE, BINNED],
+  ])("%s: the switch goes on, with a new folder", async (_, now, before) => {
+    const g = google({ token: wholeDrive, folderGet: now, before: { folderGet: before } });
+    expect(await completeDriveConnect(callback(), g.impl)).toBe(
+      "/settings/drive?drive=reconnected",
+    );
+    expect(madeOne(g)).toBe(true);
+    expect(stored()).toMatchObject({ p_oauth_app: "personal", p_root_folder_id: "root-new" });
+  });
+
+  it("the first app's access was taken back: nobody is held up by it", async () => {
+    const g = google({
+      token: wholeDrive,
+      folderGet: GONE,
+      before: { token: { status: 400, body: { error: "invalid_grant" } } },
+    });
+    expect(await completeDriveConnect(callback(), g.impl)).toBe(
+      "/settings/drive?drive=reconnected",
+    );
+    expect(stored()).toMatchObject({ p_root_folder_id: "root-new" });
+  });
+
+  it("Google can't answer for the first app: nothing stored, to be tried again", async () => {
+    const g = google({
+      token: wholeDrive,
+      folderGet: GONE,
+      before: { token: { status: 503, body: { error: "temporarily_unavailable" } } },
+    });
+    await expect(completeDriveConnect(callback(), g.impl)).rejects.toThrow();
+    expect(stored()).toBeUndefined();
+    expect(madeOne(g)).toBe(false);
+  });
+
+  it("the own app sees it, as it should: the first app isn't even asked", async () => {
+    const g = google({ token: wholeDrive });
+    expect(await completeDriveConnect(callback(), g.impl)).toBe(
+      "/settings/drive?drive=reconnected",
+    );
+    expect(g.tokenCalls).toHaveLength(1);
+    expect(stored()).toMatchObject({ p_root_folder_id: "root-old" });
   });
 });
