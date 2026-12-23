@@ -191,6 +191,35 @@ async function staysPut(
   await page.unroute(check);
 }
 
+type Watched = { __people?: { places: Record<string, string[]>; outline: boolean } };
+
+/** Notes, frame by frame, each place and height a person's row has had in the list. */
+function watchPeople(): void {
+  const seen = { places: {} as Record<string, string[]>, outline: false };
+  (window as Watched).__people = seen;
+  const look = () => {
+    if ((window as Watched).__people !== seen) return;
+    const list = [...document.querySelectorAll<HTMLElement>('[data-slot="picker-list"]')].find(
+      (element) => element.getClientRects().length > 0,
+    );
+    if (list) {
+      if (list.querySelector('[data-slot="picker-outline"]')) seen.outline = true;
+      const top = list.getBoundingClientRect().top - list.scrollTop;
+      for (const row of list.querySelectorAll<HTMLElement>('[data-slot="picker-row"]')) {
+        const box = row.getBoundingClientRect();
+        const place = `${Math.round(box.top - top)} + ${Math.round(box.height)}`;
+        const places = (seen.places[row.dataset.member!] ??= []);
+        if (!places.includes(place)) places.push(place);
+      }
+    }
+    requestAnimationFrame(look);
+  };
+  look();
+}
+function seenPeople() {
+  return (window as Watched).__people!;
+}
+
 /**
  * An active client run by that Admin (a fixture): the dialog offers active and paused ones only
  * (Kickoff 4 decision 22).
@@ -857,6 +886,90 @@ test.describe("staff tasks, the flows", () => {
         await dialog.getByRole("button", { name: "Cancel" }).click();
         await expect(dialog).toBeHidden();
       }
+    });
+
+    test("Edit: a person in the people list never moves once their name is there", async ({
+      page,
+    }, info) => {
+      // The owner's walk, 23 Dec 2026: the answer sorted the names into Free then and Busy then, and
+      // gave them their second lines, half a second after the form had opened.
+      const title = `Edit list still ${info.project.name}`;
+      await removeTasksTitled(title);
+      const staffId = await memberIdOf(person("staff", info).email);
+      const day = workingDay(26);
+      const event = { date: day, start: "10:00", end: "12:00" };
+      const shootId = await ownerCreates({
+        title,
+        assignees: [staffId],
+        primary: staffId,
+        due: istInstant(day, "18:00"),
+        type: await taskTypeId("Shoot / Site Visit"),
+        event,
+      });
+      const reelId = await ownerCreates({
+        title: `${title}, the reel`,
+        assignees: [staffId],
+        primary: staffId,
+        due: istInstant(day, "18:00"),
+        type: await taskTypeId("Normal"),
+      });
+      // Someone else is on another shoot then: a name under Busy then, with a second line.
+      const otherId = await memberIdOf(person("coord", info).email);
+      await ownerCreates({
+        title: `${title}, the other shoot`,
+        assignees: [otherId],
+        primary: otherId,
+        due: istInstant(day, "18:00"),
+        type: await taskTypeId("Shoot / Site Visit"),
+        event,
+      });
+      const dialog = formDialog(page);
+      const phone = info.project.name !== "desktop";
+      let wait = 0;
+      await page.route("**/api/tasks/availability*", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        await route.continue();
+      });
+      // A shoot (its groups) and a task with a deadline (one list); the answer a second and a half
+      // late, then before the form is there.
+      for (const [taskId, late] of [
+        [shootId, 1500],
+        [shootId, 0],
+        [reelId, 1500],
+        [reelId, 0],
+      ] as const) {
+        const at = `${taskId === shootId ? "a shoot" : "a deadline"}, ${late} ms late`;
+        await page.goto(`/tasks/${taskId}`);
+        await hydrated(page);
+        wait = late;
+        const answer = page.waitForResponse("**/api/tasks/availability*");
+        await page.getByRole("button", { name: "Task actions" }).click();
+        if (late === 0) await answer;
+        await page.evaluate(watchPeople);
+        await page.getByRole("menuitem", { name: "Edit task" }).click();
+        if (phone) await dialog.getByRole("button", { name: "Add a person" }).click();
+        const list = page.locator('[data-slot="picker-list"]:visible');
+        if (late > 0) await expect(list.locator('[data-slot="picker-outline"]')).toBeVisible();
+        await expect(list).not.toHaveAttribute("aria-busy", "true");
+        await expect(
+          list.locator(`[data-member="${otherId}"] [data-slot="picker-line"]`),
+        ).toHaveText(
+          ["Shoot / Site Visit 10 am – 12 pm · booked by you", /already due$/].slice(
+            0,
+            taskId === shootId ? 1 : 2,
+          ),
+        );
+        await page.evaluate(() => new Promise((next) => setTimeout(next, 200)));
+        const { places, outline } = await page.evaluate(seenPeople);
+        const moved = Object.entries(places).filter(([, seen]) => seen.length > 1);
+        expect(moved, `${at}: these moved`).toEqual([]);
+        expect(Object.keys(places).length, `${at}: people were watched`).toBeGreaterThan(2);
+        if (late === 0) expect(outline, `${at}: no outline`).toBe(false);
+        if (phone) await page.getByRole("button", { name: "Done" }).click();
+        await dialog.getByRole("button", { name: "Cancel" }).click();
+        await expect(dialog).toBeHidden();
+      }
+      await removeTasksTitled(title);
     });
 
     test("sets the task's own reminders from the collapsed line; Use the default saves []", async ({

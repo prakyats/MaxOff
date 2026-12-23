@@ -802,6 +802,7 @@ test.describe("the task's Admin", () => {
     const redo = version.locator('[data-slot="uploads-file-details"]');
     await expect(redo).toHaveCount(1);
     await expect(redo).toContainText(/drone\.mov.*Kim.*To redo/);
+    await animationsSettled(page);
     await expectNoHorizontalScroll(page);
     // Everyone who sent for it, and one tap further their files, each opening in Drive.
     await expect(version.locator('[data-slot="uploads-sender-details"]')).toHaveCount(2);
@@ -939,12 +940,13 @@ test.describe("the task's Admin", () => {
       "Version 2Not handed in",
     );
     await place(page).locator('[data-slot="uploads-version"]').getByRole("button").click();
-    await animationsSettled(page);
     await expect(panel(page).locator('[data-slot="uploads-handed-in"]')).toContainText(
       /Handed in by .+Sent back by .+: Cut it shorter/,
     );
     await expect(versions).toContainText("Not handed in");
     await expect(versions).toContainText("second.mp4");
+    // Its words are there while it still slides in; its width is read once it stands.
+    await animationsSettled(page);
     await expectNoHorizontalScroll(page);
   });
 
