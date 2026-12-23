@@ -4,6 +4,13 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## The task lists stay quick (`task-list-plan`), its version set at the release
+
+**Not released yet.** Nothing looks or works differently, and nobody sees one task more or less.
+- **What ships:** Tasks, My Day, Today, Approvals and Calendar read the open tasks only, instead of every task ever made. So they stay as
+  quick as tasks add up over the years.
+- **On its own at the release:** two small indexes are added to the tasks table, in a few milliseconds.
+
 ## Speed, counted by MaxOff itself (`app-speed-data`)
 
 **Not released yet.** Ships on its own tag, or with the next one: nothing on any screen changes. One migration, which only adds.
