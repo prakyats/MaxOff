@@ -34,6 +34,7 @@ import {
 } from "./task-steps";
 import {
   addFiles,
+  comeBackTo,
   drop,
   fileRow,
   folderOf,
@@ -424,12 +425,10 @@ async function finish(page: Page, info: TestInfo): Promise<void> {
     await test.step("the Owner's one way: an upload link, a file sent by it, Stop link", async () => {
       await expect(place(page).locator('[data-slot="uploads-files-input"]')).toHaveCount(0);
       await sendByLink(page, await makeLink(page, info, "owner"), SECOND_SENDER);
-      // The alert is for the task's Admins, so the Owner's page reads itself as they come back to its window.
-      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       const sender = place(page).locator('[data-slot="uploads-sender"]', {
         hasText: SECOND_SENDER,
       });
-      await expect(sender).toBeVisible({ timeout: 60_000 });
+      await comeBackTo(page, sender);
       await stopLink(page, info);
       await expect(sender).toBeVisible();
       await expect(status(page)).toHaveText("In progress");
