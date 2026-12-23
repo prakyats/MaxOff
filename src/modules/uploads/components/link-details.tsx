@@ -5,18 +5,29 @@ import { ChevronRightIcon, CopyIcon, LinkIcon } from "lucide-react";
 import { sizeWords } from "@/core/lib/size-words";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { DetailRow, RowTile } from "@/core/ui/composites/detail-row";
+import type { RowTone } from "@/core/ui/composites/quiet-row";
 import { Button } from "@/core/ui/primitives/button";
 
 import type { UploadCardUploader } from "../domain/card";
 import { senderWord } from "../domain/card-view";
-import { senderFacts, stoppedLine, uploaderProgress } from "../domain/panel-view";
+import {
+  LINK_WORKS,
+  peopleWords,
+  senderFacts,
+  sendersBefore,
+  sendersSummary,
+  stoppedLine,
+  uploaderProgress,
+} from "../domain/panel-view";
 
 import { copyWord, senderTone } from "./link-rows";
 import type { UploadLink } from "./use-upload-link";
 
 /**
  * The upload link in the Uploads panel: the link with Copy, everyone who sends with it and how far they
- * are (a tap opens their files), and its end. Nothing for a task that never had one.
+ * are (a tap opens their files), and its end. One that stopped says who stopped it and when, also when
+ * nobody had used it. Nothing for a task that never had one; one that stopped with a version handed in
+ * before is said there (`EarlierLink`).
  */
 export function LinkDetails({
   link,
@@ -35,8 +46,7 @@ export function LinkDetails({
   onSender: (uploaderId: string) => void;
 }) {
   const { card, live, senders } = link;
-  if (!card || (!live && senders.length === 0)) return null;
-  const bytes = senders.reduce((sum, sender) => sum + sender.bytesDone, 0);
+  if (!card || (!live && !link.stoppedHere && senders.length === 0)) return null;
   const paused = live?.pausedUntil
     ? "Google's daily limit is reached. It carries on by itself."
     : null;
@@ -53,11 +63,9 @@ export function LinkDetails({
         }
         title={live ? "Upload link" : "Upload link, stopped"}
         line={
-          senders.length === 0
-            ? "No files yet"
-            : `${senders.length === 1 ? "1 person" : `${senders.length} people`} · ${sizeWords(bytes)}`
+          senders.length > 0 ? sendersSummary(senders) : live ? "No files yet" : "No files received"
         }
-        note={paused ?? (live ? null : stoppedLine(card, viewerName))}
+        note={paused ?? (live ? LINK_WORKS : stoppedLine(card, viewerName))}
         action={
           live ? (
             <Button
@@ -118,6 +126,34 @@ function Sender({
   const word = senderWord(sender, link.at, linkOpen);
   const progress = uploaderProgress(sender, linkOpen);
   return (
+    <SenderRow
+      id={sender.id}
+      name={sender.name}
+      line={senderFacts(sender, link.at, linkOpen)}
+      tone={senderTone(word, owner)}
+      bar={word && linkOpen ? { done: progress.done, total: progress.total } : null}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** One sender: a tap opens each of their files, with its place in Drive. */
+function SenderRow({
+  id,
+  name,
+  line,
+  tone = "quiet",
+  bar = null,
+  onOpen,
+}: {
+  id: string;
+  name: string;
+  line: string;
+  tone?: RowTone;
+  bar?: { done: number; total: number } | null;
+  onOpen: () => void;
+}) {
+  return (
     <li className="flex min-w-0">
       <button
         type="button"
@@ -128,21 +164,93 @@ function Sender({
         <DetailRow
           mark={
             <span className="grid size-9 shrink-0 place-items-center">
-              <PersonAvatar
-                person={{ id: sender.id, name: sender.name, avatarFileId: null }}
-                size={28}
-              />
+              <PersonAvatar person={{ id, name, avatarFileId: null }} size={28} />
             </span>
           }
-          title={sender.name}
-          line={senderFacts(sender, link.at, linkOpen)}
-          tone={senderTone(word, owner)}
-          bar={word && linkOpen ? { done: progress.done, total: progress.total } : null}
+          title={name}
+          line={line}
+          tone={tone}
+          bar={bar}
           action={<ChevronRightIcon aria-hidden className="text-faint size-4" />}
         />
       </button>
     </li>
   );
+}
+
+/**
+ * What came by the link for a version handed in before: how much, how the link ended when it is the one
+ * last made, and everyone who sent with it, their files one tap further as they always were.
+ */
+export function EarlierLink({
+  title,
+  files,
+  senders,
+  link,
+  ended,
+  viewerName,
+  onSender,
+}: {
+  /** "30 files received by link"; null when nothing came. */
+  title: string | null;
+  /** What that version handed in of it, and from whom. */
+  files: { bytes: number; senders: { id: string; name: string; files: number }[] } | null;
+  /** Everyone who sent for it (`sentBefore`); none while the link couldn't be read. */
+  senders: readonly UploadCardUploader[];
+  link: UploadLink;
+  /** The link last made stopped with this version. */
+  ended: boolean;
+  viewerName: string | null;
+  onSender: (uploaderId: string) => void;
+}) {
+  const rows =
+    senders.length > 0
+      ? senders.map((one) => ({
+          id: one.id,
+          name: one.name,
+          line: senderFacts(one, link.at, false),
+        }))
+      : (files?.senders ?? []).map((one) => ({
+          id: one.id,
+          name: one.name,
+          line: one.files === 1 ? "1 file" : `${one.files} files`,
+        }));
+  if (title === null && rows.length === 0 && !ended) return null;
+  return (
+    <>
+      <li className="border-border flex min-w-0 border-t first:border-t-0">
+        <DetailRow
+          mark={
+            <RowTile>
+              <LinkIcon className="size-4" />
+            </RowTile>
+          }
+          title={title ?? "Upload link, stopped"}
+          line={
+            title === null
+              ? "No files received"
+              : [senders.length > 0 ? peopleWords(senders) : null, sizeWords(files?.bytes ?? 0)]
+                  .filter(Boolean)
+                  .join(" · ")
+          }
+          note={ended && link.card ? stoppedLine(link.card, viewerName) : null}
+        />
+      </li>
+      {rows.map((row) => (
+        <SenderRow key={row.id} {...row} onOpen={() => onSender(row.id)} />
+      ))}
+    </>
+  );
+}
+
+export { LINK_WORKS };
+
+/** Who sent for the versions handed in before, by version: everyone the version in view doesn't have. */
+export function sentBefore(
+  link: UploadLink,
+  versions: Parameters<typeof sendersBefore>[2],
+): ReturnType<typeof sendersBefore> {
+  return sendersBefore(link.card?.uploaders ?? [], link.senders, versions);
 }
 
 /** The browser refused to copy the link: its whole address, to copy by hand. */

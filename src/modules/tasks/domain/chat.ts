@@ -52,7 +52,7 @@ export type ChatMessage = Moment & {
 export type ChatEvent = Moment & {
   id: string;
   text: string;
-  /** The work was handed in: the one event that shows before anyone has written. */
+  /** The work was handed in: the one event that shows while nobody has written. */
   handIn: boolean;
 };
 
@@ -78,8 +78,9 @@ export type ChatRow =
  * The feed's rows, oldest first. `newFrom` is the first unread message's id (the red "New" line
  * goes just before it). Events older than the oldest message held are left out while earlier
  * messages are still to load (`complete` false), so an event never sits above messages it came
- * after. Before the first message ever written only a hand-in shows: the small ones, a task noted
- * and started, would stand alone in an empty chat, and History has them.
+ * after; once the whole conversation is held, every event shows. While nobody has written at all
+ * only a hand-in does: the small ones, a task noted and started, would stand alone in an empty chat,
+ * and History has them.
  */
 export function chatRows(
   messages: readonly ChatMessage[],
@@ -87,9 +88,8 @@ export function chatRows(
   options: { newFrom: string | null; complete: boolean },
 ): ChatRow[] {
   const oldest = messages.reduce<number>((min, message) => Math.min(min, message.atMs), Infinity);
-  const shownEvents = events.filter(
-    (event) =>
-      event.atMs >= oldest || (event.handIn && (options.complete || messages.length === 0)),
+  const shownEvents = events.filter((event) =>
+    messages.length === 0 ? event.handIn : options.complete || event.atMs >= oldest,
   );
   const items = [
     ...messages.map((message) => ({ kind: "message" as const, item: message })),

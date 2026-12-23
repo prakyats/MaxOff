@@ -1,9 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
+import { expect, type FileChooser, type Locator, type Page, type TestInfo } from "@playwright/test";
 
-import { stagingClients } from "../../scripts/lib/staging-signin.mjs";
 import { addISTDays, todayIST } from "../../src/core/time";
 import {
   chooseTaskType,
@@ -12,106 +11,71 @@ import {
   hydrated,
   openPeoplePicker,
   taskView,
-  uploadsReady,
 } from "../helpers";
-import { justLooking } from "./role";
+import { test, type WalkRole } from "./as-role";
+import {
+  choose,
+  clear,
+  closePanel,
+  crewMember,
+  find,
+  go,
+  isPhone,
+  onTask,
+  panel,
+  place,
+  press,
+  question,
+  reason,
+  shot,
+  standing,
+  status,
+  step,
+} from "./task-steps";
 
 /**
  * "One Uploads place" and the task page in its final layout (owner 22 Dec 2026), walked as the team uses
  * them (docs/handoff/uploads-one-place-owner-walk-script.md): one task goes all the way round, on a
- * laptop and on a phone. **Run it six times, as admin, staff, admin, staff, admin, owner.** Each run
- * finds the task and does what is that person's to do next:
+ * laptop and on a phone. **One run plays all six parts** (`as-role.ts`; the job's `role` doesn't matter).
+ * Whoever's turn it is finds the task, as a person does, and does what is theirs to do next:
  *
- * 1. the Admin makes the shoot, writes in its chat, adds a stage, makes an upload link, which somebody
- *    outside sends a file by, and stops it: once telling the Crew member, once not;
- * 2. the Crew member notes it, starts, ticks, adds files (picked, and on a laptop dropped), leaves one out
- *    and puts it back, closes MaxOff while one is sent and stays after all, and marks it done;
+ * 1. the Admin makes the shoot, writes in its chat, adds a stage, adds a file of their own (and on a
+ *    laptop a folder), makes an upload link, which somebody outside sends a file by, and stops it: once
+ *    telling the Crew member, once not;
+ * 2. the Crew member notes it, starts, ticks, adds files (picked, and on a laptop a folder picked, and
+ *    files and a folder dropped), leaves one out and puts it back, closes MaxOff while one is sent and
+ *    stays after all, and marks it done;
  * 3. the Admin sends it back with a file ticked;
  * 4. the Crew member reads why, adds the new version, and marks it done again;
- * 5. the Admin approves; 6. the Owner approves, reopens it, and cancels it, so nothing is left open.
+ * 5. the Admin approves; 6. the Owner approves, reopens it, makes an upload link on it (the one way of
+ *    whoever isn't on the task), stops it once a file came, and cancels the task, so nothing is left open.
  *
- * With no Drive connected on staging, the files' steps check that the place says so, and go on.
+ * Every file goes the way a person sends it: the tap, the phone's or the computer's own picker, real
+ * photos, and into the Drive that is connected. With none connected, the files' steps check that the
+ * place says so, and go on.
  */
 const PLACE = "Walk studio, 2nd floor";
 const SAID = "The boxes are at the store. Ask for Meher.";
 const ANSWER = "On my way.";
 const AGAIN = "Take the logo off the opening.";
 const NOTE = "Ribbon is take two.";
-/** Whoever sends by the upload link: nobody with an account. */
+/** Whoever sends by the Admin's upload link, and by the Owner's: nobody with an account. */
 const SENDER = "Walk Sender";
+const SECOND_SENDER = "Walk Second";
+/** The Admin's own files on the task: a photo, and on a laptop a folder with one in it. */
+const ofAdmin = (info: TestInfo) =>
+  isPhone(info) ? ["walk-admin.jpg"] : ["walk-admin.jpg", "walk-admin-roll.jpg"];
 
 // A person's own browser copies at their tap; a scripted one asks.
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
-const isPhone = (info: TestInfo) => info.project.name.startsWith("phone");
-/** Who walks: the run's role, or its project's (a local run plays all six parts in a row). */
-const roleOf = (info: TestInfo): string =>
-  (info.project.metadata.role as string | undefined) ?? process.env.WALK_ROLE ?? "owner";
 const titleOf = (info: TestInfo) =>
   `WALK one Uploads place (${isPhone(info) ? "phone" : "laptop"})`;
 
-const status = (page: Page) => page.locator('[data-slot="task-status"]');
-const step = (page: Page, name: string | RegExp) =>
-  page.locator('[data-slot="task-next-step"]').getByRole("button", { name });
-const standing = (page: Page) => page.locator('[data-slot="task-standing"]:visible');
-const place = (page: Page) => page.locator('[data-slot="uploads-place"]');
 const said = (page: Page, text: string) =>
   page.locator('[data-slot="task-comment"]:visible', { hasText: text });
 const fileRow = (page: Page, name: string) =>
   place(page).locator('[data-slot="uploads-file"]', { hasText: name });
-/** The card's panel, with everything in it. */
-const panel = (page: Page) => page.locator('[data-slot="uploads-details"]');
-const question = (page: Page) => page.getByRole("alertdialog");
-
-/** A finger on a phone, a click on a laptop. */
-const press = (info: TestInfo, target: Locator) => (isPhone(info) ? target.tap() : target.click());
-
-/** One picture a step, when asked for (`WALK_SHOTS=1`, a local run). */
-async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
-  if (process.env.WALK_SHOTS !== "1") return;
-  await page.screenshot({ path: info.outputPath(`${name}.png`) });
-}
-
-/** Opens the walk's task from All tasks, as a person looks for one. False: there is none open. */
-async function find(page: Page, info: TestInfo): Promise<boolean> {
-  await page.goto("/tasks/all");
-  await hydrated(page);
-  await justLooking(page);
-  const search = page.getByRole("searchbox", { name: "Search tasks" });
-  const none = page.getByText(/^(No |Nothing )/).first();
-  await expect(search.or(none).first()).toBeVisible();
-  // Where nobody has a task yet there is nothing to search either.
-  if (!(await search.isVisible())) return false;
-  await search.fill(titleOf(info));
-  const row = page.getByRole("link", { name: titleOf(info) }).filter({ visible: true });
-  await expect(row.or(none).first()).toBeVisible();
-  if ((await row.count()) === 0) return false;
-  await press(info, row.first());
-  await onTask(page);
-  return true;
-}
-
-/** To the work, the chat or the details, wherever this screen has them; back closes a phone's chat. */
-async function go(page: Page, info: TestInfo, view: "work" | "chat" | "details"): Promise<void> {
-  const sheet = page.locator('[data-slot="task-chat-sheet"]');
-  if (view !== "chat" && (await sheet.isVisible())) {
-    await page.goBack();
-    await expect(sheet).toBeHidden();
-  }
-  const control = taskView(page, view);
-  if (view === "chat" && isPhone(info)) {
-    if (!(await sheet.isVisible())) await press(info, control);
-    await expect(sheet).toBeVisible();
-    return;
-  }
-  if ((await control.getAttribute("aria-current")) !== "true") await press(info, control);
-  await expect(control).toHaveAttribute("aria-current", "true");
-}
-
-async function onTask(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
-  await uploadsReady(page);
-}
 
 /** What holds for whoever opens a task: where things are, that the right side stays, and back. */
 async function shape(page: Page, info: TestInfo): Promise<void> {
@@ -165,34 +129,104 @@ async function say(page: Page, info: TestInfo, text: string): Promise<void> {
   await go(page, info, "work");
 }
 
-/** Adds files the way this person can, and waits until Google has them. Without Drive, nothing. */
-async function addFiles(page: Page, info: TestInfo, names: string[]): Promise<boolean> {
+/** Real photos, each its own: what a camera leaves, only smaller. */
+async function photos(
+  page: Page,
+  names: string[],
+): Promise<{ name: string; mimeType: string; buffer: Buffer }[]> {
+  const drawn = await page.evaluate(
+    (all) =>
+      all.map((name) => {
+        const canvas = Object.assign(document.createElement("canvas"), {
+          width: 1600,
+          height: 1200,
+        });
+        const pen = canvas.getContext("2d")!;
+        const hue = [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 360;
+        const light = pen.createLinearGradient(0, 0, 1600, 1200);
+        light.addColorStop(0, `hsl(${hue} 60% 25%)`);
+        light.addColorStop(1, `hsl(${(hue + 70) % 360} 70% 70%)`);
+        pen.fillStyle = light;
+        pen.fillRect(0, 0, 1600, 1200);
+        pen.fillStyle = "white";
+        pen.font = "110px sans-serif";
+        pen.fillText(name, 90, 640);
+        return canvas.toDataURL("image/jpeg", 0.92).split(",")[1]!;
+      }),
+    names,
+  );
+  return names.map((name, index) => ({
+    name,
+    mimeType: "image/jpeg",
+    buffer: Buffer.from(drawn[index]!, "base64"),
+  }));
+}
+
+/** A folder of photos on this computer, with a hidden file in it when asked for. */
+async function folderOf(
+  page: Page,
+  info: TestInfo,
+  name: string,
+  names: string[],
+  hidden: string | null = null,
+): Promise<string> {
+  const at = info.outputPath(name);
+  await mkdir(at, { recursive: true });
+  for (const photo of await photos(page, names))
+    await writeFile(join(at, photo.name), photo.buffer);
+  if (hidden) await writeFile(join(at, hidden), "left by the computer");
+  return at;
+}
+
+/** The tap that opens the phone's or the computer's own picker, as this person has it: the Admin is asked first. */
+async function picker(
+  page: Page,
+  info: TestInfo,
+  who: WalkRole,
+  what: "files" | "folder",
+): Promise<FileChooser> {
+  const opened = page.waitForEvent("filechooser");
+  if (who === "admin") {
+    await press(info, place(page).locator('[data-slot="uploads-button"]'));
+    await press(info, page.locator(`[data-slot="uploads-choice"] [data-way="${what}"]`));
+  } else {
+    const slot = what === "folder" ? "uploads-pick-folder" : "uploads-button";
+    await press(info, place(page).locator(`[data-slot="${slot}"]`));
+  }
+  return opened;
+}
+
+/** Adds photos the way this person can, and waits until Google has them. Without Drive, nothing. */
+async function addFiles(
+  page: Page,
+  info: TestInfo,
+  who: WalkRole,
+  names: string[],
+): Promise<boolean> {
   if ((await place(page).locator('[data-slot="uploads-files-input"]').count()) === 0) {
     await expect(place(page)).toContainText("Google Drive");
     info.annotations.push({ type: "no Drive", description: "Google Drive isn't connected here" });
     return false;
   }
-  await place(page)
-    .locator('[data-slot="uploads-files-input"]')
-    .setInputFiles(
-      names.map((name) => ({
-        name,
-        mimeType: "image/jpeg",
-        buffer: Buffer.alloc(40_000 + name.length, name.length),
-      })),
-    );
+  await (await picker(page, info, who, "files")).setFiles(await photos(page, names));
   for (const name of names) await inDrive(page, name);
   return true;
 }
 
+/**
+ * A file is in Drive: whoever does the work reads it on its row, an Admin has ↗ there. Where the card has
+ * folded the row away ("3 more files"), nothing in the fold is still on its way or went wrong.
+ */
 async function inDrive(page: Page, name: string): Promise<void> {
-  await expect(fileRow(page, name)).toContainText("In Drive", { timeout: 60_000 });
-}
-
-/** Back closes the panel, and the task is still there. */
-async function closePanel(page: Page): Promise<void> {
-  if (await panel(page).isVisible()) await page.goBack();
-  await expect(panel(page)).toBeHidden();
+  const row = fileRow(page, name);
+  const said = row.getByText("In Drive").or(row.getByRole("link", { name: /^Open .+ in Drive$/ }));
+  await expect(async () => {
+    if ((await row.count()) > 0) await expect(said.first()).toBeVisible({ timeout: 100 });
+    else {
+      const folded = place(page).locator('[data-slot="uploads-more"]');
+      await expect(folded).toHaveText(/^\d+ more files$/, { timeout: 100 });
+    }
+  }).toPass({ timeout: 60_000 });
 }
 
 /** ✕ on a file in Drive, answered; the message that says so, with its Put back. */
@@ -238,38 +272,6 @@ async function markDone(page: Page, info: TestInfo, files: number, note: string)
   await expect(page.locator('[data-slot="task-hand-in-note"]')).toHaveText(`You: ${note}`);
 }
 
-/** ⋯, one of its lines. */
-async function choose(page: Page, info: TestInfo, line: string): Promise<void> {
-  await press(info, page.getByRole("button", { name: "Task actions" }));
-  await press(info, page.getByRole("menuitem", { name: line }));
-}
-
-async function reason(page: Page, info: TestInfo, text: string, button: string): Promise<void> {
-  const asked = page.getByRole("dialog").filter({ visible: true });
-  await asked.getByRole("textbox").fill(text);
-  await press(info, asked.getByRole("button", { name: button }));
-  await expect(asked).toBeHidden();
-}
-
-/** Whom the walk signs in as for the Crew: the first active one, by id (never a name in a public log). */
-async function crewMember(): Promise<string> {
-  if (process.env.WALK_CREW) return process.env.WALK_CREW;
-  const { service } = stagingClients({
-    supabaseUrl: process.env.SUPABASE_URL,
-    publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY,
-    secretKey: process.env.SUPABASE_SECRET_KEY,
-  });
-  const { data, error } = await service
-    .from("members")
-    .select("id")
-    .eq("role", "staff")
-    .eq("status", "active")
-    .order("created_at", { ascending: true })
-    .limit(1);
-  if (error || !data?.[0]) throw new Error("no active Crew member to put on the task");
-  return data[0].id as string;
-}
-
 async function makeIt(page: Page, info: TestInfo): Promise<void> {
   await test.step("New task: a shoot tomorrow, with its place", async () => {
     await page.goto("/tasks");
@@ -305,33 +307,30 @@ async function makeIt(page: Page, info: TestInfo): Promise<void> {
     await expect(place(page)).toContainText("Google Drive");
     return;
   }
+  await test.step("files of the Admin's own: asked where they are, picked, and in Drive", async () => {
+    const [photo, roll] = ofAdmin(info);
+    await addFiles(page, info, "admin", [photo!]);
+    if (!roll) return;
+    const day = await folderOf(page, info, "Admin day", [roll]);
+    await (await picker(page, info, "admin", "folder")).setFiles(day);
+    await inDrive(page, roll);
+  });
   const row = place(page).locator('[data-slot="uploads-link-row"]');
   const sender = place(page).locator('[data-slot="uploads-sender"]', { hasText: SENDER });
   await test.step("an upload link: who can open what, made, copied, and a file sent by it", async () => {
-    const link = await makeLink(page, info);
+    const link = await makeLink(page, info, "admin");
     await expect(row).toBeVisible();
     await shot(page, info, "link");
-    await sendByLink(page, link);
+    await sendByLink(page, link, SENDER);
     await expect(sender).toBeVisible({ timeout: 60_000 });
   });
   await test.step("everyone has sent: Stop link tells the Crew member, and marks nothing done", async () => {
-    const end = place(page).locator('[data-slot="uploads-all-sent"]').getByRole("button");
-    await expect(end).toHaveText(/^Stop link, tell .+$/, { timeout: 60_000 });
-    await shot(page, info, "all-sent");
-    await press(info, end);
-    await expect(question(page).locator('[data-slot="uploads-tell"]')).toHaveText(
-      /^Tell .+ the files are in$/,
-    );
-    await expect(question(page).getByRole("checkbox")).toBeChecked();
-    await shot(page, info, "stop-link");
-    await press(info, question(page).getByRole("button", { name: /^Stop link, tell / }));
-    await expect(question(page)).toBeHidden();
-    await expect(end).toHaveCount(0);
+    await stopLink(page, info);
     await expect(sender).toBeVisible();
     await expect(status(page)).toHaveText("To do");
   });
   await test.step("another link, stopped without the tick: nobody is told", async () => {
-    await makeLink(page, info);
+    await makeLink(page, info, "admin");
     await press(info, sender.getByRole("button").first());
     await press(info, panel(page).locator('[data-slot="uploads-stop-link"]'));
     await press(info, question(page).getByRole("checkbox"));
@@ -344,17 +343,39 @@ async function makeIt(page: Page, info: TestInfo): Promise<void> {
   });
 }
 
-/** "Where are the files now?" → Create an upload link → Copy link; the address that was copied. */
-async function makeLink(page: Page, info: TestInfo): Promise<string> {
+/** Everyone has finished: the one button, its question with the tick, and the link is over. */
+async function stopLink(page: Page, info: TestInfo): Promise<void> {
+  const end = place(page).locator('[data-slot="uploads-all-sent"]').getByRole("button");
+  await expect(end).toHaveText(/^Stop link, tell .+$/, { timeout: 60_000 });
+  await shot(page, info, "all-sent");
+  await press(info, end);
+  await expect(question(page).locator('[data-slot="uploads-tell"]')).toHaveText(
+    /^Tell .+ the files are in$/,
+  );
+  await expect(question(page).getByRole("checkbox")).toBeChecked();
+  await shot(page, info, "stop-link");
+  await press(info, question(page).getByRole("button", { name: /^Stop link, tell / }));
+  await expect(question(page)).toBeHidden();
+  await expect(end).toHaveCount(0);
+}
+
+/**
+ * An upload link, made and copied: its address. The Admin is asked "Where are the files now?" first; the
+ * Owner, who isn't on the task, has this one way, so the tap makes it.
+ */
+async function makeLink(page: Page, info: TestInfo, who: WalkRole): Promise<string> {
   await press(info, place(page).locator('[data-slot="uploads-button"]'));
   const asked = page.locator('[data-slot="uploads-choice"]');
-  await expect(asked).toContainText("Where are the files now?");
-  await expect(asked.locator('[data-slot="uploads-way"]')).toHaveCount(2);
-  await expect(asked.getByRole("button", { name: "Upload files" })).toHaveAccessibleDescription(
-    /The Crew can't open them\.$/,
-  );
-  await shot(page, info, "ways");
-  await press(info, asked.getByRole("button", { name: "Create an upload link" }));
+  if (who === "owner") await expect(asked).toHaveAttribute("data-step", "link");
+  else {
+    await expect(asked).toContainText("Where are the files now?");
+    await expect(asked.locator('[data-slot="uploads-way"]')).toHaveCount(2);
+    await expect(asked.getByRole("button", { name: "Upload files" })).toHaveAccessibleDescription(
+      /The Crew can't open them\.$/,
+    );
+    await shot(page, info, "ways");
+    await press(info, asked.getByRole("button", { name: "Create an upload link" }));
+  }
   await expect(asked.locator('[data-slot="uploads-link-ready"]')).toHaveAttribute("data-ready", "");
   await press(info, asked.getByRole("button", { name: "Copy link" }));
   await expect(asked).toBeHidden();
@@ -362,7 +383,7 @@ async function makeLink(page: Page, info: TestInfo): Promise<string> {
 }
 
 /** Somebody outside, without an account: the link, a name, one photo, I'm done. */
-async function sendByLink(page: Page, link: string): Promise<void> {
+async function sendByLink(page: Page, link: string, name: string): Promise<void> {
   const { pathname, hash } = new URL(link);
   const context = await page
     .context()
@@ -370,19 +391,17 @@ async function sendByLink(page: Page, link: string): Promise<void> {
     .newContext({ storageState: { cookies: [], origins: [] } });
   const outside = await context.newPage();
   await outside.goto(`${new URL(page.url()).origin}${pathname}${hash}`);
-  await outside.getByLabel("Your name").fill(SENDER);
+  await outside.getByLabel("Your name").fill(name);
   await outside.getByRole("button", { name: "Continue" }).click();
-  await outside.locator('input[aria-label="Choose files"]').setInputFiles({
-    name: "walk-by-link.jpg",
-    mimeType: "image/jpeg",
-    buffer: Buffer.alloc(50_000, 9),
-  });
+  await outside
+    .locator('input[aria-label="Choose files"]')
+    .setInputFiles(await photos(outside, ["walk-by-link.jpg"]));
   await outside.getByRole("button", { name: /^Upload / }).click();
   await expect(outside.locator('[data-slot="upload-received"]')).toContainText("received", {
     timeout: 60_000,
   });
   await outside.getByRole("button", { name: "I'm done" }).click();
-  await expect(outside.locator('[data-slot="upload-thanks"]')).toContainText(`Thanks, ${SENDER}`);
+  await expect(outside.locator('[data-slot="upload-thanks"]')).toContainText(`Thanks, ${name}`);
   await context.close();
 }
 
@@ -412,7 +431,12 @@ async function doIt(page: Page, info: TestInfo): Promise<void> {
     await expect(page.locator('[data-slot="task-stage"]')).toHaveAttribute("data-done", "true");
   });
   const added = await test.step("adds two files, leaves one out and puts it back", async () => {
-    if (!(await addFiles(page, info, ["walk-1.jpg", "walk-2.jpg"]))) return false;
+    if (!(await addFiles(page, info, "staff", ["walk-1.jpg", "walk-2.jpg"]))) return false;
+    // The Admin's files say whose they are. Whoever marks the task done may leave them out, never open them.
+    for (const name of ofAdmin(info)) {
+      await expect(fileRow(page, name)).toContainText(/ · In Drive$/);
+      await expect(fileRow(page, name).getByRole("link")).toHaveCount(0);
+    }
     // What came by the link is a number to the Crew, never a name.
     await expect(place(page).locator('[data-slot="uploads-received"]')).toContainText("1 file");
     await expect(place(page)).not.toContainText(SENDER);
@@ -422,7 +446,7 @@ async function doIt(page: Page, info: TestInfo): Promise<void> {
     await shot(page, info, "files");
     return true;
   });
-  let files = added ? 2 : 0;
+  let files = added ? ofAdmin(info).length + 2 : 0;
   if (added && isPhone(info)) {
     await test.step("leaves it out again and lets the message go: the panel puts it back", async () => {
       const message = await leaveOut(page, info, "walk-2.jpg");
@@ -439,29 +463,30 @@ async function doIt(page: Page, info: TestInfo): Promise<void> {
     });
   }
   if (added && !isPhone(info)) {
+    files += await test.step("picks a folder", async () => {
+      const roll = await folderOf(page, info, "Walk roll", ["walk-pick.jpg"]);
+      await (await picker(page, info, "staff", "folder")).setFiles(roll);
+      await inDrive(page, "walk-pick.jpg");
+      return 1;
+    });
     files += await test.step("drops two files, then a folder with a hidden one in it", async () => {
-      const day = info.outputPath("Walk day");
-      await mkdir(day, { recursive: true });
-      for (const name of ["walk-drop-1.jpg", "walk-drop-2.jpg", "walk-roll.jpg", ".DS_Store"]) {
-        const at = name.startsWith("walk-drop") ? info.outputPath(name) : join(day, name);
-        await writeFile(at, Buffer.alloc(30_000 + name.length, name.length));
-      }
+      const two = await folderOf(page, info, "Loose", ["walk-drop-1.jpg", "walk-drop-2.jpg"]);
       await drop(
         page,
         info,
-        ["walk-drop-1.jpg", "walk-drop-2.jpg"].map((n) => info.outputPath(n)),
+        ["walk-drop-1.jpg", "walk-drop-2.jpg"].map((name) => join(two, name)),
       );
       // Both have their row at once, whatever Google is still doing.
       await expect(fileRow(page, "walk-drop-1.jpg")).toBeVisible();
       await expect(fileRow(page, "walk-drop-2.jpg")).toBeVisible();
-      await drop(page, info, [day]);
-      await expect(
-        page.locator("[data-sonner-toast]", { hasText: "1 hidden file skipped." }),
-      ).toBeVisible();
-      for (const name of ["walk-drop-1.jpg", "walk-drop-2.jpg", "walk-roll.jpg"]) {
+      await drop(page, info, [
+        await folderOf(page, info, "Walk day", ["walk-roll.jpg"], ".DS_Store"),
+      ]);
+      // Every file in the folder goes, the hidden one too: nothing is left out by itself.
+      for (const name of ["walk-drop-1.jpg", "walk-drop-2.jpg", ".DS_Store", "walk-roll.jpg"]) {
         await inDrive(page, name);
       }
-      return 3;
+      return 4;
     });
     files +=
       await test.step("closes MaxOff while a big file is sent: it asks first, and staying finishes it", () =>
@@ -543,7 +568,7 @@ async function doItAgain(page: Page, info: TestInfo): Promise<void> {
     await onTask(page);
   });
   const files = await test.step("adds the new version", async () =>
-    (await addFiles(page, info, ["walk-1-fixed.jpg"])) ? 1 : 0);
+    (await addFiles(page, info, "staff", ["walk-1-fixed.jpg"])) ? 1 : 0);
   await test.step("marks it done again", () => markDone(page, info, files, "No logo now."));
 }
 
@@ -554,36 +579,14 @@ async function approve(page: Page, info: TestInfo): Promise<void> {
   await press(info, question(page).getByRole("button", { name: "Approve task" }));
 }
 
-test("one task, one step further, as whoever opens it", async ({ page }, info) => {
-  test.setTimeout(240_000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await part(page, info);
-  expect(errors, "no script on the way threw").toEqual([]);
-});
+async function check(page: Page, info: TestInfo): Promise<void> {
+  await approve(page, info);
+  await expect(status(page)).toHaveText("Checked");
+  await expect(standing(page)).toHaveText("Waiting for the Owner's approval");
+  await shot(page, info, "approved");
+}
 
-async function part(page: Page, info: TestInfo): Promise<void> {
-  const there = await find(page, info);
-  const role = roleOf(info);
-  if (role === "admin") {
-    if (!there) return makeIt(page, info);
-    if ((await step(page, "Approve").count()) === 0) {
-      throw new Error("Nothing waits for the Admin: run it as staff first.");
-    }
-    if ((await place(page).locator('[data-slot="uploads-version"]').count()) === 0) {
-      return sendBack(page, info);
-    }
-    await approve(page, info);
-    await expect(status(page)).toHaveText("Checked");
-    await expect(standing(page)).toHaveText("Waiting for the Owner's approval");
-    return shot(page, info, "approved");
-  }
-  if (!there) throw new Error("The walk's task isn't there: run it as admin first.");
-  if (role === "staff") {
-    return (await status(page).textContent()) === "Changes requested"
-      ? doItAgain(page, info)
-      : doIt(page, info);
-  }
+async function finish(page: Page, info: TestInfo): Promise<void> {
   await expect(status(page)).toHaveText("Admin approved · needs you");
   await shape(page, info);
   await test.step("the stages are one row that opens", async () => {
@@ -599,13 +602,29 @@ async function part(page: Page, info: TestInfo): Promise<void> {
     await expect(standing(page)).toHaveCount(0);
   });
   await shot(page, info, "completed");
-  await test.step("reopened, then cancelled: nothing is left open", async () => {
+  await test.step("reopened: the version before stays as it was handed in", async () => {
     await choose(page, info, "Reopen task");
     await reason(page, info, "One more look.", "Reopen task");
     await expect(status(page)).toHaveText("In progress");
     await expect(place(page).locator('[data-slot="uploads-version"]').first()).toContainText(
       "Reopened",
     );
+  });
+  // Whoever isn't on the task adds no files: for the Owner the upload link is the one way.
+  if ((await place(page).locator('[data-slot="uploads-button"]').count()) > 0) {
+    await test.step("the Owner's one way: an upload link, a file sent by it, Stop link", async () => {
+      await expect(place(page).locator('[data-slot="uploads-files-input"]')).toHaveCount(0);
+      await sendByLink(page, await makeLink(page, info, "owner"), SECOND_SENDER);
+      const sender = place(page).locator('[data-slot="uploads-sender"]', {
+        hasText: SECOND_SENDER,
+      });
+      await expect(sender).toBeVisible({ timeout: 60_000 });
+      await stopLink(page, info);
+      await expect(sender).toBeVisible();
+      await expect(status(page)).toHaveText("In progress");
+    });
+  }
+  await test.step("cancelled: nothing is left open", async () => {
     await choose(page, info, "Cancel task");
     await reason(page, info, "The walk is finished.", "Cancel task");
     await expect(status(page)).toHaveText("Cancelled");
@@ -614,4 +633,31 @@ async function part(page: Page, info: TestInfo): Promise<void> {
     );
   });
   await shot(page, info, "cancelled");
+}
+
+const PARTS: [WalkRole, string, (page: Page, info: TestInfo) => Promise<void>][] = [
+  ["admin", "the Admin makes the shoot, adds files, makes an upload link and stops it", makeIt],
+  ["staff", "the Crew member adds files every way there is and marks it done", doIt],
+  ["admin", "the Admin sends it back", sendBack],
+  ["staff", "the Crew member adds the new version and marks it done again", doItAgain],
+  ["admin", "the Admin approves", check],
+  ["owner", "the Owner approves, reopens it, makes a link of their own, and cancels it", finish],
+];
+
+test.describe.configure({ mode: "serial" });
+for (const [index, [role, does, walk]] of PARTS.entries()) {
+  test.describe(`part ${index + 1}`, () => {
+    test.use({ role });
+
+    test(does, async ({ page }, info) => {
+      test.setTimeout(240_000);
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      if (index === 0) await clear(page, info, titleOf(info));
+      else if (!(await find(page, info, titleOf(info))))
+        throw new Error("The walk's task isn't there.");
+      await walk(page, info);
+      expect(errors, "no script on the way threw").toEqual([]);
+    });
+  });
 }

@@ -18,7 +18,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
   Drive, with one ✕ that asks first.
 
 ### What the Crew will notice
-- **Upload files** ("Add more" once there are some). A dropped folder keeps its folders; its hidden files stay out.
+- **Upload files** ("Add more" once there are some). A picked or dropped folder keeps its folders, and every file in it goes.
 - **MaxOff asks before it is closed while files are on their way,** on any screen.
 - **A stuck file no longer holds Mark done.** One that hasn't moved for 15 minutes says "Stuck"; add it again and it goes on.
 - **"12 files received by link":** how many came from outside, and nothing else.

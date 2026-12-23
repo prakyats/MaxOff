@@ -4,7 +4,7 @@
  * Drive**, whichever side it is known from. Before, the server's row replaced the device's own as the
  * page re-read itself, and a tap on its ✕ at that moment was lost. Pure (ADR-0011).
  */
-import { sameFileKey } from "./files";
+import { isRiskyName, sameFileKey } from "./files";
 import type { FileState } from "./summary";
 
 /** How one picked file is doing on this device (the shared upload engine's states). */
@@ -52,6 +52,10 @@ export type ListedFile = {
   canLeaveOut: boolean;
   canPutBack: boolean;
   canRetry: boolean;
+  /** Left out: by whom ("you", "Kavya"). */
+  leftOutBy: string | null;
+  /** A program, a web page…: said wherever it can be opened ("Check before opening"). */
+  careful: boolean;
   /** Left out: what is still owed in Drive, or how the last step ended. Redone: where it went. */
   note: string | null;
 };
@@ -91,6 +95,7 @@ export type UploadRow = {
   afterHandin: boolean;
   redo: boolean;
   redoneIn: number | null;
+  careful: boolean;
   /** Where Drive has it once it was redone ("Earlier versions"). */
   note: string | null;
 };
@@ -211,6 +216,7 @@ function joined(file: ListedFile | null, sending: SendingFile | null, key: strin
     afterHandin: file?.afterHandin ?? false,
     redo: file?.redo ?? false,
     redoneIn: file?.redoneIn ?? null,
+    careful: file ? file.careful : isRiskyName(facts.name),
     note: file?.note ?? null,
   };
 }
@@ -228,6 +234,14 @@ function closed(row: UploadRow, listed: boolean): UploadRow {
 }
 
 const order = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+/** By folder, then by name as a computer lists them: photo2 before photo10. Every list of a task's files. */
+export function byFolderAndName(
+  a: { relativePath: string; name: string },
+  b: { relativePath: string; name: string },
+): number {
+  return order.compare(a.relativePath, b.relativePath) || order.compare(a.name, b.name);
+}
 
 /**
  * One row a file, by folder and name. `leaving`: ids being left out right now, gone from the tap.
@@ -279,12 +293,7 @@ export function uploadRows({
     keys.add(key);
     push(file, null, key);
   }
-  return rows.sort(
-    (a, b) =>
-      order.compare(a.relativePath, b.relativePath) ||
-      order.compare(a.name, b.name) ||
-      (a.key < b.key ? -1 : 1),
-  );
+  return rows.sort((a, b) => byFolderAndName(a, b) || (a.key < b.key ? -1 : 1));
 }
 
 /** On its way, from here or from someone else's device. */
@@ -346,22 +355,31 @@ const STATUS_WORDS: Record<RowStatus, string> = {
   not_in: "Not handed in",
 };
 
-export function rowWords(row: Pick<UploadRow, "status" | "percent">): string {
-  return row.status === "uploading" && row.percent !== null
-    ? `Uploading ${row.percent}%`
-    : STATUS_WORDS[row.status];
+export function rowWords(
+  row: Pick<UploadRow, "status" | "percent"> & { afterHandin?: boolean },
+): string {
+  if (row.status === "uploading" && row.percent !== null) return `Uploading ${row.percent}%`;
+  // In Drive, but not in the version it was sent for.
+  if (row.status === "in" && row.afterHandin) return "Arrived after Mark done";
+  return STATUS_WORDS[row.status];
 }
 
+/** How far this visit's own files are, in files and in bytes. */
+export type SoFar = { done: number; total: number; bytesDone: number; bytesTotal: number };
+
 /** This visit's own files: how many are in, of how many (the refused and the left out don't count). */
-export function sentSoFar(sending: Iterable<SendingFile>): { done: number; total: number } {
-  let done = 0;
-  let total = 0;
-  for (const { send } of sending) {
+export function sentSoFar(sending: Iterable<SendingFile>): SoFar {
+  const sum: SoFar = { done: 0, total: 0, bytesDone: 0, bytesTotal: 0 };
+  for (const { send, size } of sending) {
     if (send.state === "refused") continue;
-    total += 1;
-    if (send.state === "done") done += 1;
+    sum.total += 1;
+    sum.bytesTotal += size;
+    if (send.state === "done") {
+      sum.done += 1;
+      sum.bytesDone += size;
+    } else if (send.state === "uploading" || send.state === "paused") sum.bytesDone += send.sent;
   }
-  return { done, total };
+  return sum;
 }
 
 /** This device is still sending: MaxOff has to stay open. */

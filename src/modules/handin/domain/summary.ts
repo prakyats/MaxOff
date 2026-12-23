@@ -6,9 +6,36 @@ import type { WaitingFor } from "./choices";
 
 export type FileState = "uploading" | "done" | "failed" | "left_out" | "missing_in_drive";
 
+const UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
+
+/** 1024-based, one decimal from MB up: "940 MB", "5.4 GB" (Drive's own way of counting). */
+export function formatSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < UNITS.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  if (unit <= 1) return `${Math.round(value)} ${UNITS[unit]}`;
+  return `${Number(value.toFixed(1))} ${UNITS[unit]}`;
+}
+
+/** "3.1 of 5.4 GB" when both share a unit, else "640 MB of 1.2 GB". */
+export function sizeOf(done: number, total: number): string {
+  const [number, unit] = formatSize(done).split(" ");
+  const whole = formatSize(total);
+  return unit === whole.split(" ")[1] ? `${number} of ${whole}` : `${number} ${unit} of ${whole}`;
+}
+
 /** "1 file", "1,240 files". */
 export function filesWord(count: number): string {
   return count === 1 ? "1 file" : `${count.toLocaleString("en-IN")} files`;
+}
+
+/** "14 files · 6.1 GB"; "no files" for a version handed in without any. */
+export function versionSummary(files: number, bytes: number): string {
+  return files === 0 ? "no files" : `${filesWord(files)} · ${formatSize(bytes)}`;
 }
 
 /** What notifications and Approvals add after a version: "v2 · 14 files", or "" with none. */

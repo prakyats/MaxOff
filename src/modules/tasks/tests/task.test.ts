@@ -5,6 +5,7 @@ import {
   joinNames,
   lateLabel,
   lateReasonNow,
+  lateReasonsByVersion,
   latestChangeRequest,
   notNotedLine,
   othersOn,
@@ -277,6 +278,38 @@ describe("the task at a glance", () => {
     // A long history read that stops before the hand-in leaves it as the task has it.
     expect(lateReasonNow(late, [approved])).toBe("The client sent the footage late");
     expect(lateReasonNow(task(), [first])).toBeNull();
+  });
+
+  it("keeps each version's own late reason, from its line of the history", () => {
+    const entry = (
+      version: number,
+      day: number,
+      late: boolean,
+      reason?: string,
+      action = "submitted",
+    ) => ({
+      entity: "tasks",
+      action,
+      at: `2026-10-0${day}T04:30:00.000Z`,
+      new: reason === undefined ? { state: "submitted" } : { late_reason: reason },
+      meta: { version, late },
+    });
+    // The history is read newest first.
+    expect(
+      lateReasonsByVersion([
+        entry(4, 9, true, " The export failed ", "completed"),
+        // The same words as before: a line keeps only what changed.
+        entry(3, 8, true),
+        entry(2, 6, false),
+        entry(1, 4, true, "The client sent the footage late"),
+      ]),
+    ).toEqual({
+      1: "The client sent the footage late",
+      3: "The client sent the footage late",
+      4: "The export failed",
+    });
+    expect(lateReasonsByVersion([entry(1, 4, false), entry(2, 6, true)])).toEqual({});
+    expect(lateReasonsByVersion([])).toEqual({});
   });
 
   it("knows where an answered step leaves the task, before the refreshed page is in", () => {

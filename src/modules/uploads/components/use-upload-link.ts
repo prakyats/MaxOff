@@ -17,7 +17,7 @@ import {
   stopUploadLink,
 } from "../actions/links";
 import type { UploadCard, UploadCardLink, UploadCardUploader } from "../domain/card";
-import { CARD_POLL_MS, cardIsMoving, everyoneSent } from "../domain/card-view";
+import { CARD_POLL_MS, cardIsMoving, everyoneSent, stillUploadingWords } from "../domain/card-view";
 
 /** How long a tapped Copy link says "Copied". */
 const COPIED_MS = 2000;
@@ -159,10 +159,10 @@ export function useUploadLink({
   }
 
   /**
-   * Stops the link; `tell` also tells whoever marks the task done that the files are in. False: it still
-   * works, so the question stays.
+   * Stops the link; `tell`, by name, is also told that the files are in: whoever marks the task done.
+   * False: it still works, so the question stays.
    */
-  async function stop(tell: boolean): Promise<boolean> {
+  async function stop(tell: string | null): Promise<boolean> {
     if (!live) {
       // Somebody else did while the question was open.
       toast("This link is already stopped.");
@@ -171,7 +171,9 @@ export function useUploadLink({
     const result = tell
       ? await markFilesReceived({ linkId: live.id, markDone: false, lateReason: null })
       : await stopUploadLink({ linkId: live.id });
-    const stopped = toastResult<unknown>(result, { success: "Link stopped" });
+    const stopped = toastResult<unknown>(result, {
+      success: tell ? `Link stopped. ${tell} has been told.` : "Link stopped",
+    });
     const now = await reread();
     return stopped || (now !== null && workingLink(now) === null);
   }
@@ -180,7 +182,11 @@ export function useUploadLink({
     card,
     at: new Date(at),
     live,
+    /** The version in view's link has stopped: who did and when is said, also when nobody used it. */
+    stoppedHere: card?.state === "stopped" && inView,
     senders,
+    /** Files on their way right now, in words, for the question before Stop link. */
+    stillUploading: live === null ? null : stillUploadingWords(senders),
     allSent: live !== null && card !== null && everyoneSent(card),
     /** The address is on its way to the clipboard. */
     copying,

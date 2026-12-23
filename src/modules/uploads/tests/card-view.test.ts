@@ -7,6 +7,7 @@ import {
   FIRST_SENDERS,
   firstSenders,
   senderWord,
+  stillUploadingWords,
 } from "../domain/card-view";
 import {
   activityWords,
@@ -16,8 +17,11 @@ import {
   fileLine,
   fileNotes,
   fileTag,
+  peopleIn,
   removedGroupWords,
   senderFacts,
+  sendersBefore,
+  sendersSummary,
   sheetGroups,
   stoppedLine,
   uploaderProgress,
@@ -361,12 +365,12 @@ describe("a sender in full", () => {
         bytesTotal: 19.2 * GB,
         lastActivityAt: ago(5),
       }),
-    ).toBe("6 of 9 files · 12.8 of 19.2 GB · 5 min ago");
+    ).toBe("6 of 9 files · 12.8 of 19.2 GB · 3 in progress · 5 min ago");
   });
 
   it("a big batch never looks nearly done (walk fix F2)", () => {
     expect(facts({ filesDone: 40, filesUploading: 4, declaredFiles: 757, bytesDone: 2 * GB })).toBe(
-      "40 of 757 files · 2 GB so far · just now",
+      "40 of 757 files · 2 GB so far · 4 in progress · 713 still to send · just now",
     );
     // A declare smaller than what is known never lowers the count.
     expect(facts({ filesDone: 10, declaredFiles: 4, bytesDone: GB })).toBe(
@@ -379,6 +383,22 @@ describe("a sender in full", () => {
       '24 files · 38.6 GB · said "I\'m done" 18 min ago',
     );
     expect(facts({ filesDone: 1, bytesDone: GB })).toBe("1 file · 1 GB · just now");
+    // Gone quiet with every started file in, without a word from them.
+    expect(
+      facts({ filesDone: 1, bytesDone: GB, looksFinished: true, lastActivityAt: ago(12) }),
+    ).toBe("1 file · 1 GB · looks finished · 12 min ago");
+  });
+
+  it("says that they said they're done also while something of theirs isn't in", () => {
+    expect(
+      facts({
+        filesDone: 2,
+        filesUploading: 1,
+        bytesDone: GB,
+        bytesTotal: 2 * GB,
+        saidDoneAt: ago(3),
+      }),
+    ).toBe('2 of 3 files · 1 of 2 GB · 1 in progress · said "I\'m done" 3 min ago');
   });
 
   it("what is wrong comes before the time", () => {
@@ -394,17 +414,29 @@ describe("a sender in full", () => {
         bytesTotal: 2 * GB,
       }),
     ).toBe(
-      "7 of 11 files · 1 of 2 GB · 1 waiting for space · 1 failed · 1 removed in Drive · 412 hidden files skipped · just now",
+      "7 of 11 files · 1 of 2 GB · 2 in progress · 1 waiting for space · 1 failed · 1 removed in Drive · 412 hidden files skipped · just now",
     );
-    expect(facts({ filesDone: 2, filesNotFinished: 1, stuckSince: ago(18) })).toContain(
-      "stuck 18 min",
-    );
+    expect(
+      facts({
+        filesDone: 2,
+        filesNotFinished: 1,
+        bytesDone: GB,
+        bytesTotal: 2 * GB,
+        stuckSince: ago(18),
+      }),
+    ).toBe("2 of 3 files · 1 of 2 GB · 1 not finished · stuck 18 min");
   });
 
-  it("a stopped link: what was never sent", () => {
+  it("a stopped link: what was never sent, and what never finished (walk K3)", () => {
     expect(facts({ filesDone: 286, declaredFiles: 379, bytesDone: 822 * 1024 ** 2 }, false)).toBe(
       "286 of 379 files · 822 MB received · 93 not sent · just now",
     );
+    expect(
+      facts(
+        { filesDone: 372, filesUploading: 3, bytesDone: GB, bytesTotal: GB, looksFinished: true },
+        false,
+      ),
+    ).toBe("372 of 375 files · 1 of 1 GB · 3 not finished · just now");
   });
 
   it("removed files are not received (v4.5.1 F2)", () => {
@@ -413,6 +445,111 @@ describe("a sender in full", () => {
       "118 files · 363 MB · 118 removed in Drive · just now",
     );
     expect(facts({ filesRemoved: 3 })).toBe("3 removed in Drive · just now");
+  });
+});
+
+describe("all the senders together", () => {
+  const GB = 1024 ** 3;
+
+  it("how many people, how many files of how many, how much, and what is gone from Drive", () => {
+    expect(
+      sendersSummary([
+        uploader({ id: "a", name: "Sam", filesDone: 12, bytesDone: 20 * GB }),
+        uploader({
+          id: "b",
+          name: "Alex",
+          filesDone: 18,
+          filesUploading: 1,
+          declaredFiles: 21,
+          bytesDone: 31.4 * GB,
+        }),
+      ]),
+    ).toBe("2 people · 30 of 33 files · 51.4 GB");
+    // Removed in Drive is not received (v4.5.1 F2).
+    expect(
+      sendersSummary([uploader({ filesDone: 118, filesRemoved: 118, bytesDone: 363 * 1024 ** 2 })]),
+    ).toBe("1 person · 118 files · 363 MB · 118 removed in Drive");
+    expect(sendersSummary([uploader({ filesDone: 1, bytesDone: GB })])).toBe(
+      "1 person · 1 file · 1 GB",
+    );
+  });
+
+  it("one person who used two links is one person (v4.5.1 F7)", () => {
+    const first = uploader({ id: "a", linkId: "l1", currentLink: false, name: "Walk Tester" });
+    const again = uploader({ id: "b", linkId: "l2", name: "walk tester " });
+    expect(peopleIn([first, again])).toBe(1);
+    // Accents and case are one name; two devices with one name on one link stay two people.
+    expect(
+      peopleIn([
+        uploader({ id: "x", linkId: "l1", name: "José" }),
+        uploader({ id: "y", linkId: "l2", name: "JOSE" }),
+        uploader({ id: "z", linkId: "l2", name: "jose" }),
+      ]),
+    ).toBe(2);
+    expect(peopleIn([])).toBe(0);
+  });
+
+  it("whoever isn't with the version in view is with the one they sent for", () => {
+    const early = ago(300);
+    const late = ago(100);
+    const uploaders = [
+      uploader({ id: "now", name: "Meera" }),
+      uploader({ id: "one", currentLink: false, name: "Sam", lastActivityAt: ago(400) }),
+      uploader({ id: "two", currentLink: false, name: "Alex", lastActivityAt: ago(150) }),
+      // Nothing of theirs arrived, so no version names them: the first one after they last sent has them.
+      uploader({
+        id: "none",
+        currentLink: false,
+        name: "Jo",
+        filesFailed: 2,
+        lastActivityAt: ago(350),
+      }),
+      // Still sending as the last version was handed in.
+      uploader({
+        id: "after",
+        currentLink: false,
+        name: "Kim",
+        filesFailed: 1,
+        lastActivityAt: ago(90),
+      }),
+    ];
+    const before = sendersBefore(
+      uploaders,
+      [{ id: "now" }],
+      [
+        { version: 2, submittedAt: late, senders: ["two"] },
+        { version: 1, submittedAt: early, senders: ["one"] },
+      ],
+    );
+    expect([...before].map(([version, who]) => [version, who.map((one) => one.id)])).toEqual([
+      [1, ["one", "none"]],
+      [2, ["two", "after"]],
+    ]);
+    expect(sendersBefore(uploaders, uploaders, []).size).toBe(0);
+  });
+});
+
+describe("the question before Stop link warns of files on their way", () => {
+  it("from whom, and that they're kept if they finish", () => {
+    expect(stillUploadingWords([uploader({ filesDone: 3 })])).toBeNull();
+    expect(
+      stillUploadingWords([
+        uploader({ name: "Alex", filesUploading: 1 }),
+        uploader({ filesDone: 3 }),
+      ]),
+    ).toBe("1 file is still uploading from Alex. If it finishes, it's kept.");
+    expect(
+      stillUploadingWords([
+        uploader({ name: "Sam", filesUploading: 2 }),
+        uploader({ name: "Alex", filesUploading: 1 }),
+      ]),
+    ).toBe("3 files are still uploading from Sam and Alex. If they finish, they're kept.");
+    const four = ["Sam", "Alex", "Jordan", "Kim"].map((name) =>
+      uploader({ name, filesUploading: 1 }),
+    );
+    expect(stillUploadingWords(four)).toContain("4 files are still uploading from 4 people.");
+    // Another link's, which stopped already.
+    expect(stillUploadingWords([uploader({ currentLink: false, filesUploading: 1 })])).toBeNull();
   });
 });
 
