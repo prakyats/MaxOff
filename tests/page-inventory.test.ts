@@ -584,14 +584,17 @@ describe("buttons proved to only change the screen", () => {
   );
   file(
     "ui.tsx",
-    `export function Row({ onOpen }: { onOpen: () => void }) { return <button data-slot="row-open" onClick={onOpen}>Look</button>; }\n`,
+    `export function Row({ onOpen }: { onOpen: () => void }) { return <button data-slot="row-open" onClick={onOpen}>Look</button>; }\n` +
+      `export function Told({ slot, onOpen, children }) { return <button data-slot={slot} onClick={onOpen}>{children}</button>; }\n` +
+      `export function Twice({ slot, onOpen, day }) { return <Told slot={slot} onOpen={onOpen}>{day}</Told>; }\n` +
+      `export function Risky({ slot, onOpen, name }) { return <button data-slot={slot} onClick={onOpen}>{name}</button>; }\n`,
   );
   file(
     "screen.tsx",
     `import { useState } from "react";
 import { approve } from "./actions";
 import { look, save } from "./save";
-import { Row } from "./ui";
+import { Risky, Row, Told, Twice } from "./ui";
 export function Screen({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   const show = () => { look(); setOpen(true); };
@@ -604,6 +607,10 @@ export function Screen({ id }: { id: string }) {
     <button data-slot="mark-done" onClick={() => approve(id)}>Mark done</button>
     <li data-slot="line"><button onClick={() => setOpen(!open)}>{id}</button></li>
     <Row onOpen={() => setOpen(true)} />
+    <Told slot="claim" onOpen={() => setOpen(true)}>{id}</Told>
+    <Twice slot="own-day" onOpen={() => setOpen(true)} day={id} />
+    <Risky slot="opens" onOpen={() => setOpen(true)} name={id} />
+    <Risky slot="approves" onOpen={() => approve(id)} name={id} />
   </div>);
 }
 `,
@@ -617,6 +624,14 @@ export function Screen({ id }: { id: string }) {
     expect(named("Review")).toBe(true);
     expect(named("Look", "row-open")).toBe(true);
     expect(named("Lamp reel two", undefined, "line")).toBe(true);
+  });
+
+  it("follows a row's slot through the components it is handed to", () => {
+    expect(named("Parking at the mall", "claim")).toBe(true);
+    expect(named("Fri 25 Dec", "own-day")).toBe(true);
+    // One use of the same row saves: none of them is pressed.
+    expect(named("Parking at the mall", "opens")).toBe(false);
+    expect(named("Parking at the mall", "approves")).toBe(false);
   });
 
   it("never presses a server action, a request that writes, a submit or what it does not know", () => {
