@@ -35,6 +35,12 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - One database change. No file and no record is touched, except that files received by link before are placed in the
   version they came for.
 
+### Also
+- **An Admin's Today, a deliverable the Owner sent back** says its client, **its project**, who sent it back and why
+  ("Harbour Hotel · Diwali reels · Sent back by Asha: the logo is wrong"). The project had been missing since v4.11.0.
+- **One very long word** in a task's name no longer makes Tasks by day wider than the phone.
+- **"Who's on it?" in New task** always asks who is free now, also after a task's ⋯ was opened for the same day.
+
 ## v4.15.0: The calm Calendar (`calm-calendar`)
 
 **Not released yet.** After the calm Tasks and the calm Approvals. Release candidate: `calm-calendar` at the head named in the READY FOR OWNER
@@ -59,6 +65,7 @@ post. The Owner tags it after the phone walk (`docs/handoff/calm-calendar-owner-
 through a booking's name.
 
 **After the release, on its own:** nothing runs. No migration.
+
 
 ## v4.14.0: The calm Approvals, with the Crew's week (`calm-approvals`)
 
