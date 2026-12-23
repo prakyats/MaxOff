@@ -31,6 +31,14 @@ function digestOf(file: Blob): Promise<string | null> {
 }
 
 /**
+ * How long one call may take, as on the sender's page. A file's reports go one after the other, so one that
+ * hangs would keep the last ("it's in") waiting, and the row at "Finishing…".
+ */
+const GIVE_UP_MS = 20_000;
+const call = <T>(path: string, body: unknown) =>
+  postInBackground<T>(path, body, { giveUpMs: GIVE_UP_MS });
+
+/**
  * What MaxOff answered. No answer at all is thrown, so the engine asks again by itself, further and
  * further apart (a file whose end never arrives would stay "Uploading" there). So is a session that has
  * ended: the notice at the top says it (v7.5), and the files go on once the person is signed in again, from
@@ -38,7 +46,7 @@ function digestOf(file: Blob): Promise<string | null> {
  * under the next one's name. A refusal is an answer.
  */
 async function answered<T>(path: string, body: unknown): Promise<Result<T>> {
-  const result = await postInBackground<T>(path, body);
+  const result = await call<T>(path, body);
   const signedOut = !result.ok && result.error.code === "UNAUTHENTICATED";
   if (result.ok || signedOut) noteActionAnswer(signedOut ? SIGNED_OUT_STATUS : 200);
   if (signedOut || (!result.ok && ["INTERNAL", OTHER_PERSON].includes(result.error.code)))
@@ -110,7 +118,7 @@ export function startEngine(adding: Adding): UploadEngine {
           // leaves it out too, so it never holds Mark done; nothing is sent.
           const { fileId } = answer;
           setLeaving(adding, fileId, true);
-          void postInBackground("/api/handin/leave-out", {
+          void call("/api/handin/leave-out", {
             viewerId,
             fileId,
             onBehalfOf,
@@ -138,7 +146,7 @@ export function startEngine(adding: Adding): UploadEngine {
     report: async (event) => {
       if (event.kind === "progress") {
         // A lost one is made good by the next.
-        await postInBackground("/api/handin/progress", {
+        await call("/api/handin/progress", {
           viewerId,
           fileId: event.fileId,
           bytes: event.sent,

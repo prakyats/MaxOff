@@ -67,13 +67,20 @@ export function getInBackground<T>(path: string, query?: BackgroundQuery): Promi
 
 /**
  * A background write (`POST`, JSON). `keepalive` so a write the page is being left behind (a
- * read receipt, the app's report) still reaches the server.
+ * read receipt, the app's report) still reaches the server. `giveUpMs`: one that hasn't been answered by
+ * then is given up, and counts as unreachable, for a caller that asks again by itself: on a bad line a
+ * request can hang for minutes, and what waits behind it with it.
  */
-export function postInBackground<T>(path: string, body: unknown): Promise<Result<T>> {
+export function postInBackground<T>(
+  path: string,
+  body: unknown,
+  { giveUpMs }: { giveUpMs?: number } = {},
+): Promise<Result<T>> {
   return send<T>(path, {
     method: "POST",
     keepalive: true,
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify(body),
+    ...(giveUpMs === undefined ? {} : { signal: AbortSignal.timeout(giveUpMs) }),
   });
 }

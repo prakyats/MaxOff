@@ -53,6 +53,23 @@ describe("background calls (core/http/background)", () => {
     expect(await postInBackground("/api/push/subscription", {})).toEqual(refused);
   });
 
+  it("a write with an end is given up when nobody answers, and is a failed one like any other", async () => {
+    fetchMock.mockImplementation(
+      (_, init) =>
+        new Promise((_ok, no) =>
+          init!.signal!.addEventListener("abort", () => no(init!.signal!.reason)),
+        ),
+    );
+    expect(await postInBackground("/api/handin/progress", {}, { giveUpMs: 5 })).toMatchObject({
+      ok: false,
+      error: { code: "INTERNAL" },
+    });
+    // Without one it waits as long as the browser does.
+    fetchMock.mockResolvedValue(Response.json({ ok: true, data: null }));
+    await postInBackground("/api/tasks/read", {});
+    expect(fetchMock.mock.calls.at(-1)![1]).not.toHaveProperty("signal");
+  });
+
   it("never rejects: no network, a body that is not JSON, or JSON that is not a Result", async () => {
     fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     expect(await getInBackground("/api/x")).toMatchObject({

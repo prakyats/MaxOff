@@ -46,6 +46,8 @@ const world = {
   who: "rohan",
   /** MaxOff can't be reached for the end of a file, good or bad. */
   noEnds: false,
+  /** Calls to this address never get an answer: only whoever gives them up hears of it. */
+  hangs: null as string | null,
   hashed: 0,
   cancelled: 499,
   /** Starts asked for. */
@@ -110,8 +112,20 @@ function answerStart(body: Body): Result<unknown> {
 }
 
 vi.mock("@/core/http/background", () => ({
-  postInBackground: async (path: string, body: Body): Promise<Result<unknown>> => {
+  postInBackground: async (
+    path: string,
+    body: Body,
+    { giveUpMs }: { giveUpMs?: number } = {},
+  ): Promise<Result<unknown>> => {
     await Promise.resolve();
+    if (path === world.hangs)
+      return new Promise((answer) => {
+        if (giveUpMs !== undefined)
+          setTimeout(
+            () => answer({ ok: false, error: { code: "INTERNAL", message: "" } }),
+            giveUpMs,
+          );
+      });
     if (world.signedOut) return { ok: false, error: { code: "UNAUTHENTICATED", message: "" } };
     if (body.viewerId !== world.who) return { ok: false, error: { code: "CONFLICT", message: "" } };
     if (world.noEnds && ["/api/handin/finish", "/api/handin/fail"].includes(path))
@@ -217,6 +231,7 @@ beforeEach(() => {
     signedOut: false,
     who: "rohan",
     noEnds: false,
+    hangs: null,
     hashed: 0,
     cancelled: 499,
   });
@@ -377,6 +392,23 @@ describe("sending files to a task", () => {
     await until("in", () => status("reel.mp4") === "in", 1000);
     expect([row("reel.mp4").state, anySending()]).toEqual(["done", false]);
   });
+
+  it.each(["progress", "start", "finish"])(
+    "a call that never gets an answer (%s) is given up and doesn't keep the file waiting for good",
+    async (which) => {
+      world.hangs = `/api/handin/${which}`;
+      // Two pieces, so there is something to report on the way.
+      const big = new File([new Uint8Array(9 * 1024 * 1024)], "reel.mp4");
+      addFiles(adding(), [big], nothing);
+      if (which !== "progress") {
+        await vi.advanceTimersByTimeAsync(10_000);
+        world.hangs = null;
+      }
+      await vi.advanceTimersByTimeAsync(60_000);
+      await until("in", () => status("reel.mp4") === "in", 1000);
+      expect(row("reel.mp4").state).toBe("done");
+    },
+  );
 
   it("MaxOff finds it damaged: it never reads In Drive", async () => {
     world.damaged = true;
