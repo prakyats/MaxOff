@@ -1,6 +1,6 @@
 # The calm Approvals and the Crew's week: the Owner's walk (about 6 minutes)
 
-Use the **app on your phone**, on the **preview** of this release (address in the READY FOR OWNER post), never on the live app. Staging sign-ins only: you (Owner), the test Admin and the test Crew member.
+Use the **app on your phone**, on the **test copy** (address in the READY FOR OWNER post), never on the live app. Staging sign-ins only: you (Owner), the test Admin and the test Crew member.
 
 Each step: **do this → you should see this.**
 

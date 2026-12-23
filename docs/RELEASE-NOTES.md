@@ -4,7 +4,7 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## The calm Approvals (`calm-approvals`; its number is given when its turn comes, after v4.11.0)
+## v4.13.0: The calm Approvals, with the Crew's week (`calm-approvals`)
 
 **Not released yet.** Built on top of the calm Today. The Owner tags it after the phone walk
 (`docs/handoff/calm-approvals-owner-walk-script.md`).
