@@ -88,6 +88,8 @@ test("Approvals: every kind that waits, each opening what its line left out, and
   await expectNoHorizontalScroll(page);
 
   const groups = main.locator('[data-slot="approval-group"]');
+  // What waits, or that nothing does, is on screen before it is counted.
+  await expect(groups.first().or(main.getByText("Nothing waiting."))).toBeVisible();
   const seen: string[] = [];
   for (let at = 0; at < (await groups.count()); at += 1) {
     const group = groups.nth(at);
@@ -274,7 +276,10 @@ test("the Owner's steps on the walk's own items: a panel's Approve taken back, A
   await hydrated(page);
   await expect(rows).toHaveCount(count);
   await expect(page.locator('main [data-slot="approval-show-all"]')).toHaveCount(0);
-  // The menu's own Approvals opens it calm again, also from there.
+  // What is open stays open while the screen is; from another page the menu opens Approvals calm.
+  await press(info, page.locator('nav a[href="/today"]:visible').first());
+  await expect(page).toHaveURL(/\/today$/);
+  await hydrated(page);
   await press(info, page.locator('nav a[href="/approvals"]:visible').first());
   await expect(page).toHaveURL(/\/approvals$/);
   await expect(rows).toHaveCount(3);
