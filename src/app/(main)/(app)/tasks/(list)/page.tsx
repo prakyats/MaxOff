@@ -152,6 +152,7 @@ export default async function TasksPage() {
       groups,
       nameOf: context.nameOf,
       today,
+      clientName: context.clientName,
     });
     return (
       <>

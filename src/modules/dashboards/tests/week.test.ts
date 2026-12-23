@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import type { LeaveDay } from "../domain/today";
 import {
-  agendaWords,
   dayHref,
   daySpan,
   isStillToCome,
@@ -51,7 +50,7 @@ const off = (memberId: string, day: string, leave: string | null = "leave"): Lea
   day,
   leave,
 });
-/** A block as words: "Today: All day Holiday: Diwali | 11:49 am Shoot". */
+/** A block as words: "Today: Holiday Diwali | 11:49 am Shoot | Due 6 pm Task 1". */
 const text = (blocks: { label: string; rows: { when: string; title: string }[] }[]) =>
   blocks.map(
     (block) => `${block.label}: ${block.rows.map((row) => `${row.when} ${row.title}`).join(" | ")}`,
@@ -135,11 +134,11 @@ describe("weekBlocks: the Owner's This week, a block per day (owner 2026-10-09)"
     });
     expect(text(blocks)).toEqual([
       // PP-today-4: each deadline by name and time, never "2 tasks due".
-      "Today: All day Fire Chandan 2.0 | 11:49 am cal test | 6 pm Task 1 | 6 pm Task 2",
+      "Today: All day Fire Chandan 2.0 | 11:49 am cal test | Due 6 pm Task 1 | Due 6 pm Task 2",
       "Tomorrow: All day Edit",
-      "Mon 12 Oct: All day Holiday: Diwali",
+      "Mon 12 Oct: Holiday Diwali",
       // PP-today-4: the block's heading names the first day; the row says only until when.
-      "Wed 14 Oct: All day Prakyat on leave · until Thu 15",
+      "Wed 14 Oct: On leave Prakyat until Thu 15",
     ]);
     expect(hidden).toBe(0);
     // An event and a deadline open their task; a holiday and a leave row the calendar's day.
@@ -164,8 +163,8 @@ describe("weekBlocks: the Owner's This week, a block per day (owner 2026-10-09)"
       today: TODAY,
     });
     expect(text(blocks)).toEqual([
-      "Mon 12 Oct: All day Anna on leave · until Tue 13 | All day Ravi Kumar on a half day",
-      "Tue 13 Oct: 6 pm Test 1",
+      "Mon 12 Oct: On leave Anna until Tue 13 | Half day Ravi Kumar",
+      "Tue 13 Oct: Due 6 pm Test 1",
     ]);
   });
 
@@ -184,7 +183,7 @@ describe("weekBlocks: the Owner's This week, a block per day (owner 2026-10-09)"
     });
     expect(blocks[0]?.rows.map((row) => row.kind)).toEqual(["holiday", "leave", "event", "due"]);
     expect(text(blocks)).toEqual([
-      "Mon 12 Oct: All day Holiday: Diwali | All day Asha on comp leave | 11 am Shoot | 6 pm Task 1",
+      "Mon 12 Oct: Holiday Diwali | On leave Asha | 11 am Shoot | Due 6 pm Task 1",
     ]);
   });
 
@@ -281,16 +280,22 @@ describe("a reader's own week (My Day, an Admin's Today; FINAL 8)", () => {
     expect(days[2]?.due.map((task) => task.title)).toEqual(["Poster"]);
   });
 
-  it("reads the reader's own leave as \"You're on leave\", spans as one row", () => {
+  it('reads the reader\'s own leave as "You", spans as one row, and says which leave it is', () => {
     const leave = ownLeaveDays(
       "me",
       [
         { type: "leave", startDate: "2026-10-05", endDate: "2026-10-10" },
         { type: "half_day", startDate: "2026-10-14", endDate: "2026-10-14" },
+        { type: "comp_leave", startDate: "2026-10-15", endDate: "2026-10-15" },
       ],
       { from: TODAY, to: "2026-10-15" },
     );
-    expect(leave.map((day) => day.day)).toEqual(["2026-10-09", "2026-10-10", "2026-10-14"]);
+    expect(leave.map((day) => day.day)).toEqual([
+      "2026-10-09",
+      "2026-10-10",
+      "2026-10-14",
+      "2026-10-15",
+    ]);
     const { blocks } = weekBlocks({
       days: week(),
       leave,
@@ -299,38 +304,53 @@ describe("a reader's own week (My Day, an Admin's Today; FINAL 8)", () => {
       selfId: "me",
     });
     expect(text(blocks)).toEqual([
-      "Today: All day You're on leave · until Tomorrow",
-      "Wed 14 Oct: All day You're on a half day",
+      "Today: On leave You until Tomorrow",
+      "Wed 14 Oct: Half day You",
+      "Thu 15 Oct: Comp leave You",
     ]);
   });
 });
 
-/** The agenda as words: "Today: 11 am Shoot | Due 6 pm Task 1". */
-const agenda = (blocks: ReturnType<typeof weekBlocks>["blocks"]) =>
-  blocks.map(
-    (block) =>
-      `${block.label}: ${block.rows
-        .map((row) => {
-          const { when, title } = agendaWords(row);
-          return `${when} ${title}`;
-        })
-        .join(" | ")}`,
-  );
+describe("the Crew's events (as drawn on 23 Dec 2026)", () => {
+  const event = (startAt: string | null, endAt: string | null, detail: string | null = null) =>
+    weekBlocks({
+      days: week({
+        "2026-10-09": { events: [{ id: "e", title: "Shoot", startAt, endAt, detail }] },
+      }),
+      leave: [],
+      nameOf,
+      today: TODAY,
+    }).blocks[0]?.rows[0];
+  // 5:30 UTC is 11 am in India.
+  const at = (clock: string) => `2026-10-09T${clock}:00.000Z`;
+
+  it("say from when until when, once, and keep where and for whom under the name", () => {
+    expect(event(at("10:30"), at("11:30"), "Church Street · Coral Lane Café")).toMatchObject({
+      when: "4 – 5\u00a0pm",
+      title: "Shoot",
+      detail: "Church Street · Coral Lane Café",
+    });
+  });
+
+  it("break a long range after its dash, never between an hour and its am or pm", () => {
+    expect(event(at("06:00"), at("07:00"))?.when).toBe("11:30\u00a0am – 12:30\u00a0pm");
+  });
+
+  it("an event with no end says when it starts; one with no time, all day", () => {
+    expect(event(at("10:30"), null)?.when).toBe("4 pm");
+    expect(event(null, null)?.when).toBe("All day");
+  });
+});
 
 describe("the agenda on Today (owner 22 Dec 2026: when, and the name)", () => {
-  it("says a deadline, a holiday and someone's leave in the time's place, with no place and no chip", () => {
+  it("says a deadline, a holiday and someone's leave in the time's place", () => {
     const { blocks } = weekBlocks({
       days: week({
         "2026-10-09": {
           due: dueOn("2026-10-09", 1),
           events: [
             { id: "all", title: "Expo", startAt: null },
-            {
-              id: "e",
-              title: "New range shoot",
-              startAt: "2026-10-09T05:30:00.000Z",
-              detail: "Temple Road",
-            },
+            { id: "e", title: "New range shoot", startAt: "2026-10-09T05:30:00.000Z" },
           ],
         },
         "2026-10-12": { holiday: "Diwali" },
@@ -344,7 +364,7 @@ describe("the agenda on Today (owner 22 Dec 2026: when, and the name)", () => {
       nameOf,
       today: TODAY,
     });
-    expect(agenda(blocks)).toEqual([
+    expect(text(blocks)).toEqual([
       "Today: All day Expo | 11 am New range shoot | Due 6 pm Task 1",
       "Mon 12 Oct: Holiday Diwali",
       "Tue 13 Oct: On leave Asha | Half day Ravi Kumar",
@@ -381,18 +401,15 @@ describe("leave that goes on after the days the week shows", () => {
       today: TODAY,
       ...(selfId ? { selfId } : {}),
     });
-    return [text(blocks), agenda(blocks)];
+    return text(blocks);
   };
 
   it("says 'or later', never the last day it can see as the last day away", () => {
     expect(
       lines([off("anna", "2026-10-14"), off("anna", LAST), off("anna", "2026-10-16")]),
-    ).toEqual([
-      ["Wed 14 Oct: All day Anna on leave · until Thu 15 or later"],
-      ["Wed 14 Oct: On leave Anna until Thu 15 or later"],
-    ]);
+    ).toEqual(["Wed 14 Oct: On leave Anna until Thu 15 or later"]);
     // Beginning on that last day.
-    expect(lines([off("anna", LAST), off("anna", "2026-10-16")])[1]).toEqual([
+    expect(lines([off("anna", LAST), off("anna", "2026-10-16")])).toEqual([
       "Thu 15 Oct: On leave Anna until Thu 15 or later",
     ]);
     // Back at work the day after: the end is known, and someone else's leave says nothing about it.
@@ -402,7 +419,7 @@ describe("leave that goes on after the days the week shows", () => {
         off("anna", LAST),
         off("anna", "2026-10-16", null),
         off("ravi", "2026-10-16"),
-      ])[1],
+      ]),
     ).toEqual(["Wed 14 Oct: On leave Anna until Thu 15"]);
   });
 
@@ -412,9 +429,7 @@ describe("leave that goes on after the days the week shows", () => {
       [{ type: "leave", startDate: "2026-10-13", endDate: "2026-11-02" }],
       { from: TODAY, to: "2026-10-16" },
     );
-    expect(lines(own, "me")[0]).toEqual([
-      "Tue 13 Oct: All day You're on leave · until Thu 15 or later",
-    ]);
+    expect(lines(own, "me")).toEqual(["Tue 13 Oct: On leave You until Thu 15 or later"]);
   });
 });
 
@@ -447,7 +462,7 @@ describe("leaveAfterToday (who is away today is Team today's)", () => {
       nameOf,
       today: TODAY,
     });
-    expect(agenda(blocks)).toEqual(["Tomorrow: On leave Anna until Sun 11"]);
+    expect(text(blocks)).toEqual(["Tomorrow: On leave Anna until Sun 11"]);
   });
 
   it("keeps the leave that begins after today's half day, and a second leave in the same week", () => {

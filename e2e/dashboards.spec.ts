@@ -236,18 +236,16 @@ test.describe("Crew: My Day (6.1)", () => {
       // The week is past its cap (five days, eight rows) with other work: "See the week".
       await expect(week.locator('[data-slot="today-see-the-week"]')).toBeVisible();
     } else {
-      await expect(upcomingRow.locator('[data-slot="week-row-when"]')).toHaveText("6 pm");
+      await expect(upcomingRow.locator('[data-slot="week-row-when"]')).toHaveText("Due 6 pm");
       await expect(upcomingRow.getByRole("link")).toHaveAttribute("href", `/tasks/${upcoming}`);
     }
-    // Tomorrow's shoot as an event row in Tomorrow's block: the time, the title, the location.
+    // Tomorrow's shoot as an event row in Tomorrow's block: from when until when, the title, and the
+    // place under it (owner 22 Dec 2026: the Crew see everything they need to turn up).
     const event = week
       .locator(`[data-slot="week-day"][data-date="${tomorrow}"] [data-slot="week-row"]`)
       .filter({ hasText: `${prefix}shoot` });
-    await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("10 am");
-    // Until when, then where (owner 22 Dec 2026: the Crew see everything they need to turn up).
-    await expect(event.locator('[data-slot="week-row-detail"]')).toHaveText(
-      "until 12 pm · Studio 3",
-    );
+    await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("10 am – 12 pm");
+    await expect(event.locator('[data-slot="week-row-detail"]')).toHaveText("Studio 3");
     // Nothing twice: the week leaves out what the list beside it says.
     for (const said of ["due today", "not noted", "overdue"]) {
       await expect(week).not.toContainText(`${prefix}${said}`);

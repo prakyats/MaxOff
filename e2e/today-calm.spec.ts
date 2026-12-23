@@ -901,13 +901,16 @@ test.describe("the Crew", () => {
       "the name is not cut",
     ).toBe(true);
 
-    // The week says until when, where and for whom, and nothing the list beside it says.
+    // The week says from when until when, where and for whom, and nothing the list beside it says; no
+    // label and no arrow on its lines (as drawn on 23 Dec 2026).
     const week = page.locator('[data-slot="my-day-events"]:visible');
     await expect(week).not.toContainText("founders day film");
     const event = week.locator('[data-slot="week-row"]').filter({ hasText: "workshop visit" });
+    await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("4 – 5 pm");
     await expect(event.locator('[data-slot="week-row-detail"]')).toHaveText(
-      `until 5 pm · MG Road · ${clientName(info)}`,
+      `MG Road · ${clientName(info)}`,
     );
+    await expect(week.locator('[data-slot="week-row"] svg')).toHaveCount(0);
     await tapAndBack(page, event.getByRole("link"), {
       opens: new RegExp(`/tasks/${visit}$`),
       shows: async () => {

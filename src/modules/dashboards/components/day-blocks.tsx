@@ -22,7 +22,7 @@ import {
   riskWords,
   RISKS_SHOWN,
 } from "../domain/today";
-import { agendaWords, SEE_THE_WEEK_HREF, type WeekBlock, type WeekRow } from "../domain/week";
+import { SEE_THE_WEEK_HREF, type WeekBlock, type WeekRow } from "../domain/week";
 
 import { DashSection, FactRow, LinkRow, MoreRow, RowList, ShowFirst } from "./blocks";
 
@@ -283,8 +283,11 @@ export function AttentionRows({
   );
 }
 
-/** How the week is drawn: the Crew's rows in full, or Today's agenda (when, and the name). */
-export type WeekVariant = "full" | "agenda";
+/**
+ * Whose week it is: the Crew's, whose rows cut nothing (My Day, My tasks), or Today's short agenda (the
+ * Owner's and an Admin's). A row is the same line on all of them; what it says is the data's (`weekBlocks`).
+ */
+export type WeekVariant = "crew" | "agenda";
 
 /**
  * "This week" (the Today refresh, owner 2026-10-09): `weekBlocks`' day blocks in one card, each a
@@ -294,7 +297,7 @@ export type WeekVariant = "full" | "agenda";
 export function WeekBlocks({
   blocks,
   hidden,
-  variant = "full",
+  variant = "crew",
   waitForTab,
 }: {
   blocks: readonly WeekBlock[];
@@ -320,10 +323,10 @@ export function WeekBlocks({
             <div className={WEEK_HEADING}>
               <span data-slot="week-day-label">{block.label}</span>
             </div>
-            <ul className={cn("flex flex-col", agenda ? "pb-1.5" : "pb-1")}>
+            <ul className="flex flex-col pb-1.5">
               {block.rows.map((row) => (
                 <li key={row.key} data-slot="week-row" data-kind={row.kind}>
-                  <WeekRowLink row={row} agenda={agenda} waitForTab={waitForTab} />
+                  <WeekRowLink row={row} whole={!agenda} waitForTab={waitForTab} />
                 </li>
               ))}
             </ul>
@@ -346,34 +349,31 @@ export function WeekBlocks({
 
 /** A day's heading, shared with its skeleton. */
 const WEEK_HEADING = "flex min-h-9 items-center px-4 pt-2 text-xs font-semibold";
-/**
- * A full row's box, and an agenda line's (44 px to tap on a phone, 32 px on a laptop; at very large
- * text the name goes under its time).
- */
-const WEEK_ROW =
-  "flex min-h-11 items-center gap-x-3 px-4 py-1.5 text-sm @max-[16rem]/week:flex-wrap";
+/** A line's box: 44 px to tap on a phone, 32 px on a laptop; at very large text the name goes under its time. */
 const AGENDA_ROW =
   "flex min-h-11 items-start gap-x-2 px-4 py-3 text-sm md:min-h-8 md:py-1.5 @max-[16rem]/week:flex-col";
-/** An agenda line's time column: "Due 11:30 am" on one line. */
+/** A line's time column: "Due 11:30 am" on one line. */
 const AGENDA_WHEN = "w-17 shrink-0";
 
 /**
- * One row of a day: an event or a deadline drills into its task; the rest open the calendar (another
- * tab). The ›, where there is one, never wraps onto a line of its own (a laptop's narrow column).
+ * One row of a day, the whole line its link: an event or a deadline drills into its task; the rest open
+ * the calendar (another tab).
  */
 function WeekRowLink({
   row,
-  agenda,
+  whole,
   waitForTab,
 }: {
   row: WeekRow;
-  agenda: boolean;
+  whole: boolean;
   waitForTab: string | undefined;
 }) {
-  const content = agenda ? <AgendaWords row={row} /> : <FullWords row={row} />;
+  const content = (
+    <WhenAndName when={row.when} title={row.title} detail={row.detail} whole={whole} />
+  );
   const className = cn(
     "focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
-    agenda ? AGENDA_ROW : WEEK_ROW,
+    AGENDA_ROW,
   );
   return row.kind === "event" || row.kind === "due" ? (
     <DrillLink href={row.href} className={className} {...(waitForTab ? { waitForTab } : {})}>
@@ -386,47 +386,22 @@ function WeekRowLink({
   );
 }
 
-/** The Crew's row: the time, the title over its place and client, a "Due" chip on a deadline, ›. */
-function FullWords({ row }: { row: WeekRow }) {
-  return (
-    <>
-      <span
-        data-slot="week-row-when"
-        className="text-muted-foreground w-16 shrink-0 text-xs tabular-nums @max-[16rem]/week:w-full"
-      >
-        {row.when}
-      </span>
-      {/* The title and its chip share the flexible part: the chip sits on the title's line while
-          the title keeps 8 rem, and wraps under it when not (a narrow column, large text). */}
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="flex min-w-0 flex-1 basis-32 flex-col gap-0.5">
-          <span data-slot="week-row-title" className="font-medium break-words">
-            {row.title}
-          </span>
-          {row.detail ? (
-            <span data-slot="week-row-detail" className="text-muted-foreground text-xs break-words">
-              {row.detail}
-            </span>
-          ) : null}
-        </span>
-        {row.kind === "due" ? (
-          <span data-slot="week-row-chip" className="shrink-0">
-            <StatusBadge status="due" tone="attention" label="Due" />
-          </span>
-        ) : null}
-      </span>
-      <ChevronRightIcon
-        data-slot="week-row-chevron"
-        className="text-muted-foreground size-4 shrink-0"
-        aria-hidden
-      />
-    </>
-  );
-}
-
-/** Today's agenda line (owner 22 Dec 2026: "a task name is enough"): when, then the name. */
-function AgendaWords({ row }: { row: WeekRow }) {
-  const { when, title } = agendaWords(row);
+/**
+ * A line's words (owner 22 Dec 2026: "a task name is enough"; the Crew's as drawn on 23 Dec 2026): when,
+ * in a column of its own, then the name. Where and for whom stand under it when the data says them (the
+ * Crew's), and `whole` cuts nothing.
+ */
+function WhenAndName({
+  when,
+  title,
+  detail,
+  whole = false,
+}: {
+  when: string;
+  title: string;
+  detail?: string | null | undefined;
+  whole?: boolean;
+}) {
   return (
     <>
       <span
@@ -435,8 +410,18 @@ function AgendaWords({ row }: { row: WeekRow }) {
       >
         {when}
       </span>
-      <span data-slot="week-row-title" className="line-clamp-2 min-w-0 flex-1 break-words">
-        {title}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span
+          data-slot="week-row-title"
+          className={cn("break-words", whole ? null : "line-clamp-2")}
+        >
+          {title}
+        </span>
+        {detail ? (
+          <span data-slot="week-row-detail" className="text-muted-foreground text-xs break-words">
+            {detail}
+          </span>
+        ) : null}
       </span>
     </>
   );
@@ -454,7 +439,7 @@ export function ThisWeek({
   blocks,
   hidden,
   slot = "today-events",
-  variant = "full",
+  variant = "crew",
   waitForTab,
 }: {
   blocks: readonly WeekBlock[];
@@ -556,9 +541,9 @@ export function CalendarHeaderLink() {
 
 /**
  * "This week" while the page loads, in the rows' own boxes: the Crew's heading with "Calendar ›" and
- * two days of one row; Today's agenda with no link beside its heading, its lines closer together.
+ * two days of one row; Today's agenda with no link beside its heading.
  */
-export function ThisWeekSkeleton({ variant = "full" }: { variant?: WeekVariant }) {
+export function ThisWeekSkeleton({ variant = "crew" }: { variant?: WeekVariant }) {
   const agenda = variant === "agenda";
   return (
     <div aria-hidden className="flex min-w-0 flex-col gap-2" data-slot="loading-this-week">
@@ -572,24 +557,17 @@ export function ThisWeekSkeleton({ variant = "full" }: { variant?: WeekVariant }
             <div className={WEEK_HEADING}>
               <Skeleton className="h-3 w-16" />
             </div>
-            <div className={cn("flex flex-col", agenda ? "pb-1.5" : "pb-1")}>
-              {Array.from({ length: rows }, (_, row) =>
-                agenda ? (
-                  <div key={row} className={AGENDA_ROW}>
-                    <span className={cn("flex h-5 items-center", AGENDA_WHEN)}>
-                      <Skeleton className="h-3 w-10" />
-                    </span>
-                    <span className="flex h-5 min-w-0 flex-1 items-center">
-                      <Skeleton className="h-4 w-36 max-w-full" />
-                    </span>
-                  </div>
-                ) : (
-                  <div key={row} className={WEEK_ROW}>
-                    <Skeleton className="h-3 w-16 shrink-0" />
-                    <Skeleton className="h-4 w-40 max-w-full" />
-                  </div>
-                ),
-              )}
+            <div className="flex flex-col pb-1.5">
+              {Array.from({ length: rows }, (_, row) => (
+                <div key={row} className={AGENDA_ROW}>
+                  <span className={cn("flex h-5 items-center", AGENDA_WHEN)}>
+                    <Skeleton className="h-3 w-10" />
+                  </span>
+                  <span className="flex h-5 min-w-0 flex-1 items-center">
+                    <Skeleton className="h-4 w-36 max-w-full" />
+                  </span>
+                </div>
+              ))}
             </div>
           </li>
         ))}

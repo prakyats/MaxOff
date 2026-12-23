@@ -471,10 +471,6 @@ async function readingFaults(page: Page): Promise<string[]> {
       const width = title?.getBoundingClientRect().width ?? 0;
       if (width < min)
         faults.push(`This week's title is ${Math.round(width)}px wide: ${words(row)}`);
-      const chip = row.querySelector<HTMLElement>('[data-slot="week-row-chip"]');
-      if (chip && chip.getBoundingClientRect().right > row.getBoundingClientRect().right) {
-        faults.push(`This week's chip leaves its card: ${words(chip)}`);
-      }
     }
     for (const dot of shown('[data-slot="status-badge-dot"]')) {
       const label = dot.parentElement?.querySelector('[data-slot="status-badge-label"]');
