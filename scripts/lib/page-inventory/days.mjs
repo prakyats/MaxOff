@@ -127,9 +127,20 @@ export async function makeDays(studio, { missed }) {
     }),
     (days) => ({ ...waiting, started_at: at(days, "10:02"), ended_at: at(days, "18:05") }),
   ]);
-  for (const who of [ids.staff, ids.admin]) {
+  // In the last ten days, and once more within last month: on the 1st this month holds none of them.
+  const lastMonth = Number(today.slice(8));
+  const spans = /** @type {const} */ ([
+    [1, 10],
+    [lastMonth + 11, lastMonth + 22],
+  ]);
+  /** Two days of fever, booked below, a fortnight ago and early last month. */
+  const fever = [14, lastMonth + 25];
+  for (const [who, [first, last]] of [ids.staff, ids.admin].flatMap((who) =>
+    spans.map((span) => /** @type {const} */ ([who, span])),
+  )) {
     let next = 0;
-    for (let back = 1; back <= 10; back += 1) {
+    for (let back = first; back <= last; back += 1) {
+      if (fever.some((start) => back === start || back === start - 1)) continue;
       if (isOff(-back)) {
         await day(who, -back, {
           ...waiting,
@@ -254,13 +265,15 @@ export async function makeDays(studio, { missed }) {
     source: "owner",
     reason: "The studio is painted",
   });
-  await booked({
-    member_id: ids.staff,
-    type: "leave",
-    start_date: istDay(-14),
-    end_date: istDay(-13),
-    reason: "Fever",
-  });
+  for (const back of fever) {
+    await booked({
+      member_id: ids.staff,
+      type: "leave",
+      start_date: istDay(-back),
+      end_date: istDay(1 - back),
+      reason: "Fever",
+    });
+  }
   // Away today, until later; half a day and still booked; and asked for this morning.
   const away = { type: "leave", start_date: today, end_date: today, reason: "Personal work" };
   await booked({ ...away, member_id: ids.away, end_date: istDay(2) }).catch(missed("leave today"));
@@ -324,20 +337,22 @@ export async function makeDays(studio, { missed }) {
     /** @type {string} */ decision,
     /** @type {string | null} */ reason = null,
   ) => db.rpc(owner, "expense_claim_decide", { claim_id: id, decision, reason });
-  await claim(staff, -1, 80, "Auto to the shoot");
-  await decide(await claim(staff, -1, 140, "Props for the lamp"), "approve").catch(
-    missed("approved claim"),
-  );
-  await decide(await claim(staff, -2, 90, "Snacks"), "reject", "Snacks are not paid back").catch(
-    missed("refused claim"),
-  );
-  const paid = await claim(staff, -3, 110, "Parking at the mall");
-  await decide(paid, "approve")
-    .then(() => db.rpc(owner, "expense_claim_mark_paid", { claim_id: paid }))
-    .catch(missed("paid claim"));
-  await claim(staff, -2, 60, "Tape")
-    .then((id) => db.rpc(staff, "expense_claim_withdraw", { claim_id: id }))
-    .catch(missed("claim taken back"));
+  // One of each kind, this week and once more last month.
+  for (const back of [0, lastMonth + 11]) {
+    await claim(staff, -1 - back, 80, "Auto to the shoot");
+    await decide(await claim(staff, -1 - back, 140, "Props for the lamp"), "approve").catch(
+      missed("approved claim"),
+    );
+    const refused = await claim(staff, -2 - back, 90, "Snacks");
+    await decide(refused, "reject", "Snacks are not paid back").catch(missed("refused claim"));
+    const paid = await claim(staff, -3 - back, 110, "Parking at the mall");
+    await decide(paid, "approve")
+      .then(() => db.rpc(owner, "expense_claim_mark_paid", { claim_id: paid }))
+      .catch(missed("paid claim"));
+    await claim(staff, -2 - back, 60, "Tape")
+      .then((id) => db.rpc(staff, "expense_claim_withdraw", { claim_id: id }))
+      .catch(missed("claim taken back"));
+  }
   await claim(admin, 0, 120, "Courier to the client");
 
   // ── Alerts: somebody nobody can reach since days, and emails today's limits held back ──────────

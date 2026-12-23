@@ -72,7 +72,9 @@ test("a studio of its own, and its people signed in", async ({ browser, baseURL 
   await makeRows(studio);
   ids = {
     ...studio.ids,
+    today: istDay(),
     yesterday: istDay(-1),
+    weeksAgo: istDay(-48),
     lastMonth: istDay(-Number(istDay().slice(8))).slice(0, 7),
   };
   const lock = await startLock(app);
@@ -154,10 +156,14 @@ test("nothing is gone without the owner's yes", () => {
       written.push([file, toText(now, "What this role finds on each page (`pnpm inventory`).")]);
     }
   }
-  expect(wrong, "every page answered and came to rest").toEqual([]);
-  expect(gone, `gone. Put it back, or with the owner's yes a line each in ${APPROVED}`).toEqual([]);
-  if (WRITE) for (const [file, text] of written) writeFileSync(file, text);
-  else
+  expect.soft(wrong, "every page answered and came to rest").toEqual([]);
+  expect
+    .soft(gone, `gone. Put it back, or with the owner's yes a line each in ${APPROVED}`)
+    .toEqual([]);
+  if (WRITE) {
+    if (wrong.length + gone.length > 0) return;
+    for (const [file, text] of written) writeFileSync(file, text);
+  } else
     expect(changed, "nothing lost, but the lists are out of date: run `pnpm inventory`").toEqual(
       [],
     );

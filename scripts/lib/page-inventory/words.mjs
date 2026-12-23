@@ -43,9 +43,9 @@ const RULES = /** @type {readonly (readonly [RegExp, string])[]} */ ([
     ),
     "<month>",
   ],
-  [new RegExp(`\\b\\d+(?:\\.\\d+)?\\s?${UNIT}\\b(?:\\s\\d+\\s?${UNIT}\\b)*`, "g"), "<length>"],
+  [new RegExp(`\\b\\d+(?:\\.\\d+)?½?\\s?${UNIT}\\b(?:\\s\\d+\\s?${UNIT}\\b)*`, "g"), "<length>"],
   [/\b(?:just now|a moment ago)\b/g, "<length> ago"],
-  [/\d[\d,]*(?:\.\d+)?/g, "#"],
+  [/\d[\d,]*(?:\.\d+)?½?|½/g, "#"],
 ]);
 
 /** Plain spaces, one at a time. */

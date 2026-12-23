@@ -102,7 +102,7 @@ export const PAGES = [
 ];
 
 /**
- * The pages the permanent test keeps an eye on (`e2e/nothing-lost.spec.ts`): every address once for
+ * The pages the permanent test keeps an eye on (`e2e/z-nothing-lost.spec.ts`): every address once for
  * every role that opens it, and of a task, a client and a project the states whose buttons differ most.
  */
 const NOT_KEPT = new Set([
@@ -131,7 +131,28 @@ const NOT_KEPT = new Set([
   "/people/:admin",
   "/reports/revenue?month=:lastMonth",
 ]);
-export const KEPT = PAGES.filter(([page]) => !NOT_KEPT.has(page));
+/**
+ * A page that opens on this month says little on the 1st: the permanent test opens last month, which
+ * is always whole, or the last seven weeks, so its lists are the same on every day.
+ */
+const LAST_MONTH = "?month=:lastMonth";
+const SEVEN_WEEKS = "?from=:weeksAgo&to=:today";
+const WHOLE = /** @type {Readonly<Record<string, string>>} */ ({
+  "/people/:staff/attendance": LAST_MONTH,
+  "/people/:staff/month": LAST_MONTH,
+  "/leave/attendance": LAST_MONTH,
+  "/reports/month": LAST_MONTH,
+  "/reports/end-of-day": LAST_MONTH,
+  "/reports": SEVEN_WEEKS,
+  "/reports/people": SEVEN_WEEKS,
+  "/reports/stages": SEVEN_WEEKS,
+  "/reports/client-work": SEVEN_WEEKS,
+});
+/** @type {typeof PAGES} */
+export const KEPT = PAGES.filter(([page]) => !NOT_KEPT.has(page)).map(([page, roles]) => [
+  `${page}${WHOLE[page] ?? ""}`,
+  roles,
+]);
 
 /**
  * @param {Role} role
