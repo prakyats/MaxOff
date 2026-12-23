@@ -20,7 +20,6 @@ import {
 import { listAvailability } from "@/modules/calendar";
 import { listClients } from "@/modules/clients";
 import {
-  countHeldEmails,
   listLeaveDays,
   listNotNoted,
   listUnreachable,
@@ -78,7 +77,6 @@ export const readEscalation = (today: ISODate) => {
 export const readLeaveDays = cache(listLeaveDays);
 export const readNotNoted = cache(listNotNoted);
 export const readUnreachable = cache(listUnreachable);
-export const readHeldEmails = cache(countHeldEmails);
 /** v3.2 Attention: each Admin behind on deliverables now (v3.1's `app.deliverables_by_admin`). */
 export const readDeliverablesBehind = cache(listDeliverablesBehind);
 export const readClients = cache(() => listClients());

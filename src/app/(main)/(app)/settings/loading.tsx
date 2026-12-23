@@ -7,11 +7,11 @@ import { Badge } from "@/core/ui/primitives/badge";
 import {
   GROUP_HEADING_CLASS,
   GROUP_LIST_CLASS,
-  HELP_GROUP_CLASS,
-  HELP_LIST_CLASS,
+  LINE_PENDING_CLASS,
   SECTION_LABEL_CLASS,
   SECTION_LINE_CLASS,
   SECTION_ROW_CLASS,
+  SECTION_WORDS_CLASS,
   SETTINGS_LIST_CLASS,
   settingsDescription,
   settingsGroupsFor,
@@ -26,11 +26,20 @@ function Unseen({ children }: { children: string }) {
   );
 }
 
+/** A row's second line, its words not known yet: the page's own bar while a line is on its way. */
+function PendingLine() {
+  return (
+    <span className={SECTION_LINE_CLASS}>
+      <span className={LINE_PENDING_CLASS} />
+    </span>
+  );
+}
+
 /**
  * Traces `page.tsx` row for row (ARCHITECTURE §14.1), from the classes the two share (`list.ts`):
  * the role's header line, then the role's groups (N3: the heading in its own words, unseen, then
- * the bordered list), each row two lines beside the chevron or the "Coming soon" pill, then the
- * Help group (PP-settings-2): its heading and its one row, as a group's.
+ * the bordered list), each row its name over one line beside the chevron or the "Coming soon" pill,
+ * then Help (PP-settings-2), the last group of the same grid.
  */
 export default async function Loading() {
   const member = await getCurrentMember();
@@ -60,9 +69,8 @@ export default async function Loading() {
                     {/* The row inside the list item, as the page's link is: the item's divider
                         sits above the 64px row, not inside it. */}
                     <div className={SECTION_ROW_CLASS}>
-                      {/* The row's own words, unseen, each a bar: the same lines as the page's at
-                        every width and text size. */}
-                      <span className="flex min-w-0 flex-1 flex-col">
+                      {/* The name, unseen, is a bar as wide as its words, at every width and text size. */}
+                      <span className={SECTION_WORDS_CLASS}>
                         {section.ready ? (
                           <span className={SECTION_LABEL_CLASS}>
                             <Unseen>{section.label}</Unseen>
@@ -77,9 +85,7 @@ export default async function Loading() {
                             </Badge>
                           </span>
                         )}
-                        <span className={SECTION_LINE_CLASS}>
-                          <Unseen>{section.description}</Unseen>
-                        </span>
+                        <PendingLine />
                       </span>
                       {section.ready ? (
                         <ChevronRightIcon
@@ -93,29 +99,29 @@ export default async function Loading() {
               </ul>
             </section>
           ))}
+          <section>
+            <h2 className={GROUP_HEADING_CLASS}>
+              <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
+                Help
+              </span>
+            </h2>
+            <ul className={GROUP_LIST_CLASS}>
+              <li>
+                <div className={SECTION_ROW_CLASS}>
+                  <span className={SECTION_WORDS_CLASS}>
+                    <span className={SECTION_LABEL_CLASS}>
+                      <Unseen>How MaxOff works</Unseen>
+                    </span>
+                    <span className={SECTION_LINE_CLASS}>
+                      <Unseen>Help and troubleshooting, for your role</Unseen>
+                    </span>
+                  </span>
+                  <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                </div>
+              </li>
+            </ul>
+          </section>
         </div>
-        <section aria-hidden className={HELP_GROUP_CLASS}>
-          <h2 className={GROUP_HEADING_CLASS}>
-            <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
-              Help
-            </span>
-          </h2>
-          <ul className={HELP_LIST_CLASS}>
-            <li>
-              <div className={SECTION_ROW_CLASS}>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className={SECTION_LABEL_CLASS}>
-                    <Unseen>How MaxOff works</Unseen>
-                  </span>
-                  <span className={SECTION_LINE_CLASS}>
-                    <Unseen>Help and troubleshooting, for your role</Unseen>
-                  </span>
-                </span>
-                <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              </div>
-            </li>
-          </ul>
-        </section>
         <span className="sr-only">Loading Settings</span>
       </div>
     </>
