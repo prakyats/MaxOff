@@ -44,6 +44,8 @@ export type ListedFile = {
   failedReason: string | null;
   /** Nothing has moved for 15 minutes: whoever sent it went away. */
   stuck: boolean;
+  /** Google takes no more today: it waits, and only the device that has it can carry on. */
+  atLimit: boolean;
   mine: boolean;
   /** Who added it, for everyone else ("Sneha"). */
   by: string;
@@ -70,6 +72,7 @@ export type RowStatus =
   | "uploading"
   | "starting"
   | "waiting"
+  | "at_limit"
   | "paused"
   | "finishing"
   | "failed"
@@ -182,6 +185,8 @@ function listedStanding(file: ListedFile): Standing {
           : null,
       });
     default:
+      if (file.atLimit)
+        return standing("at_limit", { why: file.mine ? "Add it again to carry on." : null });
       return file.stuck
         ? standing("stuck", { why: file.mine ? "Add it again to finish it." : null })
         : standing("uploading");
@@ -309,7 +314,9 @@ export function uploadRows({
 
 /** On its way, from here or from someone else's device. */
 export function isComing(row: Pick<UploadRow, "status">): boolean {
-  return ["uploading", "starting", "waiting", "paused", "finishing"].includes(row.status);
+  return ["uploading", "starting", "waiting", "at_limit", "paused", "finishing"].includes(
+    row.status,
+  );
 }
 
 /** The viewer is the one who can put it right. */
@@ -358,6 +365,7 @@ const STATUS_WORDS: Record<RowStatus, string> = {
   uploading: "Uploading",
   starting: "Starting…",
   waiting: "Waiting",
+  at_limit: "Waiting for Google",
   paused: "Waiting for a connection",
   finishing: "Finishing…",
   failed: "Failed",
@@ -374,6 +382,22 @@ export function rowWords(
   // In Drive, but not in the version it was sent for.
   if (row.status === "in" && row.afterHandin) return "Arrived after Mark done";
   return STATUS_WORDS[row.status];
+}
+
+/**
+ * This device's files that aren't in and that MaxOff has no row for, so its own count leaves them out: refused
+ * before one was made (Drive nearly full), or never answered for. `counted`: the keys of those it counts.
+ */
+export function onlyHere(
+  sending: Iterable<SendingFile>,
+  counted: ReadonlySet<string>,
+): SendingFile[] {
+  return [...sending].filter(
+    ({ key, id, send }) =>
+      !counted.has(key) &&
+      ((send.state === "refused" && !saysNothing(send)) ||
+        (send.state === "failed" && id === null)),
+  );
 }
 
 /** How far this visit's own files are, in files and in bytes. */

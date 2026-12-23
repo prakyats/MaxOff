@@ -1576,3 +1576,83 @@ begin
   return 'primary_told';
 end;
 $function$;
+
+-- ---------------------------------------------------------------------------------------------------
+-- A task's page's one read also carries the task's turns: every time it was handed in, finished or
+-- reopened, the newest 200, whatever else its history holds. Each file added is a history entry, so
+-- after 50 files the page no longer knew why a version was late, or why the task was reopened.
+-- Everything else in it is as before, and a build that doesn't know `turns` leaves it alone.
+
+create or replace function public.task_page(p_task_id uuid, p_comments integer, p_activity integer)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+begin
+  if p_task_id is null or p_comments is null or p_activity is null
+     or p_comments not between 1 and 201 or p_activity not between 1 and 200 then
+    perform app.fail('VALIDATION', 'A task, 1 to 201 comments and 1 to 200 history entries.');
+  end if;
+  return jsonb_build_object(
+    'task', (select to_jsonb(t) from public.tasks t where t.id = p_task_id),
+    'assignees', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.assigned_at, r.member_id)
+      from (select a.member_id, a.is_primary, a.assigned_at, a.acknowledged_at, a.acknowledged_by, a.removed_at
+            from public.task_assignees a where a.task_id = p_task_id) r), '[]'::jsonb),
+    'stages', coalesce((
+      select jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'position', r.position,
+                                          'done_at', r.done_at, 'done_by', r.done_by, 'on_behalf_of', r.on_behalf_of)
+                       order by r.position, r.created_at, r.id)
+      from public.task_stages r where r.task_id = p_task_id), '[]'::jsonb),
+    'comments', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.created_at desc, r.id desc)
+      from (select c.id, c.author_id, c.on_behalf_of, c.body, c.created_at
+            from public.task_comments c where c.task_id = p_task_id
+            order by c.created_at desc, c.id desc limit p_comments) r), '[]'::jsonb),
+    'submissions', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.version desc)
+      from (select s.id, s.version, s.note, s.submitted_by, s.on_behalf_of, s.at
+            from public.task_submissions s where s.task_id = p_task_id) r), '[]'::jsonb),
+    'reviews', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.at desc, r.id desc)
+      from (select v.id, v.step, v.decision, v.reason, v.reviewer_id, v.at
+            from public.task_reviews v where v.task_id = p_task_id) r), '[]'::jsonb),
+    'activity', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.at desc, r.id desc)
+      from (select l.id, l.actor_id, l.on_behalf_of_id, l.entity, l.entity_id, l.action, l.diff, l.meta, l.at
+            from public.activity_log l
+            where l.entity in ('tasks', 'task_assignees', 'task_stages', 'task_warnings')
+              and l.entity_id = p_task_id
+            order by l.at desc, l.id desc limit p_activity) r), '[]'::jsonb),
+    'turns', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.at desc, r.id desc)
+      from (select l.id, l.actor_id, l.on_behalf_of_id, l.entity, l.entity_id, l.action, l.diff, l.meta, l.at
+            from public.activity_log l
+            where l.entity = 'tasks' and l.entity_id = p_task_id
+              and l.action in ('submitted', 'completed', 'reopened')
+            order by l.at desc, l.id desc limit 200) r), '[]'::jsonb),
+    'last_read', (select tr.last_read_at from public.task_reads tr where tr.task_id = p_task_id limit 1),
+    'coordinators', coalesce((
+      select jsonb_agg(jsonb_build_object('member_id', f.member_id, 'coordinator_id', f.coordinator_id)
+                       order by f.member_id, f.coordinator_id)
+      from public.freelancer_coordinators f), '[]'::jsonb),
+    'freelancers', coalesce((
+      select jsonb_agg(f.member_id order by f.member_id)
+      from public.coordinated_freelancers f
+      where f.to_at is null and f.member_id is not null), '[]'::jsonb),
+    'labels', coalesce((
+      select jsonb_agg(to_jsonb(l) order by l.name, l.id)
+      from public.client_labels l), '[]'::jsonb)
+  );
+end;
+$$;
+
+comment on function public.task_page(uuid, integer, integer) is
+  'v2.0 X3: a task''s page''s reads in one: task (getTask), assignees, stages, comments (the latest '
+  'p_comments, newest first), submissions, reviews, activity (the latest p_activity of the task''s '
+  'history), turns (v5.5: its hand-ins, completions and reopens apart from those, newest first), '
+  'last_read (the caller''s own), coordinators, freelancers (the caller''s current) and labels '
+  '(client_labels), each exactly the rows, columns, filter and order of its API read. '
+  'Security invoker: every table''s policy decides. p_comments 1..201, p_activity 1..200.';

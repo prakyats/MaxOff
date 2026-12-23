@@ -16,7 +16,13 @@ import {
   stopUploadLink,
 } from "../actions/links";
 import type { UploadCard, UploadCardLink, UploadCardUploader } from "../domain/card";
-import { CARD_POLL_MS, cardIsMoving, everyoneSent, stillUploadingWords } from "../domain/card-view";
+import {
+  CARD_POLL_MS,
+  cardIsMoving,
+  everyoneSent,
+  sendersInView,
+  stillUploadingWords,
+} from "../domain/card-view";
 
 /** How long a tapped Copy link says "Copied". */
 const COPIED_MS = 2000;
@@ -35,6 +41,7 @@ export function useUploadLink({
   readAt,
   inView,
   senderIds,
+  before,
   root,
 }: {
   taskId: string;
@@ -48,6 +55,8 @@ export function useUploadLink({
   inView: boolean;
   /** Everyone who sent files for that version, on any of its links; null while the read doesn't say. */
   senderIds: readonly string[] | null;
+  /** The versions before it: when each was handed in, and whoever sent files for it. */
+  before: readonly { handedInAt: string | null; senders: readonly string[] }[];
   root: RefObject<HTMLElement | null>;
 }) {
   const [card, setCard] = useState(initial);
@@ -108,8 +117,11 @@ export function useUploadLink({
   const live = workingLink(card);
 
   /** Whoever sent files for the version in view, and whoever is sending on the link that works. */
-  const senders: UploadCardUploader[] = (card?.uploaders ?? []).filter(
-    (sender) => (sender.currentLink && (live !== null || inView)) || senderIds?.includes(sender.id),
+  const senders: UploadCardUploader[] = sendersInView(
+    card?.uploaders ?? [],
+    live !== null || inView,
+    senderIds,
+    before,
   );
 
   const [refused, setRefused] = useState<string | null>(null);

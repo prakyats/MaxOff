@@ -319,3 +319,11 @@ export function sendBacksByVersion(
   }
   return byVersion;
 }
+
+/** Request changes sends the files ticked and still in the list: one removed in Drive meanwhile can't be unticked. */
+export function tickedOf(
+  choices: readonly { id: string }[],
+  ticked: ReadonlySet<string>,
+): string[] {
+  return choices.filter((choice) => ticked.has(choice.id)).map((choice) => choice.id);
+}

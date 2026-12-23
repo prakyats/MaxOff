@@ -18,6 +18,7 @@ import {
   leftOutNote,
   markDoneBlock,
   sizeOf,
+  handedInSummary,
   versionSummary,
 } from "../domain/summary";
 
@@ -138,6 +139,23 @@ describe("summary words", () => {
     expect(versionSummary(14, 6.1 * GB)).toBe("14 files · 6.1 GB");
     expect(versionSummary(1, 2 * MB)).toBe("1 file · 2 MB");
     expect(versionSummary(0, 0)).toBe("no files");
+  });
+  it("never counts one that came after Mark done, and says nothing to the Crew of what came by link", () => {
+    const file = (size: number, handedIn: boolean, link: object | null = null) => ({
+      size: size * MB,
+      handedIn,
+      link,
+    });
+    const version = { files: [file(10, true), file(20, true), file(500, false)], link: null };
+    expect(handedInSummary(version, true)).toBe("2 files · 30 MB");
+    expect(handedInSummary(version, false)).toBe("2 files · 30 MB");
+    const byLink = {
+      files: [file(500, false), file(40, true, { sender: "Sam" })],
+      link: { files: 1, bytes: 40 * MB },
+    };
+    expect(handedInSummary(byLink, true)).toBe("1 file · 40 MB");
+    expect(handedInSummary(byLink, false)).toBeNull();
+    expect(handedInSummary({ files: [], link: null }, true)).toBe("no files");
   });
   it("tags a version with how many files it holds", () => {
     expect(handInTag(2, 14)).toBe("v2 · 14 files");

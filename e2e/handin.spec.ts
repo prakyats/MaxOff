@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -599,12 +599,23 @@ test.describe("the approving Admin", () => {
     const open = fileRow(page, "C0071.MP4").getByRole("link", { name: "Open C0071.MP4 in Drive" });
     await expect(open).toHaveAttribute("href", /^https:\/\/drive\.google\.com\/file\/d\/e2e-/);
     await expect(open).toHaveAttribute("target", "_blank");
-    const target = (await open.boundingBox())!;
-    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(wide(page) ? 32 : 44);
+    // ✕ and ↗ side by side, in the row and in the panel: each a whole target, neither over the other.
+    const apart = async (cross: Locator, elsewhere: Locator, least: number) => {
+      const [a, b] = [(await cross.boundingBox())!, (await elsewhere.boundingBox())!];
+      for (const { width, height } of [a, b])
+        expect(Math.min(width, height)).toBeGreaterThanOrEqual(least);
+      expect(a.x + a.width, "✕ ends where ↗ starts").toBeLessThanOrEqual(b.x + 0.5);
+    };
+    await apart(leaveButton(page, "C0071.MP4"), open, wide(page) ? 32 : 44);
     await expectNoHorizontalScroll(page);
     // ↗ and ✕ keep their own taps; the rest of the row opens the panel.
     await openRow(page, "C0071.MP4");
     await expect(panelRow(page, "C0071.MP4")).toContainText(/2\.2 GB · You · \d/);
+    await apart(
+      panelRow(page, "C0071.MP4").getByRole("button", { name: /^Leave out/ }),
+      panelRow(page, "C0071.MP4").getByRole("link", { name: /in Drive$/ }),
+      wide(page) ? 32 : 44,
+    );
     await closePanel(page);
     await leaveButton(page, "C0071.MP4").click();
     await expect(question(page, "C0071.MP4")).toBeVisible();
@@ -1175,6 +1186,13 @@ test.describe("adding files (fake Google)", () => {
       "Not added · The studio's Drive is nearly full. The Owner has been told.",
     );
     await expectNoHorizontalScroll(page);
+    // MaxOff has no row for it: Mark done counts it all the same, from this device.
+    await page.getByRole("button", { name: "Mark done" }).first().click();
+    await expect(doneWindow(page).locator('[data-slot="uploads-done"]')).toHaveText(
+      /^1 file isn't in and won't be handed in\.1 file\d+(\.\d+)? KB$/,
+    );
+    await page.keyboard.press("Escape");
+    await expect(doneWindow(page)).toBeHidden();
     await page.unroute("**/api/handin/start");
     await refused.getByRole("button", { name: "Try again: refused.jpg" }).click();
     await inDrive(page, "refused.jpg");
@@ -1188,6 +1206,52 @@ test.describe("adding files (fake Google)", () => {
         { name: "patient.jpg", state: "done" },
         { name: "refused.jpg", state: "done" },
       ]);
+  });
+
+  test("signing out with files on their way: it is said first, and the next person never sends them", async ({
+    browser,
+  }, info) => {
+    // Its own sign-in: signing out would end the one the other stories share.
+    const context = await browser.newContext(info.project.use as object);
+    await context.clearCookies();
+    const page = await context.newPage();
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}shared laptop`);
+    await started(taskId);
+    await signIn(page, staff.email, staff.password);
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    // Nothing starts yet: all of them wait on this device.
+    await page.route("**/api/handin/start", (route) => route.abort());
+    await addFiles(page, [
+      { name: "mine-1.jpg", bytes: 1800 },
+      { name: "mine-2.jpg", bytes: 1900 },
+    ]);
+    await expect(fileRow(page, "mine-2.jpg")).toContainText("Waiting");
+    // Inside MaxOff, as a person moves: loading a page anew would end them.
+    await page.locator('a[href="/me"]:visible').first().click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Sign out of this device?" });
+    await expect(confirm.locator('[data-slot="logout-sending"]')).toHaveText(
+      "Your files are still uploading. Signing out stops them: add them again to finish.",
+    );
+    await confirm.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login\?reason=signed_out$/);
+    await page.unroute("**/api/handin/start");
+    let asked = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/api/handin/")) asked += 1;
+    });
+    await page.getByLabel("Email").fill(USERS.admin.email);
+    await page.getByLabel("Password", { exact: true }).fill(USERS.admin.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+    // The engine asks again within half a minute at most.
+    await page.waitForTimeout(35_000);
+    expect(asked).toBe(0);
+    expect(await serviceSelect(`handin_files?task_id=eq.${taskId}&select=id`)).toEqual([]);
+    await context.close();
   });
 
   test("the signal drops just as a file gets in: the page isn't loaded again, and the rest goes on", async ({
@@ -1422,6 +1486,15 @@ test.describe("adding files (fake Google)", () => {
     await writeFile(join(shoot, "a-roll.mov"), Buffer.alloc(1500, 1));
     await writeFile(join(shoot, "Cam B", "b-roll.mov"), Buffer.alloc(1600, 2));
     await writeFile(join(shoot, ".DS_Store"), "x");
+    // One the computer won't hand over (a path too long, no right to it): the browser says so on asking.
+    await writeFile(join(shoot, "Cam B", "locked.mov"), "x");
+    await page.evaluate(() => {
+      const read = FileSystemFileEntry.prototype.file;
+      FileSystemFileEntry.prototype.file = function (ok, no) {
+        if (this.name === "locked.mov") no?.(new DOMException("", "NotReadableError"));
+        else read.call(this, ok, no);
+      };
+    });
 
     const cdp = await page.context().newCDPSession(page);
     const drag = (type: "dragEnter" | "dragOver" | "drop") =>
@@ -1438,6 +1511,9 @@ test.describe("adding files (fake Google)", () => {
     await expect(place(page).locator('[data-slot="uploads-drop"]')).toHaveCount(0);
     // Nothing of the team's own is left out by itself: whoever sees it is not to go takes it out.
     for (const name of [".DS_Store", "a-roll.mov", "b-roll.mov"]) await inDrive(page, name);
+    await expect(
+      toastSaying(page, "Couldn't read Cam B/locked.mov. Pick it with Upload files."),
+    ).toBeVisible();
     const rows = await serviceSelect<{ name: string; relative_path: string }>(
       `handin_files?task_id=eq.${taskId}&select=name,relative_path&order=name`,
     );
@@ -1535,9 +1611,20 @@ test.describe("adding files (fake Google)", () => {
       "Google's daily limit is reached. Keep MaxOff open: the files carry on by themselves. Or add them again later. 0 of 2 so far.",
       { timeout: 15_000 },
     );
+    // Read out as it changes: the words, never the count.
+    await expect(foot.getByRole("status")).toHaveText(
+      "Google's daily limit is reached. Keep MaxOff open: the files carry on by themselves. Or add them again later.",
+    );
     await expect(fileRow(page, "one.jpg")).toContainText("Waiting");
     await expect(fileRow(page, "two.jpg")).toContainText("Waiting");
     await expectNoHorizontalScroll(page);
+    // On another device of theirs nothing carries on by itself: it says what to do.
+    const other = await page.context().newPage();
+    await other.goto(`/tasks/${taskId}`);
+    await expect(fileRow(other, "one.jpg")).toContainText(
+      "Waiting for Google · Add it again to carry on.",
+    );
+    await other.close();
     // Still part of the version: Mark done waits for them, as for any file on its way.
     const rows = await serviceSelect<{ state: string }>(
       `handin_files?task_id=eq.${taskId}&select=state`,

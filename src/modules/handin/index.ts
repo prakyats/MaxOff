@@ -23,6 +23,7 @@ export type {
 export type { FileState } from "./domain/summary";
 export {
   formatSize,
+  handedInSummary,
   handInTag,
   leftOutNote,
   markDoneBlock,
@@ -30,6 +31,7 @@ export {
 } from "./domain/summary";
 export type { ListedFile } from "./domain/rows";
 export { byFolderAndName } from "./domain/rows";
+export { sameFileKey } from "./domain/files";
 export {
   checkHandinInDrive,
   failHandinFile,

@@ -7,6 +7,7 @@ import {
   isSending,
   type ListedFile,
   needsViewer,
+  onlyHere,
   restWords,
   rowWords,
   type SendingFile,
@@ -28,6 +29,7 @@ function listed(name: string, more: Partial<ListedFile> = {}): ListedFile {
     state: "done",
     failedReason: null,
     stuck: false,
+    atLimit: false,
     mine: true,
     by: "Rohan",
     at: null,
@@ -331,5 +333,50 @@ describe("this device's own progress", () => {
     expect(isSending([sending("d.mp4", { state: "failed", reason: "", canRetry: true })])).toBe(
       false,
     );
+  });
+});
+
+describe("what a file's row says once this device isn't sending it", () => {
+  const said = (more: Partial<ListedFile>) => {
+    const [row] = rowsOf([listed("reel.mp4", more)]);
+    return [rowWords(row!), row!.why].filter(Boolean).join(" · ");
+  };
+
+  it("in Drive, but after Mark done: to whoever sent it, and to a reviewer", () => {
+    for (const mine of [true, false])
+      expect(said({ mine, afterHandin: true })).toBe("Arrived after Mark done");
+    expect(said({})).toBe("In Drive");
+  });
+
+  it("waiting for Google's daily limit: whoever sent it is told to add it again", () => {
+    const waits = { state: "uploading", atLimit: true } as const;
+    expect(said(waits)).toBe("Waiting for Google · Add it again to carry on.");
+    expect(said({ ...waits, mine: false })).toBe("Waiting for Google");
+    // This device still has it: it carries on by itself.
+    const [here] = rowsOf(
+      [listed("reel.mp4", { ...waits, id: "f1" })],
+      [sending("reel.mp4", { state: "waiting" }, "f1")],
+    );
+    expect([rowWords(here!), here!.why]).toEqual(["Waiting", null]);
+  });
+});
+
+describe("onlyHere: what Mark done must count although MaxOff has no row for it", () => {
+  it("counts the refused and those never answered for, once, and nothing that is in or on its way", () => {
+    const failed = { state: "failed", reason: "x", canRetry: true } as const;
+    const here = [
+      sending("full.mp4", { state: "refused", refused: "no_space" }),
+      sending("unreached.mp4", failed),
+      sending("known.mp4", failed, "f1"),
+      sending("again.mp4", { state: "refused", refused: "no_space" }),
+      sending("out.mp4", { state: "refused", refused: "left_out" }),
+      sending("already.mp4", { state: "refused", refused: "already_sent" }),
+      sending("coming.mp4", { state: "waiting" }),
+      sending("finishing.mp4", { state: "finishing" }, "f2"),
+      sending("in.mp4", { state: "done" }, "f3"),
+    ];
+    // MaxOff has an earlier, failed try of this one.
+    const counted = new Set([sameFileKey({ name: "again.mp4", relativePath: "", size: 10 * MB })]);
+    expect(onlyHere(here, counted).map((one) => one.name)).toEqual(["full.mp4", "unreached.mp4"]);
   });
 });

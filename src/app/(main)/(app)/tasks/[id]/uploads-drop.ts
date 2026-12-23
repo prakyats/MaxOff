@@ -43,7 +43,7 @@ export function useDrop(on: boolean, add: (files: readonly File[]) => void): boo
         const words = unreadWords(unread);
         // It stays until it is read: the list has no row for a file the browser couldn't open.
         if (words)
-          toast.error(`${words} Pick them with Upload files.`, {
+          toast.error(`${words} Pick ${unread.length === 1 ? "it" : "them"} with Upload files.`, {
             duration: Infinity,
             action: { label: "OK", onClick: () => undefined },
           });

@@ -8,6 +8,7 @@ import {
   firstSenders,
   senderWord,
   stillUploadingWords,
+  sendersInView,
 } from "../domain/card-view";
 import {
   activityWords,
@@ -526,6 +527,34 @@ describe("all the senders together", () => {
       [2, ["two", "after"]],
     ]);
     expect(sendersBefore(uploaders, uploaders, []).size).toBe(0);
+  });
+});
+
+describe("who sends for the version in view", () => {
+  const ids = (list: { id: string }[]) => list.map((one) => one.id);
+  const old = (id: string, minutes: number) =>
+    uploader({ id, currentLink: false, filesDone: 0, lastActivityAt: ago(minutes) });
+
+  it("whoever sent by a link stopped and replaced since stays, with nothing of theirs in yet", () => {
+    const uploaders = [uploader({ id: "new" }), old("alex", 10)];
+    expect(ids(sendersInView(uploaders, true, [], []))).toEqual(["new", "alex"]);
+    // The version before is somebody else's: they last sent after it was handed in.
+    const before = [{ handedInAt: ago(60), senders: ["sam"] }];
+    expect(ids(sendersInView(uploaders, true, [], before))).toEqual(["new", "alex"]);
+  });
+
+  it("not whoever a version handed in names, or who last sent before it was", () => {
+    const before = [{ handedInAt: ago(60), senders: ["sam"] }];
+    const uploaders = [old("sam", 5), old("jo", 90), old("kim", 30)];
+    expect(ids(sendersInView(uploaders, true, [], before))).toEqual(["kim"]);
+    expect(ids(sendersInView(uploaders, true, ["jo"], before))).toEqual(["jo", "kim"]);
+    // The read doesn't say: only those on the link.
+    expect(sendersInView(uploaders, true, null, before)).toEqual([]);
+  });
+
+  it("on a task cancelled with a version unfinished, they sent for that one", () => {
+    const before = [{ handedInAt: null, senders: [] }];
+    expect(sendersInView([old("alex", 5)], false, [], before)).toEqual([]);
   });
 });
 
