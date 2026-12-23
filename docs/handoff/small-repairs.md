@@ -1,6 +1,6 @@
 # small-repairs: handoff (v4.17.1)
 
-Branch `small-repairs`, on `calm-settings` 08bdcc33 (v4.17.0). Small faults of the live app, a commit each (advisor, 24 Dec 2026). No migration, read, permission or money change.
+Branch `small-repairs`, on `main` 987995d1 (v4.17.0). Small faults of the live app, a commit each (advisor, 24 Dec 2026). No read, permission or money change; its one migration is `task-rule-once` (its own handoff), which rides along and shows nothing.
 
 1. **Edit's form is there with the tap** (`task-menu.tsx`). Its code was asked for at the tap on Edit, so nothing was drawn for up to 0.4 s (the Owner's walk of the calm Calendar, 23 Dec). It is asked for as ⋯ opens, by the one loader the form itself uses: a second `import()` of the same file is a chunk of its own. Test: `tasks.spec.ts` "Edit's code comes as ⋯ opens", red on `main` (four files asked for at the tap).
 2. **All tasks keeps its six columns** (`task-list-table.tsx`). Live since the calm Tasks: one unbroken address made the table 1329 px in 1015 (the Owner's walk of `fix-grey-page`); with ordinary names Type was already cut at 1280, and all after When at 1024. Every column wraps; a time range stays whole; a word breaks only where nothing else fits. Test: `task-lists.spec.ts` "a long address…" with 120 characters and a late task at 1280, 1024 and 375, red on `main` at 1280. It also reads Tasks, Today and the Calendar's month, week and day: the place already wraps there.
