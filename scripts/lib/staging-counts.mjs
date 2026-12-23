@@ -1,5 +1,5 @@
-// What `scripts/staging-counts.mjs` counts on STAGING since a day: members, upload links and the
-// Google Drive connection. Counts and MaxOff's own code words only, asked for as counts (`head`), so
+// What `scripts/staging-counts.mjs` counts on STAGING since a day: members, upload links and what came by them, and
+// the Google Drive connection. Counts and MaxOff's own code words only, asked for as counts (`head`), so
 // no name, address or id is even read. Tested in `tests/staging-counts.test.ts`.
 
 /** The history rows counted by their action: who changed the team, the links or the connection. */
@@ -56,6 +56,8 @@ export async function stagingCounts(service, day) {
         q.is("stopped_at", null).gte("created_at", since),
       ),
       made: await count("upload_links", (q) => q.gte("created_at", since)),
+      // In Drive, or removed there since.
+      received: await count("upload_files", (q) => q.in("state", ["done", "missing_in_drive"])),
     },
     drive: {
       connected: await count("drive_account", (q) => q.eq("state", "connected")),
@@ -75,6 +77,7 @@ export function countsTable({ day, members, links, drive, history }) {
     ["Upload links open now", links.open],
     [`Upload links open now, made since ${day}`, links.openMade],
     [`Upload links made since ${day}`, links.made],
+    ["Files received by upload links", links.received],
     ["Google Drive connected", drive.connected > 0 ? "yes" : "no"],
     [`Google Drive connected again since ${day}`, drive.connectedSince > 0 ? "yes" : "no"],
     ...HISTORY.map((entity) => [

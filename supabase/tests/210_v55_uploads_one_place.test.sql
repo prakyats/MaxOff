@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(251);
+select plan(274);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -949,11 +949,19 @@ savepoint space;
 delete from public.notifications where kind = 'handin_space_held';
 update public.drive_account set quota_used_bytes = quota_total_bytes, quota_checked_at = now() - interval '5 minutes 1 second'
 where org_id = pg_temp.fx('org');
-select is(pg_temp.start('roomy', 'crew', 'more', 500), 'space_old', 'too big by a count from before: Google is asked first');
+select pg_temp.act_as('crew');
+select is((select row(v ->> 'outcome', v ->> 'count_is_old', v -> 'file_id')::text
+           from public.handin_file_start(pg_temp.fx('more'), 'roomy.mp4', '', 500, 'video/mp4', null) v), row('space_full', 'true', null::jsonb)::text,
+  'too big by a count from before: Google is asked first (a server of before v5.5 reads the plain no)');
+select pg_temp.act_as('system');
 select is((select count(*) from public.handin_files where task_id = pg_temp.fx('more') and name = 'roomy.mp4'), 0::bigint, 'nothing is kept of it');
 select is(pg_temp.told_owner(), 0::bigint, 'and nobody is told');
 update public.drive_account set quota_checked_at = now() where org_id = pg_temp.fx('org');
-select is(pg_temp.start('roomy', 'crew', 'more', 500), 'space_full', 'by a fresh one it is refused');
+select pg_temp.act_as('crew');
+select is((select row(v ->> 'outcome', v -> 'count_is_old')::text
+           from public.handin_file_start(pg_temp.fx('more'), 'roomy.mp4', '', 500, 'video/mp4', null) v), row('space_full', null::jsonb)::text,
+  'by a fresh one it is refused');
+select pg_temp.act_as('system');
 select is(pg_temp.told_owner(), 1::bigint, 'and the Owner is told');
 rollback to savepoint space;
 savepoint full_drive;
@@ -965,6 +973,9 @@ select public.handin_file_no_room(pg_temp.fx('roomy'));
 select pg_temp.act_as('system');
 select is((select row(state, failed_reason)::text from pg_temp.f('roomy')), row('failed', 'gave_up')::text, 'Google says there is none: it holds nothing up');
 select is(pg_temp.told_owner(), 1::bigint, 'the Owner is told, once');
+select is((select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted
+             and ((classid::bigint << 32) | objid::bigint) = hashtext('handin_space_held:' || pg_temp.fx('org')::text)::bigint), 1::bigint,
+  'and once for six files refused at the same moment: they are looked at one after the other');
 select is((select body from public.notifications where kind = 'handin_space_held'),
   'Jo Primary couldn''t add a file to Uploads 206 more. Free up space in the studio''s Google Drive.', 'in the same words');
 select is(pg_temp.start('roomy', 'crew', 'more', 500), 'resume', 'and added again it is sent again');
@@ -1035,6 +1046,100 @@ select matches((select body from public.notifications where recipient_id = pg_te
 -- A file that comes by the link locks its link and points at the task; Mark done locks the task and stops the link.
 -- An update's lock on the task lets the first one through, so neither is refused.
 select matches(pg_get_functiondef('app.task_lock(uuid, uuid)'::regprocedure), 'for no key update;', 'they never wait for each other');
+
+-- ===========================================================================================================
+-- 13. A task cancelled while changes are being made; the files that were received before versions were kept
+-- ===========================================================================================================
+-- What still lands after the cancel belongs to the version a reopen opens, and is handed in with it.
+select pg_temp.make('turned', 'adm_c', 'crew', array['crew']);
+select pg_temp.link('turned_1', 'adm_c', 'turned');
+select pg_temp.sends('turned_a', 'turned_1', 'Sam', '', 100);
+select pg_temp.arrives('turned_a');
+select is(pg_temp.done_says('crew', 'turned'), null, 'a first version is handed in');
+select pg_temp.act_as('owner');
+select public.task_review_files(pg_temp.fx('turned'), 'Brighter, please');
+select pg_temp.act_as('system');
+select pg_temp.link('turned_2', 'adm_c', 'turned');
+select pg_temp.sends('turned_b', 'turned_2', 'Sam', '', 200);
+select pg_temp.act_as('adm_c');
+select is(public.task_cancel(pg_temp.fx('turned'), 'The client stopped it'), 'cancelled'::public.task_state, 'sent back, then cancelled');
+select pg_temp.act_as('system');
+select is(pg_temp.arrives('turned_b'), 'done', 'a file that was on its way still arrives');
+select is((select row(version, submission_id)::text from pg_temp.u('turned_b')), row(2, null::uuid)::text, 'not into the version handed in before');
+select pg_temp.act_as('adm_c');
+select public.task_reopen(pg_temp.fx('turned'), 'It goes on after all');
+select pg_temp.act_as('system');
+select is(pg_temp.done_says('crew', 'turned'), null, 'reopened and marked done');
+select is((pg_temp.u('turned_b')).submission_id, (select id from public.task_submissions where task_id = pg_temp.fx('turned') and version = 2),
+  'it is handed in with the second version');
+select pg_temp.act_as('crew');
+select is((select files from public.handin_counts(array(select id from public.task_submissions where task_id = pg_temp.fx('turned') and version = 2))), 1,
+  'and counted there');
+select pg_temp.act_as('system');
+
+-- The one-time placing (app.upload_files_place), on files as they stood before the migration.
+create function pg_temp.before_v55(k text, state text, handed_in time[], came time, gone time default null, back time default null)
+returns void language plpgsql as $$
+declare
+  v uuid;
+  v_day timestamp := '2026-12-01';
+begin
+  perform pg_temp.make('old_' || k, 'adm_c', 'crew', array['crew']);
+  perform pg_temp.link('old_link_' || k, 'adm_c', 'old_' || k);
+  perform pg_temp.sends('old_file_' || k, 'old_link_' || k, 'Sam', '', 100);
+  if came is not null then
+    perform pg_temp.arrives('old_file_' || k);
+  end if;
+  v := pg_temp.fx('old_file_' || k);
+  insert into public.task_submissions (task_id, version, submitted_by, at)
+  select pg_temp.fx('old_' || k), n, pg_temp.fx('crew'), (v_day + t) at time zone 'Asia/Kolkata'
+  from unnest(handed_in) with ordinality x(t, n);
+  update public.upload_files f
+  set version = null, submission_id = null, done_at = (v_day + came) at time zone 'Asia/Kolkata',
+      missing_seen_at = (v_day + gone) at time zone 'Asia/Kolkata',
+      state = case when gone is not null and back is null then 'missing_in_drive' else f.state end
+  where f.id = v;
+  if back is not null then
+    insert into public.activity_log (org_id, actor_id, entity, entity_id, action, at)
+    values (pg_temp.fx('org'), null, 'upload_files', v, 'back_in_drive', (v_day + back) at time zone 'Asia/Kolkata');
+  end if;
+  update public.tasks t
+  set state = before_v55.state::public.task_state,
+      completed_at = case when before_v55.state = 'completed' then now() end,
+      cancelled_at = case when before_v55.state = 'cancelled' then now() end,
+      cancelled_reason = case when before_v55.state = 'cancelled' then 'No longer needed' end
+  where t.id = pg_temp.fx('old_' || k);
+end;
+$$;
+select pg_temp.before_v55('first', 'submitted', '{12:00}', '11:00');
+select pg_temp.before_v55('second', 'submitted', '{12:00, 16:00}', '14:00');
+select pg_temp.before_v55('open', 'in_progress', '{}', '11:00');
+select pg_temp.before_v55('late', 'submitted', '{12:00}', '13:00');
+select pg_temp.before_v55('checked', 'admin_approved', '{12:00}', '13:00');
+select pg_temp.before_v55('finished', 'completed', '{12:00}', '13:00');
+select pg_temp.before_v55('rework', 'changes_requested', '{12:00}', '13:00');
+select pg_temp.before_v55('stopped', 'cancelled', '{12:00}', '13:00');
+select pg_temp.before_v55('never', 'cancelled', '{}', '11:00');
+select pg_temp.before_v55('gone', 'submitted', '{12:00}', '10:00', '11:00');
+select pg_temp.before_v55('back', 'submitted', '{12:00}', '10:00', '10:30', '11:00');
+select pg_temp.before_v55('removed', 'submitted', '{12:00}', '10:00', '14:00');
+select pg_temp.before_v55('sending', 'in_progress', '{}', null);
+select is(app.upload_files_place(), 12, 'every file that was in is placed, the one on its way is not');
+select is((select row(f.version, f.submission_id is not null)::text from pg_temp.u('old_file_' || w.k) f), row(w.version, w.part)::text, w.label)
+from (values ('first', 1, true, 'in before the hand-in: part of it'),
+             ('second', 2, true, 'between two hand-ins: part of the second'),
+             ('open', 1, false, 'nothing handed in yet: in the open version'),
+             ('late', 1, false, 'after the hand-in, with the reviewers: listed there, not part of it'),
+             ('checked', 1, false, 'or with the Owner'),
+             ('finished', 1, false, 'or finished'),
+             ('rework', 2, false, 'sent back since: in the version now open'),
+             ('stopped', 2, false, 'cancelled since: in the version a reopen opens'),
+             ('never', 1, false, 'cancelled before anything was handed in: the first'),
+             ('gone', 1, false, 'gone from Drive at the hand-in: not part of it'),
+             ('back', 1, true, 'gone and back before it: part of it'),
+             ('removed', 1, true, 'removed after it: still part of it'),
+             ('sending', null, false, 'still on its way: placed when it arrives')) w(k, version, part, label);
+select is(app.upload_files_place(), 0, 'run again, it finds nothing');
 
 select * from finish();
 rollback;

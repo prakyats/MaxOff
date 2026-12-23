@@ -54,27 +54,46 @@ create index handin_redo_file_idx on public.handin_redo (file_id) where file_id 
 create index handin_redo_upload_file_idx on public.handin_redo (upload_file_id) where upload_file_id is not null;
 
 -- The files received before this migration, placed once: with the first hand-in after they arrived; otherwise
--- in the open version, or after the last hand-in when the task is no longer with its people. One that was gone
--- from Drive at the hand-in was not part of it.
-with placed as (
-  select f.id, f.done_at, f.missing_seen_at, t.state, t.id as task_id,
-         (select s.id from public.task_submissions s where s.task_id = f.task_id and s.at >= f.done_at
-          order by s.version limit 1) as submission_id,
-         (select coalesce(max(s.version), 0) from public.task_submissions s where s.task_id = f.task_id) as last_version
-  from public.upload_files f join public.tasks t on t.id = f.task_id
-  where f.state in ('done', 'missing_in_drive') and f.version is null)
-update public.upload_files f
-set version = coalesce((select s.version from public.task_submissions s where s.id = p.submission_id),
-                       greatest(p.last_version
-                                + case when p.state in ('todo', 'in_progress', 'changes_requested') then 1 else 0 end, 1)),
-    submission_id = (select s.id from public.task_submissions s
-                     where s.id = p.submission_id
-                       and (p.missing_seen_at is null or p.missing_seen_at > s.at
-                            or exists (select 1 from public.activity_log a
-                                       where a.entity = 'upload_files' and a.entity_id = p.id and a.action = 'back_in_drive'
-                                         and a.at > p.missing_seen_at and a.at <= s.at)))
-from placed p
-where p.id = f.id;
+-- in the open version, or after the last hand-in while that one is with the reviewers or finished. One that was gone
+-- from Drive at the hand-in was not part of it. A function, so that it can be tested; run again, it finds nothing.
+create function app.upload_files_place()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_placed integer;
+begin
+  with placed as (
+    select f.id, f.done_at, f.missing_seen_at, t.state, t.id as task_id,
+           (select s.id from public.task_submissions s where s.task_id = f.task_id and s.at >= f.done_at
+            order by s.version limit 1) as submission_id,
+           (select coalesce(max(s.version), 0) from public.task_submissions s where s.task_id = f.task_id) as last_version
+    from public.upload_files f join public.tasks t on t.id = f.task_id
+    where f.state in ('done', 'missing_in_drive') and f.version is null)
+  update public.upload_files f
+  set version = coalesce((select s.version from public.task_submissions s where s.id = p.submission_id),
+                         greatest(p.last_version
+                                  + case when p.state in ('submitted', 'admin_approved', 'completed') then 0 else 1 end, 1)),
+      submission_id = (select s.id from public.task_submissions s
+                       where s.id = p.submission_id
+                         and (p.missing_seen_at is null or p.missing_seen_at > s.at
+                              or exists (select 1 from public.activity_log a
+                                         where a.entity = 'upload_files' and a.entity_id = p.id and a.action = 'back_in_drive'
+                                           and a.at > p.missing_seen_at and a.at <= s.at)))
+  from placed p
+  where p.id = f.id;
+  get diagnostics v_placed = row_count;
+  return v_placed;
+end;
+$$;
+revoke all on function app.upload_files_place() from public, anon, authenticated;
+grant execute on function app.upload_files_place() to service_role;
+comment on function app.upload_files_place() is
+  'Internal (v5.5): gives each file of the upload link that was received before versions were kept the one it belongs to. '
+  'The migration ran it once.';
+select app.upload_files_place();
 
 -- 2. The task's Admins ----------------------------------------------------------------------------------------
 create or replace function app.upload_manager(p_task_id uuid)
@@ -343,6 +362,8 @@ as $$
 declare
   v_owner uuid := app.org_owner_id(p_task.org_id);
 begin
+  -- Google refuses the six files of one page at the same moment: one after the other, so the next sees what was sent.
+  perform pg_advisory_xact_lock(hashtext('handin_space_held:' || p_task.org_id::text));
   if not exists (select 1 from public.notifications n
                  where n.recipient_id = v_owner and n.kind = 'handin_space_held'
                    and n.created_at >= (app.today_ist()::timestamp at time zone 'Asia/Kolkata')) then
@@ -452,9 +473,10 @@ begin
                   where h.org_id = v_org and h.state = 'uploading'
                     and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)), 0);
     if p_size_bytes > v_free then
-      -- Never on an old count: somebody may have made room since. The Worker reads it from Google and asks again.
+      -- Never on an old count: somebody may have made room since. The Worker reads it from Google and asks again (one of
+      -- before v5.5 takes it for the plain no).
       if v_drive.quota_checked_at < now() - interval '5 minutes' then
-        return jsonb_build_object('outcome', 'space_old', 'version', v_version);
+        return jsonb_build_object('outcome', 'space_full', 'count_is_old', true, 'version', v_version);
       end if;
       perform app.handin_space_held(v_task, v_subject, v_actor);
       return jsonb_build_object('outcome', 'space_full', 'version', v_version);
@@ -676,9 +698,10 @@ begin
 
   v_kind := case when v_md5_page is not null and v_md5_drive is not null then 'md5' else 'size_only' end;
   v_after := v_link.stopped_at is not null and v_link.stopped_at <= now();
-  -- v5.5: it belongs to the version that is open now, or to the last one handed in (it arrived after).
+  -- v5.5: it belongs to the version that is open now (on a cancelled task, the one a reopen opens), or to the last one
+  -- handed in, while that is with the reviewers or finished (it arrived after).
   v_version := app.handin_open_version(v_file.task_id);
-  if v_task.state not in ('todo', 'in_progress', 'changes_requested') then
+  if v_task.state in ('submitted', 'admin_approved', 'completed') then
     v_version := greatest(v_version - 1, 1);
   end if;
   update public.upload_files
