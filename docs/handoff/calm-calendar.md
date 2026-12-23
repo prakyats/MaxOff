@@ -1,6 +1,6 @@
 # calm-calendar: handoff
 
-Branch `calm-calendar`, on top of `calm-tasks` (it needs that branch's rows and `calm-today`'s hourglass). **The calm Calendar** (owner-approved 22 Dec 2026: the Week in version A, the Day in version 1), for the Owner and Admins, laptop and phone. Its own release, after the calm Tasks. PRODUCT §4.8 "The calm Calendar" is the rule; this file is the build.
+Branch `calm-calendar`, on `main` with the calm Tasks and the calm Approvals (it needs their rows and the hourglass). **The calm Calendar** (owner-approved 22 Dec 2026: the Week in version A, the Day in version 1), for the Owner and Admins, laptop and phone. Its own release, after the calm Tasks. PRODUCT §4.8 "The calm Calendar" is the rule; this file is the build.
 
 **The Owner's words:** "The week, yeah, as it is, I've put already. The day, proceed with the one, and don't change the pop-up. Keep it as it is, because I believe that we will be changing it later again when we switch to the soft look."
 
@@ -20,7 +20,7 @@ An independent comparison with the live page found these; each is back, with a t
 - **The Week names everyone booked, whatever is filtered** (above), so nobody who is booked looks free and the lines agree with Free.
 - **The whole time** in the Owner's Week too; **first names** in Free when one or two are free, a dash with nobody (`week-table.tsx`; the column is 7 rem).
 - **A finished event** in the Week is quiet, with the Day's tick (read out "Done:"). **Names wrap** after a comma and are never cut (`wholeNames`, now beside `wholeTime`).
-- **"Nothing on this day."** never stands beside someone away or asking for leave, on the laptop's Day too (`calm-day.tsx`).
+- **"Nothing on this day."** never stands beside someone away or asking for leave, on the laptop's Day too (`calm-day.tsx`): there the laptop says "Nothing of yours on this day.", so its column is never blank.
 - **Two bookings at the same time** stand on the Day as in the month's pop-up (`agendaEvents`).
 - **"+ New task"** says its day aloud ("New task on Fri 30 Oct"); the eye reads "New task" (`NewTaskOnDayButton`).
 
@@ -36,7 +36,7 @@ No read added, no migration, no permission change, no money. An Admin's page hol
 - `e2e/calendar.spec.ts` (1280, 375, 430; installed back on the phones): the Week, the Day and the phone's day moved to the lines and lists; the hourglass; the pop-up's and the sheet's tests are as they were. New: "the now line on Crew's day" (8 and 28 minutes into a booking, on the browser's clock, by pixels), "back from a day's task", and a Crew member's own request keeps its words in the month.
 - Unit: `day-lines.test.ts` and `calm-views.test.tsx` (new), `crew.test.ts`, `calendar.test.ts`, `rework.test.ts`, `split-day.test.ts`.
 - The builder's walk: `e2e/walks/calm-calendar.walk.ts` (Preview → `walk`, `also=calm-calendar`, one run per role; read-only).
-- The Owner's walk on staging: `calm-calendar-items` makes its three "WALK calendar" things (as `admin`, `owner`, `staff`, on the day of the walk), `calm-calendar-steps` walks the Owner's own steps on them (each role, laptop and 375 px, saves nothing), `calm-calendar-clear` takes them away.
+- The Owner's walk on staging: `calm-calendar-items` makes its three "WALK calendar" things (as `admin`, `owner`, `staff`; the two bookings stand on the next working day, which the run prints), `calm-calendar-steps` walks the Owner's own steps on them (each role, laptop and 375 px, saves nothing), `calm-calendar-clear` takes them away.
 
 ## Checked (22 and 23 Dec 2026, on the local build with made-up data)
 - The whole `pnpm check`; `e2e/calendar.spec.ts` on a fresh database, one worker: 1280 44 passed, 375 36 passed, 430 36 passed.
