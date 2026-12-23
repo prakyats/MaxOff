@@ -136,6 +136,9 @@ export function UploadsPanel({
                   viewerName={viewerName}
                   onSender={setSender}
                 />
+                {version.received ? (
+                  <ByLink title={receivedWords(version.received)} line={null} />
+                ) : null}
                 <EarlierFiles files={version.byLinkToSay} />
                 <LeftOutFiles
                   files={version.files.filter((file) => file.state === "left_out")}
@@ -168,7 +171,7 @@ function Part({ title, slot, children }: { title: string; slot: string; children
   );
 }
 
-function ByLink({ title, line }: { title: string; line: string }) {
+function ByLink({ title, line }: { title: string; line: string | null }) {
   return (
     <li className="border-border flex min-w-0 border-t first:border-t-0">
       <DetailRow

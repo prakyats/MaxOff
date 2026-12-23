@@ -226,6 +226,7 @@ export async function UploadsSlot({
       late: late ? <LinkedText slot="uploads-late" text={late} lead="Late: " /> : null,
       files: added(version),
       link: version.link,
+      received: version.received,
       linkEnded: version.version === linkVersion,
       byLinkToSay: byLinkToSay(version),
     };
@@ -243,6 +244,7 @@ export async function UploadsSlot({
       late: null,
       files: added(open),
       link: open.link,
+      received: open.received,
       linkEnded: false,
       byLinkToSay: byLinkToSay(open),
     });

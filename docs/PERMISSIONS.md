@@ -146,7 +146,7 @@
 | The task's Admin (its creator with `tasks.create`, its approving Admin with `tasks.approve_admin`; since v5.5 also an Admin on the task, or who coordinates a freelancer on it) | ✅, **without IP or browser** | ✅ | ✅ | ❌ |
 | Another Admin who sees the task (the client's Admin through its label) | `FORBIDDEN` | `FORBIDDEN` | `FORBIDDEN` | ❌ |
 | An Admin who doesn't see the task | `NOT_FOUND` | `NOT_FOUND` | `NOT_FOUND` | ❌ |
-| A Crew assignee, the primary owner or a coordinator (Crew) | `FORBIDDEN`; the task page's reads carry no link, folder link, sender or Drive id (plan H6). **One exception (v5.5; owner, 22 Dec 2026: "only the number"):** how many files came by the link, and whether more are coming | `FORBIDDEN` | `FORBIDDEN`; the primary owner (or a Crew coordinator for a freelancer) gets "Files received for ‹task›: mark it done", how many and nothing else, and marks Done as usual | ❌ |
+| A Crew assignee, the primary owner or a coordinator (Crew) | `FORBIDDEN`; the task page's reads carry no link, folder link, sender or Drive id (plan H6). **One exception (v5.5; owner, 22 Dec 2026: "only the number"):** how many files came by the link (for each version), and whether more are coming | `FORBIDDEN` | `FORBIDDEN`; the primary owner (or a Crew coordinator for a freelancer) gets "Files received for ‹task›: mark it done", how many and nothing else, and marks Done as usual | ❌ |
 | Crew not on the task | `NOT_FOUND` | `NOT_FOUND` | `NOT_FOUND` | ❌ |
 | A freelancer | no login (ADR-0013); their "mark it done" goes to their coordinator | — | — | — |
 | A deactivated member | `UNAUTHENTICATED` | `UNAUTHENTICATED` | `UNAUTHENTICATED` | — |

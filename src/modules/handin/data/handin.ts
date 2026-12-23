@@ -126,6 +126,11 @@ export type HandinVersion = {
   files: HandinFile[];
   /** The upload link's share of it; null for the Crew, and when nothing came by link. */
   link: LinkFiles | null;
+  /**
+   * How many came by the upload link, for whoever is on the task but not one of its Admins, once the version
+   * isn't in view any more (in view: `HandinRead.received`); null for anyone else, and when nothing came.
+   */
+  received: number | null;
 };
 
 export type HandinRead = {
@@ -191,6 +196,7 @@ type RawVersion = {
   folder_id: string | null;
   files: RawFile[];
   link?: (LinkFiles & { rows: RawFile[] }) | null;
+  received?: number;
 };
 
 type RawRead = {
@@ -285,6 +291,7 @@ export async function readHandin(taskId: string): Promise<HandinRead> {
       link: v.link
         ? { files: v.link.files, bytes: Number(v.link.bytes), senders: v.link.senders }
         : null,
+      received: v.received ?? null,
     })),
   };
 }
