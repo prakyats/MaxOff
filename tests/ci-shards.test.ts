@@ -377,16 +377,6 @@ describe("the split of the real suite", () => {
       expect(most).toBeLessThan(total / shards + Math.max(...seconds));
     }
   });
-
-  it("never runs dashboards before mobile or launch on one database (docs/IDEAS.md)", () => {
-    for (const { units } of splitUnits(shardedUnits(suite), TIMINGS, REGULAR_SHARDS)) {
-      const files = units.map((unit) => unit.file);
-      const after = files.slice(files.indexOf("dashboards.spec.ts") + 1);
-      if (!files.includes("dashboards.spec.ts")) continue;
-      expect(after).not.toContain("mobile.spec.ts");
-      expect(after).not.toContain("launch.spec.ts");
-    }
-  });
 });
 
 describe("splitUnits", () => {
@@ -406,30 +396,6 @@ describe("splitUnits", () => {
     const units = [unit("a", 10), unit("b", 30), unit("new", 5)];
     expect(secondsOf(units, { desktop: { a: 20, b: 60 } })).toEqual([20, 60, 10]);
     expect(secondsOf(units, {})).toEqual([10, 30, 5]);
-  });
-
-  it("keeps a pair that must not meet apart even when an even split would join them", () => {
-    const units = ["a", "dashboards.spec.ts", "launch.spec.ts", "z"].map((file) => unit(file));
-    const timings = {
-      desktop: { a: 90, "dashboards.spec.ts": 10, "launch.spec.ts": 60, z: 9 },
-    };
-    expect(files(splitUnits(units, timings, 2))).toEqual([
-      "a dashboards.spec.ts",
-      "launch.spec.ts z",
-    ]);
-    const even = { desktop: { a: 100, "dashboards.spec.ts": 10, "launch.spec.ts": 10, z: 59 } };
-    expect(files(splitUnits(units, even, 2))).toEqual(["a dashboards.spec.ts", "launch.spec.ts z"]);
-    // The other way round they may share a shard: the leftovers come after.
-    const back = ["launch.spec.ts", "z"].map((file) => unit(file));
-    const both = [...back, unit("dashboards.spec.ts", 1, "mobile"), unit("big", 1, "mobile")];
-    const heavy = {
-      desktop: { "launch.spec.ts": 1, z: 1 },
-      mobile: { "dashboards.spec.ts": 1, big: 500 },
-    };
-    expect(files(splitUnits(both, heavy, 2))).toEqual([
-      "launch.spec.ts z dashboards.spec.ts",
-      "big",
-    ]);
   });
 
   it("refuses what it cannot split, and a split that loses, repeats or invents a file", () => {

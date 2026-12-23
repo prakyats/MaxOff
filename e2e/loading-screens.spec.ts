@@ -26,6 +26,7 @@ import {
   serviceSelect,
   serviceUpdate,
   type SessionRole,
+  STILL_LOADING,
   storageStateFor,
   taskTypeId,
   USERS,
@@ -1171,8 +1172,9 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
   },
 ];
 
+/** What a screen's own data is named by: two screens at one path (`name`) never share it. */
 function prefixOf(info: TestInfo, screen: LoadingScreen, rail = false): string {
-  return `Held ${info.project.name}${rail ? " rail" : ""} ${screen.role} ${screen.path} `;
+  return `Held ${info.project.name}${rail ? " rail" : ""} ${screen.role} ${screen.name ?? screen.path} `;
 }
 
 /**
@@ -1490,6 +1492,8 @@ for (const role of ["owner", "admin", "staff"] as const) {
             await expect
               .poll(() => held.caught(), { message: `the page's ${screen.hold} read is held` })
               .toBe(true);
+            // `expectSettled` knows it for a loading screen.
+            await expect(page.locator(STILL_LOADING)).not.toHaveCount(0);
             await screen.beforeMeasure?.(page);
             const trace = tracedAt(screen.trace, phone);
             const skeleton = await topsOf(page, pick(trace, "held"));
@@ -1660,6 +1664,8 @@ for (const role of ["owner", "admin", "staff"] as const) {
           const loading = page.locator(`[${screen.marker}]`);
           await expect(loading).toBeVisible();
           await held.held;
+          // `expectSettled` knows it for a loading screen.
+          await expect(page.locator(STILL_LOADING)).not.toHaveCount(0);
           const trace = tracedAt(screen.trace, phone);
           const skeleton = await topsOf(page, pick(trace, "held"));
           if (phone) {

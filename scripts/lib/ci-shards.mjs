@@ -36,16 +36,6 @@ export const SERIAL_PROJECTS = [
 export const AFTER_LAST_SECONDS = 21;
 
 /**
- * No shard runs the first file before the second: the people and work `dashboards.spec.ts` leaves
- * behind overflow Today at 200 % text, which `mobile.spec.ts` and `launch.spec.ts` measure
- * (docs/IDEAS.md). Remove a pair once its leftover is fixed.
- */
-export const NEVER_BEFORE = [
-  ["dashboards.spec.ts", "mobile.spec.ts"],
-  ["dashboards.spec.ts", "launch.spec.ts"],
-];
-
-/**
  * @typedef {{ project: string, file: string, tests: number }} Unit One spec file in one project.
  * @typedef {Record<string, Record<string, number>>} Seconds Measured seconds, by project and file.
  * @typedef {{ file?: string, specs?: { file: string, tests: { projectName: string, results?: unknown[] }[] }[], suites?: Suite[] }} Suite
@@ -118,23 +108,6 @@ export function secondsOf(units, timings) {
 }
 
 /**
- * The first unit a shard ending before `to` may start at, for every `to` (NEVER_BEFORE).
- * @param {Unit[]} units
- */
-function earliestStarts(units) {
-  const earliest = [0];
-  units.forEach((unit, at) => {
-    let start = earliest[at] ?? 0;
-    for (const [first, second] of NEVER_BEFORE) {
-      if (unit.file !== second) continue;
-      start = Math.max(start, units.findLastIndex((u, i) => i < at && u.file === first) + 1);
-    }
-    earliest.push(start);
-  });
-  return earliest;
-}
-
-/**
  * Cuts the units into `shards` unbroken stretches with the least sum of squared seconds: the
  * evenest split the order allows, the last shard's own steps counted in.
  * @param {Unit[]} units
@@ -145,7 +118,6 @@ function earliestStarts(units) {
 export function splitUnits(units, timings, shards) {
   const upTo = [0];
   for (const seconds of secondsOf(units, timings)) upTo.push((upTo.at(-1) ?? 0) + seconds);
-  const earliest = earliestStarts(units);
   /** @param {number} from @param {number} to @param {number} shard */
   const load = (from, to, shard) =>
     (upTo[to] ?? 0) - (upTo[from] ?? 0) + (shard === shards ? AFTER_LAST_SECONDS : 0);
@@ -158,7 +130,7 @@ export function splitUnits(units, timings, shards) {
     const next = best.map(() => Infinity);
     const cut = best.map(() => -1);
     for (let to = shard; to <= units.length; to += 1) {
-      for (let from = Math.max(shard - 1, earliest[to] ?? 0); from < to; from += 1) {
+      for (let from = shard - 1; from < to; from += 1) {
         const cost = (best[from] ?? Infinity) + load(from, to, shard) ** 2;
         if (cost < (next[to] ?? Infinity)) {
           next[to] = cost;
@@ -171,7 +143,7 @@ export function splitUnits(units, timings, shards) {
   }
   if (!Number.isFinite(best[units.length])) {
     throw new Error(
-      `${units.length} spec files cannot be split into ${shards} shards that each hold one and keep the NEVER_BEFORE pairs apart.`,
+      `${units.length} spec files cannot be split into ${shards} shards that each hold one.`,
     );
   }
 

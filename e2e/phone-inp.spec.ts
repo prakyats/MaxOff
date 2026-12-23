@@ -164,3 +164,76 @@ for (const role of ["owner", "admin", "staff"] as const) {
     }
   });
 }
+
+/**
+ * A row of More, without a stopwatch (fix-taps-text, 22 Dec 2026): the tap shows before the sheet
+ * closes, and the sheet never waits for the next page.
+ */
+test.describe("a row of More answers the tap first", () => {
+  test.skip(({ isMobile }) => !isMobile, "More is the phone's");
+  test.use({ storageState: storageStateFor("owner") });
+  // `page.route` must see the app's own requests, and every script it asks for.
+  test.use({ serviceWorkers: "block" });
+
+  /** More, open on Today, and its Clients row. */
+  async function openMore(page: Page) {
+    await page.goto("/today");
+    await hydrated(page);
+    await page.locator('[data-slot="bottom-nav"] button').first().tap();
+    const sheet = page.locator('[data-slot="more-sheet"]');
+    await expect(sheet).toHaveAttribute("data-state", "open");
+    return { sheet, row: sheet.locator('a[href="/clients"]') };
+  }
+
+  test("a row of More: the tap paints first, then the sheet closes", async ({ page }) => {
+    const { sheet, row } = await openMore(page);
+    // The state of the sheet in the frame that paints the tap: asked for before the app's own click
+    // handler runs, so it is read before anything that handler puts off to a later frame.
+    await page.evaluate(() => {
+      const w = window as unknown as { __painted?: string | null | undefined };
+      window.addEventListener(
+        "click",
+        () =>
+          requestAnimationFrame(() => {
+            w.__painted ??= document
+              .querySelector('[data-slot="more-sheet"]')
+              ?.getAttribute("data-state");
+          }),
+        true,
+      );
+    });
+    await row.tap();
+    await page.waitForFunction(() => "__painted" in window);
+    expect(
+      await page.evaluate(() => (window as unknown as { __painted?: string | null }).__painted),
+      "the sheet's exit is not in the tap's own frame",
+    ).toBe("open");
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/clients$/);
+  });
+
+  test("a row of More on a slow connection: the sheet closes at once, the page follows", async ({
+    page,
+  }) => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    // Clients is not prefetched and its page does not answer: nothing can commit but the sheet.
+    await page.route(/\/clients(\?|$)/, async (route) => {
+      const headers = route.request().headers();
+      if (headers["next-router-prefetch"] || headers["next-router-segment-prefetch"]) {
+        await route.abort();
+        return;
+      }
+      await held;
+      await route.continue();
+    });
+    const { sheet, row } = await openMore(page);
+    await row.tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(page, "the page has not answered yet").toHaveURL(/\/today$/);
+    answer();
+    await expect(page).toHaveURL(/\/clients$/);
+  });
+});

@@ -2,22 +2,28 @@ import { type Locator, type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { todayIST } from "../src/core/time";
+import { addISTDays, formatIST, istInstant, systemClock, todayIST } from "../src/core/time";
 
 import {
+  acceptFixtureInvite,
   calendarReady,
   animationsSettled,
   dockTop,
   expectNoHorizontalScroll,
   expectSettled,
   hydrated,
+  inviteFixturePerson,
   memberIdOf,
   pageHeader,
   removeClientFixture,
+  removeFixturePerson,
+  removeTasksTitled,
+  rpcAs,
   serviceInsert,
   serviceSelect,
   serviceUpdate,
   storageStateFor,
+  taskTypeId,
   USERS,
   openThresholdGroups,
 } from "./helpers";
@@ -223,6 +229,7 @@ const LARGE_TEXT_SCREENS = {
     "/settings/expenses",
     "/reports",
     "/reports/month",
+    "/reports/exports",
     "/me",
     "/clients",
     "/tasks",
@@ -322,6 +329,37 @@ async function expectReadableTruncation(page: Page): Promise<void> {
   expect(squeezed, `a cut-short line keeps ${MIN_TRUNCATED_WIDTH}px`).toEqual([]);
 }
 
+/**
+ * A button's words stay inside it: past its edge they lie on the page behind (22 Dec 2026). A label
+ * that shortens itself with an ellipsis is inside by its own box, and is left out here.
+ */
+async function expectWordsInsideButtons(page: Page): Promise<void> {
+  const outside = await page.evaluate(() => {
+    const spills = (button: HTMLElement) => {
+      const box = button.getBoundingClientRect();
+      const words = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      while (words.nextNode()) {
+        const text = words.currentNode;
+        if (!text.textContent?.trim()) continue;
+        let el = text.parentElement!;
+        while (el !== button && getComputedStyle(el).overflowX === "visible")
+          el = el.parentElement!;
+        if (el !== button) continue;
+        range.selectNodeContents(text);
+        const { left, right } = range.getBoundingClientRect();
+        if (left < box.left - 1 || right > box.right + 1) return true;
+      }
+      return false;
+    };
+    return [...document.querySelectorAll<HTMLElement>("[data-variant][data-size]")]
+      .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+      .filter(spills)
+      .map((el) => `"${el.textContent?.trim().slice(0, 40)}"`);
+  });
+  expect(outside, "a button's words stay inside it").toEqual([]);
+}
+
 for (const [role, paths] of Object.entries(LARGE_TEXT_SCREENS)) {
   test.describe(`${role} screens at large system text`, () => {
     test.use({ storageState: storageStateFor(role as keyof typeof LARGE_TEXT_SCREENS) });
@@ -334,13 +372,291 @@ for (const [role, paths] of Object.entries(LARGE_TEXT_SCREENS)) {
           await page.evaluate((percent) => {
             document.documentElement.style.fontSize = `${percent}%`;
           }, scale);
+          // A chip eases to its new size (`transition-all`): read it there, not on the way.
+          await animationsSettled(page);
           await expectNoHorizontalScroll(page);
           await expectReadableTruncation(page);
+          await expectWordsInsideButtons(page);
         }
       });
     }
   });
 }
+
+/**
+ * Large text with long words of its own (fix-taps-text, 22 Dec 2026). The sweep above reads
+ * whatever the database holds, and a fresh one gives Today and End of day short names and no
+ * tasks: the bugs below showed only after `dashboards.spec` had run on the same database. So this
+ * brings its own Crew member with a long name, on leave today, with a shoot today (a long risk
+ * reason, a long event, an "On leave" chip) and a deadline already past (an "Overdue" chip, and
+ * End of day's boxes), on the shared Admin's tasks: the Owner's Today and theirs both show them.
+ */
+const LONG_PASSWORD = "large-text-password";
+const longEmail = (project: string) => `large-text-${project}@maxoff.local`;
+/** Sorts first among the people on leave today, so its row is inside This week's cap. */
+const longName = (project: string) => `Aaradhyalakshmi Venkataramanan (${project})`;
+const longPrefix = (project: string) => `Monsoon jewellery campaign ${project}, `;
+
+async function longFixtures(project: string): Promise<void> {
+  await removeLongFixtures(project);
+  const { id } = await inviteFixturePerson(longEmail(project), longName(project));
+  await acceptFixtureInvite(id, longEmail(project), LONG_PASSWORD);
+  const { admin, owner } = USERS;
+  const create = async (title: string, type: string, dueAt: string, more = {}) =>
+    rpcAs<string>(admin.email, admin.password, "task_create", {
+      title: `${longPrefix(project)}${title}`,
+      description: null,
+      task_type_id: await taskTypeId(type),
+      client_id: null,
+      priority: "medium",
+      due_at: dueAt,
+      assignee_ids: [id],
+      primary_owner_id: id,
+      approving_admin_id: null,
+      ...more,
+    });
+  const later = istInstant(addISTDays(todayIST(), 6), "18:00");
+  await create("hero film at the old customs house", "Shoot / Site Visit", later, {
+    event_date: todayIST(),
+    event_start_at: istInstant(todayIST(), "10:00"),
+    location: "Rooftop studio, third floor",
+  });
+  // On now, whatever the hour: Team today says a time only while it is on or still to come, and that
+  // line ran off the screen at night and in the morning only (22 Dec 2026).
+  const now = systemClock().getTime();
+  const todayAt = (time: string) => new Date(istInstant(todayIST(), time)).getTime();
+  const clock = (at: number) => formatIST(new Date(at), "HH:mm");
+  await create("look test", "Shoot / Site Visit", later, {
+    event_date: todayIST(),
+    event_start_at: istInstant(todayIST(), clock(Math.max(todayAt("00:00"), now - 30 * 60_000))),
+    event_end_at: istInstant(todayIST(), clock(Math.min(todayAt("23:59"), now + 60 * 60_000))),
+  });
+  const late = await create("colour grade and subtitles", "Normal", later);
+  await rpcAs(longEmail(project), LONG_PASSWORD, "task_acknowledge", { task_id: late });
+  await rpcAs(admin.email, admin.password, "task_update_assignment", {
+    task_id: late,
+    changes: { due_at: istInstant(todayIST(), "00:01") },
+  });
+  const request = await rpcAs<string>(longEmail(project), LONG_PASSWORD, "leave_submit", {
+    type: "leave",
+    start_date: todayIST(),
+    end_date: todayIST(),
+  });
+  await rpcAs(owner.email, owner.password, "leave_decide", {
+    request_id: request,
+    decision: "approve",
+  });
+}
+
+async function removeLongFixtures(project: string): Promise<void> {
+  await removeTasksTitled(longPrefix(project));
+  await removeFixturePerson(longEmail(project));
+}
+
+/** What someone would see cut, squeezed, pushed off its card or printed over, each one named. */
+async function readingFaults(page: Page): Promise<string[]> {
+  return page.evaluate((min) => {
+    const faults: string[] = [];
+    const words = (el: Element) => `"${el.textContent?.trim().slice(0, 40)}"`;
+    // `checkVisibility`, not a box: rows behind a closed "See all" still measure one.
+    const shown = (selector: string) =>
+      [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.checkVisibility());
+    const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1;
+    for (const el of shown('[data-slot="risk-detail"]')) {
+      if (cut(el)) faults.push(`a risk's reason is cut: ${words(el)}`);
+    }
+    for (const row of shown('[data-slot="week-row"]')) {
+      const title = row.querySelector<HTMLElement>('[data-slot="week-row-title"]');
+      const width = title?.getBoundingClientRect().width ?? 0;
+      if (width < min)
+        faults.push(`This week's title is ${Math.round(width)}px wide: ${words(row)}`);
+      const chip = row.querySelector<HTMLElement>('[data-slot="week-row-chip"]');
+      if (chip && chip.getBoundingClientRect().right > row.getBoundingClientRect().right) {
+        faults.push(`This week's chip leaves its card: ${words(chip)}`);
+      }
+    }
+    for (const dot of shown('[data-slot="status-badge-dot"]')) {
+      const label = dot.parentElement?.querySelector('[data-slot="status-badge-label"]');
+      if (label && dot.getBoundingClientRect().right > label.getBoundingClientRect().left) {
+        faults.push(`a chip's dot covers its first letter: ${words(label)}`);
+      }
+    }
+    const labels = shown('[data-slot="today-count-label"]');
+    for (const [index, el] of labels.entries()) {
+      const box = el.getBoundingClientRect();
+      const next = labels[index + 1]?.getBoundingClientRect();
+      if (next && next.top === box.top && box.left + el.scrollWidth > next.left) {
+        faults.push(`a count's label prints over the next: ${words(el)}`);
+      }
+    }
+    for (const el of shown('[data-slot="eod-task-box"] > span')) {
+      if (cut(el)) faults.push(`a task box's label is cut: ${words(el)}`);
+    }
+    const date = shown('[data-slot="eod-date"]')[0];
+    const note = shown('[data-slot="eod-live-note"]')[0];
+    if (date && note) {
+      const range = document.createRange();
+      range.selectNodeContents(date);
+      if (range.getBoundingClientRect().bottom > note.getBoundingClientRect().top + 1) {
+        faults.push(`the date prints over the note under it: ${words(date)}`);
+      }
+    }
+    return faults;
+  }, MIN_TRUNCATED_WIDTH);
+}
+
+/** The normal text size's own layout, which large text must not change (nothing here reflows). */
+async function normalLayout(page: Page) {
+  return page.evaluate(() => {
+    const shown = (selector: string) =>
+      [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.checkVisibility());
+    const tops = (selector: string) => shown(selector).map((el) => el.getBoundingClientRect().top);
+    return {
+      reasonLines: shown('[data-slot="risk-detail"]').map((el) =>
+        Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+      ),
+      timeBesideTitle: shown('[data-slot="week-row"]').map(
+        (row) =>
+          row.querySelector('[data-slot="week-row-when"]')!.getBoundingClientRect().right <=
+          row.querySelector('[data-slot="week-row-title"]')!.getBoundingClientRect().left,
+      ),
+      countRows: new Set(tops('[data-slot="today-count"]')).size,
+      boxRows: [...new Set(tops('[data-slot="eod-task-box"]'))].map(
+        (top) => tops('[data-slot="eod-task-box"]').filter((other) => other === top).length,
+      ),
+    };
+  });
+}
+
+test.describe("large text with long words", () => {
+  // In order, on one set of fixtures; a red test does not skip the next one ("serial" would).
+  test.describe.configure({ mode: "default" });
+
+  test.beforeAll(async ({}, info) => {
+    await longFixtures(info.project.name);
+  });
+  test.afterAll(async ({}, info) => {
+    await removeLongFixtures(info.project.name);
+  });
+
+  for (const [role, path] of [
+    ["owner", "/today"],
+    ["admin", "/today"],
+    ["owner", `/reports/end-of-day/${todayIST()}`],
+  ] as const) {
+    test.describe(`as ${role}`, () => {
+      test.use({ storageState: storageStateFor(role) });
+
+      test(`${path}: read in full at 130% and 200%, unchanged at 100%`, async ({ page }, info) => {
+        await page.goto(path);
+        await expectSettled(page);
+        const today = path === "/today";
+        if (today) {
+          // Not vacuous: the long reason is on screen (behind "See all" when others come first), and
+          // in This week a long row of this test's own: the leave for the Owner, the shoot for the
+          // Admin (an Admin's week holds their own events, not who is away).
+          const reason = page.locator('[data-slot="risk-detail"]').filter({
+            hasText: `${longName(info.project.name)} is on leave today, the day it's due`,
+          });
+          const all = page.locator('[data-slot$="-more"] > summary:visible');
+          if (!(await reason.isVisible()) && (await all.count()) > 0) await all.first().click();
+          await expect(reason).toBeVisible();
+          await expect(
+            page
+              .locator('[data-slot="week-row"]:visible')
+              .filter({
+                hasText:
+                  role === "owner"
+                    ? longName(info.project.name)
+                    : `${longPrefix(info.project.name)}hero film`,
+              })
+              .first(),
+          ).toBeVisible();
+          // And in Team today their booking of this very hour (behind "Show all" when others come first).
+          const booked = page
+            .locator('[data-slot="team-today-line"][data-kind="booked"]')
+            .filter({ hasText: "Aaradhyalakshmi" })
+            .filter({ visible: true });
+          const everyone = page.locator('[data-slot="team-today-more"]:visible');
+          if ((await booked.count()) === 0 && (await everyone.count()) > 0) {
+            await everyone.first().click();
+          }
+          await expect(booked.first()).toBeVisible();
+        } else {
+          await expect(page.locator('[data-slot="eod-task-box"]:visible')).toHaveCount(5);
+        }
+        const normal = await normalLayout(page);
+        if (today) {
+          expect(new Set(normal.reasonLines), "a reason is one line").toEqual(new Set([1]));
+          expect(new Set(normal.timeBesideTitle), "the time is beside the title").toEqual(
+            new Set([true]),
+          );
+          if (role === "owner") expect(normal.countRows, "the counts share one row").toBe(1);
+        } else {
+          expect(normal.boxRows, "the task boxes are 3 + 2").toEqual([3, 2]);
+        }
+        for (const scale of [130, 200]) {
+          await page.evaluate((percent) => {
+            document.documentElement.style.fontSize = `${percent}%`;
+          }, scale);
+          await animationsSettled(page);
+          expect(await readingFaults(page), `at ${scale}%`).toEqual([]);
+          await expectNoHorizontalScroll(page);
+          await expectReadableTruncation(page);
+        }
+      });
+    });
+  }
+});
+
+/**
+ * The client-work report beside a client with nothing planned (fix-taps-text, 22 Dec 2026): the
+ * key number "Nothing planned" never breaks, and left the client's name 35 px at 200 %. The sweep
+ * above met it only when another spec's client stood in the database.
+ */
+test.describe("a client with nothing planned, at large text", () => {
+  test.use({ storageState: storageStateFor("owner") });
+  const clientName = (project: string) => `Monsoon jewellery house ${project}`;
+
+  test.beforeAll(async ({}, info) => {
+    const name = clientName(info.project.name);
+    await removeClientFixture(name);
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const { id } = await serviceInsert<{ id: string }>("clients", {
+      org_id: org?.id,
+      name,
+      admin_id: await memberIdOf(USERS.admin.email),
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", { client_id: id });
+  });
+  test.afterAll(async ({}, info) => {
+    await removeClientFixture(clientName(info.project.name));
+  });
+
+  test("/reports/client-work: its name is read at 130% and 200%, unchanged at 100%", async ({
+    page,
+  }, info) => {
+    await page.goto("/reports/client-work");
+    await expectSettled(page);
+    const row = page
+      .locator('[data-slot="by-client-row"]')
+      .filter({ hasText: clientName(info.project.name) });
+    await expect(row).toBeVisible();
+    const key = row.locator('[data-slot="by-client-key"]');
+    await expect(key).toHaveText("Nothing planned");
+    const name = row.getByText(clientName(info.project.name), { exact: true });
+    const [nameBox, keyBox] = [await name.boundingBox(), await key.boundingBox()];
+    expect(keyBox!.x, "beside the name, as always").toBeGreaterThan(nameBox!.x + nameBox!.width);
+    for (const scale of [130, 200]) {
+      await page.evaluate((percent) => {
+        document.documentElement.style.fontSize = `${percent}%`;
+      }, scale);
+      await animationsSettled(page);
+      await expectNoHorizontalScroll(page);
+      await expectReadableTruncation(page);
+    }
+  });
+});
 
 /** What a stand-in used to say (3c.3; the last one, the Calendar, went with 6.4), and anything like it. */
 const BUILD_WORDS = /is filled in|\b(task|phase) \d|arrives with its module|shared components/i;

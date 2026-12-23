@@ -6,12 +6,15 @@ Tests and CI only, on top of #243 (`ci-balance`). No app code, no limit raised, 
 
 - **`e2e/step-back.ts`**, used by the shared page wrapper (`e2e/document-loads.ts`): `page.goto` and `page.reload` wait while a `history.back()`/`history.go()` of the app's is under way, until its `popstate`. One question to the page when none is. `page.goBack` is left alone: a person's back press may come at any moment. Unit test: `tests/step-back.test.ts`.
 - **`e2e/late-frames.ts`**: what a page did between two moments, scripts and drawing (the browser's Long Animation Frames). `phone-inp` puts it with every tap ("phone-inp why") and in the red's message; `instant-skeleton` with every skeleton ("tap to skeleton why") and in the red's message. Read only, never a gate.
-- **`e2e/fake-google.ts`**: a PUT left over from the test before gets "Session gone" (the v5.5 builder's patch; the same fix is on their branch, whoever merges second drops the duplicate).
+- **`e2e/fake-google.ts`**: a PUT left over from the test before gets "Session gone" (the v5.5 builder's find). One rule with v4.10.2's fix for a cancelled upload: after any wait, a session that is no longer there is gone. Their branch has the first version of it; whoever merges second keeps this one.
 
 - **`ci.yml`: main does not repeat what its pull request passed.** `changes` has a `tested` answer, asked only when `e2e` is 'false' (push to main, merge commit, the head's own tree, every shard green there); `check` and `db` keep running with every step under `if: … tested != 'true'`, so both end in a real `success`. It rests on the older `e2e` step, which had no test of its own: both are now run against real merges in throwaway repositories, with every case that must run in full (`tests/tested-on-the-pull-request.test.ts`; each rule removed on purpose turns it red). Two holes closed on the reviewer's advice: CI runs only for pull requests aimed at main, and main before the merge must be in the head. `deploy.yml` is untouched.
 - **`build-cache.yml`: main's Next build cache**, for the first run of the next pull request. Stands aside while any CI run but main's own is waiting or running (`scripts/pull-request-tests-running.sh`, asked at the start and before the build).
 - **Two lines about the taps in every run's summary** (`ci-shards.mjs taps`, advisor's idea): the first tap after a page loads, and the one after it.
-- **`loading-screens.spec.ts`** measures once the page's typeface is in, in the helpers every screen goes through.
+- **`loading-screens.spec.ts`** measures once the page's typeface is in, in the helpers every screen goes through; two screens at one path no longer share their data's name.
+- **`expectSettled`** (`e2e/helpers.ts`) also waits for a loading screen that has no skeleton element (Settings), and `loading-screens.spec` checks that it knows every one.
+- **pgTAP 28, test 16**: a cutoff on a full hour.
+- **The split**: `NEVER_BEFORE` is gone (v4.10.2 fixed what `dashboards.spec` left behind), and the timings are the median of seven green runs, v4.10.2's included. The longest shard's plan goes from 598 s to 556 s. Eight files change shard.
 
 ## Checked
 
@@ -34,4 +37,3 @@ Tests and CI only, on top of #243 (`ci-balance`). No app code, no limit raised, 
 
 1. This pull request's own merge is the first that uses `tested`: main's CI run should take well under a minute, staging about 3 minutes after it. Check that both checks say `success` (not skipped) on main's commit.
 2. `build-cache.yml` runs on the same push: "saved" or "Not saved: a pull request's tests need the machines."
-3. Remove `NEVER_BEFORE` in `scripts/lib/ci-shards.mjs` once `fix-taps-text` (v4.10.2) is in, and refresh the timings (shards 2 and 3 run over their plan); the cuts move, so repeat `ci-balance.md` §5's order check.

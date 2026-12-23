@@ -664,6 +664,60 @@ describe("the upload engine", () => {
     expect(h.reports).toHaveLength(0);
   });
 
+  describe("a file added again", () => {
+    it("starts from the beginning once it was refused (it waited for Google's daily limit)", async () => {
+      let refuse = true;
+      const h = harness();
+      const open = h.openSession.getMockImplementation()!;
+      h.openSession.mockImplementation(async (item, context) =>
+        refuse ? { refused: "limit" } : open(item, context),
+      );
+      h.engine.add([itemOf("a", 100)]);
+      await until(() => h.last("a")?.state === "refused");
+      refuse = false;
+      h.engine.add([itemOf("a", 100)]);
+      await until(() => h.last("a")?.state === "done");
+      expect(h.openSession).toHaveBeenCalledTimes(2);
+    });
+
+    it("is sent again once it was done (left out since)", async () => {
+      const h = harness();
+      h.engine.add([itemOf("a", 100)]);
+      await until(() => h.last("a")?.state === "done");
+      h.engine.add([itemOf("a", 100)]);
+      expect(h.last("a")?.state).not.toBe("done");
+      await until(() => h.last("a")?.state === "done");
+      expect(h.opened).toHaveLength(2);
+      await until(() => h.reports.filter((event) => event.kind === "done").length === 2);
+    });
+
+    it("is left alone while it is on its way", async () => {
+      const h = harness();
+      h.engine.add([itemOf("a", 3 * KIB256)]);
+      h.engine.add([itemOf("a", 3 * KIB256)]);
+      await until(() => h.last("a")?.state === "done");
+      h.engine.pause();
+      expect(h.opened).toHaveLength(1);
+    });
+
+    it("starts once after a failure: its own automatic retry stops", async () => {
+      const h = harness();
+      let broken = true;
+      h.google.overrides.push((request) =>
+        broken && request.range.startsWith("bytes 0-") ? { status: 503 } : undefined,
+      );
+      h.engine.add([itemOf("a", KIB256)]);
+      await until(() => h.last("a")?.state === "failed", 40_000);
+      broken = false;
+      h.engine.add([itemOf("a", KIB256)]);
+      await until(() => h.last("a")?.state === "done");
+      const opened = h.opened.length;
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(h.opened).toHaveLength(opened);
+      expect(h.last("a")?.state).toBe("done");
+    });
+  });
+
   describe("the file's own MD5", () => {
     const doneReport = (reports: ReportEvent[]) => reports.find((event) => event.kind === "done");
 

@@ -15,7 +15,7 @@
  *   stands. CORS lets the page read `Range` and the final answer.
  *
  * `/__fake/*` lets a spec look and steer: `state` (bytes received per session, and the bytes sent
- * twice), `add/:json` (a file or folder already there), `remove/:id` (and `unremove/:id`),
+ * twice), `add/:json` (a file or folder already there), `remove/:id`,
  * `trash/:id`, `daily-limit/on|off` (the next session opens are refused as Google's daily upload
  * limit), `drop/:n` (the next n chunk PUTs fail mid-file), `slow/:ms` (every Google call answers
  * after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
@@ -83,8 +83,6 @@ let slowMs = 0;
 /** The uploader's line, shared by every PUT (`rate/:bytesPerSecond`; 0 = unlimited). */
 let lineRate = 0;
 let lineFreeAt = 0;
-/** How often `reset` was called: a PUT still crossing the line then belongs to the test before. */
-let resets = 0;
 
 /** Waits as long as `bytes` take on the shared line after what is already on it. */
 async function throughLine(bytes: number): Promise<void> {
@@ -169,7 +167,6 @@ const server = createServer(async (req, res) => {
   // --- the spec's controls ------------------------------------------------------------------
   if (path === "/__fake/health") return json(res, 200, { ok: true });
   if (path === "/__fake/reset") {
-    resets += 1;
     sessions = new Map();
     files = new Map();
     removed = new Set();
@@ -208,7 +205,7 @@ const server = createServer(async (req, res) => {
     });
   }
   const control =
-    /^\/__fake\/(add|remove|unremove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|copy|fail|patch-fail)\/(.+)$/.exec(
+    /^\/__fake\/(add|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|copy|fail|patch-fail)\/(.+)$/.exec(
       path,
     );
   if (control) {
@@ -219,7 +216,6 @@ const server = createServer(async (req, res) => {
       files.set(file.id, { ...file, md5: "", trashed: false });
     }
     if (what === "remove") removed.add(arg!);
-    if (what === "unremove") removed.delete(arg!);
     if (what === "trash") {
       const file = files.get(arg!);
       if (file) file.trashed = true;
@@ -399,11 +395,11 @@ const server = createServer(async (req, res) => {
       parents?: string[];
     };
     if (dailyLimit) {
+      // As Google answers it: undocumented, and told apart only by these words (core/drive/refusals.ts).
+      const message = "User rate limit exceeded.";
+      const reason = "userRateLimitExceeded";
       return json(res, 403, {
-        error: {
-          code: 403,
-          message: "The user has exceeded their Drive upload limit (uploadLimitExceeded)",
-        },
+        error: { code: 403, message, errors: [{ domain: "usageLimits", reason, message }] },
       });
     }
     // As Google: no session in a deleted folder (404); one in the bin opens (a file finished
@@ -439,14 +435,15 @@ const server = createServer(async (req, res) => {
     return void res.writeHead(499).end();
   }
   if (path === "/upload/drive/v3/files" && req.method === "PUT") {
-    const session = sessions.get(url.searchParams.get("upload_id") ?? "");
-    if (!session) return json(res, 404, { error: { code: 404, message: "Session gone" } });
+    const uploadId = url.searchParams.get("upload_id") ?? "";
+    const session = sessions.get(uploadId);
+    const gone = () => json(res, 404, { error: { code: 404, message: "Session gone" } });
+    if (!session) return gone();
     const range = String(req.headers["content-range"] ?? "");
-    const born = resets;
     const answerStatus = () => {
-      if (born !== resets) {
-        return json(res, 404, { error: { code: 404, message: "Session gone" } });
-      }
+      // Read after a wait: cancelled meanwhile, or `reset` by the next test, whose files and
+      // sessions a request left over from the one before never touches.
+      if (!sessions.has(uploadId)) return gone();
       if (session.fileId && statusIncomplete.has(session.name)) {
         res.writeHead(308, { Range: `bytes=0-${session.size - 2}` });
         return void res.end();
@@ -516,7 +513,10 @@ const server = createServer(async (req, res) => {
       violations.push(`a body of ${arrived} bytes for the range ${range}`);
       return json(res, 400, { error: { code: 400, message: "Body length does not match" } });
     }
-    if (session.received >= session.size && !session.fileId && born === resets) finish(session);
+    // Cancelled while its last bytes were on the line (or already in this server's buffer, the page
+    // long gone): as at Google, a cancelled session never becomes a file.
+    if (!sessions.has(uploadId)) return gone();
+    if (session.received >= session.size && !session.fileId) finish(session);
     return answerStatus();
   }
 
