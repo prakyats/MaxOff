@@ -33,6 +33,7 @@ other way … don't remove anything explicitly without asking me." A test tool; 
   reported.
 - Any merge of `main` that changes a screen: `pnpm db:reset && pnpm inventory`, look at the difference, commit it,
   `pnpm db:reset`.
-- **Waits for the owner's yes:** the line in CLAUDE.md's Definition of Done.
+- The line in CLAUDE.md's Definition of Done: the owner's yes of 24 Dec 2026 ("Yes to all three", point 3, through the advisor).
+- **Goes in after the release line** (advisor, 24 Dec), before the Soft look: merge `main`, write the lists once more, then `pnpm check`.
 - **Known fault:** the Uploads card's file and sender rows are not proved safe to press, so the big comparison lists them as
   not opened.
