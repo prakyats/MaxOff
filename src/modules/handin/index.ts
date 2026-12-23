@@ -10,6 +10,7 @@ export {
   cleanRelativePath,
   openVersion,
   handinFolderPath,
+  isRiskyName,
   versionFolderName,
 } from "./domain/files";
 export type {
@@ -20,8 +21,15 @@ export type {
   WaitingFor,
 } from "./domain/choices";
 export type { FileState } from "./domain/summary";
-export { handInTag, leftOutNote, markDoneBlock } from "./domain/summary";
+export {
+  formatSize,
+  handInTag,
+  leftOutNote,
+  markDoneBlock,
+  versionSummary,
+} from "./domain/summary";
 export type { ListedFile } from "./domain/rows";
+export { byFolderAndName } from "./domain/rows";
 export {
   checkHandinInDrive,
   failHandinFile,

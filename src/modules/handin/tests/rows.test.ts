@@ -38,6 +38,8 @@ function listed(name: string, more: Partial<ListedFile> = {}): ListedFile {
     canLeaveOut: true,
     canPutBack: false,
     canRetry: false,
+    leftOutBy: null,
+    careful: false,
     note: null,
     ...more,
   };
@@ -312,7 +314,14 @@ describe("this device's own progress", () => {
   ];
 
   it("counts what is in, of what is being sent", () => {
-    expect(sentSoFar(local)).toEqual({ done: 1, total: 3 });
+    expect(sentSoFar(local)).toMatchObject({ done: 1, total: 3 });
+  });
+
+  it("and how much of it: a file in counts whole, one on its way by what has arrived", () => {
+    expect(sentSoFar(local)).toMatchObject({ bytesDone: 12 * MB, bytesTotal: 30 * MB });
+    const paused = sending("e.mp4", { state: "paused", sent: 4 * MB, total: 10 * MB });
+    expect(sentSoFar([paused])).toMatchObject({ bytesDone: 4 * MB, bytesTotal: 10 * MB });
+    expect(sentSoFar([])).toEqual({ done: 0, total: 0, bytesDone: 0, bytesTotal: 0 });
   });
 
   it("knows when MaxOff has to stay open", () => {

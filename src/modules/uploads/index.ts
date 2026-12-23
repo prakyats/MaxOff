@@ -2,7 +2,8 @@
  * The upload link (v4.5, ADR-0010 amendment 2026-11-19, DATA-MODEL §8a, WORKFLOWS §5B): the
  * platform-free rules (the link token, the uploader's name, the Admin's signals, the public API's
  * shapes), the member actions and reads, the upload page's public API (`/api/upload/*`) and the
- * every-minute watch (`/api/cron/upload-watch`), and the Uploads card's words (`domain/card-view`).
+ * every-minute watch (`/api/cron/upload-watch`), and the Uploads card's words (`domain/card-view`, its
+ * panel's in `domain/panel-view`).
  *
  * Client components are not exported here: a route imports them one file at a time from
  * `components/` (ADR-0011 amendment).
@@ -21,6 +22,7 @@ export {
   uploadLinkUrl,
 } from "./domain/token";
 export { everyoneSent } from "./domain/card-view";
+export { checkBeforeOpening } from "./domain/panel-view";
 export {
   cleanUploaderName,
   matchAssignee,

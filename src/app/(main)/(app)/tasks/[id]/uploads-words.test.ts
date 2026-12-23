@@ -43,6 +43,7 @@ describe("one quiet line where the button would be", () => {
       words: "Uploads start again once the Owner reconnects Google Drive.",
       href: null,
       link: null,
+      more: "You can still mark the task done.",
     });
     expect(
       heldWords({ ...base, managesDrive: true, choices: given, drive: "needs_reconnect" }),
@@ -50,10 +51,16 @@ describe("one quiet line where the button would be", () => {
       words: "Google Drive needs reconnecting.",
       href: "/settings/drive",
       link: "Reconnect",
+      more: "You can still mark the task done.",
     });
     expect(heldWords({ ...base, managesDrive: true, choices: given, drive: "never" })?.link).toBe(
       "Connect",
     );
+    // Only whoever has it to mark: never a reviewer, nor after it was.
+    for (const other of [{ working: false }, { toDecide: true }])
+      expect(
+        heldWords({ ...base, ...other, choices: given, drive: "needs_reconnect" })?.more,
+      ).toBeNull();
   });
 
   it("says it to the Owner too where only the upload link is theirs, and offers no way meanwhile", () => {
@@ -94,16 +101,26 @@ describe("the line of whoever's device is sending", () => {
     return `${lead} ${text}`;
   };
 
-  it("counts only when there is something to count", () => {
-    expect(said(null, { done: 0, total: 1 })).toBe("Keep MaxOff open until it's in.");
-    expect(said(null, { done: 8, total: 12 })).toBe(
-      "Keep MaxOff open until they're in. 8 of 12 so far.",
+  it("counts, in files and in size, only when there is something to count", () => {
+    const amount = "3.1 of 5.4 GB";
+    expect(said(null, { done: 0, total: 1, amount })).toBe("Keep MaxOff open until it's in.");
+    expect(said(null, { done: 8, total: 12, amount })).toBe(
+      "Keep MaxOff open until they're in. 8 of 12 so far · 3.1 of 5.4 GB.",
+    );
+    expect(said(null, { done: 0, total: 12, amount: null })).toBe(
+      "Keep MaxOff open until they're in. 0 of 12 so far.",
     );
   });
 
   it("says when Google takes no more, and that it carries on by itself", () => {
-    expect(said("daily_limit", { done: 8, total: 12 })).toContain("carry on by themselves");
-    expect(said("busy", { done: 8, total: 12 })).toBe(
+    const amount = "3.1 of 5.4 GB";
+    const limit = said("daily_limit", { done: 8, total: 12, amount });
+    expect(limit).toContain("carry on by themselves");
+    expect(limit).toContain("8 of 12 so far · 3.1 of 5.4 GB.");
+    expect(said("busy", { done: 8, total: 12, amount })).toBe(
+      "Google is busy. Keep MaxOff open: the files carry on in a moment. 8 of 12 so far · 3.1 of 5.4 GB.",
+    );
+    expect(said("busy", { done: 0, total: 1, amount })).toBe(
       "Google is busy. Keep MaxOff open: the files carry on in a moment.",
     );
   });

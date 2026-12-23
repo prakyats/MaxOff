@@ -12,7 +12,14 @@ import {
   handinFolderPath,
   versionFolderName,
 } from "../domain/files";
-import { handInTag, leftOutNote, markDoneBlock } from "../domain/summary";
+import {
+  formatSize,
+  handInTag,
+  leftOutNote,
+  markDoneBlock,
+  sizeOf,
+  versionSummary,
+} from "../domain/summary";
 
 describe("cleanFileName", () => {
   it("keeps an ordinary name", () => {
@@ -112,6 +119,26 @@ describe("sameFileKey and typeLabel", () => {
 });
 
 describe("summary words", () => {
+  const GB = 1024 ** 3;
+  const MB = 1024 ** 2;
+  it("formats sizes the way Drive counts them", () => {
+    expect(formatSize(0)).toBe("0 B");
+    expect(formatSize(18 * 1024)).toBe("18 KB");
+    expect(formatSize(512.4 * MB)).toBe("512.4 MB");
+    expect(formatSize(940 * MB)).toBe("940 MB");
+    expect(formatSize(5.4 * GB)).toBe("5.4 GB");
+    expect(formatSize(-1)).toBe("0 B");
+  });
+  it("says how much of how much, the unit once where they share it", () => {
+    expect(sizeOf(3.1 * GB, 5.4 * GB)).toBe("3.1 of 5.4 GB");
+    expect(sizeOf(900 * MB, 2 * GB)).toBe("900 MB of 2 GB");
+    expect(sizeOf(0, 2 * GB)).toBe("0 B of 2 GB");
+  });
+  it("summarises a version", () => {
+    expect(versionSummary(14, 6.1 * GB)).toBe("14 files · 6.1 GB");
+    expect(versionSummary(1, 2 * MB)).toBe("1 file · 2 MB");
+    expect(versionSummary(0, 0)).toBe("no files");
+  });
   it("tags a version with how many files it holds", () => {
     expect(handInTag(2, 14)).toBe("v2 · 14 files");
     expect(handInTag(1, 1)).toBe("v1 · 1 file");

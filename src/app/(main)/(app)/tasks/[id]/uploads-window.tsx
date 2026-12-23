@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/core/ui/primitives/dialog";
-import { AddressToCopy } from "@/modules/uploads/components/link-details";
+import { AddressToCopy, LINK_WORKS } from "@/modules/uploads/components/link-details";
 import type { UploadLink } from "@/modules/uploads/components/use-upload-link";
 
 export type Step = "choice" | "link";
@@ -254,7 +254,8 @@ function LinkStep({
           <span className="text-muted-foreground text-sm md:text-xs">
             {corrected
               ? "Ask for the corrected files only."
-              : "Anyone with it can send files. No login."}
+              : "Anyone with it can send files. No login."}{" "}
+            {LINK_WORKS}
           </span>
         </span>
       </div>

@@ -8,7 +8,7 @@ import { sizeWords } from "@/core/lib/size-words";
 import type { ItemState, OpenedSession, SessionRefusal } from "@/core/upload";
 
 import type { DoneAnswer, StartAnswer, UploaderOwnFile, WaitReason } from "../domain/api";
-import { fileTag } from "../domain/card-view";
+import { fileTag } from "../domain/panel-view";
 
 /** A file the person chose, before and after Upload. */
 export type PageFile = {

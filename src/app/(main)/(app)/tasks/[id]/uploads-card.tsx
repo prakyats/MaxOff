@@ -35,12 +35,17 @@ import {
 export type EarlierVersion = {
   version: number;
   state: "Sent back" | "Reopened" | null;
-  /** "Handed in by Rohan Das, 22 Dec, 5:40 pm". */
+  handedInAt: string | null;
+  /** "Handed in by Rohan Das, 22 Dec, 5:40 pm · 14 files · 5.4 GB". */
   line: string | null;
   why: ReactNode;
   note: ReactNode;
+  /** Why it was handed in late. */
+  late: ReactNode;
   files: ListedFile[];
   link: LinkFiles | null;
+  /** The upload link last made stopped with it. */
+  linkEnded: boolean;
   /** Those that came by link and are to be done again, or came too late. */
   byLinkToSay: ListedFile[];
 };
@@ -154,8 +159,10 @@ export function UploadsCard(props: UploadsCardProps) {
   /** Only the upload link: it has its own row, and no Add more. */
   const linkOnly = ways.link && !ways.files;
   const leftOut = props.files.filter((file) => file.state === "left_out");
-  /** Of the left out, those the card itself still speaks of. */
-  const outRow = open || leftOut.some((file) => file.canRetry) ? leftOut.length : 0;
+  /** Another row leads to the panel, where they are too. */
+  const opens = files.rows.length + link.senders.length + earlier.length > 0 || received !== null;
+  /** Of the left out, those the card itself still speaks of: a version handed in says what went with it. */
+  const outRow = open || !opens || leftOut.some((file) => file.canRetry) ? leftOut.length : 0;
   // A file that came after the hand-in is listed, not counted.
   const inDrive = files.rows.filter((row) => row.status === "in" && !row.afterHandin);
   const byLink = props.link?.handedIn ?? {
@@ -164,6 +171,13 @@ export function UploadsCard(props: UploadsCardProps) {
   };
   const count = inDrive.length + byLink.files;
   const bytes = inDrive.reduce((sum, row) => sum + row.size, 0) + byLink.bytes;
+  // "66 files · 71.5 GB", its size written as the rows under it write theirs.
+  const total =
+    count === 0
+      ? null
+      : inDrive.length > 0
+        ? files.totalOf(count, bytes)
+        : `${filesWords(count)} · ${sizeWords(bytes)}`;
 
   const openPanel = () => setPanel(true);
   const pickFiles = () => filesInput.current?.click();
@@ -197,6 +211,7 @@ export function UploadsCard(props: UploadsCardProps) {
     !files.leaving &&
     outRow === 0 &&
     link.senders.length === 0 &&
+    !link.stoppedHere &&
     !live &&
     !linkFailed &&
     received === null &&
@@ -248,7 +263,7 @@ export function UploadsCard(props: UploadsCardProps) {
         <>
           <Head
             version={props.version}
-            folder={count > 0 ? props.folder : null}
+            folder={props.folder}
             short={props.version !== null && ways.files}
           >
             {ways.files && !ways.link ? <PickFolder onClick={pickFolder} /> : null}
@@ -265,6 +280,11 @@ export function UploadsCard(props: UploadsCardProps) {
             ) : null}
           </Head>
           {props.asked}
+          {props.handedIn !== null && count === 0 && files.rows.length === 0 ? (
+            <p data-slot="uploads-none" className="text-muted-foreground px-4 pb-2 text-sm">
+              Handed in without files.
+            </p>
+          ) : null}
           <ul className="flex min-w-0 flex-col pb-2" aria-label="Files" data-slot="uploads-list">
             <FileRows
               rows={files.rows}
@@ -280,6 +300,17 @@ export function UploadsCard(props: UploadsCardProps) {
               <LinkRow link={link} onOpen={openPanel} onCopy={() => void copy()} />
             ) : null}
             <SenderRows link={link} owner={owner} onOpen={openPanel} />
+            {/* Nobody used it: that there was one, and who stopped it, is one tap in. */}
+            {link.stoppedHere && link.senders.length === 0 ? (
+              <QuietRow
+                slot="uploads-link-stopped"
+                mark={<LinkIcon className="size-4" />}
+                name={<span className="text-muted-foreground">Upload link</span>}
+                label="Upload link"
+                state="Stopped"
+                onOpen={openPanel}
+              />
+            ) : null}
             {linkFailed ? (
               <WorkingRow
                 slot="uploads-link-failed"
@@ -303,6 +334,7 @@ export function UploadsCard(props: UploadsCardProps) {
                 mark={<LinkIcon className="size-4" />}
                 name={receivedWords(received.files)}
                 line={received.more ? "More are coming" : null}
+                opens={{ label: receivedWords(received.files), onOpen: openPanel }}
               />
             ) : null}
             {outRow > 0 ? (
@@ -383,7 +415,7 @@ export function UploadsCard(props: UploadsCardProps) {
           props={{
             open: panel,
             onOpenChange: setPanel,
-            total: count > 0 ? `${filesWords(count)} · ${sizeWords(bytes)}` : null,
+            total,
             files,
             leftOut,
             handedIn: props.handedIn,
@@ -401,7 +433,12 @@ export function UploadsCard(props: UploadsCardProps) {
         />
       )}
       <LeaveQuestion asking={asking} onClose={() => setAsking(null)} onLeave={files.leaveOut} />
-      <StopQuestion asking={asking} onClose={() => setAsking(null)} onStop={link.stop} />
+      <StopQuestion
+        asking={asking}
+        coming={link.stillUploading}
+        onClose={() => setAsking(null)}
+        onStop={link.stop}
+      />
     </section>
   );
 }
@@ -506,6 +543,7 @@ function HeldLine({ held }: { held: Held }) {
           </Link>
         </>
       ) : null}
+      {held.more ? ` ${held.more}` : null}
     </>
   );
 }

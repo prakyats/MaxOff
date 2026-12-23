@@ -1,13 +1,13 @@
-import { sizeWords } from "@/core/lib/size-words";
-import { type HandinRead, markDoneBlock } from "@/modules/handin";
+import { formatSize, type HandinRead, markDoneBlock } from "@/modules/handin";
 
 import { filesWords, receivedWords } from "./uploads-words";
 
 /**
- * Mark done's lines about the files (WORKFLOWS §5C): what goes with it, what it still waits for, and that
- * someone outside is still sending, because marking it done stops their link. Drawn on the server from the
- * page's own read, so they are there as the window opens and nothing below them moves. The page re-reads
- * after every upload and Leave it out, and Mark done itself refuses while a file is on its way.
+ * Mark done's lines about the files (WORKFLOWS §5C): what goes with it, what it still waits for, how many
+ * would stay behind (failed, or stuck; never one that waits for Google's daily limit), and that someone
+ * outside is still sending, because marking it done stops their link. Drawn on the server from the page's
+ * own read, so they are there as the window opens and nothing below them moves. The page re-reads after
+ * every upload and Leave it out, and Mark done itself refuses while a file is on its way.
  */
 export async function UploadsDoneSummary({ read: reading }: { read: Promise<HandinRead> }) {
   const read = await reading;
@@ -15,14 +15,28 @@ export async function UploadsDoneSummary({ read: reading }: { read: Promise<Hand
   const inDrive = (open?.files ?? []).filter((file) => file.state === "done" && file.link === null);
   const byLink = read.received?.files ?? open?.link?.files ?? 0;
   const wait = markDoneBlock(read.waiting);
+  const behind = (open?.files ?? []).filter(
+    (file) =>
+      file.link === null && (file.state === "failed" || (file.state === "uploading" && file.stuck)),
+  ).length;
   const sending = read.received?.more || (read.linkSending ?? 0) > 0;
-  if (inDrive.length === 0 && byLink === 0 && !wait && !sending) return null;
+  if (inDrive.length === 0 && byLink === 0 && !wait && !sending && behind === 0) return null;
   const bytes = inDrive.reduce((sum, file) => sum + file.size, 0) + (open?.link?.bytes ?? 0);
   return (
     <div className="flex min-w-0 flex-col gap-2" data-slot="uploads-done">
       {wait ? (
         <p className="bg-info-soft rounded-md px-3 py-2 text-sm" role="status">
           <span className="text-info font-medium">{wait}</span>
+        </p>
+      ) : null}
+      {behind > 0 ? (
+        <p
+          className="bg-attention-soft rounded-md px-3 py-2 text-sm"
+          data-slot="uploads-done-behind"
+        >
+          {behind === 1
+            ? "1 file isn't in and won't be handed in."
+            : `${behind} files aren't in and won't be handed in.`}
         </p>
       ) : null}
       {sending ? (
@@ -39,7 +53,7 @@ export async function UploadsDoneSummary({ read: reading }: { read: Promise<Hand
           </span>
           {/* The Crew are told how many came by link, never how big (the owner's "only the number"). */}
           <span className="text-muted-foreground shrink-0 tabular-nums">
-            {bytes > 0 ? sizeWords(bytes) : null}
+            {bytes > 0 ? formatSize(bytes) : null}
           </span>
         </p>
       ) : null}

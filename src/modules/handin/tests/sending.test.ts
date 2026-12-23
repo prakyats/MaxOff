@@ -337,9 +337,7 @@ describe("sending files to a task", () => {
     world.damaged = false;
 
     const out = new Set([row("clip.mp4").id]);
-    expect(addFiles(adding(), [photo("clip.mp4")], { inDrive: new Set(), out }).already).toEqual(
-      [],
-    );
+    expect(addFiles(adding(), [photo("clip.mp4")], { inDrive: new Set(), out })).toEqual([]);
     await until("in", () => row("clip.mp4").state === "done");
     expect(world.rows).toHaveLength(1);
   });

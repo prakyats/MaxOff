@@ -25,7 +25,13 @@ export function emptyWords(ways: UploadWays): string {
   return ways.files && ways.link ? "Upload files, or send someone a link." : "No files yet.";
 }
 
-export type Held = { words: string; href: string | null; link: string | null };
+export type Held = {
+  words: string;
+  href: string | null;
+  link: string | null;
+  /** What can be done all the same. */
+  more: string | null;
+};
 
 /**
  * One quiet line where the button would be, when the viewer's ways are theirs but not now. Never a
@@ -52,6 +58,8 @@ export function heldWords({
     (choice) => choice.shown || choice.reason === "drive_off",
   );
   if (drive !== "connected" && waits) {
+    // Whoever does the work isn't kept waiting by it.
+    const more = working && !toDecide ? "You can still mark the task done." : null;
     if (!managesDrive)
       return {
         words:
@@ -60,6 +68,7 @@ export function heldWords({
             : "Uploads start once the Owner connects Google Drive.",
         href: null,
         link: null,
+        more,
       };
     return {
       words:
@@ -68,13 +77,19 @@ export function heldWords({
           : "Google Drive isn't connected.",
       href: "/settings/drive",
       link: drive === "needs_reconnect" ? "Reconnect" : "Connect",
+      more,
     };
   }
   if (choices.files.reason === "too_many")
-    return { words: "This task holds as many files as it can.", href: null, link: null };
+    return {
+      words: "This task holds as many files as it can.",
+      href: null,
+      link: null,
+      more: null,
+    };
   // After Mark done: only for whoever would look for the button. Reviewers have Request changes itself.
   if (choices.files.reason === "task_closed" && working && toDecide)
-    return { words: "To add more, ask for changes.", href: null, link: null };
+    return { words: "To add more, ask for changes.", href: null, link: null, more: null };
   return null;
 }
 
@@ -89,25 +104,28 @@ export function filesWords(files: number): string {
 }
 
 /**
- * The line of whoever's own device is sending. With several files it also says how many are in; while
- * Google takes no more it says so, and that they carry on by themselves. A file waiting for its turn is
- * nothing to say: its row says Waiting.
+ * The line of whoever's own device is sending. With several files it also says how many are in and how
+ * much; while Google takes no more it says so, and that they carry on by themselves. A file waiting for its
+ * turn is nothing to say: its row says Waiting.
  */
 export function keepOpenWords(
   hold: "daily_limit" | "busy" | "six_at_once" | null,
-  { done, total }: { done: number; total: number },
+  { done, total, amount }: { done: number; total: number; amount: string | null },
 ): { lead: string; text: string } {
+  // One file's own row says how far it is.
+  const soFar = total === 1 ? "" : ` ${done} of ${total} so far${amount ? ` · ${amount}` : ""}.`;
   if (hold === "daily_limit")
     return {
       lead: "Google's daily limit is reached.",
-      text: "Keep MaxOff open: the files carry on by themselves. Or add them again later.",
+      text: `Keep MaxOff open: the files carry on by themselves. Or add them again later.${soFar}`,
     };
   if (hold === "busy")
     return {
       lead: "Google is busy.",
-      text: "Keep MaxOff open: the files carry on in a moment.",
+      text: `Keep MaxOff open: the files carry on in a moment.${soFar}`,
     };
-  return total === 1
-    ? { lead: "Keep MaxOff open", text: "until it's in." }
-    : { lead: "Keep MaxOff open", text: `until they're in. ${done} of ${total} so far.` };
+  return {
+    lead: "Keep MaxOff open",
+    text: total === 1 ? "until it's in." : `until they're in.${soFar}`,
+  };
 }

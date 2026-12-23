@@ -50,16 +50,20 @@ export function LeaveQuestion({
 
 /**
  * The end of the upload link. The tick tells whoever marks the task done that the files are in: unticked,
- * the link stops and nobody is told.
+ * the link stops and nobody is told. While somebody is in the middle of sending it says so (`coming`).
  */
 export function StopQuestion({
   asking,
+  coming,
   onClose,
   onStop,
 }: {
   asking: Asking | null;
+  /** "1 file is still uploading from Alex. If it finishes, it's kept."; null when nothing is. */
+  coming: string | null;
   onClose: () => void;
-  onStop: (tell: boolean) => Promise<boolean>;
+  /** The one who is told, by name; null for nobody. */
+  onStop: (tell: string | null) => Promise<boolean>;
 }) {
   const open = asking?.kind === "stop";
   const link = useLast(asking?.kind === "stop" ? asking : null);
@@ -76,12 +80,17 @@ export function StopQuestion({
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
       title="Stop the upload link?"
-      description="Nobody can send more files with it."
+      description="Nobody can send more files with it. Files already received stay in the folder."
       confirmLabel={tell && tells ? `Stop link, tell ${tell}` : "Stop link"}
       pendingLabel="Stopping the link…"
       cancelLabel="Not yet"
-      onConfirm={() => onStop(tell !== null && tells)}
+      onConfirm={() => onStop(tells ? tell : null)}
     >
+      {coming ? (
+        <p data-slot="uploads-still-coming" className="text-sm text-pretty">
+          {coming}
+        </p>
+      ) : null}
       {tell ? (
         <Label
           data-slot="uploads-tell"

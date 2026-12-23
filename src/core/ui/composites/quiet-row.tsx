@@ -128,13 +128,17 @@ export function OpenElsewhere({
   );
 }
 
-/** Two lines for whoever works on it: the name whole, its facts under it, and what can be done. */
+/**
+ * Two lines for whoever works on it: the name whole, its facts under it, and what can be done. With
+ * `opens` the row itself opens what is behind it, as a `QuietRow` does, from under its own actions.
+ */
 export function WorkingRow({
   mark,
   name,
   line = null,
   tone = "quiet",
   action = null,
+  opens = null,
   slot = "working-row",
   data,
 }: {
@@ -143,16 +147,32 @@ export function WorkingRow({
   line?: ReactNode;
   tone?: RowTone;
   action?: ReactNode;
+  /** The tap on the row, and what a screen reader calls it: the name and its facts. */
+  opens?: { label: string; onOpen: () => void } | null;
   slot?: string;
   data?: { [key: `data-${string}`]: string | undefined };
 }) {
+  const under = opens ? "pointer-events-none relative" : null;
   return (
-    <li {...data} data-slot={slot} className="flex min-w-0 items-center gap-3 py-2 pr-2 pl-4">
-      <span aria-hidden className={cn(MARK, "self-start")}>
+    <li
+      {...data}
+      data-slot={slot}
+      className="relative flex min-w-0 items-center gap-3 py-2 pr-2 pl-4"
+    >
+      {opens ? (
+        <button
+          type="button"
+          data-slot="row-open"
+          aria-label={opens.label}
+          onClick={opens.onOpen}
+          className={cn("pressable-row absolute inset-y-0 right-2 left-4", FOCUS)}
+        />
+      ) : null}
+      <span aria-hidden className={cn(MARK, "self-start", under)}>
         {mark}
       </span>
-      <span className={BESIDE}>
-        <span className={cn(FACTS, "gap-0.5")}>
+      <span className={cn(BESIDE, under)}>
+        <span aria-hidden={opens ? true : undefined} className={cn(FACTS, "gap-0.5")}>
           <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
           {line ? (
             <span
@@ -163,7 +183,9 @@ export function WorkingRow({
             </span>
           ) : null}
         </span>
-        {action ? <span className="ml-auto flex shrink-0 items-center">{action}</span> : null}
+        {action ? (
+          <span className="pointer-events-auto ml-auto flex shrink-0 items-center">{action}</span>
+        ) : null}
       </span>
     </li>
   );

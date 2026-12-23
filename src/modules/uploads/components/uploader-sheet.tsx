@@ -35,7 +35,7 @@ import {
   removedGroupWords,
   sheetGroups,
   uploaderLine,
-} from "../domain/card-view";
+} from "../domain/panel-view";
 import { FileName } from "./file-name";
 
 /** Rows the sheet draws at first, and each "Show more" adds. */
