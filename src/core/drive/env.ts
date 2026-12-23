@@ -58,7 +58,7 @@ export type DriveEnv =
       apps: Record<DriveApp, DriveClient | null>;
       /** What a new sign-in uses: the studio's own app as soon as its settings are here. */
       connectWith: { app: DriveApp; client: DriveClient };
-      /** The studio's own app is half set up: the names of the missing or faulty values. */
+      /** The studio's own app is half set up: the names of the missing or faulty values, its API key's too. */
       personalFaults: string[];
       /** Looks at a pasted Drive link as a stranger would, with no account (v5.5); null: not set. */
       apiKey: string | null;
@@ -84,6 +84,7 @@ export function readDriveEnv(env: EnvSource = process.env): DriveEnv {
     clientSecret: parsed.data[GOOGLE_OAUTH_CLIENT_SECRET],
   };
   const personal = readPersonalApp(env);
+  const pasting = readApiKey(env);
   return {
     mode: "on",
     tokenKey: parsed.data[DRIVE_TOKEN_KEY],
@@ -91,14 +92,21 @@ export function readDriveEnv(env: EnvSource = process.env): DriveEnv {
     connectWith: personal.client
       ? { app: "personal", client: personal.client }
       : { app: "main", client: main },
-    personalFaults: personal.faults,
-    apiKey: readApiKey(env),
+    // The key belongs to the studio's own app: said once that app is here, or when what is pasted is no key.
+    personalFaults: [
+      ...personal.faults,
+      ...(pasting.wrong || (personal.client && !pasting.key) ? [GOOGLE_DRIVE_API_KEY] : []),
+    ],
+    apiKey: pasting.key,
   };
 }
 
-function readApiKey(env: EnvSource): string | null {
+/** The key a pasted link is looked at with; a client id or a client secret in its box is none. */
+function readApiKey(env: EnvSource): { key: string | null; wrong: boolean } {
   const key = env[GOOGLE_DRIVE_API_KEY]?.trim() ?? "";
-  return /^[\w.-]{20,200}$/.test(key) ? key : null;
+  const right =
+    /^[\w.-]{20,200}$/.test(key) && !CLIENT_ID_END.test(key) && !key.startsWith("GOCSPX-");
+  return { key: right ? key : null, wrong: key !== "" && !right };
 }
 
 /** May people paste Drive links here: Drive is set up, and the key a link is looked at with is there. */

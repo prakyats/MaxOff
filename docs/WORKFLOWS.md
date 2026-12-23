@@ -729,7 +729,7 @@ left out (until Mark done) ◄─► back as it was          the task is cancell
 - **No room:** a tenth of the studio's Drive always stays free. A link that doesn't fit is refused as soon as it is counted, before anybody says "copy it", and the Owner is told. Try again looks again.
 - **Stuck:** a copy that hasn't moved for 30 minutes and nobody knows why is said to be, to whoever pasted it and the task's Admins, once a stop: MaxOff looks again every hour by itself and says nothing more until a file has come in or somebody has tried again. It no longer holds Mark done. What a copy waits for (Google's limit, a file still changing) is a reason until half an hour after it should have gone on; a Drive that was just connected again gets its first half hour. When the copier itself has stopped, that is ours to put right: it is reported in Sentry (§8, "A timer that stops"), never to people.
 - **Several links** share the copying, so a small one never waits for a big one. At most 10 links in a version, 20,000 files and folders behind one, 30 pastes an hour for one person.
-- **While Google's key is missing** (`GOOGLE_DRIVE_API_KEY`), nobody is offered to paste; links that are there wait, and carry on when it is back.
+- **While Google's key is missing or isn't one** (`GOOGLE_DRIVE_API_KEY`), nobody is offered to paste; links that are there wait, and carry on when it is back. Settings → Google Drive names it, as it does the studio app's other two values.
 
 ### 5D.1 On the task page
 

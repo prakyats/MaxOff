@@ -60,9 +60,35 @@ describe("the Drive settings", () => {
     expect(readDriveEnv({ ...good, GOOGLE_DRIVE_API_KEY: ` ${key}\n` })).toMatchObject({
       apiKey: key,
     });
-    // A half-pasted value is no key: nothing is offered rather than every link called private.
-    expect(canPasteDriveLinks({ ...good, GOOGLE_DRIVE_API_KEY: "see the console" })).toBe(false);
     expect(canPasteDriveLinks({ GOOGLE_DRIVE_API_KEY: key })).toBe(false);
+  });
+
+  it.each([
+    ["half pasted", "see the console"],
+    ["the client id in its box", "9-own.apps.googleusercontent.com"],
+    ["the client secret in its box", "GOCSPX-FakeFakeFakeFakeFakeFakeFake"],
+  ])("a wrong key is none, and Settings names it: %s", (_, wrong) => {
+    // Nothing is offered, rather than every link called private.
+    const env = { ...good, GOOGLE_DRIVE_API_KEY: wrong };
+    expect(canPasteDriveLinks(env)).toBe(false);
+    expect(readDriveEnv(env)).toMatchObject({
+      mode: "on",
+      apiKey: null,
+      personalFaults: ["GOOGLE_DRIVE_API_KEY"],
+    });
+  });
+
+  it("the studio's own app without its key signs in all the same, and Settings names the key", () => {
+    expect(
+      readDriveEnv({
+        ...good,
+        GOOGLE_PERSONAL_CLIENT_ID: "9-own.apps.googleusercontent.com",
+        GOOGLE_PERSONAL_CLIENT_SECRET: "its-own-secret",
+      }),
+    ).toMatchObject({
+      connectWith: { app: "personal" },
+      personalFaults: ["GOOGLE_DRIVE_API_KEY"],
+    });
   });
 
   it("signs in with the studio's own app once both its values are here, and keeps the main one", () => {
@@ -71,6 +97,7 @@ describe("the Drive settings", () => {
       ...good,
       GOOGLE_PERSONAL_CLIENT_ID: ` ${own.clientId}\n`,
       GOOGLE_PERSONAL_CLIENT_SECRET: own.clientSecret,
+      GOOGLE_DRIVE_API_KEY: "AIzaFakeFakeFakeFakeFakeFakeFakeFakeFake",
     });
     expect(env).toMatchObject({
       mode: "on",
