@@ -1,6 +1,6 @@
-# Handoff: text and date limits, and the Owner's own tasks (`v75-protections`)
+# Handoff: text and date limits, and the Owner's own tasks (`v75-protections`, ships as v4.10.3)
 
-Only this branch writes this file. From `main` f2212d4a. The plan, the rulings and what is left are in the
+Only this branch writes this file. From `main` b2f3cd46 (v4.10.2). The plan, the rulings and what is left are in the
 private repo (`maxoff_data/advisor/2026-12-22-phase-v75b-handoff.md`); this file says what is built.
 
 ## Built
@@ -13,7 +13,8 @@ private repo (`maxoff_data/advisor/2026-12-22-phase-v75b-handoff.md`); this file
      the third; `141`'s reference copies follow.
    - PERMISSIONS §2 said more than WORKFLOWS and the v6.5 notes; it now says the same rule. The Admin guide's
      "All tasks" says what the list holds.
-   - Cost: none that shows (4,000 tasks read as an Admin, seven times each: 219 µs a row before, 194 after).
+   - Cost: about 0.025 ms more for each task an Admin with many labelled tasks reads (13 clients, 3,000 such tasks: a
+     month's 434 rows 126 → 137 ms, one task no difference).
 2. **Error reports name nobody** (`core/observability/scrub.ts`, `element-path.ts`; ARCHITECTURE §18.2).
    - A tap is said by tag and `data-slot`, a request by method, status and path; quoted values, a row's values, file
      names, spaced phone numbers and grouped amounts are replaced; what was logged is left out.

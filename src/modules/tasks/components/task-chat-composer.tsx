@@ -73,7 +73,7 @@ export function ChatComposer({
   const [error, setError] = useState<string | null>(null);
   const action = useAction(
     async (sent: string, takeBack?: () => void) => {
-      // Not sent: its words go back to the box, above anything typed since. A message the feed never
+      // Its words go back to the box, above anything typed there meanwhile. A message the feed never
       // showed is still there.
       const giveBack = () => {
         if (!takeBack) return;
@@ -95,10 +95,10 @@ export function ChatComposer({
         setError(result.error.fieldErrors?.body?.[0] ?? result.error.message);
         return;
       }
-      // Shown in the feed, it left the box with the tap: what is there now is the next message.
-      if (!takeBack) onBodyChange("");
-      // The saved message replaces it as the page re-reads; never left behind if that is slow.
+      // The saved message replaces the one on its way as the page re-reads; never left behind if that
+      // is slow. Shown in the feed, it left the box with the tap: what is there now is the next message.
       if (takeBack) window.setTimeout(takeBack, 5000);
+      else onBodyChange("");
       // Ready for the next message on a laptop (a clicked Send took the focus); on a phone the
       // keyboard is never opened again by itself.
       if (finePointer()) field.current?.focus();
