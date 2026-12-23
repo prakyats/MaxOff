@@ -51,6 +51,7 @@ const ROUTES: { path: string; roles: readonly Role[] }[] = [
   { path: "/reports/people", roles: ["owner"] },
   { path: "/reports/people?period=month", roles: ["owner"] },
   { path: "/reports/stages", roles: ["owner"] },
+  { path: "/reports/speed", roles: ["owner"] },
   { path: "/reports/client-work", roles: ["owner"] },
   // v2.1 (9.2): the Owner's Revenue page; its one money read starts after the permission check.
   { path: "/reports/revenue", roles: ["owner"] },

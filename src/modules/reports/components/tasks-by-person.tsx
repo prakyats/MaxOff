@@ -12,6 +12,8 @@ import {
   type PeopleSort,
   PEOPLE_SORTS,
   PEOPLE_SORT_LABELS,
+  peopleQuery,
+  personLine,
   type PersonTasks,
   type Subtotal,
 } from "../domain/tasks-by-person";
@@ -21,29 +23,36 @@ import { ReportHeading } from "./owner-reports";
 /**
  * Tasks by person (v3.11; the locked design, page 6): one comparable row per person in two blocks
  * (Employees, Freelancers), each with its subtotal line. Colour: green on time, amber late, red only
- * for overdue now; everything else neutral. Phone: a stacked row; md and up: the drawn columns under
- * one header. Never money.
+ * for overdue now; everything else neutral. The drawn columns under one header where the block has room for
+ * them (48rem of its own: a laptop, and a narrower window with the sidebar folded); below that a line a person, or every number with "All numbers" (owner 23 Dec 2026). Never money.
  */
 
 /**
- * The row's columns from md up (v3.15 T1, owner 10 Dec 2026: short, plain, single-line headers):
+ * The row's columns, by the block's own width and not the window's (at 820 px they left the names no
+ * room, 23 Dec 2026; v3.15 T1, owner 10 Dec 2026: short, plain, single-line headers):
  * person, Done, Open, Overdue, Sent back, First handed in, Noted within. The person column stays
  * 155 px (owner's re-check, 8 Dec 2026).
  */
 const COLS =
-  "md:grid md:grid-cols-[minmax(0,155px)_minmax(0,1fr)_64px_72px_80px_112px_96px_16px] md:items-center md:gap-4";
+  "@3xl:grid @3xl:grid-cols-[minmax(0,155px)_minmax(0,1fr)_64px_72px_80px_112px_96px_16px] @3xl:items-center @3xl:gap-4";
 const ROW_CLASS = cn(
-  "flex min-h-14 min-w-0 flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0 md:px-5 md:py-2.5",
+  "flex min-h-14 min-w-0 flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0 @3xl:px-5 @3xl:py-2.5",
   COLS,
 );
+
+/** A person's line below the table's width: the words sit under the name, beside the photo. */
+const LINE_ROW = "@max-3xl:gap-0 @max-3xl:py-2.5";
 
 /** Sort (Name · Open · Overdue): a view control, so it replaces the entry (§14.2 d). */
 export function PeopleSortControl({
   period,
   sort,
+  all = false,
 }: {
   period: Period | null;
   sort: PeopleSort | null;
+  /** "All numbers" stays on when the order changes. */
+  all?: boolean;
 }) {
   // As drawn: "Sort: Name · Open · Overdue" in the Employees heading; each word a 44 px tap area
   // that overlaps the 20 px heading row (negative margins), so the row keeps its height.
@@ -67,11 +76,7 @@ export function PeopleSortControl({
                 <span className={className}>{label}</span>
               ) : (
                 <ViewLink
-                  href={periodHref(
-                    period,
-                    "/reports/people",
-                    option === "name" ? undefined : `sort=${option}`,
-                  )}
+                  href={periodHref(period, "/reports/people", peopleQuery(option, all))}
                   scroll={false}
                   aria-current={sort === option ? "page" : undefined}
                   className={cn(
@@ -89,6 +94,33 @@ export function PeopleSortControl({
     </small>
   );
 }
+
+/**
+ * Without the table: every number of a person, or back to a line each (owner 23 Dec 2026). A view control: the
+ * period and the order stay, and no history is added (§14.2 d).
+ */
+export function AllNumbersLink({
+  period,
+  sort,
+  all,
+}: {
+  period: Period;
+  sort: PeopleSort;
+  all: boolean;
+}) {
+  return (
+    <ViewLink
+      href={periodHref(period, "/reports/people", peopleQuery(sort, !all))}
+      scroll={false}
+      data-slot="people-all"
+      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -my-3 inline-flex min-h-11 items-center rounded-sm text-xs underline-offset-4 outline-none hover:underline focus-visible:ring-2 @3xl:hidden"
+    >
+      {allNumbersWords(all)}
+    </ViewLink>
+  );
+}
+
+const allNumbersWords = (all: boolean) => (all ? "Fewer numbers" : "All numbers");
 
 /** Open now: the count and a dot, red when any is overdue (v3.15 T1: "1 ●"). */
 function OpenCount({ open, overdue }: { open: number; overdue: number }) {
@@ -130,14 +162,24 @@ export type PersonLook = {
   avatarFileId: string | null;
 };
 
-function PersonRow({ row, look }: { row: PersonTasks; look: PersonLook | undefined }) {
+function PersonRow({
+  row,
+  look,
+  all,
+}: {
+  row: PersonTasks;
+  look: PersonLook | undefined;
+  /** Without the table: every number, not the line. */
+  all: boolean;
+}) {
   const handIn = days(row.handInHours);
   const noted = hours(row.notedInHours);
   const late = row.ownedCompleted - row.onTime;
+  const line = personLine(row);
   return (
     <DrillLink
       href={`/people/${row.memberId}`}
-      className={ROW_CLASS}
+      className={cn(ROW_CLASS, all ? undefined : LINE_ROW)}
       data-slot="person-row"
       data-member={row.memberId}
       aria-label={`${row.fullName}: ${row.ownedCompleted} done, ${row.openNow} open, ${row.overdueNow} overdue`}
@@ -156,12 +198,19 @@ function PersonRow({ row, look }: { row: PersonTasks; look: PersonLook | undefin
             {row.fullName}
           </span>
           {look?.roleLine ? (
-            <small className="text-muted-foreground block truncate text-xs">{look.roleLine}</small>
+            <small
+              className={cn(
+                "text-muted-foreground block truncate text-xs",
+                all ? undefined : "@max-3xl:hidden",
+              )}
+            >
+              {look.roleLine}
+            </small>
           ) : null}
         </span>
       </span>
       {/* Laptop: Done is a number, its on-time · late split small beside it where it fits. */}
-      <span className="hidden min-w-0 items-baseline gap-2 text-sm md:flex">
+      <span className="hidden min-w-0 items-baseline gap-2 text-sm @3xl:flex">
         <b className="font-semibold">{row.ownedCompleted}</b>
         {row.ownedCompleted > 0 ? (
           <small className="text-muted-foreground hidden truncate text-xs xl:inline">
@@ -170,33 +219,50 @@ function PersonRow({ row, look }: { row: PersonTasks; look: PersonLook | undefin
           </small>
         ) : null}
       </span>
-      <span className="hidden text-sm md:block">
+      <span className="hidden text-sm @3xl:block">
         <OpenCount open={row.openNow} overdue={row.overdueNow} />
       </span>
-      <span className="hidden text-right text-sm md:block">
+      <span className="hidden text-right text-sm @3xl:block">
         <Figure value={row.overdueNow} bad />
       </span>
-      <span className="hidden text-right text-sm md:block">
+      <span className="hidden text-right text-sm @3xl:block">
         <Figure value={row.revisionLoops} />
       </span>
-      <span className="hidden text-right text-sm whitespace-nowrap md:block">
+      <span className="hidden text-right text-sm whitespace-nowrap @3xl:block">
         <Figure value={handIn} unit="d" />
       </span>
-      <span className="hidden text-right text-sm whitespace-nowrap md:block">
+      <span className="hidden text-right text-sm whitespace-nowrap @3xl:block">
         <Figure value={noted} unit="h" />
       </span>
-      <ChevronRightIcon className="text-muted-foreground hidden size-4 md:block" aria-hidden />
-      {/* Phone (v3.15 T1): one line of counts, then the facts line, wrapping as a whole. */}
-      <span className="text-sm md:hidden" data-slot="person-counts">
-        {row.ownedCompleted} done · {row.openNow} open ·{" "}
-        <span className={row.overdueNow > 0 ? "text-danger font-medium" : undefined}>
-          {row.overdueNow} overdue
+      <ChevronRightIcon className="text-muted-foreground hidden size-4 @3xl:block" aria-hidden />
+      {/* Below the table's width: a line, or (All numbers) the counts and the facts line. */}
+      {all ? (
+        <>
+          <span className="text-sm @3xl:hidden" data-slot="person-counts">
+            {row.ownedCompleted} done · {row.openNow} open ·{" "}
+            <span className={row.overdueNow > 0 ? "text-danger font-medium" : undefined}>
+              {row.overdueNow} overdue
+            </span>
+          </span>
+          <span className="text-muted-foreground text-xs @3xl:hidden" data-slot="person-facts">
+            Sent back {row.revisionLoops} · First handed in {handIn === null ? "—" : `${handIn} d`}{" "}
+            · Noted within {noted === null ? "—" : `${noted} h`}
+          </span>
+        </>
+      ) : (
+        <span
+          className="text-muted-foreground -mt-1 ml-[2.375rem] text-sm @3xl:hidden"
+          data-slot="person-counts"
+        >
+          {line.quiet}
+          {line.overdue ? (
+            <span className="text-danger font-medium">
+              {line.quiet ? " · " : null}
+              {line.overdue}
+            </span>
+          ) : null}
         </span>
-      </span>
-      <span className="text-muted-foreground text-xs md:hidden" data-slot="person-facts">
-        Sent back {row.revisionLoops} · First handed in {handIn === null ? "—" : `${handIn} d`} ·
-        Noted within {noted === null ? "—" : `${noted} h`}
-      </span>
+      )}
     </DrillLink>
   );
 }
@@ -227,7 +293,7 @@ function Header() {
     <div
       aria-hidden
       className={cn(
-        "text-muted-foreground border-border hidden border-b px-5 py-2 text-xs whitespace-nowrap md:grid",
+        "text-muted-foreground border-border hidden border-b px-5 py-2 text-xs whitespace-nowrap @3xl:grid",
         COLS,
       )}
     >
@@ -292,8 +358,11 @@ export function PeopleBlockView({
   block,
   looks,
   aside,
+  all = false,
 }: {
   block: PeopleBlock;
+  /** Without the table: every number, not a line a person. */
+  all?: boolean;
   /** The heading row's right side: Sort on the employees' block. */
   aside?: ReactNode;
   /** Job title and avatar by member id, from the directory read the page already makes. */
@@ -302,7 +371,7 @@ export function PeopleBlockView({
   const title = ENGAGEMENT_LABELS[block.engagement];
   return (
     <div
-      className="flex min-w-0 flex-col gap-2"
+      className="@container flex min-w-0 flex-col gap-2"
       data-slot="people-block"
       data-engagement={block.engagement}
     >
@@ -322,7 +391,12 @@ export function PeopleBlockView({
             {/* As drawn: the column header on the employees' card only. */}
             {block.engagement === "permanent" ? <Header /> : null}
             {block.rows.map((row) => (
-              <PersonRowAnchored key={row.memberId} row={row} look={looks.get(row.memberId)} />
+              <PersonRowAnchored
+                key={row.memberId}
+                row={row}
+                look={looks.get(row.memberId)}
+                all={all}
+              />
             ))}
           </>
         ) : (
@@ -332,7 +406,10 @@ export function PeopleBlockView({
       </div>
       {/* v3.15 T1: the long column meanings as a small footnote, once, under the employees'. */}
       {block.engagement === "permanent" && block.rows.length > 0 ? (
-        <p className="text-muted-foreground text-xs" data-slot="people-footnote">
+        <p
+          className={cn("text-muted-foreground text-xs", all ? undefined : "@max-3xl:hidden")}
+          data-slot="people-footnote"
+        >
           {PEOPLE_FOOTNOTE}
         </p>
       ) : null}
@@ -340,47 +417,71 @@ export function PeopleBlockView({
   );
 }
 
-function RowSkeleton() {
+function RowSkeleton({ all }: { all: boolean }) {
   return (
-    <div className={ROW_CLASS} aria-hidden data-slot="person-row-skeleton">
+    <div
+      className={cn(ROW_CLASS, all ? undefined : LINE_ROW)}
+      aria-hidden
+      data-slot="person-row-skeleton"
+    >
       <span className="flex min-w-0 items-center gap-2.5">
         <Skeleton className="size-7 shrink-0 rounded-full" />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <Skeleton className="h-3.5 w-32" />
-          <Skeleton className="h-3 w-16" />
+          <Skeleton className={cn("h-3 w-16", all ? undefined : "@max-3xl:hidden")} />
         </span>
       </span>
-      <Skeleton className="hidden h-3.5 w-8 md:block" />
-      <Skeleton className="hidden h-3.5 w-6 md:block" />
-      <Skeleton className="hidden h-3.5 w-4 justify-self-end md:block" />
-      <Skeleton className="hidden h-3.5 w-4 justify-self-end md:block" />
-      <Skeleton className="hidden h-3.5 w-8 justify-self-end md:block" />
-      <Skeleton className="hidden h-3.5 w-8 justify-self-end md:block" />
-      <span className="hidden size-4 md:block" />
-      <span className="flex h-5 min-w-0 items-center md:hidden">
+      <Skeleton className="hidden h-3.5 w-8 @3xl:block" />
+      <Skeleton className="hidden h-3.5 w-6 @3xl:block" />
+      <Skeleton className="hidden h-3.5 w-4 justify-self-end @3xl:block" />
+      <Skeleton className="hidden h-3.5 w-4 justify-self-end @3xl:block" />
+      <Skeleton className="hidden h-3.5 w-8 justify-self-end @3xl:block" />
+      <Skeleton className="hidden h-3.5 w-8 justify-self-end @3xl:block" />
+      <span className="hidden size-4 @3xl:block" />
+      <span
+        className={cn(
+          "flex h-5 min-w-0 items-center @3xl:hidden",
+          all ? undefined : "-mt-1 ml-[2.375rem]",
+        )}
+      >
         <Skeleton className="h-3.5 w-44" />
       </span>
-      <span className="flex h-4 min-w-0 items-center md:hidden">
-        <Skeleton className="h-3 w-64 max-w-full" />
-      </span>
+      {all ? (
+        <span className="flex h-4 min-w-0 items-center @3xl:hidden">
+          <Skeleton className="h-3 w-64 max-w-full" />
+        </span>
+      ) : null}
     </div>
   );
 }
 
+/** The employees' heading's right side: Sort, then All numbers. */
+export const PEOPLE_ASIDE = "flex min-w-0 flex-wrap items-center gap-x-4";
+
 /** The employees' block while it reads: its heading, four rows of the row's shape, the subtotal. */
-export function PeopleBlockSkeleton({ id }: { id: string }) {
+export function PeopleBlockSkeleton({ id, all = false }: { id: string; all?: boolean }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="@container flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
         <ReportHeading id={id}>{ENGAGEMENT_LABELS.permanent}</ReportHeading>
-        <PeopleSortControl period={null} sort={null} />
+        <span className={PEOPLE_ASIDE}>
+          <PeopleSortControl period={null} sort={null} />
+          {/* The link's words unseen, so Sort wraps where the page's does. */}
+          <span aria-hidden className="text-xs @3xl:hidden">
+            <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
+              {allNumbersWords(all)}
+            </span>
+          </span>
+        </span>
       </div>
       <div className="border-border bg-card min-w-0 overflow-hidden rounded-lg border">
-        <div className={cn("border-border hidden border-b px-5 py-2 md:grid", COLS)}>
-          <Skeleton className="h-3 w-16" />
+        <div className={cn("border-border hidden border-b px-5 py-2 @3xl:grid", COLS)}>
+          <span className="flex h-4 items-center">
+            <Skeleton className="h-3 w-16" />
+          </span>
         </div>
         {[0, 1, 2, 3].map((row) => (
-          <RowSkeleton key={row} />
+          <RowSkeleton key={row} all={all} />
         ))}
         <div className="bg-muted/40 flex h-[42px] min-w-0 items-center px-4">
           <Skeleton className="h-3 w-64" />

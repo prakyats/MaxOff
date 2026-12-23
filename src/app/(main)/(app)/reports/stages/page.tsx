@@ -10,20 +10,15 @@ import {
   clippedWords,
   listWorkStuck,
   listWorkWaiting,
-  OpenByStage,
-  WaitingByAge,
-  WAITING_GRID_CLASS,
   type WaitingStage,
-  NoTicksCards,
   OWNER_CUSTOM_MAX_DAYS,
   parsePeriod,
   periodLabel,
   projectRows,
-  ProjectStages,
-  SlowestSteps,
   sortStuck,
   splitSteps,
   type StageFact,
+  StageFolds,
   stageReport,
   type StuckItem,
   StuckNow,
@@ -115,23 +110,16 @@ async function StuckSection({
     .filter((member) => member.role === "admin" && member.status === "active")
     .map((member) => ({ id: member.id, name: member.fullName }));
   const { overall, projects } = stageReport(stages);
-  const steps = splitSteps(overall);
-  const rows = projectRows(projects);
   return (
     <div className="flex min-w-0 flex-col gap-4" data-slot="stages-report">
       <StuckNow items={sortStuck(stuck)} viewerId={viewerId} admins={admins} />
-      <div className={WAITING_GRID_CLASS}>
-        <WaitingByAge stages={open} />
-        <OpenByStage stages={open} />
-      </div>
-      {overall.length === 0 ? (
-        <NoTicksCards periodLabel={label} />
-      ) : (
-        <>
-          <SlowestSteps periodLabel={label} {...steps} />
-          <ProjectStages periodLabel={label} rows={rows} />
-        </>
-      )}
+      <StageFolds
+        waiting={open}
+        {...splitSteps(overall)}
+        projects={projectRows(projects)}
+        periodLabel={label}
+        ticked={overall.length > 0}
+      />
     </div>
   );
 }

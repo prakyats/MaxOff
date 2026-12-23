@@ -24,6 +24,16 @@ export const TONE_TEXT: Record<Tone, string> = {
 
 export { RING_SIZE };
 
+/** Client work's line over both views (`TeamStrip`) and its skeleton: a phone gives each fact a line. */
+export const TEAM_LINE = "gap-x-6 text-sm max-md:flex-col";
+/**
+ * The line and the words under it. With a long name for the period before ("the week of 7 Dec") the
+ * line takes one or two lines on a laptop, as its figures fall: there the two together keep the place
+ * of three, loading or not, and what is spare stays under the words, never between them.
+ */
+export const teamStrip = (prior: string): string =>
+  cn("flex min-w-0 flex-col gap-1.5", prior.length > 10 && "md:max-[85rem]:min-h-16");
+
 /** The deliverables' ring: the done count big inside it and "of 16" small under it. */
 export function DoneRing({
   done,
@@ -127,18 +137,20 @@ export function PartCount({
 
 /** The ring's four open parts, in the owner's order (the ring itself is the fifth: done). */
 /**
- * The By Admin card's counts: a 2×2 grid beside the ring on a phone (owner 2 Dec 2026: one band),
- * as many columns as fit from `sm` up.
+ * The By Admin card's counts: a 2×2 grid beside the ring on a phone (owner 2 Dec 2026: one band), one
+ * column where two of 5.5rem do not fit (large system text: the counts lay over each other, 23 Dec
+ * 2026), as many columns as fit from `sm` up.
  */
 export const ADMIN_COUNTS =
-  "grid min-w-0 flex-1 basis-48 grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-x-2 gap-y-1.5 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] sm:gap-x-3.5";
+  "grid min-w-0 flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,max(5.5rem,calc(50%-0.5rem))),1fr))] items-start gap-x-2 gap-y-1.5 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] sm:gap-x-3.5";
 
 /** A jump-list line: dot, name, bar, done/planned; 44 px tall. Also drawn by the skeleton. */
 export const JUMP_ROW_CLASS =
   "focus-visible:ring-ring grid min-h-11 w-full grid-cols-[0.5rem_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2.5 px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset";
 
+/** The same two columns at every width, never more, and one at large text. */
 export const COMPACT_COUNTS =
-  "grid min-w-0 max-w-sm flex-1 basis-48 grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-x-2 gap-y-1.5 sm:gap-x-3.5";
+  "grid min-w-0 max-w-sm flex-1 basis-48 grid-cols-[repeat(auto-fit,minmax(min(100%,max(5.5rem,calc(50%-0.5rem))),1fr))] items-start gap-x-2 gap-y-1.5 sm:gap-x-3.5";
 
 export function PartCounts({
   overdue,

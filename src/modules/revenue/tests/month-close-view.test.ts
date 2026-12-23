@@ -247,6 +247,41 @@ describe("Changed since close in words", () => {
     });
   });
 
+  it("a deliverable without an amount says so when it was done since, not ₹0 → ₹0", () => {
+    const line = (value: number | null) => ({
+      kind: "changed" as const,
+      line: "item" as const,
+      id: "i4",
+      cycleId: "c1",
+      what: "Reel 4 · Monthly posts",
+      before: { value, achieved: false, in_potential: true, closed_not_achieved: false },
+      after: { value, achieved: true, in_potential: true, closed_not_achieved: false },
+      cause: null,
+    });
+    expect(changeRows([line(null)])[0]?.figures).toEqual(["Achieved ₹0 → Not priced"]);
+    expect(changeRows([line(0)])[0]?.figures).toEqual(["Achieved ₹0 → Not billable"]);
+    expect(changeRows([line(5000)])[0]?.figures).toEqual(["Achieved ₹0 → ₹5,000"]);
+  });
+
+  it("an added or a removed line without an amount achieved ₹0: nothing moved from one to the other", () => {
+    const side = { value: null, achieved: true, in_potential: true, closed_not_achieved: false };
+    const line = (before: typeof side | null, after: typeof side | null) =>
+      changeRows([
+        {
+          kind: before ? ("removed" as const) : ("added" as const),
+          line: "item" as const,
+          id: "i5",
+          cycleId: "c1",
+          what: "Reel 5 · Monthly posts",
+          before,
+          after,
+          cause: null,
+        },
+      ])[0]?.figures;
+    expect(line(null, side)).toEqual(["Value Not priced", "Achieved ₹0"]);
+    expect(line(side, null)).toEqual(["Value was Not priced", "Achieved was ₹0"]);
+  });
+
   it("a line with no cause whose amount stayed says Figures changed, with no name, and only the figures that moved", () => {
     const [row] = changeRows([
       {

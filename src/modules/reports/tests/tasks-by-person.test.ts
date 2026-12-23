@@ -4,10 +4,12 @@ import {
   blockTotals,
   parsePeopleSort,
   peopleBlocks,
+  peopleQuery,
+  personLine,
   type PersonTasks,
   sortPeople,
-  sortQuery,
   toPersonTasks,
+  wantsAllNumbers,
 } from "../domain/tasks-by-person";
 
 function person(over: Partial<PersonTasks> = {}): PersonTasks {
@@ -84,8 +86,27 @@ describe("Tasks by person (v3.11)", () => {
     expect(parsePeopleSort({ sort: "open" })).toBe("open");
     expect(parsePeopleSort({ sort: ["overdue", "open"] })).toBe("overdue");
     expect(parsePeopleSort({ sort: "money" })).toBe("name");
-    expect(sortQuery("name")).toBeUndefined();
-    expect(sortQuery("overdue")).toBe("sort=overdue");
+    expect(peopleQuery("name", false)).toBeUndefined();
+    expect(peopleQuery("overdue", false)).toBe("sort=overdue");
+  });
+
+  it("keeps the order and All numbers together in the address", () => {
+    expect(wantsAllNumbers({})).toBe(false);
+    expect(wantsAllNumbers({ all: "1" })).toBe(true);
+    expect(wantsAllNumbers({ all: ["1", "0"] })).toBe(true);
+    expect(wantsAllNumbers({ all: "yes" })).toBe(false);
+    expect(peopleQuery("name", true)).toBe("all=1");
+    expect(peopleQuery("open", true)).toBe("sort=open&all=1");
+  });
+
+  it("says a person in one line: only what there is, what is overdue apart", () => {
+    const line = (ownedCompleted: number, onTime: number, openNow: number, overdueNow: number) =>
+      personLine({ ownedCompleted, onTime, openNow, overdueNow });
+    expect(line(3, 2, 1, 1)).toEqual({ quiet: "3 done, 1 late · 1 open", overdue: "1 overdue" });
+    expect(line(2, 2, 0, 0)).toEqual({ quiet: "2 done", overdue: null });
+    expect(line(0, 0, 10, 0)).toEqual({ quiet: "10 open", overdue: null });
+    expect(line(0, 0, 0, 0)).toEqual({ quiet: "No tasks", overdue: null });
+    expect(line(0, 0, 0, 2)).toEqual({ quiet: "", overdue: "2 overdue" });
   });
 
   it("employees first, freelancers apart; everyone a row, with or without tasks", () => {

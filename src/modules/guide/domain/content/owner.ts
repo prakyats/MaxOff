@@ -1007,7 +1007,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Four cards: client work, tasks, the team and money. Each opens its report.",
           blocks: [
             text(
-              "Reports opens on four cards, so you can see where work is pending or stuck and who to talk to. Each card names the report it opens at its top right (Client work, Tasks by person, Month, Revenue). On a phone they come one under the other; on a laptop, two by two. Under them, More reports lists End of day.",
+              "Reports opens on four cards, so you can see where work is pending or stuck and who to talk to. Each card names the report it opens at its top right (Client work, Tasks by person, Month, Revenue). On a phone they come one under the other; on a laptop, two by two. Under them, More reports lists End of day, Exports and App speed. On a phone the small figures of Tasks, Team and Money are a line or two of text; on a laptop, boxes.",
             ),
             steps(
               "Open More, then Reports.",
@@ -1059,7 +1059,7 @@ export const OWNER_GUIDE: Guide = {
               "Open Reports.",
               'Tap "Month" at the top right of the Team card.',
               'Read "Team · ‹Month› so far" at the top: which working day today is, how many are gone and how many are left including today, and how many people; then the ring of the days the team worked out of its working days so far ("131½ of 144"), with Leave, Absent (red), Not decided (amber) and Half days beside it, and the bar of those parts.',
-              "Under the bar, four small boxes: Late starts (and how many people), Left early, not answered (amber), Overtime notes, and Comp leave earned with how much was used. The last row says how many days still wait for your review and whose they are; tap it to open Approvals.",
+              "Under the bar, one line: late starts (and how many people), left early, not answered, overtime notes, and comp leave earned with how much was used. The last row says how many days still wait for your review and whose they are; tap it to open Approvals.",
               'Beside it on a laptop (at the end of the page on a phone, after By person), "Expenses to pay" is every approved claim not paid yet, whatever month it is from ("7 claims · 2 from earlier months"; with nothing to pay it is one line, "₹0 · every approved claim is paid"), with one row per person (four, then "+ 3 more", which opens everyone in a sheet, each with Mark paid); tap the name to open their month. (A row of By person shows only the claims dated in the month you are looking at, "To pay".) Tap "Mark paid" on a person: the sheet lists each of their claims with its month and the total. Check "Paid on" (today unless you change it; not in the future) and tap "Mark ₹‹amount› paid". All of that person\'s approved claims are marked paid; they stay in the claim\'s history. If one cannot be marked, the sheet stays open and says exactly what happened ("2 of 3 paid · Taxi 12 Nov failed: …"), and Mark paid then offers only the claims still unpaid.',
               {
                 text: 'Under it, By person has a row for each person: their days worked out of the working days so far ("14 of 16"), then "Also" (highlighted), only what the days cannot show: left early and not answered (amber), overtime notes and the comp leave they earned; it is blank when there is none, and when nobody has any the column is left out. The approved expenses of that month still to pay come last ("To pay").',
@@ -1157,6 +1157,27 @@ export const OWNER_GUIDE: Guide = {
           ],
         },
         {
+          id: "owner-app-speed",
+          title: "See how fast MaxOff opens",
+          summary: "Which screens are slow on the team's phones, against the release before.",
+          blocks: [
+            text(
+              "App speed says how long each screen takes to answer a tap on the team's phones. It measures MaxOff, never a person: only the screen, the time, the day and the version are kept, for 30 days. Nothing says whose phone it was, and screens only you open are not counted.",
+            ),
+            steps(
+              "Open Reports, then App speed under More reports.",
+              'Read the answer at the top: "Calendar is slow", or "Every screen is fast". The limit is 300 ms, about a third of a second.',
+              'Under it, "All screens" together, then each screen, the slowest first: a bar with a mark at the limit, how it changed since the release before ("45 ms slower") and its typical time. Over the limit, the bar and the time are red.',
+              "Tap a screen for its panel: the time since the latest release, the time before it, and the last 14 days, a bar a day, with the limit as a dashed line.",
+            ),
+            note(
+              "A screen shows once it has been opened 20 times since a release, and a day needs 20 openings too: fewer say too little. An empty place in the chart is a day with fewer.",
+            ),
+          ],
+          link: { href: "/reports/speed", label: "Open App speed" },
+          keywords: ["speed", "slow", "fast", "loading", "phones", "release", "app speed"],
+        },
+        {
           id: "owner-morning-message",
           title: "Your 08:00 morning message",
           summary: "One message a morning: what waits, who is behind, yesterday.",
@@ -1187,9 +1208,9 @@ export const OWNER_GUIDE: Guide = {
               "Tap Tasks by person at the top right of the Tasks card.",
               "Choose Week, Month or Custom. The arrows step back and forward a week or a month.",
               'To change the order, tap Name, Open or Overdue after "Sort:" beside the Employees heading. Back still returns to Reports.',
-              'Read a person\'s row: Done is what they completed as primary owner (on a wide screen with its on time · late split, and "+n helped" for tasks they helped on, never added up); Open is their open tasks with a dot, red when any is overdue; then Overdue, Sent back (how often their hand-ins came back with changes), First handed in (the typical days to the first hand-in) and Noted within (the typical working hours, 10 am to 6 pm on working days, before they tapped Task Noted). A dash means there is nothing to show. On a phone each person is a card: "0 done · 1 open · 1 overdue", then "Sent back 0 · First handed in 2 d · Noted within 3 h". What each column counts is also in the small note under the table. Tap a row to open the person. This report is tasks only: days, leave and lateness are on Month.',
+              'Read a person\'s row: Done is what they completed as primary owner (on a wide screen with its on time · late split, and "+n helped" for tasks they helped on, never added up); Open is their open tasks with a dot, red when any is overdue; then Overdue, Sent back (how often their hand-ins came back with changes), First handed in (the typical days to the first hand-in) and Noted within (the typical working hours, 10 am to 6 pm on working days, before they tapped Task Noted). A dash means there is nothing to show. On a phone or a tablet each person is one line: "3 done, 1 late · 1 open · 1 overdue", or "No tasks". Tap "All numbers" beside Sort for the rest ("Sent back 0 · First handed in 2 d · Noted within 3 h") and "Fewer numbers" to go back; the period and the order stay. What each column counts is also in the small note under the table. Tap a row to open the person. This report is tasks only: days, leave and lateness are on Month.',
               'Under each block, its subtotal. The employees\' line ("56 of 86 due done · 50 on time · 6 late · 37 open · 8 overdue · 14 sent back for changes") is the same as the Tasks card on Reports.',
-              'Scroll to "Late and overdue tasks": the employees\' tasks completed late in the period, and every task overdue now (a task handed in and waiting for you, or on hold, is never overdue), with how many of each beside the heading. From three of them, two small charts count them by task type and by client label; with fewer, there is just the list. In the list, a red dot is overdue now, an amber dot was completed late, with the late reason in quotes. Tap a task to open it. "See all" ("See the overdue task" for one, "See both tasks" for two) opens the rest in place, with the freelancers\' late tasks at the end.',
+              'Scroll to "Late and overdue tasks": the employees\' tasks completed late in the period, and every task overdue now (a task handed in and waiting for you, or on hold, is never overdue), with how many of each beside the heading. In the list, a red dot is overdue now, an amber dot was completed late, with the late reason in quotes. Tap a task to open it. "See all" ("See the overdue task" for one, "See both tasks" for two) opens the rest in place, with the freelancers\' late tasks at the end. From three late tasks, "By task type and client label" under the list says where most of them are ("most: ‹client›, 3", or "most: No label, 6"); tap it for the two small charts.',
             ),
             note(
               "Completed counts tasks you approved, once, for the task's primary owner. Everyone is listed, even with no tasks in the period.",
@@ -1234,6 +1255,9 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             text(
+              'Under Stuck now, four lines each say their answer: "Waiting by age" ("11 under a day · 12 for 5+ days", or how many are over 3 days when there are more ages), "Open work by stage" ("most at Shoot, 8"), "Slowest steps" ("Design, 22.3 d") and "Projects" (the one with the slowest stage). Tap a line to open its card in place, and again to close it.',
+            ),
+            text(
               '"Waiting by age" shows every open deliverable waiting at a stage now, in five bars: under 1 day, 1 to under 2, 2 to under 3, over 3 to under 5 (amber: stuck) and 5 days or more (red). The two last bars together are Stuck now. Under them, how many reach 3 days tomorrow if nothing moves. "Open work by stage" shows how many open deliverables sit at each stage now, the most first, with "· n stuck" in amber where some have waited more than 3 days.',
             ),
             text(
@@ -1262,19 +1286,19 @@ export const OWNER_GUIDE: Guide = {
           summary: "Each client's deliverables for the period.",
           blocks: [
             text(
-              "Client work shows each client's deliverables for the period: four tiles for all clients first, then one row per client. A deliverable with no planned date counts in its cycle's period (a weekly cycle in the month it ends; a one-time project by its delivery date).",
+              "Client work shows each client's deliverables for the period: one line for all clients first, then one row per client. A deliverable with no planned date counts in its cycle's period (a weekly cycle in the month it ends; a one-time project by its delivery date).",
             ),
             steps(
               "Open Reports.",
               "Tap Client work at the top right of the Work card.",
               "Choose Week, Month or Custom, or step back with the arrows. Every past month looks the same.",
               {
-                text: 'At the top, four tiles: Not done, Overdue (red), Done % and On time, each against the period before in words ("4 fewer than Nov", "6 pts better than Nov"; better in green), and a line saying what they compare with: this month against the same working day of last month ("Compared with the same point in November (working day 16)."), a past month against the whole month before, a week against the week before. Then "Clients", one row each (highlighted), most in need first ("Overdue ↓ · nothing planned · no date ↓ · stuck ↓ · name"): overdue (most first), then clients with nothing planned, then no date (most first), then stuck (most first), then by name. Each row has the client, who runs it, and a bar of done, overdue, no date, on track and on hold. On a laptop the columns give Done ("4 of 10"), Overdue (red), No date (amber), Stuck (amber: waiting more than 3 days at a stage) and On time; on a phone the row names the one number that matters most ("3 overdue", "Nothing planned" in amber) with the rest in a line under the bar. The rows add up to the tiles, and to the ring on the Reports Work card. Tap a row to open the client.',
+                text: 'At the top, one line (on a phone, a line each): how many are not done, how many are overdue (red), the share done and the share on time, each against the period before in words ("19 not done, 4 fewer than Nov", "27% done, 6 pts better than Nov"; better in green), and a line saying what they compare with: this month against the same working day of last month ("Compared with the same point in November (working day 16)."), a past month against the whole month before, a week against the week before. Then "Clients", one row each (highlighted), most in need first ("Overdue ↓ · nothing planned · no date ↓ · stuck ↓ · name"): overdue (most first), then clients with nothing planned, then no date (most first), then stuck (most first), then by name. Each row has the client, who runs it, and a bar of done, overdue, no date, on track and on hold. On a laptop the columns give Done ("4 of 10"), Overdue (red), No date (amber), Stuck (amber: waiting more than 3 days at a stage) and On time; on a phone the row names the one number that matters most ("3 overdue", "Nothing planned" in amber) with the rest in a line under the bar. The rows add up to the line at the top, and to the ring on the Reports Work card. Tap a row to open the client.',
                 shot: "owner/report-client-work",
               },
             ),
             steps('Tap "By Admin" at the top.', {
-              text: 'At the top, four tiles for the whole team: Not done, Overdue (red), Done % and On time, each against the period before in words ("4 fewer than Oct", "2 pts better"). Then one line per Admin (tap it to scroll to their card), and one card per Admin, in name order, with "Your clients" last (two cards side by side on a laptop). Each card (highlighted) shows the Admin\'s clients and deliverables, a status (Behind with a red edge: anything overdue; At risk with an amber edge: due in the next 3 days or with no date; or On track), a ring "14 of 28 done" and four numbers: Overdue (red, with "· 16 from earlier" when deliverables from earlier periods are still overdue), No date (amber), On track and On hold. The bar splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Over the clock, how much of the working days is gone and how much is done ("56% of working days gone · 48% done"). Under it, "14 not done this month" and the next thing to do: "Oldest overdue: ‹deliverable› (‹client›), 16 days" in red when anything is overdue; otherwise "Due this week: 3 · next ‹deliverable› (‹client›), Friday"; or, when every open deliverable has no date, "Add dates to track deadlines". Tap it to open that deliverable. Then on time against the month before, how long approvals take, how many were sent back, and any escalations still open. Each client is one row, worst first, with its own bar and one number. A deliverable with no date is overdue once its period has ended. Clients you run yourself and clients with no Admin share "Your clients".',
+              text: 'At the top, the same line for the whole team: not done, overdue (red), done and on time, each against the period before in words ("4 fewer than Oct", "2 pts better"). Then one line per Admin (tap it to scroll to their card), and one card per Admin, in name order, with "Your clients" last (two cards side by side on a laptop). Each card (highlighted) shows the Admin\'s clients and deliverables, a status (Behind with a red edge: anything overdue; At risk with an amber edge: due in the next 3 days or with no date; or On track), a ring "14 of 28 done" and four numbers: Overdue (red, with "· 16 from earlier" when deliverables from earlier periods are still overdue), No date (amber), On track and On hold. The bar splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Over the clock, how much of the working days is gone and how much is done ("56% of working days gone · 48% done"). Under it, "14 not done this month" and the next thing to do: "Oldest overdue: ‹deliverable› (‹client›), 16 days" in red when anything is overdue; otherwise "Due this week: 3 · next ‹deliverable› (‹client›), Friday"; or, when every open deliverable has no date, "Add dates to track deadlines". Tap it to open that deliverable. Then on time against the month before, how long approvals take, how many were sent back, and any escalations still open. Each client is one row, worst first, with its own bar and one number. A deliverable with no date is overdue once its period has ended. Clients you run yourself and clients with no Admin share "Your clients".',
               shot: "owner/report-client-work-admin",
             }),
             note(

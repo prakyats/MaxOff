@@ -209,12 +209,22 @@ test.describe("Reports at a glance", () => {
       await expect(tasks.locator('[data-slot="tasks-late"]')).toHaveText(
         /^(\d+|None) completed late this month · employees, by primary owner$/,
       );
-      await expect(tasks.locator('[data-slot="tasks-on-time"]')).toContainText(/(\d+%|—)On time/);
-      await expect(tasks.locator('[data-slot="tasks-loops"]')).toContainText(
-        /\d+Sent back for changes/,
+      // The small figures: a phone's quiet lines (owner 23 Dec 2026), a laptop's boxes.
+      const narrow = (page.viewportSize()?.width ?? 1280) < 768;
+      const small = (card: typeof tasks, line: string, boxes: string) => {
+        const [shown, hidden] = narrow ? [line, boxes] : [boxes, line];
+        return expect(card.locator(`[data-slot="${hidden}"]`).first())
+          .toBeHidden()
+          .then(() => card.locator(`[data-slot="${shown}"]`));
+      };
+      await expect(await small(tasks, "tasks-line", "tasks-on-time")).toContainText(
+        /(\d+%|—) ?on time/i,
+      );
+      await expect(await small(tasks, "tasks-line", "tasks-loops")).toContainText(
+        /\d+ ?sent back for changes/i,
       );
       await expect(tasks.locator('[data-slot="tasks-most-open"]')).toContainText(
-        /^(Most open: .+ \d+|No open tasks)/,
+        /^(Most open: .+\s\d+|No open tasks)/,
       );
       // No "overdue now": Today holds it.
       await expect(tasks).not.toContainText(/overdue/i);
@@ -224,8 +234,10 @@ test.describe("Reports at a glance", () => {
       await expect(team.locator('[data-slot="team-worked"]')).toHaveText(
         /^\S+ of \d+ days worked$/,
       );
-      await expect(team.locator('[data-slot="team-late"]')).toContainText(/Late starts?/);
-      await expect(team.locator('[data-slot="team-overtime"]')).toContainText(/Overtime notes?/);
+      await expect(await small(team, "team-line", "team-late")).toContainText(/late starts?/i);
+      await expect(await small(team, "team-line", "team-overtime")).toContainText(
+        /overtime notes?/i,
+      );
       await expect(team.locator('[data-slot="team-expenses"]')).toContainText(
         /expenses to pay|No expenses to pay/i,
       );
@@ -245,11 +257,12 @@ test.describe("Reports at a glance", () => {
       );
       await expect(money).not.toContainText(/₹\s?\d/);
 
-      // More reports: End of day, then Exports (the master export).
+      // More reports: End of day, Exports (the master export), App speed (owner 23 Dec 2026).
       const list = page.locator('[data-slot="reports-list"]');
-      await expect(list.locator('[data-slot="report-link"]')).toHaveCount(2);
+      await expect(list.locator('[data-slot="report-link"]')).toHaveCount(3);
       await expect(list.locator('[data-slot="report-link"]').nth(0)).toContainText("End of day");
       await expect(list.locator('[data-slot="report-link"]').nth(1)).toContainText("Exports");
+      await expect(list.locator('[data-slot="report-link"]').nth(2)).toContainText("App speed");
 
       for (const row of await page
         .locator(
@@ -298,10 +311,17 @@ test.describe("Reports at a glance", () => {
     const money = page.locator('[data-slot="landing-money"]');
     await money.locator('[data-slot="money-toggle"]').click();
     await expect(money.locator('[data-slot="money-hero"]')).toHaveText(/^₹.+ of ₹/);
-    await expect(money.locator('[data-slot="money-on-hold"]')).toContainText(/₹\s?\d/);
-    await expect(money.locator('[data-slot="money-not-priced"]')).toContainText(/\d+Not priced/);
+    if ((page.viewportSize()?.width ?? 1280) < 768) {
+      const line = money.locator('[data-slot="money-line"]');
+      await expect(line).toBeVisible();
+      await expect(line).toHaveText(/^₹[\d,]+ on hold\d+ not priced$/);
+    } else {
+      await expect(money.locator('[data-slot="money-on-hold"]')).toContainText(/₹\s?\d/);
+      await expect(money.locator('[data-slot="money-not-priced"]')).toContainText(/\d+Not priced/);
+    }
     await money.locator('[data-slot="money-toggle"]').click();
     await expect(money.locator('[data-slot="money-hero"]')).toHaveText("₹ ••• of ₹ •••");
+    await expect(money.locator('[data-slot="money-line"]')).toHaveText("₹ ••• on hold• not priced");
     expect(await page.evaluate(() => history.length)).toBe(entries);
   });
 

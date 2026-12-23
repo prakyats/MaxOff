@@ -265,3 +265,47 @@ export function stuckByAdmin(
 /** Stuck now's first rows: the 4 oldest on a phone, 8 on a laptop (v3.15 W1, owner 10 Dec 2026). */
 export const STUCK_PHONE_ROWS = 4;
 export const STUCK_LAPTOP_ROWS = 8;
+
+// The page's four other cards, a line each (owner 23 Dec 2026) -------------------------------------
+
+/**
+ * "11 under a day · 12 for 5+ days": the ages that hold something. More than two would not fit a
+ * phone's line, so they say which are stuck: "9 up to 3 days · 8 over 3 days" (Stuck now's own 8).
+ */
+export function ageFoldWords(stages: readonly WaitingStage[]): string {
+  const { buckets } = ageBuckets(stages);
+  const held = buckets.flatMap((count, index) =>
+    count > 0 ? [`${count} ${index === 0 ? "under a day" : `for ${AGE_LABELS[index]}`}`] : [],
+  );
+  if (held.length > 2) {
+    const [a = 0, b = 0, c = 0, ...stuck] = buckets;
+    const over = stuck.reduce((sum, count) => sum + count, 0);
+    return [`${a + b + c} up to 3 days`, ...(over > 0 ? [`${over} over 3 days`] : [])].join(" · ");
+  }
+  return held.join(" · ") || "none";
+}
+
+/** "most at Shoot, 8" (the stages come the most first). */
+export function stageFoldWords(stages: readonly WaitingStage[]): string {
+  const [most] = stages;
+  return most && most.open > 0 ? `most at ${most.stageName}, ${most.open}` : "none";
+}
+
+/** "Design, 22.3 d": the slowest step. With steps done, none of them slow three times: says that. */
+export function stepsFoldWords({
+  slowest,
+  other,
+  quick,
+}: { readonly [part in keyof StepSplit]: readonly StageFact[] }): string {
+  const [step] = slowest;
+  if (step) return `${step.stageName}, ${shortDays(step.medianDays)}`;
+  return other.length + quick.length > 0 ? "none slow 3 or more times" : "none";
+}
+
+/** "Coral Lane Café · Café posts, 22.3 d": the project with the slowest stage. */
+export function projectsFoldWords(rows: readonly ProjectRow[]): string {
+  const [row] = rows;
+  return row
+    ? `${row.project.clientName} · ${row.project.projectName}, ${shortDays(row.slowest.medianDays)}`
+    : "none";
+}

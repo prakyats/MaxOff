@@ -104,6 +104,13 @@ export const MEMBER_ROUTES = [
     landmark: ["stages-report"],
   },
   {
+    name: "/reports/speed",
+    path: "/reports/speed",
+    roles: ["owner"],
+    // The rows, or the quiet card of a copy nobody has opened on a phone yet.
+    landmark: ["app-speed", "empty-state"],
+  },
+  {
     name: "/reports/client-work",
     path: "/reports/client-work",
     roles: ["owner"],
