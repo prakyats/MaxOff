@@ -7,7 +7,7 @@ import { requirePermission } from "@/core/permissions/server";
 import { todayIST } from "@/core/time";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { ExtraWorkNotesList, getNoteDays, listOwnNotes } from "@/modules/attendance";
-import { AddNoteButton } from "@/modules/attendance/components/add-note-button";
+import { AddNote, AddNoteButton } from "@/modules/attendance/components/add-note-button";
 import { CompLeaveCard, getCompBalance, listCredits } from "@/modules/leave";
 
 export const metadata: Metadata = { title: "Claims" };
@@ -32,7 +32,7 @@ export default async function ExtraWorkPage() {
   );
 
   return (
-    <>
+    <AddNote days={noteDays}>
       <CompLeaveCard balance={balance} credits={credits} today={today} />
       {notes.length === 0 ? (
         // FINAL 7 (V5b): the empty list teaches and offers its one action inside it, with no
@@ -54,6 +54,6 @@ export default async function ExtraWorkPage() {
           <ExtraWorkNotesList notes={notes} />
         </>
       )}
-    </>
+    </AddNote>
   );
 }

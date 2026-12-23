@@ -5,7 +5,11 @@ import { expect, test } from "./fixtures";
 import { addISTDays, formatIST, istDayStart, todayIST } from "../src/core/time";
 
 import {
+  expectAmountsWhole,
   expectBackStack,
+  expectNoHorizontalScroll,
+  expectOneRightEdge,
+  expectSettled,
   hydrated,
   memberIdOf,
   resetAttendanceAndLeave,
@@ -84,6 +88,55 @@ async function signInOwner(page: Page): Promise<void> {
 
 test.describe.configure({ mode: "serial" });
 test.use({ storageState: { cookies: [], origins: [] } });
+
+test("no amount is ever cut on Month, and To pay ends on one edge, up to ₹99,99,998.50", async ({
+  page,
+}, info) => {
+  const { memberId, month } = await arrange(info);
+  const owner = await memberIdOf(USERS.owner.email);
+  const [travel] = await serviceSelect<{ id: string }>(
+    "list_items?list_key=eq.expense_category&name=eq.Travel&archived_at=is.null&select=id",
+  );
+  // One person with twelve approved claims that make ₹99,99,998.50.
+  await resetExpenseClaims(memberId);
+  for (const amount of [9_999_987.5, ...Array.from({ length: 11 }, () => 1)]) {
+    await serviceInsert("expense_claims", {
+      member_id: memberId,
+      expense_date: lastMonth().day(9),
+      amount,
+      category_id: travel?.id,
+      note: "largest",
+      state: "approved",
+      decided_by: owner,
+      decided_at: new Date(`${lastMonth().day(20)}T12:00:00Z`).toISOString(),
+    });
+  }
+  try {
+    await signInOwner(page);
+    await page.goto(`/reports/month?month=${month}`);
+    await hydrated(page);
+    await expectSettled(page);
+    const pay = page
+      .locator('[data-slot="month-expenses-person"]')
+      .filter({ hasText: personName(info) });
+    await expect(pay).toContainText("₹99,99,998.50 · 12 claims");
+    const own = page.viewportSize()!;
+    const widths =
+      info.project.name === "desktop" ? [1024, 1100, 1280, 1366, 1440, 1920] : [own.width, 360];
+    for (const width of widths) {
+      await page.setViewportSize({ ...own, width });
+      for (const slot of ["month-expenses", "team-month-people"]) {
+        await expectAmountsWhole(page.locator(`[data-slot="${slot}"]`));
+      }
+      if (width >= 1280) {
+        await expectOneRightEdge(page.locator('[data-slot="team-month-unpaid"]'));
+      }
+      await expectNoHorizontalScroll(page);
+    }
+  } finally {
+    await resetExpenseClaims(memberId);
+  }
+});
 
 test("the team's month, one person's month, and the month's claims marked paid", async ({
   page,

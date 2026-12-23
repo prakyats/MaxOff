@@ -24,6 +24,7 @@ vi.mock("@/core/drive/upload-session", async (original) => ({
 }));
 
 import { DriveApiError } from "@/core/drive/google";
+import { DriveDailyLimitError } from "@/core/drive/refusals";
 import { DriveUnavailableError } from "@/core/drive/upload-session";
 
 import { handleUploadApi, type PublicDeps, type UploadEndpoint } from "../actions/public-api";
@@ -321,6 +322,39 @@ describe("the upload API: the request itself (plan C7, J)", () => {
     expect(svc.fileStart).not.toHaveBeenCalled();
     // A NUL is not a bad link: the network's bad-link count is untouched.
     expect(svc.rateHit).not.toHaveBeenCalledWith("bad_link", expect.anything(), expect.anything());
+  });
+
+  it("half of a character is the file's own refusal, or the typed name's, before the database (v7.5)", async () => {
+    const svc = fakeService();
+    const half = "🎬".slice(0, 1);
+    for (const file of [
+      { name: `clip${half}.mov`, relativePath: "" },
+      { name: "clip.mov", relativePath: `Day 1${half}` },
+    ]) {
+      const response = await handleUploadApi(
+        "start",
+        call("start", { deviceKey: DEVICE_KEY, sizeBytes: 10, ...file }),
+        deps(svc),
+      );
+      // An answer, not an error: the page's queue goes on with the next file.
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        ok: true,
+        data: { kind: "refused", refused: "bad_name" },
+      });
+    }
+    const named = await handleUploadApi(
+      "register",
+      call("register", { deviceKey: DEVICE_KEY, name: `Sam${half}` }),
+      deps(svc),
+    );
+    expect(named.status).toBe(400);
+    expect(await named.json()).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION", message: NUL_MESSAGE },
+    });
+    expect(svc.register).not.toHaveBeenCalled();
+    expect(svc.fileStart).not.toHaveBeenCalled();
   });
 
   it("a malformed device key is VALIDATION, before the database", async () => {
@@ -711,8 +745,11 @@ describe("the upload API: start opens Google's session (plan E1-E3)", () => {
       fileStart: vi.fn(async () => START_ROW),
       fileRow: vi.fn(async () => FILE_ROW),
     });
+    // As Google answers it, confirmed by core's second try (`core/drive/refusals.ts`).
     openUploadSession.mockRejectedValue(
-      new DriveApiError("The user has exceeded their daily upload limit.", 403),
+      new DriveDailyLimitError(
+        new DriveApiError("User rate limit exceeded.", 403, "userRateLimitExceeded"),
+      ),
     );
     const response = await handleUploadApi(
       "start",

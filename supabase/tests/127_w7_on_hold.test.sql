@@ -482,6 +482,10 @@ select public.item_mark_done(pg_temp.fx('c5'));
 select pg_temp.as_system();
 -- Both one-time projects past their delivery date (the E3 case).
 update public.projects set delivery_date = app.today_ist() - 1 where id in (pg_temp.fx('po'), pg_temp.fx('pq'));
+-- The running month is still running tomorrow morning: on a month's last day it would have ended by then,
+-- and the open project would be undecided twice (red on 30 Nov 2026). On any other day nothing changes.
+update public.project_cycles set period_end = greatest(period_end, app.today_ist() + 7)
+where period_start = app.period_start('monthly', app.today_ist());
 delete from public.notifications;
 
 -- ===========================================================================================================

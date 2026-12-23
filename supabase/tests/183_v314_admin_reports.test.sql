@@ -88,10 +88,12 @@ insert into public.project_cycles (id, org_id, project_id, period_start, period_
   (pg_temp.fx('co'), pg_temp.fx('org'), pg_temp.fx('po'), pg_temp.m('from'), pg_temp.m('to'), 'Now', 'open', 'manual');
 -- Mine: one stuck (6 days at Edit, dated today), one overdue (dated last month, still open), one due
 -- in two days (or at month end), one approved two hours after done. Theirs and the Owner's: one each.
+-- On a month's last day that one is due today as well: the next due is then the first by title, so its
+-- title sorts after the stuck one's.
 insert into public.project_items (id, org_id, project_id, cycle_id, origin_cycle_id, title, position, state, planned_date, created_at, done_at, done_by, approved_at, approved_by) values
   (pg_temp.fx('stuck'), pg_temp.fx('org'), pg_temp.fx('pm'), pg_temp.fx('cm'), pg_temp.fx('cm'), 'Reel 182 stuck', 'a', 'open', app.today_ist(), pg_temp.ago(20), null, null, null, null),
   (pg_temp.fx('late'),  pg_temp.fx('org'), pg_temp.fx('pm'), pg_temp.fx('cm'), pg_temp.fx('cm'), 'Reel 182 late',  'b', 'open', pg_temp.m('pto'), pg_temp.ago(40), null, null, null, null),
-  (pg_temp.fx('soon'),  pg_temp.fx('org'), pg_temp.fx('pm'), pg_temp.fx('cm'), pg_temp.fx('cm'), 'Reel 182 soon',  'c', 'open', least(app.today_ist() + 2, pg_temp.m('to')), pg_temp.ago(1), null, null, null, null),
+  (pg_temp.fx('soon'),  pg_temp.fx('org'), pg_temp.fx('pm'), pg_temp.fx('cm'), pg_temp.fx('cm'), 'Reel 182 then',  'c', 'open', least(app.today_ist() + 2, pg_temp.m('to')), pg_temp.ago(1), null, null, null, null),
   (pg_temp.fx('done'),  pg_temp.fx('org'), pg_temp.fx('pm'), pg_temp.fx('cm'), pg_temp.fx('cm'), 'Reel 182 done',  'd', 'approved', app.today_ist(), pg_temp.ago(1), now() - interval '3 hours', pg_temp.fx('admin'), now() - interval '1 hour', pg_temp.fx('admin')),
   (pg_temp.fx('other'), pg_temp.fx('org'), pg_temp.fx('pt'), pg_temp.fx('ct'), pg_temp.fx('ct'), 'Reel 182 theirs', 'a', 'open', app.today_ist(), pg_temp.ago(1), null, null, null, null),
   (pg_temp.fx('own'),   pg_temp.fx('org'), pg_temp.fx('po'), pg_temp.fx('co'), pg_temp.fx('co'), 'Reel 182 owners', 'a', 'open', app.today_ist(), pg_temp.ago(1), null, null, null, null);

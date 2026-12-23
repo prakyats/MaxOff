@@ -1,0 +1,137 @@
+# A push to a phase branch: typecheck, lint, format, unit, build, budget, and pgTAP, unless CI is
+# already testing the same head, for its pull request or a dispatched full run (owner 22 Dec 2026:
+# "no double work").
+#
+# These two jobs ran in ci.yml until then, so a push to a branch with an open pull request tested
+# its head twice, and cancelling the second run by hand left cancelled "pgTAP" and "typecheck"
+# checks on the head, which blocked the merge until they were run again. They are a workflow of
+# their own, under names of their own, because the three required checks go by name: a job skipped
+# in ci.yml would report "pgTAP" as skipped, which counts as passed, before the pull request's run
+# has tested anything. Here nothing can turn a required check green or red; only ci.yml can.
+#
+# The jobs' steps are ci.yml's, word for word (tests/branch-push.test.ts keeps them so).
+name: Branch push
+
+on:
+  push:
+    branches: ["phase-*"]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "screenshots/**"
+
+# The newest push wins.
+concurrency:
+  group: branch-push-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: true
+  # Placeholders, as in ci.yml.
+  NEXT_PUBLIC_APP_URL: http://localhost:3000
+  NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+
+jobs:
+  # Only a CI run that exists on this very head counts, never an open pull request alone: GitHub
+  # starts none while the pull request conflicts with main. It is looked for during the first
+  # minute, because a branch is usually pushed seconds before its pull request is opened (in 13 of
+  # 16 the run was there within 42 s). None by then, or no answer from GitHub: tested here.
+  covered:
+    name: "branch push: is CI testing this head?"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      test: ${{ steps.decide.outputs.test }}
+    steps:
+      - name: Look for a CI run on this head
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 13); do
+            run="$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" -f head_sha="$HEAD" \
+              --jq '[.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "startup_failure")] | .[0].html_url // ""')" \
+              || { echo "The CI runs could not be read."; break; }
+            if [ -n "$run" ]; then
+              echo "test=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::Nothing runs here: CI is testing this head ($run)."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "test=true" >> "$GITHUB_OUTPUT"
+          echo "No CI run is testing this head, so it is tested here."
+
+  check:
+    name: "branch push: typecheck · lint · format · unit · build"
+    needs: covered
+    if: needs.covered.outputs.test == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm test
+      # The OpenNext build runs `next build` and then bundles the Worker, so a change the
+      # Workers runtime can't take fails here, before merge (task 0.5).
+      - run: pnpm build:worker
+      # First-load JS per route against bundle-budget.json (task 2.8): /login went to 1.34 MB in
+      # phase 1 without anyone noticing. Reads the manifests `next build` just wrote.
+      - run: pnpm budget
+
+  db:
+    name: "branch push: pgTAP"
+    needs: covered
+    if: needs.covered.outputs.test == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # First, before any connection (checkout, setup, pnpm install, downloads): Supabase's local
+      # ports (supabase/config.toml, the hold proxy's 54331, the fake Google's 54332) sit inside Linux's ephemeral range
+      # (32768-60999), and a socket opened before the reservation keeps the port it was handed
+      # (open, or 60 s in TIME_WAIT). Reserved later, a setup connection could already hold 54322
+      # or 54324: "failed to bind host port … address already in use" (runs 47058394383,
+      # 47115447677, 3 Dec 2026). Reserved first, the kernel never hands them out as a source port.
+      - name: Reserve the local stack's ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54332
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Evidence, never a retry: any socket on the stack's ports before it starts, named with its
+      # owner, so an "address already in use" says who held the port.
+      - name: Nothing holds the local stack's ports
+        run: |
+          held="$(sudo ss -tanpH '( sport >= :54320 and sport <= :54332 )' || true)"
+          if [ -n "$held" ]; then
+            echo "$held"
+            echo "::warning title=Port held before supabase start::$(echo "$held" | head -3 | tr '\n' ' ')"
+          else
+            echo "No socket on 54320-54332."
+          fi
+      # Only Postgres is needed for pgTAP; skipping the other services keeps the job short.
+      - run: pnpm supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - run: pnpm db:test
+      - if: always()
+        run: pnpm supabase stop --no-backup
+      - if: always()
+        run: pnpm storage:stop

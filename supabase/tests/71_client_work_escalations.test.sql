@@ -280,6 +280,11 @@ select pg_temp.clear();
 -- mornings. The real-time cases (M1) are at the end.
 update public.project_items set overdue_armed_at = now() - interval '90 days';
 update public.projects set delivery_armed_at = now() - interval '90 days';
+-- The running month keeps running through the simulated mornings just after today (r, s(1) to s(6)). On a
+-- month's last days they fall in the next month, where this one has ended and its items join E2's counts
+-- (red on 30 Nov 2026). On any other day this changes nothing.
+update public.project_cycles set period_end = greatest(period_end, app.today_ist() + 7)
+where period_start = app.period_start('monthly', app.today_ist());
 
 -- The schedule, the kinds, the helpers and E2's index ------------------------------------------------------
 select is((select schedule || ' ' || command from cron.job where jobname = 'client_work_alerts'),
@@ -715,8 +720,9 @@ select is(app.client_work_alerts(pg_temp.s(50)), 1,
 select is((pg_temp.last('admin', 'reminder_item_overdue')).title, 'Overdue: Late 3', 'the other Admin is told');
 select is((select count(*)::integer from public.client_work_alerts a join public.project_items i on i.id = a.entity_id
            where i.title = 'B late 2'), 0, 'the failing Admin''s items stay unrecorded, so the next run tells them');
-drop trigger test_fail_notify on public.notifications;
-drop function public.test_fail_notify();
+-- Off, not dropped: a drop needs a stronger lock than this file holds, and a scheduled job reading the
+-- table while it waits to write there would deadlock with it (lib/lock-job-tables.psql).
+alter table public.notifications disable trigger test_fail_notify;
 select is(app.client_work_alerts(pg_temp.s(50)), 1, 'as it does');
 
 -- The 7A review of d9caeab: the real-time cases (now(), then the first 08:00 IST after it, r) ----------------------

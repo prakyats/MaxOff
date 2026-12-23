@@ -7,6 +7,7 @@ import {
   GROUP_LABEL_MAX,
   stageGroupsIssue,
 } from "@/core/lib/stage-groups";
+import { businessDate } from "@/core/time/business-date-schema";
 
 import { CLOSE_KINDS } from "./close-kinds";
 
@@ -30,7 +31,7 @@ export const REASON_MAX = 1000;
 const BULK_MAX = 500;
 
 const id = z.uuid();
-const isoDate = z.iso.date({ error: "Pick a date." });
+const isoDate = businessDate("Pick a date.");
 const reason = z
   .string()
   .trim()

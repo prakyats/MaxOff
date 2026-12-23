@@ -2,6 +2,7 @@ import "server-only";
 
 import type { ServiceSupabase } from "@/core/db/service";
 import { DriveApiError, type Fetch } from "@/core/drive/google";
+import { uploadRefusal } from "@/core/drive/refusals";
 import { type FileSeen, UploadPolicyError } from "@/core/drive/resumable";
 import { DriveBusyError, refreshDriveQuota } from "@/core/drive/server";
 import {
@@ -14,6 +15,7 @@ import {
 import { AppError, fail, ok, type Result, toAppError } from "@/core/errors";
 import { sameOrigin } from "@/core/http/origin";
 import { SECURITY_HEADERS, UPLOAD_API_ROUTE_HEADERS } from "@/core/http/response-headers";
+import { canBeSaved } from "@/core/lib/savable-text";
 import { dispatchPushSoon } from "@/core/notifications/push/dispatch";
 import { captureException } from "@/core/observability/capture";
 import { type Clock, systemClock, todayIST } from "@/core/time";
@@ -28,7 +30,6 @@ import {
   doneBodySchema,
   type FailedAnswer,
   failedBodySchema,
-  isDailyUploadLimit,
   type ProgressAnswer,
   progressBodySchema,
   type RegisterAnswer,
@@ -191,6 +192,7 @@ async function register(
   deps: PublicDeps,
 ): Promise<RegisterAnswer> {
   const data = registerBodySchema.parse(body);
+  if (!canBeSaved(data.name)) throw new AppError("VALIDATION", NUL_MESSAGE);
   const row = await deps.svc.register({
     token: call.token,
     device: await device(data.deviceKey),
@@ -208,6 +210,11 @@ async function start(body: unknown, call: PublicCall, deps: PublicDeps): Promise
   const data = startBodySchema.parse(body);
   // Google opens no session for an empty file (`checkPolicy`); asked before a row is made.
   if (data.sizeBytes === 0) return { kind: "refused", refused: "empty" };
+  // Half of a character in a name can't be saved (v7.5): this file's own answer, so the page says
+  // so on its row and the files after it go on.
+  if (!canBeSaved(data.name) || !canBeSaved(data.relativePath)) {
+    return { kind: "refused", refused: "bad_name" };
+  }
   // C8 (WORKFLOWS §5B.6; review pass 2): the space guard's quota is read again from Google when
   // the reading is older than 5 minutes. A failed read leaves the last one (the guard still
   // counts what Google took since).
@@ -409,35 +416,30 @@ async function openSession(
       return { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 10 };
     }
     if (error instanceof UploadPolicyError) return { kind: "refused", refused: error.reason };
-    if (error instanceof DriveApiError && isDailyUploadLimit(error.status, error.message)) {
-      // §5B.6: the link pauses new files (15 min, then an hour at a time today).
-      const until = await deps.svc.dailyLimitHit(file.link_id, now);
-      dispatchPushSoon();
-      return {
-        kind: "wait",
-        refused: "limit",
-        reason: "daily_limit",
-        waitSeconds: secondsUntil(until, now),
-      };
-    }
-    if (error instanceof DriveApiError && (error.status === 429 || error.status >= 500)) {
-      return { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 30 };
-    }
-    // Review 2, R5: Google's other refusals never become a 500 (and Sentry noise). Its per-user
-    // rate limit waits a little; a full Drive waits for space like the space guard; anything else
-    // is reported once and asked again later.
-    if (
-      error instanceof DriveApiError &&
-      /rateLimitExceeded|userRateLimitExceeded/i.test(error.message)
-    ) {
-      return { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 30 };
-    }
-    if (error instanceof DriveApiError && /storageQuotaExceeded|quota/i.test(error.message)) {
-      return { kind: "wait", refused: "limit", reason: "drive_unavailable", waitSeconds: 300 };
-    }
     if (error instanceof DriveApiError) {
-      captureException(error);
-      return { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 60 };
+      switch (uploadRefusal(error)) {
+        case "daily_limit": {
+          // §5B.6: the link pauses new files (15 min, then an hour at a time today).
+          const until = await deps.svc.dailyLimitHit(file.link_id, now);
+          dispatchPushSoon();
+          return {
+            kind: "wait",
+            refused: "limit",
+            reason: "daily_limit",
+            waitSeconds: secondsUntil(until, now),
+          };
+        }
+        // Google's own rate limit or an outage waits a little.
+        case "busy":
+          return { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 30 };
+        // Review 2, R5: Google's other refusals never become a 500 (and Sentry noise). A full Drive
+        // waits for space like the space guard; anything else is reported once and asked again later.
+        case "full":
+          return { kind: "wait", refused: "limit", reason: "drive_unavailable", waitSeconds: 300 };
+        case "other":
+          captureException(error);
+          return { kind: "wait", refused: "limit", reason: "busy", waitSeconds: 60 };
+      }
     }
     throw error;
   }

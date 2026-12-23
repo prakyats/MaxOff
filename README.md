@@ -116,7 +116,7 @@ Studio for the local stack: http://127.0.0.1:54323 once `pnpm db:start` is up.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs three jobs on every push and pull request: **check**
+`.github/workflows/ci.yml` runs three jobs on every pull request and push to `main`: **check**
 (typecheck, lint, format, unit tests, the OpenNext Worker build), **pgTAP** (Postgres-only local
 Supabase stack) and **playwright** (Chromium). A failed Playwright run uploads its HTML report as
 an artifact.

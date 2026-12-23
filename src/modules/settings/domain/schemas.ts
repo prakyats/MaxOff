@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { reminderRulesSchema } from "@/core/lib/reminder-rules-schema";
-import { isISODate } from "@/core/time";
+import { businessDate } from "@/core/time/business-date-schema";
 
 export const COMPANY_NAME_MAX = 120;
 export const HOLIDAY_NAME_MAX = 120;
@@ -33,10 +33,7 @@ export const updateWeeklyOffSchema = z.object({
 });
 export type UpdateWeeklyOffInput = z.input<typeof updateWeeklyOffSchema>;
 
-const isoDate = z
-  .string()
-  .trim()
-  .refine((value) => isISODate(value), { message: "Pick a date." });
+const isoDate = businessDate("Pick a date.");
 
 export const createHolidaySchema = z.object({
   date: isoDate,

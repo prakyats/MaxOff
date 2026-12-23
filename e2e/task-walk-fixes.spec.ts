@@ -180,11 +180,34 @@ test.describe("the task page on a laptop after the final walk (v5.0)", () => {
     const sending = chat.locator('[data-slot="task-comment-sending"]');
     await expect(sending).toContainText("On my way to the venue.");
     await expect(field).toHaveValue("");
+    // The next message, typed meanwhile, stays when the first one lands (v7.5).
+    await field.fill("Drone shots at 5.");
     releaseSend();
     await expect(chat.locator('[data-slot="task-comment"][data-own="true"]')).toContainText(
       "On my way to the venue.",
     );
     await expect(sending).toHaveCount(0);
+    await expect(field).toHaveValue("Drone shots at 5.");
+  });
+
+  test("signed out meanwhile, a message goes back to the field and the notice says why (v7.5)", async ({
+    page,
+  }, info) => {
+    const prefix = `Walk fix signed out ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const taskId = await newTask(`${prefix}reel`, info);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(page, staffOf(info), PASSWORD);
+    await page.goto(`/tasks/${taskId}?tab=chat`);
+    await hydrated(page);
+    const chat = page.locator('[data-slot="task-panel-chat"]');
+    const field = chat.getByRole("textbox", { name: "Message" });
+    await field.fill("On my way to the venue.");
+    await page.context().clearCookies();
+    await chat.getByRole("button", { name: "Send" }).click();
+    await expect(page.locator('[data-slot="signed-out-notice"]')).toBeVisible();
+    await expect(field).toHaveValue("On my way to the venue.");
+    await expect(chat.locator('[data-slot="task-comment-sending"]')).toHaveCount(0);
   });
 
   test("N2: Edit stages closes when the task is handed in; Add stage never shows under the locked note", async ({

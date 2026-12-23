@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { createContext, type ReactNode, use, useState } from "react";
 
 import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
@@ -18,7 +18,26 @@ const ExtraWorkNoteDialog = dynamic(
   { ssr: false },
 );
 
-/** A button that opens the note dialog, for the Extra work tab, the strip's day off and history rows. */
+const OpenNoteForm = createContext<(() => void) | null>(null);
+
+/**
+ * The Extra work tab with its note form: the tab's, not its button's, so it stays open when the
+ * first note comes in and the empty list goes with its own button (as `AddExpense`).
+ */
+export function AddNote({ days, children }: { days: NoteDay[]; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <OpenNoteForm value={() => setOpen(true)}>
+      {children}
+      {open ? <ExtraWorkNoteDialog days={days} onClose={() => setOpen(false)} /> : null}
+    </OpenNoteForm>
+  );
+}
+
+/**
+ * A button that opens the note dialog: the Extra work tab's (inside `AddNote`), or one of its own
+ * on the strip's day off and history rows.
+ */
 export function AddNoteButton({
   days,
   initialDate,
@@ -35,6 +54,7 @@ export function AddNoteButton({
   /** Where it sits, when a screen could draw it more than once (its held tap's name). */
   place?: string;
 }) {
+  const openTabForm = use(OpenNoteForm);
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -43,7 +63,7 @@ export function AddNoteButton({
       <Button
         variant={variant}
         size={size}
-        onClick={() => setOpen(true)}
+        onClick={openTabForm ?? (() => setOpen(true))}
         type="button"
         ref={markLive}
         data-hold-tap={`add-note:${place ?? initialDate ?? "any"}`}

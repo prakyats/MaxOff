@@ -1,8 +1,11 @@
 "use client";
 
-import { RotateCwIcon } from "lucide-react";
+import { LogInIcon, RotateCwIcon } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
+import { isSignedOutOnlyPath } from "@/core/auth/paths";
+import { SIGNED_OUT_DESCRIPTION, SIGNED_OUT_TITLE, signInFromHere } from "@/core/auth/signed-out";
 import { systemClock } from "@/core/time/clock";
 
 import {
@@ -16,7 +19,7 @@ import {
 import { LAZY_FAILED_EVENT } from "@/core/ui/lazy/lazy-failed";
 import { Button } from "@/core/ui/primitives/button";
 
-import { announceAppUpdated, useAppUpdated } from "./app-updated";
+import { announceAppUpdated, useAppNotice } from "./app-updated";
 import { lostParts } from "./lost-parts";
 
 /** The deployment check on return runs at most this often: a glance away costs nothing. */
@@ -38,10 +41,17 @@ export const DEPLOYMENT_CHECK_MIN_INTERVAL_MS = 60_000;
  * id differs from the page's `<html data-dpl-id>` (it does not fire yet, see below). Not a layer and
  * never a history entry (§14.2): back still does what it did. It sits above every layer and
  * takes taps through a modal's blocked page (`pointer-events-auto`), so Reload works even with
- * the Save confirmation still open over the form.
+ * the Save confirmation still open over the form, and a tap on it closes no form under it
+ * (`onLayerOutside`).
+ *
+ * **"You're signed out · Sign in"** (v7.5) is the same card for a tap whose session has ended
+ * (`noteActionAnswer`, `core/auth/signed-out.ts`): the page and what was typed stay until the person
+ * chooses, and Sign in comes back to this page. A link tapped instead opens the sign-in page, which
+ * needs no notice.
  */
 export function AppUpdatedNotice() {
-  const updated = useAppUpdated();
+  const notice = useAppNotice();
+  const onSignInPage = isSignedOutOnlyPath(usePathname());
 
   useEffect(() => {
     const parts = lostParts({
@@ -97,26 +107,29 @@ export function AppUpdatedNotice() {
     };
   }, []);
 
-  if (!updated) return null;
+  const signedOut = notice === "signed-out";
+  if (!notice || (signedOut && onSignInPage)) return null;
   return (
     <div
       role="status"
-      data-slot="app-updated"
+      data-slot={signedOut ? "signed-out-notice" : "app-updated"}
       className="bg-background text-foreground border-border pointer-events-auto fixed inset-x-4 top-[calc(var(--app-safe-top)+0.5rem)] z-[70] mx-auto flex max-w-md items-center gap-3 rounded-xl border px-4 py-2 shadow-lg"
     >
       <p className="min-w-0 flex-1 text-sm">
-        <span className="font-medium">{APP_UPDATED_TITLE}</span>
-        <span className="text-muted-foreground block">{APP_UPDATED_DESCRIPTION}</span>
+        <span className="font-medium">{signedOut ? SIGNED_OUT_TITLE : APP_UPDATED_TITLE}</span>
+        <span className="text-muted-foreground block">
+          {signedOut ? SIGNED_OUT_DESCRIPTION : APP_UPDATED_DESCRIPTION}
+        </span>
       </p>
       <Button
         type="button"
         variant="secondary"
         className="min-h-11"
-        data-slot="app-updated-reload"
-        onClick={() => window.location.reload()}
+        data-slot={signedOut ? "signed-out-sign-in" : "app-updated-reload"}
+        onClick={() => (signedOut ? signInFromHere() : window.location.reload())}
       >
-        <RotateCwIcon aria-hidden />
-        Reload
+        {signedOut ? <LogInIcon aria-hidden /> : <RotateCwIcon aria-hidden />}
+        {signedOut ? "Sign in" : "Reload"}
       </Button>
     </div>
   );
