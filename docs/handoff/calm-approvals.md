@@ -17,17 +17,16 @@ Branch `calm-approvals`, on top of `calm-today`. **The calm Approvals** (owner-a
 - **Their own leave keeps its sentence** ("All day · You're on leave · until Thu 24"; `weekBlocks`' `crew`). It was not in the picture, so the settled words stay (advisor, 23 Dec).
 - The loading picture (`ThisWeekSkeleton`) has the same line. No read added.
 
-## What he had decided before, and what turns each back
-Checked on 23 December against PRODUCT, DESIGN, WORKFLOWS, the kickoff blocks and the ADRs (the whole table went to the advisor). These four were on the picture he approved on 22 December, and each undoes something he had asked for by name. The advisor reminds him; until he answers nothing changes, and each goes back alone:
+## What he had decided before, and his answers (23 December, 09:07)
+Checked against PRODUCT, DESIGN, WORKFLOWS, the kickoff blocks and the ADRs (the whole table went to the advisor). These were on the picture he approved on 22 December, and each undoes something he had asked for by name, so he was reminded of it:
 
-| Now | He had decided, and why | To turn it back |
+| On the picture | He had decided, and why | His answer |
 |---|---|---|
-| A long group shows its oldest three, then "Show all 14" | Everything in one scroll, so he never asks "am I seeing everything?" (PRODUCT §4.7, "The Approvals screen") | `LIST_ROWS` in `approval-group.tsx` to `Infinity`; `more` off in `approvals/loading.tsx` |
-| No Review button: the line opens the panel | Two actions a row, Approve and Review; what needs thought is behind Review (the same list) | one more `Button` before Approve in `CompactRow`, and `review` for `list` too; look at 375 px |
-| A quiet "Approve all…", nothing solid on the page | A green "Approve all 7": "attendance today, all fine", one tap (the same list; ADR-0015, amendment of 21 October, point 3) | `variant="approve"` and the count in `ApprovalListHeading`'s button and in `RoutineApproveAll` |
-| "Absent · Fri 18", "₹385 · Food" | "Absent (proposed)", "No receipt" on the row, never cut (his preview review, 9 October): an absence is only proposed until he approves it | `pendingDetail` for `pendingShort` in `pending-days-group.tsx`, `claimDetail` for `claimShort` in `pending-claims-group.tsx` (Today's own words) |
-
-ADR-0015 says "each group's Approve all is the green trigger". It gets its dated line for the Owner's Approvals once he has answered, not before.
+| A long group shows its oldest three, then "Show all 14" | Everything in one scroll, so he never asks "am I seeing everything?" (PRODUCT §4.7, "The Approvals screen") | the new way |
+| No Review button: the line opens the panel | Two actions a row, Approve and Review; what needs thought is behind Review (the same list) | the new way |
+| A quiet "Approve all…", nothing solid on the page | A green "Approve all 7": "attendance today, all fine", one tap (the same list; ADR-0015, amendment of 21 October, point 3) | the new way; ADR-0015 has its dated line |
+| No coloured labels on the lines | "Absent (proposed)" and "No receipt" as labels on the row (his preview review, 9 October) | the new way: "₹385 · Food", the receipt or "No receipt photo." in the panel |
+| "Absent · Fri 18" | "Absent (proposed)", never cut (the same review): MaxOff marked it itself, and it does not count until he approves it | **"(proposed)" stays**: "Absent (proposed) · Fri 18" (`pendingShort`) |
 
 ## Reads
 Approvals: none added (the files' count was already read; the files themselves only when a task's row is about to be opened). The Owner's Today: one small read more, `handin_counts`, only when tasks wait for the Owner, beside the unread counts. No migration, no pgTAP change, no permission change: the files' route already answers only who may see them.

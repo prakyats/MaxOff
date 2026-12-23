@@ -385,8 +385,10 @@ test("a proposed absence from the nightly job: reviewed and approved from the Re
   await openApprovals(page);
   const row = approvalRow(page, "attendance", "absent", info);
   await expect(row).toHaveAttribute("data-state", "waiting");
-  // The row says what it would be; that MaxOff proposed it is in the panel (owner 22 Dec 2026).
-  await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(/^Absent\s·\s/);
+  // The row says what it would be, and that MaxOff proposed it (owner 9 Oct, again 23 Dec 2026).
+  await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(
+    /^Absent \(proposed\)\s·\s/,
+  );
 
   // The review sheet says what the system proposed and that nobody signed in, with the context
   // to decide on (B4): the person's week with the day marked, and their comp leave.

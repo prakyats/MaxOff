@@ -224,7 +224,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Only you decide attendance. Approve it, or correct it.",
           blocks: [
             text(
-              'Attendance days sit under "Attendance" on Approvals, one line each: the name, what the day is, and the date (“Absent · Thu 8”, “31 min late · Fri 9”, “Day off worked · Sun 11”).',
+              'Attendance days sit under "Attendance" on Approvals, one line each: the name, what the day is, and the date (“Absent (proposed) · Thu 8”, “31 min late · Fri 9”, “Day off worked · Sun 11”). "(proposed)" means MaxOff marked it itself because nobody signed in: it counts only once you approve it.',
             ),
             steps(
               "Open Approvals.",
@@ -232,7 +232,7 @@ export const OWNER_GUIDE: Guide = {
                 text: "Tap Approve (highlighted) on a day, or tap its line to see it first.",
                 shot: "owner/approvals",
               },
-              'It opens with when they started, their week (this day marked), their comp leave and any note, and says "Absent (proposed)" when MaxOff proposed it because nobody signed in. Tap Approve there, or "Correct…" if the day was something else.',
+              'It opens with when they started, their week (this day marked), their comp leave and any note. Tap Approve there, or "Correct…" if the day was something else.',
             ),
             next(
               "Original records are never overwritten: a correction is kept beside the original.",

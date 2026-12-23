@@ -139,17 +139,17 @@ export function pendingLabel(day: PendingDay): string {
 }
 
 /**
- * What a waiting day is, on the Owner's Approvals (owner 22 Dec 2026): "Absent", "31 min late", "Day off
- * worked", "Half day", "Present". Whether they chose it or MaxOff proposed it is in the review panel.
+ * What a waiting day is, on the Owner's Approvals (owner 22 Dec 2026): "Absent (proposed)", "31 min late",
+ * "Day off worked", "Half day", "Present". "(proposed)" stays on the line (owner 9 Oct, again 23 Dec 2026):
+ * MaxOff marked that absence itself, and it does not count until it is approved.
  */
 function pendingWhat(day: PendingDay): string {
-  if (day.submittedChoice === null) return STATUS_LABELS.absent;
   if (day.submittedChoice !== "present" || day.onApprovedLeave) return pendingLabel(day);
   if (day.lateMinutes) return `${minutesWords(day.lateMinutes)} late`;
   return day.isDayOff ? "Day off worked" : STATUS_LABELS.present;
 }
 
-/** An Approvals row's one fact: "Absent · Fri 18", "31 min late · Sat 19", "Present · Today". */
+/** An Approvals row's one fact: "Absent (proposed) · Fri 18", "31 min late · Sat 19", "Present · Today". */
 export function pendingShort(day: PendingDay, today: string): string {
   const when = day.workDate === today ? "Today" : formatShortDay(day.workDate, today);
   return `${pendingWhat(day)} · ${when}`;

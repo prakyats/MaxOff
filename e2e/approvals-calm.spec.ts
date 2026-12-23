@@ -147,7 +147,7 @@ test("one line a row: a first name and one fact; the rest is in its panel, and B
   const leave = approvalRowOf(page, "leave", ids.chitra);
   const note = approvalRowOf(page, "extra-work", ids.bhavin);
   const claim = approvalRowOf(page, "expenses", ids.anika);
-  expect(await words(absent)).toBe(`Bhavin · Absent · ${day(-3)}`);
+  expect(await words(absent)).toBe(`Bhavin · Absent (proposed) · ${day(-3)}`);
   expect(await words(late)).toBe(`Anika · 31 min late · ${day(-2)}`);
   expect(await words(leave)).toBe(`Chitra · ${day(40)}`);
   expect(await words(note)).toBe(`Bhavin · Overtime 2 h · ${day(-1)}`);

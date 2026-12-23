@@ -314,9 +314,9 @@ describe("the Attendance group's rows", () => {
   it("writes the Owner's Approvals row's one fact: what the day is, and which (22 Dec 2026)", () => {
     const today = "2026-10-09";
     const row = (over: Parameters<typeof pending>[0]) => pendingShort(pending(over), today);
-    // Chosen, or proposed by the 23:59 job: the panel says which.
+    // Proposed by the 23:59 job: the line says so (owner 9 Oct, again 23 Dec 2026).
     expect(row({ submittedChoice: null, finalStatus: "absent", workDate: "2026-10-08" })).toBe(
-      "Absent · Thu 8",
+      "Absent (proposed) · Thu 8",
     );
     expect(row({ workDate: "2026-10-07", lateMinutes: 31 })).toBe("31 min late · Wed 7");
     // Exact, never rounded to the half hour.

@@ -128,3 +128,15 @@ bg-muted`) and Filters' neutral border and dot give way to the red outline and t
 The view controls stay view state (ARCHITECTURE §14.2: no history, the device remembers All ▾).
 `e2e/calendar.spec.ts` checks the outline's computed colour against `--destructive` at 375, 430
 and 1280 in both themes. DESIGN.md §4 lists it under "Red elsewhere".
+
+## Amendment 2026-12-23: the Owner's Approvals has no green "Approve all" (owner decision)
+
+**Status:** accepted. The owner approved the calm Approvals on 2026-12-22 (version A of the real-screen sample) and, reminded
+on 2026-12-23 of what it replaces, kept it.
+
+**Decision.** On **the Owner's Approvals** a group's bulk action is a quiet "Approve all…" beside its heading (`ghost`), and
+nothing on the page is solid: a row's Approve is an outline, and the one solid green Approve is in the panel a row opens. This
+replaces point 3 of the amendment of 2026-10-21 ("each group's Approve all is the green trigger") for that screen only. The
+question behind it keeps its solid green commit.
+
+**Unchanged.** An Admin's Approvals, and `approve` everywhere else: Mark done, Grant comp leave, the bulk bar's "Mark N done".
