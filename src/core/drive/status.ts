@@ -5,6 +5,8 @@
  */
 import { sizeWords } from "@/core/lib/size-words";
 
+import { type DriveApp, driveApp, type DriveEnv } from "./env";
+
 export { sizeWords };
 
 export type DriveState = "connected" | "needs_reconnect" | "disconnected";
@@ -17,6 +19,10 @@ export type DriveStatus = {
   usedBytes: number | null;
   checkedAt: string | null;
   lastError: string | null;
+  /** The Google app that issued the connection (ADR-0020); null: never connected, or a newer one. */
+  app: DriveApp | null;
+  /** When Google ends the access by itself, if it said so at the sign-in. */
+  endsAt: string | null;
 };
 
 const STATES: readonly DriveState[] = ["connected", "needs_reconnect", "disconnected"];
@@ -42,6 +48,8 @@ export function toDriveStatus(raw: unknown): DriveStatus {
     usedBytes: bytes(row.quota_used_bytes),
     checkedAt: text(row.quota_checked_at),
     lastError: text(row.last_error),
+    app: driveApp(text(row.oauth_app)),
+    endsAt: text(row.grant_ends_at),
   };
 }
 
@@ -68,16 +76,80 @@ export function spaceView(status: DriveStatus): SpaceView | null {
   };
 }
 
-/** The line under the heading: what it means, in one sentence. The heading alone names the state (owner, 26 Nov). */
-export function stateLine(status: DriveStatus): string {
+/**
+ * The line under the heading: what it means, in one sentence. The heading alone names the state (owner,
+ * 26 Nov). `canReconnect`: whether the page has the button for it.
+ */
+export function stateLine(status: DriveStatus, canReconnect = true): string {
   switch (status.state) {
     case "connected":
-      return "Files sent through upload links are saved in this Google account. Archiving finished client work comes in a later update.";
+      return "Files handed in on tasks and sent through upload links are saved in this Google account.";
     case "needs_reconnect":
-      return "MaxOff can no longer reach this Google account. Reconnect to carry on.";
+      return `MaxOff can no longer reach this Google account.${canReconnect ? " Reconnect to carry on." : ""}`;
     case "disconnected":
-      return "Connect the studio's Google account: files sent through upload links are saved in its Drive.";
+      return "Connect the studio's Google account: files handed in on tasks and sent through upload links are saved in its Drive.";
   }
+}
+
+export type ConnectionView = {
+  /** The one solid button, when there is something to do. */
+  primary: "Connect Google Drive" | "Reconnect" | null;
+  /** "Use another account" beside it: the first app's only, as the studio's own lets in just the account that made it. */
+  another: boolean;
+  /** Why to reconnect, although it works; or why it can't be done from here. */
+  notice: string | null;
+  /** What Google's own screen will ask, when it asks for the whole Drive. */
+  consent: string | null;
+  /** Through which app, once it is the studio's own. */
+  through: string | null;
+};
+
+const CONSENT =
+  "Google will ask to let MaxOff see, edit, create and delete all files in this Drive. Allow it: MaxOff needs this to copy files from Drive links. It never changes a file it didn't make.";
+
+/**
+ * What Settings offers for the connection, with the Google apps this environment has (ADR-0020). With
+ * the main app alone it is what it always was. Once the studio's own app is set up, every sign-in goes
+ * through it, so an account still on the main app is asked to reconnect once. `when` writes a time.
+ */
+export function connectionView(
+  status: DriveStatus,
+  env: DriveEnv & { mode: "on" },
+  when: (iso: string) => string,
+): ConnectionView {
+  const own = env.connectWith.app === "personal";
+  const { state } = status;
+  const connected = state === "connected";
+  if (state !== "disconnected" && status.app !== null && !env.apps[status.app]) {
+    return {
+      primary: null,
+      another: false,
+      notice: connected
+        ? "The settings of the Google app this account is connected through are missing on this environment, so its access can't be renewed."
+        : "The settings of the Google app this account was connected through are missing on this environment, so it can't be reconnected from here.",
+      consent: null,
+      through: null,
+    };
+  }
+  const move = connected && own && status.app === "main";
+  const ending = connected && status.endsAt !== null;
+  const primary =
+    state === "disconnected"
+      ? "Connect Google Drive"
+      : !connected || move || ending
+        ? "Reconnect"
+        : null;
+  return {
+    primary,
+    another: connected && !own,
+    notice: move
+      ? "Reconnect once, with this same Google account: MaxOff now uses the studio's own Google app."
+      : ending
+        ? `Google ends this access on ${when(status.endsAt ?? "")}. Reconnect before then.`
+        : null,
+    consent: own && primary ? CONSENT : null,
+    through: connected && status.app === "personal" ? "Through the studio's own Google app." : null,
+  };
 }
 
 /** What the screen says after Google sends the Owner back (`?drive=`); null for anything else. */
@@ -110,6 +182,11 @@ export function outcomeLine(
       return {
         tone: "error",
         text: "Google did not give MaxOff access to Drive. Tap Connect again and allow access when Google asks.",
+      };
+    case "other_app":
+      return {
+        tone: "error",
+        text: "This account was connected through the studio's own Google app, and that app's settings are missing on this environment. Put them back and reconnect, or use another account.",
       };
     case "failed":
       return { tone: "error", text: "Google Drive could not be connected. Try again in a minute." };

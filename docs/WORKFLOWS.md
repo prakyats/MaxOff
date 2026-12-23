@@ -547,7 +547,7 @@ Staff submits a version
 - **Only submissions are archived.** `task_submit_version` queues the `drive_jobs`. Logos, avatars and previews are ordinary `files` and are never sent to Drive.
 - **Retention (`delete_local` jobs, daily):** photo originals leave R2 after **90 days**, video originals after **30 days**, and **only when `archive_state = archived`**. `local_deleted_at` is set and the original's `files.status` becomes `deleted`; the row, the JPEG **preview** (kept forever), the Drive link and the history stay. Nothing is deleted while the archive queue is blocked or the Google account needs reconnecting.
 - **Folders** are created on demand and cached in `drive_folders`. Names: `YYYY-MM-DD_<task-title-slug>_v<version>_<FirstName>_<nn>.<ext>`. Each Drive file's description carries the MaxOff task URL.
-- **Token expiry:** any Google call returning `invalid_grant` sets `drive_account.state = needs_reconnect`, notifies the Owner, and parks the queue. Reconnecting drains it.
+- **Token expiry:** any Google call returning `invalid_grant` sets `drive_account.state = needs_reconnect`, notifies the Owner, and parks the queue. Reconnecting drains it. **Two Google apps (v5.5, ADR-0020):** each connection is renewed by the app that issued it. An app that was replaced or deleted counts as `needs_reconnect` too; settings of it that are missing on the server are ours to fix, so they are reported and the connection is left alone.
 - **Quota:** the account's free space is checked daily, and the Owner is warned below 10%.
 
 ## 5B. The upload link (v4.5)

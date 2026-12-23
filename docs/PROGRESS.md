@@ -47,7 +47,8 @@ The first release that is approved and green takes the next slot; the advisor ha
 | The calm Calendar | `calm-calendar` (not started) | the week and the day approved 22 Dec, for the Owner and the Admins; the pop-up from the month and the Crew's calendar stay as they are | built after the calm Tasks, a release of its own | none yet |
 | **v4.10.3** (v7.5, first part): text and date limits | `v75-protections` (PR #247) | built and reviewed: the Owner's own tasks, error reports without names, limits on text, dates and uploads, who an alert goes to, which POSTs a page takes, the "You're signed out" card (pgTAP 200–203) | walked on the preview by the Owner, an Admin and Crew; v4.10.2 is merged in: one full run → the Admin's walk and the speed cap again → merge → tag `v4.10.3` | `docs/handoff/v75-protections.md` |
 | **v7.5** security and privacy | `phase-v75b` (local) | re-fit on today's main; its samples are answered | after weak signal is merged | on the branch |
-| Paste a Drive link (v5.5) | `phase-v55` (local) | the server side started | after one Uploads place | on the branch |
+| Two Google apps (v5.5) | `phase-v55` | built: the Drive connection is renewed by the app that issued it; the studio's own app is optional, so nothing shows until its settings exist; migration 20261223021000, pgTAP 211, ADR-0020 | push (advisor approval) → PR run → staging proof on 23 Dec, one sitting: all of staging shares the connection | `docs/handoff/phase-v55.md` |
+| Paste a Drive link (v5.5) | `phase-v55` again, after the two apps (local) | the server side is built and in review | after one Uploads place, with its screens | on the branch |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
 1. The tag `v4.10.1` on `086fa78e`.
