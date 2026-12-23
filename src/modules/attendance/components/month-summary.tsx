@@ -339,8 +339,8 @@ export function TeamMonthGlance({
   /** The month's calendar (`stripTally`) and every person's working days so far, summed. */
   days: MonthCalendar & { soFarTotal: number };
   /**
-   * A closed month's saved figures (owner 22 Dec 2026): days still undecided at the close are a
-   * fact of that report, so they are words, not the way to Approvals.
+   * A closed month's saved figures (owner 22 Dec 2026): its undecided days are the ones of the
+   * close, and say so. The tap to Approvals stays, where they can still be decided.
    */
   saved?: boolean;
 }) {
@@ -351,6 +351,8 @@ export function TeamMonthGlance({
   const waitingNames = facts.waitingPeople
     .map((p) => `${p.fullName} ${dayFigure(p.days)}`)
     .join(" · ");
+  const waiting =
+    saved && facts.waiting > 0 ? undecidedAtCloseWords(facts.waiting) : waitingWords(facts.waiting);
   const counts = [
     { part: "leave", label: "Leave", value: team.leaveDays, fill: TEAM_FILLS.leave, tone: "" },
     {
@@ -455,53 +457,34 @@ export function TeamMonthGlance({
             beside the arrow, at every width (the drawing's phone frame too). The words wrap to two
             lines at most and the row keeps two lines' height, so it never depends on the data; the
             names are cut short first, and at very large text the right side takes its own line. */}
-        {saved && facts.waiting > 0 ? (
-          <div className={WAITING_ROW} data-slot="team-month-waiting">
-            <span className={WAITING_LINE}>
-              <span
-                className={cn(WAITING_WORDS, "font-medium")}
-                data-slot="team-month-waiting-words"
-              >
-                {undecidedAtCloseWords(facts.waiting)}
-              </span>
-              {/* Under the words on a narrow screen, so it starts where they do. */}
-              <span className={cn(WAITING_PAGE, "ml-0")} data-slot="team-month-waiting-page">
-                <span className="min-w-16 truncate">{waitingNames}</span>
-              </span>
+        <DrillLink
+          href={APPROVALS_IN_FULL}
+          data-slot="team-month-waiting"
+          aria-label={[waiting, waitingNames, "Approvals"].filter(Boolean).join(" · ")}
+          className={cn(
+            WAITING_ROW,
+            "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          )}
+        >
+          <span className={WAITING_LINE}>
+            <span
+              className={cn(
+                WAITING_WORDS,
+                facts.waiting === 0 ? "text-muted-foreground" : "font-medium",
+              )}
+              data-slot="team-month-waiting-words"
+            >
+              {waiting}
             </span>
-          </div>
-        ) : (
-          <DrillLink
-            href={APPROVALS_IN_FULL}
-            data-slot="team-month-waiting"
-            aria-label={[waitingWords(facts.waiting), waitingNames, "Approvals"]
-              .filter(Boolean)
-              .join(" · ")}
-            className={cn(
-              WAITING_ROW,
-              "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
-            )}
-          >
-            <span className={WAITING_LINE}>
-              <span
-                className={cn(
-                  WAITING_WORDS,
-                  facts.waiting === 0 ? "text-muted-foreground" : "font-medium",
-                )}
-                data-slot="team-month-waiting-words"
-              >
-                {waitingWords(facts.waiting)}
-              </span>
-              <span className={WAITING_PAGE} data-slot="team-month-waiting-page">
-                {waitingNames ? (
-                  <span className="min-w-16 truncate">{waitingNames}&nbsp;·&nbsp;</span>
-                ) : null}
-                <span className="shrink-0">Approvals</span>
-              </span>
+            <span className={WAITING_PAGE} data-slot="team-month-waiting-page">
+              {waitingNames ? (
+                <span className="min-w-16 truncate">{waitingNames}&nbsp;·&nbsp;</span>
+              ) : null}
+              <span className="shrink-0">Approvals</span>
             </span>
-            <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-          </DrillLink>
-        )}
+          </span>
+          <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+        </DrillLink>
       </div>
     </section>
   );
