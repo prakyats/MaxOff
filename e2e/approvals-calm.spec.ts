@@ -441,7 +441,11 @@ test("the people beside the money and the work on a laptop, one column on a phon
     proposed_by_system: true,
   });
   await openApprovals(page, info);
-  const box = async (id: string) => (await group(page, id).boundingBox())!;
+  const box = async (id: string) => {
+    // On screen first: for a moment the streamed page is in the document, not yet in its place.
+    await expect(group(page, id)).toBeVisible();
+    return (await group(page, id).boundingBox())!;
+  };
   const alone = await box("attendance");
   // One readable column, never a line stretched across the page.
   expect(alone.width).toBeLessThanOrEqual(688);
