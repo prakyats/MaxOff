@@ -4,14 +4,16 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## An Admin's My clients says both numbers again (`today-client-counts`; it goes out with the month close)
+## An Admin's My clients says both numbers again, and Extra work fits the phone (`today-client-counts`; it goes out with the month close)
 
 **Not released yet.** On 17 Dec 2026 the Owner asked that an Admin's Today keep, for each client, the number of open tasks and
 the number of deliverables done, "so that they have a summary". The calm Today had left one of the two.
 - **My clients, on an Admin's Today:** each client says what is overdue first, then both numbers ("1 overdue · 3 open tasks ·
   Deliverables 4/6 done"), in one line under its name.
+- **Extra work, on a phone:** a note whose answer says "Counted as a day worked" no longer makes the page wider than the
+  screen. The answer wraps; the bottom menu and the Add note form stay whole.
 
-**What the Crew will notice:** nothing.
+**What the Crew will notice:** Extra work no longer slides sideways on a phone.
 
 **After the release, on its own:** nothing runs. No migration.
 

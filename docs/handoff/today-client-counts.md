@@ -18,5 +18,8 @@ Branch `today-client-counts`, on `main` 7dce9d4d (the calm Today and the Drive c
 ## Tests
 `client-counts.test.tsx`, `items.test.ts`, `today.test.ts`; `e2e/today-calm.spec.ts` (an Admin's day: "1 overdue · 2 open tasks · Deliverables 0/7 done").
 
+## Extra work on a phone (a live fault, 23 December, its own commit)
+The answer on an extra work note never wrapped, so "1 comp leave granted · use by 31 Dec · Counted as a day worked" made the whole page 457 px wide on a 375 px phone: the bottom menu left the screen and the Add note form was cut on the right. The answer now takes at most the row's width and wraps, its dot on the first line (`extra-work-notes-list.tsx`). Every other answer is where it was. `e2e/extra-work.spec.ts`, "a long answer on a note wraps": red at 375 and 430 px without the fix.
+
 ## For the walk (one step, as the test Admin)
 **Open Today, down to My clients** → under each client: what is overdue, if anything, then how many tasks are open and how many deliverables are done.

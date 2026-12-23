@@ -45,10 +45,15 @@ export function ExtraWorkNotesList({ notes }: { notes: ExtraWorkNote[] }) {
               <span className="font-medium">{noteTitle(note)}</span>
               <span className="text-muted-foreground text-sm break-words">{note.note}</span>
             </div>
+            {/* A long answer wraps under the note instead of widening the page (live, 23 Dec 2026); its dot
+                stays on the first line. */}
             <StatusDot
               status={outcome.status}
               label={outcome.text}
-              className={cn(CARD_ROW_TRAILING, "text-sm")}
+              className={cn(
+                CARD_ROW_TRAILING,
+                "max-w-full items-start text-sm [&>[aria-hidden]]:mt-1.5",
+              )}
             />
           </li>
         );
