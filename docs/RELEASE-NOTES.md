@@ -4,6 +4,21 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.17.1: Small repairs (`small-repairs`)
+
+**Not released yet.** No migration, no new read, nothing looks different unless the fault was there.
+
+- **All tasks, on a laptop:** all six columns are on the page. What is long takes a second line in its own column: an address goes on
+  under its time. Until now Type was cut off, and one long unbroken address pushed Primary owner and Client away too.
+- **Edit on a task opens at once.** Its form is fetched while the ⋯ menu is read, no longer after the tap.
+- **At a phone's largest text:** "Started working?" stays as wide as the phone, and in a review panel an answer stands under a long
+  label instead of a letter a line.
+- **On a laptop, a menu is as wide as its longest line.** In a project's Select, "Tick a stage" and "Edit" were as narrow as their
+  button, and most lines broke into two or three; a deliverable's ⋯ did it too.
+- **An Admin's Today:** a deliverable that was sent back says its project again, between the client and who sent it back. It went
+  missing with the calm Today (v4.11.0).
+- A menu's button that is greyed out while something is saved opens nothing.
+
 ## v4.17.0: The calm Settings (`calm-settings`)
 
 **Not released yet.** Ships on its own tag after its PR run, the speed gate and the Owner's short walk
