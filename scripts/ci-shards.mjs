@@ -9,6 +9,8 @@
 //   node scripts/ci-shards.mjs ran --dir <dir> --report <report.json>
 //     compares the run's JSON report with the plan, fails when a planned test did not run, and
 //     prints the planned time beside the real one (in the run's summary too), so aged timings show;
+//   node scripts/ci-shards.mjs taps --report <report.json>
+//     in the shard that ran phone-inp: how fast its taps were, green or red, in the run's summary;
 //   node scripts/ci-shards.mjs timings [run id ...]
 //     rewrites e2e/shard-timings.json from the blob reports of those green full CI runs (kept 7
 //     days), or of the last three. Needs `gh` and `unzip`. By hand, never in a CI run: the cuts
@@ -18,6 +20,7 @@
 import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -34,6 +37,7 @@ import {
   secondsOf,
   shardedUnits,
   splitUnits,
+  tapLines,
   testList,
   timingsOf,
 } from "./lib/ci-shards.mjs";
@@ -126,9 +130,21 @@ function ran(/** @type {Record<string, string>} */ args) {
     ),
   ];
   process.stdout.write(`Every planned test ran (${units.length} files).\n${lines.join("\n")}\n`);
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n\n")}\n`);
-  }
+  summarize(lines);
+}
+
+/** Into the run's summary page, each line a paragraph. @param {string[]} lines */
+function summarize(lines) {
+  if (!process.env.GITHUB_STEP_SUMMARY || lines.length === 0) return;
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n\n")}\n\n`);
+}
+
+/** Never a verdict: a run that wrote no report has already said why. */
+function taps(/** @type {Record<string, string>} */ args) {
+  const file = required(args, "report");
+  const lines = existsSync(file) ? tapLines(readJson(file)) : [];
+  process.stdout.write(`${lines.join("\n") || "No phone-inp taps in this shard."}\n`);
+  summarize(lines);
 }
 
 /** @param {string} path @param {string[]} [more] */
@@ -198,5 +214,6 @@ async function refresh(/** @type {string[]} */ given) {
 const [mode, ...rest] = process.argv.slice(2);
 if (mode === "plan") plan(options(rest));
 else if (mode === "ran") ran(options(rest));
+else if (mode === "taps") taps(options(rest));
 else if (mode === "timings") await refresh(rest);
-else throw new Error("usage: ci-shards.mjs plan | ran | timings (see the top of the file)");
+else throw new Error("usage: ci-shards.mjs plan | ran | taps | timings (see the top of the file)");

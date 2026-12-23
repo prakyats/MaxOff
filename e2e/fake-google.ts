@@ -455,10 +455,15 @@ const server = createServer(async (req, res) => {
     return void res.writeHead(499).end();
   }
   if (path === "/upload/drive/v3/files" && req.method === "PUT") {
-    const session = sessions.get(url.searchParams.get("upload_id") ?? "");
-    if (!session) return json(res, 404, { error: { code: 404, message: "Session gone" } });
+    const uploadId = url.searchParams.get("upload_id") ?? "";
+    const session = sessions.get(uploadId);
+    const gone = () => json(res, 404, { error: { code: 404, message: "Session gone" } });
+    if (!session) return gone();
     const range = String(req.headers["content-range"] ?? "");
     const answerStatus = () => {
+      // Read after a wait: cancelled meanwhile, or `reset` by the next test, whose files and
+      // sessions a request left over from the one before never touches.
+      if (!sessions.has(uploadId)) return gone();
       if (session.fileId && statusIncomplete.has(session.name)) {
         res.writeHead(308, { Range: `bytes=0-${session.size - 2}` });
         return void res.end();
@@ -530,8 +535,7 @@ const server = createServer(async (req, res) => {
     }
     // Cancelled while its last bytes were on the line (or already in this server's buffer, the page
     // long gone): as at Google, a cancelled session never becomes a file.
-    if (!sessions.has(url.searchParams.get("upload_id") ?? ""))
-      return json(res, 404, { error: { code: 404, message: "Session gone" } });
+    if (!sessions.has(uploadId)) return gone();
     if (session.received >= session.size && !session.fileId) finish(session);
     return answerStatus();
   }
