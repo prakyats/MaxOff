@@ -1,0 +1,22 @@
+# today-client-counts: handoff
+
+Branch `today-client-counts`, on `main` 7dce9d4d (the calm Today and the Drive connection). Small, and it goes out with the month close, whose builder joins it: no push of its own.
+
+**Why:** on 17 December 2026 the owner said of an Admin's My clients on Today: "just show them their clients and number of open tasks and number of deliverables done as it is so that they have a summary". The calm Today's row said one fact only (what is overdue, else how much is open). What he settled goes back.
+
+## What changed
+- **The line** (`today/client-counts.tsx`, `ClientCounts`): what is overdue first (the calm rows' red dot and words), then "2 open tasks" and "Deliverables 4/6 done", the words v4.10.3 had. One line under the client's name on a laptop and at 375 px; on a narrower phone or at large text a count moves down whole and the "·" stays with the words before it. The chip and "2 open" at the end of the row are gone.
+- **The rules, as they were:** `progressByClient` and `clientProgressLine` (`modules/client-work/domain/projects.ts`), `openTaskWords` (`modules/dashboards/domain/today.ts`).
+- **One read back:** the running months of the working projects (`readClientProgress`, `GET project_cycles`). The other read the calm Today dropped, the client labels, stays out: no row names a client from it. The pull request must declare it:
+
+```speed-ab-reads
++ [admin] GET /rest/v1/project_cycles
+```
+
+- The loading picture stops above My clients, so nothing in it changes. PRODUCT §4.7, the guide (an Admin's Today, two sentences) and the release notes say it.
+
+## Tests
+`client-counts.test.tsx`, `items.test.ts`, `today.test.ts`; `e2e/today-calm.spec.ts` (an Admin's day: "1 overdue · 2 open tasks · Deliverables 0/7 done").
+
+## For the walk (one step, as the test Admin)
+**Open Today, down to My clients** → under each client: what is overdue, if anything, then how many tasks are open and how many deliverables are done.

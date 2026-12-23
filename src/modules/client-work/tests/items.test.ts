@@ -26,8 +26,10 @@ import {
 } from "../domain/periods";
 import {
   clientDueOf,
+  clientProgressLine,
   clientWorkLine,
   dueByClient,
+  progressByClient,
   projectSummaries,
   readyToComplete,
 } from "../domain/projects";
@@ -400,6 +402,26 @@ describe("the Projects tab", () => {
       "held cancelled": false,
       working: false,
     });
+  });
+
+  it("adds up each client's current cycles (Today's My clients)", () => {
+    const sums = progressByClient([
+      {
+        id: "c1",
+        projectId: "p",
+        clientId: "k",
+        label: null,
+        states: ["done", "open", "cancelled"],
+      },
+      { id: "c2", projectId: "q", clientId: "k", label: null, states: ["approved", "carried"] },
+      { id: "c3", projectId: "r", clientId: "m", label: null, states: [] },
+    ]);
+    expect(sums.get("k")).toEqual({ total: 3, done: 2, closed: 1 });
+    expect(sums.get("m")).toEqual({ total: 0, done: 0, closed: 0 });
+    // The words, and none for a client with nothing now.
+    expect(clientProgressLine(sums.get("k"))).toBe("Deliverables 2/3 done");
+    expect(clientProgressLine(sums.get("m"))).toBeNull();
+    expect(clientProgressLine(undefined)).toBeNull();
   });
 
   it("says what is open and done on a client's work (the Clients list), never money", () => {

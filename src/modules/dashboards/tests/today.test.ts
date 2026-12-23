@@ -8,6 +8,7 @@ import {
   eventsStrip,
   heldEmailsLine,
   leaveRisks,
+  openTaskWords,
   leaveWindow,
   notNotedRisks,
   overdueRisks,
@@ -420,6 +421,7 @@ describe("the Admin's clients (decision 9)", () => {
       ["c1", 3, 1],
       ["c2", 0, 0],
     ]);
+    expect([0, 1, 3].map(openTaskWords)).toEqual(["0 open tasks", "1 open task", "3 open tasks"]);
   });
 });
 

@@ -1002,12 +1002,21 @@ test.describe("an Admin", () => {
       },
     });
 
-    // My clients: what is late, else how much is open; the rest is the client's page.
+    // My clients: what is late first, then both counts, the summary the owner asked for (17 Dec 2026).
+    // The Owner's Attention above leaves one more deliverable on this client when the whole file runs.
+    const projects = await serviceSelect<{ id: string }>(
+      `projects?client_id=eq.${ids.client}&select=id`,
+    );
+    const deliverables = await serviceSelect<{ id: string }>(
+      `project_items?project_id=in.(${projects.map(({ id }) => id).join(",")})&select=id`,
+    );
+    expect(deliverables.length).toBeGreaterThanOrEqual(items.length);
     const client = page
       .locator('[data-slot="today-client-row"]:visible')
       .filter({ hasText: clientName(info) });
-    await expect(client).toContainText("1 overdue");
-    await expect(client).not.toContainText("open");
+    await expect(client.locator('[data-slot="today-client-counts"]')).toHaveText(
+      `1 overdue · 2 open tasks · Deliverables 0/${deliverables.length} done`,
+    );
     await tapAndBack(page, client.getByRole("link"), {
       opens: new RegExp(`/clients/${ids.client}$`),
       shows: async () => {
