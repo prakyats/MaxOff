@@ -15,6 +15,7 @@ import {
   inviteFixturePerson,
   memberIdOf,
   pageHeader,
+  pageLive,
   removeClientFixture,
   removeFixturePerson,
   removeTasksTitled,
@@ -776,6 +777,7 @@ test.describe("More, for Owner and Admin", () => {
         page,
       }) => {
         await page.goto("/today");
+        await pageLive(page);
         await page.locator('[data-slot="bottom-nav"] [data-nav="more"]').click();
 
         const sheet = page.locator('[data-slot="more-sheet"]');
@@ -799,6 +801,7 @@ test.describe("More, for Owner and Admin", () => {
         page,
       }) => {
         await page.goto("/today");
+        await pageLive(page);
         await page.locator('[data-slot="bottom-nav"] [data-nav="more"]').click();
 
         const sheet = page.locator('[data-slot="more-sheet"]');
@@ -834,6 +837,7 @@ test.describe("More, for Owner and Admin", () => {
 
       test("Sign out asks first on Me, and cancelling leaves you signed in", async ({ page }) => {
         await page.goto("/me");
+        await pageLive(page);
         await page.getByRole("button", { name: "Sign out" }).click();
 
         // Notifications stop on the device (kickoff 3b decision 1), so a mis-tap must not do it.

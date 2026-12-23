@@ -264,13 +264,20 @@ test("the Owner's steps on the walk's own items: a panel's Approve taken back, A
       await expect(sheet(page)).toBeVisible();
     },
   );
+  // What an Admin still has to check is in This week (behind "See the week" when the week is full).
+  const toCheck = page
+    .locator('main [data-slot="day-week"] [data-slot="week-row"]:visible')
+    .filter({ hasText: TO_CHECK });
+  walked(info, "Today, This week, work an Admin still has to check", await toCheck.count());
   await press(info, page.locator('main [data-slot="today-see-all-approvals"] a:visible'));
   await expect(page).toHaveURL(/\/approvals\?all=all$/);
   await hydrated(page);
   await expect(rows).toHaveCount(count);
   await expect(page.locator('main [data-slot="approval-show-all"]')).toHaveCount(0);
-  await page.goBack();
-  await expect(page).toHaveURL(/\/today$/);
+  // The menu's own Approvals opens it calm again, also from there.
+  await press(info, page.locator('nav a[href="/approvals"]:visible').first());
+  await expect(page).toHaveURL(/\/approvals$/);
+  await expect(rows).toHaveCount(3);
   expect((await waiting()).length, "nothing was decided").toBe(leaves.length);
 });
 
@@ -318,6 +325,7 @@ test("the Crew's week: when, then the name, with the place and the client under 
       `${path}, this week's lines`,
       await week.locator('[data-slot="week-row"]').count(),
     );
+    walked(info, `${path}, holidays`, await week.locator('[data-kind="holiday"]').count());
     await openAndBack(page, info, line(VISIT).getByRole("link"), async () => {
       await expect(page).toHaveURL(new RegExp(`/tasks/${visit!.id}$`));
       await hydrated(page);

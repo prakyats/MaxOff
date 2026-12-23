@@ -770,6 +770,21 @@ export async function hydrated(page: Page): Promise<void> {
 }
 
 /**
+ * The page works, not only the shell (`hydrated`): its title bar hydrates with it, and the bell and the
+ * back control there mark themselves `data-live` then. For a test whose first act is a tap on the page:
+ * before that, a button's tap is lost and a plain link's loads the whole document (23 Dec 2026).
+ */
+export async function pageLive(page: Page): Promise<void> {
+  await hydrated(page);
+  await expectSettled(page);
+  await expect(
+    page.locator(
+      '[data-slot="header-bell"]:not([data-live]), [data-slot="page-back"]:not([data-live])',
+    ),
+  ).toHaveCount(0);
+}
+
+/**
  * The Owner's Approvals (owner 22 Dec 2026, the calm rows) with its long groups unfolded: on the
  * shared database other specs' rows may stand before a test's own, behind "Show all n".
  */

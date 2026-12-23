@@ -424,6 +424,7 @@ test.describe("the views are a view control (decisions 27, 32)", () => {
     await page.reload();
     await expect(tab(page, other)).toHaveAttribute("aria-current", "true");
     await expect(panel(page, other)).toBeVisible();
+    await live(page);
     await tab(page, "work").click();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
 
