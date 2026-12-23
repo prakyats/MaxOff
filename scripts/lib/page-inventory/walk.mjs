@@ -28,9 +28,11 @@ const MOST_PRESSES = 60;
 /** The same control under names that are data (a month's days, the guide's topics): so many are opened. */
 const MOST_ALIKE = 4;
 const DEEPEST = 3;
+/** What a task did and what was said on it: opened on the first three of its states in the list. */
+const ITS_PAST = /^(Chat|History)\b/;
 /** Never pressed, whatever the source says of a button by the same name. */
 const NEVER =
-  /^(sign out|log ?out|enable|turn on|send|approve$|delete$|save\b|install|refresh$|reload)/i;
+  /^(start (day|work)|sign out|log ?out|enable|turn on|send|approve$|delete$|save\b|install|refresh$|reload)/i;
 
 /** The page's rows and things in words that hold for any data. */
 export function readable(
@@ -207,37 +209,47 @@ export async function walk({
     const queue = [];
     /** @type {Set<string>} */
     const seen = new Set();
+    /** @type {Map<string, string[]>} */
+    const states = new Map();
+    for (const { path, page } of pages) {
+      const address = addressOf(path, base);
+      states.set(address, [...(states.get(address) ?? []), page]);
+    }
     const queueUp = (/** @type {string} */ path, /** @type {string} */ asked = "") => {
-      const pattern = addressOf(path, base);
-      if (!pattern.startsWith("/") || pattern.startsWith("/api/") || pattern.startsWith("/auth/"))
-        return;
+      const address = addressOf(path, base);
+      if (!asked) {
+        if (!address.startsWith("/") || /^\/(api|auth|open|#)/.test(address)) return;
+        // The same page in another view is worth a look for one plain choice ("?group=absent"), not
+        // for each of a report's months, sorts and periods together.
+        const query = new URL(address, base).searchParams;
+        if (
+          [...query.keys()].length > 1 ||
+          [...query.values()].some((value) => value.startsWith(":"))
+        )
+          return;
+      }
+      const pattern = asked ? address : address.replace(/#.*$/, "");
       // A listed page is opened whatever its pattern: the same page with a record in another state.
-      const key = asked ? path : pattern;
-      if (seen.has(key) || (!asked && seen.has(pattern))) return;
-      seen.add(key);
+      if (!asked && seen.has(pattern)) return;
       seen.add(pattern);
       if (only && !only.test(path)) return;
       queue.push({ path, page: asked || pattern });
     };
+    const listed = new Set(pages.map(({ page }) => page));
     for (const { path, page } of pages) queueUp(path, page);
 
     const worker = async () => {
       const page = await context.newPage();
-      /** @type {Set<import("@playwright/test").Request>} */
-      const busy = new Set();
+      /** What is on its way, by when it set off. @type {Map<import("@playwright/test").Request, number>} */
+      const busy = new Map();
       page.on("request", (request) => {
-        const headers = request.headers();
-        if (headers["next-router-prefetch"] || headers["purpose"] === "prefetch") return;
-        if (
-          ["image", "media", "font", "websocket", "eventsource", "ping"].includes(
-            request.resourceType(),
-          )
-        )
-          return;
-        busy.add(request);
+        if (/^(image|media|font|websocket|eventsource|ping)$/.test(request.resourceType())) return;
+        busy.set(request, performance.now());
       });
       page.on("requestfinished", (request) => busy.delete(request));
       page.on("requestfailed", (request) => busy.delete(request));
+      // A request cut off by the next page never says that it ended; none is waited for longer than this.
+      const waitedFor = () => [...busy.values()].some((since) => performance.now() - since < 3_000);
       const tool = {
         page,
         /**
@@ -257,8 +269,8 @@ export async function walk({
               })
               .catch(() => false);
             // What is on its way will change the page: rest again once it has come.
-            if (rest && busy.size === 0) return page.evaluate(pageMark);
-            if (busy.size > 0) await page.waitForTimeout(15);
+            if (rest && !waitedFor()) return page.evaluate(pageMark);
+            if (waitedFor()) await page.waitForTimeout(15);
           }
           return null;
         },
@@ -408,7 +420,8 @@ export async function walk({
         had: new Set(view.things.map(keyOf)),
       };
       if (lookRound) await explore(tool, home, "every page", [], shell, [], budget);
-      await explore(tool, home, where, [], own, [], budget);
+      // A view found on the way is read; its buttons are the ones of the page it is a view of.
+      if (listed.has(where)) await explore(tool, home, where, [], own, [], budget);
       if (budget.left <= 0) warnings.push(`${where}: stopped after ${MOST_PRESSES} presses`);
       log(
         `${role} ${width} ${where} ${MOST_PRESSES - budget.left} presses, ${Math.round(performance.now() - started)} ms`,
@@ -457,6 +470,8 @@ export async function walk({
       for (const thing of todo) {
         if (budget.left <= 0) return;
         const name = words.read(thing.name) || thing.slot;
+        const state = states.get(addresses.get(where) ?? "")?.indexOf(where) ?? 0;
+        if (opened.length === 0 && state >= 3 && ITS_PAST.test(name)) continue;
         const usual = opened.length === 0 ? constant.get(keyOf(thing)) : undefined;
         if (usual && usual.times >= 3) {
           keep(where, [name], usual.title, usual.things);

@@ -10,6 +10,9 @@ import { dirname, join, resolve } from "node:path";
 
 import ts from "typescript";
 
+/** Where a name has data in it: `Edit ${name}` is "Edit ¤". An "…" is the page's own. */
+const HOLE = "¤";
+
 /** @typedef {{ words: string, proved: boolean, why?: string }} NamedOpener `why`: the first call that could not be proved */
 /**
  * @typedef {{ slots: Set<string>, inside: Set<string>, names: NamedOpener[] }} Openers `inside`: parts
@@ -53,6 +56,21 @@ const TRUSTED = new Set([
   "releaseEditor",
   "requestEdit",
 ]);
+/**
+ * Buttons read by hand: their handler has a branch the proof can't follow, but the press by this name
+ * takes the one that opens something. File and what the press does beside each.
+ */
+const READ_BY_HAND = [
+  "Edit task", // tasks/components/task-menu.tsx: pick() → setOpen
+  "Change approver",
+  "Cancel task",
+  "Put on hold…",
+  "Reopen task",
+  "Resume…", // the same for a deadline that has passed (a plain "Resume" acts at once, never pressed)
+  "Decide it yourself", // the same: pick() → setDialog
+  "Add expense", // expenses/components/add-expense-button.tsx: opens the claim form
+  "Select", // client-work/components/cycle-items.tsx: turns on choosing rows
+];
 /** Libraries whose functions only compute. */
 const COMPUTES = /^(date-fns|date-fns-tz|clsx|tailwind-merge|react|react-dom)(\/|$)/;
 
@@ -165,6 +183,49 @@ export function provedOpeners(root) {
       return [];
     });
 
+  /** Everything else handed to a component, by "Component.prop": `edit={{ label, onSelect }}`. */
+  /** @type {Map<string, ts.Expression[]>} */
+  const objects = new Map();
+  /** The words handed to a component's label or name, by "Component.prop". */
+  /** @type {Map<string, string[]>} */
+  const texts = new Map();
+  /** A file's own top-level name, as written. */
+  const declarationText = (/** @type {ts.SourceFile} */ file, /** @type {string} */ name) => {
+    for (const statement of file.statements) {
+      if (ts.isFunctionDeclaration(statement) && statement.name?.text === name)
+        return statement.getText();
+      if (ts.isVariableStatement(statement))
+        for (const declaration of statement.declarationList.declarations)
+          if (declaration.name.getText() === name) return declaration.getText();
+    }
+    return undefined;
+  };
+  /** Set below: a name's words, through a prop or a list (`wordsBehind`); nothing while props are read. */
+  /** @type {{ words: (node: ts.Node, out: string[]) => void }} */
+  const behind = { words: () => {} };
+  const strings = (/** @type {ts.Node} */ node, /** @type {string[]} */ out) => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) out.push(node.text);
+    else if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node))
+      strings(node.expression, out);
+    else if (ts.isTemplateExpression(node)) {
+      let made = [node.head.text];
+      for (const span of node.templateSpans) {
+        /** @type {string[]} */
+        const words = [];
+        strings(span.expression, words);
+        behind.words(span.expression, words);
+        const known = new Set(words);
+        const options = known.size > 0 && known.size <= 6 ? [...known] : [HOLE];
+        made = made
+          .flatMap((start) => options.map((word) => `${start}${word}${span.literal.text}`))
+          .slice(0, 24);
+      }
+      out.push(...made);
+    } else if (ts.isConditionalExpression(node)) {
+      strings(node.whenTrue, out);
+      strings(node.whenFalse, out);
+    }
+  };
   /** Every handler handed to a component of ours, by "Component.prop". */
   /** @type {Map<string, ts.Expression[]>} */
   const handed = new Map();
@@ -176,6 +237,50 @@ export function provedOpeners(root) {
     const visit = (/** @type {ts.Node} */ node) => {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         elements.push(node);
+        const tag = tagOf(node);
+        for (const [name, value] of attributes(node)) {
+          if (typeof value !== "string") {
+            objects.set(`${tag}.${name}`, [...(objects.get(`${tag}.${name}`) ?? []), value]);
+          }
+          if (!/^(label|name|title|trigger|aria-label|tip|editLabel|addLabel)$/i.test(name))
+            continue;
+          /** @type {string[]} */
+          const words = [];
+          if (typeof value === "string") words.push(value);
+          else strings(value, words);
+          if (words.length === 0) words.push(HOLE); // data, somewhere it is used
+          const key = `${tag}.${name}`;
+          texts.set(key, [...(texts.get(key) ?? []), ...words]);
+        }
+        // <AfterPage load={loadMenu} props={{ onPick: pick }} />: the part it loads gets the handlers.
+        if (tag === "AfterPage") {
+          const given = new Map(attributes(node));
+          const load = given.get("load");
+          const props = given.get("props");
+          const from =
+            load === undefined || typeof load === "string"
+              ? ""
+              : (/import\([^)]*\)[\s\S]*?\.\s*([A-Z]\w+)/.exec(
+                  ts.isIdentifier(load) ? (declarationText(file, load.text) ?? "") : load.getText(),
+                )?.[1] ?? "");
+          if (
+            from &&
+            props !== undefined &&
+            typeof props !== "string" &&
+            ts.isObjectLiteralExpression(props)
+          ) {
+            for (const property of props.properties) {
+              const name = property.name?.getText() ?? "";
+              const value = ts.isPropertyAssignment(property)
+                ? property.initializer
+                : ts.isShorthandPropertyAssignment(property)
+                  ? property.name
+                  : undefined;
+              if (value === undefined || !/^on[A-Z]/.test(name)) continue;
+              handed.set(`${from}.${name}`, [...(handed.get(`${from}.${name}`) ?? []), value]);
+            }
+          }
+        }
         for (const [name, value] of attributes(node)) {
           if (
             typeof value === "string" ||
@@ -253,6 +358,16 @@ export function provedOpeners(root) {
     let up = fn.parent;
     while (up && ts.isCallExpression(up)) up = up.parent; // memo(…), forwardRef(…)
     return up && ts.isVariableDeclaration(up) && ts.isIdentifier(up.name) ? up.name.text : "";
+  };
+
+  /** The component a piece of JSX is drawn by, through its `map` callbacks. */
+  const componentAround = (/** @type {ts.Node} */ node) => {
+    for (let up = /** @type {ts.Node | undefined} */ (node.parent); up; up = up.parent) {
+      if (!isFunction(up)) continue;
+      const name = ownerName(up);
+      if (/^[A-Z]/.test(name)) return name;
+    }
+    return "";
   };
 
   /** @type {Map<ts.Node, boolean>} */
@@ -400,7 +515,8 @@ export function provedOpeners(root) {
 
   /** Every place that hands a component this handler hands down one that stays. @returns {boolean} */
   const handedStays = (/** @type {string} */ component, /** @type {string} */ prop) => {
-    if (!component) return false;
+    // A helper's own callback (`leave(() => setOpen(true))`): judged where it is handed over.
+    if (!/^[A-Z]/.test(component)) return true;
     const uses = handed.get(`${component}.${prop}`) ?? [];
     return uses.length > 0 && uses.every(valueStays);
   };
@@ -433,6 +549,13 @@ export function provedOpeners(root) {
           !ts.isIdentifier(value.left))
       );
     if (value.kind === ts.SyntaxKind.NullKeyword) return true;
+    if (ts.isPropertyAccessExpression(value) && ts.isIdentifier(value.expression)) {
+      const held = declarationOf(value.expression.text, value);
+      if (!held || !ts.isBindingElement(held) || !ts.isParameter(held.parent.parent)) return false;
+      const uses =
+        objects.get(`${ownerName(held)}.${(held.propertyName ?? held.name).getText()}`) ?? [];
+      return uses.length > 0 && uses.every((use) => partStays(use, value.name.text));
+    }
     if (ts.isIdentifier(value)) {
       if (value.text === "undefined") return true;
       const declaration = declarationOf(value.text, value);
@@ -449,6 +572,24 @@ export function provedOpeners(root) {
 
   /** The first call of the handler in hand that could not be proved, for the list of what is not. */
   let why = "";
+  /** One handler inside an object handed down, or no object at all. @returns {boolean} */
+  const partStays = (/** @type {ts.Expression} */ object, /** @type {string} */ part) => {
+    if (ts.isParenthesizedExpression(object) || ts.isAsExpression(object))
+      return partStays(object.expression, part);
+    if (ts.isConditionalExpression(object))
+      return partStays(object.whenTrue, part) && partStays(object.whenFalse, part);
+    if (object.kind === ts.SyntaxKind.NullKeyword || object.getText() === "undefined") return true;
+    if (ts.isBinaryExpression(object)) return partStays(object.right, part);
+    if (!ts.isObjectLiteralExpression(object)) return false;
+    for (const property of object.properties) {
+      if (property.name?.getText() !== part) continue;
+      if (ts.isPropertyAssignment(property)) return valueStays(property.initializer);
+      if (ts.isShorthandPropertyAssignment(property)) return valueStays(property.name);
+      if (ts.isMethodDeclaration(property)) return functionStays(property);
+    }
+    return false;
+  };
+
   /** Every call and every request under this node stays in the browser. @returns {boolean} */
   const callsStay = (/** @type {ts.Node} */ node) => {
     let ok = true;
@@ -474,6 +615,25 @@ export function provedOpeners(root) {
     };
     look(node);
     return ok;
+  };
+
+  /** A function handed over by its name; one written in place is read with the rest of the handler. */
+  const argumentStays = (/** @type {ts.Expression} */ argument) => {
+    if (!ts.isIdentifier(argument)) return true;
+    const declaration = declarationOf(argument.text, argument);
+    if (declaration === undefined) return true;
+    const holds =
+      ts.isFunctionDeclaration(declaration) ||
+      ts.isImportSpecifier(declaration) ||
+      (ts.isVariableDeclaration(declaration) &&
+        declaration.initializer !== undefined &&
+        (isFunction(declaration.initializer) ||
+          /^use(Callback|EffectEvent)\b/.test(declaration.initializer.getText())));
+    return (
+      !holds ||
+      staysHere(declaration) ||
+      (ts.isImportSpecifier(declaration) && !/^[a-z]\w*$/.test(argument.text))
+    );
   };
 
   /** @returns {boolean} */
@@ -508,17 +668,83 @@ export function provedOpeners(root) {
     const declaration = declarationOf(callee.text, call);
     if (declaration === undefined) return GLOBALS.has(callee.text);
     if (ts.isImportSpecifier(declaration) && GLOBALS.has(callee.text)) return true;
-    return staysHere(declaration);
+    return staysHere(declaration) && (call.arguments ?? []).every(argumentStays);
   };
 
   /** Words a control may be named by: its own label, the words between its ends. */
+  /**
+   * Words a name in the JSX stands for: a prop's, wherever the component is used; an entry's of a list
+   * (`entry.label`), every `label:` of the files that make the list.
+   */
+  /** The `label` of an object handed down (`edit={{ label: "Rename", onSelect }}`), if that is what it is. */
+  const objectLabels = (
+    /** @type {ts.PropertyAccessExpression} */ node,
+    /** @type {string[]} */ out,
+  ) => {
+    if (!ts.isIdentifier(node.expression)) return false;
+    const held = declarationOf(node.expression.text, node);
+    if (!held || !ts.isBindingElement(held) || !ts.isParameter(held.parent.parent)) return false;
+    const uses =
+      objects.get(`${ownerName(held)}.${(held.propertyName ?? held.name).getText()}`) ?? [];
+    const look = (/** @type {ts.Node} */ at) => {
+      if (ts.isPropertyAssignment(at) && at.name.getText() === "label")
+        strings(at.initializer, out);
+      else ts.forEachChild(at, look);
+    };
+    for (const use of uses) look(use);
+    return uses.length > 0;
+  };
+  const wordsBehind = (/** @type {ts.Node} */ node, /** @type {string[]} */ out) => {
+    if (ts.isIdentifier(node)) {
+      const declaration = declarationOf(node.text, node);
+      if (
+        declaration &&
+        ts.isBindingElement(declaration) &&
+        ts.isParameter(declaration.parent.parent)
+      ) {
+        out.push(
+          ...(texts.get(
+            `${ownerName(declaration)}.${(declaration.propertyName ?? declaration.name).getText()}`,
+          ) ?? []),
+        );
+      }
+    } else if (
+      ts.isPropertyAccessExpression(node) &&
+      node.name.text === "label" &&
+      objectLabels(node, out)
+    ) {
+      return;
+    } else if (ts.isPropertyAccessExpression(node) && node.name.text === "label") {
+      const component = componentAround(node);
+      const makers = new Set([node.getSourceFile()]);
+      for (const [key, values] of handed)
+        if (key.startsWith(`${component}.`))
+          for (const value of values) makers.add(value.getSourceFile());
+      const look = (/** @type {ts.Node} */ at) => {
+        if (ts.isPropertyAssignment(at) && at.name.getText() === "label")
+          strings(at.initializer, out);
+        ts.forEachChild(at, look);
+      };
+      for (const file of makers) look(file);
+    } else if (ts.isConditionalExpression(node)) {
+      wordsBehind(node.whenTrue, out);
+      wordsBehind(node.whenFalse, out);
+    } else if (ts.isBinaryExpression(node)) {
+      wordsBehind(node.left, out);
+      wordsBehind(node.right, out);
+    }
+  };
+  behind.words = wordsBehind;
   const labelsOf = (/** @type {ts.JsxOpeningLikeElement} */ el) => {
     /** @type {string[]} */
     const labels = [];
     for (const [name, value] of attributes(el)) {
       if (!/^(aria-label|label|title|children|tip)$/.test(name)) continue;
       if (typeof value === "string") labels.push(value);
-      else strings(value, labels);
+      else {
+        strings(value, labels);
+        wordsBehind(value, labels);
+      }
     }
     if (ts.isJsxOpeningElement(el)) {
       const inside = (/** @type {readonly ts.JsxChild[]} */ children) =>
@@ -526,7 +752,7 @@ export function provedOpeners(root) {
           .map((child) => {
             if (ts.isJsxText(child)) return child.text;
             if (ts.isJsxExpression(child) && child.expression)
-              return ts.isStringLiteral(child.expression) ? child.expression.text : "…";
+              return ts.isStringLiteral(child.expression) ? child.expression.text : HOLE;
             return " ";
           })
           .join("")
@@ -535,7 +761,10 @@ export function provedOpeners(root) {
       labels.push(inside(el.parent.children));
       const look = (/** @type {ts.Node} */ node) => {
         if (ts.isJsxElement(node)) labels.push(inside(node.children));
-        if (ts.isJsxExpression(node) && node.expression) strings(node.expression, labels);
+        if (ts.isJsxExpression(node) && node.expression) {
+          strings(node.expression, labels);
+          wordsBehind(node.expression, labels);
+        }
         if (!ts.isJsxAttributes(node)) ts.forEachChild(node, look);
       };
       for (const child of el.parent.children) look(child);
@@ -544,16 +773,7 @@ export function provedOpeners(root) {
       ...new Set(
         labels.map((label) => label.replace(/&apos;/g, "’").replace(/&ldquo;|&rdquo;/g, '"')),
       ),
-    ].filter((label) => /[A-Za-z]{2}/.test(label.replace(/…/g, "")));
-  };
-  const strings = (/** @type {ts.Node} */ node, /** @type {string[]} */ out) => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) out.push(node.text);
-    else if (ts.isTemplateExpression(node))
-      out.push([node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join("…"));
-    else if (ts.isConditionalExpression(node)) {
-      strings(node.whenTrue, out);
-      strings(node.whenFalse, out);
-    }
+    ].filter((label) => /[A-Za-z]{2}/.test(label.replaceAll(HOLE, "")));
   };
 
   /** @type {Set<string>} */
@@ -605,6 +825,7 @@ export function provedOpeners(root) {
       if (named && !ok) named.why ??= why || (submits ? "submits a form" : "handed down by a prop");
     }
   }
+  for (const words of READ_BY_HAND) names.set(words, { words, proved: true });
   for (const slot of doubtful) slots.delete(slot);
   for (const slot of doubtfulInside) inside.delete(slot);
   return { slots, inside, names: [...names.values()] };
@@ -619,8 +840,8 @@ export function openerCheck(openers) {
   const escape = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const patterns = openers.names.map(({ words, proved }) => ({
     proved,
-    weight: words.replace(/…/g, "").length,
-    pattern: new RegExp(`^${words.split("…").map(escape).join(".*")}…?$`, "s"),
+    weight: words.replaceAll(HOLE, "").length,
+    pattern: new RegExp(`^${words.split(HOLE).map(escape).join(".*")}$`, "s"),
   }));
   return (
     /** @type {{ own?: string | undefined, slot: string, name: string }} */ { own, slot, name },
