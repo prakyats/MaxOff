@@ -102,30 +102,33 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-today",
           title: "Read your Today screen",
-          summary: "Needs you, Team today, Attention, Attendance and This week.",
+          summary: "Needs you, Attention, Attendance, Team today and This week.",
           blocks: [
             text(
-              "Today answers one question: what needs you now. Today's date is under the title. Five blocks, in this order, and nothing appears twice: Needs you, Team today, Attention, Attendance, then This week. On a laptop, Team today and This week are a column on the right.",
+              "Today answers one question: what needs you now. Every line is a name and the one fact that decides it; tap the line for the rest. Nothing appears twice. In this order: Needs you, Attention, one line each for Attendance and this month's revenue, Team today, then This week. On a laptop, Team today and This week are a column on the right; on a phone, Team today comes after Attention.",
             ),
             steps(
               {
-                text: 'Read "Needs you" (highlighted): two lines per thing waiting, the name on the first, what it is and when on the second (an attendance day reads its state and day, such as “Absent (proposed) · Wed 2 Dec”; a long second line wraps onto a third), its button beside them. The number beside "Needs you" is the same as the Approvals badge; "Approvals" on its right opens them all. At most 5 rows, then "+N more · Approvals". Your own tasks due today follow, each with Open.',
+                text: 'Read "Needs you" (highlighted): who or what waits for you, and one fact: “Kiran · Leave · Mon 12 – Wed 14”, “Meera · Absent (proposed) · Thu 8”, or a task and its deadline (“Due today, 6 pm”). The button to decide is at the end of the line. The number beside "Needs you" is the same as the Approvals badge. At most 5 lines, then "+3 more" opens Approvals. Your own tasks due today come last, with › instead of a button; a meeting says when it starts, and its deadline when that is later (“Today, 10 am · due 6 pm”).',
                 shot: "owner/today",
               },
-              'Read "Team today": who is booked, free or away today, by first name (“Ravi · 2 – 4 pm · booked by Asha”), with Free now, Booked today and On leave on top. "See who\'s free today" explains it.',
-              'Read "Attention": only when something is wrong. Overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), tasks nobody has noted (amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached, and emails held back by the daily limit.',
+              'Read "Attention": only when something is wrong. Each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), tasks nobody has noted (amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached, and emails held back by the daily limit.',
               {
-                text: 'Read "Attendance" (highlighted): one card, In, Not started and On leave in big numbers. Someone who started but is not approved yet counts as In, never as Present. "Everyone" on its right opens the whole list.',
+                text: 'Read "Attendance" (highlighted): how many are in, then only what is out of the ordinary: "5 not started" in amber, "1 absent" and "1 didn\'t end yesterday" in red. Someone who started but is not approved yet counts as in. Tap the line to see everyone by name.',
                 shot: "owner/attendance-board",
               },
               {
-                text: 'Inside the card, rows appear only above zero, each opening the list: "2 await your OK" (amber, opens Approvals), "1 started late" (amber, highlighted), "3 stayed past end time", and in red anyone absent or who didn\'t end their day yesterday.',
+                text: 'A late start adds "1 late" to that line (highlighted). Who it is, and by how much, is in the list the line opens.',
                 shot: "owner/today-late-line",
               },
-              'Read "This week": up to seven days, one row per item: the time, the name or title, and at most one chip. A deadline reads "Due 6 pm"; someone on leave shows their name with "On leave" (or "Half day"); an overdue task says "Overdue". "See the week" opens the rest.',
+              'Read "Team today": who is booked, free or away today. "See who\'s free today" explains it.',
+              'Read "This week": the next seven days, one line each: the time, then the name. A deadline reads "Due 6 pm"; someone away from tomorrow reads "On leave · Meera until Fri 16" ("or later" when it goes on after these days). What another block already says is left out: your own tasks under Needs you, late tasks, and who is away today. So is anything already handed in or done. A shoot still to come stays, even when its deadline has passed. Tap a line for where it is and who is on it. "See the week" opens the rest.',
             ),
             note(
               'With nothing waiting, "Needs you" is one quiet line: "Nothing needs you right now." Your own overdue tasks are under Attention; all your tasks are in Tasks.',
+            ),
+            note(
+              'If a line says "Couldn\'t load 2 leave requests.", the signal dropped while Today was opening. The rest still works and nothing was changed: tap "Try again".',
             ),
           ],
           link: { href: "/today", label: "Open Today" },
@@ -137,16 +140,16 @@ export const OWNER_GUIDE: Guide = {
           summary: "Approve in one tap, approve the routine days together, or review first.",
           blocks: [
             text(
-              'Each row shows who it is about on the first line, and on the second what it is (Attendance, Leave, Extra work, Expense or Task) and when. How long it has waited shows only from a day: "1 day" in amber, red from three.',
+              'Each line has the one fact you decide on: the dates of a leave, the day of an attendance (“Present · started 10:12 am”), the hours of extra work, the amount and kind of an expense (“₹385 · Food”), or a task\'s deadline. The reason, the note, the receipt and what was handed in are one tap in. How long it has waited shows only from a day: "Waiting 1 day" in amber, red from three.',
             ),
             steps(
               { text: 'Open Today and find "Needs you" (highlighted).', shot: "owner/today" },
-              "Tap Approve to decide at once. Extra work shows Review instead, because you choose how much comp leave to grant.",
-              'Routine days come together as one row, such as "3 days, all on time": everyone chose Present and started on time. Tap "Approve all…": a sheet lists each person and their start time. Tap "Approve 3 days" to approve them all, or Cancel.',
-              "Tap anywhere else on a row to open the full review; on the routine days row, the same sheet as Approve all… opens. A tap on a row never approves anything; only a button does.",
+              "Tap Approve to decide at once. Extra work shows Review instead, because you choose how much comp leave to grant. Someone with several days waiting is one line, with Review.",
+              'Routine days come together as one line, such as "3 days, all on time": everyone chose Present and started on time. Tap "Approve all…": a sheet lists each person and their start time. Tap "Approve 3 days" to approve them all, or Cancel.',
+              "Tap anywhere else on a line to open the full review; on the routine days, the same sheet as Approve all… opens. A tap on a line never approves anything; only a button does.",
             ),
             next(
-              "After Approve, a 6-second Undo appears, for one row or for the routine days together.",
+              "After Approve, a 6-second Undo appears, for one line or for the routine days together.",
             ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
@@ -155,23 +158,23 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-team-today",
           title: "See who's free today",
-          summary: "The Team today card: who is free now, booked or away.",
+          summary: "The Team today card: who is booked, free or away.",
           blocks: [
             {
               kind: "text",
-              text: "Team today shows three counts: Free now (not on leave, not waiting on a leave request and not inside a booking at this moment), Booked today (at least one booking today) and On leave (a half day counts too). Under them is one line per person, by first name (with the last name’s initial when two people share it, “Ravi K”; the full name on hover): booked first by start time: the time and who booked it (“Ravi · 2 – 4 pm · booked by Asha”), with a dot in the booking type's colour (the type's name shows on hover), then free (“Free from 1 pm” once their bookings are over, “Free all day”), then away (“On leave”, “Half day”, and “Leave requested” in amber, which counts in no tile). It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
+              text: "Team today is a line per person, by first name (with the last name’s initial when two people share it, “Ravi K”; the full name on hover). Booked first, by start time, with who booked them: “Ravi · 2 – 4 pm · booked by Asha”, and a dot in the booking type’s colour (the type’s name shows on hover), or “Free from 1 pm” once their bookings are over. Someone away who is still booked shows both: “2 – 4 pm · booked by Asha · on leave”. Then everyone free all day, together on one line: “Free all day · Arjun, Asha, Joel”. Then away: “On leave”, “Half day”, or an amber hourglass beside the name of someone whose leave request is still waiting, booked or not. It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked.",
             },
             {
               kind: "steps",
               steps: [
-                "Open Today. On a laptop Team today sits on the right above This week; on a phone it comes right after Needs you.",
-                "Tap “Show all N” to see everyone in place; “Show fewer” folds it again.",
-                "Tap “Calendar ›” to open today on the Calendar, where the Day lists who is busy and free and “+ New task” books someone.",
+                "Open Today. On a laptop Team today sits on the right above This week; on a phone it comes after Attention.",
+                "When the list is long, tap “Show all 11 · 1 on leave” to see everyone in place: it says who is away among the names it hides. “Show fewer” folds it again.",
+                "Tap “Calendar ›” to open today on the Calendar, where the Day says where each booking is and what it is, and “+ New task” books someone.",
               ],
             },
             {
               kind: "note",
-              text: "You show on the list only when booked, and are never counted as free or on leave. Nothing is booked from the card: it is an overview.",
+              text: "You are never on this list: your own tasks are under Needs you and This week. Nothing is booked from the card: it is an overview.",
             },
           ],
           link: { href: "/today", label: "Open Today" },
@@ -190,9 +193,11 @@ export const OWNER_GUIDE: Guide = {
           title: "See everyone today",
           summary: "Everyone expected today, grouped by where they stand.",
           blocks: [
-            text("The list shows everyone expected today."),
+            text(
+              'The list shows everyone expected today. A row says what is out of the ordinary about their day: "Late 22 min" with the reason, "Stay until 8 pm", "Stayed past end time" or "Asked to leave early".',
+            ),
             steps(
-              'Open Today and tap the "Attendance" heading.',
+              'Open Today and tap the "Attendance" line.',
               {
                 text: "Tap a filter (highlighted): Everyone, Waiting, Not started, Present, On leave, Absent or End not recorded.",
                 shot: "owner/everyone-today",
@@ -200,7 +205,9 @@ export const OWNER_GUIDE: Guide = {
               "Tap a person to open their page.",
             ),
             next("The person's page opens."),
-            note('"End not recorded" is about yesterday: people who never ended their day.'),
+            note(
+              '"End not recorded" is about yesterday: people who never ended their day. Under Everyone they come first, as "Didn\'t end yesterday".',
+            ),
           ],
           link: { href: "/today/people", label: "Open Everyone today" },
           keywords: ["present", "absent", "who is in", "attendance board"],
@@ -241,7 +248,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Approve it, or ask them to stay. Only you decide.",
           blocks: [
             text(
-              `Before their day's end time (6 pm, later on a shoot day or after "Stay until"), an Admin or ${CREW} member asks to leave early with a reason. You get a push, the Approvals badge counts it, and it waits at the top of Approvals, under "Leaving early", and first in Today's "Needs you" (tap "Approve" there, or the row for Stay).`,
+              `Before their day's end time (6 pm, later on a shoot day or after "Stay until"), an Admin or ${CREW} member asks to leave early with a reason. You get a push, the Approvals badge counts it, and it waits at the top of Approvals, under "Leaving early", and first in Today's "Needs you" (tap "Approve" there, or the line for their reason and Stay).`,
             ),
             steps(
               "Open Approvals.",
@@ -257,7 +264,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             next("They are told your answer at once."),
             note(
-              'A late start notifies nobody: Today\'s Attendance card shows "N started late" in amber, and the end-of-day report names who and why.',
+              'A late start notifies nobody: Today\'s Attendance line says "1 late", and the end-of-day report names who and why.',
             ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
@@ -269,7 +276,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Set Stay until on a person's row; they are told at once.",
           blocks: [
             steps(
-              'Open Today, then "Attendance ›" for everyone today.',
+              'Open Today and tap the "Attendance" line for everyone today.',
               "Tap ⋯ at the end of the person's row. It shows only while their day is started and not ended.",
               {
                 text: 'Pick a time later today, after the end time, and tap "Set 8 pm" (highlighted; the button names the time). "Keep 6 pm" leaves it as it is.',
@@ -298,6 +305,9 @@ export const OWNER_GUIDE: Guide = {
             ),
             text(
               'A full day of ½ comp + ½ leave is one row, such as "Full day · ½ comp (morning) + ½ leave": Approve or Reject decides both halves. A half day says which half is off, such as "Half day · comp · afternoon off".',
+            ),
+            text(
+              'Someone who wants to change or cancel approved leave sends a new request, and it says so: "Change to half day", "Cancel leave". Open it to see which leave it replaces. Approving it replaces or cancels that leave.',
             ),
             note("A reason is required to reject a request."),
           ],
@@ -2386,21 +2396,20 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-today-revenue",
           title: "This month's revenue on Today",
-          summary:
-            "One row at the end of Today's main list, its amounts hidden until you tap Show.",
+          summary: "One line under Attendance, its amounts hidden until you tap Show.",
           blocks: [
             text(
-              'The last row of Today\'s main list (above "This week" on a phone) reads, for example, "December · ₹ ••• of ₹ •••" over "Revenue achieved", with a Show button beside it. The amounts are hidden, so they are not on screen when someone looks over your shoulder.',
+              'The line under "Attendance" on Today reads "December revenue", then "₹ ••• of ₹ •••" and a Show button. The amounts are hidden, so they are not on screen when someone looks over your shoulder.',
             ),
             steps({
               text: "Tap Show (highlighted): the figures are fetched at that moment (a short grey bar while they come) and shown; tap Hide to hide them again. Tap the words to open Revenue.",
               shot: "owner/today-revenue",
             }),
             next(
-              'It then reads "December · ₹45,000 of ₹1,20,000", and under it "Revenue achieved" with what needs a look: "On hold ₹12,000" is the part still waiting on projects you put on hold, the same amount as the Revenue page\'s On hold; "2 not priced" means deliverables added this month still need a price; "1 with no amount" is a project of the month without an amount.',
+              'It then reads "₹45,000 of ₹1,20,000": the month\'s Achieved, of its Potential, the same figures as the Revenue page. Under it is only what needs a look: "On hold ₹12,000" is the part still waiting on projects you put on hold, the same amount as the Revenue page\'s On hold; "2 not priced" means deliverables added this month still need a price; "1 with no amount" is a project of the month without an amount.',
             ),
             note(
-              `The figures are never part of Today itself, only fetched when you tap, and they are hidden again whenever Today opens. If they can't load, the row says "Revenue couldn't load"; Show tries again. Admins and ${CREW} never see this line.`,
+              `The figures are never part of Today itself, only fetched when you tap, and they are hidden again whenever Today opens. If they can't load, the line says "Couldn't load"; Show tries again. Admins and ${CREW} never see this line.`,
             ),
           ],
           keywords: ["today", "revenue", "achieved", "hidden", "masked", "this month", "money"],
@@ -2765,7 +2774,7 @@ export const OWNER_GUIDE: Guide = {
               "Tap a row to open the project on that deliverable's cycle.",
             ),
             next(
-              'Today shows "N deliverables overdue" in red when any are late. Tap it to open this list filtered to overdue.',
+              "When any are late, Today's Attention names whose they are in red (\"Ravi's clients · 2 overdue\"). Tap the line for By Admin.",
             ),
             note(
               '"Yours" holds the clients you run and the clients without an Admin, in one group.',
@@ -2964,7 +2973,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Weekly off days and the holiday list.",
           blocks: [
             text(
-              'Days off & holidays holds the weekly off days and the list of holidays. On those days the Attendance heading on Today reads "Attendance · Day off".',
+              'Days off & holidays holds the weekly off days and the list of holidays. On those days the Attendance line on Today reads "Day off", and counts only who came in.',
             ),
             note(
               'A holiday still ahead has a bin ("Remove ‹name›"). On its day and after it stays, with no bin: it already counted for attendance and leave.',

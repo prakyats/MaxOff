@@ -26,13 +26,20 @@ import {
   USERS,
   streamedHeights,
 } from "./helpers";
-import { addISTDays, istInstant, istWeekday, systemClock, todayIST } from "../src/core/time";
-import { WEEK_ROWS_SHOWN } from "../src/modules/dashboards/domain/week";
+import {
+  addISTDays,
+  formatIST,
+  istInstant,
+  istWeekday,
+  systemClock,
+  todayIST,
+} from "../src/core/time";
+import { OWNER_WEEK_ROWS } from "../src/modules/dashboards/domain/week";
 
 /**
  * The day screens (6A; Kickoff 6 decisions 1–12, 22, 23): Crew's My Day under the attendance
- * strip, the Owner's Today (counts → approvals → Needs you → the rest, the full board one tap
- * deeper), the Admin's Today and work report, the Owner's today line on a person, live updates
+ * strip, the Owner's Today (Needs you → Attention → attendance and revenue in a line each, the full
+ * board one tap deeper), the Admin's Today and work report, the Owner's today line on a person, live updates
  * through the bell's Realtime client, and RLS holding for Realtime. Each project has its own Crew
  * member and Admin (`day-<role>-<project>`, the seed), so the projects never share one; the Owner
  * is shared, so the Owner's checks look for this project's own rows, never a count. On a phone
@@ -173,10 +180,22 @@ test.describe("Crew: My Day (6.1)", () => {
       more: {
         event_date: tomorrow,
         event_start_at: istInstant(tomorrow, "10:00"),
+        event_end_at: istInstant(tomorrow, "12:00"),
         location: "Studio 3",
       },
     });
     await rpcAs(crew(info), PASSWORD, "task_acknowledge", { task_id: shoot });
+    // Due today with someone else, and a brief with a pasted address: what they need to deliver.
+    const withAdmin = await adminCreates(info, {
+      title: `${prefix}due today`,
+      assignees: [crewId, await memberIdOf(admin(info))],
+      due: later,
+      more: {
+        description: "10 product photos.\nLike this https://example.com/very/long/address one.",
+      },
+    });
+    await rpcAs(crew(info), PASSWORD, "task_acknowledge", { task_id: withAdmin });
+    await moveDue(info, withAdmin, istInstant(todayIST(), "23:59"));
 
     await signIn(page, crew(info), PASSWORD);
     await expect(page).toHaveURL(/\/my-day$/);
@@ -195,6 +214,14 @@ test.describe("Crew: My Day (6.1)", () => {
     const overdueBox = await overdueSection.boundingBox();
     expect(stripBox!.y).toBeLessThan(notNotedBox!.y);
     expect(notNotedBox!.y).toBeLessThan(overdueBox!.y);
+    // Their row says who is with them and what to hand in (owner 22 Dec 2026): the brief in one run
+    // of words, a pasted address as "(link)"; the whole of it is on the task's page.
+    const dueToday = section(page, "my-day-group-due_today")
+      .locator('[data-slot="task-row"]')
+      .filter({ hasText: `${prefix}due today` });
+    await expect(dueToday.locator('[data-slot="task-row-note"]')).toHaveText(
+      `With Test Day Admin (${info.project.name}) · 10 product photos. Like this (link) one.`,
+    );
     // Upcoming is never exception rows (decision 1): since V5b (major change 1, FINAL 8) it is
     // named in This week, by its day and time, opening the task.
     await expect(taskRow(page, `${prefix}upcoming`)).toHaveCount(0);
@@ -214,7 +241,14 @@ test.describe("Crew: My Day (6.1)", () => {
       .locator(`[data-slot="week-day"][data-date="${tomorrow}"] [data-slot="week-row"]`)
       .filter({ hasText: `${prefix}shoot` });
     await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("10 am");
-    await expect(event.locator('[data-slot="week-row-detail"]')).toContainText("Studio 3");
+    // Until when, then where (owner 22 Dec 2026: the Crew see everything they need to turn up).
+    await expect(event.locator('[data-slot="week-row-detail"]')).toHaveText(
+      "until 12 pm · Studio 3",
+    );
+    // Nothing twice: the week leaves out what the list beside it says.
+    for (const said of ["due today", "not noted", "overdue"]) {
+      await expect(week).not.toContainText(`${prefix}${said}`);
+    }
     await expect(event.getByRole("link")).toHaveAttribute("href", `/tasks/${shoot}`);
     // PP-crew-2: Suggest a task is a quiet link at the foot; no sign-out row (decision 3).
     const suggest = page.locator('[data-slot="suggest-task"]');
@@ -370,7 +404,7 @@ test.describe("Crew: My Day (6.1)", () => {
 test.describe("the Owner's Today (6.2)", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("Needs you first, then Attention (the overdue task), then the card and the week, in that order (v3.2, one truth spec §A)", async ({
+  test("Needs you first, then Attention (the overdue task), then attendance and revenue, and the week (22 Dec 2026)", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "mobile-lg", "the flow runs at 1280 and 375px");
@@ -383,7 +417,8 @@ test.describe("the Owner's Today (6.2)", () => {
       due: istInstant(workingDay(5), "18:00"),
     });
     await rpcAs(crew(info), PASSWORD, "task_acknowledge", { task_id: late });
-    await moveDue(info, late, istInstant(addISTDays(todayIST(), -1), "18:00"));
+    // Late since early today: a deadline of the week's own first day, which the week must leave out.
+    await moveDue(info, late, istInstant(todayIST(), "00:01"));
     // A task due today: a deadline row in This week.
     const dueToday = await adminCreates(info, {
       title: `${prefix}due today`,
@@ -405,21 +440,24 @@ test.describe("the Owner's Today (6.2)", () => {
 
     await page.goto("/today");
     await hydrated(page);
-    // v3.2 (one truth spec §A): Needs you (the approvals; with none waiting, its one quiet line),
-    // then Attention (only when something is red: here the overdue task), then the attendance
-    // card. This week is under them on a phone, and from an 896 px content width (a 1280 px
-    // laptop) the right column beside them (major change 1), checked after the order.
-    const order = [
+    // Needs you (the approvals; with none waiting, its one quiet line), then Attention (only when
+    // something is red: here the overdue task), then attendance and the month's revenue, a line
+    // each. On a phone Team today comes after Attention and This week is last; from an 896 px
+    // content width (a 1280 px laptop) both are the right column (major change 1), checked after.
+    const always = [
       ':is([data-slot="today-approvals"], [data-slot="today-approvals-empty"])',
       '[data-slot="today-attention"]',
-      '[data-slot="today-attendance-card"]',
-      ...(isPhone(info) ? ['[data-slot="today-events"]'] : []),
+      '[data-slot="today-glance"]',
     ];
-    const always = [
-      order[0],
-      '[data-slot="today-attention"]',
-      '[data-slot="today-attendance-card"]',
-    ];
+    const order = isPhone(info)
+      ? [
+          always[0]!,
+          always[1]!,
+          '[data-slot="team-today-narrow"]',
+          always[2]!,
+          '[data-slot="today-events"]',
+        ]
+      : always;
     await expect(page.locator('[data-slot="today-attention"]:visible').first()).toBeVisible();
     let previous = -1;
     for (const selector of order) {
@@ -442,7 +480,7 @@ test.describe("the Owner's Today (6.2)", () => {
       expect(week!.x).toBeGreaterThanOrEqual(main!.x + main!.width);
       expect(Math.abs(week!.y - main!.y)).toBeLessThanOrEqual(1);
     }
-    // No "Needs you" list of people: the card's counts carry them (decision 24).
+    // No "Needs you" list of people: the attendance line carries them (decision 24).
     await expect(page.locator('[data-slot="today-needs-you"]')).toHaveCount(0);
     await expect(page.locator("main")).not.toContainText("Everyone's in.");
     // PP-today-1: the date line under the title ("Thursday, 22 October").
@@ -451,10 +489,6 @@ test.describe("the Owner's Today (6.2)", () => {
     );
     if (isPhone(info)) await expect(page.locator('[data-slot="day-date"]')).toHaveText(dateWords);
     else await expect(pageHeader(page).locator("p").first()).toHaveText(dateWords);
-    // PP-today-5: a risk's reason is a chip ("3 h late" red), its plain words the meta line.
-    await expect(
-      page.locator('[data-slot="risk-row"] [data-slot="badge"][data-tone="danger"]').first(),
-    ).toContainText(" late");
     // Nothing that has no data yet (decision 4): no item approvals or client progress, and no
     // revenue but v2.5's own line at the end (R5), its amounts masked (`revenue-daily.spec`).
     const outsideTheLine = await page.locator("main").evaluate((main) => {
@@ -470,29 +504,37 @@ test.describe("the Owner's Today (6.2)", () => {
       .locator('[data-slot="risk-row"]')
       .filter({ hasText: `${prefix}late for the Owner` });
     await expect(risk).toHaveCount(1);
-    await expect(risk).toContainText(crewName(info));
-    // The one row anatomy for every risk row alike: the title, the plain meta line, one reason
-    // chip (red or amber, never colour alone), then ›; no dot and no icon but the chevron.
+    // A name and what is wrong with it (owner 22 Dec 2026): the task and how late it is. Whom it is
+    // with is their photo, said to a screen reader and in the tooltip; the rest is on the task.
+    await expect(risk.locator('[data-slot="approval-title"]')).toHaveText(
+      `${prefix}late for the Owner, ${crewName(info)}`,
+    );
+    await expect(risk.locator('[data-slot="approval-title"] .sr-only')).toHaveText(
+      `, ${crewName(info)}`,
+    );
+    await expect(risk.getByRole("link")).toHaveAttribute("title", crewName(info));
+    await expect(risk.locator('[data-slot="person-avatar"]')).toHaveCount(1);
+    const wrong = risk.locator('[data-slot="approval-waiting"]');
+    await expect(wrong, "an overdue row's dot is red").toHaveAttribute("data-tone", "danger");
+    await expect(wrong).toHaveText(/^\d+ (min|h|days?) late$/);
+    await expect(risk.locator('[data-slot="approval-detail"]')).toHaveCount(0);
+    // Every risk row alike: the title, one dot with its words (red or amber, never colour alone),
+    // then ›; no chip and no icon but the chevron.
     const riskRows = page.locator('[data-slot="risk-row"]:visible');
     for (let index = 0; index < (await riskRows.count()); index++) {
       const row = riskRows.nth(index);
-      await expect(row.locator('[data-slot="status-dot"]')).toHaveCount(0);
+      await expect(row.locator('[data-slot="badge"], [data-slot="status-dot"]')).toHaveCount(0);
       await expect(row.locator("svg")).toHaveCount(1);
-      await expect(row.locator('[data-slot="risk-detail"]')).toHaveCount(1);
-      const chip = row.locator('[data-slot="badge"]');
-      await expect(chip).toHaveCount(1);
-      expect(await chip.getAttribute("data-tone")).toMatch(/^(danger|attention)$/);
+      const alert = row.locator('[data-slot="approval-waiting"]');
+      await expect(alert).toHaveCount(1);
+      await expect(alert).toHaveText(/\S/);
+      expect(await alert.getAttribute("data-tone")).toMatch(/^(danger|attention)$/);
     }
-    await expect(risk.locator('[data-slot="risk-detail"]')).toHaveText(crewName(info));
-    await expect(
-      risk.locator('[data-slot="badge"][data-tone="danger"]'),
-      "an overdue row's chip is red",
-    ).toHaveText(/^\d+ (min|h|days?) late$/);
 
-    // This week in day blocks (the owner's final note, 2026-10-09): a block per day with something
-    // in it, its rows a time on the left and the words on the right; each deadline by name and
-    // time, its chip only for an exception (PP-today-4; v3.2); this project's Crew member's leave is one grouped row,
-    // never "1 on leave" a day, and never repeats its block's day; "Calendar ›" in the header.
+    // This week as an agenda (owner 22 Dec 2026: "a task name is enough"): a block per day with
+    // something in it, each row when, then the name; no chip, no place and no ›. This project's Crew
+    // member's leave is one grouped row, never "1 on leave" a day. What the page already says is
+    // left out: late work is Attention's, who is away today is Team today's.
     const week = section(page, "today-events");
     await expect(week.locator('[data-slot="week-day"]').first()).toBeVisible();
     const labels = await week.locator('[data-slot="week-day-label"]').allInnerTexts();
@@ -500,44 +542,52 @@ test.describe("the Owner's Today (6.2)", () => {
       expect(label).toMatch(/^(Today|Tomorrow|[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2})$/);
     }
     const todayBlock = week.locator(`[data-slot="week-day"][data-date="${todayIST()}"]`);
-    await expect(todayBlock.locator('[data-slot="week-day-label"]')).toHaveText("Today");
+    // No block for a day with nothing left to say (after 11 pm IST this test's task is late).
+    if ((await todayBlock.count()) > 0) {
+      await expect(todayBlock.locator('[data-slot="week-day-label"]')).toHaveText("Today");
+    }
     // This test's task due today is a row by name (PP-today-4), unless the shared week is already
-    // at its cap: a day lists its holiday, leave and events before its deadlines, and the week
-    // shows at most WEEK_ROWS_SHOWN rows (`week.ts`), so on a database where other specs put
-    // eight or more people on leave today, today's deadlines are behind "See the week" (proved
-    // 2 Nov: nine approved leaves today hid the row). The cut is then what is checked.
+    // at its cap: a day lists its holiday, leave and events before its deadlines, and the Owner's
+    // week shows at most OWNER_WEEK_ROWS rows (`week.ts`), so on a database where other specs put
+    // more than that in today, today's deadlines are behind "See the week" (proved 2 Nov: nine
+    // approved leaves today hid the row). The cut is then what is checked.
     const due = todayBlock
       .locator('[data-slot="week-row"][data-kind="due"]')
       .filter({ hasText: `${prefix}due today` });
-    if ((await due.count()) === 0) {
-      await expect(todayBlock.locator('[data-slot="week-row"]')).toHaveCount(WEEK_ROWS_SHOWN);
+    // Once 11 pm IST has passed (a late run) the task is overdue: Attention's, no longer the week's.
+    if (systemClock().getTime() > Date.parse(istInstant(todayIST(), "23:00"))) {
+      await expect(due).toHaveCount(0);
+      await expect(
+        page.locator('[data-slot="risk-row"]').filter({ hasText: `${prefix}due today` }),
+      ).toHaveCount(1);
+    } else if ((await due.count()) === 0) {
+      await expect(todayBlock.locator('[data-slot="week-row"]')).toHaveCount(OWNER_WEEK_ROWS);
       await expect(week.locator('[data-slot="today-see-the-week"]')).toBeVisible();
     } else {
       await expect(due).toHaveCount(1);
-      // v3.2.1: a deadline's time column says so: "Due 11 pm".
+      // A deadline's time column says so: "Due 11 pm".
       await expect(due.locator('[data-slot="week-row-when"]')).toHaveText("Due 11 pm");
       await expect(due.locator('[data-slot="week-row-title"]')).toHaveText(`${prefix}due today`);
-      // v3.2: a plain deadline shows only its time; a chip only for an exception: once 11 pm IST
-      // has passed (a late run), it is overdue and says so.
-      const passed = systemClock().getTime() > Date.parse(istInstant(todayIST(), "23:00"));
-      if (passed) await expect(due.locator('[data-slot="badge"]')).toHaveText("Overdue");
-      else await expect(due.locator('[data-slot="badge"]')).toHaveCount(0);
       await expect(due.getByRole("link")).toHaveAttribute("href", `/tasks/${dueToday}`);
     }
+    // The late task is said once, in Attention.
+    await expect(week).not.toContainText(`${prefix}late for the Owner`);
     const rows = week.locator('[data-slot="week-row"]');
+    expect(await rows.count()).toBeLessThanOrEqual(OWNER_WEEK_ROWS);
     for (let index = 0; index < (await rows.count()); index++) {
       const row = rows.nth(index);
       await expect(row.locator('[data-slot="week-row-when"]')).toHaveText(
-        /^(All day|\d{1,2}(?::\d{2})? (am|pm)|Due \d{1,2}(:\d{2})? (am|pm))$/,
+        /^(Holiday|On leave|Half day|All day|\d{1,2}(?::\d{2})? (am|pm)|Due \d{1,2}(:\d{2})? (am|pm))$/,
       );
       await expect(row.locator('[data-slot="week-row-title"]')).toHaveText(/\S/);
+      await expect(row.locator('svg, [data-slot="badge"]')).toHaveCount(0);
       const kind = await row.getAttribute("data-kind");
       if (kind === "event" || kind === "due") {
         await expect(row.getByRole("link")).toHaveAttribute("href", /^\/tasks\//);
       }
     }
     // The leave row sits in its first day's block, right after any holiday, so it shows unless
-    // the shared week is already past its cap (five days, eight rows), which says "See the week".
+    // the shared week is already past its cap (five days, six rows), which says "See the week".
     const leaveBlock = week.locator(`[data-slot="week-day"][data-date="${workingDay(1)}"]`);
     if ((await leaveBlock.count()) === 0) {
       await expect(week.locator('[data-slot="today-see-the-week"]')).toBeVisible();
@@ -545,19 +595,21 @@ test.describe("the Owner's Today (6.2)", () => {
     const leaveRows = week
       .locator('[data-slot="week-row"][data-kind="leave"]')
       .filter({ hasText: crewName(info) });
-    const leaveShown = (await leaveBlock.count()) > 0;
-    await expect(leaveRows).toHaveCount(leaveShown ? 1 : 0);
-    if (leaveShown) {
-      await expect(leaveRows.locator('[data-slot="week-row-when"]')).toHaveText("All day");
-      // v3.2.1: one row per item: the person, the span's end under the name, one chip; never
-      // "X on leave" beside an "On leave" chip.
-      await expect(leaveRows.locator('[data-slot="week-row-title"]')).toHaveText(crewName(info));
-      await expect(leaveRows.locator('[data-slot="week-row-detail"]')).toHaveText(/^until \S/);
-      await expect(leaveRows.locator('[data-slot="week-row-chip"]')).toHaveText("On leave");
-      await expect(leaveRows).not.toContainText(" on leave");
+    if ((await leaveRows.count()) === 0) {
+      // Cut inside the block (its other rows came first): the rest is behind "See the week".
+      await expect(week.locator('[data-slot="today-see-the-week"]')).toBeVisible();
+    } else {
+      await expect(leaveRows).toHaveCount(1);
+      await expect(leaveRows.locator('[data-slot="week-row-when"]')).toHaveText("On leave");
+      // The person and the span's end in one line, the leave said once.
+      const name = crewName(info).replace(/[()]/g, "\\$&");
+      await expect(leaveRows.locator('[data-slot="week-row-title"]')).toHaveText(
+        new RegExp(`^${name} until \\S`),
+      );
     }
     await expect(week).not.toContainText(/\d+ on leave/);
-    await expect(week.locator('[data-slot="open-calendar"]')).toHaveCount(1);
+    // Team today beside it has the way to the Calendar; the week ends in "See the week" when cut.
+    await expect(week.locator('[data-slot="open-calendar"]')).toHaveCount(0);
 
     // v3.2: no "Today's tasks" line (nothing twice: the deadlines are in This week, the overdue in
     // Attention).
@@ -565,7 +617,7 @@ test.describe("the Owner's Today (6.2)", () => {
     await resetAttendanceAndLeave(crewId);
   });
 
-  test("Needs you: two lines per row, one button each, how long it waited only from a day; +n more only when cut (v3.2.1)", async ({
+  test("Needs you: a name and its one fact, one button each, how long it waited only from a day; +n more only when cut (22 Dec 2026)", async ({
     page,
   }, info) => {
     const crewId = await memberIdOf(crew(info));
@@ -612,6 +664,11 @@ test.describe("the Owner's Today (6.2)", () => {
           const waited = row.querySelector<HTMLElement>('[data-slot="approval-waiting"]');
           const detail = row.querySelector('[data-slot="approval-detail"]');
           return {
+            group: row.getAttribute("data-group"),
+            // A row from 26 rem wide is one line (`CompactLine`): a laptop's.
+            wide:
+              (row.querySelector('[data-slot="approval-row-open"] > span')?.clientWidth ?? 0) >=
+              26 * 16,
             kind: row.querySelector('[data-slot="approval-kind"]')?.textContent?.trim() ?? "",
             buttons: buttons.map((button) => ({
               label: button.innerText.trim(),
@@ -630,25 +687,17 @@ test.describe("the Owner's Today (6.2)", () => {
         }),
       );
       for (const row of measured) {
-        // The kind's words: shown from `sm`, still the row's first words for a screen reader.
-        // v1.9 W4 Q2: early-leave requests too ("Leaving early", "Left early"), first.
-        // v3.4 (owner): an attendance row has no kind; its line 2 starts with the state and day.
-        expect([
-          "Leaving early",
-          "Left early",
-          "",
-          "Leave",
-          "Extra work",
-          "Expense",
-          "Task",
-        ]).toContain(row.kind);
+        // The kind's words. v1.9 W4 Q2: early-leave requests too ("Leaving early", "Left early"),
+        // first. An attendance day, extra work and a task have none: their own words say it ("Absent
+        // (proposed) · Mon 21", "Overtime 2 h · Sun 20", "Due Mon 21 Dec").
+        expect(["Leaving early", "Left early", "", "Leave", "Expense"]).toContain(row.kind);
         // One button: Approve, or Review where the decision needs the review (as on Approvals).
         // Outlined and neutral in every row, Approve and Review alike: no solid button repeated
         // down the list (owner 2026-10-09, ARCHITECTURE §14.1), and a 44px target on a phone.
         expect(row.buttons).toHaveLength(1);
         const [button] = row.buttons;
         expect(button?.label).toBe(
-          row.kind === "Extra work" || row.kind === "Expense" ? "Review" : "Approve",
+          row.group === "extra-work" || row.group === "expenses" ? "Review" : "Approve",
         );
         expect(button?.variant).toBe("secondary");
         if (isPhone(info)) {
@@ -656,25 +705,25 @@ test.describe("the Owner's Today (6.2)", () => {
             44,
           );
         }
-        // v3.2.1 (owner-approved sample): two lines per row: the name, then the kind with what and
-        // when under it; the button beside both lines.
+        // The name and its one fact: side by side where the row is wide, the fact under the name on
+        // a phone (owner 22 Dec 2026); the button beside both.
         expect(row.title, "the name is on screen").not.toBeNull();
         expect(row.detail?.text ?? "").toMatch(/\S/);
-        // A task's line 2 says more than "Task": its deadline (advisor, v3.2.1).
-        if (row.kind === "Task") expect(row.detail?.text ?? "").toMatch(/due \S/);
-        if (row.detail) {
-          expect(
-            (row.detail.middle ?? Number.NaN) - (row.title ?? Number.NaN),
-            "what and when on the line under the name",
-          ).toBeGreaterThanOrEqual(12);
+        if (row.group === "tasks") expect(row.detail?.text ?? "").toMatch(/^Due \S/);
+        const drop = (row.detail?.middle ?? Number.NaN) - (row.title ?? Number.NaN);
+        if (row.wide) {
+          expect(Math.abs(drop), "the fact on the name's own line").toBeLessThanOrEqual(2);
+        } else {
+          expect(drop, "the fact on the line under the name").toBeGreaterThanOrEqual(12);
         }
         expect(
           Math.abs((button?.middle ?? Number.NaN) - (row.title ?? Number.NaN)),
-          "the button beside the two lines",
+          "the button beside the words",
         ).toBeLessThanOrEqual(24);
-        // How long it has waited: only from a day, amber from one, red from three.
+        // How long it has waited: only from a day, amber from one, red from three, in words that
+        // say it is a wait (a leave row's "1 day" read as its length).
         if (row.waited) {
-          const match = row.waited.words.match(/^(\d+) days?$/);
+          const match = row.waited.words.match(/^Waiting (\d+) days?$/);
           expect(match, row.waited.words).not.toBeNull();
           expect(row.waited.tone).toBe(Number(match?.[1]) >= 3 ? "danger" : "attention");
         }
@@ -685,19 +734,21 @@ test.describe("the Owner's Today (6.2)", () => {
           '[data-variant="strong"], [data-variant="primary"], [data-variant="approve"]',
         ),
       ).toHaveCount(0);
-      // At most five decision rows (a folded row counts once), then "+n more · Approvals" only
-      // when the list is cut; n is never more than the heading's count.
+      // At most five decision rows (a folded row counts once), then "+n more" only when the list is
+      // cut, the card's last row; n is never more than the heading's count.
       const total = Number(
         (await page.locator("#today-approvals-title").innerText()).match(/· (\d+)/)?.[1],
       );
       const decisionRows = await needs
-        .locator('[data-slot="today-approval-rows"] > li:not([data-slot="today-my-task-row"])')
+        .locator(
+          '[data-slot="today-approval-rows"] > li:not([data-slot="today-my-task-row"], [data-slot^="today-see-all-"])',
+        )
         .count();
       expect(decisionRows).toBeLessThanOrEqual(5);
       const moreLink = page.locator('[data-slot="today-see-all-approvals"]:visible');
       if ((await moreLink.count()) > 0) {
         expect(decisionRows, "cut only at five rows").toBe(5);
-        const n = Number((await moreLink.innerText()).match(/^\+(\d+) more · Approvals/)?.[1]);
+        const n = Number((await moreLink.innerText()).match(/^\+(\d+) more$/)?.[1]);
         expect(n).toBeGreaterThan(0);
         expect(n).toBeLessThan(total);
       } else {
@@ -752,7 +803,7 @@ test.describe("the Owner's Today (6.2)", () => {
       if (request.isNavigationRequest() && request.resourceType() === "document") documents += 1;
     });
     await expect(page.locator("html")).toHaveAttribute("data-chrome", /.*/);
-    await page.locator('[data-slot="today-see-all-people"]').click();
+    await page.locator('[data-slot="today-attendance-row"] a').click();
     await expect(page).toHaveURL(/\/today\/people/);
     await expectSettled(page);
     expect(late, "the preview's chunk was held").toBeGreaterThan(0);
@@ -813,14 +864,14 @@ test.describe("the Owner's Today (6.2)", () => {
     }
   });
 
-  test("Attendance: four counts in one row, no label wrapped; yesterday's unended days as one red line (owner 2026-10-09)", async ({
+  test("Attendance is one line: who is in, then only what is out of the ordinary, whole at every width (22 Dec 2026)", async ({
     page,
   }, info) => {
     const crewId = await memberIdOf(crew(info));
     const yesterday = addISTDays(todayIST(), -1);
     await resetAttendanceAndLeave(crewId);
-    // Yesterday this project's Crew member started and never ended (the red line's count, from
-    // the End-day cutoff on).
+    // Yesterday this project's Crew member started and never ended (the red fact, from the End-day
+    // cutoff on); today they have not started (the amber one).
     await serviceInsert("attendance_days", {
       member_id: crewId,
       work_date: yesterday,
@@ -835,43 +886,44 @@ test.describe("the Owner's Today (6.2)", () => {
       await hydrated(page);
       // The shown copy: React reveals a streamed section in batches, and until then the only copy
       // is the hidden one it streamed in (see `pageHeader`), with no boxes to measure.
-      const card = page.locator('[data-slot="today-attendance-card"]:visible');
-      await expect(card).toBeVisible();
-      const counts = card.locator('[data-slot="today-count"]');
-      // Exactly three, in this order, always (v3.2, one truth spec §A: "In n (k await your OK) ·
-      // Not started · On leave"): never a fourth cell.
-      await expect(counts).toHaveCount(3);
-      await expect(counts.last()).toBeVisible();
-      expect(
-        await counts.evaluateAll((els) => els.map((el) => el.getAttribute("data-bucket"))),
-      ).toEqual(["in", "not_chosen", "on_leave"]);
-      // One row: every count's top the same, each a 44px target, every label on one line, at 375
-      // and 430 (the two phone projects) and 1280.
-      const geometry = await counts.evaluateAll((els) =>
+      const row = page.locator('[data-slot="today-attendance-row"]:visible');
+      await expect(row).toBeVisible();
+      const facts = row.locator('[data-slot="today-attendance-fact"]');
+      await expect(facts.first()).toHaveText(/^\d+ in$/);
+      await expect(facts.first()).toHaveAttribute("data-tone", "neutral");
+      const shown = await facts.evaluateAll((els) =>
         els.map((el) => {
           const box = el.getBoundingClientRect();
-          const label = el.querySelector<HTMLElement>('[data-slot="today-count-label"]');
-          const lineHeight = label ? parseFloat(getComputedStyle(label).lineHeight) : 0;
+          const line = el.closest("li")!.getBoundingClientRect();
           return {
-            top: Math.round(box.top),
-            height: box.height,
-            width: box.width,
-            labelLines: label ? Math.round(label.getBoundingClientRect().height / lineHeight) : 0,
-            labelFits: label ? label.scrollWidth <= label.clientWidth + 1 : false,
+            key: el.getAttribute("data-fact"),
+            tone: el.getAttribute("data-tone"),
+            words: el.textContent?.trim() ?? "",
+            dot: el.querySelectorAll("[aria-hidden]").length,
+            lines: Math.round(box.height / parseFloat(getComputedStyle(el).lineHeight)),
+            inside: box.left >= line.left && box.right <= line.right,
           };
         }),
       );
-      expect(new Set(geometry.map((cell) => cell.top)).size, "the three counts share one row").toBe(
-        1,
+      // Only these, in this order, each above zero; colour never alone (a dot goes with the words).
+      const order = ["day_off", "in", "not_chosen", "absent", "end_not_recorded", "late"];
+      expect(shown.map((fact) => fact.key)).toEqual(
+        order.filter((key) => shown.some((fact) => fact.key === key)),
       );
-      for (const cell of geometry) {
-        expect(cell.height).toBeGreaterThanOrEqual(44);
-        expect(cell.width).toBeGreaterThanOrEqual(44);
-        expect(cell.labelLines, "a count's label is one line").toBe(1);
-        expect(cell.labelFits, "a count's label is not cut").toBe(true);
+      expect(shown.find((fact) => fact.key === "not_chosen")).toMatchObject({
+        tone: "attention",
+        words: expect.stringMatching(/^[1-9]\d* not started$/),
+      });
+      for (const fact of shown) {
+        expect(fact.dot, `${fact.words}: a dot only when it asks for a look`).toBe(
+          fact.tone === "neutral" ? 0 : 1,
+        );
+        expect(fact.lines, `${fact.words} on one line`).toBe(1);
+        expect(fact.inside, `${fact.words} inside the card`).toBe(true);
       }
-      // The unended days: one red line under the strip, hidden at zero, opening the board on
-      // that group. It shows from the End-day cutoff on (the Owner's setting).
+      // Leave is Team today's and the days waiting are Needs you's: neither is said again here.
+      await expect(row).not.toContainText(/leave|wait/i);
+      // The days not ended yesterday, from the End-day cutoff on (the Owner's setting).
       const [settings] = await serviceSelect<{ end_day_cutoff_time: string }>(
         "org_settings?select=end_day_cutoff_time",
       );
@@ -882,23 +934,19 @@ test.describe("the Owner's Today (6.2)", () => {
         second: "2-digit",
         hourCycle: "h23",
       }).format(systemClock());
-      const line = card.locator(
-        '[data-slot="today-attendance-line"][data-bucket="end_not_recorded"]',
-      );
+      const unended = shown.find((fact) => fact.key === "end_not_recorded");
       if (nowIST >= (settings?.end_day_cutoff_time ?? "05:00:00")) {
-        await expect(line).toHaveCount(1);
-        await expect(line).toHaveAttribute("data-tone", "danger");
-        await expect(line).toHaveText(/^[1-9]\d* didn't end their day yesterday$/);
-        const stripBox = await card.locator('[data-slot="today-strip"]').boundingBox();
-        const lineBox = await line.boundingBox();
-        expect(lineBox!.y, "the line sits under the strip").toBeGreaterThanOrEqual(
-          stripBox!.y + stripBox!.height - 1,
-        );
-        expect(lineBox!.height).toBeGreaterThanOrEqual(44);
-        await expect(line).toHaveAttribute("href", "/today/people?group=end_not_recorded");
+        expect(unended).toMatchObject({
+          tone: "danger",
+          words: expect.stringMatching(/^[1-9]\d* didn't end yesterday$/),
+        });
       } else {
-        await expect(line).toHaveCount(0);
+        expect(unended).toBeUndefined();
       }
+      // One target, a whole row, to everyone.
+      const link = row.getByRole("link");
+      await expect(link).toHaveAttribute("href", "/today/people");
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     } finally {
       await resetAttendanceAndLeave(crewId);
     }
@@ -975,28 +1023,28 @@ test.describe("the Owner's Today (6.2)", () => {
     }
   });
 
-  test("a count opens the full board on its group; In opens the whole board (v3.2)", async ({
+  test("the attendance line opens everyone, and a group is one more tap", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "mobile-lg", "the flow runs at 1280 and 375px");
     await page.goto("/today");
     await hydrated(page);
-    const card = page.locator('[data-slot="today-attendance-card"]');
-    // v3.2: In (started days, the ones awaiting the Owner's OK among them) opens the whole board;
-    // what waits for a decision is in Needs you, above.
-    await expect(card.locator('[data-bucket="in"]')).toHaveAttribute("href", "/today/people");
-    await card.locator('[data-bucket="not_chosen"]').click();
-    await expect(page).toHaveURL(/\/today\/people\?group=not_chosen$/);
+    await page.locator('[data-slot="today-attendance-row"] a').click();
+    await expect(page).toHaveURL(/\/today\/people$/);
     await expect(pageHeader(page)).toContainText("Everyone today");
-    await expect(page.locator('[data-slot="people-filter"] [aria-current="page"]')).toHaveText(
-      "Not started",
-    );
+    const filter = page.locator('[data-slot="people-filter"]');
+    await expect(filter.locator('[aria-current="page"]')).toHaveText("Everyone");
+    await expect(page.locator('[data-slot="people-board"] h2').first()).toBeVisible();
+    await hydrated(page);
+    await filter.getByRole("link", { name: "Not started" }).click();
+    await expect(page).toHaveURL(/\/today\/people\?group=not_chosen$/);
+    await expect(filter.locator('[aria-current="page"]')).toHaveText("Not started");
     await expect(
       page.locator('[data-slot="people-board"] h2, [data-slot="people-board-empty"]').first(),
     ).toBeVisible();
   });
 
-  test("yesterday's End day not recorded: the red count from the cutoff, the board with yesterday's state (decision 24, amended)", async ({
+  test("yesterday's End day not recorded: the red fact from the cutoff, and who it is one tap in (decision 24, amended)", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "mobile-lg", "the flow runs at 1280 and 375px");
@@ -1031,22 +1079,32 @@ test.describe("the Owner's Today (6.2)", () => {
 
     await page.goto("/today");
     await hydrated(page);
-    // Never another count in the strip (owner 2026-10-09; three since v3.2): one red line under it.
-    const card = page.locator('[data-slot="today-attendance-card"]');
-    await expect(card.locator('[data-slot="today-count"]')).toHaveCount(3);
-    await expect(
-      card.locator('[data-bucket="end_not_recorded"][data-slot="today-count"]'),
-    ).toHaveCount(0);
-    const count = card.locator(
-      '[data-slot="today-attendance-line"][data-bucket="end_not_recorded"]',
+    const fact = page.locator(
+      '[data-slot="today-attendance-row"] [data-slot="today-attendance-fact"][data-fact="end_not_recorded"]',
     );
+    const yesterdayRow = page
+      .locator('[data-slot="board-yesterday-row"]')
+      .filter({ hasText: crewName(info) });
     if (afterCutoff) {
-      await expect(count).toBeVisible();
-      await expect(count).toHaveAttribute("data-tone", "danger");
-      await expect(count).toHaveText(/^[1-9]\d* didn't end their day yesterday$/);
-      await count.click();
+      await expect(fact).toBeVisible();
+      await expect(fact).toHaveAttribute("data-tone", "danger");
+      await expect(fact).toHaveText(/^[1-9]\d* didn't end yesterday$/);
+      // One tap in: who, first on the board, under the words tapped (owner 22 Dec 2026).
+      await page.locator('[data-slot="today-attendance-row"] a').click();
+      await expect(page).toHaveURL(/\/today\/people$/);
+      const first = page.locator('[data-slot="people-board"] section').first();
+      await expect(first.locator("h2")).toHaveText(/^Didn't end yesterday [1-9]\d*$/);
+      await expect(yesterdayRow).toContainText("Started 9 am");
+      await expect(yesterdayRow).toContainText("Present");
+      // The group's own view says the same with its day.
+      await hydrated(page);
+      await page
+        .locator('[data-slot="people-filter"]')
+        .getByRole("link", { name: "End not recorded" })
+        .click();
       await expect(page).toHaveURL(/\/today\/people\?group=end_not_recorded$/);
       await expect(page.locator('[data-slot="people-yesterday"]')).toContainText("Yesterday");
+      await expect(yesterdayRow).toHaveCount(0);
       // Yesterday's state: waiting for the Owner, Present, started and no end.
       await expect(row).toContainText("Started 9 am");
       await expect(row).toContainText("End not recorded");
@@ -1071,10 +1129,16 @@ test.describe("the Owner's Today (6.2)", () => {
         "End not recorded",
       );
       await expect(row).toHaveCount(0);
+      await page.goto("/today/people");
+      await expectSettled(page);
+      await expect(yesterdayRow).toHaveCount(0);
     } else {
       await page.goto("/today/people?group=end_not_recorded");
       await expect(page.locator('[data-slot="people-yesterday"]')).toContainText("Yesterday");
       await expect(row).toHaveCount(0);
+      await page.goto("/today/people");
+      await expectSettled(page);
+      await expect(yesterdayRow).toHaveCount(0);
     }
     await resetAttendanceAndLeave(crewId);
   });
@@ -1102,8 +1166,10 @@ test.describe("the Owner's Today (6.2)", () => {
     try {
       await page.goto("/today");
       const row = page.locator('[data-slot="risk-emails-held"]');
-      await expect(row).toContainText(/emails? held back today by the daily limit/);
-      await expect(row).toContainText("per-person limit, which you can change in Thresholds");
+      await expect(row).toContainText(/[1-9]\d* emails? held back today/);
+      await expect(row.locator('[data-slot="approval-detail"]')).toContainText(
+        /by the per-person limit/i,
+      );
       await expect(row.getByRole("link")).toHaveAttribute("href", "/settings/thresholds");
     } finally {
       await serviceDelete(`notification_deliveries?notification_id=eq.${notification.id}`);
@@ -1125,12 +1191,15 @@ test.describe("the Owner's Today (6.2)", () => {
     await setReachability(crewId, "no_subscription", 72);
     try {
       await page.goto("/today");
-      // PP-today-5: the person as the title, "Can't be reached" as the row's chip.
+      // The person as the title, then what is wrong and how much waits on it (22 Dec 2026).
       const row = page
-        .locator('[data-slot="risk-row"]')
-        .filter({ hasText: crewName(info) })
-        .filter({ has: page.locator('[data-slot="badge"]', { hasText: "Can't be reached" }) });
+        .locator('[data-slot="risk-row"][data-kind="unreachable"]')
+        .filter({ hasText: crewName(info) });
       await expect(row).toHaveCount(1);
+      await expect(row.locator('[data-slot="approval-title"]')).toHaveText(crewName(info));
+      await expect(row.locator('[data-slot="approval-waiting"]')).toHaveText(
+        /^Can't be reached · [1-9]\d* open tasks?$/,
+      );
       await expect(row.getByRole("link")).toHaveAttribute("href", "/settings/notifications");
     } finally {
       await setReachability(crewId, "no_subscription", 0);
@@ -1163,35 +1232,35 @@ test.describe("the Owner's Today (6.2)", () => {
     ).toBe(true);
   });
 
-  test("installed: a count → the board → a filter → one back lands on Today", async ({
+  test("installed: the attendance line → the board → a filter → one back lands on Today", async ({
     page,
   }, info) => {
     test.skip(!isPhone(info), "the installed app is a phone");
     await runInstalled(page);
     await page.goto("/today");
     await hydrated(page);
-    await page.locator('[data-slot="today-count"][data-bucket="not_chosen"]').click();
-    await expect(page).toHaveURL(/\/today\/people\?group=not_chosen$/);
+    await page.locator('[data-slot="today-attendance-row"] a').click();
+    await expect(page).toHaveURL(/\/today\/people$/);
     await hydrated(page);
     // A filter is a view control: it replaces the entry.
     await page
       .locator('[data-slot="people-filter"]')
-      .getByRole("link", { name: "Everyone" })
+      .getByRole("link", { name: "Not started" })
       .click();
-    await expect(page).toHaveURL(/\/today\/people$/);
+    await expect(page).toHaveURL(/\/today\/people\?group=not_chosen$/);
     await page.locator('[data-slot="people-filter"]').getByRole("link", { name: "Absent" }).click();
     await expect(page).toHaveURL(/\/today\/people\?group=absent$/);
     await expectBackStack(page, [{ url: /\/today$/ }]);
   });
 
-  test("installed: See all N people → the board → the on-screen back → Today", async ({
+  test("installed: the attendance line → the board → the on-screen back → Today", async ({
     page,
   }, info) => {
     test.skip(!isPhone(info), "the installed app is a phone");
     await runInstalled(page);
     await page.goto("/today");
     await hydrated(page);
-    await page.locator('[data-slot="today-see-all-people"]').click();
+    await page.locator('[data-slot="today-attendance-row"] a').click();
     await expect(page).toHaveURL(/\/today\/people$/);
     await hydrated(page);
     await page.locator('[data-slot="page-back"]:visible').click();
@@ -1264,13 +1333,24 @@ test.describe("the Admin's Today (6.3)", () => {
     await expect(page).toHaveURL(/\/today$/);
     await hydrated(page);
     await expect(page.locator('[data-slot="attendance-strip"]')).toBeVisible();
+    // A name, when and who, with one chip that says why the row is here (owner 22 Dec 2026).
     const needs = section(page, "today-needs-you");
-    await expect(
-      needs.locator('[data-slot="task-row"]').filter({ hasText: `${prefix}admin overdue` }),
-    ).toContainText(LATE_CHIP);
-    await expect(
-      needs.locator('[data-slot="task-row"]').filter({ hasText: `${prefix}admin not noted` }),
-    ).toContainText("hasn't noted it");
+    const needsRow = (title: string) =>
+      needs.locator('[data-slot="task-row"]').filter({ hasText: `${prefix}${title}` });
+    const overdueRow = needsRow("admin overdue");
+    await expect(overdueRow.locator('[data-slot="badge"]')).toHaveText(
+      new RegExp(`^${LATE_CHIP.source}$`),
+    );
+    await expect(overdueRow.locator('[data-slot="task-row-meta"]')).toHaveText(
+      `Due ${formatIST(istInstant(addISTDays(todayIST(), -1), "18:00"), "EEE d MMM")}, 6 pm · ${crewName(info)}`,
+    );
+    // Not noted: whoever has to note it, and for how long, in the chip; no second line.
+    const quietRow = needsRow("admin not noted");
+    await expect(quietRow.locator('[data-slot="badge"]')).toHaveText(/^Not noted · \d+ h$/);
+    await expect(quietRow.locator('[data-slot="task-row-meta"]')).toHaveText(
+      new RegExp(`^Due \\S.* · ${crewName(info).replace(/[()]/g, "\\$&")}$`),
+    );
+    await expect(quietRow.locator('[data-slot="task-row-note"]')).toHaveCount(0);
     // Issues: the leave on a deadline day, on a task they created.
     const issue = page
       .locator('[data-slot="risk-row"]')
@@ -1551,7 +1631,7 @@ test.describe("the Owner's Today: a leave clash in Attention (owner amendment 1 
 test.describe("the Owner's Today: the Owner's own tasks (owner amendment 1 Dec)", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("due today: a Needs-you row with Open; overdue: under Attention only, never both; none not due yet; gone once done", async ({
+  test("due today: a Needs-you row with its deadline; overdue: under Attention only, never both; none not due yet; gone once done", async ({
     page,
   }, info) => {
     const prefix = `${prefixOf(info)}mine `;
@@ -1584,20 +1664,24 @@ test.describe("the Owner's Today: the Owner's own tasks (owner amendment 1 Dec)"
       hasText: `${prefix}due`,
     });
     // One budget of five rows for the block, approvals first (M3): on a run whose Owner has five
-    // or more decisions waiting, the own tasks are behind "+n more · My tasks" instead.
+    // or more decisions waiting, the own tasks are behind "+n more of your own tasks" instead, one
+    // of the card's last rows (owner 22 Dec 2026).
     await expect(needs.locator('[data-slot="today-approval-rows"]')).toBeVisible();
-    const rows = await needs.locator('[data-slot="today-approval-rows"] > li').count();
+    const rows = await needs
+      .locator('[data-slot="today-approval-rows"] > li:not([data-slot^="today-see-all"])')
+      .count();
     expect(rows).toBeLessThanOrEqual(5);
     if ((await dueRow.count()) === 0) {
       expect(rows, "the own task is cut only when the five rows are full").toBe(5);
-      await expect(needs.locator('[data-slot="today-see-all-my-tasks"]')).toContainText(
-        /^\+\d+ more · My tasks/,
+      await expect(needs.locator('[data-slot="today-see-all-my-tasks"]')).toHaveText(
+        /^\+\d+ more of your own tasks$/,
       );
     } else {
       await expect(dueRow).toHaveCount(1);
       await expect(dueRow).toContainText("Due today, 11:59 pm");
       await expect(dueRow.getByRole("link")).toHaveAttribute("href", `/tasks/${due}`);
-      await expect(dueRow.getByRole("link")).toContainText("Open");
+      // Open, not decide: no button on it.
+      await expect(dueRow.getByRole("button")).toHaveCount(0);
     }
     // The overdue one is red, so it is in Attention, once, and not in Needs you.
     const attention = page.locator('[data-slot="today-attention"]:visible');

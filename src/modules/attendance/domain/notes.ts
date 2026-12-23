@@ -1,4 +1,4 @@
-import { addISTDays, formatIST, istDayStart } from "@/core/time";
+import { addISTDays, formatIST, formatShortDay, istDayStart } from "@/core/time";
 
 import { formatDays } from "./comp-days";
 import { historyDate } from "./history";
@@ -78,17 +78,18 @@ export function noteTitle(
 }
 
 /**
- * The Owner's Today compact row's first meta line (owner 2026-10-09): "Overtime 2 h · Wed 7 Oct",
- * "Day off worked · Sun 4 Oct". Short, so it is never cut short beside the row's button.
+ * The Owner's Today row's one fact (owner 2026-10-09): "Overtime 2 h · Wed 7", "Worked on a day
+ * off · Sun 4" (with the month when it is another).
  */
 export function noteDetail(
   note: Pick<ExtraWorkNote, "kind" | "workDate" | "durationMinutes">,
+  today: string,
 ): string {
   const what =
     note.kind === "overtime" && note.durationMinutes
       ? `${KIND_LABELS[note.kind]} ${durationLabel(note.durationMinutes)}`
       : KIND_LABELS[note.kind];
-  return `${what} · ${formatIST(istDayStart(note.workDate), "EEE d MMM")}`;
+  return `${what} · ${formatShortDay(note.workDate, today)}`;
 }
 
 /**

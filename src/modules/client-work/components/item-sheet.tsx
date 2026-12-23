@@ -124,6 +124,7 @@ export function ItemSheet({
   permissions,
   open,
   onOpenChange,
+  projectName,
   projectHref,
   onMove,
   canMove,
@@ -138,6 +139,8 @@ export function ItemSheet({
   permissions: ItemPermissions;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Opened from outside the project (Today): the project it belongs to, the sheet's first fact. */
+  projectName?: string;
   /** Opened from outside the project (Today, the lists): a way to the project's page. */
   projectHref?: string;
   /** Opened on the project page: move the item up or down its list. */
@@ -468,6 +471,7 @@ export function ItemSheet({
             <>
               <ReviewFacts
                 facts={[
+                  ...(projectName ? [{ label: "Project", value: projectName }] : []),
                   {
                     label: "Planned",
                     // The label already says "Planned": the value is the date alone (owner walk

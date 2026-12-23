@@ -1,73 +1,93 @@
-import { ChevronRightIcon } from "lucide-react";
-import type { ReactNode } from "react";
-
+import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Button } from "@/core/ui/primitives/button";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
+import { type MonthTotals, todayRevenueLine, todayRevenueNote } from "../domain/today";
+
 /**
- * The Today row's boxes and its states before the figures, shared by the server row, the stand-in
- * drawn until the tap's code is in, and the loaded part, so each replaces the other in place
- * (ARCHITECTURE §14.1). No figure is ever passed here.
- *
- * v3.2.1 (owner-approved sample, 2 Dec): one row, two lines and a button. Line 1, one line on a
- * phone: "December · ₹ ••• of ₹ •••"; line 2, muted: "Revenue achieved". The words are a link to
- * Revenue (the row's tap); "Show" beside them is a real button that reveals the figures in place
- * ("Hide" masks them again).
+ * The Today line's box and its states, shared by the server's row, the stand-in drawn until the
+ * tap's code is in, and the loaded part, so each replaces the other in place (ARCHITECTURE §14.1).
+ * No figure is passed here before the Owner's tap.
  */
-export const TODAY_REVENUE_CARD =
-  "border-border bg-card shadow-raised flex min-h-16 items-center gap-3 overflow-hidden rounded-lg border pr-3 text-sm";
-/** The same row inside the Owner's Reports list (v3.4): the list draws the border. */
-export const TODAY_REVENUE_ROW = "flex min-h-16 items-center gap-3 overflow-hidden pr-3 text-sm";
-/** The row's words: the link to Revenue across the free width, a 44 px target at least. */
+export const TODAY_REVENUE_ROW =
+  "flex min-h-14 items-center gap-3 overflow-hidden pr-4 text-sm md:min-h-12";
+/** The words: the link to Revenue across the free width, a 44 px target at least. */
 const WORDS =
-  "pressable-row focus-visible:ring-ring flex min-h-16 min-w-0 flex-1 items-center gap-2 py-2 pl-4 outline-none focus-visible:ring-2 focus-visible:ring-inset";
+  "flex min-h-12 min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 py-2 pl-4";
 
-/** The two lines (or what stands in for line 1) as the link to Revenue. */
-function RevenueWords({ line1, sub }: { line1: ReactNode; sub: string }) {
-  return (
-    <DrillLink href="/reports/revenue" className={WORDS} data-slot="today-revenue-open">
-      <span className="flex min-w-0 flex-1 flex-col">
-        {line1}
-        <span className="text-muted-foreground truncate">{sub}</span>
-      </span>
-      <ChevronRightIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
-    </DrillLink>
-  );
-}
+export type TodayRevenueState =
+  | { kind: "masked" }
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "shown"; totals: MonthTotals };
 
-/** The row: the words ("December · ₹ ••• of ₹ •••" / "Revenue achieved") and Show or Hide. */
-export function TodayRevenueToggle({
-  words,
-  sub,
-  shown,
+/**
+ * One line: the month on the left, its two amounts on the right (masked until Show), then Show or
+ * Hide. On a phone, amounts too long for the line go under the month, in the same box. Once shown,
+ * what needs a look follows on a line of its own ("On hold ₹12,000 · 2 not priced"), only when
+ * there is something. A read that fails says so in the amounts' place, muted, with no amount; Show
+ * asks again and the words still open Revenue.
+ */
+export function TodayRevenueRow({
+  today,
+  state,
   onPress,
 }: {
-  words: string;
-  sub: string;
-  shown: boolean;
+  /** Today's IST date: the masked line's month (no figure). */
+  today: string;
+  state: TodayRevenueState;
   /** None on the server's stand-in: its wrapper hears the tap (`TodayRevenueShow`). */
-  onPress?: () => void;
+  onPress?: (() => void) | undefined;
 }) {
+  const shown = state.kind === "shown";
+  const line = todayRevenueLine(today, shown ? state.totals : null);
+  const note = shown ? todayRevenueNote(state.totals) : null;
   return (
     <>
-      <RevenueWords
-        line1={
+      <DrillLink
+        href="/reports/revenue"
+        data-slot="today-revenue-open"
+        className={cn(
+          "focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          WORDS,
+        )}
+      >
+        <span className="font-medium">{line.label}</span>
+        {state.kind === "loading" ? (
+          <span
+            role="status"
+            aria-label="Loading revenue"
+            data-slot="today-revenue-loading"
+            className="flex h-5 items-center"
+          >
+            <Skeleton className="h-3.5 w-32" />
+          </span>
+        ) : state.kind === "failed" ? (
+          <span role="status" data-slot="today-revenue-failed" className="text-muted-foreground">
+            Couldn&apos;t load
+          </span>
+        ) : (
           <span
             data-slot={shown ? "today-revenue-figures" : "today-revenue-masked"}
-            className="truncate font-medium tabular-nums"
+            className={cn("tabular-nums", !shown && "text-muted-foreground")}
           >
-            {words}
+            {line.amounts}
           </span>
-        }
-        sub={sub}
-      />
+        )}
+        {note ? (
+          <span data-slot="today-revenue-note" className="text-muted-foreground w-full text-xs">
+            {note}
+          </span>
+        ) : null}
+      </DrillLink>
       <Button
         type="button"
         className="h-11 shrink-0 md:h-8"
         aria-expanded={shown}
         aria-label={shown ? "Hide the revenue figures" : "Show the revenue figures"}
         data-slot="today-revenue-toggle"
+        disabled={state.kind === "loading"}
         onClick={onPress}
       >
         {shown ? "Hide" : "Show"}
@@ -76,85 +96,19 @@ export function TodayRevenueToggle({
   );
 }
 
-/** While the figures are on their way: a bar in line 1's place, the button waiting. */
-export function TodayRevenueLoading() {
-  return (
-    <>
-      <RevenueWords
-        line1={
-          <span
-            className="flex h-5 items-center"
-            role="status"
-            aria-label="Loading revenue"
-            data-slot="today-revenue-loading"
-          >
-            <Skeleton className="h-3.5 w-3/4" />
-          </span>
-        }
-        sub="Revenue achieved"
-      />
-      <Button
-        type="button"
-        className="h-11 shrink-0 md:h-8"
-        disabled
-        data-slot="today-revenue-toggle"
-      >
-        Show
-      </Button>
-    </>
-  );
-}
-
-/** The read failed: said in line 1's place, muted, no amount; the row still opens Revenue. */
-export function TodayRevenueFailed({ onRetry }: { onRetry: () => void }) {
-  return (
-    <>
-      <RevenueWords
-        line1={
-          <span
-            role="status"
-            className="text-muted-foreground truncate"
-            data-slot="today-revenue-failed"
-          >
-            Revenue couldn&apos;t load
-          </span>
-        }
-        sub="Revenue achieved"
-      />
-      <Button
-        type="button"
-        className="h-11 shrink-0 md:h-8"
-        data-slot="today-revenue-toggle"
-        onClick={onRetry}
-      >
-        Show
-      </Button>
-    </>
-  );
-}
-
 /**
- * The row on a loading screen (v3.4, the Reports list): line 1's masked words exactly as the row
- * draws them (they hold no figure), "Revenue achieved" and the Show button's place, with nothing
- * to tap and no client code, so nothing moves when the page arrives.
+ * The line on Today's loading screen: its own words (they hold no figure) and the button's place,
+ * with nothing to tap and no client code, so nothing moves when the page arrives.
  */
-export function TodayRevenueLineSkeleton({
-  words,
-  variant = "card",
-}: {
-  words: string;
-  variant?: "card" | "row";
-}) {
+export function TodayRevenueLineSkeleton({ today }: { today: string }) {
+  const line = todayRevenueLine(today, null);
   return (
-    <div aria-hidden className={variant === "row" ? TODAY_REVENUE_ROW : TODAY_REVENUE_CARD}>
-      <span className="flex min-h-16 min-w-0 flex-1 items-center gap-2 py-2 pl-4">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-medium tabular-nums">{words}</span>
-          <span className="text-muted-foreground truncate">Revenue achieved</span>
-        </span>
-        <ChevronRightIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
+    <li aria-hidden data-slot="loading-today-revenue" className={TODAY_REVENUE_ROW}>
+      <span className={WORDS}>
+        <span className="font-medium">{line.label}</span>
+        <span className="text-muted-foreground tabular-nums">{line.amounts}</span>
       </span>
-      <Skeleton className="h-11 w-16 shrink-0 rounded-md md:h-8" />
-    </div>
+      <Skeleton className="h-11 w-15 shrink-0 rounded-lg md:h-8" />
+    </li>
   );
 }

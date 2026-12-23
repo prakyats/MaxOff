@@ -93,9 +93,10 @@ export const CREW_GUIDE: Guide = {
                 },
                 "Tap the words in that line to open your attendance.",
                 'Read the groups below it: "Not noted", "Changes requested", "Overdue" and "Due today".',
-                "Tap anywhere on a task's row, its chip included, to open it.",
+                'Each task says what you need to turn up and deliver: when it is, where, who it is for, who is with you ("With Meera, Kiran") and the start of what to hand in. When a shoot\'s deadline is not its end, both show ("2 – 4 pm · due 6 pm"). A link in the brief shows as "(link)".',
+                "Tap anywhere on a task's row, its chip included, to open it. The whole brief and its links are there.",
                 'If a task of yours is on hold, an "On hold · n" line under the groups opens them.',
-                '"This week" names each of your deadlines with its time, your events with their place, holidays and your own leave. Tap a row to open it; "Calendar" opens the calendar.',
+                '"This week" is what else is coming: your events with their time, place and who they are for, your deadlines, holidays and your own leave. A task already in the groups above is not repeated, and one marked Done is no longer listed. Tap a row to open it; "Calendar" opens the calendar.',
               ],
             },
             {
@@ -104,7 +105,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'On a laptop "This week" is a column on the right; in a narrow window or on a phone it sits below. "Suggest a task" is a quiet link at the bottom.',
+              text: 'On a laptop "This week" is a column on the right, and says "Nothing else this week." when nothing more is ahead; in a narrow window or on a phone it sits below, only when there is something in it. "Suggest a task" is a quiet link at the bottom.',
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
@@ -468,7 +469,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: 'A change or cancellation goes to the Owner. You see "Change sent to the Owner" or "Cancellation sent to the Owner".',
+              text: 'A change or cancellation goes to the Owner. You see "Change sent to the Owner" or "Cancellation sent to the Owner". It stands as a new request that names what it changes, such as "Change of leave on 1 Feb – 3 Feb 2027"; the approved leave stays as it is until the Owner decides.',
             },
             {
               kind: "note",
@@ -551,7 +552,7 @@ export const CREW_GUIDE: Guide = {
                 'Above them, "Upcoming shoots and visits" lists your shoots, visits and meetings from today to six days ahead, soonest first, with their day, time, place and who is on them. One you have not noted yet is under "Not noted" too, where you note it; it is not repeated in the other groups.',
                 'A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today · 2 – 4 pm · Riverside Cafe"), on Tasks and on My Day; a place that was not entered is left out.',
                 'At the bottom are "N tasks with the reviewers", "All my tasks" and "Your suggestions".',
-                'On a laptop, "This week" sits beside the list (below it on a narrow window), as on My Day: each of your deadlines by name and time, your events with their place, holidays and your own leave. A phone shows only the list.',
+                'On a laptop, "This week" sits beside the list (below it on a narrow window): each of your deadlines by name and time, your events with their place, holidays and your own leave. With nothing ahead it says "Nothing else this week." A phone shows only the list.',
                 'Each row shows the task on one line, who and when under it, a speech bubble with the number of new comments beside the title, and chips on the right of the title, such as a red "2 days late" or "3 h late" on a late task, and the task\'s state, then ›. On a small phone a long chip is shortened with “…”; the task\'s page shows it in full. Tap anywhere on a row, its chips included, to open the task.',
               ],
             },
