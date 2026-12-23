@@ -101,6 +101,7 @@ type Told = {
   rows?: Partial<Row>[];
   lines?: Record<string, number>;
   whose?: Record<string, string[][]>;
+  record?: string;
 };
 const inventory = (places: Told[]): Inventory => ({
   role: "admin",
@@ -112,6 +113,7 @@ const inventory = (places: Told[]): Inventory => ({
     title: place.title ?? "",
     lines: place.lines ?? {},
     ...(place.whose ? { whose: place.whose } : {}),
+    ...(place.record ? { record: place.record } : {}),
     items: (place.items ?? []).map((item) => ({
       kind: "text",
       name: "",
@@ -410,6 +412,47 @@ describe("what became of each thing", () => {
     ]);
   });
 
+  it("finds a word that went from one record's line, though other lines still say it", () => {
+    const rows = (urgent: string[]) =>
+      ["Cut the teaser", "Mix the sound", "Trim the intro"].map((about) => ({
+        part: "Open tasks",
+        to: "/tasks/:id",
+        about,
+        says: ["{task}", "Due <date>", ...(urgent.includes(about) ? ["Urgent"] : [])],
+      }));
+    const tasks = (urgent: string[], own: string[] = []) => [
+      {
+        page: "/tasks",
+        items: [
+          { name: "Urgent", part: "Open tasks", row: true as const },
+          { name: "Due <date>", part: "Open tasks", row: true as const },
+        ],
+        rows: rows(urgent),
+      },
+      ...own.map((record, index) => ({
+        page: `/tasks/:task${index}`,
+        address: "/tasks/:id",
+        record,
+        items: [{ name: "Urgent" }],
+      })),
+    ];
+    const all = ["Cut the teaser", "Mix the sound", "Trim the intro"];
+    const lost = compare(inventory(tasks(all)), inventory(tasks(["Cut the teaser"]))).findings;
+    expect(lost).toMatchObject([
+      { status: "gone", what: "Urgent", lines: ["Mix the sound", "Trim the intro"] },
+    ]);
+    // One tap in, when the record's own page says it; another record's page does not count.
+    const own = tasks(["Cut the teaser", "Mix the sound"], ["Trim the intro"]);
+    expect(compare(inventory(tasks(all)), inventory(own)).findings).toMatchObject([
+      { status: "moved", what: "Urgent", now: "/tasks/:task0", lines: ["Trim the intro"] },
+    ]);
+    const other = tasks(["Cut the teaser", "Mix the sound"], ["Mix the sound", "Trim the intro"]);
+    other[2]!.items = [];
+    expect(compare(inventory(tasks(all)), inventory(other)).findings).toMatchObject([
+      { status: "gone", what: "Urgent", lines: ["Trim the intro"] },
+    ]);
+  });
+
   it("knows a sheet by its title when the button that opens it changed", () => {
     const sheet = (name: string) => ({
       page: "/today",
@@ -495,6 +538,7 @@ describe("a row's facts stand together", () => {
         to: "/clients/:id",
         slot: "today-client-row",
         says: ["# open task", "# overdue", "{client}"],
+        about: "Lantern House",
       },
     ]);
     expect(items.map((item) => item.name)).toEqual(["{client}", "# open task", "# overdue"]);

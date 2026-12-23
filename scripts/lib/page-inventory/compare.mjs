@@ -16,8 +16,9 @@ import { beyond } from "./words.mjs";
  * @typedef {{
  *   status: "gone" | "line" | "unseen" | "moved" | "heard" | "reworded" | "fewer" | "number",
  *   page: string, address: string, place: string, part: string, what: string, kind: string,
- *   now: string, taps: number | null, beside?: string, numbers?: string[],
- * }} Finding `beside`: what it stood with in one row, when only that is lost; `numbers`: what a lone
+ *   now: string, taps: number | null, beside?: string, lines?: string[], numbers?: string[],
+ * }} Finding `beside`: what it stood with in one row, when only that is lost, and `lines` the records
+ *   whose rows those are; `numbers`: what a lone
  *   figure said, so a reader knows which one it was; "unseen": it stood behind a button that is still
  *   there, and this reading did not see what the button opens now; "line": one record's line went from
  *   a list that is still there, `what` says whose
@@ -365,6 +366,12 @@ export function compare(live, fresh) {
         })),
     );
 
+  /** The pages a record has of its own. @type {Map<string, Set<string>>} */
+  const pagesOf = new Map();
+  for (const { record, page, opened } of fresh.places)
+    if (record !== undefined && opened.length === 0)
+      pagesOf.set(record, (pagesOf.get(record) ?? new Set()).add(page));
+
   for (const page of new Set(live.places.map((place) => place.page))) {
     const had = live.places.filter((place) => place.page === page);
     const after = fresh.places.filter((place) => place.page === page);
@@ -606,15 +613,23 @@ export function compare(live, fresh) {
       }
 
       // Rows: what stood together. A row that said two things and now says one at a time is not seen
-      // above, because both are still said in the part.
-      /** @type {Set<string>} */
-      const told = new Set();
+      // above, because both are still said in the part; nor is a word that went from one record's line
+      // while the lines of others still say it.
+      const knowsRecords = (twin?.rows ?? []).some((other) => other.about !== undefined);
+      const inPart = (/** @type {Row} */ other, /** @type {Row} */ row) =>
+        samePart(other.part, row.part) || renamed.get(row.part) === other.part;
+      /** @type {Map<string, Finding>} */
+      const told = new Map();
       for (const row of place.rows) {
         const facts = row.says.map(
           (fact) => otherWords.get(`${row.part}|${said(fact)}`) ?? said(fact),
         );
+        const ofRecord = (twin?.rows ?? []).filter((other) => other.about === row.about);
+        const inList = ofRecord.filter((other) => inPart(other, row));
+        const byName = row.about !== undefined && knowsRecords;
+        const candidates = byName ? (inList.length > 0 ? inList : ofRecord) : (twin?.rows ?? []);
         let best = /** @type {{ row: Row, score: number, missing: number[] } | null} */ (null);
-        for (const other of twin?.rows ?? []) {
+        for (const other of candidates) {
           const has = new Set(other.says.map(said));
           // Data on its own is there when any fact of the row holds it: "{person}" in "by {person}".
           const holds = (/** @type {string} */ fact) =>
@@ -622,41 +637,51 @@ export function compare(live, fresh) {
             (onlyData(fact) &&
               fact.split(" ").every((word) => [...has].some((words) => words.includes(word))));
           const missing = facts.flatMap((fact, index) => (holds(fact) ? [] : [index]));
-          const inPart = samePart(other.part, row.part) || renamed.get(row.part) === other.part;
           const score =
             facts.length -
             missing.length +
             (other.to !== "" && other.to === row.to ? 0.5 : 0) +
-            (inPart ? 1 : 0);
+            (inPart(other, row) ? 1 : 0);
           if (best === null || score > best.score) best = { row: other, score, missing };
         }
-        if (!best || best.score < 2) continue; // the whole row went: said above, thing by thing
+        // The whole row went: said above thing by thing, or below as one record's line.
+        if (!best || (!byName && best.score < 2)) continue;
         const missing = best.missing;
         for (const index of missing) {
           const fact = row.says[index] ?? "";
           const words = said(fact);
           // Said above already when its part does not say it any more.
           if (!onlyData(plainFact(fact)) && !here.has(`${row.part}|${words}`)) continue;
-          const key = JSON.stringify([row.part, words]);
-          if (told.has(key)) continue;
-          told.add(key);
           // Where the same record still says it: its own page first, then another row about it.
           const about = row.to === "" ? null : withoutView(row.to);
+          const own = byName ? pagesOf.get(row.about ?? "") : undefined;
           const spots = fresh.places
-            .filter((other) => other !== twin)
+            .filter((other) => other !== twin && !sameScreen(page, other))
             .filter(
               (other) =>
-                about !== null &&
-                ((withoutView(other.address) === about &&
+                ((own ? own.has(other.page) : withoutView(other.address) === about) &&
                   other.items.some((item) => bare(item.name) === words)) ||
-                  other.rows.some(
-                    (each) => withoutView(each.to) === about && each.says.map(said).includes(words),
-                  )),
+                other.rows.some(
+                  (each) =>
+                    (byName && each.about !== undefined
+                      ? each.about === row.about
+                      : about !== null && withoutView(each.to) === about) &&
+                    each.says.map(said).includes(words),
+                ),
             )
             .map((other) => ({ place: other, item: /** @type {Item} */ (other.items[0]) }));
           const full = nearest(page, spots);
           const heard = (best.row.hears ?? []).map(said).includes(words);
-          findings.push({
+          const now = heard ? HEARD : full ? whereIs(page, full.place) : "";
+          const key = JSON.stringify([row.part, words, now]);
+          const known = told.get(key);
+          if (known) {
+            if (row.about !== undefined && known.lines && !known.lines.includes(row.about))
+              known.lines.push(row.about);
+            continue;
+          }
+          /** @type {Finding} */
+          const lost = {
             status: heard ? "heard" : full ? "moved" : "gone",
             page,
             address,
@@ -664,13 +689,16 @@ export function compare(live, fresh) {
             part: row.part,
             what: plainFact(fact),
             kind: "row",
-            now: heard ? HEARD : full ? whereIs(page, full.place) : "",
+            now,
             taps: heard ? 0 : (full?.taps ?? null),
             beside: row.says
               .filter((_, at) => at !== index && !missing.includes(at))
               .map(plainFact)
               .join(" + "),
-          });
+            ...(byName ? { lines: [row.about ?? ""] } : {}),
+          };
+          told.set(key, lost);
+          findings.push(lost);
         }
       }
 
@@ -822,7 +850,7 @@ export function table(parts, names) {
       finding.address,
       lastOf(finding.part),
       finding.what,
-      finding.beside ?? "",
+      finding.lines ? "of a line" : (finding.beside ?? ""),
       /^(moved|reworded|line)$/.test(finding.status) ? finding.now : "",
     ]);
     const known = changes.get(key) ?? [];
@@ -836,6 +864,7 @@ export function table(parts, names) {
       continue;
     }
     line.who.add(by);
+    if (finding.lines) line.lines = [...new Set([...(line.lines ?? []), ...finding.lines])];
     if (line.page !== finding.page || line.place !== finding.place)
       line.again.add(`${finding.page} ${finding.place}`);
   }
@@ -889,6 +918,10 @@ export function table(parts, names) {
   });
   const cell = (/** @type {string} */ text) => text.replace(/\|/g, "\\|");
   const say = (/** @type {Finding} */ line) => {
+    if (line.lines) {
+      const more = line.lines.length - 1;
+      return `“${line.what}”, on the line of “${line.lines[0]}”${more > 0 ? ` and ${more} more` : ""}`;
+    }
     if (line.beside !== undefined) return `“${line.what}”, in the row that says “${line.beside}”`;
     if (line.kind === "page" || line.kind === "rows") return line.what;
     if (line.kind === "line") return `“${line.what}”`;

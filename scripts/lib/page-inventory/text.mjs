@@ -37,6 +37,8 @@ export function toText({ role, width, places }, heading) {
       list.push(`  ${line.filter(Boolean).join(" ")}`);
       parts.set(item.part, list);
     }
+    // The same words on the lines of two records are one line here: whose they are is data.
+    const written = new Set();
     for (const row of place.rows) {
       const line = [
         `row ${row.says.map(quoted).join(" + ")}`,
@@ -44,6 +46,9 @@ export function toText({ role, width, places }, heading) {
         row.slot ? `[${row.slot}]` : "",
       ];
       const heard = (row.hears ?? []).map((fact) => `  heard in it ${quoted(fact)}`);
+      const key = JSON.stringify([row.part, line, heard]);
+      if (written.has(key)) continue;
+      written.add(key);
       const list = parts.get(row.part) ?? [];
       list.push(`  ${line.filter(Boolean).join(" ")}`, ...heard.map((fact) => `  ${fact}`));
       parts.set(row.part, list);

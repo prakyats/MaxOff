@@ -22,14 +22,17 @@ import { watchWork } from "./work.mjs";
  *   row opens, so "3 overdue" of a client is not taken for a task's; `row`: it stands in a row;
  *   `heard`: only a screen reader says it, the eye sees a picture or nothing;
  *   `numbers`: the counts and amounts it said, as they stood
- * @typedef {{ part: string, to: string, slot: string, says: string[], hears?: string[] }} Row `says`:
- *   what the eye reads in it; `hears`: what only a screen reader says of its pictures
+ * @typedef {{
+ *   part: string, to: string, slot: string, says: string[], hears?: string[], about?: string,
+ * }} Row `says`: what the eye reads in it; `hears`: what only a screen reader says of its pictures;
+ *   `about`: the record it is a line of, by its name in the studio
  * @typedef {{
  *   page: string, address: string, opened: string[], title: string, items: Item[], rows: Row[],
- *   lines: Record<string, number>, whose?: Record<string, string[][]>,
+ *   lines: Record<string, number>, whose?: Record<string, string[][]>, record?: string,
  * }} Place `page`: the page by its record's state ("/tasks/:taskDone"); `address`: as links write it;
  *   `opened`: what was pressed on the page to get here, empty for the page itself; `lines`: how many
- *   rows each part shows; `whose`: the records each of them names, what it is about first
+ *   rows each part shows; `whose`: the records each of them names, what it is about first;
+ *   `record`: the one the page is about, when its title names it
  * @typedef {{
  *   role: string, width: number, places: Place[],
  *   notOpened: string[], stopped: string[], warnings: string[], presses: number, reloads: string[],
@@ -150,8 +153,9 @@ export function readable(
       slot: row.slot,
       says: [...row.says].sort(),
       ...(hears.length > 0 ? { hears } : {}),
+      ...(records[0] === undefined ? {} : { about: records[0] }),
     };
-    shapes.set(JSON.stringify([shape.part, shape.to, shape.says, hears]), shape);
+    shapes.set(JSON.stringify([shape.part, shape.to, shape.says, hears, shape.about]), shape);
   }
   return {
     items: [...items.values()].sort(inOrder),
@@ -401,6 +405,7 @@ export async function startWalk({
       const { items, rows, lines, whose } = readable(things, { words, base });
       const id = JSON.stringify([page, opened]);
       const place = places.get(id);
+      const record = recordsOf(words.about(title))[0];
       if (!place) {
         places.set(id, {
           page,
@@ -411,6 +416,7 @@ export async function startWalk({
           rows,
           lines,
           whose,
+          ...(record === undefined ? {} : { record }),
         });
         return;
       }
@@ -654,6 +660,9 @@ export async function startWalk({
           if (follow)
             for (const inside of view.things) if (inside.to !== undefined) queueUp(inside.to);
           const face = JSON.stringify([
+            // "Edit details" in a client's menu opens a form on one of its pages and leads there from
+            // the others: a menu is the same one only on the same page.
+            view.layer === "menu" ? addresses.get(where) : "",
             words.read(view.title),
             view.things
               .map(
