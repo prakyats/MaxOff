@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { LeaveWaiting } from "../components/leave-waiting";
+import { LeaveWaiting } from "@/core/ui/composites/leave-waiting";
 
 describe("LeaveWaiting (a leave request still waiting, owner 22 Dec 2026)", () => {
   it("is the amber hourglass, with the words on hover and for a screen reader only", () => {

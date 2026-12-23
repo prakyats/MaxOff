@@ -78,7 +78,7 @@ export function expiryLabel(expiresOn: string): string {
 
 /**
  * The balance beside its own name: "1 day · use by 30 Oct", or "None" (the Owner's attendance Review panel,
- * B4; the member's Attendance and Extra work, 23 Dec 2026).
+ * B4; a member's Attendance and Extra work, and the Owner's page of a person, 23 Dec 2026).
  */
 export function compBalanceWords(balance: CompBalance): string {
   if (balance.availableDays <= 0 || !balance.useBy) return "None";
@@ -104,15 +104,6 @@ export function compDatesFor(dates: readonly CompDate[], kind: CompLeaveKind): s
 /** "Mon 29 Sep": a date in the comp leave list. */
 export function compDateLabel(date: string): string {
   return formatIST(istDayStart(date), "EEE d MMM");
-}
-
-/**
- * "1½ days of comp leave · use by 30 Sep", or "No comp leave available": the one line on the Owner's view
- * of a person.
- */
-export function balanceLine(balance: CompBalance): string {
-  if (balance.availableDays <= 0 || !balance.useBy) return "No comp leave available";
-  return `${daysLabel(balance.availableDays)} of comp leave · ${expiryLabel(balance.useBy)}`;
 }
 
 /**

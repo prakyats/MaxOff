@@ -200,22 +200,20 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-everyone-today",
           title: "See everyone today",
-          summary: "Everyone expected today, grouped by where they stand.",
+          summary: "Who is in, who hasn't started and who is away.",
           blocks: [
             text(
-              'The list shows everyone expected today. A row says what is out of the ordinary about their day: "Late 22 min" with the reason, "Stay until 8 pm", "Stayed past end time" or "Asked to leave early".',
+              'Everyone expected today, each once, by where they are: "Not started", "On leave", "Absent (proposed)" (no choice was made, and you decide), "Absent", "Present" (you set the day, they never tapped Start day), then "In". A row is the photo, the first name and one fact: the time they started, or their job title when there is none. Then only what applies: "Half day", "Late 22 min", "Overtime", "Stay until 8 pm", "Stayed past end time", "Asked to leave early" or "Left early, approved".',
             ),
-            steps(
-              'Open Today and tap the "Attendance" line.',
-              {
-                text: "Tap a filter (highlighted): Everyone, Waiting, Not started, Present, On leave, Absent or End not recorded.",
-                shot: "owner/everyone-today",
-              },
-              "Tap a person to open their page.",
+            steps('Open Today and tap the "Attendance" line.', {
+              text: "Tap a person (highlighted) to open their attendance, or their leave when they are away.",
+              shot: "owner/everyone-today",
+            }),
+            next(
+              'Their page opens. Someone who chose Leave, Half day or Comp leave this morning is under "On leave" with an hourglass until you decide: a tap opens their attendance, where Approve is.',
             ),
-            next("The person's page opens."),
             note(
-              '"End not recorded" is about yesterday: people who never ended their day. Under Everyone they come first, as "Didn\'t end yesterday".',
+              '"Didn\'t end yesterday" comes first: people who never ended their day. A tap opens that day.',
             ),
           ],
           link: { href: "/today/people", label: "Open Everyone today" },
@@ -381,19 +379,30 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             steps(
               "Open People, tap the person, then the Leave tab.",
+              'What waits for you is first, under "Needs you": tap "Approve", or tap the request to read it and "Reject…". It is the same as in Approvals.',
               {
-                text: 'To give comp leave, tap "Grant comp leave" (highlighted) and choose "How much".',
+                text: 'To give comp leave, tap "Grant" (highlighted) on the "Comp leave" line and choose "How much".',
                 shot: "owner/person-leave",
               },
-              'To take it back, tap "Revoke".',
-              'On approved leave, tap "Edit" to change it ("Edit this leave"). A half day asks "Which half is off?" and offers "Use ½ comp leave for this half".',
+              'Tap the "Comp leave" line to see each day you granted and what became of it. To take back one nobody has used, tap "Revoke".',
+              'Tap an approved leave to open it, then "Edit" to change it ("Edit this leave"). A half day asks "Which half is off?" and offers "Use ½ comp leave for this half".',
               'Tap "Cancel leave" to cancel it. A full day of ½ comp + ½ leave has each half\'s own Edit and Cancel, such as "Cancel the morning"; a cancelled comp half gives its ½ day back.',
             ),
             next("A change adds a history entry beside the original. Nothing is deleted."),
-            note("Revoke needs a reason."),
+            text(
+              'Leave is listed by its dates: "Coming up" with the nearest first, then "Past" with the latest first, 20 to a page. The ones they took back are the last line, such as "2 withdrawn": tap it to see them. A row says where the leave stands, with your reason, "Set by the Owner" or "Chosen at the start of the day" beside it on a laptop and in the leave you open on a phone.',
+            ),
+            note("Revoke and Reject need a reason."),
           ],
           link: { href: "/people", label: "Open People" },
-          keywords: ["comp leave", "grant", "revoke", "cancel leave", "edit leave"],
+          keywords: [
+            "comp leave",
+            "grant",
+            "revoke",
+            "cancel leave",
+            "edit leave",
+            "approve leave",
+          ],
         },
         {
           id: "owner-person-attendance",
@@ -402,7 +411,7 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             steps(
               {
-                text: "Open People, tap the person, then the Attendance tab. It lists the month's days; today's row (highlighted) here says Late and Left early, not answered.",
+                text: "Open People, tap the person, then the Attendance tab. It lists the month, a line a day: the day, its start and end times, and a word only when it was not an ordinary day (today's row, highlighted, says Late and Left early, not answered).",
                 shot: "owner/person-attendance",
               },
               "Tap the day that is wrong. Its day opens, with what happened and when.",
@@ -414,9 +423,11 @@ export const OWNER_GUIDE: Guide = {
               'For leave, Correct can set a Half day (it asks "Which half was off?"), "Use ½ comp leave for this half", or "Full day: ½ comp + ½ leave" with the comp half. A day like that reads "Off · ½ comp + ½ leave".',
             ),
             text(
-              'Rows carry no buttons: tap a day to open it. A day still waiting for you shows the green "Approve as present" (or absent) beside "Correct…": the same approval as on Approvals. A row also says "Late 22 min · “Traffic”" or "Left early, not answered" when that happened. On a working day, a start or end time that was never recorded reads "Not recorded" (today\'s end shows "—" while the day is still open).',
+              'Rows carry no buttons: tap a day to open it. A day still waiting for you says "Waiting for you" and, opened, shows their week, their comp leave and the green "Approve as present" (or absent) beside "Correct…": the same approval as on Approvals. A row says "Late 22 min" with their reason, "Left early, not answered", "Overtime", "Worked on a day off" or "Changed by you" when that happened. On a working day, a time that was never recorded reads "Not recorded" or "End not recorded" (today\'s end shows "—" in the opened day while it is still going).',
             ),
-            note("Only you can correct a recorded day."),
+            note(
+              "Only you can correct a recorded day. A correction sits beside the original; history is never overwritten.",
+            ),
           ],
           link: { href: "/people", label: "Open People" },
           keywords: ["correct", "fix", "attendance", "wrong time"],
@@ -923,7 +934,7 @@ export const OWNER_GUIDE: Guide = {
               `Week is a table with one row a day. “What’s on” has a line for each booking, in time order: the time (“3 – 5 pm”), the event, and who is on it. A finished one is grey, with a tick. With a filter on, a booking it hides still has a quiet line: the time, “booked by Asha” and who, so nobody who is booked looks free. What is due comes after, by name. “On leave” names who is away; an amber hourglass beside a name is a request still waiting. “Free” names one or two people, or says how many are free (“All” when everyone is, a dash when nobody is). Click a day’s row to open it in Day. Day has the week’s seven days across the top (click one to see it). On the left are the day’s events and what is due, each with its time, its people, its client and its place. On the right a ${CREW} panel says who booked whom, and when (“Ravi K · 11 am – 1 pm · by Asha”), who is on leave and who is free. People go by first name.`,
             ),
             text(
-              "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave” or “Asha · Half day” (just “Asha” beside the leave icon where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and the icon, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). A leave request still waiting is amber with a dashed edge: on a laptop the name and an hourglass (point at it for the words), on a phone’s full month the photo and an hourglass. The day you open says “Asha · Leave requested”. Done things are dimmed with a ✓, on a phone too. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
+              "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave” or “Asha · Half day” (just “Asha” beside the leave icon where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and the icon, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). A leave request still waiting is amber with a dashed edge: on a laptop the name and an hourglass (point at it for the words), on a phone’s full month the photo and an hourglass. The day you open has them under “On leave” with the same hourglass. Done things are dimmed with a ✓, on a phone too. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
             ),
             text(
               "Tasks and client work look different. A task is a filled chip with a dot in its type’s colour. Client work is an outlined chip with a box icon and the client’s name first, “Sample Client · Reel 1”, outlined in red when it is late. Each day lists timed tasks first, then what is due, then client work. A long name ends in “…”; open the day to read it in full.",
@@ -946,7 +957,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "See what is due and who is busy, on leave and free, then add a task.",
           blocks: [
             text(
-              `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with "+ New task" in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in the middle of the screen: "Tasks · n" (events and what is due), then "Client work · n", grouped by client, every name in full; tap a row to open it. Then the ${CREW}: "Busy · n" lists each booking: the person, the task’s type, the time ("All day" when the task has only a date) and who booked it ("booked by you" or the person’s name). "On leave" names who is away ("· Half day" or "· Comp leave" where it is one) and "Free" everyone else. Freelancers are never in these lists or counts (their availability is not tracked); their events still show. When nobody is booked, on leave or waiting on a leave request a day says "Everyone is available" instead. Someone whose leave request still waits for you is never under Free: an hourglass marks them under On leave, or the chip "Asha · Leave requested" on a day opened from the month. "+ New task on" the date is at the bottom of the sheet and of the day opened from the month, beside "Open day"; in the Day view "+ New task" is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
+              `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with "+ New task" in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in the middle of the screen, with the same day in it (a shoot’s place is on its task there): the events and what is due, then "Client work · n", grouped by client; tap a row to open it. Then the ${CREW}: "Booked · n" has a line for each booking: the person, the time ("All day" when the task has only a date) and who booked them ("by you" or the person’s name). "On leave" names who is away ("· Half day" or "· Comp leave" where it is one) and "Free" everyone else. People go by first name. Freelancers are never in these lists or counts (their availability is not tracked); their events still show. When nobody is booked, on leave or waiting on a leave request a day says "Everyone is available" instead. Someone whose leave request still waits for you is never under Free: an hourglass marks them under On leave. "+ New task on" the date is at the bottom of the sheet and of the day opened from the month, beside "Open day"; in the Day view "+ New task" is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
             ),
             steps(
               "Open Calendar and tap a day. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size.",
@@ -995,6 +1006,9 @@ export const OWNER_GUIDE: Guide = {
               'Fill in the details, then tap "Send invite" or "Add".',
             ),
             next("The person is added to the People list."),
+            text(
+              'A row has a status only when someone is not active: "Invited" or "Deactivated". On a laptop the list can be put in another order with the words beside "Name": "Status", or "Joined" with the newest first and the day on each row. Tap a word again to turn the order round, and "Name" to go back.',
+            ),
             note("Job titles are only labels. A person's role decides what they can do."),
           ],
           link: { href: "/people", label: "Open People" },
@@ -1003,16 +1017,16 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-person-page",
           title: "Use a person's page",
-          summary: "A summary, then Profile, Leave, Attendance and Month tabs.",
+          summary: "What needs you about them, then Profile, Leave, Attendance and Month.",
           blocks: [
             text(
-              'Open a person to see their status beside their name, a "today" line and four tabs: Profile, Leave, Attendance and Month. The header\'s clock opens their History (invited, joined, role and job title changes, deactivated); your own changes read "You". The ⋯ menu has Edit, Change sign-in email, Change coordinator, Invite as employee, Copy invite link, Reactivate, and Deactivate or Revoke invite.',
+              'Open a person to see one line about their day ("Today: In since 9:52 am") and four tabs: Profile, Leave, Attendance and Month. A status is beside the name only when they are not active. The header\'s clock opens their History (invited, joined, role and job title changes, deactivated); your own changes read "You". The ⋯ menu has Edit, Change sign-in email, Change coordinator, Invite as employee, Copy invite link, Reactivate, and Deactivate or Revoke invite.',
             ),
             text(
-              "Profile opens with a summary: the days waiting for your review (with Review), their leave this month and the comp leave they have left; each opens its tab. Under it one card holds their phone, sign-in email and joining date, then Profile (name, role, job title).",
+              'Profile opens with "Needs you": the days and the leave of theirs that wait for you, a line each, as many as in Approvals. Tap one to open the tab where you decide it. Under it are their leave this month (a half day counts as ½) and their comp leave with its last day. One card holds their phone, sign-in email, role and joining date; "Edit" in it changes their name, role or job title. A freelancer\'s Coordinator is in a card under it.',
             ),
             text(
-              "In Attendance, a day waiting for you has Approve and Correct… on its row; open it to see the same as in Approvals (their week and comp leave) and approve it there with the green Approve.",
+              "In Month, the line with their tasks opens all their tasks; the back control returns to the month.",
             ),
             note("Deactivating a person keeps all their history. Nothing is deleted."),
           ],
@@ -1092,7 +1106,7 @@ export const OWNER_GUIDE: Guide = {
               'A person\'s Month tab (a row opens it; back returns to Month) has a ring of the days they worked out of the working days so far, with Leave, Absent (red), Late starts and Not decided (amber) beside it. Under it, the month as a calendar, Monday first: each day says how it went ("In", "Leave", "Absent", "Off", "Not decided"), and a late start shows the time they started ("10:42 am"). Tap a day to open it in their Attendance tab. Days off are muted, like every day nobody works. Three boxes follow: Days away (leave and absent days together) with its parts under it ("1 leave + 1 absent"), Comp leave with the days earned ("Comp leave · 1 day"), and Overtime notes.',
             ),
             text(
-              'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month\'s name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" says how many tasks they have open now and how many are overdue (red), and opens Tasks by person at their row.',
+              'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month\'s name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" says how many tasks they have open now and how many are overdue (red); a tap opens all their tasks, and back returns to the month.',
             ),
             note(
               'A month you have closed keeps the figures it had: "Closed 2 Dec · saved figures" is with its name, and a tap opens Month close. Days you had not decided then read "2 days not decided at close", and a tap opens Approvals. Expenses to pay and "To pay" are always what is still to pay today, and a person\'s own month is always today\'s.',

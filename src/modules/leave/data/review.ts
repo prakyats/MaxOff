@@ -4,11 +4,17 @@ import { withDeadlockRetry } from "@/core/db/retry";
 import { createServerSupabase } from "@/core/db/server";
 import { displayName } from "@/core/lib/display-name";
 
-import { mergePendingPairs, type PendingLeave, sortPendingLeave } from "../domain/review";
+import {
+  mergePendingPairs,
+  type PendingLeave,
+  type PersonPendingLeave,
+  sortPendingLeave,
+} from "../domain/review";
 import {
   LEAVE_SOURCES,
   type LeaveSource,
   type LeaveHalf,
+  type LeaveState,
   type LeaveType,
   toHalf,
 } from "../domain/requests";
@@ -78,6 +84,71 @@ export async function listPendingRequests(): Promise<PendingLeave[]> {
       }),
     ),
   );
+}
+
+/** What waits for the Owner about one person, as Approvals has it: their days (IST dates) and their leave. */
+export type PersonWaiting = { days: string[]; leave: PersonPendingLeave[] };
+
+/**
+ * One person's waiting days, of any month, and waiting leave in one read (`person_waiting()`, the calm
+ * person's page, 23 Dec 2026), for "Needs you" on their first tab and on Leave. The same requests, in the same
+ * order, as Approvals' (`listPendingRequests`); RLS decides whose.
+ */
+export async function readPersonWaiting(memberId: string): Promise<PersonWaiting> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("person_waiting", { p_member: memberId });
+  if (error) throw error;
+  const waiting = data as {
+    days: string[];
+    leave: {
+      id: string;
+      type: LeaveType;
+      start_date: string;
+      end_date: string;
+      reason: string | null;
+      source: string;
+      requests_cancellation: boolean;
+      created_at: string;
+      credit_days: number | string | null;
+      half: string | null;
+      pair_id: string | null;
+      original: {
+        type: LeaveType;
+        start_date: string;
+        end_date: string;
+        state: LeaveState;
+      } | null;
+    }[];
+  };
+  return {
+    days: waiting.days,
+    leave: sortPendingLeave(
+      mergePendingPairs(
+        waiting.leave.map((row): PersonPendingLeave => ({
+          id: row.id,
+          memberId,
+          type: row.type,
+          startDate: row.start_date,
+          endDate: row.end_date,
+          reason: row.reason,
+          source: toSource(row.source),
+          requestsCancellation: row.requests_cancellation,
+          createdAt: row.created_at,
+          creditDays: row.credit_days === null ? null : Number(row.credit_days),
+          half: toHalf(row.half),
+          pairId: row.pair_id,
+          original: row.original
+            ? {
+                type: row.original.type,
+                startDate: row.original.start_date,
+                endDate: row.original.end_date,
+                state: row.original.state,
+              }
+            : null,
+        })),
+      ),
+    ),
+  };
 }
 
 /** How many requests wait for the Owner: part of the Approvals badge. */

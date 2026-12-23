@@ -63,7 +63,7 @@ test.describe("before hydration, installed at phone width", () => {
     // The full board under Today (6.2), where every person is a row.
     await open(page, "/today/people");
     await page.locator('[data-slot="board-row"]').first().click();
-    await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
+    await expect(page).toHaveURL(/\/people\/[^/]+\/(attendance|leave)$/);
     await expect(pageHeader(page)).toBeVisible();
     const length = await historyLength(page);
 
@@ -72,13 +72,13 @@ test.describe("before hydration, installed at phone width", () => {
     expect(await historyLength(page)).toBe(length);
     // Back went back: the detail is ahead, not beneath.
     await page.goForward({ waitUntil: "commit" });
-    await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
+    await expect(page).toHaveURL(/\/people\/[^/]+\/(attendance|leave)$/);
   });
 
   test("opened directly, the back control replaces itself with the parent", async ({ page }) => {
     await open(page, "/today/people");
     await page.locator('[data-slot="board-row"]').first().click();
-    await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
+    await expect(page).toHaveURL(/\/people\/[^/]+\/(attendance|leave)$/);
     const detail = page.url();
 
     const fresh = await page.context().newPage();
@@ -96,15 +96,12 @@ test.describe("before hydration, installed at phone width", () => {
   test("a view control replaces its entry", async ({ page }) => {
     await open(page, "/today/people");
     await page.locator('[data-slot="board-row"]').first().click();
-    await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
+    await expect(page).toHaveURL(/\/people\/[^/]+\/(attendance|leave)$/);
     await expect(pageHeader(page)).toBeVisible();
     const length = await historyLength(page);
 
-    await page
-      .locator('[data-slot="person-tabs"]')
-      .getByRole("link", { name: "Attendance" })
-      .click();
-    await expect(page).toHaveURL(/\/attendance$/);
+    await page.locator('[data-slot="person-tabs"]').getByRole("link", { name: "Month" }).click();
+    await expect(page).toHaveURL(/\/month$/);
     expect(await historyLength(page)).toBe(length);
     // One back leaves the person, as after hydration.
     await page.goBack({ waitUntil: "commit" });
@@ -144,10 +141,10 @@ test.describe("after hydration, installed at phone width", () => {
     await page.goto("/today/people");
     await pageLive(page);
     await page.locator('[data-slot="board-row"]').first().click();
-    await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
+    await expect(page).toHaveURL(/\/people\/[^/]+\/(attendance|leave)$/);
     await expect(backControl(page)).toHaveAttribute("data-live", "");
     await expect(
-      page.locator('[data-slot="person-tabs"]').getByRole("link", { name: "Attendance" }),
+      page.locator('[data-slot="person-tabs"]').getByRole("link", { name: "Month" }),
     ).toHaveAttribute("data-live", "");
     await expect(tab(page, "/approvals")).toHaveAttribute("data-live", "");
     await expect(bell(page)).toHaveAttribute("data-live", "");
@@ -277,13 +274,13 @@ test.describe("a tap before hydration is held for the app, installed at phone wi
     await fresh.close();
   }
 
-  /** A person's leave page, found through the hydrated app (a detail with a back control). */
+  /** A person's page, found through the hydrated app (a detail with a back control). */
   async function detailUrl(page: Page) {
     await runInstalled(page);
     await page.goto("/today/people");
     await hydrated(page);
     await page.locator('[data-slot="board-row"]').first().click();
-    await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
+    await expect(page).toHaveURL(/\/people\/[^/]+\/(attendance|leave)$/);
     return page.url();
   }
 
@@ -303,15 +300,14 @@ test.describe("a tap before hydration is held for the app, installed at phone wi
     await heldTap(
       page,
       await detailUrl(page),
-      (fresh) =>
-        fresh.locator('[data-slot="person-tabs"]').getByRole("link", { name: "Attendance" }),
+      (fresh) => fresh.locator('[data-slot="person-tabs"]').getByRole("link", { name: "Month" }),
       {
-        url: /\/people\/[^/]+\/attendance$/,
+        url: /\/people\/[^/]+\/month$/,
         // The person's views mark the one on screen.
         screen: (fresh) =>
           fresh
             .locator('[data-slot="person-tabs"]')
-            .locator('a[aria-current="page"]', { hasText: "Attendance" }),
+            .locator('a[aria-current="page"]', { hasText: "Month" }),
         historyGrowth: 0,
       },
     );

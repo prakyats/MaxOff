@@ -70,17 +70,7 @@ const STATIC_SCREENS: Screen[] = [
   { path: "/settings/notifications", parent: "/settings", fromToday: "/today" },
   { path: "/tasks/all", parent: "/tasks" },
   { path: "/tasks/requests", parent: "/tasks" },
-  {
-    path: "/today/people",
-    parent: "/today",
-    view: async (page) => {
-      await page
-        .locator('[data-slot="people-filter"]')
-        .getByRole("link", { name: "Absent" })
-        .click();
-      await expect(page).toHaveURL(/\/today\/people\?group=absent$/);
-    },
-  },
+  { path: "/today/people", parent: "/today" },
   { path: "/clients/items", parent: "/today" },
   { path: "/clients/items/decide", parent: "/today" },
   { path: "/me/guide", parent: "/me" },

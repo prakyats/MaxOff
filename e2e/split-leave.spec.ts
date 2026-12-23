@@ -40,13 +40,6 @@ function ownRow(page: Page, text: string): Locator {
   return page.locator('[data-slot="leave-row"]').filter({ hasText: text }).first();
 }
 
-/** The Owner's view of a person: a card on a phone, a table row on a laptop. */
-function row(page: Page, info: TestInfo, ...texts: string[]): Locator {
-  let found = isPhone(info) ? page.locator('[data-slot="data-card"]') : page.locator("tbody tr");
-  for (const text of texts) found = found.filter({ hasText: text });
-  return found.first();
-}
-
 type Half = {
   id: string;
   half: string;
@@ -206,13 +199,8 @@ test("the Owner corrects a day to ½ comp + ½ leave, then makes the afternoon c
 
   await signIn(page, USERS.owner.email, USERS.owner.password);
   await page.goto(`/people/${id}/attendance`);
-  const day = isPhone(info)
-    ? page.locator('[data-slot="data-card"]').first()
-    : page.locator("tbody tr").first();
-  await day.click();
-  const sheet = page.locator(
-    isPhone(info) ? '[data-slot="detail-sheet"]' : '[data-slot="history-sheet"]',
-  );
+  await page.locator('[data-slot="person-day"]').first().click();
+  const sheet = page.locator('[data-slot="review-sheet"]');
   await sheet.getByRole("button", { name: "Correct…" }).click();
   let dialog = page.locator('[data-slot="dialog-content"]');
   await dialog.getByRole("combobox", { name: "The day was" }).click();
@@ -232,18 +220,12 @@ test("the Owner corrects a day to ½ comp + ½ leave, then makes the afternoon c
   expect(split?.final_status).toBe("leave");
   expect(split?.second_leave_request_id).not.toBeNull();
 
-  // The person's Leave tab: one card; the Owner edits the afternoon half to use ½ comp too.
+  // The person's Leave tab: one row; the Owner edits the afternoon half to use ½ comp too.
   await page.goto(`/people/${id}/leave`);
-  const pair = row(page, info, "Full day · ½ comp + ½ leave");
-  if (isPhone(info)) {
-    await pair.click();
-    await page
-      .locator('[data-slot="detail-sheet"]')
-      .getByRole("button", { name: "Edit the afternoon" })
-      .click();
-  } else {
-    await pair.getByRole("button", { name: "Edit the afternoon" }).click();
-  }
+  await page
+    .locator('[data-slot="leave-row"]', { hasText: "Full day · ½ comp (morning) + ½ leave" })
+    .click();
+  await sheet.getByRole("button", { name: "Edit the afternoon" }).click();
   dialog = page.getByRole("dialog", { name: "Edit this leave" });
   await expect(dialog.getByLabel("Afternoon off")).toBeChecked();
   await dialog.getByLabel("Use ½ comp leave for this half").check();

@@ -6,12 +6,12 @@ import { cn } from "@/core/lib/utils";
 import { systemClock, type ISODate } from "@/core/time";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { KeepTogether } from "@/core/ui/composites/keep-together";
+import { LeaveWaiting } from "@/core/ui/composites/leave-waiting";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import {
   buildCrew,
   DEFAULT_EVENT_COLOR,
   foldedWords,
-  LeaveWaiting,
   TEAM_FIRST_LINES,
   teamRows,
   teamToday,

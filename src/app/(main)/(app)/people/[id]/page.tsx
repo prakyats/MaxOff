@@ -6,24 +6,17 @@ import { requirePermission } from "@/core/permissions/server";
 import { listItems } from "@/core/lists/server";
 import { can } from "@/core/permissions";
 import { formatIST, todayIST } from "@/core/time";
-import { PersonAvatar } from "@/core/ui/composites/person-avatar";
-import { getMonthSummary, monthLabel, monthOf } from "@/modules/attendance";
-import { getCompBalance } from "@/modules/leave";
-import { StatusBadge } from "@/core/ui/composites/status-badge";
+import { getMonthSummary, monthOf } from "@/modules/attendance";
+import { getCompBalance, readPersonWaiting } from "@/modules/leave";
 import { Card, CardContent } from "@/core/ui/primitives/card";
 import { Separator } from "@/core/ui/primitives/separator";
-import {
-  type CoordinatorSpell,
-  listCoordinatorHistory,
-  roleLabel,
-  STATUS_LABELS,
-  type TeamMember,
-} from "@/modules/team";
+import { type CoordinatorSpell, listCoordinatorHistory, type TeamMember } from "@/modules/team";
 import { ChangeCoordinatorButton } from "@/modules/team/components/coordinator-dialogs";
 import { MemberProfile } from "@/modules/team/components/member-profile";
 
 import { loadPerson, readPersonDirectory, showsHistory } from "./person";
-import { PersonSummary } from "./person-summary";
+import { PersonFacts } from "./person-facts";
+import { PersonNeeds } from "./person-needs";
 
 /**
  * The tab names the person ("Prishit Shetty · MaxOff") from `loadPerson`, the layout's own read.
@@ -41,9 +34,9 @@ export async function generateMetadata({
 
 /**
  * A person's Profile (kickoff 3, task 3.4): the first view of their page for everyone with
- * `team.view`. Who they are and how to reach them, then name, role and job title through the
- * edit pattern (`MemberProfile`: Edit for the Owner, read-only for an Admin). Reached from
- * People; a real drill-down, so back returns there (ARCHITECTURE §14.2 b). The header, the ⋯
+ * `team.view`. For the Owner what needs him about them (`PersonNeeds`), then one card: who they are and
+ * how to reach them, and Edit for the Owner (`MemberProfile`: name, role and job title through the edit
+ * pattern); a freelancer's coordinator under it. Reached from People; a real drill-down, so back returns there (ARCHITECTURE §14.2 b). The header, the ⋯
  * menu and the tabs are the layout's.
  */
 export default async function PersonProfilePage({ params }: { params: Promise<{ id: string }> }) {
@@ -59,13 +52,13 @@ export default async function PersonProfilePage({ params }: { params: Promise<{ 
     readPersonDirectory(),
   ]);
   startEarly(personRead, othersRead);
-  // PP-person-3 (major change 8): for the Owner, the summary's reads (the month's days waiting
-  // and leave, the comp leave left), started once the viewer is known (the layout's read,
+  // PP-person-3 (major change 8): for the Owner, what waits about them and their leave this month
+  // (the month's leave, the comp leave left), read once the viewer is known (the layout's read,
   // `cache()`d) while the person's reads run; used only for someone with attendance.
-  const month = monthOf(todayIST());
+  const today = todayIST();
   const owner = can((await requirePermission("team.view")).role, "attendance.view_all");
   const summaryRead = owner
-    ? Promise.all([getMonthSummary(month, id), getCompBalance(id)])
+    ? Promise.all([getMonthSummary(monthOf(today), id), getCompBalance(id), readPersonWaiting(id)])
     : Promise.resolve(null);
   startEarly(summaryRead);
   const [{ viewer, person }, [titles, spells, directory]] = await checkThenRead(
@@ -78,92 +71,30 @@ export default async function PersonProfilePage({ params }: { params: Promise<{ 
     name,
     archived: archived_at !== null,
   }));
-  const since = person.joinedAt ?? person.invitedAt;
   const summary = showsHistory(viewer, person) ? await summaryRead : null;
   const [monthRow] = summary?.[0] ?? [];
 
   return (
-    <div className="flex flex-col gap-4" data-slot="person-profile">
+    <div className="flex flex-col gap-6" data-slot="person-profile">
       {summary ? (
-        <PersonSummary
+        <PersonNeeds
           memberId={person.id}
-          waiting={monthRow?.pendingDays ?? 0}
-          leave={monthRow?.leaveDays ?? 0}
-          compLeft={summary[1].availableDays}
-          monthName={monthLabel(month).split(" ")[0] ?? "This month"}
+          waiting={summary[2]}
+          leaveDays={(monthRow?.leaveDays ?? 0) + (monthRow?.halfDays ?? 0) / 2}
+          comp={summary[1]}
+          today={today}
         />
       ) : null}
-      {/* PP-person-2: one details card, its facts in the shared field grid (a cell each, a small
-          label over the value), then the Profile record; the role and status are not repeated. */}
+      {/* PP-person-2: one details card, each fact once; Edit opens the form in it. */}
       <Card>
-        <CardContent className="flex flex-col gap-4 text-sm">
-          <div className="flex min-w-0 items-start gap-4">
-            {/* The shared photo at 64 px, its 512 px preview (V5b-D). */}
-            <PersonAvatar
-              person={{ id: person.id, name: person.fullName, avatarFileId: person.avatarFileId }}
-              size={64}
-              eager
-            />
-            <dl
-              className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-x-4 gap-y-3"
-              data-slot="person-facts"
-            >
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <dt className="text-muted-foreground text-xs">Phone</dt>
-                <dd className="font-medium">
-                  {person.phone ? (
-                    <a
-                      href={`tel:${person.phone.replace(/\s+/g, "")}`}
-                      className="pressable-row inline-flex min-h-11 min-w-11 items-center underline underline-offset-4 md:min-h-0"
-                    >
-                      {person.phone}
-                    </a>
-                  ) : (
-                    <span className="text-muted-foreground font-normal">Not added</span>
-                  )}
-                </dd>
-              </div>
-              {person.email ? (
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <dt className="text-muted-foreground text-xs">Signs in as</dt>
-                  <dd className="font-medium break-all">{person.email}</dd>
-                </div>
-              ) : null}
-              {since ? (
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <dt className="text-muted-foreground text-xs">
-                    {person.engagement === "freelance"
-                      ? "Added"
-                      : person.joinedAt
-                        ? "Joined"
-                        : "Invited"}
-                  </dt>
-                  <dd className="font-medium">{formatIST(since, "d MMM yyyy")}</dd>
-                </div>
-              ) : null}
-              {/* A freelancer's Profile record has no Role (it cannot change), so the card says
-                  what they are (ADR-0013); an employee's role is in the record below. */}
-              {person.engagement === "freelance" ? (
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <dt className="text-muted-foreground text-xs">Role</dt>
-                  <dd className="font-medium">{roleLabel(person)}</dd>
-                </div>
-              ) : null}
-              {/* The header carries the status chip from md; a phone reads it here. */}
-              <div className="flex min-w-0 flex-col items-start gap-0.5 md:hidden">
-                <dt className="text-muted-foreground text-xs">Status</dt>
-                <dd>
-                  <StatusBadge status={person.status} label={STATUS_LABELS[person.status]} />
-                </dd>
-              </div>
-            </dl>
-          </div>
-          <Separator />
+        <CardContent className="text-sm">
           <MemberProfile
             member={person}
             viewer={{ id: viewer.id, canManage }}
             jobTitles={jobTitles}
-          />
+          >
+            <PersonFacts person={person} />
+          </MemberProfile>
         </CardContent>
       </Card>
       {person.engagement === "freelance" || spells.length > 0 ? (

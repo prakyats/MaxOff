@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   compBalanceWords,
-  balanceLine,
   COMP_KIND_LABELS,
   compLeaveLine,
   creditNotes,
@@ -66,10 +65,10 @@ describe("comp leave credits (PRODUCT §4.3a, kickoff 3b decisions 14-17)", () =
   });
 
   it("puts the balance in one line", () => {
-    expect(balanceLine({ availableDays: 1.5, useBy: "2026-09-30" })).toBe(
-      "1½ days of comp leave · use by 30 Sep",
+    expect(compBalanceWords({ availableDays: 1.5, useBy: "2026-09-30" })).toBe(
+      "1½ days · use by 30 Sep",
     );
-    expect(balanceLine({ availableDays: 0, useBy: null })).toBe("No comp leave available");
+    expect(compBalanceWords({ availableDays: 0, useBy: null })).toBe("None");
   });
 
   it("describes a credit as a row", () => {

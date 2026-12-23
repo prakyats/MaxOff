@@ -905,7 +905,6 @@ export function CalendarScreen({
         <DaySheet
           day={dayOf(sheetDate)}
           today={today}
-          scope={scope}
           crew={crew}
           action={action(sheetDate)}
           pinned={action(sheetDate, true)}

@@ -7554,6 +7554,30 @@ export type Database = {
         Returns: string;
       };
       member_invite_refresh: { Args: { member_id: string }; Returns: string };
+      member_leave_page: {
+        Args: { p_limit: number; p_member: string; p_offset: number };
+        Returns: {
+          created_at: string;
+          credit_days: number;
+          decision_reason: string;
+          end_date: string;
+          half: string;
+          has_open_change: boolean;
+          id: string;
+          original_end: string;
+          original_start: string;
+          original_type: Database["public"]["Enums"]["leave_type"];
+          pair_id: string;
+          reason: string;
+          requests_cancellation: boolean;
+          source: string;
+          start_date: string;
+          state: Database["public"]["Enums"]["leave_state"];
+          supersedes_id: string;
+          total: number;
+          type: Database["public"]["Enums"]["leave_type"];
+        }[];
+      };
       member_next_booking: {
         Args: { after_date: string; days?: number };
         Returns: {
@@ -7761,6 +7785,7 @@ export type Database = {
       own_week: { Args: { from_date: string; to_date: string }; Returns: Json };
       owner_digest_preview: { Args: never; Returns: Json };
       owner_digest_weekly_preview: { Args: never; Returns: Json };
+      person_waiting: { Args: { p_member: string }; Returns: Json };
       project_activity: {
         Args: {
           before_at?: string;

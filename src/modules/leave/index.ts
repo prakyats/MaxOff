@@ -10,18 +10,22 @@ export {
   LEAVE_PAGE_SIZE,
   listApprovedLeaveBetween,
   listLeaveBetween,
+  listMemberLeave,
   listOwnLeave,
-  listRequests,
   type LeaveSpan,
 } from "./data/leave";
-export { countPendingRequests, listPendingRequests } from "./data/review";
-/** A waiting request's one fact on the Owner's Today ("Leave · Thu 24 – Sat 26"). */
-export { pendingLeaveDetail } from "./domain/review";
+export {
+  countPendingRequests,
+  listPendingRequests,
+  type PersonWaiting,
+  readPersonWaiting,
+} from "./data/review";
+/** A waiting request's words: on the Owner's Today, and on a person's page ("Leave · 1 day", its dates). */
+export { pendingLeaveDetail, pendingLeaveTitle, shortDates } from "./domain/review";
 /** Comp leave credits (3b.2): the balance for the leave form and the cards, the credit history. */
 export { getCompBalance, listCompDates, listCredits, readOwnCompLeave } from "./data/credits";
-export { CompLeaveCard } from "./components/comp-leave-card";
 export { CompLeaveLineSkeleton } from "./components/comp-leave-line-layout";
-export { compBalanceWords, compLeaveLine, type CompBalance } from "./domain/credits";
+export { compBalanceWords, compLeaveLine, type CompBalance, daysLabel } from "./domain/credits";
 /** The single approval, for the Approvals delayed send (`app/api/approvals/approve`). */
 export { approveLeave } from "./actions/review";
 /** The balance that leads Attendance (PP-crew-1, V5b), and the list's loading outline. */

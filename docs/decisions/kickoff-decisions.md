@@ -190,3 +190,11 @@ Every "Kickoff N decisions" block that was in PROGRESS.md, unchanged, with its s
   - (3) **Expenses, the Admins and the Crew:** To be paid with its sum, then Waiting, Rejected and Paid; it replaces one list by date. An Admin still never sees another person's claim.
   - Everything else as on the pictures: a line a day with its times, no button on a line (a tap opens the rest and its actions), comp leave said once, the receipt in its claim, the hourglass on what still waits, first names for the Owner and the Admins, the page's sentence in Help.
   - **What the pictures simply did not show was not given up:** a fact, a count or a button of the live page stays, in a fitting place.
+- **23 Dec 2026, 09:42 IST: the calm People pages (owner, in chat, through the advisor, on seven real-screen pictures kept outside this repo: "all the new way"; built on `calm-people`, not live yet; PRODUCT §4.2, §4.3, §4.8):**
+  - (1) **People:** a status is said only when it is not Active.
+  - (2) **An Admin's People:** a booking says its time and who booked it; the dot keeps the kind's colour.
+  - (3) **Everyone today says where people are:** Didn't end yesterday, Not started, On leave, In, with no filters. A day nobody chose is its own group, "Absent (proposed)".
+  - (4) **A tap on someone there** opens their Attendance, or their Leave when they are away; "Didn't end yesterday" opens that day.
+  - (5) **Leave that waits is approved or rejected on the person's Leave tab** too.
+  - (6) **"‹Name›'s tasks" on Month** opens all their tasks, and Back returns to Month.
+  - (7) **The day opened from the calendar's month** is the calm Day in the pop-up, with "by Asha", never wider. It replaces "the pop-up stays exactly as it is" of 22 Dec, on that screen.

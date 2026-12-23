@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 
+import { nameShortener } from "@/core/lib/short-name";
 import { checkThenRead } from "@/core/lib/start-early";
 import { requirePermission } from "@/core/permissions/server";
-import { todayIST } from "@/core/time";
+import { addISTDays, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import {
   getHoursToday,
@@ -11,73 +12,55 @@ import {
   PeopleBoard,
   summariseToday,
 } from "@/modules/attendance";
-import { boardForGroup, parsePeopleGroup } from "@/modules/dashboards";
 import { getSettings } from "@/modules/settings";
 
-import { PEOPLE_DESCRIPTION, PeopleFilter } from "./people-filter";
-import { showsYesterday, YESTERDAY_LINE_CLASS, yesterdayLine } from "./yesterday";
+import { readDirectory } from "../../tasks/reads";
 
-export const metadata: Metadata = { title: "Everyone today" };
+import { EVERYONE_HEADER } from "./header";
+
+export const metadata: Metadata = { title: EVERYONE_HEADER.title };
 
 /**
- * The full people board (2.4), one tap deeper than the Owner's Today (6.2, ROADMAP: "the full
- * board moves to its own drill-down behind See all N people"): everyone expected today, each once,
- * in the order the Owner acts on them, filtered by group (a count on Today opens it on that
- * group). A drill-down with the §14.2 k back control; tapping a person opens their history.
- * `attendance.view_all` (the Owner).
+ * Everyone today (2.4; its own page since 6.2; the calm board, owner 23 Dec 2026), one tap in from the Owner's
+ * Today, whose Attendance line opens it: everyone expected today, each once, by where they are
+ * (`PeopleBoard`). No filters: an old address with `?group=` shows the whole page. A drill-down with the
+ * §14.2 k back control. `attendance.view_all` (the Owner).
  *
- * "End not recorded" (kickoff 6 decision 24, amended by the owner 2026-10-08) is about
- * **yesterday**: the people whose End day was not recorded yesterday and whose day the Owner has
- * not decided, each with yesterday's state, from the End-day cutoff on. Today's Attendance line
- * counts them and opens "Everyone", so there they come first, under their own heading (from the read
- * this page already makes).
+ * "Didn't end yesterday" (kickoff 6 decision 24, amended by the owner 2026-10-08): the people whose End day
+ * was not recorded yesterday and whose day the Owner has not decided, from the End-day cutoff on.
  */
-export default async function TodayPeoplePage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const [, [today, unended, params, hoursToday, settings]] = await checkThenRead(
+export default async function TodayPeoplePage() {
+  const [, [today, unended, hoursToday, settings, directory]] = await checkThenRead(
     requirePermission("attendance.view_all"),
     Promise.all([
       getTodayPeople(),
       getUnendedYesterday(),
-      searchParams,
       // v1.9 W4: Late, Stay until and early leave on each row, and Stay until behind the ⋯.
       getHoursToday(),
       getSettings(),
+      // The photos and first names.
+      readDirectory(),
     ]),
   );
-  const group = parsePeopleGroup(params.group);
-  const summary = summariseToday(today.people, today.isDayOff, unended);
-  const yesterday = showsYesterday(params.group);
-  const board = yesterday
-    ? boardForGroup(summariseToday(unended, false).board, group)
-    : boardForGroup(summary.board, group);
-  const shown = { ...summary, board };
+  const short = nameShortener(
+    directory.filter((member) => member.status === "active").map((member) => member.fullName),
+  );
   return (
     <>
-      <PageHeader
-        back={{ href: "/today", label: "Today" }}
-        title="Everyone today"
-        description={PEOPLE_DESCRIPTION}
-      />
-      <PeopleFilter current={group} />
-      {yesterday ? (
-        <p data-slot="people-yesterday" className={YESTERDAY_LINE_CLASS}>
-          {yesterdayLine(todayIST())}
-        </p>
-      ) : null}
+      <PageHeader {...EVERYONE_HEADER} />
       <PeopleBoard
-        summary={shown}
-        yesterday={group === "all" ? unended : []}
-        {...(yesterday
-          ? {}
-          : {
-              hours: Object.fromEntries(hoursToday.map((row) => [row.memberId, row])),
-              workEnd: settings.workEndTime,
-            })}
-        empty={yesterday ? "Every day yesterday was ended or decided." : undefined}
+        summary={summariseToday(today.people, today.isDayOff, unended)}
+        yesterday={unended}
+        yesterdayDate={addISTDays(todayIST(), -1)}
+        hours={Object.fromEntries(hoursToday.map((row) => [row.memberId, row]))}
+        workEnd={settings.workEndTime}
+        names={Object.fromEntries(directory.map((member) => [member.id, short(member.fullName)]))}
+        faces={Object.fromEntries(
+          directory.map((member) => [
+            member.id,
+            { id: member.id, name: member.fullName, avatarFileId: member.avatarFileId },
+          ]),
+        )}
       />
     </>
   );

@@ -762,7 +762,18 @@ leave_requests       id, member_id, type leave_type, start_date, end_date, reaso
                      -- has_open_change and total = how many are paged. The withdrawn ones are on no page of
                      -- their own: every page ends with all of them, the latest first (the list's last line
                      -- says the whole number). Security invoker + member_id = auth.uid(), so the Owner gets
-                     -- none of the team's here; a person's page (Owner) keeps its own read, newest first.
+                     -- none of the team's here.
+                     -- member_leave_page(p_member, p_limit, p_offset) (the calm People pages, owner
+                     -- 23 Dec 2026, migration member_leave_for_owner, expand-only; pgTAP 230): one
+                     -- person's leave on their page (Owner), the same order and columns, without the
+                     -- requests that wait for the Owner (submitted, source not 'attendance'): those stand
+                     -- above the list. Withdrawn ones are folded under every page, so each page ends with
+                     -- all of them (at most 100) and the total counts the others.
+                     -- person_waiting(p_member) -> jsonb { days, leave } (same migration; pgTAP 231): what
+                     -- waits for the Owner about one person in one read, as Approvals has it: their days
+                     -- in pending_review, of any month, and their requests of its Leave group, oldest
+                     -- first, each with the leave it changes. Both security invoker: anyone's for
+                     -- attendance.view_all, everybody else only their own rows.
 extra_work_notes     id, member_id, work_date (IST, today or up to 7 days back), kind ('overtime'|'day_off'),
                      duration_minutes null (overtime only, rough), note (required), state ('submitted'|'reviewed'),
                      decision null ('granted'|'no_comp_leave'), day_marked_worked bool (day_off only),

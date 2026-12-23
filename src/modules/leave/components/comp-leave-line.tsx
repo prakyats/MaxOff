@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { PlainRow, WaitingSign } from "@/core/ui/composites/plain-list";
 import { ReviewSheet } from "@/core/ui/composites/review-sheet";
@@ -54,37 +54,57 @@ export function CompLeaveLine({
         )}
       </ul>
       <ReviewSheet open={open} onOpenChange={setOpen} title="Comp leave">
-        <ul className="divide-border -mx-4 divide-y border-y">
-          {credits.map((credit) => {
-            const row = describeCredit(credit, today);
-            const detail = [row.detail, ...creditNotes(credit, "The Owner's")].filter(Boolean);
-            return (
-              <li
-                key={credit.id}
-                data-slot="comp-credit"
-                data-status={row.status}
-                className="flex min-h-14 items-center gap-3 px-4 py-2"
-              >
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-medium">{row.title}</span>
-                  {detail.length > 0 ? (
-                    <span className="text-muted-foreground break-words">{detail.join(" · ")}</span>
-                  ) : null}
-                </span>
-                {row.status === "reserved" ? (
-                  <WaitingSign words={CREDIT_STATUS_LABELS.reserved} />
-                ) : (
-                  <StatusDot
-                    status={CREDIT_DOTS[row.status]}
-                    label={CREDIT_STATUS_LABELS[row.status]}
-                    className="shrink-0 text-sm"
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <CompCredits credits={credits} today={today} whose="The Owner's" />
       </ReviewSheet>
     </>
+  );
+}
+
+/** Each day granted and what became of it, in the opened panel; `action` is the Owner's Revoke. */
+export function CompCredits({
+  credits,
+  today,
+  whose,
+  action,
+}: {
+  credits: CompCredit[];
+  today: string;
+  /** Whose words the notes are, to the one who reads them. */
+  whose: "The Owner's" | "Your";
+  action?: (credit: CompCredit) => ReactNode;
+}) {
+  return (
+    <ul className="divide-border -mx-4 divide-y border-y">
+      {credits.map((credit) => {
+        const row = describeCredit(credit, today);
+        const detail = [row.detail, ...creditNotes(credit, whose)].filter(Boolean);
+        const free = row.status === "available" && credit.reservedDays === 0;
+        return (
+          <li
+            key={credit.id}
+            data-slot="comp-credit"
+            data-status={row.status}
+            className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+          >
+            <span className="flex min-w-[min(9rem,100%)] flex-1 flex-col">
+              <span className="font-medium">{row.title}</span>
+              {detail.length > 0 ? (
+                <span className="text-muted-foreground break-words">{detail.join(" · ")}</span>
+              ) : null}
+            </span>
+            {row.status === "reserved" ? (
+              <WaitingSign words={CREDIT_STATUS_LABELS.reserved} />
+            ) : (
+              <StatusDot
+                status={CREDIT_DOTS[row.status]}
+                label={CREDIT_STATUS_LABELS[row.status]}
+                className="shrink-0 text-sm"
+              />
+            )}
+            {free ? action?.(credit) : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

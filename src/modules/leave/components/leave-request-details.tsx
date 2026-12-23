@@ -1,9 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
-
 import { WaitingSign } from "@/core/ui/composites/plain-list";
-import { StatusBadge, StatusDot } from "@/core/ui/composites/status-badge";
+import { StatusBadge } from "@/core/ui/composites/status-badge";
 
 import {
   HALF_LABELS,
@@ -20,12 +18,11 @@ import {
   PAIR_TITLE,
   pairDiffers,
   pairHalfLine,
-  pairState,
 } from "../domain/requests";
 
 /**
  * One leave request opened, as its panel says it: the member's own (`OwnLeaveList`) and, in the Owner's
- * words, someone else's (`LeaveRequestList` on a person's page). Shared, so the two say one thing.
+ * words, someone else's (`MemberLeaveList` on a person's page). Shared, so the two say one thing.
  */
 
 /** "the morning": a split day's half, as a button names it; "this half" for an older half day. */
@@ -33,49 +30,27 @@ export function halfName(request: OwnLeaveRequest): string {
   return request.half ? `the ${HALF_LABELS[request.half].toLowerCase()}` : "this half";
 }
 
-/** The pair's one state (`pairState`): a dot on the card, a badge in the table. */
-export function PairState({ pair, dot = false }: { pair: LeavePair; dot?: boolean }) {
-  const { status, label } = pairState(pair);
-  if (dot) return <StatusDot status={status} label={label} />;
-  return <StatusBadge status={status} label={label} />;
-}
-
-/** A split day's title and dates come from its first half (both halves are one date). */
+/** A split day is named as one leave. */
 export function entryTitle(entry: LeaveListEntry): string {
   return entry.kind === "pair" ? PAIR_TITLE : leaveTitle(entry.request);
 }
-export function entryDates(entry: LeaveListEntry): string {
-  const request = entry.kind === "pair" ? entry.pair.halves[0] : entry.request;
-  return request ? leaveDates(request.startDate, request.endDate) : "";
-}
 
-export function RequestState({
-  request,
-  dot = false,
-}: {
-  request: OwnLeaveRequest;
-  dot?: boolean;
-}) {
-  const label = leaveStateLabel(request);
+/** Where a request stands in its panel: one that waits, under the hourglass (22 Dec 2026). */
+function StandsAt({ request }: { request: OwnLeaveRequest }) {
+  if (request.state === "submitted") return <WaitingSign words="Waiting" />;
   // A granted cancellation is not a refusal: keep it out of the danger tone.
   const neutral = request.requestsCancellation && request.state === "cancelled";
-  if (dot) return <StatusDot status={neutral ? "none" : request.state} label={label} />;
   return (
-    <StatusBadge status={request.state} label={label} {...(neutral ? { tone: "neutral" } : {})} />
-  );
-}
-
-/** Where a request stands in its panel: the member's own waits under the hourglass (22 Dec 2026). */
-function StandsAt({ request, forOwner }: { request: OwnLeaveRequest; forOwner: boolean }) {
-  return !forOwner && request.state === "submitted" ? (
-    <WaitingSign words="Waiting" />
-  ) : (
-    <RequestState request={request} />
+    <StatusBadge
+      status={request.state}
+      label={leaveStateLabel(request)}
+      {...(neutral ? { tone: "neutral" } : {})}
+    />
   );
 }
 
 /** One request: its dates, where it stands, what kind it is, why, and the decision. */
-export function LeaveDetails({
+function LeaveDetails({
   request,
   today,
   forOwner = false,
@@ -96,7 +71,7 @@ export function LeaveDetails({
       <div className="flex justify-between gap-4">
         <dt className="text-muted-foreground">Status</dt>
         <dd className="text-right">
-          <StandsAt request={request} forOwner={forOwner} />
+          <StandsAt request={request} />
         </dd>
       </div>
       {kind ? (
@@ -137,19 +112,8 @@ function Decision({ note }: { note: string }) {
   );
 }
 
-/**
- * The halves of a split day, one line each: which half and what it is, then its state. `buttons` are a
- * table row's own small ones, beside each half; a panel has them at its foot.
- */
-export function PairHalves({
-  pair,
-  forOwner = false,
-  buttons,
-}: {
-  pair: LeavePair;
-  forOwner?: boolean;
-  buttons?: ((half: OwnLeaveRequest) => ReactNode) | undefined;
-}) {
+/** The halves of a split day, one line each: which half and what it is, then where it stands. */
+function PairHalves({ pair, forOwner }: { pair: LeavePair; forOwner: boolean }) {
   return (
     <ul className="flex flex-col gap-2" data-slot="leave-pair-halves">
       {pair.halves.map((half) => {
@@ -157,15 +121,8 @@ export function PairHalves({
         return (
           <li key={half.id} data-slot="leave-pair-half" className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <span className={buttons ? "text-sm" : undefined}>{pairHalfLine(half)}</span>
-              <span className="flex items-center gap-2">
-                {buttons ? (
-                  <RequestState request={half} dot />
-                ) : (
-                  <StandsAt request={half} forOwner={forOwner} />
-                )}
-                {buttons?.(half)}
-              </span>
+              <span>{pairHalfLine(half)}</span>
+              <StandsAt request={half} />
             </div>
             {pairDiffers(pair) && note ? (
               <p className="text-muted-foreground text-xs break-words">{note}</p>
@@ -185,7 +142,7 @@ export function PairHalves({
 }
 
 /** A split day opened: the date, each half, the reason, the decision. */
-export function PairDetails({
+function PairDetails({
   pair,
   today,
   forOwner = false,

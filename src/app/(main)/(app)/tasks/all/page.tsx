@@ -25,6 +25,8 @@ import { TaskTapSkeletonLazy } from "@/modules/tasks/components/task-tap-skeleto
 
 import { readClientLabels, readDirectory, readOpenTasks, readTaskTypes } from "../reads";
 
+import { ALL_TASKS_BACK } from "./header";
+
 export const metadata: Metadata = { title: "All tasks" };
 
 /** The finished tasks the list carries, the latest first (open ones are all there). */
@@ -39,7 +41,12 @@ const DESCRIPTION = `Every open task, and the latest ${FINISHED_LIMIT} finished 
  * too. Its "When" column holds a deadline, or an event task's day, time and place (v6.5 S2), with its
  * deadline under them when that is not the event's end.
  */
-export default async function AllTasksPage() {
+export default async function AllTasksPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { person: asked } = await searchParams;
   const openRows = readOpenTasks();
   const finishedRows = listFinishedTaskRows(FINISHED_LIMIT);
   const [viewer, [open, finished, directory, labels, types, unread]] = await checkThenRead(
@@ -104,8 +111,10 @@ export default async function AllTasksPage() {
   };
   const tasks = [...open, ...finished].map(item);
 
-  // Filter options: only what the list holds, by name.
+  // Filter options: only what the list holds, by name. The person the address asks for is always one: with no
+  // task of theirs the list says so under their name, never everybody's tasks (owner's pick, 23 Dec 2026).
   const onTasks = new Set(tasks.flatMap((task) => task.activeIds));
+  if (typeof asked === "string") onTasks.add(asked);
   const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
   const options = {
     team,
@@ -128,7 +137,7 @@ export default async function AllTasksPage() {
       <TaskTapSkeletonLazy manages={team} />
       <TasksFreshOnReturn renderId={crypto.randomUUID()} />
       <PageHeader
-        back={{ href: "/tasks", label: "Tasks" }}
+        back={ALL_TASKS_BACK}
         title={team ? "All tasks" : "All my tasks"}
         description={DESCRIPTION}
       />

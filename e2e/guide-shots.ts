@@ -1204,9 +1204,9 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/everyone-today",
     path: "/today/people",
-    highlight: (page) => slot(page, "people-filter"),
+    highlight: (page) => slot(page, "board-row").first(),
     crop: main,
-    alt: "Everyone today with the filter highlighted.",
+    alt: "Everyone today, by where people are, with a person's row highlighted.",
   },
   {
     id: "owner/approvals",
@@ -1252,7 +1252,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     id: "owner/person-attendance",
     path: (demo) => `/people/${demo.staffId}/attendance`,
     highlight: (page) =>
-      main(page).getByRole("row").filter({ hasText: "Left early, not answered" }).first(),
+      slot(page, "person-day").filter({ hasText: "Left early, not answered" }).first(),
     crop: main,
     alt: "A person's Attendance tab with today's row highlighted: started late, Late 22 min with the reason, Left early, not answered.",
   },
@@ -1339,7 +1339,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: (demo) => `/people/${demo.staffId}/leave`,
     highlight: (page) => slot(page, "grant-comp-leave"),
     crop: main,
-    alt: "A person's Leave tab with the Grant comp leave button highlighted.",
+    alt: "A person's Leave tab with Grant on the comp leave line highlighted.",
   },
   {
     id: "owner/clients",

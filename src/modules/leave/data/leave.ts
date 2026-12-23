@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Database } from "@/core/db/database.types";
 import { createServerSupabase } from "@/core/db/server";
 
 import {
@@ -19,9 +20,6 @@ import {
 /** Requests per page, on the member's own list and on a person's page: every list is paginated. */
 export const LEAVE_PAGE_SIZE = 20;
 
-const REQUEST_COLUMNS =
-  "id, type, start_date, end_date, reason, state, source, supersedes_id, requests_cancellation, decision_reason, created_at, credit_days, half, pair_id, original:supersedes_id(type, start_date, end_date)";
-
 /**
  * The check constraint allows exactly these three. An unknown one fails loudly: guessing
  * "form" could offer an action the functions refuse for a new source.
@@ -37,16 +35,41 @@ function toSource(value: string): LeaveSource {
  * they took back, for the list's last line; `total` counts the others, which are the ones that are paged. Each
  * row brings the leave it changes and whether a change of it waits, in one call.
  */
-export async function listOwnLeave(
-  page: number,
-): Promise<{ requests: OwnLeaveRequest[]; total: number }> {
+export async function listOwnLeave(page: number): Promise<LeavePage> {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("own_leave_page", {
-    p_limit: LEAVE_PAGE_SIZE,
-    p_offset: (page - 1) * LEAVE_PAGE_SIZE,
+  const { data, error } = await supabase.rpc("own_leave_page", pageOf(page));
+  if (error) throw error;
+  return toLeavePage(data);
+}
+
+/**
+ * The same page of one member's leave as the Owner reads it on that person's page (`member_leave_page()`): what
+ * waits for his decision is not in it, because it stands above the list (`readPersonWaiting`); leave chosen at
+ * the start of a day is, since it is decided with that day. Every page ends with all they took back; `total`
+ * counts the others. RLS decides whose: anyone's for
+ * `attendance.view_all`, otherwise the caller's own.
+ */
+export async function listMemberLeave(memberId: string, page: number): Promise<LeavePage> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("member_leave_page", {
+    p_member: memberId,
+    ...pageOf(page),
   });
   if (error) throw error;
-  const requests = data.map((row): OwnLeaveRequest => {
+  return toLeavePage(data);
+}
+
+export type LeavePage = { requests: OwnLeaveRequest[]; total: number };
+
+const pageOf = (page: number) => ({
+  p_limit: LEAVE_PAGE_SIZE,
+  p_offset: (page - 1) * LEAVE_PAGE_SIZE,
+});
+
+type LeaveRow = Database["public"]["Functions"]["own_leave_page"]["Returns"][number];
+
+function toLeavePage(rows: LeaveRow[]): LeavePage {
+  const requests = rows.map((row): OwnLeaveRequest => {
     // A function's columns are typed not-null; these may be null.
     const originalType = row.original_type as LeaveType | null;
     const creditDays = row.credit_days as number | null;
@@ -71,67 +94,7 @@ export async function listOwnLeave(
       pairId: row.pair_id as string | null,
     };
   });
-  return { requests, total: data[0]?.total ?? 0 };
-}
-
-/**
- * One page of one member's requests, newest first, as the Owner reads them on that person's page (2.4), with
- * the one fact a row cannot see on its own: whether a change or cancellation of it is waiting (it may sit on
- * another page). RLS decides whose: anyone's for `attendance.view_all`, otherwise the caller's own.
- */
-export async function listRequests(
-  memberId: string,
-  page: number,
-): Promise<{ requests: OwnLeaveRequest[]; total: number }> {
-  const supabase = await createServerSupabase();
-  const from = (page - 1) * LEAVE_PAGE_SIZE;
-  const [list, open] = await Promise.all([
-    supabase
-      .from("leave_requests")
-      .select(REQUEST_COLUMNS, { count: "exact" })
-      .eq("member_id", memberId)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(from, from + LEAVE_PAGE_SIZE - 1),
-    // A member has at most a handful of these open at once.
-    supabase
-      .from("leave_requests")
-      .select("supersedes_id")
-      .eq("member_id", memberId)
-      .eq("state", "submitted")
-      .not("supersedes_id", "is", null),
-  ]);
-  if (list.error) throw list.error;
-  if (open.error) throw open.error;
-
-  const openChanges = new Set(open.data.map((row) => row.supersedes_id));
-  const requests = list.data.map((row): OwnLeaveRequest => {
-    // The request this one changes. Asked by its own column (`supersedes_id(…)`): the table points at
-    // itself, and `leave_requests!supersedes_id` answers with the rows that point here, so a change had no
-    // original and an approved leave had its own change for one (22 Dec 2026). One object, or null.
-    const { original } = row;
-    return {
-      id: row.id,
-      type: row.type,
-      startDate: row.start_date,
-      endDate: row.end_date,
-      reason: row.reason,
-      state: row.state,
-      source: toSource(row.source),
-      supersedesId: row.supersedes_id,
-      requestsCancellation: row.requests_cancellation,
-      decisionReason: row.decision_reason,
-      createdAt: row.created_at,
-      original: original
-        ? { type: original.type, startDate: original.start_date, endDate: original.end_date }
-        : null,
-      hasOpenChange: openChanges.has(row.id),
-      creditDays: row.credit_days === null ? null : Number(row.credit_days),
-      half: toHalf(row.half),
-      pairId: row.pair_id,
-    };
-  });
-  return { requests, total: list.count ?? requests.length };
+  return { requests, total: rows[0]?.total ?? 0 };
 }
 
 /** A comp leave request for one date (`leave_submit_comp`, 3b.2): the credit is reserved with it. */

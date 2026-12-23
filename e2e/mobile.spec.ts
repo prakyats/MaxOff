@@ -1026,13 +1026,16 @@ test.describe("People is a card list, not a table", () => {
     const context = await browser.newContext({ storageState: storageStateFor("admin") });
     const page = await context.newPage();
     await page.goto("/people");
-    // The card itself opens the person's page (kickoff 3); ⋯ opens the sheet.
-    await page.getByRole("button", { name: "More for Local Staff" }).click();
-
-    const sheet = page.locator('[data-slot="detail-sheet"]');
-    await expect(sheet).toBeVisible();
-    await expect(sheet).not.toContainText("@maxoff.local");
-    await expect(sheet.locator('[data-slot="detail-sheet-actions"]')).toHaveCount(0);
+    // The card opens the person's page (kickoff 3); a ⋯ would hold nothing an Admin can do, so there is none
+    // (owner 23 Dec 2026).
+    const card = page.locator('[data-slot="data-card"]').filter({ hasText: "Local Staff" });
+    await expect(card).toBeVisible();
+    await expect(page.getByRole("button", { name: /^More for / })).toHaveCount(0);
+    await expect(page.locator('[data-slot="data-cards"]')).not.toContainText("@maxoff.local");
+    await card.locator('[data-slot="data-card-link"]').click();
+    await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/);
+    await expect(page.locator('[data-slot="person-profile"]')).toBeVisible();
+    await expect(page.locator("main")).not.toContainText("@maxoff.local");
     await context.close();
   });
 

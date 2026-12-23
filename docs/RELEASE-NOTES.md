@@ -4,6 +4,26 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.20.0: The calm People pages (`calm-people`)
+
+**Not released yet.** After v4.19.0, the calm Attendance. It ships on its own tag after its PR run, speed gate and the Owner's walk.
+
+**What ships (the Owner's approved pictures, 23 Dec 2026), for the Owner and the Admins:**
+- **People:** a status is said only when someone is not active. The list can be put in order by name, status or joining day. To an
+  Admin, a booking says its time and who booked it; its kind is the dot's colour.
+- **Everyone today** (the Owner) says where people are: Didn't end yesterday, Not started, On leave, Absent (proposed), Absent,
+  Present, In. No filters. A tap opens the person's Attendance, or their Leave when they are away.
+- **A person's page** (the Owner) opens on everything that waits about them, of any month, as many as in Approvals, and says each
+  fact about them once. Their leave goes by its dates and what waits is approved or rejected there. Their days are a line each.
+- **Their tasks from Month,** and Back returns to the month.
+- **The day opened from the calendar's month** has the same lines as the Day, with who booked whom ("by Asha").
+- **Fixed with it:** a half day beside a full day reads "1½ days", as in Month, not "2 days"; the browser's tab says "Leave" on a
+  person's leave; at large text a long name that asked for leave no longer pushes a day of the phone's calendar past the screen's edge.
+
+**What the Crew will notice:** nothing.
+
+**After the release, on its own:** nothing runs. One migration, two new reads for the Owner; no data changes.
+
 ## v4.19.0: The calm Attendance, Claims and Alerts (`calm-attendance`)
 
 **Not released yet.** After Uploads, Settings and the small repairs. Release candidate: `calm-attendance` at the head named in

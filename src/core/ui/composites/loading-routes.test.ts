@@ -114,9 +114,8 @@ describe("loading.tsx coverage", () => {
     expect(sourceOf("today")).toContain("TodayAttendanceStripSkeleton");
     expect(sourceOf("today")).not.toContain(standIn);
     expect(sourceOf("today/people")).toContain("loading-today-people");
-    // On "End not recorded" the board has a line about yesterday above it; the skeleton draws it
-    // (the same words, unseen) so the rows do not move a line on arrival (6B2 review).
-    expect(sourceOf("today/people")).toContain("YesterdayLineSkeleton");
+    // The board's own rows, in the two columns they stand in (the calm board, 23 Dec 2026).
+    expect(sourceOf("today/people")).toContain("PeopleBoardSkeleton");
     // Tasks sits in a `(list)` group since 4B, so its skeleton never wraps a task's page; since
     // 4.5 it traces the real lists: `TaskRow`s under their section headings, per role.
     expect(sourceOf("tasks/(list)")).toContain("TaskRowsSkeleton");
@@ -230,11 +229,11 @@ describe("loading.tsx coverage", () => {
       for (const part of drawn) expect(sourceOf(route), route).toContain(part);
       expect(shapeOf(route), `${route} traces its own rows, not a shape`).toBeUndefined();
     }
-    // A person's page (3.4): the Profile traces its card; the history (2.4) mirrors /leave,
-    // requests and the month, under a painted header and tabs.
+    // A person's page (3.4): the Profile traces its card; their leave and attendance (2.4) are the
+    // member's own rows, under a painted header and tabs (23 Dec 2026).
     expect(sourceOf("people/[id]")).toContain("loading-profile");
-    expect(shapeOf("people/[id]/leave")).toBe("cards");
-    expect(shapeOf("people/[id]/attendance")).toBe("cards");
+    expect(sourceOf("people/[id]/leave")).toContain("OwnLeaveListSkeleton");
+    expect(sourceOf("people/[id]/attendance")).toContain("OwnAttendanceDaysSkeleton");
     // A person's month (3b.4; v3.12): the pager and the month card with its calendar.
     expect(sourceOf("people/[id]/month")).toContain("PersonMonthGlanceSkeleton");
     expect(sourceOf("people/[id]/attendance")).toContain("loading-leave-pager");
