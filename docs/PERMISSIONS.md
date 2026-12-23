@@ -194,7 +194,7 @@
 | Task comments / files / submissions | All | Same as the task | Same as the task |
 | Task reads (`task_reads`, Kickoff 4 decision 28) | **Own rows only** | Own rows only | Own rows only |
 | Task requests | All | Their own + requests labelled with their clients + requests with no client **that an Admin did not make** (Kickoff 4 decision 35: an Admin's no-client suggestion is the Owner's) | Their own |
-| Availability of others | Full detail | **Counts and busy blocks only** (`member_availability()` function). Since v6.0 a block says the **task type** and **who booked it** ("Asha · Shoot · 2–4 pm · booked by Nikhil"), the Owner's bookings too, and a date-only event is busy all day. **Never the title, client, location or task** | ❌ |
+| Availability of others | Full detail | **Counts and busy blocks only** (`member_availability()` function). Since v6.0 a block says the **task type** and **who booked it** ("Asha · Shoot · 2–4 pm · booked by Nikhil"), the Owner's bookings too, and a date-only event is busy all day. The calm Week and Day (22 Dec 2026) say the time, who and by whom and leave the type out; the month's pop-up and New task's list say it. **Never the title, client, location or task** | ❌ |
 | Money (any amount, override, billing status, revenue) | ✅ | ❌ (not even in exports) | ❌ |
 | Expense claims (3b.3) | All (`expenses.decide`) | **Own only**: never anyone else's, not even their team's | Own only |
 | Month summary (3b.4) | All | ❌ | ❌ |

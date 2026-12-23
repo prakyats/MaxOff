@@ -4,11 +4,14 @@ import type { Locator, Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { HOLD_PROXY_URL } from "./hold-proxy-config";
 import {
+  approvalRowOf,
   expectBackStack,
   expectSettled,
   holdNextRefresh,
   hydrated,
   memberIdOf,
+  openApprovals,
+  openReview,
   pageHeader,
   removeClientFixture,
   removeTasksTitled,
@@ -21,10 +24,10 @@ import {
   serviceUpdate,
   signIn,
   storageStateFor,
+  streamedHeights,
   supabaseAuth,
   taskTypeId,
   USERS,
-  streamedHeights,
 } from "./helpers";
 import {
   addISTDays,
@@ -233,18 +236,16 @@ test.describe("Crew: My Day (6.1)", () => {
       // The week is past its cap (five days, eight rows) with other work: "See the week".
       await expect(week.locator('[data-slot="today-see-the-week"]')).toBeVisible();
     } else {
-      await expect(upcomingRow.locator('[data-slot="week-row-when"]')).toHaveText("6 pm");
+      await expect(upcomingRow.locator('[data-slot="week-row-when"]')).toHaveText("Due 6 pm");
       await expect(upcomingRow.getByRole("link")).toHaveAttribute("href", `/tasks/${upcoming}`);
     }
-    // Tomorrow's shoot as an event row in Tomorrow's block: the time, the title, the location.
+    // Tomorrow's shoot as an event row in Tomorrow's block: from when until when, the title, and the
+    // place under it (owner 22 Dec 2026: the Crew see everything they need to turn up).
     const event = week
       .locator(`[data-slot="week-day"][data-date="${tomorrow}"] [data-slot="week-row"]`)
       .filter({ hasText: `${prefix}shoot` });
-    await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("10 am");
-    // Until when, then where (owner 22 Dec 2026: the Crew see everything they need to turn up).
-    await expect(event.locator('[data-slot="week-row-detail"]')).toHaveText(
-      "until 12 pm · Studio 3",
-    );
+    await expect(event.locator('[data-slot="week-row-when"]')).toHaveText("10 am – 12 pm");
+    await expect(event.locator('[data-slot="week-row-detail"]')).toHaveText("Studio 3");
     // Nothing twice: the week leaves out what the list beside it says.
     for (const said of ["due today", "not noted", "overdue"]) {
       await expect(week).not.toContainText(`${prefix}${said}`);
@@ -691,9 +692,9 @@ test.describe("the Owner's Today (6.2)", () => {
         // first. An attendance day, extra work and a task have none: their own words say it ("Absent
         // (proposed) · Mon 21", "Overtime 2 h · Sun 20", "Due Mon 21 Dec").
         expect(["Leaving early", "Left early", "", "Leave", "Expense"]).toContain(row.kind);
-        // One button: Approve, or Review where the decision needs the review (as on Approvals).
-        // Outlined and neutral in every row, Approve and Review alike: no solid button repeated
-        // down the list (owner 2026-10-09, ARCHITECTURE §14.1), and a 44px target on a phone.
+        // One button: Approve, or Review where the decision needs the review. Outlined and neutral in
+        // every row, Approve and Review alike: no solid button repeated down the list (owner
+        // 2026-10-09, ARCHITECTURE §14.1), and a 44px target on a phone.
         expect(row.buttons).toHaveLength(1);
         const [button] = row.buttons;
         expect(button?.label).toBe(
@@ -840,6 +841,8 @@ test.describe("the Owner's Today (6.2)", () => {
         `${days.length} days proposed absent`,
       );
       await expect(folded).toContainText("Review");
+      // It opens Approvals with every one of those days in view.
+      await expect(folded.getByRole("link")).toHaveAttribute("href", "/approvals?all=attendance");
       // No single row for those days remains.
       await expect(
         needs.locator('[data-slot="approval-row"]', { hasText: crewName(info) }),
@@ -858,7 +861,9 @@ test.describe("the Owner's Today (6.2)", () => {
       expect(total).toBeGreaterThanOrEqual(days.length);
       expect(badge).toBe(total > 99 ? "99+" : String(total));
       await folded.getByRole("link").click();
-      await expect(page).toHaveURL(/\/approvals$/);
+      await expect(page).toHaveURL(/\/approvals\?all=attendance$/);
+      // Every one of those days is there, however many others wait.
+      await expect(approvalRowOf(page, "attendance", crewId)).toHaveCount(days.length);
     } finally {
       await resetAttendanceAndLeave(crewId);
     }
@@ -968,16 +973,16 @@ test.describe("the Owner's Today (6.2)", () => {
     await rpcAs(crew(info), PASSWORD, "task_submit_done", { task_id: id });
     await rpcAs(admin(info), PASSWORD, "task_review", { task_id: id, decision: "approved" });
     try {
-      // The task's page and the Approvals row say what it asks of the Owner.
+      // The task's page and its panel on Approvals say what it asks of the Owner.
       await page.goto(`/tasks/${id}`);
       const glance = page.locator('[data-slot="task-glance"]');
       await expect(glance).toContainText("Admin approved · needs you");
       await expect(glance).not.toContainText("Checked");
-      await page.goto("/approvals");
+      await openApprovals(page);
       const row = page
         .locator('[data-slot="approval-group"][data-group="tasks"] [data-slot="approval-row"]')
         .filter({ hasText: `${prefix}checked` });
-      await expect(row).toContainText("Admin approved · needs you");
+      await expect(await openReview(row)).toContainText("Admin approved · needs you");
       // The full list says the same.
       await page.goto("/tasks/all?state=review");
       const listed = page
@@ -1171,7 +1176,7 @@ test.describe("the Owner's Today (6.2)", () => {
       const row = page.locator('[data-slot="risk-emails-held"]');
       await expect(row).toContainText(/[1-9]\d* emails? held back today/);
       await expect(row.locator('[data-slot="approval-detail"]')).toContainText(
-        /by the per-person limit/i,
+        /by the per-person limit \(change it in Thresholds\)/i,
       );
       await expect(row.getByRole("link")).toHaveAttribute("href", "/settings/thresholds");
     } finally {

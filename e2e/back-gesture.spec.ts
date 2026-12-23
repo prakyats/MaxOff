@@ -15,6 +15,7 @@ import {
   removeClientFixture,
   resetAttendanceAndLeave,
   rpcAs,
+  pageLive,
   runInstalled,
   serviceInsert,
   serviceRest,
@@ -46,6 +47,7 @@ test.describe("overlays close on back", () => {
 
   test("the More sheet goes, the page underneath stays", async ({ page }) => {
     await page.goto("/today");
+    await pageLive(page);
     await page.locator('[data-slot="bottom-nav"] [data-nav="more"]').click();
     const sheet = page.locator('[data-slot="more-sheet"]');
     await expect(sheet).toBeVisible();
@@ -80,6 +82,7 @@ test.describe("overlays close on back", () => {
     // a stale count meant the detail sheet pushed no entry of its own — so back navigated to
     // the previous tab and left the sheet sitting there.
     await page.goto("/today");
+    await pageLive(page);
     await page.locator('[data-slot="bottom-nav"] [data-nav="more"]').click();
     await page
       .locator('[data-slot="more-sheet"]')
@@ -96,6 +99,7 @@ test.describe("overlays close on back", () => {
 
   test("after dismissing by hand, back still gets you off the page", async ({ page }) => {
     await page.goto("/today");
+    await pageLive(page);
     await page.locator('[data-slot="bottom-nav"] [data-nav="more"]').click();
     const sheet = page.locator('[data-slot="more-sheet"]');
     await expect(sheet).toBeVisible();
@@ -118,6 +122,7 @@ test.describe("overlays close on back", () => {
     page,
   }) => {
     await page.goto("/today");
+    await pageLive(page);
     const more = page.locator('[data-slot="bottom-nav"] [data-nav="more"]');
     const sheet = page.locator('[data-slot="more-sheet"]');
 
@@ -140,6 +145,7 @@ test.describe("overlays close on back", () => {
     page,
   }) => {
     await page.goto("/today");
+    await pageLive(page);
     const more = page.locator('[data-slot="bottom-nav"] [data-nav="more"]');
     const sheet = page.locator('[data-slot="more-sheet"]');
 
@@ -215,6 +221,7 @@ test.describe("installed: overlays and view controls", () => {
     test("/people through More: back closes the detail sheet", async ({ page }) => {
       await runInstalled(page);
       await page.goto("/today");
+      await pageLive(page);
       await page.locator('[data-slot="bottom-nav"] [data-nav="more"]').click();
       await page
         .locator('[data-slot="more-sheet"]')
@@ -405,6 +412,7 @@ test.describe("installed: overlays and view controls", () => {
       // 5.4: a Settings screen with no overlay or view control of its own.
       await runInstalled(page);
       await page.goto("/settings");
+      await pageLive(page);
       // The section's row, not the bell (whose name is "Notifications" too).
       await page
         .locator('[data-slot="settings-section"]')
@@ -905,6 +913,7 @@ test.describe("installed: More destinations are tab roots", () => {
   test.use({ storageState: storageStateFor("owner") });
 
   const openFromMore = async (page: Page, name: string) => {
+    await pageLive(page);
     await page.locator('[data-slot="bottom-nav"] [data-nav="more"]').click();
     await page.locator('[data-slot="more-sheet"]').getByRole("link", { name, exact: true }).click();
   };

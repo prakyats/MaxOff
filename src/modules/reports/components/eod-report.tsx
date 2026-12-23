@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/lib/utils";
 import { CARD_ROW_TITLE, CARD_ROW_TRAILING } from "@/core/ui/composites/row-metrics";
 import { attendanceStatus, StatusDot } from "@/core/ui/composites/status-badge";
+import { APPROVALS_IN_FULL } from "@/core/ui/navigation/deep-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import type { ISODate } from "@/core/time";
 import {
@@ -453,7 +454,7 @@ export function EodReportView({
               // v3.15 E1 (owner, 10 Dec 2026): say where they wait.
               label="Waiting in Approvals"
               value={strip.waitForYou}
-              href="/approvals"
+              href={APPROVALS_IN_FULL}
             />
           </section>
 

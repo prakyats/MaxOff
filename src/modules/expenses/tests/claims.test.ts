@@ -12,6 +12,7 @@ import {
   claimActions,
   claimDetail,
   claimOutcome,
+  claimShort,
   claimWindow,
   inClaimWindow,
   parseAmount,
@@ -25,15 +26,26 @@ import {
   submitClaimSchema,
 } from "../domain/schemas";
 
-describe("claimDetail: the Owner's Today row's one fact (owner 22 Dec 2026)", () => {
-  const claim = {
-    amount: 385,
-    categoryName: "Food",
-    receiptFileId: null as string | null,
-  };
-  it("says how much, what for, and a missing receipt", () => {
-    expect(claimDetail(claim)).toBe("₹385 · Food · No receipt");
-    expect(claimDetail({ ...claim, receiptFileId: "f" })).toBe("₹385 · Food");
+describe("a claim's one fact in the Owner's rows (owner 22 Dec 2026)", () => {
+  it("on Approvals: how much and what for; the day and the receipt are in its panel", () => {
+    expect(claimShort({ amount: 385, categoryName: "Food" })).toBe("₹385 · Food");
+    expect(claimShort({ amount: 1150.5, categoryName: "Travel" })).toBe("₹1,150.50 · Travel");
+  });
+
+  it("on Today: the day it was spent and a missing receipt too (23 Dec 2026)", () => {
+    const claim = {
+      amount: 385,
+      categoryName: "Food",
+      expenseDate: "2026-12-17",
+      receiptFileId: null,
+    };
+    expect(claimDetail(claim, "2026-12-22")).toBe("₹385 · Food · Thu 17 · No receipt");
+    expect(claimDetail({ ...claim, receiptFileId: "f" }, "2026-12-22")).toBe(
+      "₹385 · Food · Thu 17",
+    );
+    expect(claimDetail({ ...claim, receiptFileId: "f" }, "2027-01-04")).toBe(
+      "₹385 · Food · Thu 17 Dec",
+    );
   });
 });
 

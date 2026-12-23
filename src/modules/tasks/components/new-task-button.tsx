@@ -46,6 +46,7 @@ export function NewTaskOnDayButton({
 }: {
   setup: Promise<TaskFormSetup | null>;
   date: ISODate;
+  /** "New task on Fri 30 Oct": said in full wherever it is heard, and shortened where the day is over it. */
   label: string;
   icon?: boolean | undefined;
   /** The pinned row (`true`); the phone day's solid bar or the Day's outlined card button (v6.0). */
@@ -53,6 +54,8 @@ export function NewTaskOnDayButton({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // The day is on the screen already (the calm Calendar, owner 22 Dec 2026): the eye reads "New task".
+  const short = row === "bar" || row === "card";
   return (
     <>
       <Button
@@ -63,7 +66,7 @@ export function NewTaskOnDayButton({
         data-date={date}
         data-row={row === true ? "" : undefined}
         data-look={row === "bar" || row === "card" ? row : undefined}
-        aria-label={icon ? label : undefined}
+        aria-label={icon || short ? label : undefined}
         // Never wider than its row: at a very large text size the label ellipsises (the owner's
         // phone walk found "New task on 13 Nov" past a 375 px screen's edge at 200 %).
         className={cn(
@@ -74,7 +77,7 @@ export function NewTaskOnDayButton({
         )}
       >
         <PlusIcon aria-hidden />
-        {icon ? null : <span className="min-w-0 truncate">{label}</span>}
+        {icon ? null : <span className="min-w-0 truncate">{short ? "New task" : label}</span>}
       </Button>
       {open ? (
         <TaskFormDialog

@@ -838,10 +838,16 @@ test.describe("a closed month on Month, Tasks by person and Client work", () => 
       {
         ...team!,
         row: page.locator('[data-slot="team-month-row"]').filter({ hasText: made.person }),
-        closed: () =>
-          expect(page.locator('[data-slot="team-month-waiting-words"]')).toHaveText(
+        closed: async () => {
+          await expect(page.locator('[data-slot="team-month-waiting-words"]')).toHaveText(
             "1 day not decided at close",
-          ),
+          );
+          // The way to Approvals stays, as on an open month.
+          await expect(page.locator('[data-slot="team-month-waiting"]')).toHaveAttribute(
+            "href",
+            /^\/approvals(\?|$)/,
+          );
+        },
       },
       {
         ...people!,

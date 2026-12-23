@@ -58,12 +58,10 @@ export {
   type StatusFilter,
 } from "./domain/calendar";
 export {
-  awaySummary,
   buildCrew,
   crewOn,
   EVERYONE_AVAILABLE,
   everyoneAvailable,
-  freeSummary,
   hasCrew,
   leaveName,
   shortDayName,
@@ -80,7 +78,7 @@ export { LeaveWaiting } from "./components/leave-waiting";
 export type { PeopleGlance, TeamLine, TeamRow } from "./domain/team-today";
 export {
   type ShortName,
-  foldedAway,
+  foldedWords,
   nextBookedLine,
   peopleToday,
   TEAM_FIRST_LINES,

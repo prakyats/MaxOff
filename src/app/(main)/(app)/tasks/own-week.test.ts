@@ -71,7 +71,7 @@ describe("My Day's This week: what else is still to come", () => {
     expect(week(events)).toEqual(["done", "tomorrow's"]);
   });
 
-  it("says until when, where and for which client", () => {
+  it("says from when until when, where and for which client", () => {
     const { blocks } = ownWeek({
       read: [[shoot("menu shoot", "todo", TOMORROW)], [], []],
       viewerId: "meera",
@@ -82,6 +82,29 @@ describe("My Day's This week: what else is still to come", () => {
       clientName: () => "Corner Café",
       said: new Set(),
     });
-    expect(blocks[0]?.rows[0]?.detail).toBe("until 1 pm · Temple Road · Corner Café");
+    expect(blocks[0]?.rows[0]).toMatchObject({
+      when: "11\u00a0am – 1\u00a0pm",
+      title: "menu shoot",
+      detail: "Temple Road · Corner Café",
+    });
+  });
+
+  it("their own leave keeps its sentence", () => {
+    const leave: OwnWeekRead[2] = [
+      { ...({} as OwnWeekRead[2][number]), type: "leave", startDate: TODAY, endDate: "2026-12-24" },
+    ];
+    const { blocks } = ownWeek({
+      read: [[], [], leave],
+      viewerId: "meera",
+      own: [],
+      groups: none,
+      nameOf: (id) => id,
+      today: TODAY,
+      clientName: () => null,
+    });
+    expect(blocks[0]?.rows[0]).toMatchObject({
+      when: "All day",
+      title: "You're on leave · until Thu 24",
+    });
   });
 });

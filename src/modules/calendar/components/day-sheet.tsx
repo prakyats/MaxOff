@@ -112,7 +112,8 @@ export function DaySheet({
           </DialogHeader>
           <div
             data-slot="calendar-day-body"
-            className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
+            // The sheet's colour, for the words the timeline's now line passes behind.
+            className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain [--timeline-ground:var(--popover)]"
           >
             {onDay ? (
               <CrewDayBody
@@ -120,8 +121,6 @@ export function DaySheet({
                 today={today}
                 scope={scope}
                 crew={onDay}
-                layout="phone"
-                heading={false}
                 headingId={`sheet-${day.date}`}
               />
             ) : (

@@ -7,27 +7,30 @@ import { cn } from "@/core/lib/utils";
 import type { ISODate } from "@/core/time";
 import { markLive } from "@/core/ui/navigation/attributes";
 
-import type { CalendarDay, CalendarScope } from "../domain/calendar";
-import { type CrewDay, shortDayName } from "../domain/crew";
+import type { CalendarDay } from "../domain/calendar";
+import { type CrewDay, hasCrew, shortDayName } from "../domain/crew";
 import { dayLabel } from "../domain/strips";
-import { CrewDayBody } from "./crew-day";
-import { CrewSections } from "./crew-sections";
+import { CalmDay } from "./calm-day";
+import { CrewLists } from "./crew-lists";
 
 /**
- * The laptop's **Day** for the Owner and Admins (v6.0 "Admin calendar"; the approved sample
- * `LaptopDay`), in place of the hour timeline: the week's seven days as pills ("Mon 9", the day on
- * screen solid; a click shows that day, view state, never history: ARCHITECTURE §14.2 d), then two
- * columns. **Left**, the day (`CrewDayBody`): its heading, the holiday or weekly off, "Your events"
- * / "Events", "Due · n", "Client work · n". **Right**, the Crew's card ("Crew · Sat 14": Busy, On
- * leave, Free) with the day's action under it ("+ New task on Sat 14 Nov", outlined: the card's
- * one action, a trigger that opens a form). The page scrolls; nothing here has a scroll of its own.
+ * The laptop's **Day** for the Owner and Admins (v6.0 "Admin calendar"; calmer since the owner's
+ * approval of 22 Dec 2026, version 1), in place of the hour timeline: the week's seven days as pills
+ * ("Mon 9", the day on screen solid; a click shows that day, view state, never history:
+ * ARCHITECTURE §14.2 d), then two columns. **Left**, the day's lines (`CalmDay`): the toolbar above
+ * already says the date, so nothing repeats it. **Right**, who booked whom, who is away and who is
+ * free (`CrewLists`), with the day's action under them ("+ New task", outlined: the card's one action,
+ * a trigger that opens a form with this day filled in). Where the two have no room side by side (a
+ * narrow window, an upright tablet, large text) the card goes under the lines. The page scrolls;
+ * nothing here has a scroll of its own.
  */
 export function DayView({
   days,
   selected,
   today,
-  scope,
   crew,
+  nameOf,
+  filtered,
   action,
   onDay,
 }: {
@@ -35,9 +38,12 @@ export function DayView({
   days: readonly CalendarDay[];
   selected: ISODate;
   today: ISODate;
-  scope: CalendarScope;
   crew: CrewDay;
-  /** "+ New task on ‹day›", or none (a past day). */
+  /** First names (`crewNames`). */
+  nameOf: (name: string) => string;
+  /** Any filter is on. */
+  filtered: boolean;
+  /** "+ New task", or none (a past day). */
   action: ReactNode;
   onDay: (date: ISODate) => void;
 }) {
@@ -78,34 +84,32 @@ export function DayView({
           );
         })}
       </ol>
-      <div className="flex min-w-0 items-start gap-6">
-        <div className="min-w-0 flex-1">
-          <CrewDayBody
+      <div className="flex min-w-0 flex-wrap items-start gap-6">
+        <div className="min-w-0 flex-1 basis-72">
+          <CalmDay
             day={day}
             today={today}
-            scope={scope}
-            crew={null}
-            crewBeside={crew}
+            crew={crew}
+            nameOf={nameOf}
+            filtered={filtered}
             layout="laptop"
             headingId="calendar-laptop-day"
           />
         </div>
-        <aside
-          aria-labelledby="calendar-people-title"
-          data-slot="calendar-people-card"
-          className="border-border bg-card shadow-raised flex w-80 shrink-0 flex-col gap-3 rounded-xl border p-4 lg:w-96"
-        >
-          <h2 id="calendar-people-title" className="text-base font-semibold">
-            {ROLE_LABELS.staff} · {shortDayName(day.date)}
-          </h2>
-          <CrewSections
-            crew={crew}
-            look="card"
-            headingId="calendar-booking"
-            dayOff={day.weeklyOff ? "Weekly off" : day.holiday}
-          />
-          {action}
-        </aside>
+        {hasCrew(crew) || action ? (
+          <aside
+            aria-label={ROLE_LABELS.staff}
+            data-slot="calendar-people-card"
+            className="border-border bg-card shadow-raised flex w-80 max-w-full shrink-0 flex-col gap-4 rounded-xl border p-4 xl:w-88"
+          >
+            <CrewLists
+              crew={crew}
+              nameOf={nameOf}
+              dayOff={day.weeklyOff ? "Weekly off" : day.holiday}
+            />
+            {action}
+          </aside>
+        ) : null}
       </div>
     </div>
   );

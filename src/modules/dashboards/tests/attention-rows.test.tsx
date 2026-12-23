@@ -60,6 +60,35 @@ describe("AttentionRows", () => {
     expect(rows({ held: { orgCap: 0, memberCap: 0 } })).not.toContain("risk-emails-held");
   });
 
+  it("never folds the emails held back, however many are wrong (put back 23 Dec 2026)", () => {
+    const html = rows({
+      risks: Array.from({ length: 8 }, (_, n) => late(`t${n}`, "2026-12-21T12:30:00.000Z")),
+      held: { orgCap: 0, memberCap: 2 },
+    });
+    // The fold counts what it hides among the risks; the emails stand after it, as the card's last row.
+    expect(words(html)).toContain("See all 8");
+    const fold = html.slice(html.indexOf("<details"), html.indexOf("</details>"));
+    expect(fold).toContain("Task t7");
+    expect(fold).not.toContain("risk-emails-held");
+    expect(html.indexOf("risk-emails-held")).toBeGreaterThan(html.indexOf("</details>"));
+    expect(words(html)).toContain("By the per-person limit (change it in Thresholds)");
+  });
+
+  it("names who has not noted a task, and how many more (put back 23 Dec 2026)", () => {
+    const since = "2026-12-21T05:20:00.000Z";
+    const risk = (waiting: string[]): Risk => ({
+      kind: "not_noted",
+      taskId: "n",
+      title: "Winter menu shoot",
+      waiting: waiting.map((memberId) => ({ memberId, since })),
+    });
+    const three = rows({ risks: [risk(["asha", "arjun", "kiran"])] });
+    expect(words(three)).toContain("Asha +2 not noted · 24 h");
+    // Their name is in the words, so it is not read out again.
+    expect(three).not.toContain("sr-only");
+    expect(words(rows({ risks: [risk(["asha"])] }))).toContain("Asha not noted · 24 h");
+  });
+
   it("names whom a late task is with for a screen reader, since the row shows only their photo", () => {
     const html = rows({ risks: [late("a", "2026-12-21T12:30:00.000Z")] });
     expect(html).toContain('<span class="sr-only">, Arjun Fullname</span>');
