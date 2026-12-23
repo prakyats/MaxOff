@@ -2865,7 +2865,7 @@ export const OWNER_GUIDE: Guide = {
               'Every morning MaxOff checks the space and tells you once when the Drive is 80% full and once more at 90%. If Google stops letting MaxOff in (a changed password, or access removed in your Google account), you get a notification and the section says "Needs reconnecting": tap "Reconnect".',
             ),
             text(
-              '"Use another account" switches to a different Google account; nothing is moved or deleted from the old one. "Disconnect" stops MaxOff using the account until you connect again; everything already in Drive stays where it is.',
+              '"Use another account" switches to a different Google account; nothing is moved or deleted from the old one. It is there until the studio\'s own Google app is set up: only the account that made that app can connect through it. "Disconnect" stops MaxOff using the account until you connect again; everything already in Drive stays where it is.',
             ),
             note(
               "Connect the studio's own Google account, not a personal one: the files belong to whoever owns that account.",

@@ -24,13 +24,13 @@ What Google's own pages say, read on 22 Dec 2026:
 1. **A second Google app, of the "Personal" type**, in its own Google Cloud project, made once by the studio's own Google account. Staging has its own, made by the staging test account. The studio's values go only into production. Local runs and CI use the fake Google and need no app.
 2. **It asks for `drive`, the whole Drive**, the narrowest permission documented to work. `drive.readonly` can't copy, and `drive.file` alone can't read somebody else's file. With `drive.file` only, a new app would also not reach what the first one made: every task folder so far, Leave out, Put back, "Earlier versions" and "Removed in Drive".
 3. **Both apps live side by side.** `drive_account.oauth_app` says which one issued the stored connection, and a connection is always renewed by that one. The new app's settings are optional: while they are missing, everything runs on the first app and nothing new shows. Once they are there, every sign-in goes through it, and Settings asks the Owner to reconnect once.
-4. **Never back.** An account connected through the new app isn't moved back to the first one: the first can't see what the second made, so newer files would read as "Removed in Drive". The Worker and the database both refuse it. Another account may use either.
+4. **Never back.** An account connected through the new app isn't moved back to the first one: the first can't see what the second made, so newer files would read as "Removed in Drive". The Worker and the database both refuse it. Another account can only use the first app: the studio's own lets in nobody but the account that made it, so Settings offers "Use another account" only while the own app isn't set up. (Own app, then another account through the first app, then the same account through the first app would get around it. It takes the own app's settings being gone, and one Reconnect through the own app puts it right.)
 5. **The first app's access is not revoked on the move.** Uploads already on their way were opened by it. The Owner removes it in their Google account a week later.
 6. **How the wider access is protected:**
    - Sealed at rest (AES-256-GCM); the key is a Worker secret and is in no backup.
    - Read only by `core/drive`, on the server. A browser is given one upload address at a time, never a token.
    - Drive's tables have no API access at all (RLS on, no policy). The connection belongs to the Owner (`drive.manage`).
-   - Before MaxOff trashes a file, it asks Google what the file is and acts only when that matches its own record.
+   - Before MaxOff trashes a file, it asks Google what the file is and acts only when that matches its own record. Where it has to look a left-out upload up by its name, it counts only files that carry the mark its own uploads write: the whole-Drive permission also shows it what people put in the folder by hand.
    - The history says which app and permission each connection has.
    - MaxOff never deletes a Drive file. Only Leave out (v5.0, before Mark done) uses the trash.
 
@@ -38,7 +38,7 @@ What Google's own pages say, read on 22 Dec 2026:
 
 - A stolen access could read the whole studio Drive, not only MaxOff's folder. What stands against it: the points above, 2-step verification on that Google account, and Disconnect, which makes Google forget the grant.
 - The Owner reconnects once.
-- **After the move, no release from before this one may run on production** (a rollback past it can't renew the connection: `docs/runbooks/incident.md`).
+- **After the move, no deployment from before the one that first carried the new app's two values may run on production, this release's own included:** a deployment keeps the secrets it was made with, and without those two the connection can't be renewed (`docs/runbooks/incident.md`).
 - Only the Google account that made the app can connect through it. Moving the studio to another Google account means a new app made by that account.
 - Google deletes an app nobody has used for six months. MaxOff reads the space every morning, so this one is always in use.
 - If Google ever refuses this permission to a Personal app, the fallback is an ordinary app "In production, unverified": one warning screen for the Owner, no weekly expiry. Only the settings change.

@@ -29,8 +29,8 @@ const STATE_WORDS = {
 /**
  * Settings → Google Drive (v4.0, ADR-0010, `drive.manage`: the Owner only). First glance: is
  * the studio's Drive connected, which account, and how much space is left; the one action that
- * matters now (Connect, Reconnect) is the screen's solid button. Use another account and
- * Disconnect sit beside it. Without the Google settings on this environment, it says so and
+ * matters now (Connect, Reconnect) is the screen's solid button. Use another account (the first
+ * Google app's only) and Disconnect sit beside it. Without the Google settings on this environment, it says so and
  * offers nothing. Connect is a plain link: the Owner leaves for Google's own consent screen. Once
  * the studio's own Google app is set up here (ADR-0020), it asks for one reconnect and says what
  * Google will ask; until then nothing of it shows.
@@ -91,7 +91,9 @@ export default async function DriveSettingsPage({
                   {status.email}
                 </p>
               ) : null}
-              <p className="text-muted-foreground text-sm">{stateLine(status)}</p>
+              <p className="text-muted-foreground text-sm">
+                {stateLine(status, Boolean(view?.primary))}
+              </p>
               {view?.through ? (
                 <p className="text-muted-foreground text-sm" data-slot="drive-through">
                   {view.through}

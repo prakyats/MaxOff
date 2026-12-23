@@ -86,8 +86,10 @@ test("the Owner reads what is true of the connection, and each button leads to t
       await expect(notice).toContainText("Reconnect once, with this same Google account");
     await expect(card.locator('a[data-variant="primary"]')).toHaveCount(1);
   }
-  if (connected)
-    await expect(card.getByRole("link", { name: "Use another account" })).toBeVisible();
+  // Another account only while the first app is the one in use.
+  await expect(card.getByRole("link", { name: "Use another account" })).toHaveCount(
+    connected && !own ? 1 : 0,
+  );
   await expectNoHorizontalScroll(page);
   expect(errors, "no script on the way threw").toEqual([]);
 

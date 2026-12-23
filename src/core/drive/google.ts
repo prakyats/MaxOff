@@ -250,28 +250,35 @@ export async function renameFolder(
 
 /**
  * The files MaxOff made with this exact name in a folder, not in the trash, with their sizes
- * (`files.list`; `drive.file` lists only what MaxOff made). v5.0 Leave out (owner's re-walk, 19 Dec
- * 2026): a session Google no longer knows may have finished, so the folder is asked; the caller
- * decides from the names and sizes (a few at most: more than one already means "check Drive").
+ * (`files.list`). v5.0 Leave out (owner's re-walk, 19 Dec 2026): a session Google no longer knows may
+ * have finished, so the folder is asked; the caller decides from the names and sizes (a few at most:
+ * more than one already means "check Drive"). The studio's own app (ADR-0020) is shown what people put
+ * in the folder by hand too, so a file counts only with the `mark` its upload wrote at the start of its
+ * description: nobody else's file is ever taken for MaxOff's.
  */
 export async function filesNamed(
   fetchImpl: Fetch,
   accessToken: string,
-  input: { parentId: string; name: string },
+  input: { parentId: string; name: string; mark: string },
 ): Promise<{ id: string; size: number | null }[]> {
   const quote = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
   const query = new URLSearchParams({
     q: `name = '${quote(input.name)}' and '${quote(input.parentId)}' in parents and trashed = false`,
-    fields: "files(id,size)",
-    pageSize: "5",
+    fields: "files(id,size,description)",
+    pageSize: "100",
   });
-  const answer = await driveCall<{ files?: { id?: string; size?: string }[] }>(
+  const answer = await driveCall<{
+    files?: { id?: string; size?: string; description?: string }[];
+  }>(
     fetchImpl,
     accessToken,
     `/files?${query.toString()}`,
   );
   return (answer.files ?? [])
-    .filter((file): file is { id: string; size?: string } => typeof file.id === "string")
+    .filter(
+      (file): file is { id: string; size?: string } =>
+        typeof file.id === "string" && (file.description ?? "").startsWith(input.mark),
+    )
     .map((file) => ({ id: file.id, size: file.size === undefined ? null : Number(file.size) }));
 }
 

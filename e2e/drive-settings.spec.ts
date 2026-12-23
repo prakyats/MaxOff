@@ -328,7 +328,8 @@ test.describe("with the studio's own Google app set up", () => {
       "data-variant",
       "primary",
     );
-    await expect(page.getByRole("link", { name: "Use another account" })).toBeVisible();
+    // Only the account that made that app can connect through it.
+    await expect(page.getByRole("link", { name: "Use another account" })).toHaveCount(0);
     await expectNoHorizontalScroll(page);
 
     await signIn(page, own, OWN_APP, "drive");
