@@ -939,6 +939,7 @@ test.describe("the task's Admin", () => {
       "Version 2Not handed in",
     );
     await place(page).locator('[data-slot="uploads-version"]').getByRole("button").click();
+    await animationsSettled(page);
     await expect(panel(page).locator('[data-slot="uploads-handed-in"]')).toContainText(
       /Handed in by .+Sent back by .+: Cut it shorter/,
     );

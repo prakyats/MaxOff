@@ -273,7 +273,10 @@ test.describe("Team today (v6.5; calmer since 22 Dec 2026)", () => {
     ).toHaveCount(0);
     await card.locator('[data-slot="team-today-calendar"]').click();
     await expect(page).toHaveURL(new RegExp(`/calendar\\?view=day&date=${fx.today}$`));
-    await expect(page.locator("main")).toContainText("booked by you");
+    // The Day says it under Booked: who, when, and by whom (the calm Calendar, 22 Dec 2026).
+    await expect(
+      page.locator(`[data-slot="calendar-booking"][data-member="${fx.crewId}"]:visible`),
+    ).toContainText("by you");
     await page.goBack();
     await expect(page).toHaveURL(/\/today$/);
     await removeTasksTitled(fx.prefix);

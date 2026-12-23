@@ -58,6 +58,28 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 **After the release, on its own:** phones start counting as they are used.
 
+## v4.15.0: The calm Calendar (`calm-calendar`)
+
+**Not released yet.** After the calm Tasks and the calm Approvals. Release candidate: `calm-calendar` at the head named in the READY FOR OWNER
+post. The Owner tags it after the phone walk (`docs/handoff/calm-calendar-owner-walk-script.md`).
+
+**What ships (the Owner's approved pictures, 22 Dec 2026), for the Owner and the Admins:**
+- **The Week** says each booking once: when, what, who. A booking an Admin can't open, or one your filters hide, says the time,
+  who booked it and who is on it, never what it is, so nobody who is booked looks free. "Free" names one or two people, or says
+  how many. A finished shoot is grey with a tick.
+- **The Day, and the day on a phone,** say who booked whom, and when ("Ravi K · 11 am – 1 pm · by Asha"), who is on leave and
+  who is free, by first name, beside or under the day's own lines. No headings, no counts.
+- **A leave request still waiting** is an amber hourglass beside the name, on the laptop's month too; the words are one tap in.
+- **"+ New task"** on the Day and the phone's day no longer repeats the date that is on the screen; it still opens on that day.
+- The pop-up from the month and the phone's day sheet are exactly as they were.
+- **Fixed for everyone:** Back from a task opened in the Day view, or in the day under the calendar on a phone, returns to the
+  day you had chosen. It used to show the day the calendar had opened on.
+
+**What the Crew will notice:** Back returns to the day they were on, and on their calendar the white "now" line no longer runs
+through a booking's name.
+
+**After the release, on its own:** nothing runs. No migration.
+
 ## v4.14.0: The calm Approvals, with the Crew's week (`calm-approvals`)
 
 **Not released yet.** Built on top of the calm Today and the calm Tasks. The Owner tags it after the phone walk
