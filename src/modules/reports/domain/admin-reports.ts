@@ -117,6 +117,19 @@ export function higherIsBetterWords(
   );
 }
 
+/**
+ * The words under a task tile: against the period before; with no figure now, what there is none of;
+ * with a figure and nothing before it, that (`alone`).
+ */
+export function tileNote(
+  compared: string | null,
+  now: number | null,
+  nothing: string,
+  alone = "nothing to compare with yet",
+): string {
+  return compared ?? (now === null ? nothing : alone);
+}
+
 function inRange(instant: string, range: { from: ISODate; to: ISODate }): boolean {
   const date = toISTDate(instant);
   return date >= range.from && date <= range.to;
