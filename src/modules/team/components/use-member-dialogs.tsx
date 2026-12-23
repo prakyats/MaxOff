@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState, useTransition } from "react";
 
+import { unlessSignedOut } from "@/core/auth/signed-out";
 import { toastResult } from "@/core/ui/toast";
 
 import { issueInviteLink, reactivateMember } from "../actions/members";
@@ -66,12 +67,15 @@ export function useMemberDialogs() {
   function issueLink(member: TeamMember) {
     setDialog({ kind: "link", member, state: null });
     startTransition(async () => {
-      const result = await issueInviteLink({ memberId: member.id });
-      setDialog((current) =>
-        current.kind === "link" && current.member.id === member.id
-          ? { ...current, state: result.ok ? { link: result.data.link } : { error: result.error } }
-          : current,
-      );
+      const result = await unlessSignedOut(issueInviteLink({ memberId: member.id }));
+      setDialog((current) => {
+        if (current.kind !== "link" || current.member.id !== member.id) return current;
+        if (!result) return { kind: "none" };
+        return {
+          ...current,
+          state: result.ok ? { link: result.data.link } : { error: result.error },
+        };
+      });
     });
   }
 
@@ -82,7 +86,8 @@ export function useMemberDialogs() {
       return;
     }
     startTransition(async () => {
-      const result = await reactivateMember({ memberId: member.id });
+      const result = await unlessSignedOut(reactivateMember({ memberId: member.id }));
+      if (!result) return;
       if (result.ok) {
         toastResult(result, {
           success:

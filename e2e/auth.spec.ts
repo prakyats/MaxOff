@@ -4,6 +4,7 @@ import {
   answerStartPrompt,
   confirmLinkFrom,
   followAuthLink,
+  hydrated,
   latestEmailTo,
   setPasswordFor,
   signIn,
@@ -143,6 +144,79 @@ test.describe("signed in", () => {
     await expect(page).toHaveURL(/\/login\?next=%2Ftoday$/);
   });
 
+  test("a tap that saves, once this device's session has ended: the page keeps what was typed and says so (v7.5)", async ({
+    page,
+    reloadGuard,
+  }) => {
+    await signIn(page, USERS.owner.email, USERS.owner.password);
+    await page.goto("/settings/company");
+    await hydrated(page);
+    const name = page.getByLabel("Company name");
+    const before = await name.inputValue();
+    await name.fill(`${before} typed`);
+    const save = page.getByRole("button", { name: "Save company" });
+    const notice = page.locator('[data-slot="signed-out-notice"]');
+
+    await page.context().clearCookies();
+    await save.click();
+    await expect(notice).toContainText("You're signed out");
+    await expect(page).toHaveURL(/\/settings\/company$/);
+    await expect(name).toHaveValue(`${before} typed`);
+
+    // Signed in from another tab, the same tap works and the notice goes.
+    const other = await page.context().newPage();
+    await signIn(other, USERS.owner.email, USERS.owner.password);
+    await other.close();
+    await name.fill(before);
+    await save.click();
+    await expect(page.getByText("Company profile saved")).toBeVisible();
+    await expect(notice).toHaveCount(0);
+
+    // A link opens the sign-in page, without the notice; signing in there goes on to it.
+    await page.context().clearCookies();
+    await save.click();
+    await expect(notice).toBeVisible();
+    await page.getByRole("link", { name: "People", exact: true }).click();
+    await expect(page).toHaveURL(/\/login\?next=%2Fpeople$/);
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await page.getByLabel("Email").fill(USERS.owner.email);
+    await page.getByLabel("Password", { exact: true }).fill(USERS.owner.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/people$/);
+    await expect(notice).toHaveCount(0);
+
+    // Or from here: Sign in comes back to this page.
+    await page.goto("/settings/company");
+    await hydrated(page);
+    await page.context().clearCookies();
+    await save.click();
+    await expect(notice).toBeVisible();
+    reloadGuard.allow(/\/login\?next=%2Fsettings%2Fcompany$/);
+    await notice.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/login\?next=%2Fsettings%2Fcompany$/);
+    await page.getByLabel("Email").fill(USERS.owner.email);
+    await page.getByLabel("Password", { exact: true }).fill(USERS.owner.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/settings\/company$/);
+  });
+
+  test("a sign-in page left open while another tab signs in goes on to the app (v7.5)", async ({
+    page,
+    reloadGuard,
+  }) => {
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    const other = await page.context().newPage();
+    await signIn(other, USERS.owner.email, USERS.owner.password);
+    await other.close();
+    reloadGuard.allow(/\/(today)?$/);
+    await page.getByLabel("Email").fill(USERS.owner.email);
+    await page.getByLabel("Password", { exact: true }).fill(USERS.owner.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/today$/);
+  });
+
   test("the sign-in pages send a member home", async ({ page }) => {
     await signIn(page, USERS.owner.email, USERS.owner.password);
     await page.goto("/login");
@@ -150,6 +224,48 @@ test.describe("signed in", () => {
     await page.goto("/forgot-password");
     await expect(page).toHaveURL(/\/today$/);
   });
+});
+
+test("signed out with a form open over the page: the notice closes nothing, and Sign in comes back here (v7.5)", async ({
+  page,
+  reloadGuard,
+}) => {
+  await signIn(page, USERS.owner.email, USERS.owner.password);
+  await page.clock.install();
+  await page.goto("/clients");
+  await hydrated(page);
+  await page.getByRole("button", { name: "New client" }).click();
+  const dialog = page.getByRole("dialog", { name: "New client" });
+  const name = dialog.getByLabel("Client name");
+  await name.fill("Typed before");
+
+  await page.context().clearCookies();
+  await dialog.getByRole("button", { name: "Create client" }).click();
+  const notice = page.locator('[data-slot="signed-out-notice"]');
+  await expect(notice).toContainText("You're signed out");
+  await notice.getByText("You're signed out").click();
+  await expect(name).toHaveValue("Typed before");
+
+  // Back from another app a minute later, the page asks for nothing by itself: the words stay.
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.headers().rsc === "1") asked.push(request.url());
+  });
+  await page.clock.fastForward(60_000);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.waitForTimeout(1_500);
+  expect(asked).toEqual([]);
+  await expect(name).toHaveValue("Typed before");
+
+  // Signed in from another tab meanwhile, Sign in goes straight back to the page.
+  const other = await page.context().newPage();
+  await signIn(other, USERS.owner.email, USERS.owner.password);
+  await other.close();
+  reloadGuard.allow(/\/(login\?next=%2F)?clients$/);
+  await notice.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/clients$/);
+  await hydrated(page);
+  await expect(notice).toHaveCount(0);
 });
 
 test.describe("Staff on a phone", () => {

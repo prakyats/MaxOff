@@ -3,7 +3,8 @@
 import { useState } from "react";
 
 import type { ResultError } from "@/core/errors/result";
-import { isISODate, isISTTime, istInstant, systemClock, todayIST, toISTTime } from "@/core/time";
+import { isISTTime, istInstant, systemClock, todayIST, toISTTime } from "@/core/time";
+import { businessDateProblem } from "@/core/time/business-date";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
@@ -52,7 +53,8 @@ export function TaskResumeDialog({
   const [formError, setFormError] = useState<ResultError | null>(null);
 
   function problem(): string | null {
-    if (!isISODate(date)) return "Choose the new deadline's date.";
+    const day = businessDateProblem(date, "Choose the new deadline's date.");
+    if (day) return day;
     if (!isISTTime(time)) return "Choose the new deadline's time.";
     return resumeDeadlineProblem({ dueAt, heldAt: "held" }, istInstant(date, time), systemClock());
   }

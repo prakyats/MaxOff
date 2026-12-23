@@ -5,8 +5,8 @@
  * that route). Two locks, because two different programs can answer it:
  *   - `next start` (local, e2e): `images.unoptimized` in `next.config.ts`, so Next answers 404;
  *   - the Worker: OpenNext answers `/_next/image` itself before the Next server runs and does not
- *     read `images.unoptimized`, so `worker/index.js` refuses it first, with this check.
- * Pure, so `worker/index.js` and the unit test share it.
+ *     read `images.unoptimized`, so `worker/entry.js` refuses it first, with this check.
+ * Pure, so `worker/entry.js` and the unit test share it.
  */
 export const IMAGE_OPTIMIZER_PATH = "/_next/image";
 

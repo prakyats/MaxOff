@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { getInBackground } from "@/core/http/background";
 import { cn } from "@/core/lib/utils";
+import { businessDateProblem } from "@/core/time/business-date";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { Button } from "@/core/ui/primitives/button";
@@ -52,6 +53,8 @@ export function SetDatesDialog({
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [quick, setQuick] = useState<readonly QuickPick[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The one row whose date cannot be saved, and what to do about it. */
+  const [wrongDate, setWrongDate] = useState<{ id: string; message: string } | null>(null);
   const [pending, setPending] = useState(false);
   const [phase, setPhase] = useState<"form" | "discard">("form");
   const picked = Object.values(picks).filter((date) => date !== "").length;
@@ -70,6 +73,7 @@ export function SetDatesDialog({
   function pick(id: string, date: string) {
     setPicks((current) => ({ ...current, [id]: date }));
     setError(null);
+    setWrongDate(null);
   }
 
   function requestClose() {
@@ -83,6 +87,14 @@ export function SetDatesDialog({
     if (picked === 0) {
       setError("Pick a date for at least one deliverable.");
       return;
+    }
+    for (const { id } of rows) {
+      const message = picks[id] ? businessDateProblem(picks[id], "Pick a date.") : null;
+      if (message) {
+        setWrongDate({ id, message });
+        document.getElementById(`set-date-${id}`)?.focus();
+        return;
+      }
     }
     setPending(true);
     const result = await setDates({
@@ -178,7 +190,12 @@ export function SetDatesDialog({
                       aria-label={`Another day for ${row.title}`}
                       value={value}
                       onChange={(event) => pick(row.id, event.target.value)}
+                      aria-invalid={wrongDate?.id === row.id || undefined}
+                      aria-describedby={wrongDate?.id === row.id ? `${fieldId}-error` : undefined}
                     />
+                    {wrongDate?.id === row.id ? (
+                      <ErrorText id={`${fieldId}-error`}>{wrongDate.message}</ErrorText>
+                    ) : null}
                   </li>
                 );
               })}

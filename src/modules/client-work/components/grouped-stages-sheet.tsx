@@ -4,7 +4,6 @@ import { CheckIcon, MoreHorizontalIcon, PlusIcon, Trash2Icon } from "lucide-reac
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { ERROR_MESSAGES } from "@/core/errors/codes";
 import { fail, type Result } from "@/core/errors/result";
 import {
   GROUP_LABEL_MAX,
@@ -13,7 +12,7 @@ import {
   type StageGroup,
 } from "@/core/lib/stage-groups";
 import { cn } from "@/core/lib/utils";
-import { isNetworkError, NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
+import { thrownMessage } from "@/core/ui/action/network-error";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { ReviewSheet } from "@/core/ui/composites/review-sheet";
@@ -141,7 +140,7 @@ export function GroupedStagesSheet({
       return toastResult(await run(), success ? { success } : {});
     } catch (error) {
       // No answer (the connection dropped): say so; the caller keeps what was typed.
-      toast.error(isNetworkError(error) ? NETWORK_ERROR_MESSAGE : ERROR_MESSAGES.INTERNAL);
+      toast.error(thrownMessage(error));
       return false;
     } finally {
       setBusy(false);
