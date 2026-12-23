@@ -231,6 +231,36 @@ describe("Owner and Admins: Needs you (Kickoff 4 decision 17)", () => {
     ).toEqual([["checked", "to_approve"]]);
   });
 
+  it("keeps who hasn't noted a task that waits for this Admin's check (Done never waits for a note)", () => {
+    const toCheck = row("to check", {
+      state: "submitted",
+      approvingAdminId: ADMIN.id,
+      primaryOwnerId: "meera",
+      assignees: [
+        assignee("meera", { isPrimary: true }),
+        // 26 h and 25 h without a note; the longest first, whatever the order they were added in.
+        assignee("kiran", { assignedAt: "2026-09-30T05:30:00.000Z", acknowledgedAt: null }),
+        assignee("ravi", { assignedAt: "2026-09-30T04:30:00.000Z", acknowledgedAt: null }),
+        // Asked an hour ago: not past the time yet.
+        assignee("dev", { assignedAt: "2026-10-01T05:30:00.000Z", acknowledgedAt: null }),
+      ],
+    });
+    const waiting = (viewer: ListViewer) =>
+      needsYou([toCheck], viewer, NOW, ESC, { toCheck: true }).map((item) => ({
+        reason: item.reason,
+        waitingOn: item.waitingOn,
+      }));
+    expect(waiting(ADMIN)).toEqual([
+      {
+        reason: "to_approve",
+        waitingOn: [
+          { memberId: "ravi", hours: 26 },
+          { memberId: "kiran", hours: 25 },
+        ],
+      },
+    ]);
+  });
+
   it("counts exactly the rows a Needs you section shows (B2)", () => {
     const to = { reason: "to_approve" as const };
     const late = { reason: "overdue" as const };
@@ -386,6 +416,17 @@ describe("a row's lines", () => {
     );
     expect(rowMeta(row("a"), { ...context, peopleSaid: true }, "Today · 2 – 4 pm · Studio")).toBe(
       "Today · 2 – 4 pm · Studio",
+    );
+  });
+
+  it("names everyone on it in place of the one name when the row stands alone (an Admin's shoot)", () => {
+    const shoot = row("a", { clientId: "sharma" });
+    expect(
+      rowMeta(shoot, { ...context, people: "Meera, Kiran +1" }, "Tomorrow · 2 – 4 pm · Studio"),
+    ).toBe("Tomorrow · 2 – 4 pm · Studio · Meera, Kiran +1 · Sharma Weddings");
+    // Nobody to name: the one name, as on any other row.
+    expect(rowMeta(shoot, { ...context, people: null })).toBe(
+      "Due Fri 2 Oct, 6 pm · Meera · Sharma Weddings",
     );
   });
 

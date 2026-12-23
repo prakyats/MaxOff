@@ -17,6 +17,7 @@ import {
   pickerRow,
   removeClientFixture,
   removeFixturePerson,
+  removeFreelancersNamed,
   removeRequestsTitled,
   removeTasksTitled,
   rpcAs,
@@ -48,8 +49,8 @@ import {
  *
  * It runs in the working-hours projects (playwright.config.ts `WORKING_HOURS_SPECS`: alone, one test
  * at a time, each width on its own database in CI): the Owner's Tasks is shared and lists its fifteen
- * soonest, so beside other specs a task could be behind All tasks. Each project adds three people and a
- * client of its own and removes them again.
+ * soonest, so beside other specs a task could be behind All tasks. Each project adds three people, a
+ * freelancer one of them looks after and a client of its own, and removes them again.
  */
 
 const PASSWORD = "tasks-calm-local-password";
@@ -65,6 +66,8 @@ const isPhone = (info: TestInfo) => /-(375|430)$/.test(info.project.name);
 const emailOf = (info: TestInfo, who: Person) =>
   `tasks-calm-${who}-${info.project.name}@maxoff.local`;
 const clientName = (info: TestInfo) => `Quiet Harbour Studio (${info.project.name})`;
+/** Looked after by Devika. Ends in "end", so that no project's name is the start of another's. */
+const freelancerName = (info: TestInfo) => `Ishaan ${info.project.name} end`;
 const PREFIX = "Quiet ";
 const today = todayIST();
 const owner = USERS.owner;
@@ -75,7 +78,7 @@ const dayName = (days: number) => formatIST(istDayStart(addISTDays(today, days))
 const hoursAgo = (hours: number) =>
   new Date(systemClock().getTime() - hours * 3_600_000).toISOString();
 
-const ids = {} as Record<Person | "admin" | "client", string>;
+const ids = {} as Record<Person | "ishaan" | "admin" | "client", string>;
 
 type More = Record<string, unknown> & {
   /** False: nobody has noted it. */
@@ -152,6 +155,11 @@ test.beforeAll(async ({}, info) => {
     await serviceUpdate(`members?id=eq.${person.id}`, { joined_at: at(-30, "10:00") });
     ids[who] = person.id;
   }
+  await removeFreelancersNamed(freelancerName(info));
+  ids.ishaan = await rpcAs<string>(owner.email, owner.password, "member_add_freelancer", {
+    full_name: freelancerName(info),
+    coordinator_id: ids.devika,
+  });
   ids.admin = await memberIdOf(admin.email);
   const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
   const client = await serviceInsert<{ id: string }>("clients", {
@@ -170,6 +178,7 @@ test.afterEach(async () => {
 
 test.afterAll(async ({}, info) => {
   await removeClientFixture(clientName(info));
+  await removeFreelancersNamed(freelancerName(info));
   for (const who of Object.keys(PEOPLE) as Person[]) await removeFixturePerson(emailOf(info, who));
 });
 
@@ -195,15 +204,36 @@ test.describe("the Owner", () => {
       task_id: headshots,
       decision: "approved",
     });
+    // As time passing would: the shoot was yesterday.
+    await serviceUpdate(`tasks?id=eq.${headshots}`, {
+      event_date: addISTDays(today, -1),
+      event_start_at: at(-1, "15:00"),
+      event_end_at: at(-1, "17:00"),
+      due_at: at(-1, "17:00"),
+    });
     const grade = await makeTask("colour grade the teaser", [ids.farhan], at(3, "18:00"), {
       client_id: ids.client,
     });
     await late(grade, 2);
-    // Two people, neither has noted it, far past the Owner's escalation time.
+    // Two people: Gayatri marks it done and has noted it, Devika hasn't, far past the Owner's escalation time.
     const permit = await makeTask("drone permit", [ids.gayatri, ids.devika], at(1, "18:00"), {
       noted: false,
     });
-    await serviceUpdate(`task_assignees?task_id=eq.${permit}`, { assigned_at: hoursAgo(90) });
+    // A shoot still to come, not noted, its footage due two days after it.
+    const sunset = await makeTask("harbour sunset", [ids.farhan], at(3, "18:00"), {
+      noted: false,
+      event_date: addISTDays(today, 1),
+      event_start_at: at(1, "14:00"),
+      event_end_at: at(1, "16:00"),
+      location: "North Pier",
+    });
+    await serviceUpdate(`task_assignees?task_id=in.(${permit},${sunset})`, {
+      assigned_at: hoursAgo(90),
+    });
+    await serviceUpdate(`task_assignees?task_id=eq.${permit}&member_id=eq.${ids.gayatri}`, {
+      acknowledged_at: hoursAgo(80),
+      acknowledged_by: ids.gayatri,
+    });
     await rpcAs(emailOf(info, "farhan"), PASSWORD, "task_request_create", {
       title: `${PREFIX}reel about the new lights`,
     });
@@ -213,15 +243,15 @@ test.describe("the Owner", () => {
     const alertOf = (row: Locator) => row.locator('[data-slot="approval-waiting"]');
     const factOf = (row: Locator) => row.locator('[data-slot="approval-detail"]');
 
+    /** Whose photo leads the row, as read out beside the name. */
+    const whoIn = (row: Locator) => row.locator('[data-slot="approval-title"] .sr-only');
+
     // To approve: the deadline, and what it asks. Nothing on who checked it, the client or the place.
     const toApprove = rowIn(needs, "headshots at the clinic");
-    await expect(factOf(toApprove)).toHaveText(`Due ${dayName(3)}`);
+    await expect(factOf(toApprove)).toHaveText(`Due ${dayName(-1)}`);
     await expect(alertOf(toApprove)).toHaveText("To approve");
     await expect(toApprove).not.toContainText(/Admin approved|Garden Lane|Quiet Harbour|pm/);
-    // Whose it is, read out beside the name (the photo says it to everyone else).
-    await expect(toApprove.locator('[data-slot="approval-title"] .sr-only')).toHaveText(
-      `, ${PEOPLE.devika}`,
-    );
+    await expect(whoIn(toApprove)).toHaveText(`, ${PEOPLE.devika}`);
     await tapAndBack(page, toApprove.getByRole("link"), {
       opens: new RegExp(`/tasks/${headshots}$`),
       shows: async () => {
@@ -247,10 +277,11 @@ test.describe("the Owner", () => {
       },
     });
 
-    // Not noted: the deadline and that; who, on the task.
+    // Not noted: the deadline, for how long, and the photo of who hasn't, as on Today; everyone, on the task.
     const quiet = rowIn(needs, "drone permit");
     await expect(factOf(quiet)).toHaveText("Due tomorrow");
-    await expect(alertOf(quiet)).toHaveText("Not noted");
+    await expect(alertOf(quiet)).toHaveText("Not noted · 3 days");
+    await expect(whoIn(quiet)).toHaveText(`, ${PEOPLE.devika}`);
     await tapAndBack(page, quiet.getByRole("link"), {
       opens: new RegExp(`/tasks/${permit}$`),
       shows: async () => {
@@ -258,6 +289,12 @@ test.describe("the Owner", () => {
         await expect(page.locator("main")).toContainText(PEOPLE.devika);
       },
     });
+
+    // A shoot still to come: when it is, and its deadline because that is another day.
+    const toCome = rowIn(needs, "harbour sunset");
+    await expect(factOf(toCome)).toHaveText(`Tomorrow, 2 pm · due ${dayName(3)}`);
+    await expect(alertOf(toCome)).toHaveText("Not noted · 3 days");
+    await expect(toCome).not.toContainText("North Pier");
 
     // The suggestions to decide, one row for all of them.
     const suggested = part(page, "tasks-requests-waiting");
@@ -274,7 +311,12 @@ test.describe("the Owner", () => {
       `Needs you · ${await needs.locator('[data-slot="tasks-needs-rows"] > li').count()}`,
     );
     await expect(page.locator('[data-slot="tasks-to-approve"]')).toHaveCount(0);
-    for (const title of ["headshots at the clinic", "colour grade the teaser", "drone permit"]) {
+    for (const title of [
+      "headshots at the clinic",
+      "colour grade the teaser",
+      "drone permit",
+      "harbour sunset",
+    ]) {
       await expect(rowIn(page.locator('[data-slot="tasks-open"]'), title)).toHaveCount(0);
     }
     await expect(page.locator("main")).not.toContainText("₹");
@@ -303,6 +345,10 @@ test.describe("the Owner", () => {
     // The Owner's own, so its comments count as new for them.
     const captions = await makeTask("captions", [ids.farhan], at(1, "12:00"), { by: "owner" });
     await makeTask("site walk", [ids.devika], at(2, "18:00"), { event_date: addISTDays(today, 2) });
+    // Handed in, not checked yet, and its day has gone by since.
+    const poster = await makeTask("poster", [ids.gayatri], at(1, "18:00"));
+    await rpcAs(emailOf(info, "gayatri"), PASSWORD, "task_submit_done", { task_id: poster });
+    await serviceUpdate(`tasks?id=eq.${poster}`, { due_at: at(-1, "18:00") });
     await insertAs(emailOf(info, "farhan"), PASSWORD, "task_comments", {
       task_id: captions,
       body: "Two lines at most?",
@@ -322,6 +368,8 @@ test.describe("the Owner", () => {
         plain(plain(text).replace(/, (Devika|Farhan|Gayatri) \w+/, "")),
       );
     };
+    // It is with its checker, not late: the one line that says its state.
+    expect(await linesOn(dayName(-1))).toEqual([`Due 6 pm ${PREFIX}poster Waiting for check`]);
     // A shoot stands on its day at its start, whatever its deadline; the rest on their deadline.
     expect(await linesOn("Today")).toEqual([
       `11 pm ${PREFIX}annual day film with the second camera and the gimbal`,
@@ -397,8 +445,20 @@ test.describe("an Admin", () => {
       event_end_at: at(3, "08:30"),
       location: "Sandy Bay",
     });
-    const check = await makeTask("poster, second round", [ids.gayatri], at(2, "18:00"), {
-      client_id: ids.client,
+    const check = await makeTask(
+      "poster, second round",
+      [ids.gayatri, ids.farhan],
+      at(2, "18:00"),
+      {
+        client_id: ids.client,
+        priority: "high",
+      },
+    );
+    // Handing in never waits for a note: Farhan's is still missing.
+    await serviceUpdate(`task_assignees?task_id=eq.${check}&member_id=eq.${ids.farhan}`, {
+      acknowledged_at: null,
+      acknowledged_by: null,
+      assigned_at: hoursAgo(26),
     });
     await rpcAs(emailOf(info, "gayatri"), PASSWORD, "task_submit_done", {
       task_id: check,
@@ -407,6 +467,21 @@ test.describe("an Admin", () => {
     const plan = await makeTask("shot list", [ids.farhan], at(4, "18:00"), {
       client_id: ids.client,
     });
+    // A shoot nobody has noted: under Needs you alone.
+    const reef = await makeTask(
+      "reef dive film",
+      [ids.gayatri, ids.devika, ids.farhan],
+      at(1, "12:00"),
+      {
+        noted: false,
+        client_id: ids.client,
+        event_date: addISTDays(today, 1),
+        event_start_at: at(1, "06:00"),
+        event_end_at: at(1, "08:00"),
+        location: "Sandy Bay",
+      },
+    );
+    await serviceUpdate(`task_assignees?task_id=eq.${reef}`, { assigned_at: hoursAgo(90) });
 
     await openTasks(page, info);
     const needs = part(page, "tasks-needs-you");
@@ -415,11 +490,14 @@ test.describe("an Admin", () => {
     // Waiting for their check: a row with every detail, under Needs you and nowhere else.
     const toCheck = rowIn(needs, "poster, second round");
     await expect(rowIn(page.locator("main"), "poster, second round")).toHaveCount(1);
-    await expect(toCheck.locator('[data-slot="badge"]')).toHaveText("Waiting for check");
+    // Which one is High, and whose note is still missing, are said here as on every row.
+    await expect(toCheck.locator('[data-slot="badge"]')).toHaveText(["High", "Waiting for check"]);
+    await expect(toCheck.locator('[data-slot="task-row-note"]')).toHaveText(
+      `${PEOPLE.farhan} hasn't noted it · 26 h`,
+    );
+    const client = clientName(info).replace(/[()]/g, "\\$&");
     expect(plain(await toCheck.locator('[data-slot="task-row-meta"]').innerText())).toMatch(
-      new RegExp(
-        `^Due \\w{3} \\d{1,2} \\w{3}, 6 pm · ${PEOPLE.gayatri} · ${clientName(info).replace(/[()]/g, "\\$&")}$`,
-      ),
+      new RegExp(`^Due \\w{3} \\d{1,2} \\w{3}, 6 pm · ${PEOPLE.gayatri} · ${client}$`),
     );
     await expect(page.locator('[data-slot="tasks-to-approve"]')).toHaveCount(0);
     await tapAndBack(page, toCheck.getByRole("link"), {
@@ -428,6 +506,15 @@ test.describe("an Admin", () => {
         await expect(page.locator("main")).toContainText("Bigger logo, the date in one line.");
       },
     });
+
+    // The shoot that needs them stands once, so it names everyone on it, as Upcoming does, and its client.
+    const unnoted = rowIn(needs, "reef dive film");
+    await expect(rowIn(page.locator("main"), "reef dive film")).toHaveCount(1);
+    expect(plain(await unnoted.locator('[data-slot="task-row-meta"]').innerText())).toMatch(
+      new RegExp(
+        `^Tomorrow · 6 – 8 am · due 12 pm · Sandy Bay · Gayatri, (Devika|Farhan) \\+1 · ${client}$`,
+      ),
+    );
 
     // An upcoming shoot: when, where and who, and its state.
     const shoot = rowIn(part(page, "tasks-upcoming"), "resort drone film");
@@ -503,6 +590,13 @@ test.describe("the Crew", () => {
       reason: "The logo comes too early",
     });
     await makeTask("captions", [ids.devika], at(4, "12:00"), { description: "Two lines at most." });
+    // Her freelancer's shoot, which she is not on herself.
+    await makeTask("pier interview", [ids.ishaan, ids.gayatri], at(1, "18:00"), {
+      event_date: addISTDays(today, 1),
+      event_start_at: at(1, "16:00"),
+      event_end_at: at(1, "18:00"),
+      location: "North Pier",
+    });
     // A day off in five days: the one thing the list can't say.
     const offDay = addISTDays(today, 5);
     await serviceInsert("leave_requests", {
@@ -538,6 +632,15 @@ test.describe("the Crew", () => {
         await expect(page.locator("main")).toContainText(PEOPLE.farhan);
       },
     });
+
+    // Her freelancer's: who marks it done, whose it is, and who else is on it.
+    const theirs = rowIn(part(page, "tasks-upcoming"), "pier interview");
+    expect(plain(await theirs.locator('[data-slot="task-row-meta"]').innerText())).toBe(
+      `Tomorrow · 4 – 6 pm · North Pier · ${freelancerName(info)} (freelancer)`,
+    );
+    await expect(theirs.locator('[data-slot="task-row-note"]')).toHaveText(
+      `For ${freelancerName(info)} · With Gayatri`,
+    );
 
     // Sent back: the group's heading says so, and the row doesn't say it again.
     const back = rowIn(part(page, "tasks-group-changes_requested"), "teaser");

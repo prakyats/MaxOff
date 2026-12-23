@@ -421,10 +421,10 @@ export const OWNER_GUIDE: Guide = {
               'Tasks has two parts: "Needs you", then "Open tasks" (beside it on a laptop, under it on a phone). A part with nothing in it is not shown. Each line is a name and one fact. Tap it to open the task: who is on it, the place, the client and what was handed in are there.',
             ),
             text(
-              '"Needs you" says why each task is there: "To approve", with its deadline; how late it is, in red ("2 days late" or "3 h late"); "Not noted"; "Note it" for one you still have to note yourself; or "Back with you" for changes asked of you. Ideas from your team are one line, "2 suggested tasks", with "To decide". The photo is the person whose task it is.',
+              '"Needs you" says why each task is there: "To approve", with its deadline; how late it is, in red ("2 days late" or "3 h late"); "Not noted · 26 h", for how long; "Note it" for one you still have to note yourself; or "Back with you" for changes asked of you. A shoot, visit or meeting today or still to come says when it is ("Tomorrow, 2 pm"), and its deadline too when that is another day. Ideas from your team are one line, "2 suggested tasks", with "To decide". The photo is the person whose task it is; on "Not noted" it is whoever has waited longest to note it.',
             ),
             text(
-              '"Open tasks" goes day by day: the time, then the name. A shoot, visit or meeting stands on its day, at its start ("11 am", or "All day"). Every other task stands on its deadline ("Due 6 pm"). "Urgent" or "High" is at the end of the line, and a small bubble counts new comments. The 15 soonest are listed.',
+              '"Open tasks" goes day by day: the time, then the name. A shoot, visit or meeting stands on its day, at its start ("11 am", or "All day"). Every other task stands on its deadline ("Due 6 pm"). "Urgent" or "High" is at the end of the line, and a small bubble counts new comments. A task already handed in whose day has gone by says "Waiting for check" there: it is not late. The 15 soonest are listed.',
             ),
             text(
               'The last lines lead further: "All tasks" is the full list with every filter, "Suggested tasks" is the ideas from your team, and "On hold · 2" is what you or an Admin put on hold. In All tasks a shoot, visit or meeting shows its day, time and place under "When" ("Today · 2 – 4 pm · Riverside Cafe"); a place that was not entered is left out.',
@@ -461,7 +461,7 @@ export const OWNER_GUIDE: Guide = {
               'The task page opens. Each person you assigned taps "Task Noted" to say they have seen it.',
             ),
             note(
-              "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2 – 4 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. A client label is only a label: it does not link the task to client work.",
+              "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2 – 4 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. There, and when you change the day after picking people, whoever is busy that day is named under the names (“Ravi Kumar: Busy on 31 Dec”). A client label is only a label: it does not link the task to client work.",
             ),
           ],
           link: { href: "/tasks", label: "Open Tasks" },

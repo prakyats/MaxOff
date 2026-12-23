@@ -467,8 +467,9 @@ export function AgendaDay({
 
 /**
  * A task on an agenda (owner 22 Dec 2026, the Owner's Tasks): when, then the name, the same line as
- * Today's This week. New comments and one word, "Urgent" or "High", only when it has them; who is on
- * it is read out and on hover, the rest is on the task's page.
+ * Today's This week. New comments and one word, "Urgent" or "High", only when it has them; `state`, a
+ * quiet word, only where the day would mislead (a task handed in, its day gone by: "Waiting for
+ * check"). Who is on it is read out and on hover, the rest is on the task's page.
  */
 export function AgendaTask({
   id,
@@ -477,6 +478,7 @@ export function AgendaTask({
   who,
   marker,
   flag,
+  state,
 }: {
   id: string;
   /** "11 am" for a shoot, "Due 6 pm" for a deadline. */
@@ -485,6 +487,7 @@ export function AgendaTask({
   who?: string | undefined;
   marker?: ReactNode;
   flag?: string | null;
+  state?: string | null;
 }) {
   return (
     <li data-slot="task-row" data-task={id}>
@@ -506,7 +509,16 @@ export function AgendaTask({
           }
         />
         {marker}
-        {flag ? <span className="text-attention shrink-0 pt-0.5 text-xs">{flag}</span> : null}
+        {flag || state ? (
+          <span className="flex shrink-0 flex-col items-end pt-0.5 text-xs">
+            {flag ? <span className="text-attention">{flag}</span> : null}
+            {state ? (
+              <span data-slot="agenda-state" className="text-muted-foreground">
+                {state}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
       </DrillLink>
     </li>
   );

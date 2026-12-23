@@ -194,7 +194,7 @@ export function upcomingIds(upcoming: readonly UpcomingEvent[]): Set<string> {
 }
 
 /** A day's words: "Today", "Tomorrow" or "Thu 24 Dec", and the same inside a sentence. */
-function dayWords(date: ISODate, today: ISODate): { alone: string; inline: string } {
+export function dayWords(date: ISODate, today: ISODate): { alone: string; inline: string } {
   if (date === today) return { alone: "Today", inline: "today" };
   if (date === addISTDays(today, 1)) return { alone: "Tomorrow", inline: "tomorrow" };
   const words = formatIST(istDayStart(date), "EEE d MMM");

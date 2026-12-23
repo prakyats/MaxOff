@@ -251,9 +251,35 @@ export function assignmentWarnings(input: WarningInput): AssignmentWarning[] {
 }
 
 /**
+ * What the form says under the people once their day is known. On a **late** answer their chips say nothing (a
+ * word there would move the form), so whoever is Busy on the deadline's day, booked at some hour and nothing
+ * more to warn about, is said here: together on one line, "Ravi Kumar, Kiran Rao: Busy on 31 Dec" (`together`,
+ * `busyOn`), or first on that person's own warning, "Busy · 5 tasks already due on 31 Dec", so that nobody takes
+ * a second line. `busy` is only read: it is never a warning, never counted and never recorded.
+ */
+export function dayNotes(
+  warnings: readonly AssignmentWarning[],
+  busy: readonly string[],
+): { lines: (WarningLine & { memberId: string })[]; together: string[] } {
+  const said = new Set<string>();
+  const lines = warnings.map(({ memberId, kind, text }) => {
+    const first = busy.includes(memberId) && !said.has(memberId);
+    said.add(memberId);
+    return { memberId, kind, text: first ? `Busy · ${text}` : text };
+  });
+  return { lines, together: busy.filter((memberId) => !said.has(memberId)) };
+}
+
+/** "Busy on 31 Dec". */
+export function busyOn(date: ISODate): string {
+  return `Busy on ${dayLabel(date)}`;
+}
+
+/**
  * The most a check can say about one person on these days: the room the form keeps while an answer is on its
  * way, so what lands moves nothing under it. The lines are one a kind (a count of two digits, the longest
  * leave there is); a clash is its own, longer one: the longest type, the widest time and the longest name.
+ * With no event, the first says Busy too (`dayNotes`).
  */
 export function widestWarnings(input: {
   dueDate: ISODate | null;
@@ -273,7 +299,10 @@ export function widestWarnings(input: {
   };
   return {
     lines: [
-      { kind: "workload", text: `10 tasks already due on ${dayLabel(day)}` },
+      {
+        kind: "workload",
+        text: `${input.eventDate ? "" : "Busy · "}10 tasks already due on ${dayLabel(day)}`,
+      },
       { kind: "on_leave", text: `${LEAVE_TEXT.requested} on ${dayLabel(day)}` },
     ],
     clash: input.eventDate

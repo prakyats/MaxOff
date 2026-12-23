@@ -19,6 +19,7 @@ import { DayColumns, ThisWeek } from "@/modules/dashboards";
 import {
   countTasks,
   eventDayTime,
+  eventOf,
   heldOpen,
   lateLabel,
   listTaskBriefs,
@@ -26,6 +27,7 @@ import {
   MY_GROUP_TITLES,
   MY_LIST_GROUPS,
   myTaskGroups,
+  namedPerson,
   needsYou,
   needsYouSummary,
   type NeedsYouItem,
@@ -43,6 +45,7 @@ import {
   upcomingFromRows,
   upcomingIds,
   upcomingLine,
+  upcomingPeople,
   waitedLabel,
   withoutUpcoming,
 } from "@/modules/tasks";
@@ -189,10 +192,20 @@ export default async function TasksPage() {
     };
     // A row's two lines, the same in every list here and on My Day (`rowNote`): when, where and for
     // whom; then whose work it is, who is with them, and what to hand in.
-    const words = (row: TaskListRow, notNoted = false): RowWords => {
+    const words = (
+      row: TaskListRow,
+      { notNoted = false, everyone = false }: { notNoted?: boolean; everyone?: boolean } = {},
+    ): RowWords => {
       const { note, peopleSaid } = rowNote(
         { row, part: ownPart(row, listViewer) },
-        { notNoted, viewerId: viewer.id, nameOf: context.nameOf, withName, brief: briefs[row.id] },
+        {
+          notNoted,
+          everyone,
+          viewerId: viewer.id,
+          nameOf: context.nameOf,
+          withName,
+          brief: briefs[row.id],
+        },
       );
       return { meta: rowMeta(row, { ...context, peopleSaid }, lead(row)), note };
     };
@@ -211,8 +224,9 @@ export default async function TasksPage() {
           upcoming={
             <Upcoming
               upcoming={upcoming}
-              line={(item) => words(item.row).meta}
-              note={(item) => words(item.row).note}
+              // Everyone on the shoot, also on one that is only their freelancer's.
+              line={(item) => words(item.row, { everyone: true }).meta}
+              note={(item) => words(item.row, { everyone: true }).note}
               whole
               labelOf={(row) => stateLabel(row)}
               unread={unread}
@@ -239,6 +253,16 @@ export default async function TasksPage() {
   // v1.9 W8: held tasks leave Needs you and Open tasks; one line opens them (the sample §1).
   const held = onHoldLine(heldOpen(rows).length);
   const newTask = <NewTaskButton setup={loadTaskFormSetup(viewer).catch(() => null)} />;
+  // A shoot under an Admin's Needs you stands there alone, so it names everyone on it, as Upcoming does.
+  const needsMeta = (row: TaskListRow) => {
+    const event = eventOf(row);
+    const people = event
+      ? upcomingPeople(event, (id) =>
+          namedPerson(id, { nameOf: upcomingNameOf, engagementOf: context.engagementOf }),
+        )
+      : null;
+    return rowMeta(row, { ...context, people }, lead(row));
+  };
 
   if (viewer.role === "owner") {
     return (
@@ -310,7 +334,7 @@ export default async function TasksPage() {
                       key={item.row.id}
                       id={item.row.id}
                       title={item.row.title}
-                      meta={rowMeta(item.row, context, lead(item.row))}
+                      meta={needsMeta(item.row)}
                       status={item.row.state}
                       statusLabel={stateLabel(item.row, labelViewer)}
                       flag={reasonFlag(item, now)}
@@ -403,7 +427,7 @@ function MyTasks({
   held: number;
   week: ReturnType<typeof ownWeek>;
   /** A row's two lines; `notNoted` under "Not noted", where it says who still has to note it. */
-  words: (row: TaskListRow, notNoted?: boolean) => RowWords;
+  words: (row: TaskListRow, options?: { notNoted?: boolean }) => RowWords;
   now: Date;
   clients: { id: string; name: string }[];
   unread: Readonly<Record<string, number>>;
@@ -452,7 +476,7 @@ function MyTasks({
                   >
                     <TaskRowList label={MY_GROUP_TITLES[group]}>
                       {groups[group].map(({ row }) => {
-                        const { meta, note } = words(row, group === "not_noted");
+                        const { meta, note } = words(row, { notNoted: group === "not_noted" });
                         return (
                           <TaskRow
                             key={row.id}
@@ -579,9 +603,9 @@ function reasonFlag(
     case "changes_requested":
       return { label: "Changes requested", tone: "attention" };
     case "to_approve":
-      // Item 9 (i), v4.7.2: the state chip already says it waits for you ("Admin approved ·
-      // needs you", "Waiting for your check"); a second chip and a note only repeated it.
-      return null;
+      // Item 9 (i), v4.7.2: the state chip already says it waits for you, so no second one does. Which
+      // of them is Urgent, High or was due first stays on the row, as on every other row.
+      return rowFlag(item.row, now);
     case "your_note":
       // PP-admin-13: their own note to give is the same chip as every row state.
       return { label: "Note it", tone: "attention" };
@@ -601,11 +625,11 @@ function needsNote(
       return forNote(item.part.notNoted, viewerId, nameOf);
     case "changes_requested":
       return "Back with you to fix";
-    case "to_approve":
-      return null;
     case "overdue":
       // W5: the row's Overdue chip says it; no second line repeating it.
       return null;
+    case "to_approve":
+    // A task to check can still miss someone's note: Done never waits for it (WORKFLOWS §3.2).
     case "not_noted": {
       const first = item.waitingOn[0];
       if (!first) return null;

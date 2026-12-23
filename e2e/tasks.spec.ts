@@ -127,7 +127,7 @@ async function ownerCreates(args: TaskArgs): Promise<string> {
 async function staysPut(
   page: Page,
   dialog: Locator,
-  want: { people: number; answer: "free" | "leave" | "nothing"; at: string },
+  want: { people: number; answer: "free" | "busy" | "leave" | "nothing"; at: string },
   ask: () => Promise<void>,
 ): Promise<void> {
   const part = (slot: string) => dialog.locator(`[data-slot="${slot}"]`);
@@ -152,12 +152,15 @@ async function staysPut(
     if (want.answer === "nothing") return route.fulfill({ status: 503 });
     const response = await route.fetch();
     const body = (await response.json()) as {
-      data: { leave: string | null; openTasksDue: number; eventBlocks: unknown[] }[];
+      data: { day: string; leave: string | null; openTasksDue: number; eventBlocks: unknown[] }[];
     };
     for (const row of body.data) {
       // Nothing else on their day, whatever other tests left there; the longest leave.
       row.openTasksDue = 0;
-      row.eventBlocks = [];
+      row.eventBlocks =
+        want.answer === "busy"
+          ? [{ startAt: istInstant(row.day, "10:00"), endAt: istInstant(row.day, "12:00") }]
+          : [];
       row.leave = want.answer === "leave" ? "requested" : null;
     }
     return route.fulfill({ response, json: body });
@@ -170,6 +173,16 @@ async function staysPut(
   await expect(part("task-checking")).toHaveCount(0);
   await expect(part("task-warning")).toHaveCount(want.answer === "leave" ? want.people : 0);
   await expect(part("task-check-failed")).toHaveCount(want.answer === "nothing" ? 1 : 0);
+  // Busy is the names' word on time; late, one line under them says it of everyone, and counts as nothing.
+  await expect(part("task-busy")).toHaveCount(want.answer === "busy" ? 1 : 0);
+  if (want.answer === "busy") {
+    const names = await part("task-assignee").locator("span:first-child").allInnerTexts();
+    await expect(part("task-busy")).toHaveText(
+      new RegExp(
+        `^${names.map((name) => name.replace(/[()]/g, "\\$&")).join(", ")}: Busy on \\d+ \\w+$`,
+      ),
+    );
+  }
   expect(
     await spots(),
     `${want.people} on it, ${want.at}, ${want.answer}: something moved`,
@@ -787,7 +800,7 @@ test.describe("staff tasks, the flows", () => {
           ["200%", ""],
         ] as const) {
           await text(size, letters);
-          for (const answer of ["free", "leave", "nothing"] as const) {
+          for (const answer of ["free", "busy", "leave", "nothing"] as const) {
             await staysPut(page, dialog, { people, answer, at: `${size} ${letters}` }, nextDay);
           }
         }
