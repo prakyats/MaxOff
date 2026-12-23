@@ -334,6 +334,11 @@ test.beforeEach(async () => {
   await connectDrive();
 });
 
+// One of these is the shared Owner's own: left there, it puts a number on their Tasks tab for whatever runs next.
+test.afterAll(async ({}, info) => {
+  await removeTasksTitled(`UL *(${info.project.name})`);
+});
+
 test.describe("the task's Admin", () => {
   test.use({ storageState: storageStateFor("admin") });
 
