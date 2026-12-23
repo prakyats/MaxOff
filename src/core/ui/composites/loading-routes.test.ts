@@ -82,6 +82,14 @@ describe("loading.tsx coverage", () => {
     ).toBe(true);
   });
 
+  it("says the same line under Today's title while it loads (the date, no greeting: 22 Dec 2026)", () => {
+    const header = (file: string) =>
+      readFileSync(path.join(appDir, "today", file), "utf8").match(/<PageHeader [^>]*\/>/)?.[0];
+    expect(header("loading.tsx")).toBeTruthy();
+    expect(header("owner-today.tsx")).toBe(header("loading.tsx"));
+    expect(header("admin-today.tsx")).toBe(header("loading.tsx"));
+  });
+
   it("gives each route the shape its real content has", () => {
     const sourceOf = (route: string) => loadingSource(route);
     const shapeOf = (route: string) => sourceOf(route).match(/shape="(\w+)"/)?.[1];
@@ -91,11 +99,17 @@ describe("loading.tsx coverage", () => {
     // 6.1 My Day: the strip first (ROADMAP 6.1), then a section of `TaskRow`s.
     expect(sourceOf("my-day")).toContain("TodayAttendanceStripSkeleton");
     expect(sourceOf("my-day")).toContain("TaskRowsSkeleton");
+    // The Crew's rows carry a third line: who is with them and what to hand in (22 Dec 2026).
+    expect(sourceOf("my-day")).toMatch(/<TaskRowsSkeleton [^>]*notes=\{2\}/);
     expect(sourceOf("my-day")).not.toContain(standIn);
-    // 6.2 / 6.3 Today: the Owner's approvals as one-line rows, then the attendance card (v3.2,
-    // advisor review of #190, M4); an Admin's strip and Needs you. The full board moved to its own
-    // drill-down (`today/people`), traced there.
-    expect(sourceOf("today")).toContain("TodayCardSkeleton");
+    // 6.2 / 6.3 Today, the calm rows (owner 22 Dec 2026): the Owner's approvals, the attendance and
+    // revenue lines, Team today and the week's agenda; an Admin's strip, Needs you and Client work.
+    // The full board moved to its own drill-down (`today/people`), traced there.
+    expect(sourceOf("today")).toContain("TodayAttendanceRowSkeleton");
+    expect(sourceOf("today")).toContain("TodayRevenueLineSkeleton");
+    expect(sourceOf("today")).toContain("TeamTodaySkeleton");
+    expect(sourceOf("today")).toContain('<ThisWeekSkeleton variant="agenda" />');
+    expect(sourceOf("today")).toContain("ClientWorkRowsSkeleton");
     expect(sourceOf("today")).toContain("ApprovalRowsSkeleton");
     expect(sourceOf("today")).toContain("TodayAttendanceStripSkeleton");
     expect(sourceOf("today")).not.toContain(standIn);

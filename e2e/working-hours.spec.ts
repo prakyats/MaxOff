@@ -196,7 +196,7 @@ test("Crew: a late Start day asks the reason; the strip shows Late, the reason a
   await prompt.getByRole("button", { name: "Just looking" }).click();
   await expect(prompt).toBeHidden();
   await expect(strip(page).locator('[data-slot="attendance-status"]')).toHaveText(
-    /^Start your day · work starts \d{1,2}(?::\d{2})? [ap]m$/,
+    /^Start your day\s· work starts\s\d{1,2}(?::\d{2})?\s[ap]m$/,
   );
 
   await strip(page)
@@ -293,8 +293,7 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
   expect(asked?.state).toBe("waiting");
 
   // W4 Q2: the badge counts it (from the shell's one read), and Today's Needs you lists it: the
-  // kind, the time and reason, how long it has waited, one outlined Approve; the row opens its
-  // group on Approvals.
+  // kind and the time, one outlined Approve; the row opens its group on Approvals.
   const name = (
     await serviceSelect<{ full_name: string }>(
       `members?email=eq.${encodeURIComponent(email)}&select=full_name`,
@@ -310,9 +309,11 @@ test("ask to leave early, the Owner approves: the day ends at the time asked", a
     )
     .filter({ hasText: name });
   await expect(todayRow.locator('[data-slot="approval-kind"]')).toHaveText("Leaving early");
+  // The time alone (owner 22 Dec 2026): the reason is on the row it opens, below.
   await expect(todayRow.locator('[data-slot="approval-detail"]')).toHaveText(
-    /^Leave at \d{1,2}(?::\d{2})?\s[ap]m\s· “Doctor's appointment at 5”$/,
+    /^\d{1,2}(?::\d{2})?\s[ap]m$/,
   );
+  await expect(todayRow).not.toContainText("Doctor");
   // v3.2 (one truth spec §A): how long it waited shows only from a day; just asked, none.
   await expect(todayRow.locator('[data-slot="approval-waiting"]')).toHaveCount(0);
   await expect(todayRow.locator("[data-variant]")).toHaveCount(1);
@@ -463,7 +464,7 @@ test("Stay until behind a person's row on the board: set, then back to the end t
   await owner.context().close();
 });
 
-test("the Owner's Today: the Late line (amber), and the month counts", async ({
+test("the Owner's Today: who started late in the attendance line, and the month counts", async ({
   page,
   browser,
 }, info) => {
@@ -475,22 +476,20 @@ test("the Owner's Today: the Late line (amber), and the month counts", async ({
   void page;
   const owner = await ownerPage(browser, info);
   await owner.goto("/today");
-  const late = owner.locator('[data-slot="today-hours-line"][data-line="late"]');
-  // v3.2.1: a footer row inside the attendance card, 48 px.
-  await expect(late).toHaveText(/^\d+ started late$/);
-  expect(
-    await owner
-      .locator(
-        '[data-slot="today-attendance-card"] [data-slot="today-hours-line"][data-line="late"]',
-      )
-      .count(),
-    "inside the card",
-  ).toBe(1);
-  // The card can re-render as Today refreshes live; read the row's box once it is drawn.
-  await expect
-    .poll(async () => (await late.boundingBox())?.height ?? 0, { message: "the late row, 48 px" })
-    .toBeGreaterThanOrEqual(48);
-  await expect(late).toHaveAttribute("data-tone", "attention");
+  // "1 late", the line's last fact and quiet (owner 22 Dec 2026): who and why is one tap in.
+  const line = owner.locator('[data-slot="today-attendance-row"]');
+  const late = line.locator('[data-slot="today-attendance-fact"]').last();
+  await expect(late).toHaveAttribute("data-fact", "late");
+  await expect(late).toHaveText(/^[1-9]\d* late$/);
+  await expect(late).toHaveAttribute("data-tone", "neutral");
+  await hydrated(owner);
+  await line.getByRole("link").click();
+  await expect(owner).toHaveURL(/\/today\/people$/);
+  await expect(
+    owner.locator('[data-slot="board-row"]').filter({ hasText: "“Traffic”" }).first(),
+  ).toContainText(/Late \d+ (min|h)/);
+  await owner.goBack();
+  await expect(owner).toHaveURL(/\/today$/);
 
   // The month counts (owner 2026-10-22): the Month report's row and the person's Month tab.
   const name = (

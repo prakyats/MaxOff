@@ -47,6 +47,8 @@ The audit behind it: the same concept is computed differently on different scree
 ## Screens and messages
 
 ### A. Today (Owner)
+> **Rows and cards superseded by the calm Today (owner-approved 22 Dec 2026, version A; PRODUCT §4.7).** Every rule here stands: the same count everywhere, Attention only when something is wrong, the waiting time only from a day, Approve all's confirm sheet, nothing twice. What changed: a row is a name and one fact, Attendance and the month's revenue are one line each, and Team today and This week are names and times.
+
 Four blocks, in this order. Nothing appears twice.
 1. **Needs you.**
    - One line per row, with the outlined button at the row's end.

@@ -50,6 +50,7 @@ export function PendingDaysGroup({
   today,
   preview = false,
   waiting,
+  names,
   routine = [],
 }: {
   days: PendingDay[];
@@ -66,6 +67,8 @@ export function PendingDaysGroup({
   preview?: boolean;
   /** Each day's waiting words on the Owner's Today, worked out on the server. */
   waiting?: Readonly<Record<string, ApprovalWaiting>>;
+  /** Each member as a Today row names them: the first name (`core/lib/short-name`). */
+  names?: Readonly<Record<string, string>>;
 }) {
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [correct, setCorrect] = useState<CorrectTarget | null>(null);
@@ -119,7 +122,7 @@ export function PendingDaysGroup({
         noun={{ one: "day", other: "days" }}
         rows={days.map((day) => ({
           id: day.id,
-          title: day.memberName,
+          title: names?.[day.memberId] ?? day.memberName,
           avatar: {
             id: day.memberId,
             name: day.memberName,

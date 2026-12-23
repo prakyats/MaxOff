@@ -603,6 +603,15 @@
 @utility hairline-b {
   box-shadow: inset 0 -1px 0 var(--border);
 }
+/* A loading row that knows its words (a row whose own code is still on its way): the words keep
+ * their place and their lines, hidden, with one bar in the skeleton's grey on each line (`round`: a
+ * whole number of bars, whatever a chip adds to a line's height). */
+@utility skeleton-words {
+  color: transparent;
+  background-image: linear-gradient(transparent 15%, var(--muted) 15% 85%, transparent 85%);
+  background-size: 100% 1lh;
+  background-repeat: no-repeat round;
+}
 @utility pressable-row {
   transition-property: background-image, background-color;
   transition-duration: 120ms;

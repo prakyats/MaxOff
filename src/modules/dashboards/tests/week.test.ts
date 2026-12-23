@@ -2,18 +2,22 @@ import { describe, expect, it } from "vitest";
 
 import type { LeaveDay } from "../domain/today";
 import {
+  agendaWords,
   dayHref,
-  dueWhen,
   daySpan,
+  isStillToCome,
+  leaveAfterToday,
   leaveSpans,
   ownLeaveDays,
   ownWeekDays,
+  OWNER_WEEK_ROWS,
   SEE_THE_WEEK_HREF,
   shortDay,
   WEEK_DAYS_SHOWN,
   WEEK_ROWS_SHOWN,
   weekBlocks,
   type WeekDay,
+  withoutSaid,
 } from "../domain/week";
 
 const TODAY = "2026-10-09"; // a Friday
@@ -301,52 +305,216 @@ describe("a reader's own week (My Day, an Admin's Today; FINAL 8)", () => {
   });
 });
 
-describe("weekBlocks v3.2: the exceptions, the only rows with a chip on the Owner's Today", () => {
-  it("marks an overdue deadline, a person on leave and a holiday; a plain deadline and an event are none", () => {
-    const due = dueOn("2026-10-09", 2).map((task, index) => ({ ...task, overdue: index === 0 }));
+/** The agenda as words: "Today: 11 am Shoot | Due 6 pm Task 1". */
+const agenda = (blocks: ReturnType<typeof weekBlocks>["blocks"]) =>
+  blocks.map(
+    (block) =>
+      `${block.label}: ${block.rows
+        .map((row) => {
+          const { when, title } = agendaWords(row);
+          return `${when} ${title}`;
+        })
+        .join(" | ")}`,
+  );
+
+describe("the agenda on Today (owner 22 Dec 2026: when, and the name)", () => {
+  it("says a deadline, a holiday and someone's leave in the time's place, with no place and no chip", () => {
     const { blocks } = weekBlocks({
       days: week({
-        "2026-10-09": { due, events: [{ id: "e", title: "Edit", startAt: null }] },
+        "2026-10-09": {
+          due: dueOn("2026-10-09", 1),
+          events: [
+            { id: "all", title: "Expo", startAt: null },
+            {
+              id: "e",
+              title: "New range shoot",
+              startAt: "2026-10-09T05:30:00.000Z",
+              detail: "Temple Road",
+            },
+          ],
+        },
         "2026-10-12": { holiday: "Diwali" },
       }),
-      leave: [off("prakyat", "2026-10-14")],
-      nameOf,
-      today: TODAY,
-    });
-    expect(
-      blocks.flatMap((block) => block.rows.map((row) => [row.kind, row.exception ?? null])),
-    ).toEqual([
-      ["event", null],
-      ["due", "overdue"],
-      ["due", null],
-      ["holiday", "holiday"],
-      ["leave", "leave"],
-    ]);
-  });
-});
-
-describe("weekBlocks v3.2.1: one row per item on the Owner's Today", () => {
-  it("gives a leave row its parts: the name alone, the span's end, the kind (half day kept)", () => {
-    const { blocks } = weekBlocks({
-      days: week({}),
       leave: [
         off("prakyat", "2026-10-14"),
         off("prakyat", "2026-10-15"),
-        off("ravi", "2026-10-12", "half_day"),
+        off("ravi", "2026-10-13", "half_day"),
+        off("asha", "2026-10-13", "comp_leave"),
       ],
       nameOf,
       today: TODAY,
     });
-    const leave = blocks.flatMap((block) => block.rows.filter((row) => row.kind === "leave"));
-    expect(leave.map((row) => row.leave)).toEqual([
-      { who: nameOf("ravi"), until: null, kind: "half_day" },
-      { who: nameOf("prakyat"), until: "until Thu 15", kind: "leave" },
+    expect(agenda(blocks)).toEqual([
+      "Today: All day Expo | 11 am New range shoot | Due 6 pm Task 1",
+      "Mon 12 Oct: Holiday Diwali",
+      "Tue 13 Oct: On leave Asha | Half day Ravi Kumar",
+      "Wed 14 Oct: On leave Prakyat until Thu 15",
     ]);
   });
 
-  it('says a deadline\'s time as "Due 6 pm", keeping the minutes when they are not :00', () => {
-    expect(dueWhen("6 pm")).toBe("Due 6 pm");
-    expect(dueWhen("6:30 pm")).toBe("Due 6:30 pm");
-    expect(dueWhen("11 am")).toBe("Due 11 am");
+  it("the Owner's is shorter: six rows, then See the week", () => {
+    const input = {
+      days: week({
+        "2026-10-09": { due: dueOn("2026-10-09", 5) },
+        "2026-10-10": { due: dueOn("2026-10-10", 4) },
+      }),
+      leave: [],
+      nameOf,
+      today: TODAY,
+    };
+    const owner = weekBlocks({ ...input, rows: OWNER_WEEK_ROWS });
+    expect(owner.blocks.map((block) => block.rows.length)).toEqual([5, 1]);
+    expect(owner.hidden).toBe(3);
+    // Anyone else's keeps its own length.
+    expect(weekBlocks(input).hidden).toBe(9 - WEEK_ROWS_SHOWN);
+  });
+});
+
+describe("leave that goes on after the days the week shows", () => {
+  // `week()` ends on Thu 15 Oct; the callers read one day more.
+  const LAST = "2026-10-15";
+  const lines = (leave: LeaveDay[], selfId?: string) => {
+    const { blocks } = weekBlocks({
+      days: week(),
+      leave,
+      nameOf,
+      today: TODAY,
+      ...(selfId ? { selfId } : {}),
+    });
+    return [text(blocks), agenda(blocks)];
+  };
+
+  it("says 'or later', never the last day it can see as the last day away", () => {
+    expect(
+      lines([off("anna", "2026-10-14"), off("anna", LAST), off("anna", "2026-10-16")]),
+    ).toEqual([
+      ["Wed 14 Oct: All day Anna on leave · until Thu 15 or later"],
+      ["Wed 14 Oct: On leave Anna until Thu 15 or later"],
+    ]);
+    // Beginning on that last day.
+    expect(lines([off("anna", LAST), off("anna", "2026-10-16")])[1]).toEqual([
+      "Thu 15 Oct: On leave Anna until Thu 15 or later",
+    ]);
+    // Back at work the day after: the end is known, and someone else's leave says nothing about it.
+    expect(
+      lines([
+        off("anna", "2026-10-14"),
+        off("anna", LAST),
+        off("anna", "2026-10-16", null),
+        off("ravi", "2026-10-16"),
+      ])[1],
+    ).toEqual(["Wed 14 Oct: On leave Anna until Thu 15"]);
+  });
+
+  it("one's own leave the same, from one day more of the request", () => {
+    const own = ownLeaveDays(
+      "me",
+      [{ type: "leave", startDate: "2026-10-13", endDate: "2026-11-02" }],
+      { from: TODAY, to: "2026-10-16" },
+    );
+    expect(lines(own, "me")[0]).toEqual([
+      "Tue 13 Oct: All day You're on leave · until Thu 15 or later",
+    ]);
+  });
+});
+
+describe("leaveAfterToday (who is away today is Team today's)", () => {
+  const days = (rows: LeaveDay[]) => rows.map((row) => `${row.memberId} ${row.day.slice(8)}`);
+
+  it("leaves out today alone: someone away for days is in the week from tomorrow on", () => {
+    expect(
+      days(
+        leaveAfterToday(
+          [
+            off("anna", "2026-10-08"),
+            off("anna", TODAY),
+            off("anna", "2026-10-10"),
+            off("anna", "2026-10-11"),
+            off("ravi", "2026-10-14"),
+            off("ravi", "2026-10-15"),
+          ],
+          TODAY,
+        ),
+      ),
+    ).toEqual(["anna 10", "anna 11", "ravi 14", "ravi 15"]);
+    // On the page: Team today says "On leave" today, the week until when.
+    const { blocks } = weekBlocks({
+      days: week(),
+      leave: leaveAfterToday(
+        [off("anna", TODAY), off("anna", "2026-10-10"), off("anna", "2026-10-11")],
+        TODAY,
+      ),
+      nameOf,
+      today: TODAY,
+    });
+    expect(agenda(blocks)).toEqual(["Tomorrow: On leave Anna until Sun 11"]);
+  });
+
+  it("keeps the leave that begins after today's half day, and a second leave in the same week", () => {
+    expect(
+      days(
+        leaveAfterToday(
+          [
+            off("asha", TODAY, "half_day"),
+            off("asha", "2026-10-10"),
+            off("prakyat", TODAY),
+            off("prakyat", "2026-10-13"),
+          ],
+          TODAY,
+        ),
+      ),
+    ).toEqual(["asha 10", "prakyat 13"]);
+  });
+
+  it("counts only days with approved leave, never a working day or a request", () => {
+    expect(
+      days(
+        leaveAfterToday(
+          [
+            off("anna", TODAY, null),
+            off("anna", "2026-10-10"),
+            off("ravi", TODAY, "requested"),
+            off("ravi", "2026-10-10"),
+          ],
+          TODAY,
+        ),
+      ),
+    ).toEqual(["anna 10", "ravi 10"]);
+    expect(leaveAfterToday([], TODAY)).toEqual([]);
+  });
+});
+
+describe("withoutSaid (nothing twice: the page's own list and its week)", () => {
+  it("leaves out the tasks the page already says, events and deadlines alike, and nothing else", () => {
+    const days = week({
+      "2026-10-09": {
+        holiday: "Diwali",
+        due: dueOn("2026-10-09", 2),
+        events: [
+          { id: "said", title: "New range shoot", startAt: null },
+          { id: "kept", title: "Expo", startAt: null },
+        ],
+      },
+    });
+    const first = days[0]!.due[0]!;
+    const left = withoutSaid(days, new Set(["said", first.id]));
+    expect(left).toHaveLength(days.length);
+    expect(left[0]).toMatchObject({ date: "2026-10-09", holiday: "Diwali" });
+    expect(left[0]!.events.map((event) => event.id)).toEqual(["kept"]);
+    expect(left[0]!.due.map((task) => task.id)).toEqual([days[0]!.due[1]!.id]);
+    // The days handed in are left as they were.
+    expect(days[0]!.events).toHaveLength(2);
+    expect(withoutSaid(days, new Set())).toEqual(days);
+  });
+});
+
+describe("isStillToCome (a week says only what is still to come)", () => {
+  it("is every state but handed in and done", () => {
+    for (const state of ["todo", "in_progress", "changes_requested"]) {
+      expect(isStillToCome({ state }), state).toBe(true);
+    }
+    for (const state of ["submitted", "admin_approved", "completed"]) {
+      expect(isStillToCome({ state }), state).toBe(false);
+    }
   });
 });

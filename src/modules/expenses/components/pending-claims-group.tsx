@@ -34,6 +34,7 @@ export function PendingClaimsGroup({
   claims,
   preview = false,
   waiting,
+  names,
 }: {
   claims: PendingClaim[];
   /**
@@ -43,6 +44,8 @@ export function PendingClaimsGroup({
   preview?: boolean;
   /** Each claim's waiting words on the Owner's Today, worked out on the server. */
   waiting?: Readonly<Record<string, ApprovalWaiting>>;
+  /** Each member as a Today row names them: the first name (`core/lib/short-name`). */
+  names?: Readonly<Record<string, string>>;
 }) {
   const router = useRouter();
   const [reviewId, setReviewId] = useState<string | null>(null);
@@ -70,14 +73,14 @@ export function PendingClaimsGroup({
         noun={{ one: "claim", other: "claims" }}
         rows={claims.map((claim) => ({
           id: claim.id,
-          title: claim.memberName,
+          title: names?.[claim.memberId] ?? claim.memberName,
           avatar: {
             id: claim.memberId,
             name: claim.memberName,
             avatarFileId: claim.memberAvatarFileId ?? null,
           },
-          // A compact row has no status word of its own: a missing receipt joins its first meta
-          // line ("₹385 · Food · Thu 8 Oct · No receipt").
+          // A compact row has no status word of its own: a missing receipt joins its one fact
+          // ("₹385 · Food · No receipt").
           subtitle: preview
             ? claimDetail(claim)
             : `${formatRupees(claim.amount)} · ${claim.categoryName} · ${claimDate(claim.expenseDate)}`,

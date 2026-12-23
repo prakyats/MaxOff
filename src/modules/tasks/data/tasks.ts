@@ -15,6 +15,7 @@ import { type ISODate, systemClock } from "@/core/time";
 import { CHAT_PAGE } from "../domain/chat";
 import type { TaskChanges, TaskFields } from "../domain/form";
 import type { TaskListRow } from "../domain/lists";
+import { rowBrief } from "../domain/today-rows";
 import type {
   ReviewDecision,
   Task,
@@ -504,6 +505,27 @@ export async function listOpenTaskRows(): Promise<TaskListRow[]> {
     .order("due_at", { ascending: true });
   if (error) throw error;
   return (data as ListRowData[]).map(toListRow);
+}
+
+/**
+ * The same open tasks, each with its brief cut for a row (`rowBrief`): the Crew's My Day, whose rows
+ * say what to hand in (owner 22 Dec 2026). One read, the list's own with the description beside it;
+ * no other list carries it.
+ */
+export async function listOpenTaskRowsWithBriefs(): Promise<
+  (TaskListRow & { brief: string | null })[]
+> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("tasks")
+    .select(`${LIST_COLUMNS}, description`)
+    .not("state", "in", "(completed,cancelled)")
+    .order("due_at", { ascending: true });
+  if (error) throw error;
+  return (data as (ListRowData & Pick<Tables<"tasks">, "description">)[]).map((row) => ({
+    ...toListRow(row),
+    brief: rowBrief(row.description),
+  }));
 }
 
 /**

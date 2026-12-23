@@ -38,6 +38,7 @@ export {
   listFinishedTaskRows,
   listOpenTaskRows,
   listOpenTaskRowsDueBetween,
+  listOpenTaskRowsWithBriefs,
   listTasksAtBothSteps,
   listTasksToDecide,
   type TaskToDecide,
@@ -100,6 +101,7 @@ export {
   type TaskListRow,
 } from "./domain/lists";
 export {
+  eventDayTime,
   eventLead,
   eventOf,
   UPCOMING_EVENT_DAYS,
@@ -113,6 +115,7 @@ export {
   type UpcomingEvent,
   withoutUpcoming,
 } from "./domain/upcoming";
+export { approvalFact, notNotedMeta, ownTaskFact, withPeople } from "./domain/today-rows";
 export {
   ALL,
   FILTER_DEFAULT_LABELS,

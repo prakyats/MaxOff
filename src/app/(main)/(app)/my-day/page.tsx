@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { requireMember } from "@/core/auth/server";
+import { nameShortener } from "@/core/lib/short-name";
 import { checkThenRead, startEarly } from "@/core/lib/start-early";
 import { can } from "@/core/permissions";
 import { requirePermission } from "@/core/permissions/server";
@@ -24,9 +25,9 @@ import {
 import { getClaimSetup } from "@/modules/expenses";
 import { EndDayClaims } from "@/modules/expenses/components/end-day-claims";
 import {
-  eventLead,
-  forLabel,
+  eventDayTime,
   heldOpen,
+  listOpenTaskRowsWithBriefs,
   listUnreadCounts,
   MY_GROUP_TITLES,
   myTaskGroups,
@@ -40,9 +41,9 @@ import { SuggestTaskButton } from "@/modules/tasks/components/suggest-task-butto
 import { TaskTapSkeletonLazy } from "@/modules/tasks/components/task-tap-skeleton-lazy";
 
 import { ownWeek, readOwnWeek, readOwnWeekFreelancers } from "../tasks/own-week";
-import { readClientLabels, readDirectory, readOpenTasks } from "../tasks/reads";
+import { readClientLabels, readDirectory } from "../tasks/reads";
 
-import { rowFlag } from "./words";
+import { rowFlag, rowNote } from "./words";
 
 export const metadata: Metadata = { title: "My Day" };
 
@@ -58,7 +59,11 @@ export const metadata: Metadata = { title: "My Day" };
  * out of this device" on Me. Whoever marks attendance opens it (`attendance.self`); the Owner has
  * no day. Every part is a server component or loads after the page (the first-load budget, 6.0);
  * it updates live through the bell's Realtime connection (`LiveUpdates`, decision 8). An event
- * task's row leads with its day, time and place instead of "Due …" (v6.5, the approved sample S2).
+ * task's row leads with its day, time and place instead of "Due …" (v6.5, the approved sample S2),
+ * with its deadline after the time when that is not the event's end (`dueBesideEvent`).
+ * **The Crew see everything they need to turn up and deliver** (the owner's direction, 22 Dec 2026):
+ * a row's third line says who is with them and what to hand in ("With Meera · 10 product photos …", two
+ * lines at most, the whole brief on the task's page), and This week leaves out what the list says.
  */
 export default async function MyDayPage() {
   // The strip's day and hours start with the session read, not after it (§19). End day's claim
@@ -68,7 +73,8 @@ export default async function MyDayPage() {
   // the render, it held the last byte one more database trip after the page's content.
   startEarly(getOwnToday(), getOwnHours());
   const today = todayIST();
-  const openRows = readOpenTasks();
+  // The open tasks with each one's brief in the same read: a row says what to hand in.
+  const openRows = listOpenTaskRowsWithBriefs();
   // The Owner has no day: an old link or a typed /my-day goes to Today, the Owner's home, never
   // to No access (the Owner's re-check, 19 Dec 2026). The same cached member read, nothing new.
   const allowed = requireMember().then((member) => {
@@ -92,9 +98,23 @@ export default async function MyDayPage() {
   const now = systemClock();
   const names = new Map(directory.map((member) => [member.id, member]));
   const clients = new Map(labels.map((label) => [label.id, label.name]));
+  // First names, the last initial only when two of the team share one (the owner's direction, 22 Dec
+  // 2026); a person's page and the task's say the full name.
+  const short = nameShortener(
+    directory.filter((member) => member.status === "active").map((member) => member.fullName),
+  );
+  const firstName = (id: string) => {
+    const member = names.get(id);
+    return member ? short(member.fullName) : null;
+  };
+  // On the "With …" line a freelancer reads "Asha (freelancer)", as on the line above it (ADR-0013).
+  const withName = (id: string) => {
+    const name = firstName(id);
+    return name && names.get(id)?.engagement === "freelance" ? `${name} (freelancer)` : name;
+  };
   const context = {
     viewerId: viewer.id,
-    nameOf: (id: string) => (id === viewer.id ? "you" : (names.get(id)?.fullName ?? "Someone")),
+    nameOf: (id: string) => (id === viewer.id ? "you" : (firstName(id) ?? "Someone")),
     engagementOf: (id: string) => names.get(id)?.engagement,
     clientName: (id: string) => clients.get(id) ?? null,
   };
@@ -105,7 +125,8 @@ export default async function MyDayPage() {
   // in one line ("On hold · 1") that opens them, as the Tasks tab does; it never just vanishes.
   const held = onHoldLine(heldOpen(rows, listViewer).length);
 
-  // This week (FINAL 8, major change 1, PP-crew-7), the same read and blocks as My tasks'.
+  // This week (FINAL 8, major change 1, PP-crew-7), the same read and blocks as My tasks', without
+  // the tasks listed beside it (owner 22 Dec 2026: nothing twice).
   const week = ownWeek({
     read: weekRead,
     viewerId: viewer.id,
@@ -113,7 +134,11 @@ export default async function MyDayPage() {
     groups,
     nameOf: context.nameOf,
     today,
+    clientName: context.clientName,
+    said: new Set(MY_DAY_GROUPS.flatMap((group) => groups[group].map((item) => item.row.id))),
   });
+  // Each task's brief, by its id (the groups carry the list's rows without it).
+  const briefs = new Map(rows.map((row) => [row.id, row.brief]));
   // "Suggest a task" (4.6): a client label the suggester sees, Active or Paused (decision 22).
   const choices = labels
     .filter((label) => label.state === "active" || label.state === "paused")
@@ -134,6 +159,7 @@ export default async function MyDayPage() {
       <DayColumns
         slot="my-day"
         week={<ThisWeek blocks={week.blocks} hidden={week.hidden} slot="my-day-events" />}
+        besideOnly={week.blocks.length === 0}
         main={
           <>
             {nothing ? (
@@ -148,25 +174,34 @@ export default async function MyDayPage() {
                     count={groups[group].length}
                   >
                     <TaskRowList label={MY_GROUP_TITLES[group]}>
-                      {groups[group].map(({ row, part }) => (
-                        <TaskRow
-                          key={row.id}
-                          id={row.id}
-                          title={row.title}
-                          meta={rowMeta(row, context, eventLead(row, today))}
-                          status={row.state}
-                          statusLabel={stateLabel(row)}
-                          flag={rowFlag(row, now)}
-                          note={forNote(
-                            group === "not_noted"
-                              ? part.notNoted
-                              : [...(part.self ? [viewer.id] : []), ...part.forIds],
-                            viewer.id,
-                            context.nameOf,
-                          )}
-                          unread={unread[row.id] ?? 0}
-                        />
-                      ))}
+                      {groups[group].map((item) => {
+                        const { row } = item;
+                        const { note, peopleSaid } = rowNote(item, {
+                          notNoted: group === "not_noted",
+                          viewerId: viewer.id,
+                          nameOf: context.nameOf,
+                          withName,
+                          brief: briefs.get(row.id),
+                        });
+                        return (
+                          <TaskRow
+                            key={row.id}
+                            id={row.id}
+                            title={row.title}
+                            meta={rowMeta(
+                              row,
+                              { ...context, peopleSaid },
+                              eventDayTime(row, today, { place: true }),
+                            )}
+                            whole
+                            status={row.state}
+                            statusLabel={stateLabel(row)}
+                            flag={rowFlag(row, now)}
+                            note={note}
+                            unread={unread[row.id] ?? 0}
+                          />
+                        );
+                      })}
                     </TaskRowList>
                   </DashSection>
                 ) : null,
@@ -195,20 +230,4 @@ export default async function MyDayPage() {
       />
     </>
   );
-}
-
-function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** Whose work a row is, when it is not only the viewer's (ADR-0013): "For Asha", "You, and for Asha". */
-function forNote(
-  ids: readonly string[],
-  viewerId: string,
-  nameOf: (id: string) => string,
-): string | null {
-  const others = ids.filter((id) => id !== viewerId);
-  if (others.length === 0) return null;
-  const forWho = forLabel(others, nameOf);
-  return ids.includes(viewerId) ? `You, and ${forWho}` : capitalise(forWho);
 }

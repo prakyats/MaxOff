@@ -3,7 +3,7 @@ import type { AttendanceChoice, AttendanceState, DayStatus, LeaveType } from "./
 import { STATUS_LABELS } from "./choices";
 import { clockTime, historyDate } from "./history";
 import { displayName } from "@/core/lib/display-name";
-import { formatIST, formatTime, istDayStart } from "@/core/time";
+import { formatShortDay, formatTime } from "@/core/time";
 
 /**
  * The Owner's side of attendance (task 2.4, WORKFLOWS §1 "Settled in 2.4"): the days waiting in
@@ -150,14 +150,19 @@ export function pendingSubtitle(day: PendingDay, today: string): string {
 }
 
 /**
- * The Owner's Today compact row's first meta line, what and when (owner 2026-10-09): "Present ·
- * today, started 10:12", "Absent (proposed) · Thu 8 Oct". Short enough for a 375px row beside its
- * button, so nothing in it is ever cut short; the clock is IST, 24-hour, as This week's events.
+ * The Owner's Today row's one fact (owner 2026-10-09; calmer since 22 Dec 2026): what, and when.
+ * Today's day says when they started ("Present · started 10:12 am": it is here because it is not on
+ * time), an earlier one which day ("Absent (proposed) · Thu 8", with the month when it is another).
+ * An earlier day's start is in the review panel, one tap in.
  */
 export function pendingDetail(day: PendingDay, today: string): string {
-  const date = day.workDate === today ? "today" : formatIST(istDayStart(day.workDate), "EEE d MMM");
-  const started = day.startedAt ? `, started ${formatTime(day.startedAt)}` : "";
-  return `${pendingLabel(day)} · ${date}${started}`;
+  const when =
+    day.workDate !== today
+      ? formatShortDay(day.workDate, today)
+      : day.startedAt
+        ? `started ${formatTime(day.startedAt)}`
+        : "today";
+  return `${pendingLabel(day)} · ${when}`;
 }
 
 /** "Approved Asha's present", for the Undo toast. */
@@ -222,7 +227,7 @@ export type TodayDetailRow = {
   end_not_recorded: boolean | null;
 };
 
-/** A row of the day reads as the card and the board use it. */
+/** A row of the day reads as Today's line and the board use it. */
 export function todayPersonFromRow(row: TodayDetailRow): TodayPerson {
   return {
     memberId: row.member_id ?? "",
@@ -243,13 +248,13 @@ export function todayPersonFromRow(row: TodayDetailRow): TodayPerson {
   };
 }
 
-/** The card's four counts, in the order the Owner acts on them (owner decision 2026-09-24). */
+/** The board's first four groups, in the order the Owner acts on them (owner decision 2026-09-24). */
 export const TODAY_BUCKETS = ["waiting", "not_chosen", "present", "on_leave"] as const;
 export type TodayBucket = (typeof TODAY_BUCKETS)[number];
 
 /**
- * The board's groups: the card's four, then **Absent** (a decided absence needs nothing from
- * the Owner, but the board never drops anyone; owner decision 2026-09-24).
+ * The board's groups: those four, then **Absent** (a decided absence needs nothing from the Owner,
+ * but the board never drops anyone; owner decision 2026-09-24).
  */
 export const BOARD_BUCKETS = [...TODAY_BUCKETS, "absent"] as const;
 export type BoardBucket = (typeof BOARD_BUCKETS)[number];
@@ -263,73 +268,54 @@ export const TODAY_BUCKET_LABELS: Record<BoardBucket, string> = {
   absent: "Absent",
 };
 
-/**
- * The card's counts (kickoff 6 decision 24, owner 2026-10-07): the four groups, then Absent and
- * "End of day not recorded", shown only above zero. Each is a tap target: Waiting opens Approvals,
- * the others the full board on that group.
- */
-export const TODAY_CARD_COUNTS = [
-  "not_chosen",
-  "waiting",
-  "present",
-  "on_leave",
-  "absent",
-  "end_not_recorded",
-] as const;
-export type TodayCardCount = (typeof TODAY_CARD_COUNTS)[number];
+/** What today is counted by: the board's groups, and yesterday's days with no End day recorded. */
+export type TodayCount = BoardBucket | "end_not_recorded";
 
 /**
- * The strip: the four groups in one row, always (the owner's preview review, 2026-10-09: "Keep the
- * four counts in one row"): Not started · Waiting · Present · On leave.
- */
-export const TODAY_STRIP_COUNTS = [
-  "not_chosen",
-  "waiting",
-  "present",
-  "on_leave",
-] as const satisfies readonly TodayCardCount[];
-
-/**
- * The problem counts, each one red line under the strip, only above zero (owner 2026-10-09: a
- * fifth count wrapped the strip and its label ran over three lines).
- */
-export const TODAY_CARD_LINES = [
-  "absent",
-  "end_not_recorded",
-] as const satisfies readonly TodayCardCount[];
-export type TodayCardLine = (typeof TODAY_CARD_LINES)[number];
-
-/**
- * A problem count's red line: "1 didn't end their day yesterday", "2 are absent today". Null at
- * zero (the line is hidden).
- */
-export function cardLineWords(line: TodayCardLine, value: number): string | null {
-  if (value <= 0) return null;
-  if (line === "end_not_recorded") return `${value} didn't end their day yesterday`;
-  return `${value} ${value === 1 ? "is" : "are"} absent today`;
-}
-
-/** The card's words: the board's, with "Waiting" short enough for a quarter of a phone's row. */
-export const TODAY_CARD_LABELS: Record<TodayCardCount, string> = {
-  ...TODAY_BUCKET_LABELS,
-  waiting: "Waiting",
-  end_not_recorded: "End of day not recorded",
-};
-
-/**
- * Colour by urgency (decision 24): amber for "have a look" (Not started, Waiting), red for a
- * problem (Absent, End of day not recorded), both only above zero; Present and On leave neutral.
- * Never colour alone: the dot and the label always go with the number.
+ * Colour by urgency (kickoff 6 decision 24): amber for "have a look", red for a problem, the rest
+ * neutral. Never colour alone: the dot and the words always go together.
  */
 export type CountTone = "attention" | "danger" | "neutral";
-export const TODAY_CARD_TONES: Record<TodayCardCount, CountTone> = {
-  waiting: "attention",
-  not_chosen: "attention",
-  present: "neutral",
-  on_leave: "neutral",
-  absent: "danger",
-  end_not_recorded: "danger",
-};
+
+/** One thing the Owner's Today says about attendance: "5 not started" and its tone. */
+export type AttendanceFact = { key: string; words: string; tone: CountTone };
+
+/**
+ * Attendance on the Owner's Today, **one line** (owner 22 Dec 2026): who is in, then only what is
+ * out of the ordinary, each above zero: "5 not started" (amber), "2 absent" and "1 didn't end
+ * yesterday" (red), "1 late". The days waiting for the Owner are Needs you's and who is on leave is
+ * Team today's, so neither is said twice. A day off says so, and counts only who came in.
+ */
+export function attendanceFacts(
+  summary: Pick<TodaySummary, "isDayOff" | "counts" | "in">,
+  late: number,
+): AttendanceFact[] {
+  const { counts, isDayOff } = summary;
+  const facts: (AttendanceFact & { shown: boolean })[] = [
+    { key: "day_off", words: "Day off", tone: "neutral", shown: isDayOff },
+    {
+      key: "in",
+      words: `${summary.in} in`,
+      tone: "neutral",
+      shown: summary.in > 0 || !isDayOff,
+    },
+    {
+      key: "not_chosen",
+      words: `${counts.not_chosen} not started`,
+      tone: "attention",
+      shown: counts.not_chosen > 0,
+    },
+    { key: "absent", words: `${counts.absent} absent`, tone: "danger", shown: counts.absent > 0 },
+    {
+      key: "end_not_recorded",
+      words: `${counts.end_not_recorded} didn't end yesterday`,
+      tone: "danger",
+      shown: counts.end_not_recorded > 0,
+    },
+    { key: "late", words: `${late} late`, tone: "neutral", shown: late > 0 },
+  ];
+  return facts.filter((fact) => fact.shown).map(({ key, words, tone }) => ({ key, words, tone }));
+}
 
 const LEAVE_STATUSES: readonly DayStatus[] = ["leave", "half_day", "comp_leave"];
 
@@ -343,7 +329,7 @@ export function expectedToday(person: TodayPerson): boolean {
 
 /**
  * Where one person sits today, or null when they are not expected (`expectedToday`). A decided
- * absence is `absent`: on the board, not on the card. Waiting beats everything: a Present on a
+ * absence is `absent`. Waiting beats everything: a Present on a
  * leave day waits for the Owner like any other.
  */
 export function todayBucket(person: TodayPerson): BoardBucket | null {
@@ -363,23 +349,22 @@ export function todayBucket(person: TodayPerson): BoardBucket | null {
 export type TodaySummary = {
   isDayOff: boolean;
   /**
-   * The card's counts: the four groups, the decided absences, and the people whose End day was not
+   * The day's counts: the four groups, the decided absences, and the people whose End day was not
    * recorded **yesterday** and whose day the Owner has not decided yet (decision 24, amended by the
    * owner 2026-10-08: `attendance_end_not_recorded_yesterday()`, from the End-day cutoff on).
    */
-  counts: Record<TodayCardCount, number>;
+  counts: Record<TodayCount, number>;
   /**
-   * v3.2 (one truth spec §A): "In ‹n› (‹k› await your OK)": who started and is not decided away
-   * (`attendanceIsIn`: a started day waiting for the Owner counts as In, never as Present), and of
-   * them how many wait for the Owner's OK.
+   * v3.2 (one truth spec §A): who is in: started and not decided away (`attendanceIsIn`: a started
+   * day waiting for the Owner counts as in, never as Present).
    */
-  in: { count: number; awaiting: number };
+  in: number;
   /** Everyone expected today, grouped in `BOARD_BUCKETS` order, by name within each. */
   board: { bucket: BoardBucket; people: TodayPerson[] }[];
 };
 
 /**
- * The card and the board from one read. On a day off the card says "Day off" and counts only
+ * Today's line and the board from one read. On a day off the line says "Day off" and counts only
  * those who came in: `todayBucket` already leaves out whoever did not. "End of day not recorded"
  * counts `unendedYesterday` (decision 24 amended, 2026-10-08): yesterday's started days with no End
  * day the Owner has not decided, read from the cutoff on; today's own days never carry the flag
@@ -390,7 +375,7 @@ export function summariseToday(
   isDayOff: boolean,
   unendedYesterday: readonly TodayPerson[] = [],
 ): TodaySummary {
-  const counts: Record<TodayCardCount, number> = {
+  const counts: Record<TodayCount, number> = {
     waiting: 0,
     not_chosen: 0,
     present: 0,
@@ -399,7 +384,7 @@ export function summariseToday(
     end_not_recorded: unendedYesterday.length,
   };
   const grouped = new Map<BoardBucket, TodayPerson[]>(BOARD_BUCKETS.map((b) => [b, []]));
-  const inToday = { count: 0, awaiting: 0 };
+  let inToday = 0;
   for (const person of people) {
     const bucket = todayBucket(person);
     if (bucket === null) continue;
@@ -412,8 +397,7 @@ export function summariseToday(
         startedAt: person.startedAt,
       })
     ) {
-      inToday.count += 1;
-      if (person.state === "pending_review") inToday.awaiting += 1;
+      inToday += 1;
     }
     grouped.get(bucket)?.push(person);
   }

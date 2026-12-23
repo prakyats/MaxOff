@@ -5,9 +5,11 @@ import { expect, test } from "./fixtures";
 // The app's own IST clock (ADR-0008), so "today" here is the database's `app.today_ist()`.
 import { addISTDays, todayIST } from "../src/core/time";
 import { monthLabel, monthOf } from "../src/modules/attendance/domain/months";
+import { leaveDates } from "../src/modules/leave/domain/requests";
 
 import {
   animationsSettled,
+  hydrated,
   resetAttendanceAndLeave,
   rpcAs,
   serviceSelect,
@@ -267,6 +269,101 @@ test("the attendance history says how the day was recorded, in the member's word
   await expect(timeline).toContainText("You started your day");
   await expect(timeline).toContainText("Changed to leave: your leave request was approved");
   await expect(timeline).not.toContainText("corrected");
+});
+
+test("a change says which leave it changes, on the new request alone; a plain request and a cancellation read as they are", async ({
+  page,
+  browser,
+}, info) => {
+  await resetAttendanceAndLeave(memberId(info));
+  const [member] = await serviceSelect<{ full_name: string }>(
+    `members?id=eq.${memberId(info)}&select=full_name`,
+  );
+  const as = person(info);
+  const ask = (from: number, to: number) =>
+    rpcAs<string>(as, PASSWORD, "leave_submit", {
+      type: "leave",
+      start_date: inDays(from),
+      end_date: inDays(to),
+    });
+  const approved = async (from: number, to: number) => {
+    const id = await ask(from, to);
+    await rpcAs(USERS.owner.email, USERS.owner.password, "leave_decide", {
+      request_id: id,
+      decision: "approve",
+    });
+    return id;
+  };
+  // Two days asked for and nothing else; three approved days, now asked to be one half day; four
+  // approved days, asked to be cancelled.
+  await ask(30, 31);
+  await rpcAs(as, PASSWORD, "leave_request_change", {
+    request_id: await approved(40, 42),
+    type: "half_day",
+    half: "morning",
+    start_date: inDays(40),
+    end_date: inDays(40),
+  });
+  await rpcAs(as, PASSWORD, "leave_request_change", {
+    request_id: await approved(50, 53),
+    cancel: true,
+  });
+  const changed = `on ${leaveDates(inDays(40), inDays(42))}`;
+
+  // The member's own list: the words are on the change's card, and on no other.
+  await signIn(page, as, PASSWORD);
+  await page.goto("/leave");
+  const says = async (texts: [string, string]) => {
+    const target = row(page, info, ...texts);
+    if (!isPhone(info)) return target.innerText();
+    await target.click();
+    const sheet = page.locator('[data-slot="detail-sheet"]');
+    await expect(sheet).toBeVisible();
+    const words = await sheet.innerText();
+    await page.goBack();
+    await expect(sheet).toBeHidden();
+    return words;
+  };
+  expect(await says(["Half day", "Waiting"])).toContain(`Change of leave ${changed}`);
+  expect(await says(["Leave · 4 days", "Waiting"])).toContain("Cancellation of this leave");
+  for (const [title, state] of [
+    ["Leave · 3 days", "Approved"],
+    ["Leave · 2 days", "Waiting"],
+    ["Leave · 4 days", "Approved"],
+  ] as [string, string][]) {
+    expect(await says([title, state]), `${title}, ${state}`).not.toMatch(
+      /Change of|Cancellation of/,
+    );
+  }
+
+  // The Owner: what each asks for, and in its panel the leave it changes or cancels.
+  const context = await browser.newContext({ storageState: storageStateFor("owner") });
+  const owner = await context.newPage();
+  await owner.goto("/approvals");
+  await hydrated(owner);
+  const waiting = owner
+    .locator('[data-slot="approval-group"][data-group="leave"] [data-slot="approval-row"]')
+    .filter({ hasText: member!.full_name });
+  await expect(waiting).toHaveCount(3);
+  for (const [title, fact] of [
+    ["Change to half day · morning off", `Changes\nLeave ${changed}`],
+    ["Cancel leave · 4 days", `Cancels\nLeave on ${leaveDates(inDays(50), inDays(53))}`],
+    ["Leave · 2 days", null],
+  ] as const) {
+    const asked = waiting.filter({
+      has: owner.locator('[data-slot="approval-title"]', { hasText: new RegExp(`^${title}$`) }),
+    });
+    await asked.getByRole("button", { name: "Review" }).click();
+    const sheet = owner.locator('[data-slot="review-sheet"]');
+    await expect(sheet).toBeVisible();
+    const words = (await sheet.innerText()).replace(/\n+/g, "\n");
+    if (fact) expect(words).toContain(fact);
+    else expect(words).not.toMatch(/Changes|Cancels/);
+    await owner.goBack();
+    await expect(sheet).toBeHidden();
+  }
+  await context.close();
+  await resetAttendanceAndLeave(memberId(info));
 });
 
 test("the Owner has no leave of their own here", async ({ browser }) => {

@@ -120,7 +120,8 @@ a Dark/Light toggle).
 ### The nine major changes, all approved (comments 6331638458, 6331819942, 6331870421)
 1. **Today and My Day:** the date line under the title; empty sections collapsed to one quiet line;
    larger attendance figures with the tiles keeping their current width (bigger numbers only, not
-   a wider bar); risk chips; a laptop **"This week"** column of **at most 25–30% of the content
+   a wider bar; since the calm Today, owner 22 Dec 2026, the Owner's Attendance is one line, "6 in ·
+   5 not started · 1 late", with no tiles); risk chips; a laptop **"This week"** column of **at most 25–30% of the content
    width** (`minmax(260px, 30%)`), two columns **from a content width of 896 px** (owner 23 Oct, #89 comment 6370526089: a 1280 px laptop shows it; its content is about 960 px wide; was 1200 px);
    below that "This week" moves **under** "Overdue and risks" as a full-width section, never a
    squeezed third column and never hidden.
@@ -203,11 +204,14 @@ scale inside a frame; the app keeps the approved scale of FINAL 3 (12/14/16/18/2
 | Light depth (major change 4) | tokens in `globals.css`; a grouped list or card is `bg-card shadow-raised` + hairline (`ListRows`, `Card`); a list inside a sheet or dialog stays flat |
 | The one row (FINAL 5) | `ListRow` / `ListRows` / `ListRowsSkeleton`, `ChatCount` (`core/ui/composites/list-row.tsx`) |
 | A calm list inside one record (v5.5; owner, 22 Dec 2026: "a minimal app") | `QuietRow` / `WorkingRow` / `DetailRow` (`core/ui/composites/quiet-row.tsx`), first on a task's Uploads. **A line is a mark, a name, and a quiet word only while something is still to come**; the whole line opens the rest (›), or ends in ↗ for what opens elsewhere, a target of its own. Whoever works on it gets two lines and what can be done (✕, Try again). Five names, then "n more" (six when that is all there are). Red only where the viewer has to act, amber where only they can help. Everything left out is one tap in, a `DetailRow` in the panel (`ReviewSheet`). A list of records keeps `ListRow` |
+| Today's one-fact row (the calm Today, owner 22 Dec 2026) | `CompactLine` (`core/ui/composites/compact-line.tsx`): a photo or a quiet `RowMark`, a name, **one fact**, then "Waiting 1 day" from a day, and at most one outlined button. One line where there is room and two where there is not (a container query on the row, never the viewport); a long name ends in “…” after one line there and after two on a phone, a task's long fact after two (whole one tap in); a person's fact ends in its day, so it takes the lines it needs and is never cut ("½ comp + ½ leave · Fri 1 Jan"); at very large text nothing is cut. The Owner's approvals, the Owner's own tasks and Attention (`FactRow`) use it, and `ApprovalRowSkeletons` traces it. A row says a name and the fact that decides it; the rest is one tap in |
+| A leave request still waiting (owner, 22 Dec 2026, every screen) | `LeaveWaiting` (`modules/calendar`): the amber hourglass beside the first name; the words only on hover, for a screen reader and on the request itself |
 | The detail header (FINAL 6) | `DetailHeader` / `PageHeader`'s `status`, `history`, `primary` (`page-header.tsx`) |
 | The top bar's bell (change 9) | `TopBar` + `NavBadgeMark` place `topbar` |
 | Dates and times (change 6) | `DateInput` / `TimeInput` / `DateTimeInput` (`core/ui/primitives/date-time-input.tsx`), labels from `core/time/field.ts` |
-| An empty section (FINAL 1, 7) | `EmptyRow` (`empty-state.tsx`); a whole empty list keeps `EmptyState`, with its one action inside it (`action`) and no heading row above it (Expenses' Add expense, Extra work's Add note; V5b C) |
-| Today / My Day's columns (change 1) | `DayColumns` + `ThisWeek` (`modules/dashboards`, `day-blocks.tsx`): a container query, two columns from a 56rem (896 px) content width, "This week" `minmax(260px, 30%)`; `laptopOnly` hides it below `md` (My tasks); `PhoneDateLine` for the phone's date |
+| An empty section (FINAL 1, 7) | `EmptyRow` (`empty-state.tsx`); a whole empty list keeps `EmptyState`, with its one action inside it (`action`) and no heading row above it (Expenses' Add expense, Extra work's Add note; V5b C). One exception: the Crew's "This week" keeps its heading beside the list on a laptop, over "Nothing else this week." (22 Dec 2026), so the column its loading picture drew is not left empty |
+| Rows whose file did not load (22 Dec 2026) | `keepsThePage` / `LostRows` (`today/lost-rows.tsx`): in the rows' own place, one `ErrorText` line that names what is missing ("Couldn't load 2 leave requests.") and one neutral Try again; the rest of the page stays |
+| Today / My Day's columns (change 1) | `DayColumns` + `ThisWeek` (`modules/dashboards`, `day-blocks.tsx`): a container query, two columns from a 56rem (896 px) content width, "This week" `minmax(260px, 30%)`; `laptopOnly` hides it below `md` (My tasks); `besideOnly` shows it only as a column (an empty week's one line); `PhoneDateLine` for the phone's date |
 | A page's primary in the header (FINAL 6, PP-crew-8) | `DetailHeader`'s `primary`; with `primaryOwnBar` the same element is the phone's sticky bar (`StickyActions`), so its dialogs mount once |
 | A stepped form (change 2) | New project: each later step a `useOverlayHistory` layer over the one before, Back via `closeOverlaysThen`; one primary a step (Next, then the commit) |
 | Waiting words (FINAL 4) | from a day a dot plus the word (amber, red from three), never colour alone (`ApprovalGroup`, `ApprovalPersonRow`) |
@@ -390,8 +394,8 @@ Approve / Mark done / Grant → `approve`, a red "Cancel …" never dismissed by
   "Remove Chrome on Android"); a remove with no confirmation (a stage in an unsaved form) is never
   red.
 - **Red elsewhere, only where it means "act now":** error text, always with an icon (`ErrorText`);
-  the navigation count badges; the Owner's Today problem lines ("2 are absent today ›") and a risk
-  row's "overdue by …" line, each with a dot and words; an approval waiting three days or more;
+  the navigation count badges; the Owner's Today problem facts ("2 absent" on the Attendance line) and a risk
+  row's "2 days late", each with a dot and words; an approval waiting three days or more;
   **a view that hides work** (ADR-0015 amendment 2026-10-23, v1.9 W9): the calendar's `All ▾` on
   Tasks or Client work and its Filters with real filters on ("Filters · 2"; the phone's icon "·2")
   take a thin red outline (`border-destructive`), the text neutral, never filled; All and no
