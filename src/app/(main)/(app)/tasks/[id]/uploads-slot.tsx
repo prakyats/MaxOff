@@ -235,6 +235,7 @@ export async function UploadsSlot({
       files: added(version),
       pasted: pasted(version).filter((one) => one.state !== "left_out"),
       link: version.link,
+      received: version.received,
       linkEnded: version.version === linkVersion,
       byLinkToSay: byLinkToSay(version),
     };
@@ -257,6 +258,7 @@ export async function UploadsSlot({
       files: added(open),
       pasted: pasted(open),
       link: open.link,
+      received: open.received,
       linkEnded: false,
       byLinkToSay: byLinkToSay(open),
     });

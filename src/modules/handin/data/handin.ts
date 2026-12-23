@@ -131,6 +131,11 @@ export type HandinVersion = {
   link: LinkFiles | null;
   /** The Google Drive links pasted into it (v5.5), each one line whatever is behind it. */
   driveLinks: DriveLink[];
+  /**
+   * How many came by the upload link, for whoever is on the task but not one of its Admins, once the version
+   * isn't in view any more (in view: `HandinRead.received`); null for anyone else, and when nothing came.
+   */
+  received: number | null;
 };
 
 export type HandinRead = {
@@ -204,6 +209,7 @@ type RawVersion = {
   files: RawFile[];
   link?: (LinkFiles & { rows: RawFile[] }) | null;
   drive_links?: RawDriveLink[];
+  received?: number;
 };
 
 type RawRead = {
@@ -308,6 +314,7 @@ async function toVersion(v: RawVersion): Promise<HandinVersion> {
     link: v.link
       ? { files: v.link.files, bytes: Number(v.link.bytes), senders: v.link.senders }
       : null,
+    received: v.received ?? null,
     driveLinks: await Promise.all((v.drive_links ?? []).map(toDriveLink)),
   };
 }

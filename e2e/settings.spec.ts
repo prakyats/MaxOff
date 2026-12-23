@@ -6,6 +6,7 @@ import {
   hydrated,
   memberIdOf,
   openThresholdGroups,
+  pressRowIcon,
   removeJobTitles,
   serviceInsert,
   serviceRest,
@@ -127,7 +128,8 @@ test.describe("Owner", () => {
     const row = page.locator('[data-slot="holiday-row"]');
     await expect(row).toHaveCount(1);
     await expect(row).toContainText(HOLIDAY.name);
-    await expect(row).toContainText("Friday");
+    await expect(row).toContainText("Fri 2 Oct");
+    await expect(row).not.toContainText(HOLIDAY.date);
 
     const again = await addHoliday(HOLIDAY.date, "Same date again");
     await expect(again.locator('[data-slot="form-alert"]')).toContainText(
@@ -274,9 +276,9 @@ test.describe("Owner", () => {
     );
     await add.getByRole("button", { name: "Cancel" }).click();
 
-    await page.getByRole("button", { name: "Move Colorist up" }).click();
+    await pressRowIcon(page.getByRole("button", { name: "Move Colorist up" }));
     await expect(names).toHaveText([/Video Editor/, /Colorist/, /Graphic Designer/]);
-    await page.getByRole("button", { name: "Move Colorist down" }).click();
+    await pressRowIcon(page.getByRole("button", { name: "Move Colorist down" }));
     await expect(names).toHaveText([/Video Editor/, /Graphic Designer/, /Colorist/]);
     // The first entry cannot go further up.
     await expect(page.getByRole("button", { name: "Move Video Editor up" })).toBeDisabled();
@@ -290,7 +292,7 @@ test.describe("Owner", () => {
 
     // D6: Archive and Undo in its toast (the Archived section at the foot: V5b-0 item 9, below).
     const deleteColourist = async () => {
-      await page.getByRole("button", { name: "Archive Colourist" }).click();
+      await pressRowIcon(page.getByRole("button", { name: "Archive Colourist" }));
       await page
         .getByRole("alertdialog")
         .getByRole("button", { name: "Archive Colourist" })
@@ -361,7 +363,7 @@ test.describe("Owner: Delete only what was never used (V5a 6c)", () => {
 
     await page.goto("/settings/job-titles");
     const names = page.locator('[data-slot="list-item"]');
-    await page.getByRole("button", { name: `Delete ${used}`, exact: true }).click();
+    await pressRowIcon(page.getByRole("button", { name: `Delete ${used}`, exact: true }));
     const inUse = page.getByRole("alertdialog", { name: `“${used}” is in use` });
     await expect(inUse).toContainText("In use — archive it instead.");
     await expect(inUse.getByRole("button", { name: `Delete ${used}` })).toHaveCount(0);
@@ -369,7 +371,7 @@ test.describe("Owner: Delete only what was never used (V5a 6c)", () => {
     await expect(inUse).toBeHidden();
     await expect(names).toContainText([used]);
 
-    await page.getByRole("button", { name: `Delete ${spare}`, exact: true }).click();
+    await pressRowIcon(page.getByRole("button", { name: `Delete ${spare}`, exact: true }));
     const confirm = page.getByRole("alertdialog", { name: `Delete job title “${spare}”?` });
     await expect(confirm).toContainText("Nothing has ever used it, so it goes for good.");
     await confirm.getByRole("button", { name: `Delete ${spare}` }).click();
@@ -406,7 +408,7 @@ test.describe("Archived (n) at a list's foot (V5b-0 item 9)", () => {
       });
       await page.goto("/settings/job-titles");
       const names = page.locator('[data-slot="list-item"]');
-      await page.getByRole("button", { name: `Archive ${name}` }).click();
+      await pressRowIcon(page.getByRole("button", { name: `Archive ${name}` }));
       await page
         .getByRole("alertdialog")
         .getByRole("button", { name: `Archive ${name}` })
@@ -429,7 +431,7 @@ test.describe("Archived (n) at a list's foot (V5b-0 item 9)", () => {
       await expect(archivedRow(page, name)).toHaveCount(0);
 
       // Archived again, never used by anything else: the Owner deletes it from Archived.
-      await page.getByRole("button", { name: `Archive ${name}` }).click();
+      await pressRowIcon(page.getByRole("button", { name: `Archive ${name}` }));
       await page
         .getByRole("alertdialog")
         .getByRole("button", { name: `Archive ${name}` })
@@ -520,7 +522,7 @@ test.describe("Admin", () => {
     await expect(page.getByRole("button", { name: /^Delete / })).toHaveCount(0);
 
     // Put the list back as it was: an Admin may delete too.
-    await page.getByRole("button", { name: "Archive Sound Engineer" }).click();
+    await pressRowIcon(page.getByRole("button", { name: "Archive Sound Engineer" }));
     await page
       .getByRole("alertdialog")
       .getByRole("button", { name: "Archive Sound Engineer" })

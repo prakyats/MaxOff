@@ -6,7 +6,12 @@ import type { ReactNode } from "react";
 import type { ISODate } from "@/core/time";
 
 import { OWNER_CUSTOM_MAX_DAYS, parsePeriod } from "../domain/work-report";
-import { clientWorkQuery, clientWorkView, ClientWorkViewSwitch } from "./client-work-view";
+import {
+  CLIENT_WORK_CONTROLS,
+  clientWorkQuery,
+  clientWorkView,
+  ClientWorkViewSwitch,
+} from "./client-work-view";
 import { PeriodControls } from "./period-controls";
 
 /**
@@ -40,8 +45,10 @@ export function PendingClientWork({
   );
   return (
     <>
-      <ClientWorkViewSwitch view={view} period={period} base={base} />
-      <PeriodControls period={period} today={today} base={base} query={clientWorkQuery(view)} />
+      <div className={CLIENT_WORK_CONTROLS}>
+        <ClientWorkViewSwitch view={view} period={period} base={base} />
+        <PeriodControls period={period} today={today} base={base} query={clientWorkQuery(view)} />
+      </div>
       {view === "admin" ? byAdmin : byClient}
     </>
   );

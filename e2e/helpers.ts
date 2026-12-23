@@ -1142,13 +1142,19 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
       // fill the list ahead of the element that widened the page (CI 40034086893: the push band
       // and four of its spans, and nothing else named).
       wide: [...document.querySelectorAll<HTMLElement>("body *")]
-        .filter((el) => el.getBoundingClientRect().right > edge && !insideFittingScroller(el))
+        // Off the left edge counts too: it adds no scroll, so nobody can reach it (23 Dec 2026: "Week"
+        // above a report at 200 % text). Something wholly outside (a skip link) waits there on purpose.
+        .filter((el) => {
+          const { left, right, width } = el.getBoundingClientRect();
+          const cutLeft = left < -1 && right > 1 && width > 2 && el.checkVisibility();
+          return (right > edge || cutLeft) && !insideFittingScroller(el);
+        })
         .filter((el, _, all) => !all.some((other) => other !== el && other.contains(el)))
         .slice(0, 5)
         .map((el) => `${el.tagName.toLowerCase()}${el.dataset.slot ? `[${el.dataset.slot}]` : ""}`),
     };
   });
-  expect(overflow.wide, "nothing reaches past the right edge").toEqual([]);
+  expect(overflow.wide, "nothing reaches past either edge").toEqual([]);
   expect(overflow.scrollWidth, "the page does not scroll sideways").toBeLessThanOrEqual(
     overflow.clientWidth,
   );
@@ -1703,8 +1709,20 @@ export async function holdNextRefresh(page: Page, path: string) {
 }
 
 /**
- * A Settings row's action (`ListRowActions`, C4/P2): an icon on the row from `md` up ("Edit
- * Brief"), the same action in the row's ⋯ sheet on a phone ("Actions for Brief", then "Edit").
+ * Presses an icon of a Settings row on a laptop: they show on the row under the pointer (owner 23 Dec
+ * 2026), so the pointer goes to the row first, as a person's does.
+ */
+export async function pressRowIcon(icon: Locator): Promise<void> {
+  const row = icon.locator("xpath=ancestor::li[1]");
+  // In the middle first: a row at the foot, under a band, would be scrolled between the two and lose the pointer.
+  await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await row.hover({ position: { x: 24, y: 12 } });
+  await icon.click();
+}
+
+/**
+ * A Settings row's action (`ListRowActions`, C4/P2): from `md` up the row itself ("Edit Brief") or an
+ * icon on it, the same action in the row's ⋯ sheet on a phone ("Actions for Brief", then "Edit").
  */
 export async function rowAction(
   page: Page,
@@ -1724,7 +1742,7 @@ export async function rowAction(
   const label = action.startsWith("Move ")
     ? `Move ${name} ${action.slice(5)}`
     : `${action} ${name}`;
-  await row.getByRole("button", { name: label, exact: true }).click();
+  await pressRowIcon(row.getByRole("button", { name: label, exact: true }));
 }
 
 /** Opens Thresholds groups (6b.6: closed rows with a summary at first glance). */

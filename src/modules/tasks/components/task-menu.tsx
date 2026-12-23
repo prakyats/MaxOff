@@ -26,10 +26,8 @@ import { useTaskView } from "./task-view";
  */
 const loadDropdown = () => import("./task-menu-dropdown").then((module) => module.TaskMenuDropdown);
 
-const TaskFormDialog = dynamic(
-  () => import("./task-form-dialog").then((module) => module.TaskFormDialog),
-  { ssr: false },
-);
+const loadForm = () => import("./task-form-dialog").then((module) => module.TaskFormDialog);
+const TaskFormDialog = dynamic(loadForm, { ssr: false });
 
 /** The approver sheet's code (a select) loads when it first opens (4B review S12). */
 const ApproverDialog = dynamic(
@@ -135,10 +133,13 @@ export function TaskMenu({
     }
   };
 
-  // Edit lists who is free at this task's time: asked as the menu opens, it is there with the form.
-  // Its code comes with that tap, never with the page (ARCHITECTURE §19); without it the form asks.
-  const askDay = () => {
+  // Edit is made ready as the menu opens, while it is read: the form's code, or nothing is drawn for a
+  // moment after the tap on Edit (the owner's walk, 23 Dec 2026), and who is free at this task's time,
+  // which its people list says. Both come with that tap, never with the page (ARCHITECTURE §19); if
+  // either fails here, Edit asks for it again.
+  const readyEdit = () => {
     if (!manage.edit || !setup) return;
+    void loadForm().catch(() => undefined);
     void import("./day-check").then(
       (dayCheck) => dayCheck.askAheadFor(task),
       () => undefined,
@@ -153,7 +154,7 @@ export function TaskMenu({
           title: task.title,
           entries,
           onPick: pick,
-          onOpen: askDay,
+          onOpen: readyEdit,
           defaultOpen: wanted,
         }}
         fallback={
@@ -162,7 +163,7 @@ export function TaskMenu({
             aria-expanded={false}
             data-state="closed"
             {...menuStandInPress(() => {
-              askDay();
+              readyEdit();
               setWanted(true);
             })}
           />

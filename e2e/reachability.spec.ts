@@ -25,8 +25,9 @@ import {
  *
  * - **The app's report** (owner decision 2026-10-03): opening the app sends one report of its
  *   platform and installed state; an in-app navigation sends none; the next open sends again.
- * - **Settings → Notifications**: the Owner sees who can't be reached and everyone, with the device
- *   and the last delivery, never an endpoint; an Admin sees only the people on their own open
+ * - **Settings → Notifications**: the Owner sees who can't be reached, once, then the others as one
+ *   line that opens in place (owner 23 Dec 2026), each with the device and the last delivery, never an
+ *   endpoint; an Admin sees only the people on their own open
  *   tasks, status and reason only, and the empty state when there are none; Staff are refused.
  *
  * Each project has its own Admin and Staff member (`reach-<role>-<project>`, seed.sql), and the
@@ -91,7 +92,7 @@ test.describe("the app's report about itself", () => {
 test.describe("the Owner", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("sees who can't be reached and everyone, with the device; never an endpoint", async ({
+  test("sees who can't be reached first and the others folded, with the device; never an endpoint", async ({
     page,
   }, info) => {
     const staff = name(info, "staff");
@@ -126,8 +127,16 @@ test.describe("the Owner", () => {
       await expect(staffRow).toContainText("Nothing delivered yet");
       await expect(unreachable).not.toContainText(admin);
 
-      const everyone = page.getByRole("list", { name: "Everyone" });
-      const adminRow = everyone
+      // The others are one closed line; opening it is a view control: no history entry.
+      const fold = page.locator('[data-slot="fold-reachable"]');
+      const reachable = page.getByRole("list", { name: "Can be reached" });
+      await expect(fold.locator("summary")).toHaveText(/^Can be reached[1-9]\d*$/);
+      await expect(reachable).toBeHidden();
+      await hydrated(page);
+      const entries = await page.evaluate(() => history.length);
+      await fold.locator("summary").click();
+      expect(await page.evaluate(() => history.length)).toBe(entries);
+      const adminRow = reachable
         .locator('[data-slot="reachability-row"]')
         .filter({ hasText: admin });
       await expect(adminRow).toHaveAttribute("data-state", "ok");
@@ -135,7 +144,8 @@ test.describe("the Owner", () => {
       await expect(adminRow).toContainText("Android");
       await expect(adminRow).toContainText("Last delivered");
       await expect(
-        everyone.locator('[data-slot="reachability-row"]').filter({ hasText: staff }),
+        page.locator('[data-slot="reachability-row"]').filter({ hasText: staff }),
+        "listed once",
       ).toHaveCount(1);
 
       expect(await page.content(), "no endpoint on the page").not.toContain("push.example");
@@ -159,7 +169,8 @@ test.describe("an Admin", () => {
     await expect(page.locator('[data-slot="empty-state"]')).toContainText(
       "Everyone on your open tasks can be reached.",
     );
-    await expect(page.getByRole("list", { name: "Everyone" })).toHaveCount(0);
+    await expect(page.locator('[data-slot="fold-reachable"]')).toHaveCount(0);
+    await expect(page.locator('[data-slot="held-emails"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="operational-warning"]')).toHaveCount(0);
 
     const staffId = await memberIdOf(person(info, "staff"));

@@ -4,7 +4,7 @@ import {
   ListHeadingSkeleton,
   ListRowActionsSkeleton,
 } from "@/core/ui/composites/list-rows-skeleton";
-import { CARD_ROW_TITLE } from "@/core/ui/composites/row-metrics";
+import { CARD_ROW_TITLE, SETTINGS_ROW } from "@/core/ui/composites/row-metrics";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { SETTINGS_HEADERS } from "../headers";
@@ -42,10 +42,7 @@ export default function Loading() {
           <ListHeadingSkeleton titleWidth="w-28" addWidth="w-28" />
           <ul className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border">
             {[0, 1, 2].map((row) => (
-              <li
-                key={row}
-                className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4"
-              >
+              <li key={row} className={SETTINGS_ROW}>
                 {/* The row's own metrics: at 200% the title column shrinks and the action wraps under it. */}
                 <div className={cn("flex min-w-0 flex-col gap-1.5", CARD_ROW_TITLE)}>
                   <Skeleton className="h-4 w-40" />

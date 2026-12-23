@@ -1,13 +1,19 @@
 import { AlertTriangleIcon, BellRingIcon } from "lucide-react";
 import type { Metadata } from "next";
 
-import { checkThenRead } from "@/core/lib/start-early";
+import { checkThenRead, startEarly } from "@/core/lib/start-early";
+import { HeldEmailsList } from "@/core/notifications/components/held-emails";
 import { ReachabilityList } from "@/core/notifications/components/reachability-list";
 import { operationalWarning } from "@/core/notifications/env";
+import { readHeldEmails } from "@/core/notifications/held-emails-store";
 import { readReachability } from "@/core/notifications/reachability-store";
+import { captureException } from "@/core/observability/capture";
 import { requirePermission } from "@/core/permissions/server";
 import { EmptyState } from "@/core/ui/composites/empty-state";
+import { ErrorText } from "@/core/ui/composites/error-text";
+import { FoldCard } from "@/core/ui/composites/fold-card";
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { TryAgain } from "@/core/ui/composites/try-again";
 
 import { FROM_TODAY } from "../../today/back";
 import { SETTINGS_HEADERS } from "../headers";
@@ -16,19 +22,32 @@ export const metadata: Metadata = { title: "Notifications" };
 
 /**
  * Settings → Notifications (task 5.4; WORKFLOWS §9a "Reachability", PERMISSIONS
- * `notifications.reachability`). First glance: the people MaxOff can't reach by push and why.
- * The Owner sees everyone, with the device and the last delivery that worked, and any server
- * setting push or email is missing (names only); an Admin sees the people on their open tasks,
- * status and reason only (the database decides both). Nobody ever sees an endpoint.
+ * `notifications.reachability`). First glance: the people MaxOff can't reach by push and why, each once
+ * (owner 23 Dec 2026). The Owner sees them with the device and the last delivery that worked; then the emails
+ * the daily limit held back today and yesterday with the limit that held them; then any server setting push or
+ * email is missing (names only); and everyone who can be reached as one line that opens in place. An Admin sees
+ * the people on their open tasks who can't be reached, status and reason only (the database decides both).
+ * Nobody ever sees an endpoint.
  */
 export default async function NotificationsSettingsPage() {
-  // Read together with the permission check, not after it (ARCHITECTURE §19).
+  // Read together with the permission check, not after it (ARCHITECTURE §19). The held emails are the
+  // Owner's: an Admin's call is answered with none, not refused, and dropped, never awaited.
+  const heldRead = readHeldEmails();
+  startEarly(heldRead);
   const [viewer, rows] = await checkThenRead(
     requirePermission("notifications.reachability"),
     readReachability(),
   );
   const owner = viewer.role === "owner";
   const unreachable = rows.filter((row) => row.state !== "ok");
+  const reachable = rows.filter((row) => row.state === "ok");
+  // Its failure stays in its own place: who can't be reached is the page.
+  const held = owner
+    ? await heldRead.catch((error: unknown) => {
+        captureException(error);
+        return "lost" as const;
+      })
+    : null;
   // Read at runtime on the server, never sent as values: only the names reach the page.
   const warning = owner ? operationalWarning() : null;
 
@@ -57,6 +76,17 @@ export default async function NotificationsSettingsPage() {
           )}
         </section>
 
+        {held === "lost" ? (
+          <div data-slot="held-emails-lost" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <ErrorText slot="held-emails-lost-text">
+              Couldn&rsquo;t load the emails held back.
+            </ErrorText>
+            <TryAgain slot="held-emails-retry" />
+          </div>
+        ) : held ? (
+          <HeldEmailsList held={held} />
+        ) : null}
+
         {warning ? (
           <section
             data-slot="operational-warning"
@@ -79,13 +109,10 @@ export default async function NotificationsSettingsPage() {
           </section>
         ) : null}
 
-        {owner ? (
-          <section aria-labelledby="everyone" className="flex flex-col gap-3">
-            <h2 id="everyone" className="text-sm font-medium">
-              Everyone
-            </h2>
-            <ReachabilityList rows={rows} detailed label="Everyone" />
-          </section>
+        {owner && reachable.length > 0 ? (
+          <FoldCard name="Can be reached" count={reachable.length} slot="fold-reachable">
+            <ReachabilityList rows={reachable} detailed label="Can be reached" framed={false} />
+          </FoldCard>
         ) : null}
       </div>
     </>

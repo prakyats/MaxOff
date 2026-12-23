@@ -10,7 +10,7 @@ import { expectSettled, holdReads, ownSession, storageStateFor, USERS } from "./
  * the token the page loads, still signed in.
  *
  * The Owner's Today with a session of the test's own (`ownSession`): the e2e server's Supabase
- * proxy answers that session's `emails_held_today` read (one only this page makes) the way
+ * proxy answers that session's `deliverables_behind` read (one only this page makes) the way
  * PostgREST answers an expired JWT (`holdReads(…, "jwt-expired")`, `e2e/hold-proxy.ts`), so no
  * other test, the Owner's saved session included, is touched.
  */
@@ -21,7 +21,7 @@ test("an expired-JWT read shows 'still signed in, try again', and Try again load
 }) => {
   const owner = USERS.owner;
   const session = await ownSession(page, owner.email, owner.password);
-  const expired = await holdReads("/rest/v1/rpc/emails_held_today", session, "jwt-expired");
+  const expired = await holdReads("/rest/v1/rpc/deliverables_behind", session, "jwt-expired");
   try {
     await page.goto("/today");
     const screen = page.locator('[data-slot="error-state"]');

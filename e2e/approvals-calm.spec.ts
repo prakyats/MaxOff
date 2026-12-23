@@ -429,6 +429,45 @@ test("a task's panel lists the hand-in's files by name, on Approvals and from To
   await clearApprovals();
 });
 
+test("a mouse passing over a row asks for nothing; one that rests there reads its files, once", async ({
+  page,
+}, info) => {
+  test.skip(isPhone(info), "a phone has no mouse to rest");
+  await clearApprovals();
+  const task = await makeTask("portraits at the library", [ids.anika], at(3, "18:00"));
+  await handedIn(info, task, "anika", "Every portrait.");
+  await files(task, ids.anika, ["Portraits_01.zip"]);
+  let asked = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/handin/versions") asked += 1;
+  });
+  await openApprovals(page, info);
+  const row = rowsOf(page, "tasks").filter({ hasText: "portraits at the library" });
+  await expect(row).toBeVisible();
+  // On and off again in one go, so a busy machine can't turn the pass into a rest. (React reads both
+  // entering and leaving from `pointerout` and where it goes.)
+  await row.evaluate((el) => {
+    const out = document.querySelector("h1")!;
+    const move = (from: Element, relatedTarget: Element) =>
+      from.dispatchEvent(
+        new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse", relatedTarget }),
+      );
+    for (let pass = 0; pass < 20; pass += 1) {
+      move(out, el);
+      move(el, out);
+    }
+  });
+  await page.waitForTimeout(500);
+  expect(asked, "passing over asks nothing").toBe(0);
+  await row.locator('[data-slot="approval-row-open"]').hover();
+  await expect.poll(() => asked, "resting reads it").toBe(1);
+  // Read already: the panel opens with it, and nothing more is asked.
+  await row.locator('[data-slot="approval-row-open"]').click();
+  await expect(reviewSheet(page).getByRole("link", { name: "Portraits_01.zip" })).toBeVisible();
+  expect(asked).toBe(1);
+  await clearApprovals();
+});
+
 test("the people beside the money and the work on a laptop, one column on a phone or with one kind", async ({
   page,
 }, info) => {
@@ -505,6 +544,27 @@ test("leaving early: when, why in full, and both decisions on the row, at very l
         .map((el) => el.textContent);
     });
     expect(outside).toEqual([]);
+    // Her day's own panel: an answer beside a long "… chose" is never a letter a line (24 Dec 2026).
+    await serviceUpdate(`members?id=eq.${ids.anika}`, { full_name: "Anika Venkataraghavan" });
+    await page.goto("/approvals?all=attendance");
+    await hydrated(page);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    const sheet = await openReview(approvalRowOf(page, "attendance", ids.anika));
+    await expect(sheet).toContainText("chose");
+    const broken = await sheet.locator("dl dd").evaluateAll((all) =>
+      all
+        .filter((one) => {
+          const words = document.createRange();
+          words.selectNodeContents(one);
+          const lines = new Set([...words.getClientRects()].map((box) => Math.round(box.top)));
+          return lines.size > (one.textContent ?? "").trim().split(/\s+/).length;
+        })
+        .map((one) => one.textContent),
+    );
+    expect(broken, "answers broken inside a word").toEqual([]);
+    await serviceUpdate(`members?id=eq.${ids.anika}`, { full_name: PEOPLE.anika });
   }
   await rpcAs(owner.email, owner.password, "early_leave_decide", {
     request_id: (

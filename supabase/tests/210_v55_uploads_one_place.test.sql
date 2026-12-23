@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(276);
+select plan(283);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -729,6 +729,13 @@ select is(pg_temp.code(format('insert into public.handin_redo (org_id, task_id, 
 -- 9. The next version: what arrives now is part of it, and the redone files go to "Earlier versions"
 -- ===========================================================================================================
 select is(pg_temp.read('crew', 't') -> 'received', 'null'::jsonb, 'the open version starts with nothing from the link');
+-- What was sent back keeps its number (the owner's walk, 24 Dec 2026).
+select is(pg_temp.version(w.who, 't', 1) -> 'received', '3'::jsonb, 'version 1 still says how many came by the link: ' || w.label)
+from (values ('crew', 'the primary owner'), ('crew2', 'a second assignee'), ('crew_k', 'a freelancer''s coordinator')) w(who, label);
+select is(pg_temp.version(w.who, 't', 1) ? 'received', false, 'not the number: ' || w.label)
+from (values ('adm_l', 'the client''s Admin may only look'), ('adm_c', 'an Admin of the task has the files themselves'),
+             ('owner', 'and so has the Owner')) w(who, label);
+select is(pg_temp.version('crew', 't', 1) ? 'link', false, 'and the Crew read nothing else of it');
 select pg_temp.link('link2', 'adm_a', 't');
 select pg_temp.sends('clip_new', 'link2', 'Sam', '', 5100);
 select is(pg_temp.arrives('clip_new'), 'done', 'Sam sends it again');

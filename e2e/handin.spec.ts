@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, Route, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -257,6 +257,23 @@ async function watchRows(page: Page, name: string) {
       seen.on = false;
       return { fewest: seen.fewest, most: seen.most };
     });
+}
+
+/**
+ * Calls to `url` go to `how` until the answer is called; from then on they pass. The route itself stays: taken
+ * away (`unroute`), Chrome 153 now and then never lets go of a request that is just leaving, any request of the
+ * page, and here that is the next piece of a file (CI, 24 Dec 2026: "Uploading 2%" for good, nothing sent).
+ */
+async function cutOff(
+  page: Page,
+  url: string,
+  how: (route: Route) => Promise<void>,
+): Promise<() => void> {
+  let on = true;
+  await page.route(url, (route) => (on ? how(route) : route.fallback()));
+  return () => {
+    on = false;
+  };
 }
 
 /** The page reads itself again (an RSC answer for this task that is no prefetch), once `because` ran. */
@@ -1069,13 +1086,13 @@ test.describe("adding files (fake Google)", () => {
     await addFiles(page, [{ name: "keep.mov", bytes: 6 * 1024 * 1024 }]);
     await expect(fileRow(page, "keep.mov")).toContainText(/Uploading \d+%/);
     // The connection drops under the tap's own call.
-    await page.route("**/tasks/**", (route) =>
+    const back = await cutOff(page, "**/tasks/**", (route) =>
       route.request().headers()["next-action"] ? route.abort() : route.fallback(),
     );
     await leaveButton(page, "keep.mov").click();
     await question(page, "keep.mov").getByRole("button", { name: "Leave it out" }).click();
     await expect(question(page, "keep.mov").getByRole("alert")).toBeVisible();
-    await page.unroute("**/tasks/**");
+    back();
     await question(page, "keep.mov").getByRole("button", { name: "Keep it" }).click();
     await expect(question(page, "keep.mov")).toBeHidden();
     await expect(fileRow(page, "keep.mov")).toContainText(/Uploading|Starting|Waiting/);
@@ -1179,14 +1196,14 @@ test.describe("adding files (fake Google)", () => {
   }, info) => {
     const taskId = await openTask(page, info, "again");
     // The connection drops as the file is picked.
-    await page.route("**/api/handin/start", (route) => route.abort());
+    const back = await cutOff(page, "**/api/handin/start", (route) => route.abort());
     await addFiles(page, [{ name: "patient.jpg", bytes: 1800 }]);
     await expect(fileRow(page, "patient.jpg")).toContainText("Waiting");
-    await page.unroute("**/api/handin/start");
+    back();
     await inDrive(page, "patient.jpg");
 
     // MaxOff says no for now: said in words, red, with Try again on the row.
-    await page.route("**/api/handin/start", (route) =>
+    const room = await cutOff(page, "**/api/handin/start", (route) =>
       route.fulfill({ json: { ok: true, data: { kind: "refused", refused: "no_space" } } }),
     );
     await addFiles(page, [{ name: "refused.jpg", bytes: 1900 }]);
@@ -1202,7 +1219,7 @@ test.describe("adding files (fake Google)", () => {
     );
     await page.keyboard.press("Escape");
     await expect(doneWindow(page)).toBeHidden();
-    await page.unroute("**/api/handin/start");
+    room();
     await refused.getByRole("button", { name: "Try again: refused.jpg" }).click();
     await inDrive(page, "refused.jpg");
     await expect
@@ -1234,7 +1251,7 @@ test.describe("adding files (fake Google)", () => {
     await page.goto(`/tasks/${taskId}`);
     await uploadsReady(page);
     // Nothing starts yet: all of them wait on this device.
-    await page.route("**/api/handin/start", (route) => route.abort());
+    const back = await cutOff(page, "**/api/handin/start", (route) => route.abort());
     await addFiles(page, [
       { name: "mine-1.jpg", bytes: 1800 },
       { name: "mine-2.jpg", bytes: 1900 },
@@ -1249,7 +1266,7 @@ test.describe("adding files (fake Google)", () => {
     );
     await confirm.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login\?reason=signed_out$/);
-    await page.unroute("**/api/handin/start");
+    back();
     let asked = 0;
     page.on("request", (request) => {
       if (request.url().includes("/api/handin/")) asked += 1;
@@ -1817,7 +1834,7 @@ test.describe("adding files (fake Google)", () => {
    */
   async function finishedButUnknown(page: Page, taskId: string, name: string) {
     let finishBody: string | null = null;
-    await page.route("**/api/handin/finish", async (route) => {
+    const back = await cutOff(page, "**/api/handin/finish", async (route) => {
       finishBody = route.request().postData();
       await route.abort();
     });
@@ -1830,7 +1847,7 @@ test.describe("adding files (fake Google)", () => {
     // held back until then, because a lost one is sent again.
     await page.reload();
     await uploadsReady(page);
-    await page.unroute("**/api/handin/finish");
+    back();
     await expect(fileRow(page, name)).toHaveAttribute("data-state", "uploading");
     return finishBody as unknown as string;
   }

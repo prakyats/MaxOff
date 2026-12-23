@@ -1041,7 +1041,7 @@ export const ADMIN_GUIDE: Guide = {
                 "Tap a client’s row to open that client. A row says the one number that matters most, such as “4 on track” or “3 on hold · since 8 Dec”.",
                 "The row at the foot says how many deliverables are stuck: waiting more than 3 working days at their next stage, the same rule as the Owner’s. Tap it to open the client whose work has waited longest.",
                 "Where your deliverables sit shows your open deliverables by their next stage, with the longest wait at each.",
-                "Tasks you can see: Rework, Acknowledgement lag, Overdue now (with who holds them; tap it for the list) and Handed in on time, each against the same point last period.",
+                "Tasks you can see: Sent back for changes (the share of what was handed in), Task Noted after (the typical time before someone taps Task Noted) and Handed in on time, each against the same point last period; the last two say “nothing to compare with yet” when there was none. Overdue now says who holds them; tap it for the list.",
                 "Who is loaded this week: a dot for each open task due by Sunday, overdue ones in red, employees then freelancers. Tap a person to see their tasks.",
               ],
             },
@@ -2057,7 +2057,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Templates is one page: Stage presets, Deliverable templates and Project templates, then, under a line, Task templates (on a phone, four tabs), with one search box for all of them. Every stage preset, deliverable and project template row has a Preview button, and on your own ones a pencil (“Edit ‹name›”) and an archive box (“Archive ‹name›”; on a phone, in the row’s ⋯). You edit and archive only the templates you made. The Owner can do it for any; one you cannot change says so under its name, such as “by Sample Admin · view only”, and keeps Preview. With none yet, a list says so, such as “No project templates yet: Add one to start projects faster.”",
+              text: "Templates is one page: Stage presets, Deliverable templates and Project templates, then, under a line, Task templates (on a phone, four tabs), with one search box for all of them. Every stage preset, deliverable and project template row has a Preview button, and a tap on one of your own opens it to change. On a laptop, point at your own row and a pencil and an archive box (“Archive ‹name›”) appear in place of the ⋯ (with a touch screen they are always there); on a phone they are in the row’s ⋯. You edit and archive only the templates you made. The Owner can do it for any; one you cannot change says so under its name, such as “by Sample Admin · view only”, and keeps Preview. With none yet, a list says so, such as “No project templates yet: Add one to start projects faster.”",
             },
             {
               kind: "steps",
@@ -2349,7 +2349,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "You see four sections in two groups named by what they hold: Team (Notifications, Job titles) and Lists, fields and templates (Custom fields, Templates), each row with one line on what it holds; Help, at the foot, opens How MaxOff works. Notifications shows who on your open tasks can’t be reached. Job titles are the titles people can be given. Templates (stage presets and every kind of template, on one page) has its own topics. Custom fields are extra fields on clients and contacts.",
+              text: "You see four sections in two groups named by what they hold: Team (Notifications, Job titles) and Lists, fields and templates (Custom fields, Templates), each row with one line on what is set now, such as “5 titles”. A line in amber waits for you: someone on your open tasks can’t be reached. Help, under them, opens How MaxOff works. Notifications shows who on your open tasks can’t be reached. Job titles are the titles people can be given. Templates (stage presets and every kind of template, on one page) has its own topics. Custom fields are extra fields on clients and contacts.",
             },
             {
               kind: "steps",
@@ -2405,7 +2405,7 @@ export const ADMIN_GUIDE: Guide = {
               steps: [
                 "Open Settings.",
                 "Choose Job titles or Custom fields.",
-                'Tap "Add job title" (or "Add field") at the top of the list, or a row\'s Rename or Edit (in its ⋯ on a phone), and save.',
+                'Tap "Add job title" (or "Add field") at the top of the list, or tap a row to change it, and save. Fields for every client are the Owner’s and do not open.',
               ],
             },
             {

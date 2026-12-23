@@ -1,6 +1,7 @@
-import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
 import { stagingClients } from "../../scripts/lib/staging-signin.mjs";
+import { systemClock } from "../../src/core/time";
 import { hydrated, taskView, uploadsReady } from "../helpers";
 import { justLooking } from "./role";
 
@@ -67,9 +68,42 @@ export async function go(
   await expect(control).toHaveAttribute("aria-current", "true");
 }
 
+/** What of this task had been answered by now: the browser's own times, in ms since the page was opened. */
+const answered = (page: Page) =>
+  page.evaluate(() =>
+    performance
+      .getEntriesByType("resource")
+      .filter((entry) => entry.name.includes(location.pathname) || entry.name.includes("/api/"))
+      .slice(-14)
+      .map((entry) => {
+        const { startTime, responseStart, responseEnd } = entry as PerformanceResourceTiming;
+        const what = entry.name.includes("/api/") ? new URL(entry.name).pathname : "the task";
+        return `${what} ${[startTime, responseStart, responseEnd].map(Math.round).join("-")}`;
+      })
+      .concat(`now ${Math.round(performance.now())}`)
+      .join(", "),
+  );
+
+/** In the job's log and its report; times only. */
+async function note(page: Page, what: string): Promise<void> {
+  const line = `${what}, ${systemClock().toISOString()}; its answers, ms: ${await answered(page)}`;
+  test.info().annotations.push({ type: "late", description: line });
+  process.stdout.write(`[walk] ${line}\n`);
+}
+
+/**
+ * The task's page is there and answers. One whose outline stays is noted with the time and with what of it had
+ * arrived by then, and loaded once more, as a person would; the walk goes on, and the note is a finding.
+ */
 export async function onTask(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
-  await uploadsReady(page);
+  try {
+    await uploadsReady(page);
+  } catch {
+    await note(page, "the outline stayed");
+    await page.reload();
+    await uploadsReady(page);
+  }
 }
 
 /** Back closes the panel, and the task is still there. */

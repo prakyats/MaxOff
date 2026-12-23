@@ -16,8 +16,11 @@ import {
 
 /**
  * A report's period (6.3; v3.0 the Owner's reports too): Week · Month · Custom, a pager for a week or a month, and what
- * is shown (the locked design: full width at 44 px on a phone, a compact 36 px pill from md up). View controls: `ViewLink`s replace the entry, so one back leaves the report
- * (ARCHITECTURE §14.2 d). `period` null: the same control with nothing chosen; a loading screen
+ * is shown, in one row (owner 23 Dec 2026): the pager beside the choice from `md` up, before it on a phone.
+ * There a longer name ("November 2026") sends the choice under it, as wide as the page, and the arrows
+ * stay where they were, so a second tap goes on back. 44 px on a phone, closer together under 390 px so that one row
+ * holds them down to 360 px, a compact 36 px pill from `md` up. View controls: `ViewLink`s replace the
+ * entry, so one back leaves the report (ARCHITECTURE §14.2 d). `period` null: the same control with nothing chosen; a loading screen
  * draws `PendingPeriodControls` instead, which reads the period from the address.
  */
 export function PeriodControls({
@@ -61,10 +64,13 @@ export function PeriodControls({
     </span>
   ) : null;
   return (
-    <div className="mb-4 flex flex-col gap-3" data-slot="report-period">
+    <div
+      className="mb-4 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 md:gap-x-2"
+      data-slot="report-period"
+    >
       <nav
         aria-label="Report period"
-        className="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1 md:inline-grid md:w-auto md:self-start"
+        className="bg-muted order-last flex min-w-0 flex-auto gap-0.5 rounded-lg p-0.5 md:order-none md:grid md:flex-none md:grid-cols-3 md:gap-1 md:p-1"
       >
         {kinds.map(({ kind, label, href }) => (
           <ViewLink
@@ -73,7 +79,7 @@ export function PeriodControls({
             scroll={false}
             aria-current={period?.kind === kind ? "page" : undefined}
             className={cn(
-              "focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 md:min-h-9 md:px-[22px]",
+              "focus-visible:ring-ring flex min-h-11 min-w-0 flex-auto items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 max-[23rem]:px-1.5 min-[390px]:px-2.5 md:min-h-9 md:px-[22px]",
               period?.kind === kind
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground active:bg-background/60",
@@ -85,16 +91,16 @@ export function PeriodControls({
       </nav>
       {period === null ? (
         // The pager's row while loading (a week opens by default), so nothing moves.
-        <div aria-hidden className="min-h-11" />
+        <div aria-hidden className="min-h-11 flex-1" />
       ) : period.kind !== "custom" ? (
-        <div className="flex min-h-11 items-center justify-between gap-2 md:justify-start">
+        <div className="flex min-h-11 flex-[999_1_auto] items-center justify-between md:flex-none md:justify-start md:gap-2">
           {before ? (
             <ViewLink
               href={periodHref(before, base, query)}
               scroll={false}
               icon
               aria-label={period.kind === "week" ? "Previous week" : "Previous month"}
-              className="text-muted-foreground hover:text-foreground flex size-11 items-center justify-center rounded-md"
+              className="text-muted-foreground hover:text-foreground flex size-11 items-center justify-center rounded-md max-md:-mx-1 max-[24.3rem]:-mx-2"
             >
               <ChevronLeftIcon className="size-4" aria-hidden />
             </ViewLink>
@@ -106,14 +112,14 @@ export function PeriodControls({
               scroll={false}
               icon
               aria-label={period.kind === "week" ? "Next week" : "Next month"}
-              className="text-muted-foreground hover:text-foreground flex size-11 items-center justify-center rounded-md"
+              className="text-muted-foreground hover:text-foreground flex size-11 items-center justify-center rounded-md max-md:-mx-1 max-[24.3rem]:-mx-2"
             >
               <ChevronRightIcon className="size-4" aria-hidden />
             </ViewLink>
           ) : (
             // No period after this one: the arrow stays, dimmed (locked drawing, `.pager .off`).
             <span
-              className="text-muted-foreground flex size-11 items-center justify-center opacity-30"
+              className="text-muted-foreground flex size-11 items-center justify-center opacity-30 max-md:-mx-1 max-[24.3rem]:-mx-2"
               aria-hidden
               data-slot="report-period-next-off"
             >

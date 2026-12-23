@@ -18,7 +18,6 @@ import {
   resetAttendanceAndLeave,
   rpcAs,
   runInstalled,
-  serviceDelete,
   serviceInsert,
   serviceSelect,
   serviceUpdate,
@@ -1151,40 +1150,6 @@ test.describe("the Owner's Today (6.2)", () => {
     await resetAttendanceAndLeave(crewId);
   });
 
-  test("emails held back today name their limit and open Thresholds (decision 23)", async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== "desktop", "one check is enough: the Owner is shared");
-    const crewId = await memberIdOf(crew(info));
-    const [member] = await serviceSelect<{ org_id: string }>(
-      `members?id=eq.${crewId}&select=org_id`,
-    );
-    const notification = await serviceInsert<{ id: string }>("notifications", {
-      org_id: member!.org_id,
-      recipient_id: crewId,
-      kind: "end_day_reminder",
-      title: "Held back for the dashboards spec",
-    });
-    await serviceInsert("notification_deliveries", {
-      notification_id: notification.id,
-      channel: "email",
-      state: "skipped_cap",
-      last_error: "member_cap",
-    });
-    try {
-      await page.goto("/today");
-      const row = page.locator('[data-slot="risk-emails-held"]');
-      await expect(row).toContainText(/[1-9]\d* emails? held back today/);
-      await expect(row.locator('[data-slot="approval-detail"]')).toContainText(
-        /by the per-person limit \(change it in Thresholds\)/i,
-      );
-      await expect(row.getByRole("link")).toHaveAttribute("href", "/settings/thresholds");
-    } finally {
-      await serviceDelete(`notification_deliveries?notification_id=eq.${notification.id}`);
-      await serviceDelete(`notifications?id=eq.${notification.id}`);
-    }
-  });
-
   test("a Crew member who can't be reached on open work is a risk row (5.4's 48 hours)", async ({
     page,
   }, info) => {
@@ -1430,6 +1395,13 @@ test.describe("the Admin's Reports (v3.14, locked page 13)", () => {
     await expect(card.locator('[data-slot="pace-status"]')).toBeVisible();
     await expect(card.locator('[data-slot="admin-my-facts"]')).toContainText("You approve in");
     await expect(card.locator('[data-slot="admin-stuck"]')).toContainText(/stuck over 3 days/);
+    // The Owner's words (owner 23 Dec 2026): not "Rework", not "Acknowledgement lag".
+    await expect(card.page().locator('[data-slot="admin-tile-rework"]')).toContainText(
+      "Sent back for changes",
+    );
+    await expect(card.page().locator('[data-slot="admin-tile-ack"]')).toContainText(
+      "Task Noted after",
+    );
     for (const slot of [
       "admin-deliverables-sit",
       "admin-tile-rework",

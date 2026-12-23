@@ -5,8 +5,7 @@ import { SETTINGS_HEADERS } from "../headers";
 
 /**
  * Traces `page.tsx` (ARCHITECTURE §14.1): the list's heading with "Add job title" (C4), then the
- * bordered list of 56px rows, each a name beside its actions (the ⋯ on a phone; Move up, Move
- * down, Rename and Archive from `md` up).
+ * bordered list of 56px rows, each a name beside its ⋯ (its icons, from `md` up, where there is no pointer).
  */
 export default function Loading() {
   return (

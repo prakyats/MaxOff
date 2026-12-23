@@ -1556,7 +1556,8 @@ test.describe("the Crew on the task", () => {
     );
     await expect(place(page)).not.toContainText("without files");
 
-    // Back with them, version 1 says who handed it in and when, and nothing of files it can't tell.
+    // Back with them, version 1 says who handed it in and when, and still how many came by the link: the
+    // number they read a moment ago, and nothing else of it (the owner's walk, 24 Dec 2026).
     await rpcAs(admin.email, admin.password, "task_review", {
       task_id: taskId,
       decision: "rejected",
@@ -1568,6 +1569,13 @@ test.describe("the Crew on the task", () => {
     await expect(before).toContainText(/Handed in by .+ (am|pm)/);
     await expect(before).toContainText("The drone clip is shaky");
     await expect(before).not.toContainText("no files");
+    const byLink = before.getByRole("listitem").filter({ hasText: "received by link" });
+    await expect(byLink).toHaveText("2 files received by link");
+    await expect(before).not.toContainText(/Sam|Alex|Jordan|GB|MB/);
+    // The version being made has none of its own.
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toBeHidden();
+    await expect(place(page).locator('[data-slot="uploads-received"]')).toHaveCount(0);
   });
 });
 

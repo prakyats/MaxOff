@@ -404,12 +404,41 @@ test.describe("installed: overlays and view controls", () => {
         "aria-current",
         "page",
       );
+      // The calm Reports (owner 23 Dec 2026): All numbers and back are view controls too.
+      const numbers = page.locator('[data-slot="people-all"]:visible');
+      await numbers.click();
+      await expect(page).toHaveURL(/all=1$/);
+      await expect(page.locator('[data-slot="person-facts"]').first()).toBeVisible();
+      await sort.getByRole("link", { name: "Open", exact: true }).click();
+      await expect(page).toHaveURL(/sort=open&all=1$/);
+      await numbers.click();
+      await expect(page).toHaveURL(/sort=open$/);
+      await expect(page.locator('[data-slot="person-facts"]')).toHaveCount(0);
       await expectNoHorizontalScroll(page);
       await expectBackStack(page, [{ url: /\/reports$/ }, { url: /\/today$/ }]);
     });
 
+    test("/settings/expenses: a tap on a row opens its form; back closes it, then leaves", async ({
+      page,
+    }) => {
+      // Owner 23 Dec 2026: one tap instead of ⋯, then Rename. A seeded row; nothing is saved.
+      await runInstalled(page);
+      await page.goto("/settings");
+      await page.goto("/settings/expenses");
+      await hydrated(page);
+      await page
+        .locator('[data-slot="list-item"]', { hasText: "Travel" })
+        .click({ position: { x: 24, y: 24 } });
+      const form = page.getByRole("dialog", { name: "Rename Travel" });
+      await expect(form).toBeVisible();
+      await expectBackStack(page, [
+        { closes: form, url: /\/settings\/expenses$/ },
+        { url: /\/settings$/ },
+      ]);
+    });
+
     test("/settings/notifications: back returns to Settings", async ({ page }) => {
-      // 5.4: a Settings screen with no overlay or view control of its own.
+      // 5.4: a Settings screen with no overlay; "Can be reached" opens in place and adds no step.
       await runInstalled(page);
       await page.goto("/settings");
       await pageLive(page);

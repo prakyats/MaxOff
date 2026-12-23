@@ -51,7 +51,7 @@ export const COMMON_HELP_TOPICS: readonly GuideTopic[] = [
       },
       {
         kind: "note",
-        text: "With your phone's data saver on, MaxOff fetches nothing ahead of a tap,: it waits until you open a screen, to save your data.",
+        text: "With your phone's data saver on, MaxOff fetches nothing ahead of a tap: it waits until you open a screen, to save your data.",
       },
     ],
     keywords: ["slow", "fast", "speed", "loading", "outline", "data saver", "mobile data"],

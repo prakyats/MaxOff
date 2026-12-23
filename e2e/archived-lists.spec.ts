@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 import {
   hydrated,
   insertAs,
+  pressRowIcon,
   removeClientFixture,
   rpcAs,
   serviceInsert,
@@ -143,7 +144,7 @@ test.describe("every list with Archive keeps what it archived (V5b-0 item 9)", (
       try {
         await page.goto(list.path);
         const archive = page.getByRole("button", { name: `Archive ${name}`, exact: true });
-        await archive.click();
+        await pressRowIcon(archive);
         const confirm = page.getByRole("alertdialog").or(page.getByRole("dialog")).last();
         if (list.reason) await confirm.getByRole("textbox").fill("No longer offered");
         await confirm.getByRole("button", { name: `Archive ${name}`, exact: true }).click();

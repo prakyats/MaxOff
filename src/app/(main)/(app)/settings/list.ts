@@ -2,10 +2,10 @@ import { settingsSectionsFor, type SettingsSection } from "@/core/ui/shell/nav";
 import type { ShellRole } from "@/core/ui/shell/viewer";
 
 /**
- * The Settings page's header and its two lists, shared by the page and its loading screen
+ * The Settings page's header and its list, shared by the page and its loading screen
  * (ARCHITECTURE §14.1: a skeleton traces its own screen), so the two cannot drift apart: the
  * role's header line, the sections in their groups (N3: a heading, then rows of a name and one
- * line), and the Help and troubleshooting block under them.
+ * line), and Help, the last group.
  */
 
 /**
@@ -91,7 +91,8 @@ export function settingsDescription(role: ShellRole): string {
 /**
  * N3 (v1.8 V4): the sections in their groups (`SETTINGS_GROUPS`), each group a heading over one
  * bordered list of rows, on a phone and a laptop alike; each row is the section's name and one
- * line saying what it holds. From `lg` the groups sit two to a row.
+ * line saying what is set now (owner 23 Dec 2026). From `lg` the groups sit two to a row, and Help,
+ * the last of them, takes the free place beside the lists.
  */
 export const SETTINGS_LIST_CLASS =
   "grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2";
@@ -106,15 +107,15 @@ export const GROUP_LIST_CLASS =
 /** A row: the name over its one line, beside the chevron (or the "Coming soon" pill). */
 export const SECTION_ROW_CLASS = "relative flex min-h-16 items-center gap-2 px-4 py-2.5";
 
+/** The row's words, beside the chevron: the name over its one line. */
+export const SECTION_WORDS_CLASS = "flex min-w-0 flex-1 flex-col";
+
 /** The name, inside the row's link. */
 export const SECTION_LABEL_CLASS = "block truncate text-sm leading-5 font-medium";
 
-/** The one line under the name: what the section holds; one line at every width. */
+/** The one line under the name: what is set now; one line at every width, 20 px. */
 export const SECTION_LINE_CLASS = "text-muted-foreground block truncate text-sm leading-5";
 
-/**
- * Help (ROADMAP 6b.14; PP-settings-2: its own group, "Help", under the others): one row in a
- * group's list, opening the guide.
- */
-export const HELP_GROUP_CLASS = "mt-6 md:max-w-md";
-export const HELP_LIST_CLASS = GROUP_LIST_CLASS;
+/** That line while its words are on their way: a bar in the line's own 20 px. */
+export const LINE_PENDING_CLASS =
+  "bg-muted inline-block h-3.5 w-40 max-w-full rounded-md align-middle motion-safe:animate-pulse";

@@ -3,7 +3,7 @@ import "server-only";
 import { createServerSupabase } from "@/core/db/server";
 import { addISTDays, type ISODate } from "@/core/time";
 
-import type { HeldEmails, LeaveDay } from "../domain/today";
+import type { LeaveDay } from "../domain/today";
 
 /**
  * The dashboards' reads that the API cannot make from the tables (6A, migration
@@ -38,15 +38,6 @@ export async function listUnreachable(): Promise<
     state: row.state,
     openTasks: row.open_tasks,
   }));
-}
-
-/** Today's emails the daily limit held back, by limit (`settings.manage`). */
-export async function countHeldEmails(): Promise<HeldEmails> {
-  const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("emails_held_today");
-  if (error) throw error;
-  const held = (cap: string) => data.find((row) => row.cap === cap)?.held ?? 0;
-  return { orgCap: held("org_cap"), memberCap: held("member_cap") };
 }
 
 /** The most rows one call may answer (PostgREST's `max_rows` is 1000): a longer read is cut. */

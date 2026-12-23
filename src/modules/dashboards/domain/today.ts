@@ -339,30 +339,6 @@ export function leaveWindow(
   return { from: today, to };
 }
 
-// Emails held back today (decision 23) ---------------------------------------------------------------
-
-export type HeldEmails = { orgCap: number; memberCap: number };
-
-/**
- * "5 emails held back today" and the limit that held them, with what can be done about it: the
- * per-person one is set in Thresholds, where the row opens; the email plan's own daily limit can't be
- * changed here. One limit is named alone, both with their counts. Null when none were held.
- */
-export function heldEmailsLine(held: HeldEmails): { title: string; fact: string } | null {
-  const { memberCap, orgCap } = held;
-  const total = memberCap + orgCap;
-  if (total === 0) return null;
-  return {
-    title: `${total} ${total === 1 ? "email" : "emails"} held back today`,
-    fact:
-      memberCap > 0 && orgCap > 0
-        ? `${memberCap} by the per-person limit (change it in Thresholds) · ${orgCap} by the email plan's, which can't be changed here`
-        : memberCap > 0
-          ? "By the per-person limit (change it in Thresholds)"
-          : "By the email plan's limit, which can't be changed here",
-  };
-}
-
 // The events strip (decision 12) -----------------------------------------------------------------------
 
 /** How many days the strip covers (today and the next six) and how many rows it shows. */

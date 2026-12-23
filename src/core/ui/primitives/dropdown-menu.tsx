@@ -5,7 +5,11 @@ import { cn } from "cn";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 
+import { isOff, menuIsSheet, openOnLift } from "@/core/ui/lazy/press-on-lift";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
+
+/** Opens or closes the menu a trigger stands in. */
+const ToggleMenu = React.createContext<() => void>(() => undefined);
 
 /**
  * An open menu is a layer: back (or the phone's back gesture) closes it before anything under
@@ -20,12 +24,14 @@ function DropdownMenu({
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   const [isOpen, setOpen] = useOverlayOpenState({ open, defaultOpen, onOpenChange });
   return (
-    <DropdownMenuPrimitive.Root
-      data-slot="dropdown-menu"
-      open={isOpen}
-      onOpenChange={setOpen}
-      {...props}
-    />
+    <ToggleMenu value={() => setOpen(!isOpen)}>
+      <DropdownMenuPrimitive.Root
+        data-slot="dropdown-menu"
+        open={isOpen}
+        onOpenChange={setOpen}
+        {...props}
+      />
+    </ToggleMenu>
   );
 }
 
@@ -35,14 +41,38 @@ function DropdownMenuPortal({
   return <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />;
 }
 
+/** Opens its menu: on a phone as the finger lifts (`openOnLift`), else as Radix does; greyed out, never. */
 function DropdownMenuTrigger({
+  onPointerDown,
+  onPointerUp,
+  onClick,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
-  return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
+  const lift = openOnLift(React.useContext(ToggleMenu));
+  return (
+    <DropdownMenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      {...props}
+      onPointerDown={(event) => {
+        onPointerDown?.(event);
+        // Radix opens nothing on a press whose default is prevented.
+        if (menuIsSheet() || isOff(event.currentTarget)) event.preventDefault();
+      }}
+      onPointerUp={(event) => {
+        onPointerUp?.(event);
+        lift.onPointerUp(event);
+      }}
+      onClick={(event) => {
+        onClick?.(event);
+        if (menuIsSheet()) lift.onClick(event);
+      }}
+    />
+  );
 }
 
 /**
- * The menu's surface. From `md` up a floating menu beside its trigger (surface step 2). **On a
+ * The menu's surface. From `md` up a floating menu beside its trigger (surface step 2), as wide as its
+ * longest line up to 20 rem (it took its button's width, and most lines broke: 24 Dec 2026). **On a
  * phone it is a bottom sheet** (L5, UX review 2026-10-21: the project ⋯ was a narrow dropdown with
  * wrapped items): full width at the bottom edge above the home indicator, 44 px rows at 16 px, a
  * grab handle, a scrim over the page and, when given, its `title` (the record's name) as a title
@@ -68,7 +98,7 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          "bg-surface-2 text-popover-foreground ring-foreground/10 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 shadow-floating z-50 max-h-(--radix-dropdown-menu-content-available-height) w-(--radix-dropdown-menu-trigger-width) min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg p-1 ring-1 duration-100 data-[state=closed]:overflow-hidden",
+          "bg-surface-2 text-popover-foreground ring-foreground/10 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 shadow-floating z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg p-1 ring-1 duration-100 data-[state=closed]:overflow-hidden md:w-max md:max-w-80",
           className,
         )}
         {...props}

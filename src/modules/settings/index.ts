@@ -7,12 +7,15 @@
  * `components/` (ADR-0011 amendment, task 2.8), because a barrel is not tree-shaken per route.
  */
 export { getCompany, getSettings, listHolidays } from "./data/settings";
+export { readSettingsOverview } from "./data/overview";
+export { type SettingsOverview, toSettingsOverview } from "./domain/overview";
 export {
   describeWeeklyOff,
   type Company,
   type Holiday,
   type OrgSettings,
   type Thresholds,
+  workingHoursLine,
 } from "./domain/settings";
 export { listStagePresets, stagePresetsFrom, type StagePresetRow } from "./data/stage-presets";
 export {

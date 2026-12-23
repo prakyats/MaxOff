@@ -40,6 +40,8 @@ import {
 test.use({ storageState: storageStateFor("owner") });
 
 const PASSWORD = "undo-sends-password";
+/** Not "Undo …": a row on Approvals is a button that says the name, and specs beside this one tap "Undo". */
+const nameOf = (who: string) => `Sends Later (${who})`;
 
 /** A button of one row: the rows' selector, the row's own words, and the button's label. */
 type Target = { rows: string; text: string; button: string };
@@ -130,7 +132,7 @@ test("Approve, tapped as the page starts: Undo takes it back; kept, it is sent h
 }, info) => {
   const who = `${info.project.name}-${info.repeatEachIndex}`;
   const email = `undo-sends-${who}@maxoff.local`;
-  const name = `Undo Sends (${who})`;
+  const name = nameOf(who);
   const { id } = await inviteFixturePerson(email, name);
   await acceptFixtureInvite(id, email, PASSWORD);
   try {
@@ -176,7 +178,7 @@ test("Approve, then a reload that reads the list first: the row goes by itself o
 }, info) => {
   const who = `list-${info.project.name}-${info.repeatEachIndex}`;
   const email = `undo-sends-${who}@maxoff.local`;
-  const name = `Undo Sends (${who})`;
+  const name = nameOf(who);
   const { id } = await inviteFixturePerson(email, name);
   await acceptFixtureInvite(id, email, PASSWORD);
   const from = addISTDays(todayIST(), 40);

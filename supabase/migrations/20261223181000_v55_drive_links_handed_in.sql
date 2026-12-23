@@ -749,6 +749,8 @@ declare
   v_marks_done boolean;
   v_sending integer;
   v_received integer;
+  -- The version in view: the open one, or the last one handed in.
+  v_view integer;
   -- Why the viewer can't add files this way now; null when they can (app.upload_way).
   v_no_files text;
   v_no_link text;
@@ -787,10 +789,9 @@ begin
   join public.upload_links l on l.id = f.link_id and l.token_hash is not null
   where f.task_id = p_task_id and f.state = 'uploading'
     and app.upload_moving(f.last_moved_at, f.session_opened_at, f.created_at);
-  -- The version in view: the open one, or the last one handed in.
+  v_view := case when v_with_people then v_open else greatest(v_open - 1, 1) end;
   select count(*) into v_received from public.upload_files f
-  where f.task_id = p_task_id and f.state = 'done'
-    and f.version = case when v_with_people then v_open else greatest(v_open - 1, 1) end;
+  where f.task_id = p_task_id and f.state = 'done' and f.version = v_view;
 
   return jsonb_build_object(
     'open_version', v_open,
@@ -894,6 +895,8 @@ begin
           'drive_links', app.drive_links_read(p_task_id, vn.version, v_me.id, v_reviewer, v_part, v_marks_done, v_with_people and vn.version = v_open))
           -- v5.5: what came by the upload link, for the task's Admins only: nobody else's answer has this key.
           || case when v_reviewer then jsonb_build_object('link', app.handin_link_files(p_task_id, vn.version, s.id))
+                  -- Whoever is on the task reads how many for a version that isn't in view any more, as they did while it was.
+                  when v_part and vn.version <> v_view and c.files > 0 then jsonb_build_object('received', c.files)
                   else '{}'::jsonb end as v
         from (select s2.version from public.task_submissions s2 where s2.task_id = p_task_id
               union
@@ -904,6 +907,9 @@ begin
               union
               select l2.version from public.drive_links l2 where l2.task_id = p_task_id) vn
         left join public.task_submissions s on s.task_id = p_task_id and s.version = vn.version
+        cross join lateral (
+          select count(*) as files from public.upload_files f3
+          where f3.task_id = p_task_id and f3.version = vn.version and f3.state = 'done') c
       ) x), '[]'::jsonb));
 end;
 $$;

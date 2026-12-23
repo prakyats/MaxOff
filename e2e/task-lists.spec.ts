@@ -14,6 +14,8 @@ import {
 
 import {
   expectBackStack,
+  expectNoHorizontalScroll,
+  expectSettled,
   hydrated,
   memberIdOf,
   pageHeader,
@@ -784,6 +786,135 @@ test.describe("the task lists, the flows", () => {
     await expect(rowOf(page, `${prefix}team meeting`)).toHaveCount(1);
     // Leave no bookings behind: later specs read these days' Busy lists.
     await removeTasksTitled(prefix);
+  });
+
+  test("a long address goes on under its time: every column of All tasks stays on the page, and no list is wider than it", async ({
+    page,
+  }, info) => {
+    // The Owner's walk, 23 Dec 2026: one long unbroken address stretched "When", and the columns after it
+    // were cut off with no way to reach them.
+    const prefix = prefixOf(info);
+    await removeTasksTitled(prefix);
+    const who = people(info);
+    const [day] = (await eventDays(1)) as [string];
+    const address = `${"SeaViewTowersBlockCNorthWingBehindTheOldLighthouseRoad".repeat(3)}`.slice(
+      0,
+      120,
+    );
+    const title = `${prefix}long address`;
+    const clientName = `Thiruvananthapuram Constructions ${info.project.name}`;
+    await removeClientFixture(clientName);
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const client = await serviceInsert<{ id: string }>("clients", {
+      org_id: org?.id,
+      name: clientName,
+      admin_id: await memberIdOf(who.admin.email),
+      state: "active",
+      activated_at: systemClock().toISOString(),
+    });
+    await adminCreates(who.admin.email, {
+      title,
+      assignees: [await memberIdOf(who.staff.email)],
+      due: istInstant(workingDay(8), "18:00"),
+      type: await taskTypeId("Shoot / Site Visit"),
+      clientId: client.id,
+      more: {
+        event_date: day,
+        event_start_at: istInstant(day, "14:00"),
+        event_end_at: istInstant(day, "16:00"),
+        location: address,
+      },
+    });
+    // A second one says two things in State: how late, and the state.
+    const late = await adminCreates(who.admin.email, {
+      title: `${prefix}long since due`,
+      assignees: [await memberIdOf(who.staff.email)],
+      due: istInstant(workingDay(8), "18:00"),
+    });
+    await serviceUpdate(`tasks?id=eq.${late}`, {
+      due_at: istInstant(addISTDays(todayIST(), -12), "18:00"),
+    });
+    await signIn(page, who.admin.email, PASSWORD);
+    const laptop = info.project.name === "desktop";
+    for (const width of laptop ? [1280, 1024] : [375]) {
+      await page.setViewportSize({ width, height: laptop ? 800 : 812 });
+      await page.goto("/tasks/all");
+      await expectSettled(page);
+      await page.getByRole("searchbox", { name: "Search tasks" }).fill(`${prefix}long`);
+      if (laptop) {
+        await expect(page.getByRole("row").filter({ hasText: /1[12] days late/ })).toBeVisible();
+        const row = page.getByRole("row").filter({ hasText: title });
+        await expect(row).toContainText(address);
+        const table = page.getByRole("table", { name: "Tasks" });
+        const card = await table.evaluate((el) => el.closest(".border-border")!.clientWidth);
+        expect(
+          await table.evaluate((el) => el.scrollWidth),
+          `${width}: the table is as wide as its card`,
+        ).toBeLessThanOrEqual(card);
+        const heads = page.getByRole("columnheader");
+        await expect(heads).toHaveText([
+          "Task",
+          "State",
+          "When",
+          "Primary owner",
+          "Client",
+          "Type",
+        ]);
+        const cut = await row
+          .locator("td")
+          .evaluateAll((cells) =>
+            cells
+              .filter((cell) => cell.scrollWidth > cell.clientWidth)
+              .map((cell) => cell.textContent),
+          );
+        expect(cut, `${width}: a cell's words stay inside it`).toEqual([]);
+        const broken = await row.locator("td").evaluateAll((cells, address) => {
+          const found: string[] = [];
+          for (const cell of cells) {
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+              const text = walker.currentNode as Text;
+              for (const word of text.data.matchAll(/\S+/g)) {
+                if (address.includes(word[0]) || word[0].includes(address)) continue;
+                const range = document.createRange();
+                range.setStart(text, word.index);
+                range.setEnd(text, word.index + word[0].length);
+                const lines = new Set(
+                  [...range.getClientRects()].map((box) => Math.round(box.top)),
+                );
+                if (lines.size > 1) found.push(word[0]);
+              }
+            }
+          }
+          return found;
+        }, address);
+        expect(broken, `${width}: a word in two pieces`).toEqual([]);
+      }
+      for (const path of ["/tasks/all", "/tasks", "/today"]) {
+        await page.goto(path);
+        await expectSettled(page);
+        await expectNoHorizontalScroll(page);
+      }
+      // The Calendar says the place on a day's line: whole, inside the screen. (Its names never break, and
+      // the test people's are longer than any: the page's own width is `calendar.spec.ts`'s.)
+      for (const view of ["", "&view=week", "&view=day"]) {
+        await page.goto(`/calendar?date=${day}${view}`);
+        await expectSettled(page);
+        const past = await page.getByText(address).evaluateAll((places) =>
+          places
+            .filter((place) => place.checkVisibility())
+            .filter((place) => {
+              const box = place.getBoundingClientRect();
+              const cut = place.clientWidth > 0 && place.scrollWidth > place.clientWidth + 1;
+              return box.right > innerWidth || cut;
+            })
+            .map((place) => place.outerHTML.slice(0, 120)),
+        );
+        expect(past, `${width}: ${view || "the month"}: the place stays inside`).toEqual([]);
+      }
+    }
+    await removeTasksTitled(prefix);
+    await removeClientFixture(clientName);
   });
 });
 

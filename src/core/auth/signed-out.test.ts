@@ -34,6 +34,7 @@ const KEEPS_ITS_SCREEN: Readonly<Record<string, readonly string[]>> = {
     "modules/team/components/use-member-dialogs.tsx",
   ],
   "it moves or re-reads the screen, no action runs in it": [
+    "core/ui/composites/try-again.tsx",
     "core/ui/shell/pull-to-refresh.tsx",
     "modules/calendar/components/calendar-screen.tsx",
     "modules/revenue/components/billing-retry.tsx",
