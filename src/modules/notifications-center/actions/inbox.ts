@@ -13,6 +13,9 @@ import {
 } from "@/core/notifications/inbox";
 import { systemClock } from "@/core/time";
 
+import type { AlertLine } from "../domain/calm-lines";
+import { calmPage } from "../domain/calm-words";
+
 /**
  * The member's read receipts by a tap (task 5.1, kickoff 5 decision 4): zod → the member → the
  * write → `Result`. Opening a record reads its rows in the background, which is not an action
@@ -62,7 +65,7 @@ const olderSchema = z.object({
 });
 
 /**
- * "Show older" at the foot of Alerts (V5b-D): the next entries after the last one shown (keyset,
+ * "Show older" at the foot of the Crew's Alerts (V5b-D): the next entries after the last one shown (keyset,
  * `notifications_inbox_page`), with where the next one starts. A read, so nothing is revalidated.
  */
 export const loadOlderAlerts = action(
@@ -71,6 +74,18 @@ export const loadOlderAlerts = action(
   ): Promise<Result<{ rows: InboxRow[]; next: InboxCursor | null }>> => {
     const { before, unreadOnly } = olderSchema.parse(input);
     await requireCurrentMember();
-    return ok(await listInboxPage({ before, unreadOnly }));
+    const { rows, next } = await listInboxPage({ before, unreadOnly });
+    return ok({ rows, next });
+  },
+);
+
+/** The same at the foot of the Owner's and an Admin's, as their lines (`calm-words.ts`, 23 Dec 2026). */
+export const loadOlderLines = action(
+  async (
+    input: z.input<typeof olderSchema>,
+  ): Promise<Result<{ rows: AlertLine[]; next: InboxCursor | null }>> => {
+    const { before, unreadOnly } = olderSchema.parse(input);
+    await requireCurrentMember();
+    return ok(calmPage(await listInboxPage({ before, unreadOnly })));
   },
 );

@@ -71,14 +71,23 @@ export const OWNER_GUIDE: Guide = {
           summary: "The bell opens Alerts, with the unread count on it.",
           blocks: [
             text(
-              "On a phone the bell sits in the title bar of each screen. On a laptop it is in the top bar. Both open Alerts and show how many you have not read.",
+              "On a phone the bell sits in the title bar of each screen. On a laptop it is in the top bar. Both open Alerts and show how many you have not read. Each alert is a tap away from what it is about.",
             ),
             text(
               "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6 pm.",
             ),
+            text(
+              "At the top, All and Unread choose what the list shows, and Unread says how many. Mark all read clears them.",
+            ),
+            text(
+              "An alert is one line: who did what, then the one thing worth knowing, such as the day of a leave request. The rest is on the screen it opens. An hourglass means it still waits for you; it goes once you have decided. A leave request then says why it was asked for too.",
+            ),
+            text(
+              "When one person does the same thing several times in a day, it is one line, such as “Ria added 5 projects”. Tap it to see them under it, and tap one of them to open it. “11+” means older ones of that day are still to come: “Show older” brings them.",
+            ),
           ],
           link: { href: "/notifications", label: "Open Alerts" },
-          keywords: ["bell", "notifications", "unread"],
+          keywords: ["bell", "notifications", "unread", "hourglass", "mark all read", "grouped"],
         },
         {
           id: "owner-me",

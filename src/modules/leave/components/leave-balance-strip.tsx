@@ -1,14 +1,17 @@
 import { formatIST, istDayStart } from "@/core/time";
-import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { LineBar } from "@/core/ui/composites/plain-list";
 
-import { type CompBalance, daysLabel, expiryLabel } from "../domain/credits";
+import { type CompBalance, compBalanceWords, daysLabel } from "../domain/credits";
+
+/** One line on a laptop; on a phone always one under the other, so the list below never moves. */
+const STRIP =
+  "text-muted-foreground mb-6 flex flex-col gap-y-1 text-sm md:flex-row md:flex-wrap md:gap-x-6";
 
 /**
- * The balance strip that leads Attendance & leave (PP-crew-1, V5b): the Crew's first question is
- * "how much leave do I have?". Two figures, one step up and tabular (FINAL 3): the leave taken so
- * far this month, and the comp leave there is to take with its use-by date ("None" without any).
- * Each tile is three lines whatever it holds. A server component; the page reads both (its own
- * loader, never the shared layout).
+ * The balance that leads Attendance (PP-crew-1, V5b; one quiet line since the calm Attendance, owner 23 Dec
+ * 2026): the Crew's first question is "how much leave do I have?". Two facts, always both: the leave taken
+ * so far this month, and the comp leave there is to take with its use-by date ("None" without any). A server
+ * component; the page reads both (its own loader, never the shared layout).
  */
 export function LeaveBalanceStrip({
   takenDays,
@@ -19,54 +22,55 @@ export function LeaveBalanceStrip({
   comp: CompBalance;
   today: string;
 }) {
-  const hasComp = comp.availableDays > 0 && comp.useBy !== null;
   return (
-    <dl
-      data-slot="leave-balance"
-      className="bg-card shadow-raised border-border mb-4 grid grid-cols-2 divide-x overflow-hidden rounded-lg border"
-    >
-      <div data-slot="leave-taken" className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
-        <dt className="text-muted-foreground text-xs">Leave taken this month</dt>
-        <dd className="text-lg font-semibold tabular-nums">{daysLabel(takenDays)}</dd>
-        <dd className="text-muted-foreground text-xs">
-          {formatIST(istDayStart(today), "MMMM")}, to today
-        </dd>
-      </div>
-      <div data-slot="comp-leave-balance" className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
-        <dt className="text-muted-foreground text-xs">Comp leave to take</dt>
-        <dd className="text-lg font-semibold tabular-nums">
-          {hasComp ? daysLabel(comp.availableDays) : "None"}
-        </dd>
-        {/* Three lines on both tiles, so the strip never changes height (and its skeleton fits). */}
-        <dd className="text-muted-foreground text-xs">
-          {hasComp && comp.useBy ? expiryLabel(comp.useBy) : "Granted for extra work"}
-        </dd>
-      </div>
+    <dl data-slot="leave-balance" className={STRIP}>
+      <Fact
+        slot="leave-taken"
+        label={`Taken in ${formatIST(istDayStart(today), "MMMM")}, to today`}
+      >
+        {daysLabel(takenDays)}
+      </Fact>
+      {/* With none, where it comes from. */}
+      <Fact
+        slot="comp-leave-balance"
+        label="Comp leave"
+        hint={comp.availableDays > 0 ? undefined : "granted for extra work"}
+      >
+        {compBalanceWords(comp)}
+      </Fact>
     </dl>
   );
 }
 
-/** The strip's loading state, a tracing of it: two tiles of three lines (label, figure, line). */
+function Fact({
+  slot,
+  label,
+  hint,
+  children,
+}: {
+  slot: string;
+  label: string;
+  /** After it, quietly. */
+  hint?: string | undefined;
+  children: string;
+}) {
+  return (
+    <div data-slot={slot} className="flex min-w-0 flex-wrap gap-x-1">
+      <dt>{label}:</dt>
+      <dd className="tabular-nums">
+        <span className="text-foreground">{children}</span>
+        {hint ? ` · ${hint}` : null}
+      </dd>
+    </div>
+  );
+}
+
+/** The strip's loading state, a tracing of it: two facts on one line, or under each other on a phone. */
 export function LeaveBalanceStripSkeleton() {
   return (
-    <div
-      aria-hidden
-      data-slot="loading-leave-balance"
-      className="bg-card shadow-raised border-border mb-4 grid grid-cols-2 divide-x overflow-hidden rounded-lg border"
-    >
-      {["w-32", "w-28"].map((width) => (
-        <div key={width} className="flex min-w-0 flex-col gap-0.5 px-4 py-3">
-          <span className="flex h-4 items-center">
-            <Skeleton className={`h-3 max-w-full ${width}`} />
-          </span>
-          <span className="flex h-7 items-center">
-            <Skeleton className="h-5 w-16" />
-          </span>
-          <span className="flex h-4 items-center">
-            <Skeleton className="h-3 w-24 max-w-full" />
-          </span>
-        </div>
-      ))}
+    <div aria-hidden data-slot="loading-leave-balance" className={STRIP}>
+      <LineBar width="w-60" />
+      <LineBar width="w-54" />
     </div>
   );
 }

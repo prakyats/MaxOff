@@ -138,8 +138,10 @@ describe("loading.tsx coverage", () => {
     for (const route of routes) {
       expect(sourceOf(route), `${route}: no stand-in skeleton is left`).not.toContain(standIn);
     }
-    // Alerts (5.1): the "N unread" line and the history rows, traced.
-    expect(sourceOf("notifications")).toContain("NotificationListSkeleton");
+    // Alerts (5.1; 23 Dec 2026): its one row of controls, then the rows as this role has them: a line an
+    // alert for the Owner and Admins, the whole text for the Crew.
+    expect(sourceOf("notifications")).toContain("AlertsBarSkeleton");
+    expect(sourceOf("notifications")).toMatch(/<AlertsSkeleton calm=\{[^}]*"team\.view"[^}]*\}/);
     expect(sourceOf("notifications")).not.toContain(standIn);
     expect(shapeOf("notifications"), "its own skeleton, not a generic shape").toBeUndefined();
     // Reports (v3.7 landing): each card's own skeleton in the page's own grid, then More reports
@@ -215,11 +217,19 @@ describe("loading.tsx coverage", () => {
     expect(shapeOf("me/guide"), "the guide traces its own rows, not a shape").toBeUndefined();
     expect(sourceOf("me/guide")).toContain("CARD_ROW_MIN_H");
     expect(sourceOf("me/guide")).toContain("guideFor");
-    // /leave's layout keeps the header and tabs painted; each view traces its own list (2.3),
-    // and only the attendance view has the month switcher row.
-    expect(shapeOf("leave/(leave)")).toBe("cards");
-    expect(shapeOf("leave/(leave)/attendance")).toBe("cards");
-    expect(sourceOf("leave/(leave)/attendance")).toContain("loading-leave-pager");
+    // /leave's layout keeps the header and tabs painted; each view traces its own calm rows (owner
+    // 23 Dec 2026): the leave ahead and past, a month's days under the month switcher, the comp leave
+    // line over the extra work, the claims by where they stand.
+    const OWN_LISTS = {
+      "leave/(leave)": ["OwnLeaveListSkeleton"],
+      "leave/(leave)/attendance": ["loading-leave-pager", "OwnAttendanceDaysSkeleton"],
+      "leave/(work)/extra-work": ["CompLeaveLineSkeleton", "OwnNotesListSkeleton"],
+      "leave/(work)/expenses": ["OwnClaimsListSkeleton"],
+    };
+    for (const [route, drawn] of Object.entries(OWN_LISTS)) {
+      for (const part of drawn) expect(sourceOf(route), route).toContain(part);
+      expect(shapeOf(route), `${route} traces its own rows, not a shape`).toBeUndefined();
+    }
     // A person's page (3.4): the Profile traces its card; the history (2.4) mirrors /leave,
     // requests and the month, under a painted header and tabs.
     expect(sourceOf("people/[id]")).toContain("loading-profile");

@@ -250,7 +250,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "text",
-              text: "Your days are on Me, under Attendance, on the Attendance tab, a month at a time. Each row has the start and end times; on a working day, a start or end time that was never recorded reads “Not recorded”.",
+              text: "Your days are on Me, under Attendance, on the Attendance tab, a month at a time. Each day is one line with its start and end times; on a working day, a time that was never recorded reads “Not recorded”. A word is added only when the day was not an ordinary one, such as “Late 22 min”. Tap a day to see how it was recorded, the Owner’s reason, and, for the last 7 days, “Add overtime note”. Something wrong with a day? Ask the Owner to correct it. Corrections sit beside the original; history is never overwritten.",
             },
             {
               kind: "note",
@@ -267,7 +267,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Your leave is on Me, under Attendance.",
+              text: "Your leave is on Me, under Attendance: request leave, change or cancel it, and see how each day was recorded.",
             },
             {
               kind: "steps",
@@ -281,7 +281,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "The request shows as Waiting. The Owner approves or declines it, and you can withdraw it while it waits.",
+              text: "The request shows under Coming up, as Waiting. The Owner approves or declines it, and you can open it and withdraw it while it waits.",
             },
             {
               kind: "note",
@@ -304,22 +304,22 @@ export const ADMIN_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open Me, then Attendance.",
-                "Find the request on the Leave requests tab.",
+                "On the Leave requests tab, tap the request. Coming up is first, the nearest on top; then Past.",
                 "Tap Change, Ask to cancel or Withdraw.",
                 "Confirm.",
               ],
             },
             {
               kind: "example",
-              text: "Waiting means the Owner has not decided. Approved and Not approved are the Owner’s decision. Withdrawn is you taking it back. Replaced means a change took its place. Cancelled means the leave was cancelled.",
+              text: "Waiting, with an hourglass, means the Owner has not decided. Approved and Not approved are the Owner’s decision. Withdrawn is you taking it back. Replaced means a change took its place. Cancelled means the leave was cancelled.",
             },
             {
               kind: "next",
-              text: "The status word on the row updates. A change to approved leave stands as a new request that names what it changes, such as “Change of leave on 1 Feb – 3 Feb 2027”; the approved leave stays as it is until the Owner decides.",
+              text: "The word on the row updates. A change to approved leave stands as a new request that names what it changes, such as “Change of leave on 1 Feb – 3 Feb 2027”; the approved leave stays as it is until the Owner decides.",
             },
             {
               kind: "note",
-              text: "Each request row shows only what you can do next.",
+              text: "An opened request shows only what you can do next. All the requests you took back are behind the last line of the list, such as “2 withdrawn”.",
             },
           ],
           link: { href: "/leave", label: "Open Attendance" },
@@ -332,7 +332,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Me has a row called Claims, with two tabs: Extra work and Expenses.",
+              text: "Me has a row called Claims, with two tabs, Extra work and Expenses: note overtime and days off worked, and claim what you spent for work.",
             },
             {
               kind: "steps",
@@ -344,7 +344,11 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "Watch the status on the row. The Owner decides every entry.",
+              text: "The Owner decides every entry; an hourglass means it still waits. Tap an entry for the rest: the Owner’s answer, the receipt photo, or Withdraw on a claim that waits.",
+            },
+            {
+              kind: "text",
+              text: "Expenses are grouped by where they stand, each saying how many: To be paid first, with its sum, then Waiting for the Owner, Rejected and Paid. On Extra work, the Comp leave line at the top says what you have to use; tap it to see each day granted.",
             },
             {
               kind: "note",
@@ -352,7 +356,7 @@ export const ADMIN_GUIDE: Guide = {
             },
           ],
           link: { href: "/leave/extra-work", label: "Open Claims" },
-          keywords: ["overtime", "expenses", "claim", "extra work"],
+          keywords: ["overtime", "expenses", "claim", "extra work", "to be paid", "receipt"],
         },
       ],
     },
@@ -2380,13 +2384,17 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6 pm.",
+              text: "Alerts holds your notifications, each one a tap away from what it is about. It is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6 pm.",
+            },
+            {
+              kind: "text",
+              text: "An alert is one line: who did what, then the one thing worth knowing. The rest is on the screen it opens. An hourglass means it still waits for you. When one person does the same thing several times in a day, it is one line, such as “Ria finished 3 tasks”: tap it to see them under it. “11+” means older ones of that day are still to come: “Show older” brings them.",
             },
             {
               kind: "steps",
               steps: [
                 "Tap the bell.",
-                "Choose All or Unread.",
+                "Choose All or Unread. Unread says how many.",
                 "Tap an alert to open what it is about.",
                 "Tap Mark all read when you are done.",
               ],
@@ -2397,7 +2405,7 @@ export const ADMIN_GUIDE: Guide = {
             },
           ],
           link: { href: "/notifications", label: "Open Alerts" },
-          keywords: ["bell", "unread", "mark all read"],
+          keywords: ["bell", "unread", "mark all read", "hourglass", "grouped"],
         },
         {
           id: "admin-push",

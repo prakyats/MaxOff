@@ -10,6 +10,7 @@ export {
   LEAVE_PAGE_SIZE,
   listApprovedLeaveBetween,
   listLeaveBetween,
+  listOwnLeave,
   listRequests,
   type LeaveSpan,
 } from "./data/leave";
@@ -19,9 +20,11 @@ export { pendingLeaveDetail } from "./domain/review";
 /** Comp leave credits (3b.2): the balance for the leave form and the cards, the credit history. */
 export { getCompBalance, listCompDates, listCredits, readOwnCompLeave } from "./data/credits";
 export { CompLeaveCard } from "./components/comp-leave-card";
+export { CompLeaveLineSkeleton } from "./components/comp-leave-line-layout";
 export { compBalanceWords, compLeaveLine, type CompBalance } from "./domain/credits";
 /** The single approval, for the Approvals delayed send (`app/api/approvals/approve`). */
 export { approveLeave } from "./actions/review";
-/** The balance strip leading Attendance & leave (PP-crew-1, V5b). */
+/** The balance that leads Attendance (PP-crew-1, V5b), and the list's loading outline. */
 export { leaveTakenThisMonth } from "./domain/balance";
 export { LeaveBalanceStrip, LeaveBalanceStripSkeleton } from "./components/leave-balance-strip";
+export { OwnLeaveListSkeleton } from "./components/own-leave-layout";

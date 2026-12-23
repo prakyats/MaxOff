@@ -468,11 +468,18 @@ test.describe("the Owner's Billing section, v2.5", () => {
       });
       await page.goto("/notifications");
       await hydrated(page);
+      // One person's alerts of one kind on one day are one line (23 Dec 2026): the widths' own notices, all
+      // from the same Admin, may stand folded under "Local added 3 deliverables".
+      const several = page.locator('[data-slot="notification-several"] button', {
+        hasText: /added \d+ deliverables/,
+      });
+      for (const line of await several.all()) await line.click();
       const notice = page
         .locator('[data-slot="notification-row"]')
-        .filter({ hasText: `${project}: a deliverable isn't priced` });
+        .filter({ hasText: project })
+        .filter({ hasText: "Late extra" });
       await expect(notice).toHaveCount(1);
-      await expect(notice).toContainText(`"Late extra" was added to ${next.label}.`);
+      await expect(notice).toContainText(next.label);
       await expect(notice).not.toContainText("₹");
       await notice.getByRole("link").click();
       await expect(page).toHaveURL(

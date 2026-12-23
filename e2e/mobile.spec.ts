@@ -164,6 +164,7 @@ const SCREENS = [
   // PP-crew-3 (V5b): the no-access page under its standard header.
   { path: "/forbidden", role: "staff" },
   { path: "/leave", role: "staff" },
+  { path: "/leave/extra-work", role: "staff" },
   { path: "/leave/expenses", role: "staff" },
   { path: "/leave/expenses", role: "admin" },
   { path: "/my-day", role: "staff" },
@@ -268,6 +269,7 @@ const LARGE_TEXT_SCREENS = {
     "/reports",
     "/leave",
     "/leave/attendance",
+    "/leave/extra-work",
     "/leave/expenses",
     "/me",
     "/clients",
@@ -282,6 +284,7 @@ const LARGE_TEXT_SCREENS = {
     "/my-day",
     "/leave",
     "/leave/attendance",
+    "/leave/extra-work",
     "/leave/expenses",
     "/me",
     "/tasks",

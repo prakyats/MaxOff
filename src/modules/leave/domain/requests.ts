@@ -318,6 +318,11 @@ export function pairState(pair: LeavePair): { status: LeaveState; label: string 
   return { status: state, label: LEAVE_STATE_LABELS[state] };
 }
 
+/** Whether a split day's halves stand differently (one cancelled or changed on its own). */
+export function pairDiffers(pair: LeavePair): boolean {
+  return new Set(pair.halves.map((half) => half.state)).size > 1;
+}
+
 /**
  * What the member may do with a split day (mirrors `leave_withdraw` / `leave_request_change`):
  * **Withdraw** while it waits, one call for both halves (any waiting half's id: the function

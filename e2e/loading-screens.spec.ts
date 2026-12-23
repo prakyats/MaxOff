@@ -3,7 +3,7 @@ import { type Page, type Request, type TestInfo } from "@playwright/test";
 import { seedAppSpeed } from "./app-speed";
 import { expect, test } from "./fixtures";
 
-import { addISTDays, istInstant, todayIST } from "../src/core/time";
+import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time";
 import { SIDEBAR_COOKIE } from "../src/core/ui/shell/sidebar-state";
 
 import {
@@ -84,6 +84,7 @@ type Fixture =
   | "task page"
   | "meeting page"
   | "notification"
+  | "own pages"
   | "client work"
   | "revenue"
   | "revenue months"
@@ -117,18 +118,17 @@ type LoadingScreen = {
   phoneWidth?: number;
 };
 
+/** A calm list's first row: on a laptop its columns' names stand over it, held and settled alike. */
+const FIRST_PLAIN_ROW = '[data-slot="loading-plain-rows"] li:not([data-slot="plain-names"])';
+
 const ALERTS: Record<string, Point> = {
-  // 5B decision 10: the "All | Unread" filter, then the first day heading.
+  // One row of controls (23 Dec 2026), then the first day heading and its rows, as this role has them.
   filter: {
     held: '[data-slot="alerts-filter"]',
     settled: '[data-slot="alerts-filter"]',
   },
-  "unread line": {
-    held: '[data-slot="loading-notifications"] > :first-child',
-    settled: '[data-slot="notification-bar"]',
-  },
   "first heading": {
-    held: '[data-slot="loading-notifications"] > :nth-child(2)',
+    held: '[data-slot="loading-notifications"] > :first-child',
     settled: '[data-slot="notification-group"] > h2',
   },
   "first row": {
@@ -1147,7 +1147,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // 5.1: Alerts, every role: the filter (5B), the "N unread" line, the day heading, the rows.
+  // 5.1: Alerts, every role: the row of controls, the day heading, the rows.
   ...(["owner", "admin", "staff"] as const).map((role): LoadingScreen => ({
     role,
     path: "/notifications",
@@ -1236,7 +1236,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // The Crew's leave (own comp leave in one read): the balance strip, then the requests under it.
+  // The Crew's leave (own comp leave in one read): the balance line, then the requests under it.
   {
     role: "staff",
     path: "/leave",
@@ -1248,8 +1248,84 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         settled: 'main [data-slot="leave-balance"]',
       },
       requests: {
-        held: '[data-slot="loading-leave-balance"] ~ [data-slot="loading-state"]',
+        held: '[data-slot="loading-leave-balance"] + *',
         settled: 'main [data-slot="leave-balance"] + *',
+      },
+    },
+  },
+  // The calm Attendance and Claims (owner 23 Dec 2026), as an Admin who has a leave ahead, a note and a
+  // claim: each list's name and its first row. The leave in its groups:
+  {
+    role: "admin",
+    path: "/leave",
+    marker: 'data-slot="loading-leave-balance"',
+    hold: "/rest/v1/rpc/own_comp_leave",
+    fixture: "own pages",
+    trace: {
+      "first group": {
+        held: '[data-slot="loading-plain-group"]',
+        settled: 'main [data-slot="leave-ahead"]',
+      },
+      "first request": {
+        held: FIRST_PLAIN_ROW,
+        settled: 'main [data-slot="leave-row"]',
+      },
+    },
+  },
+  // the month switcher, then a line a day (their day is started by `auth.setup.ts`):
+  {
+    role: "admin",
+    path: "/leave/attendance",
+    marker: 'data-slot="loading-leave-pager"',
+    hold: "/rest/v1/rpc/working_day_rule",
+    trace: {
+      "month switcher": {
+        held: '[data-slot="loading-leave-pager"]',
+        settled: 'main [data-slot="leave-pager"]',
+      },
+      "first day": {
+        held: FIRST_PLAIN_ROW,
+        settled: 'main [data-slot="own-day"]',
+      },
+    },
+  },
+  // the comp leave line, the notes under their name and Add note:
+  {
+    role: "admin",
+    path: "/leave/extra-work",
+    marker: 'data-slot="loading-comp-leave-card"',
+    hold: "/rest/v1/extra_work_notes",
+    fixture: "own pages",
+    trace: {
+      "comp leave": {
+        held: '[data-slot="loading-comp-leave-card"]',
+        settled: 'main [data-slot="comp-leave-card"]',
+      },
+      "the notes' name": {
+        held: '[data-slot="loading-plain-group"]',
+        settled: 'main [data-slot="extra-work"]',
+      },
+      "first note": {
+        held: FIRST_PLAIN_ROW,
+        settled: 'main [data-slot="extra-work-note"]',
+      },
+    },
+  },
+  // and the claims by where they stand, Add expense beside the first group's name.
+  {
+    role: "admin",
+    path: "/leave/expenses",
+    marker: 'data-slot="loading-own-claims"',
+    hold: "/rest/v1/expense_claims",
+    fixture: "own pages",
+    trace: {
+      "first group": {
+        held: '[data-slot="loading-plain-group"]',
+        settled: "main section",
+      },
+      "first claim": {
+        held: FIRST_PLAIN_ROW,
+        settled: 'main [data-slot="expense-claim"]',
       },
     },
   },
@@ -1327,6 +1403,55 @@ async function makeFixture(
       link: "/leave",
     });
     return { remove: () => serviceDelete(`notifications?id=eq.${row.id}`) };
+  }
+  if (fixture === "own pages") {
+    // One row for that member on the screen at hand, decided already, so nothing of theirs waits for the
+    // Owner on the screens other specs read.
+    const [id, ownerId] = await Promise.all([
+      memberIdOf(USERS[role].email),
+      memberIdOf(owner.email),
+    ]);
+    const at = systemClock().toISOString();
+    const decided = { member_id: id, decided_by: ownerId, decided_at: at };
+    const make = async (table: string, row: Record<string, unknown>) => {
+      const made = await serviceInsert<{ id: string }>(table, { ...row, ...decided });
+      return { remove: () => serviceDelete(`${table}?id=eq.${made.id}`) };
+    };
+    if (prefix.includes("/leave/extra-work")) {
+      // The widths run side by side as one person, and a day takes one note of a kind.
+      const width = ["desktop", "mobile", "mobile-lg"].findIndex((name) =>
+        prefix.includes(` ${name} `),
+      );
+      return make("extra_work_notes", {
+        work_date: addISTDays(todayIST(), -width),
+        kind: prefix.includes(" rail ") ? "day_off" : "overtime",
+        note: `${prefix}note`,
+        state: "reviewed",
+        decision: "no_comp_leave",
+      });
+    }
+    if (prefix.includes("/leave/expenses")) {
+      const [category] = await serviceSelect<{ id: string }>(
+        "list_items?list_key=eq.expense_category&name=eq.Travel&archived_at=is.null&select=id",
+      );
+      return make("expense_claims", {
+        expense_date: todayIST(),
+        amount: 80,
+        category_id: category?.id,
+        note: `${prefix}claim`,
+        state: "paid",
+        paid_on: todayIST(),
+        paid_by: ownerId,
+        paid_at: at,
+      });
+    }
+    return make("leave_requests", {
+      type: "leave",
+      start_date: addISTDays(todayIST(), 200),
+      end_date: addISTDays(todayIST(), 200),
+      state: "approved",
+      source: "form",
+    });
   }
   if (fixture === "app speed") {
     await seedAppSpeed();

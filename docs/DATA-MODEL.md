@@ -755,6 +755,14 @@ leave_requests       id, member_id, type leave_type, start_date, end_date, reaso
                      the two Owner routes attendance_decide(correct, comp_leave) and
                      leave_owner_edit(comp_leave) at 1.0; a 2.x gate comp leave carries null.
                      Under protect_columns)
+                     -- own_leave_page(p_limit, p_offset) (the calm Leave requests, owner 23 Dec 2026,
+                     -- migration own_leave_page, expand-only; pgTAP 228): the caller's own requests by
+                     -- their dates, 20 a page: coming (end_date >= today, IST) by the nearest start, then
+                     -- past by the latest; each with the leave it changes (original_type / _start / _end),
+                     -- has_open_change and total = how many are paged. The withdrawn ones are on no page of
+                     -- their own: every page ends with all of them, the latest first (the list's last line
+                     -- says the whole number). Security invoker + member_id = auth.uid(), so the Owner gets
+                     -- none of the team's here; a person's page (Owner) keeps its own read, newest first.
 extra_work_notes     id, member_id, work_date (IST, today or up to 7 days back), kind ('overtime'|'day_off'),
                      duration_minutes null (overtime only, rough), note (required), state ('submitted'|'reviewed'),
                      decision null ('granted'|'no_comp_leave'), day_marked_worked bool (day_off only),
@@ -2339,6 +2347,17 @@ notifications        id, org_id, recipient_id → members (cascade), actor_id nu
                      -- each with the newest row's actor_id and the actor's full_name and avatar_file_id from
                      -- member_directory (null outside the caller's directory). Security invoker, own rows.
                      -- notifications_inbox stays (unused by the app).
+                     -- The calm Alerts (owner 23 Dec 2026, migration calm_alerts_waiting, expand-only; pgTAP
+                     -- 227) adds five columns, last: waiting = the line holds a request the caller still has
+                     -- to decide (leave_requested, early_leave_requested, extra_work_submitted,
+                     -- expense_submitted, task_request_created, a task handed in to this Admin or on to the
+                     -- Owner, a reminder about one task, or a day this very absent_check run proposed: its
+                     -- events and its alert share one moment), read under the caller's own policies, false
+                     -- for any other kind, so always for Crew; record = entity_id, so a task told of twice
+                     -- is one task; more = an older entry of the same kind, person and IST day comes after it
+                     -- (a line over them says "11+"); one_actor = all it stands for is one person's doing, so
+                     -- "Asha added 8 deliverables" is said of nobody else's; roster = the active team's full names for
+                     -- nameShortener, first row only, team.view only. Never an amount.
                      -- Never purged in 5A (kickoff 5 decision 4); from 5B a daily job removes READ rows older than 90 days
                      -- (owner decision 2026-10-01, PROGRESS "5B decisions" (11)); unread rows stay. Money never in title, body, link or payload.
                      -- public.notifications_remove_read(p_now, p_dry_run default true) (service_role; read rows created
@@ -2733,7 +2752,7 @@ No table or column changes. New functions (security invoker unless noted; `revok
 - Row predicates (immutable): `app.task_is_overdue(state, due_at, held_at, now)`, `app.deliverable_status(item_state, planned_date, project_state, project_held_at, today)` → done / overdue / on_track / on_hold / null, and since v3.0.2 `app.deliverable_period_date(planned, period_end, delivery)` and the six-argument `app.deliverable_status(item_state, planned_date, period_date, project_state, project_held_at, today)` → done / on_hold / overdue / **no_date** / on_track (read by `report_*_v2`, `app.deliverables_by_admin` and `app.eod_report_payload`; E1 stays dated-only), `app.attendance_bucket(state, final_status)` → waiting / not_started / the decided status, `app.attendance_is_in(state, final_status, started_at)`.
 - Per organisation: `app.decisions_waiting(org)` (jsonb: one count per Approvals group and `total`), `app.tasks_overdue(org, now)` (setof tasks), `app.deliverables_by_admin(org, today)` (per client Admin now: overdue, on_track, on_hold, due_next_3_days, done_today, status behind / at_risk / on_track).
 - The morning message: `app.morning_message_payload(org, now)` (version 2), `app.morning_message_title(jsonb)`, `app.morning_message_text(jsonb)`; `public.morning_message_preview()` (security definer, the Owner only). `public.digest_daily` re-created to write it with one push delivery. It is a push only since 23 Dec 2026 (migration `20261223034400_morning_message_push_only`, pgTAP 221: `always_email` off for `owner_digest`, an email of it still waiting recorded `failed` / `push_only`). Its pg_cron row (`digest_daily`, `30 2 * * *` UTC = 08:00 IST), gone since 6.5, is back since v4.10.2 (migration `20261222145526_v4102_morning_message_schedule`); pgTAP 145 lists every pg_cron job.
-- Re-created with the same signatures: `app.owner_digest_payload` (overdue by `task_is_overdue`; attendance gains `waiting`, a waiting day is never present), `app.eod_report_payload` (version 2: `strip`, `attendance.counts.in` / `not_started`, a waiting day's status null, tasks in one list, `client_work` per Admin `status`, `pace`, `overdue` group, no `approved`), `app.eod_report_text`, `app.client_work_alerts` (the Owner's E1 escalation and Q9 reminder recorded, not sent). `notification_kinds` descriptions say "deliverables".
+- Re-created with the same signatures: `app.owner_digest_payload` (overdue by `task_is_overdue`; attendance gains `waiting`, a waiting day is never present), `app.eod_report_payload` (version 2: `strip`, `attendance.counts.in` / `not_started`, a waiting day's status null, tasks in one list, `client_work` per Admin `status`, `pace`, `overdue` group, no `approved`), `app.eod_report_text` (one is singular since migration `eod_report_words`, 23 Dec 2026: "1 task completed"; pgTAP 229), `app.client_work_alerts` (the Owner's E1 escalation and Q9 reminder recorded, not sent). `notification_kinds` descriptions say "deliverables".
 - Migration `20261130140505_v31_morning_escalated` (advisor 30 Nov): `app.morning_message_payload` / `_text` re-created; each `behind` row gains `escalated` (overdue deliverables whose E1 notice to that Admin counts and whose `item_overdue_escalate_hours` have passed, read from the notices, never from the escalation row), `told_at` and `told_days` ("Ravi: 3 overdue · 2 escalated (told 2 days ago)"; escalated rows first, the oldest told first).
 - Migration `20261130151500_v31_one_truth_yours` (after v3.0.1, advisor 30 Nov): re-creates `app.client_work_alerts` (v3.0.1's body from `20261130134139`, which sorts before v3.1, + v3.1's two edits), `app.eod_report_payload` (v3.1's v2 + v3.0.1's "Yours" attribution from `20261130140244`, which sorts after v3.1, the overdue-now group included), `app.deliverables_by_admin` (an Owner-run client under `admin_id` null, "Yours"), `app.morning_message_payload` (never escalated about an Owner-run client) and `app.morning_message_text` ("Yours"). pgTAP 90 and 151 prove both releases' rules on the final schema.
 - **Superseded, still callable (expand-only):** `app.owner_digest_text` (no writer since `digest_daily` writes the morning message; kept for a digest row written before), `public.owner_digest_preview` (the old daily sample; `/diagnostics/digest` shows the weekly one, `/diagnostics/morning` the morning message), `app.client_items_overdue` (already unread). `app.owner_digest_payload` is not superseded: the weekly digest and the morning message's held-back / unreachable lines read it.

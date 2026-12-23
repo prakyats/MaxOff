@@ -7,6 +7,7 @@ import {
   expectBackStack,
   memberIdOf,
   openApprovals,
+  openPanel,
   openReview,
   resetAttendanceAndLeave,
   rpcAs,
@@ -31,7 +32,15 @@ const PASSWORD = "split-local-password";
 const person = (info: TestInfo) => `split-${info.project.name}@maxoff.local`;
 const isPhone = (info: TestInfo) => info.project.name.startsWith("mobile");
 
-/** A request row: a card on a phone, a table row on a laptop. */
+/** The split day on the member's own list: which half is comp leave is said there. */
+const SPLIT_ROW = "Full day · ½ comp (morning) + ½ leave";
+
+/** The member's own request, at every width. */
+function ownRow(page: Page, text: string): Locator {
+  return page.locator('[data-slot="leave-row"]').filter({ hasText: text }).first();
+}
+
+/** The Owner's view of a person: a card on a phone, a table row on a laptop. */
 function row(page: Page, info: TestInfo, ...texts: string[]): Locator {
   let found = isPhone(info) ? page.locator('[data-slot="data-card"]') : page.locator("tbody tr");
   for (const text of texts) found = found.filter({ hasText: text });
@@ -93,9 +102,14 @@ test("the member asks for a full day: ½ comp + ½ leave, in one go", async ({ p
   await form.getByRole("button", { name: "Request full day" }).click();
   await expect(form).toBeHidden();
 
-  // One card for the two halves, waiting.
-  const pair = row(page, info, "Full day · ½ comp + ½ leave");
+  // One row for the two halves, waiting; its panel says which half is which, with one Withdraw.
+  const pair = ownRow(page, SPLIT_ROW);
   await expect(pair).toContainText("Waiting");
+  const panel = await openPanel(pair);
+  await expect(panel.locator('[data-slot="leave-pair-half"]')).toHaveCount(2);
+  await expect(panel.getByRole("button", { name: "Withdraw", exact: true })).toHaveCount(1);
+  await page.goBack();
+  await expect(panel).toBeHidden();
   await expect
     .poll(async () =>
       (await halves(memberId)).map((h) => `${h.half}:${h.state}:${h.credit_days ?? "-"}`),
@@ -133,17 +147,10 @@ test("the member asks to cancel only the leave half; the comp half stays", async
 }, info) => {
   await signIn(page, person(info), PASSWORD);
   await page.goto("/leave");
-  const pair = row(page, info, "Full day · ½ comp + ½ leave");
+  const pair = ownRow(page, SPLIT_ROW);
   await expect(pair).toContainText("Approved");
-  if (isPhone(info)) {
-    await pair.click();
-    await page
-      .locator('[data-slot="detail-sheet"]')
-      .getByRole("button", { name: "Ask to cancel the afternoon" })
-      .click();
-  } else {
-    await pair.getByRole("button", { name: "Ask to cancel the afternoon" }).click();
-  }
+  const panel = await openPanel(pair);
+  await panel.getByRole("button", { name: "Ask to cancel the afternoon" }).click();
   await page.getByRole("button", { name: "Ask to cancel", exact: true }).click();
   const [afternoon] = (await halves(memberId)).filter((h) => h.half === "afternoon");
   await expect
@@ -174,7 +181,15 @@ test("the member asks to cancel only the leave half; the comp half stays", async
   );
   expect(Number(credit?.used_days)).toBe(0.5);
   await page.reload();
-  await expect(row(page, info, "Full day · ½ comp + ½ leave")).toContainText("One half approved");
+  const left = ownRow(page, SPLIT_ROW);
+  await expect(left).toContainText("One half approved");
+  // How the other half stands: beside it on a laptop, in its panel on a phone.
+  const other = left.locator('[data-slot="leave-row-note"]');
+  await expect(other).toContainText("Afternoon cancelled at your request");
+  await expect(other).toBeVisible({ visible: !isPhone(info) });
+  const opened = await openPanel(left);
+  await expect(opened.locator('[data-slot="leave-pair-half"]').last()).toContainText("Cancelled");
+  await expect(opened).toContainText("Cancelled at your request.");
 });
 
 test("the Owner corrects a day to ½ comp + ½ leave, then makes the afternoon comp too", async ({

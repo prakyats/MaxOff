@@ -4,7 +4,7 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 
 import { LeaveTabs, WORK_TABS } from "../leave-tabs";
 
-const DESCRIPTION = "Note overtime and days off worked, and claim what you spent for work.";
+const HELP = "Note overtime and days off worked, and claim what you spent for work.";
 
 /**
  * The member's extra work and expense claims (5B decision 3): two views, `/leave/extra-work`
@@ -17,7 +17,7 @@ const DESCRIPTION = "Note overtime and days off worked, and claim what you spent
 export default function WorkLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <PageHeader title="Claims" description={DESCRIPTION} help={DESCRIPTION} />
+      <PageHeader title="Claims" help={HELP} />
       <LeaveTabs tabs={WORK_TABS} label="Claims" />
       {children}
     </>

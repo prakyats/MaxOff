@@ -32,6 +32,8 @@ export {
   unpaidTotal,
   unpaidSoFar,
 } from "./domain/claims";
+/** The member's own claims (23 Dec 2026): their loading outline; the list is a client component. */
+export { OwnClaimsListSkeleton } from "./components/own-claims-layout";
 export { ExpensesToPayRow } from "./components/expenses-to-pay-row";
 export {
   PAY_CARD,
