@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(241);
+select plan(251);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -601,9 +601,16 @@ select pg_temp.act_as('system');
 select is(pg_temp.read('crew', 't') -> 'waiting', '[]'::jsonb, 'left out: it holds nothing up');
 rollback to savepoint at_limit;
 select is(pg_temp.start('w2', 'crew2', 't', 10), 'resume', 'its page asks again');
-update public.handin_files set updated_at = now() - interval '16 minutes', last_moved_at = now() - interval '16 minutes' where id = pg_temp.fx('w2');
-select is((select row(v ->> 'stuck', v ->> 'at_limit')::text from pg_temp.row('crew', 't', 'w2') v), row('true', 'false')::text,
-  'from then on Google''s new answer counts: nothing for 15 minutes, and it is stuck');
+update public.handin_files set updated_at = now() - interval '9 hours', last_moved_at = now() - interval '9 hours' where id = pg_temp.fx('w2');
+select is((select row(v ->> 'stuck', v ->> 'at_limit')::text from pg_temp.row('crew', 't', 'w2') v), row('false', 'true')::text,
+  'and is closed before Google answers: asking doesn''t end the wait');
+select is(pg_temp.done_says('crew', 't'), 'Bea Second is still uploading 1 file. Wait for it, or leave it out.', 'so Mark done waits for it');
+select pg_temp.act_as('crew2');
+select public.handin_file_failed(pg_temp.fx('w2'), 'gave_up');
+select pg_temp.act_as('system');
+select is(pg_temp.start('w2', 'crew2', 't', 10), 'resume', 'one that failed for something else, and is sent again');
+select is((select row(v ->> 'stuck', v ->> 'at_limit')::text from pg_temp.row('crew', 't', 'w2') v), row('false', 'false')::text,
+  'no longer waits for the limit of before');
 rollback to savepoint at_limit;
 select pg_temp.act_as('service_role');
 select public.handin_session_set(pg_temp.fx('w2'), 'sub-a', 'folder-t', 'sealed-w2');
@@ -792,6 +799,11 @@ select is((select row(state, failed_reason, session_uri_encrypted, drive_file_id
   row('failed', 'damaged', null::text, 'drive-torn')::text, 'its session is over; what arrived is remembered');
 select is((select v -> 'drive_file_id' from pg_temp.row('adm_c', 'torn_task', 'torn') v), 'null'::jsonb, 'nobody is offered to open it');
 savepoint left_out_damaged;
+select pg_temp.act_as('service_role');
+select is(public.handin_file_done(pg_temp.fx('torn'), 'drive-torn', 30, repeat('a', 32), 'folder-' || pg_temp.fx('torn_task'), null), 'failed',
+  'named once more with nothing to compare: still the damaged one');
+select pg_temp.act_as('system');
+select is((select row(state, failed_reason, md5_drive <> md5_page)::text from pg_temp.f('torn')), row('failed', 'damaged', true)::text, 'and it stays known as that');
 select pg_temp.act_as('crew');
 select public.handin_file_left_out(pg_temp.fx('torn'));
 select pg_temp.act_as('system');
@@ -854,10 +866,22 @@ select public.handin_cleanup_done(pg_temp.fx('torn'), true);
 select pg_temp.act_as('system');
 select is((pg_temp.row('crew', 'torn_task', 'torn') ->> 'can_put_back')::boolean, false, 'and Put back isn''t offered: nothing whole of it is there');
 rollback to savepoint on_its_way_again;
--- The page couldn't check the bytes, and names the damaged copy as the one it sent: same name, folder and size.
+-- The page couldn't check the bytes, or its call for the damaged copy comes twice: same name, folder and size.
 select pg_temp.act_as('service_role');
 select is(public.handin_file_done(pg_temp.fx('torn'), 'drive-torn', 30, repeat('a', 32), 'folder-' || pg_temp.fx('torn_task'), null), 'failed',
   'the damaged copy is never taken for the good one');
+select is(public.handin_file_done(pg_temp.fx('torn'), 'drive-torn', 30, repeat('a', 32), 'folder-' || pg_temp.fx('torn_task'), repeat('b', 32)), 'failed',
+  'nor when its own call comes once more');
+select pg_temp.act_as('system');
+select is((select row(state, failed_reason, session_uri_encrypted, drive_file_id, damaged_copies)::text from pg_temp.f('torn')),
+  row('uploading', null::text, 'sealed-again', null::text, array['drive-torn'])::text, 'and the upload in its place goes on');
+-- A server of before this version looks into the folder without putting that copy away first.
+select pg_temp.act_as('crew');
+select public.handin_file_left_out(pg_temp.fx('torn'));
+select pg_temp.act_as('service_role');
+select is(public.handin_left_out_finished(pg_temp.fx('torn'), 'drive-torn'), false, 'left out, and found in the folder: it isn''t the file either');
+select is((select row(drive_file_id, cleanup)::text from pg_temp.f('torn')), row(null::text, 'cancel')::text, 'nothing would bring it back as the file');
+select is(public.handin_left_out_finished(pg_temp.fx('torn'), 'drive-torn-whole'), true, 'the one sent after it is');
 select pg_temp.act_as('system');
 rollback to savepoint on_its_way_again;
 -- It arrives damaged a second time, and is sent a third.

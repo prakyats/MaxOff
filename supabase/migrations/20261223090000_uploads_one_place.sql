@@ -35,7 +35,7 @@ alter table public.handin_files
   add column google_limit_at timestamptz,
   add column damaged_copies text[] not null default '{}';
 comment on column public.handin_files.google_limit_at is
-  'v5.5: Google refused it for its daily limit, then; null once it is asked for again. While an uploading file has it, '
+  'v5.5: Google refused it for its daily limit, then; null once Google takes it. While an uploading file has it, '
   'the file waits for Google, not for its page: it isn''t stuck, and Mark done waits for it.';
 comment on column public.handin_files.damaged_copies is
   'v5.5: Drive ids of copies of it that arrived damaged and are still in Drive while it is sent again. They go to '
@@ -423,9 +423,10 @@ begin
   if v_row.id is not null then
     -- Its page is back: on its way again from now, before the first byte moves (five seconds back, so
     -- handin_progress takes the first report). A copy that arrived damaged stays named on it until the new one has its
-    -- session (handin_session_set).
+    -- session, and one that waits for Google's daily limit goes on waiting until Google takes it (handin_session_set).
     update public.handin_files
-    set state = 'uploading', failed_reason = null, updated_at = now(), google_limit_at = null,
+    set state = 'uploading', failed_reason = null, updated_at = now(),
+        google_limit_at = case when state = 'uploading' then google_limit_at end,
         last_moved_at = greatest(last_moved_at, now() - interval '5 seconds')
     where id = v_row.id;
     return jsonb_build_object('outcome', 'resume', 'file_id', v_row.id, 'version', v_version,
@@ -523,14 +524,17 @@ begin
   if v_row.state not in ('uploading', 'failed') then
     return v_row.state;
   end if;
+  -- The copy that arrived damaged before, named once more (it has the same name, folder and size): nothing changes, and
+  -- what is being sent in its place goes on.
+  if p_drive_file_id = any (v_row.damaged_copies)
+     or (p_drive_file_id = v_row.drive_file_id and v_row.md5_page <> v_row.md5_drive) then
+    return 'failed';
+  end if;
   if p_size is distinct from v_row.size_bytes then
     v_fail := 'size_mismatch';
   elsif p_parent_id is distinct from v_row.drive_parent_id then
     v_fail := 'wrong_folder';
   elsif v_md5_page is not null and v_md5_drive is not null and v_md5_page <> v_md5_drive then
-    v_fail := 'damaged';
-  -- The copy that arrived damaged before, not the one just sent: it has the same name, folder and size.
-  elsif p_drive_file_id = any (v_row.damaged_copies) then
     v_fail := 'damaged';
   end if;
   if v_fail is not null then
@@ -1368,6 +1372,38 @@ begin
 end;
 $$;
 
+-- The file a Leave out found finished in Drive after all (v5.0). v5.5: never the copy that arrived damaged; that one goes
+-- to the trash for itself (handin_damaged_put_away), and a Put back must not bring it back as the file.
+create or replace function public.handin_left_out_finished(p_file_id uuid, p_drive_file_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.handin_files;
+begin
+  if nullif(btrim(coalesce(p_drive_file_id, '')), '') is null then
+    perform app.fail('VALIDATION', 'A Drive file id is needed.');
+  end if;
+  select h.* into v from public.handin_files h where h.id = p_file_id for update;
+  if v.id is null then
+    perform app.fail('NOT_FOUND', 'This file does not exist.');
+  end if;
+  -- Only a left-out file; one already trashed (or owed a trash or a put back) is left as it is.
+  if v.state <> 'left_out' or v.trashed_at is not null or v.cleanup in ('trash', 'untrash')
+     or p_drive_file_id = any (v.damaged_copies) then
+    return false;
+  end if;
+  update public.handin_files
+  set drive_file_id = coalesce(v.drive_file_id, p_drive_file_id), cleanup = 'trash',
+      cancel_session_encrypted = null, cleanup_failed_at = null, cleanup_error = null,
+      updated_at = now()
+  where id = v.id;
+  return true;
+end;
+$$;
+
 -- What became of a copy that arrived damaged, once the good one is in or the file was left out: it is in Drive's trash,
 -- or somebody had removed, renamed or moved it, and it stays as it is. Either way it is off the list.
 create function public.handin_damaged_put_away(p_file_id uuid, p_drive_file_id text, p_trashed boolean)
@@ -1416,8 +1452,8 @@ $$;
 revoke all on function public.handin_file_at_limit(uuid) from public, anon, authenticated;
 grant execute on function public.handin_file_at_limit(uuid) to service_role;
 comment on function public.handin_file_at_limit(uuid) is
-  'v5.5, service_role only: Google refused a file for its daily limit. It stays on its way until it is asked for again '
-  '(handin_file_start) and answered.';
+  'v5.5, service_role only: Google refused a file for its daily limit. It stays on its way until Google takes it '
+  '(handin_session_set) or somebody leaves it out.';
 
 -- Google itself said there is no room (its count is newer than ours): the file isn't on its way, and the Owner hears it.
 create function public.handin_file_no_room(p_file_id uuid)

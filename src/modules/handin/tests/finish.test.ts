@@ -32,6 +32,8 @@ let changed: string[];
 /** Every call that reached Google, looks included. */
 let calls = 0;
 let googleDown = false;
+/** Google answers, but puts nothing into its trash. */
+let trashDown = false;
 /** What the upload session answers: the finished file's id, still open, or not known any more. */
 let session: string | "open" | "forgotten";
 
@@ -70,6 +72,7 @@ const googleFetch = (async (input: string | URL | Request, init?: RequestInit) =
   const file = drive[id];
   if (!file) return json({}, 404);
   if (init?.method === "PATCH") {
+    if (trashDown) return json({}, 503);
     const { trashed } = JSON.parse(String(init.body)) as { trashed: boolean };
     file.trashed = trashed;
     changed.push(`${trashed ? "trash" : "restore"} ${id}`);
@@ -119,30 +122,42 @@ const client = {
     if (name === "handin_versions") return { data: read, error: null };
     return { data: null, error: null };
   },
+  /** Each table holds one row, and what is asked of it is respected. */
   from(table: string) {
+    const held: Record<string, unknown> =
+      table === "tasks"
+        ? { org_id: "org-1", id: "task-1" }
+        : table === "drive_account"
+          ? {
+              org_id: "org-1",
+              google_sub: "acct-1",
+              state: "connected",
+              refresh_token_encrypted: sealed.refresh,
+              access_token_encrypted: sealed.access,
+              token_expires_at: "2099-01-01T00:00:00Z",
+              root_folder_id: "root-1",
+            }
+          : { ...row };
+    let found = true;
+    const same = (column: string, value: unknown) =>
+      Array.isArray(held[column])
+        ? `{${(held[column] as string[]).join(",")}}` === value
+        : held[column] === value;
+    const ask = (matches: boolean) => {
+      found &&= matches;
+      return chain;
+    };
     const chain = {
       select: () => chain,
-      eq: () => chain,
-      not: () => chain,
-      limit: async () => ({
-        data: (row.damaged_copies as string[]).length > 0 ? [{ ...row }] : [],
-        error: null,
-      }),
-      single: async () => ({
-        data: table === "tasks" ? { org_id: "org-1" } : { ...row },
-        error: null,
-      }),
-      maybeSingle: async () => ({
-        data: {
-          org_id: "org-1",
-          google_sub: "acct-1",
-          refresh_token_encrypted: sealed.refresh,
-          access_token_encrypted: sealed.access,
-          token_expires_at: "2099-01-01T00:00:00Z",
-          root_folder_id: "root-1",
-        },
-        error: null,
-      }),
+      eq: (column: string, value: unknown) => ask(same(column, value)),
+      in: (column: string, values: unknown[]) => ask(values.includes(held[column])),
+      not: (column: string, _: "eq", value: unknown) => ask(!same(column, value)),
+      limit: () => chain,
+      single: async () => ({ data: held, error: null }),
+      maybeSingle: async () => ({ data: found ? held : null, error: null }),
+      // A list, once it is awaited.
+      then: (use: (answer: { data: unknown[]; error: null }) => unknown) =>
+        Promise.resolve({ data: found ? [held] : [], error: null }).then(use),
     };
     return chain;
   },
@@ -220,6 +235,7 @@ const ANY_OTHER_ID = [...NOT_THIS_FILE, ["nothing Google shows", "deleted"]] as 
 
 beforeEach(() => {
   googleDown = false;
+  trashDown = false;
   changed = [];
   calls = 0;
   session = "open";
@@ -441,16 +457,57 @@ describe("a copy that arrived damaged, once the file is sent again (v5.5)", () =
     expect(changed).toEqual(["left alone bad"]);
   });
 
-  it("is looked at again in the morning when Drive didn't answer; the good one is in all the same", async () => {
-    row = { ...row, state: "done", drive_file_id: "mine" };
-    googleDown = true;
-    await runHandinDailyCheck(new Date("2026-12-24T03:35:00Z"));
+  const morning = (day: number) => runHandinDailyCheck(new Date(`2026-12-${day}T03:35:00Z`));
+
+  it("is looked at again in the morning when Drive didn't take it; the good one is in all the same", async () => {
+    trashDown = true;
+    await expect(finish("mine")).resolves.toBe("done");
+    expect(row).toMatchObject({ state: "done", drive_file_id: "mine", damaged_copies: ["bad"] });
+    await morning(24);
+    expect(changed).toEqual([]);
     expect(row.damaged_copies).toEqual(["bad"]);
-    googleDown = false;
-    await runHandinDailyCheck(new Date("2026-12-25T03:35:00Z"));
+    trashDown = false;
+    await morning(25);
     expect(changed).toEqual(["trash bad", "noted bad"]);
-    await runHandinDailyCheck(new Date("2026-12-26T03:35:00Z"));
+    await morning(26);
     expect(changed).toHaveLength(2);
+  });
+
+  it("in the morning too it stays while the file is still on its way", async () => {
+    await morning(24);
+    expect(changed).toEqual([]);
+    expect(row.damaged_copies).toEqual(["bad"]);
+  });
+
+  it("a file left out while Drive didn't answer is put away whole the next morning", async () => {
+    row = {
+      ...row,
+      state: "left_out",
+      cleanup: "cancel",
+      cancel_session_encrypted: sealed.session,
+    };
+    trashDown = true;
+    await expect(leaveOut("file-1", null)).resolves.toEqual({ step: "cancel", ok: false });
+    expect(row).toMatchObject({ damaged_copies: ["bad"], cleanup: "cancel" });
+    trashDown = false;
+    await morning(24);
+    expect(changed).toEqual(["trash bad", "noted bad", "trash mine"]);
+    expect(row).toMatchObject({ damaged_copies: [], cleanup: null, trashed_at: "now" });
+  });
+
+  it("stays remembered while another Google account is connected: nobody looked for it", async () => {
+    row = { ...row, state: "done", drive_file_id: "mine", account_sub: "acct-0" };
+    drive = {};
+    await morning(24);
+    expect(calls).toBe(0);
+    row = { ...row, state: "left_out", cleanup: "trash" };
+    await expect(leaveOut("file-1", null)).resolves.toEqual({
+      step: "trash",
+      ok: false,
+      checkDrive: true,
+    });
+    expect(changed).toEqual([]);
+    expect(row.damaged_copies).toEqual(["bad"]);
   });
 
   it("goes first when the file is left out while it is sent again, so its folder can tell what else came", async () => {
