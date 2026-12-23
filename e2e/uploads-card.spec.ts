@@ -1608,6 +1608,8 @@ test.describe("the place is there from the first paint and nothing moves", () =>
           .toBe(true);
         return JSON.parse(last) as string[];
       };
+      // The chat box's code comes after the page, into the room its outline kept: the last part in.
+      await expect(page.locator('main [data-slot="chat-send"]:visible')).toHaveCount(1);
       const before = await standing();
       expect(before.length).toBeGreaterThan(20);
       fontIn();
