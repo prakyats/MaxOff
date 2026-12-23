@@ -1430,6 +1430,13 @@ test.describe("the Admin's Reports (v3.14, locked page 13)", () => {
     await expect(card.locator('[data-slot="pace-status"]')).toBeVisible();
     await expect(card.locator('[data-slot="admin-my-facts"]')).toContainText("You approve in");
     await expect(card.locator('[data-slot="admin-stuck"]')).toContainText(/stuck over 3 days/);
+    // The Owner's words (owner 23 Dec 2026): not "Rework", not "Acknowledgement lag".
+    await expect(card.page().locator('[data-slot="admin-tile-rework"]')).toContainText(
+      "Sent back for changes",
+    );
+    await expect(card.page().locator('[data-slot="admin-tile-ack"]')).toContainText(
+      "Task Noted after",
+    );
     for (const slot of [
       "admin-deliverables-sit",
       "admin-tile-rework",
