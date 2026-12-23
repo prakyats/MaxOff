@@ -564,6 +564,8 @@ export function UploadsCard(props: UploadsCardProps) {
       {open ? (
         <AfterPage
           load={loadQuestions}
+          wanted={asking !== null}
+          onLost={() => lost(() => setAsking(null))}
           props={{
             asking,
             coming: link.stillUploading,

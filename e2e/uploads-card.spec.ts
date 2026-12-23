@@ -886,6 +886,41 @@ test.describe("the task's Admin", () => {
       await expect(asked(page)).toBeVisible();
     });
 
+    test("the questions' code is lost on the way: ✕ says so, and the next tap gets it", async ({
+      page,
+    }, info) => {
+      const title = titleOf(info, "lost question");
+      await removeTasksTitled(title);
+      const taskId = await adminTask(title);
+      await crewFile(taskId, 1, "first.mp4");
+      let lose = true;
+      let lost = 0;
+      await page.route(/\/_next\/static\/chunks\/[^?]*\.js(\?|$)/, async (route) => {
+        const answer = await route.fetch();
+        // The one file that asks before a file is left out.
+        if (
+          !lose ||
+          !(await answer.text()).includes("You can put it back until the task is marked")
+        )
+          return route.fulfill({ response: answer });
+        lost += 1;
+        return route.abort();
+      });
+      await openTask(page, taskId);
+      await expect.poll(() => lost, { message: "asked for after the page" }).toBeGreaterThan(0);
+      await place(page).locator('[data-slot="uploads-version"]').getByRole("button").click();
+      const leave = panel(page).getByRole("button", { name: "Leave out first.mp4" });
+      await leave.click();
+      await expect(toastSaying(page, "Couldn't reach MaxOff")).toBeVisible();
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      lose = false;
+      await leave.click();
+      await expect(
+        page.getByRole("alertdialog", { name: "Leave out first.mp4?" }),
+        "asked for again",
+      ).toBeVisible();
+    });
+
     test("a tap before the page is alive opens the window once it is", async ({ page }, info) => {
       const title = titleOf(info, "early tap");
       await removeTasksTitled(title);
