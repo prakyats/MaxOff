@@ -27,9 +27,16 @@ export { linkName } from "./domain/drive-rows";
 export { standing } from "./domain/page-follows";
 export type { FileState } from "./domain/summary";
 export { leftOutNote } from "./domain/left-out";
-export { formatSize, handInTag, markDoneBlock, versionSummary } from "./domain/summary";
+export {
+  formatSize,
+  handedInSummary,
+  handInTag,
+  markDoneBlock,
+  versionSummary,
+} from "./domain/summary";
 export type { ListedFile } from "./domain/rows";
 export { byFolderAndName } from "./domain/rows";
+export { sameFileKey } from "./domain/files";
 export {
   checkHandinInDrive,
   failHandinFile,

@@ -16,7 +16,7 @@ import { isKeyboardOpen } from "@/core/ui/viewport/keyboard";
 import { useKeyboard } from "@/core/ui/viewport/use-keyboard";
 
 import { acknowledgeTask, reviewTask, setTaskApprover, startTask } from "../actions/tasks";
-import type { NextStep } from "../domain/page";
+import { type NextStep, tickedOf } from "../domain/page";
 import type { ActingFor, AnsweredStep } from "../domain/task";
 
 import { type RedoChoice, TaskRedoFiles } from "./task-redo-files";
@@ -315,7 +315,9 @@ export function TaskNextStep({
               taskId,
               decision: "rejected",
               reason,
-              ...(handin && redoChoices.length > 0 ? { redoFileIds: [...redo] } : {}),
+              ...(handin && redoChoices.length > 0
+                ? { redoFileIds: tickedOf(redoChoices, redo) }
+                : {}),
             }),
             { success: "Changes requested" },
           );

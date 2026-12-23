@@ -154,7 +154,7 @@ describe("starting a hand-in file", () => {
 });
 
 describe("too big by an old count of the space", () => {
-  const OLD = { outcome: "space_old", version: 2 };
+  const OLD = { outcome: "space_full", count_is_old: true, version: 2 };
 
   it("reads Google's count and asks again: there is room by now", async () => {
     starts = [OLD, STARTED];

@@ -1,7 +1,7 @@
 "use client";
 
 import { LinkIcon } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { DetailRow, RowTile } from "@/core/ui/composites/detail-row";
 import { ReviewSheet } from "@/core/ui/composites/review-sheet";
@@ -36,6 +36,7 @@ export function UploadsPanel({
   drive,
   leftOut,
   handedIn,
+  cameBack,
   earlier,
   received,
   link,
@@ -57,6 +58,7 @@ export function UploadsPanel({
   drive: DriveLinks;
   leftOut: readonly ListedFile[];
   handedIn: string | null;
+  cameBack: ReactNode;
   earlier: readonly EarlierVersion[];
   received: ReceivedByLink | null;
   link: UploadLink;
@@ -90,7 +92,13 @@ export function UploadsPanel({
         description={total ?? undefined}
       >
         <div data-slot="uploads-details" className="-mt-2 flex min-w-0 flex-col">
-          {handedIn ? <p className="text-muted-foreground pb-1 text-sm">{handedIn}</p> : null}
+          <div
+            className="text-muted-foreground flex min-w-0 flex-col gap-1 pb-1 text-sm empty:hidden"
+            data-slot="uploads-handed-in"
+          >
+            {handedIn ? <p>{handedIn}</p> : null}
+            {cameBack}
+          </div>
           <ul className="flex min-w-0 flex-col" aria-label="Everything uploaded">
             <FileDetails
               rows={files.rows}
@@ -131,6 +139,7 @@ export function UploadsPanel({
             <Part key={version.version} title={`Version ${version.version}`} slot="uploads-earlier">
               <div className="text-muted-foreground flex min-w-0 flex-col gap-1 text-sm empty:hidden">
                 {version.line ? <p>{version.line}</p> : null}
+                {version.handedInAt === null ? <p>Not handed in</p> : null}
                 {version.note}
                 {version.late}
                 {version.why}
@@ -170,15 +179,7 @@ export function UploadsPanel({
   );
 }
 
-function Part({
-  title,
-  slot,
-  children,
-}: {
-  title: string;
-  slot: string;
-  children: React.ReactNode;
-}) {
+function Part({ title, slot, children }: { title: string; slot: string; children: ReactNode }) {
   return (
     <section
       data-slot={slot}

@@ -8,6 +8,7 @@ import {
   heldWords,
   keepOpenWords,
   receivedWords,
+  redoChoice,
   waysOf,
 } from "./uploads-words";
 
@@ -130,8 +131,10 @@ describe("the Crew's one line for the upload link", () => {
 
 describe("the line of whoever's device is sending", () => {
   const said = (...args: Parameters<typeof keepOpenWords>) => {
-    const { lead, text } = keepOpenWords(...args);
-    return `${lead} ${text}`;
+    const { lead, text, soFar } = keepOpenWords(...args);
+    // Read out as they come: never with the count, which changes several times a second.
+    expect(`${lead} ${text}`).not.toMatch(/\d/);
+    return [lead, text, soFar].filter(Boolean).join(" ");
   };
 
   it("counts, in files and in size, only when there is something to count", () => {
@@ -156,5 +159,22 @@ describe("the line of whoever's device is sending", () => {
     expect(said("busy", { done: 0, total: 1, amount })).toBe(
       "Google is busy. Keep MaxOff open: the files carry on in a moment.",
     );
+  });
+});
+
+describe("Request changes' list tells two files of one name apart", () => {
+  it("by who sent it, and by its folder", () => {
+    const file = { id: "1", name: "C0001.MP4", driveName: null };
+    expect(redoChoice({ ...file, relativePath: "Sam", link: { sender: "Sam" } })).toEqual({
+      id: "1",
+      name: "Sam - C0001.MP4",
+      folder: null,
+    });
+    expect(
+      redoChoice({ ...file, relativePath: "Alex/Day 1/Cam B", link: { sender: "Alex" } }),
+    ).toMatchObject({ name: "Alex - C0001.MP4", folder: "Day 1/Cam B" });
+    expect(
+      redoChoice({ ...file, driveName: "v1 - C0001.MP4", relativePath: "Day 2", link: null }),
+    ).toMatchObject({ name: "v1 - C0001.MP4", folder: "Day 2" });
   });
 });

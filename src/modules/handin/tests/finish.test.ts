@@ -34,8 +34,10 @@ let calls = 0;
 let googleDown = false;
 /** Google answers, but puts nothing into its trash. */
 let trashDown = false;
-/** What the upload session answers: the finished file's id, still open, or not known any more. */
-let session: string | "open" | "forgotten";
+/** What the upload session answers: the finished file's id, still open, cancelled, or not known any more. */
+let session: string | "open" | "cancelled" | "forgotten";
+/** Google answers, but its lists don't. */
+let listDown = false;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -46,12 +48,16 @@ const googleFetch = (async (input: string | URL | Request, init?: RequestInit) =
   if (url.pathname.startsWith("/upload/")) {
     if (init?.method === "DELETE") {
       changed.push("cancel");
-      return new Response(null, { status: 204 });
+      // From now on Google answers that it was cancelled.
+      session = "cancelled";
+      return new Response(null, { status: 499 });
     }
+    if (session === "cancelled") return new Response(null, { status: 499 });
     if (session === "forgotten") return json({}, 404);
     return session === "open" ? new Response(null, { status: 308 }) : json({ id: session });
   }
   const id = decodeURIComponent(/\/drive\/v3\/files\/([^/?]+)$/.exec(url.pathname)?.[1] ?? "");
+  if (!id && listDown) return json({}, 503);
   if (!id) {
     // files.list, as MaxOff asks for a left-out file: its name, in its folder, not in the trash.
     const [, name, parent] =
@@ -242,6 +248,7 @@ const ANY_OTHER_ID = [...NOT_THIS_FILE, ["nothing Google shows", "deleted"]] as 
 beforeEach(() => {
   googleDown = false;
   trashDown = false;
+  listDown = false;
   changed = [];
   calls = 0;
   session = "open";
@@ -362,6 +369,19 @@ describe("a finish call for a file already left out", () => {
     await finish("a-folder");
     expect(changed).toEqual(["trash mine"]);
     expect(row).toMatchObject({ drive_file_id: "mine", cleanup: null, trashed_at: "now" });
+  });
+
+  it("Try again finishes one whose session was cancelled before Drive stopped answering", async () => {
+    row = { ...row, cleanup: "cancel", cancel_session_encrypted: sealed.session };
+    drive = { mine: file() };
+    listDown = true;
+    await expect(leaveOut("file-1", null)).resolves.toEqual({ step: "cancel", ok: false });
+    expect(changed).toEqual(["cancel"]);
+    listDown = false;
+    await expect(retryCleanup("file-1", null)).resolves.toEqual({ step: "trash", ok: true });
+    // Its last bytes had landed after all: found in its folder, and put away.
+    expect(changed).toEqual(["cancel", "trash mine"]);
+    expect(row).toMatchObject({ cleanup: null, trashed_at: "now" });
   });
 
   it('stops an upload still open, and says "check Drive" when its folder cannot tell', async () => {

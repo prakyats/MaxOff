@@ -8,7 +8,7 @@ import { pathOfFile } from "@/core/upload/folders";
 import { setSending } from "@/core/upload/sending";
 
 import { cleanFileName, cleanRelativePath, sameFileKey } from "../domain/files";
-import { isSending, type SendingFile, type SendState } from "../domain/rows";
+import { isSending, NOT_WHOLE, type SendingFile, type SendState } from "../domain/rows";
 
 import type { Hold, HoldReason } from "./hold";
 
@@ -108,7 +108,7 @@ export function useAdding(whose: Whose): AddingView {
 export function publish(adding: Adding): void {
   if (adding.soon !== null) clearTimeout(adding.soon);
   adding.soon = null;
-  setSending(adding, isSending(adding.files.values()));
+  setSending(adding, isSending(adding.files.values()) ? () => stopAll(adding) : null);
   adding.view = {
     files: new Map(adding.files),
     leaving: new Set(adding.leaving),
@@ -128,6 +128,26 @@ export function setSend(adding: Adding, key: string, send: SendState): void {
   const onlyFurther = file.send.state === "uploading" && send.state === "uploading";
   if (!onlyFurther) publish(adding);
   else adding.soon ??= setTimeout(() => publish(adding), PROGRESS_MS);
+}
+
+/**
+ * MaxOff's answer to a file Google has: in, not what was sent (it says why with its own list), or not taken
+ * (its place in the version is gone). One left out or picked again meanwhile stays as it is.
+ */
+export function finished(
+  adding: Adding,
+  id: string,
+  outcome: "done" | "failed" | "not_taken",
+): void {
+  const file = [...adding.files.values()].find((one) => one.id === id);
+  if (file?.send.state !== "finishing") return;
+  if (outcome === "done") {
+    adding.items.delete(file.key);
+    setSend(adding, file.key, { state: "done" });
+  } else {
+    const canRetry = outcome === "not_taken";
+    setSend(adding, file.key, { state: "failed", reason: NOT_WHOLE, canRetry });
+  }
 }
 
 /** The server's id for a file, once it has answered. */
@@ -188,7 +208,7 @@ export function addFiles(
     const key = sameFileKey({ relativePath, name, size: file.size });
     const before = adding.files.get(key);
     const state = before?.send.state;
-    if (state === "waiting" || state === "uploading" || state === "paused") continue;
+    if (before && isSending([before])) continue;
     const gone = before?.id ? adding.leaving.has(before.id) || out.has(before.id) : false;
     if (inDrive.has(key) || (state === "done" && !gone)) {
       already.push(name);
@@ -245,6 +265,14 @@ export function stopSending(adding: Adding, key: string): void {
   setSend(adding, key, { state: "refused", refused: "left_out" });
 }
 
+/** Signing out: nothing of theirs goes on. Picked again, each file carries on from where Google has it. */
+function stopAll(adding: Adding): void {
+  // The engine first, or each place that comes free would start the next file.
+  void adding.engine?.then((engine) => engine.dispose()).catch(() => undefined);
+  adding.engine = null;
+  for (const file of adding.files.values()) if (isSending([file])) stopSending(adding, file.key);
+}
+
 /**
  * Leaves out a file MaxOff knows: it stops here first (once Google's session is gone the engine would open
  * another), then MaxOff is asked. When that never got there, or MaxOff couldn't, it goes on from where it
@@ -276,7 +304,7 @@ export async function leaveOutHere<T>(
 
 /** It wasn't left out after all: it goes on from where it was. */
 function carryOn(adding: Adding, key: string, before: SendState): void {
-  const wasComing = ["waiting", "uploading", "paused"].includes(before.state);
+  const wasComing = ["waiting", "uploading", "paused", "finishing"].includes(before.state);
   if (wasComing && adding.items.has(key)) sendAgain(adding, [key]);
   else setSend(adding, key, before);
 }

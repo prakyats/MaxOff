@@ -2,10 +2,12 @@ import "server-only";
 
 import { z } from "zod";
 
+import { AppError } from "@/core/errors";
 import { canBeSaved } from "@/core/lib/savable-text";
 import { assertPermission } from "@/core/permissions/server";
 
 import * as repo from "../data/handin";
+import { OTHER_PERSON } from "../domain/files";
 
 /**
  * v5.0 hand-in's **background calls** (ARCHITECTURE §4.4): what the upload engine sends on its
@@ -17,7 +19,21 @@ import * as repo from "../data/handin";
 
 const taskSchema = z.object({ taskId: z.uuid() });
 
+/** Whose files they are, on the calls that change something: the page that picked them says so. */
+const whose = { viewerId: z.uuid().optional() };
+
+/**
+ * The permission, and the same person as when the files were picked. The engine goes on across a sign-in in
+ * the same browser, and the next person's session must never add, finish or leave out these: the caller
+ * waits for their own (`adding-engine.ts`).
+ */
+async function assertTheirs(viewerId: string | undefined): Promise<void> {
+  const member = await assertPermission("tasks.work");
+  if (viewerId !== undefined && viewerId !== member.id) throw new AppError(OTHER_PERSON);
+}
+
 const startSchema = z.object({
+  ...whose,
   taskId: z.uuid(),
   name: z.string().min(1).max(1000),
   relativePath: z.string().max(4000),
@@ -30,16 +46,19 @@ const startSchema = z.object({
 });
 
 const progressSchema = z.object({
+  ...whose,
   fileId: z.uuid(),
   bytes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
 });
 
 const failSchema = z.object({
+  ...whose,
   fileId: z.uuid(),
   reason: z.enum(["damaged", "gave_up", "unreadable"]),
 });
 
 const finishSchema = z.object({
+  ...whose,
   fileId: z.uuid(),
   /** Google's id for the finished file, as the engine got it from the session's last answer. */
   driveFileId: z
@@ -54,7 +73,11 @@ const finishSchema = z.object({
     .nullable(),
 });
 
-const leaveOutSchema = z.object({ fileId: z.uuid(), onBehalfOf: z.uuid().nullable() });
+const leaveOutSchema = z.object({
+  ...whose,
+  fileId: z.uuid(),
+  onBehalfOf: z.uuid().nullable(),
+});
 
 /** `GET /api/handin/versions?task=…`: the card's re-read while files upload. */
 export async function readHandinVersions(input: unknown): Promise<repo.HandinRead> {
@@ -65,8 +88,8 @@ export async function readHandinVersions(input: unknown): Promise<repo.HandinRea
 
 /** `POST /api/handin/start`: one chosen file. */
 export async function startHandinFile(input: unknown): Promise<repo.StartAnswer> {
-  const data = startSchema.parse(input);
-  await assertPermission("tasks.work");
+  const { viewerId, ...data } = startSchema.parse(input);
+  await assertTheirs(viewerId);
   // A name that can't be saved (v7.5): its row says so, before the database is asked.
   if (!canBeSaved(data.name) || !canBeSaved(data.relativePath)) {
     return { kind: "refused", refused: "bad_name" };
@@ -76,24 +99,24 @@ export async function startHandinFile(input: unknown): Promise<repo.StartAnswer>
 
 /** `POST /api/handin/progress`. */
 export async function reportHandinProgress(input: unknown): Promise<null> {
-  const data = progressSchema.parse(input);
-  await assertPermission("tasks.work");
+  const { viewerId, ...data } = progressSchema.parse(input);
+  await assertTheirs(viewerId);
   await repo.reportProgress(data.fileId, data.bytes);
   return null;
 }
 
 /** `POST /api/handin/fail`. */
 export async function failHandinFile(input: unknown): Promise<null> {
-  const data = failSchema.parse(input);
-  await assertPermission("tasks.work");
+  const { viewerId, ...data } = failSchema.parse(input);
+  await assertTheirs(viewerId);
   await repo.markFailed(data.fileId, data.reason);
   return null;
 }
 
 /** `POST /api/handin/finish`: Google said the file is complete; the Worker checks it itself. */
 export async function finishHandinFile(input: unknown): Promise<{ state: "done" | "failed" }> {
-  const data = finishSchema.parse(input);
-  await assertPermission("tasks.work");
+  const { viewerId, ...data } = finishSchema.parse(input);
+  await assertTheirs(viewerId);
   return { state: await repo.finishFile(data) };
 }
 
@@ -102,8 +125,8 @@ export async function finishHandinFile(input: unknown): Promise<{ state: "done" 
  * long over when the engine learns the file's id, so this is no server action (`leaveOutFile` is the tap's).
  */
 export async function leaveOutHandinFile(input: unknown): Promise<repo.CleanupOutcome> {
-  const data = leaveOutSchema.parse(input);
-  await assertPermission("tasks.work");
+  const { viewerId, ...data } = leaveOutSchema.parse(input);
+  await assertTheirs(viewerId);
   return repo.leaveOut(data.fileId, data.onBehalfOf);
 }
 

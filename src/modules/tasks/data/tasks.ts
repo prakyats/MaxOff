@@ -384,7 +384,8 @@ export async function listTaskActivity(taskId: string): Promise<ActivityEntry[]>
  * stages, latest comments, hand-ins, reviews, history and the viewer's own last read, each exactly
  * as its own read gives it (`getTask`, `listAssignees`, `listStages`, `listComments`,
  * `listSubmissions`, `listReviews`, `listTaskActivity`, `getTaskRead`), under the same RLS
- * (security invoker), plus the rows of three reads other modules map (who coordinates whom, the
+ * (security invoker), the hand-ins, completions and reopens apart from the latest history (`turns`:
+ * each file added is an entry too, so fifty photos would push them out of it), plus the rows of three reads other modules map (who coordinates whom, the
  * viewer's freelancers, the client labels), which the page maps with their own mappers.
  */
 export async function readTaskPage(id: string) {
@@ -403,6 +404,7 @@ export async function readTaskPage(id: string) {
     submissions: SubmissionRow[];
     reviews: ReviewRow[];
     activity: ActivityRow[];
+    turns: ActivityRow[];
     last_read: string | null;
     coordinators: { member_id: string | null; coordinator_id: string | null }[];
     freelancers: string[];
@@ -416,6 +418,7 @@ export async function readTaskPage(id: string) {
     submissions: submissionsFrom(page.submissions),
     reviews: reviewsFrom(page.reviews),
     activity: activityFrom(page.activity),
+    turns: activityFrom(page.turns),
     lastRead: page.last_read,
     coordinatorRows: page.coordinators,
     freelancers: page.freelancers,

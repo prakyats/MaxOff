@@ -5,8 +5,11 @@ import { useId } from "react";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
 import { Label } from "@/core/ui/primitives/label";
 
-/** One handed-in file the reviewer can tick to redo: its id and its name in Drive. */
-export type RedoChoice = { id: string; name: string };
+/**
+ * One handed-in file the reviewer can tick to redo: its id, its name in Drive (whose it is before the name of
+ * one that came by link) and the folder it came in: two cameras name their files alike.
+ */
+export type RedoChoice = { id: string; name: string; folder: string | null };
 
 /**
  * Request changes, the files to redo (v5.0, owner 18 Dec 2026): the latest handed-in version's
@@ -52,7 +55,12 @@ export function TaskRedoFiles({
                 }}
                 data-slot="task-redo-file"
               />
-              <span className="min-w-0 text-sm [overflow-wrap:anywhere]">{file.name}</span>
+              <span className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+                <span className="text-sm">{file.name}</span>
+                {file.folder ? (
+                  <span className="text-muted-foreground text-xs">{file.folder}</span>
+                ) : null}
+              </span>
             </Label>
           </li>
         ))}

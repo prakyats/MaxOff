@@ -54,27 +54,46 @@ create index handin_redo_file_idx on public.handin_redo (file_id) where file_id 
 create index handin_redo_upload_file_idx on public.handin_redo (upload_file_id) where upload_file_id is not null;
 
 -- The files received before this migration, placed once: with the first hand-in after they arrived; otherwise
--- in the open version, or after the last hand-in when the task is no longer with its people. One that was gone
--- from Drive at the hand-in was not part of it.
-with placed as (
-  select f.id, f.done_at, f.missing_seen_at, t.state, t.id as task_id,
-         (select s.id from public.task_submissions s where s.task_id = f.task_id and s.at >= f.done_at
-          order by s.version limit 1) as submission_id,
-         (select coalesce(max(s.version), 0) from public.task_submissions s where s.task_id = f.task_id) as last_version
-  from public.upload_files f join public.tasks t on t.id = f.task_id
-  where f.state in ('done', 'missing_in_drive') and f.version is null)
-update public.upload_files f
-set version = coalesce((select s.version from public.task_submissions s where s.id = p.submission_id),
-                       greatest(p.last_version
-                                + case when p.state in ('todo', 'in_progress', 'changes_requested') then 1 else 0 end, 1)),
-    submission_id = (select s.id from public.task_submissions s
-                     where s.id = p.submission_id
-                       and (p.missing_seen_at is null or p.missing_seen_at > s.at
-                            or exists (select 1 from public.activity_log a
-                                       where a.entity = 'upload_files' and a.entity_id = p.id and a.action = 'back_in_drive'
-                                         and a.at > p.missing_seen_at and a.at <= s.at)))
-from placed p
-where p.id = f.id;
+-- in the open version, or after the last hand-in while that one is with the reviewers or finished. One that was gone
+-- from Drive at the hand-in was not part of it. A function, so that it can be tested; run again, it finds nothing.
+create function app.upload_files_place()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_placed integer;
+begin
+  with placed as (
+    select f.id, f.done_at, f.missing_seen_at, t.state, t.id as task_id,
+           (select s.id from public.task_submissions s where s.task_id = f.task_id and s.at >= f.done_at
+            order by s.version limit 1) as submission_id,
+           (select coalesce(max(s.version), 0) from public.task_submissions s where s.task_id = f.task_id) as last_version
+    from public.upload_files f join public.tasks t on t.id = f.task_id
+    where f.state in ('done', 'missing_in_drive') and f.version is null)
+  update public.upload_files f
+  set version = coalesce((select s.version from public.task_submissions s where s.id = p.submission_id),
+                         greatest(p.last_version
+                                  + case when p.state in ('submitted', 'admin_approved', 'completed') then 0 else 1 end, 1)),
+      submission_id = (select s.id from public.task_submissions s
+                       where s.id = p.submission_id
+                         and (p.missing_seen_at is null or p.missing_seen_at > s.at
+                              or exists (select 1 from public.activity_log a
+                                         where a.entity = 'upload_files' and a.entity_id = p.id and a.action = 'back_in_drive'
+                                           and a.at > p.missing_seen_at and a.at <= s.at)))
+  from placed p
+  where p.id = f.id;
+  get diagnostics v_placed = row_count;
+  return v_placed;
+end;
+$$;
+revoke all on function app.upload_files_place() from public, anon, authenticated;
+grant execute on function app.upload_files_place() to service_role;
+comment on function app.upload_files_place() is
+  'Internal (v5.5): gives each file of the upload link that was received before versions were kept the one it belongs to. '
+  'The migration ran it once.';
+select app.upload_files_place();
 
 -- 2. The task's Admins ----------------------------------------------------------------------------------------
 create or replace function app.upload_manager(p_task_id uuid)
@@ -343,6 +362,8 @@ as $$
 declare
   v_owner uuid := app.org_owner_id(p_task.org_id);
 begin
+  -- Google refuses the six files of one page at the same moment: one after the other, so the next sees what was sent.
+  perform pg_advisory_xact_lock(hashtext('handin_space_held:' || p_task.org_id::text));
   if not exists (select 1 from public.notifications n
                  where n.recipient_id = v_owner and n.kind = 'handin_space_held'
                    and n.created_at >= (app.today_ist()::timestamp at time zone 'Asia/Kolkata')) then
@@ -452,9 +473,10 @@ begin
                   where h.org_id = v_org and h.state = 'uploading'
                     and app.upload_moving(h.last_moved_at, h.session_opened_at, h.updated_at)), 0);
     if p_size_bytes > v_free then
-      -- Never on an old count: somebody may have made room since. The Worker reads it from Google and asks again.
+      -- Never on an old count: somebody may have made room since. The Worker reads it from Google and asks again (one of
+      -- before v5.5 takes it for the plain no).
       if v_drive.quota_checked_at < now() - interval '5 minutes' then
-        return jsonb_build_object('outcome', 'space_old', 'version', v_version);
+        return jsonb_build_object('outcome', 'space_full', 'count_is_old', true, 'version', v_version);
       end if;
       perform app.handin_space_held(v_task, v_subject, v_actor);
       return jsonb_build_object('outcome', 'space_full', 'version', v_version);
@@ -676,9 +698,10 @@ begin
 
   v_kind := case when v_md5_page is not null and v_md5_drive is not null then 'md5' else 'size_only' end;
   v_after := v_link.stopped_at is not null and v_link.stopped_at <= now();
-  -- v5.5: it belongs to the version that is open now, or to the last one handed in (it arrived after).
+  -- v5.5: it belongs to the version that is open now (on a cancelled task, the one a reopen opens), or to the last one
+  -- handed in, while that is with the reviewers or finished (it arrived after).
   v_version := app.handin_open_version(v_file.task_id);
-  if v_task.state not in ('todo', 'in_progress', 'changes_requested') then
+  if v_task.state in ('submitted', 'admin_approved', 'completed') then
     v_version := greatest(v_version - 1, 1);
   end if;
   update public.upload_files
@@ -1576,3 +1599,83 @@ begin
   return 'primary_told';
 end;
 $function$;
+
+-- ---------------------------------------------------------------------------------------------------
+-- A task's page's one read also carries the task's turns: every time it was handed in, finished or
+-- reopened, the newest 200, whatever else its history holds. Each file added is a history entry, so
+-- after 50 files the page no longer knew why a version was late, or why the task was reopened.
+-- Everything else in it is as before, and a build that doesn't know `turns` leaves it alone.
+
+create or replace function public.task_page(p_task_id uuid, p_comments integer, p_activity integer)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $$
+begin
+  if p_task_id is null or p_comments is null or p_activity is null
+     or p_comments not between 1 and 201 or p_activity not between 1 and 200 then
+    perform app.fail('VALIDATION', 'A task, 1 to 201 comments and 1 to 200 history entries.');
+  end if;
+  return jsonb_build_object(
+    'task', (select to_jsonb(t) from public.tasks t where t.id = p_task_id),
+    'assignees', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.assigned_at, r.member_id)
+      from (select a.member_id, a.is_primary, a.assigned_at, a.acknowledged_at, a.acknowledged_by, a.removed_at
+            from public.task_assignees a where a.task_id = p_task_id) r), '[]'::jsonb),
+    'stages', coalesce((
+      select jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'position', r.position,
+                                          'done_at', r.done_at, 'done_by', r.done_by, 'on_behalf_of', r.on_behalf_of)
+                       order by r.position, r.created_at, r.id)
+      from public.task_stages r where r.task_id = p_task_id), '[]'::jsonb),
+    'comments', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.created_at desc, r.id desc)
+      from (select c.id, c.author_id, c.on_behalf_of, c.body, c.created_at
+            from public.task_comments c where c.task_id = p_task_id
+            order by c.created_at desc, c.id desc limit p_comments) r), '[]'::jsonb),
+    'submissions', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.version desc)
+      from (select s.id, s.version, s.note, s.submitted_by, s.on_behalf_of, s.at
+            from public.task_submissions s where s.task_id = p_task_id) r), '[]'::jsonb),
+    'reviews', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.at desc, r.id desc)
+      from (select v.id, v.step, v.decision, v.reason, v.reviewer_id, v.at
+            from public.task_reviews v where v.task_id = p_task_id) r), '[]'::jsonb),
+    'activity', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.at desc, r.id desc)
+      from (select l.id, l.actor_id, l.on_behalf_of_id, l.entity, l.entity_id, l.action, l.diff, l.meta, l.at
+            from public.activity_log l
+            where l.entity in ('tasks', 'task_assignees', 'task_stages', 'task_warnings')
+              and l.entity_id = p_task_id
+            order by l.at desc, l.id desc limit p_activity) r), '[]'::jsonb),
+    'turns', coalesce((
+      select jsonb_agg(to_jsonb(r) order by r.at desc, r.id desc)
+      from (select l.id, l.actor_id, l.on_behalf_of_id, l.entity, l.entity_id, l.action, l.diff, l.meta, l.at
+            from public.activity_log l
+            where l.entity = 'tasks' and l.entity_id = p_task_id
+              and l.action in ('submitted', 'completed', 'reopened')
+            order by l.at desc, l.id desc limit 200) r), '[]'::jsonb),
+    'last_read', (select tr.last_read_at from public.task_reads tr where tr.task_id = p_task_id limit 1),
+    'coordinators', coalesce((
+      select jsonb_agg(jsonb_build_object('member_id', f.member_id, 'coordinator_id', f.coordinator_id)
+                       order by f.member_id, f.coordinator_id)
+      from public.freelancer_coordinators f), '[]'::jsonb),
+    'freelancers', coalesce((
+      select jsonb_agg(f.member_id order by f.member_id)
+      from public.coordinated_freelancers f
+      where f.to_at is null and f.member_id is not null), '[]'::jsonb),
+    'labels', coalesce((
+      select jsonb_agg(to_jsonb(l) order by l.name, l.id)
+      from public.client_labels l), '[]'::jsonb)
+  );
+end;
+$$;
+
+comment on function public.task_page(uuid, integer, integer) is
+  'v2.0 X3: a task''s page''s reads in one: task (getTask), assignees, stages, comments (the latest '
+  'p_comments, newest first), submissions, reviews, activity (the latest p_activity of the task''s '
+  'history), turns (v5.5: its hand-ins, completions and reopens apart from those, newest first), '
+  'last_read (the caller''s own), coordinators, freelancers (the caller''s current) and labels '
+  '(client_labels), each exactly the rows, columns, filter and order of its API read. '
+  'Security invoker: every table''s policy decides. p_comments 1..201, p_activity 1..200.';

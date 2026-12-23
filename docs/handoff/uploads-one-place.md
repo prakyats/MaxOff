@@ -9,7 +9,7 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 **On `main` with v7.5 and v4.10.2**, whose changes to the same files are settled here (below, "Joined with v7.5 and v4.10.2").
 
 **Built**
-- Migration `20261223090000_uploads_one_place`, pgTAP **210** (241 checks). Its date is after the newest on `main`: `month close` came first. Expand-only: four nullable columns and one list that starts empty, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. An older Worker works on the new database: it ignores the read's new keys.
+- Migration `20261223090000_uploads_one_place`, pgTAP **210** (274 checks). Its date is after the newest on `main`: `month close` came first. Expand-only: four nullable columns and one list that starts empty, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures. The files received by link before are placed in their version once (`app.upload_files_place`); the Preview job `staging-counts` says how many there are on staging. An older Worker works on the new database (the minutes before the deploy, and after a rollback): it ignores the read's new keys. **Two things are then not as on live:** a file that Google refuses for its daily limit holds Mark done for 15 minutes only, because the older Worker doesn't say why it waits; and a file too big by this morning's count of the space is refused with the usual words, but the Owner isn't told. Both end with the deploy.
 - One rule for who may add files which way, `app.upload_way(task, way)`. The read and every write ask it.
 - The task's Admins (`app.upload_manager`) also are an Admin on the task and one who coordinates any freelancer on it. They add, leave out and put back their own files without being on the task (`app.handin_actor`). Noted, Start and Mark done are as strict as before.
 - Files that came by the upload link belong to a version: counted, handed in, ticked to redo, moved to "Earlier versions" as "‹sender› - ‹name›".
@@ -98,6 +98,19 @@ Approved by the owner on 22 Dec 2026 ("Uploads approved, A": the file names on t
 - One file whose start never gets an answer keeps no other waiting (the shared engine; the link's page gains it too).
 - A link somebody else stopped goes from the card when Copy or Stop is tapped, and says why. A double tap on ✕ takes one file. A file a colleague got in first is named. A big file is read once for its checksum, however often it is sent.
 - Removed at the very moment MaxOff says "wait" (six at once, or Google busy), a file no longer comes back by itself.
+
+**From the outside review of 23 Dec, 20:40** (its points for the screens, each with a test that fails without its fix)
+- A failure MaxOff hadn't heard of yet is out of date once the file is sent again: it no longer arrives afterwards and marks it failed.
+- Every background call says whose files they are (`viewerId`); with somebody else signed in MaxOff refuses it (`OTHER_PERSON`), and the files wait for their own person. Sign out says so and stops them (`stopAllSending`).
+- A checksum worker whose code doesn't load is replaced by reading on the page. Before, the end of those files was never told, and after six nothing more started.
+- "Finishing…" until MaxOff has answered, and closing MaxOff is asked about until then.
+- What the browser couldn't read of a dropped folder is named (`droppedFiles` answers `unread`), on the sender's page too.
+- Why a version was late, and why the task was reopened, come from `turns` in `task_page()`, never from the 50 newest history lines.
+- Mark done counts this device's refused files too (`onlyHere`). A sender whose link was stopped and replaced stays on the card (`sendersInView`). A version's number never counts files that came after Mark done (`handedInSummary`).
+- Request changes names whose file it is ("Sam - C0001.MP4") with its folder under it, and sends only ticks still in the list.
+- A cancelled task says why its version was sent back, and lists the unfinished one.
+- A tap before the page is alive opens the window once it is. The Crew's button, which opens the phone's own picker, is off until then: a picker opens only within a tap.
+- A window whose code was lost says "Couldn't reach MaxOff", and the next tap asks again. ✕ and ↗ each keep 44 px. A screen reader hears the words of the line while sending, never the count.
 
 **Shared pieces this part changes:** `core/upload/engine.ts` (`askAgain`; a cancelled session, 499, is a gone one; a start with no answer waits behind the others), `core/upload/sending.ts` (new), the app's own re-reads (`refresh-on-return`, `live-updates`, `pull-to-refresh`), `alert-dialog.tsx` (a long title wraps), `modal-surface.ts` (a phone question's buttons take two lines when large text leaves no room; at the normal size nothing changes).
 

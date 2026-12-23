@@ -15,6 +15,7 @@ import {
   reopenAfterHandIn,
   sendBacksByVersion,
   shownView,
+  tickedOf,
   unreadCount,
   unreadLabel,
   viewQuery,
@@ -516,5 +517,12 @@ describe("sendBacksByVersion: each send-back on the version it sent back (v5.0)"
         ],
       ),
     ).toEqual({});
+  });
+});
+
+describe("Request changes sends only ticks still in the list", () => {
+  it("a file removed in Drive while the window is open goes with its tick", () => {
+    expect(tickedOf([{ id: "a" }, { id: "c" }], new Set(["b", "c"]))).toEqual(["c"]);
+    expect(tickedOf([{ id: "a" }], new Set(["b"]))).toEqual([]);
   });
 });

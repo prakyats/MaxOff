@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import type { Browser, Locator, Page, TestInfo } from "@playwright/test";
+import type { Browser, Locator, Page, Route, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -324,6 +324,54 @@ const toldReceived = async (taskId: string) =>
   serviceSelect<{ id: string }>(
     `notifications?kind=eq.upload_files_received&recipient_id=eq.${await memberIdOf(staff.email)}&entity_id=eq.${taskId}&select=id`,
   );
+
+/** A file the Crew added on the task, in Drive, for that version. */
+async function crewFile(taskId: string, version: number, name: string): Promise<void> {
+  const folder = `v${version}-${taskId.slice(0, 8)}`;
+  await serviceInsert("handin_files", {
+    org_id: await orgId(),
+    task_id: taskId,
+    version,
+    added_by: await memberIdOf(staff.email),
+    name,
+    relative_path: "",
+    size_bytes: 9_000_000,
+    state: "done",
+    account_sub: ACCOUNT,
+    drive_parent_id: folder,
+    drive_file_id: `${folder}-${name}`,
+    drive_name: `v${version} - ${name}`,
+    drive_checked_at: systemClock().toISOString(),
+    done_at: systemClock().toISOString(),
+    check_kind: "md5",
+  });
+}
+
+/** Sixty lines in the task's history, as sixty photos leave there: ten more than the page reads. */
+async function manyInHistory(taskId: string): Promise<void> {
+  const line = {
+    org_id: await orgId(),
+    actor_id: await memberIdOf(staff.email),
+    entity: "tasks",
+    entity_id: taskId,
+    action: "handin_file_added",
+  };
+  for (let n = 0; n < 60; n += 1) await serviceInsert("activity_log", line);
+}
+
+/** The app's code waits until the answer is called: the page is what the server drew. */
+async function holdCode(page: Page): Promise<() => Promise<void>> {
+  const held: Route[] = [];
+  let flow = false;
+  await page.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
+    if (flow) return route.fallback();
+    held.push(route);
+  });
+  return async () => {
+    flow = true;
+    for (const route of held.splice(0)) await route.fallback();
+  };
+}
 
 async function as(browser: Browser, role: SessionRole): Promise<Page> {
   const context = await browser.newContext({ storageState: storageStateFor(role) });
@@ -730,7 +778,11 @@ test.describe("the task's Admin", () => {
     await expect(sender(page, "Kim")).toBeVisible();
     await page.getByRole("button", { name: "Request changes" }).first().click();
     const changes = page.getByRole("dialog", { name: "Request changes" });
-    await changes.getByRole("checkbox", { name: "drone.mov" }).check();
+    // By whose it is: two cameras name their files alike.
+    await expect(changes.locator('[data-slot="task-redo-files"]')).toContainText(
+      "Jordan - A001_C001.MP4",
+    );
+    await changes.getByRole("checkbox", { name: "Kim - drone.mov" }).check();
     await changes.getByRole("textbox").fill("The drone clip is shaky");
     await changes.getByRole("button", { name: "Request changes" }).click();
     await expect(changes).toBeHidden();
@@ -769,6 +821,153 @@ test.describe("the task's Admin", () => {
     await asked(page).getByRole("button", { name: "Create an upload link" }).click();
     await expect(linkStep(page)).toHaveAttribute("data-ready", "");
     await expect(linkStep(page)).toContainText("Ask for the corrected files only.");
+  });
+
+  test("a link stopped and replaced while somebody is still sending: they stay, one tap from their files", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "replaced");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    const first = await linkOn(taskId);
+    const alex = await uploaderRow(taskId, first, {
+      name: "Alex",
+      name_key: "alex",
+      folder_name: "Alex",
+      last_activity_at: minutesAgo(1),
+    });
+    // Nothing of theirs is in yet, so no version names them.
+    await fileRow(taskId, first, alex, {
+      name: "VID_0001.mp4",
+      size_bytes: 1_400_000_000,
+      state: "uploading",
+      session_uri_encrypted: "v1.placeholder.placeholder",
+      session_opened_at: minutesAgo(3),
+      last_moved_at: minutesAgo(1),
+      bytes_at_google: 500_000_000,
+    });
+    await rpcAs(admin.email, admin.password, "upload_link_stop", { p_link_id: first });
+    await linkOn(taskId);
+    await openTask(page, taskId);
+    await expect(sender(page, "Alex")).toBeVisible();
+    await openPanel(page, "Alex");
+    await senderIn(page, "Alex").click();
+    await expect(sheet(page)).toContainText("VID_0001.mp4");
+  });
+
+  test.describe("the page's code late or lost", () => {
+    // The service worker answers for the app's code by itself, past the route these hold.
+    test.use({ serviceWorkers: "block" });
+
+    test("the window's code is lost on the way: the tap says so, and the next one gets it", async ({
+      page,
+    }, info) => {
+      const title = titleOf(info, "lost code");
+      await removeTasksTitled(title);
+      const taskId = await adminTask(title);
+      let lose = true;
+      let lost = 0;
+      await page.route(/\/_next\/static\/chunks\/[^?]*\.js(\?|$)/, async (route) => {
+        const answer = await route.fetch();
+        // The one file that draws the question "Where are the files now?".
+        if (!lose || !(await answer.text()).includes("uploads-choice"))
+          return route.fulfill({ response: answer });
+        lost += 1;
+        return route.abort();
+      });
+      await openTask(page, taskId);
+      await expect.poll(() => lost, { message: "asked for after the page" }).toBeGreaterThan(0);
+      const button = place(page).getByRole("button", { name: "Uploads" });
+      await button.click();
+      await expect(toastSaying(page, "Couldn't reach MaxOff")).toBeVisible();
+      await expect(asked(page)).toHaveCount(0);
+      lose = false;
+      await button.click();
+      await expect(asked(page)).toBeVisible();
+    });
+
+    test("a tap before the page is alive opens the window once it is", async ({ page }, info) => {
+      const title = titleOf(info, "early tap");
+      await removeTasksTitled(title);
+      const taskId = await adminTask(title);
+      const release = await holdCode(page);
+      await page.goto(`/tasks/${taskId}`, { waitUntil: "commit" });
+      const button = place(page).getByRole("button", { name: "Uploads" });
+      await expect(button).toBeVisible();
+      await expect(button, "the tap lands before the page is alive").not.toHaveAttribute(
+        "data-live",
+      );
+      const box = (await button.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await release();
+      await expect(asked(page)).toBeVisible();
+    });
+  });
+
+  test("late, sent back, then cancelled: why is still said, and what there was of the next version", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "cancelled");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    await crewFile(taskId, 1, "first.mp4");
+    await serviceUpdate(`tasks?id=eq.${taskId}`, { due_at: minutesAgo(90) });
+    await rpcAs(staff.email, staff.password, "task_submit_done", {
+      task_id: taskId,
+      late_reason: "The client was late",
+    });
+    await rpcAs(admin.email, admin.password, "task_review", {
+      task_id: taskId,
+      decision: "rejected",
+      reason: "Cut it shorter",
+    });
+    // Each file added is a line of the task's history: more than the page reads.
+    await manyInHistory(taskId);
+    await openTask(page, taskId);
+    await place(page).locator('[data-slot="uploads-version"]').getByRole("button").click();
+    const versions = panel(page).locator('[data-slot="uploads-earlier"]');
+    await expect(versions).toContainText("Late: The client was late");
+    await expect(versions).toContainText(/Sent back by .+: Cut it shorter/);
+    await crewFile(taskId, 2, "second.mp4");
+
+    await rpcAs(owner.email, owner.password, "task_cancel", {
+      task_id: taskId,
+      reason: "The client stopped the job",
+    });
+    await openTask(page, taskId);
+    await expect(place(page).locator('[data-slot="uploads-version"]')).toHaveText(
+      "Version 2Not handed in",
+    );
+    await place(page).locator('[data-slot="uploads-version"]').getByRole("button").click();
+    await expect(panel(page).locator('[data-slot="uploads-handed-in"]')).toContainText(
+      /Handed in by .+Sent back by .+: Cut it shorter/,
+    );
+    await expect(versions).toContainText("Not handed in");
+    await expect(versions).toContainText("second.mp4");
+    await expectNoHorizontalScroll(page);
+  });
+
+  test("a file that came after Mark done never changes how many a version handed in", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "after");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    await crewFile(taskId, 1, "first.mp4");
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+    await crewFile(taskId, 1, "too-late.mp4");
+    await rpcAs(admin.email, admin.password, "task_review", {
+      task_id: taskId,
+      decision: "rejected",
+      reason: "Cut it shorter",
+    });
+    await openTask(page, taskId);
+    await place(page).locator('[data-slot="uploads-version"]').getByRole("button").click();
+    const version = panel(page).locator('[data-slot="uploads-earlier"]');
+    await expect(version).toContainText(/Handed in by .+ · 1 file · 8\.6 MB/);
+    await expect(
+      version.locator('[data-slot="uploads-file-details"]', { hasText: "too-late.mp4" }),
+    ).toContainText("Arrived after Mark done");
   });
 
   test("a link nobody used, and a version handed in with no files: both are said, also once the task is complete", async ({
@@ -1221,6 +1420,44 @@ test.describe("the Crew on the task", () => {
     await expect(panel(page)).toBeHidden();
     await expect(place(page).getByRole("button", { name: "Add more" })).toBeVisible();
     await expectNoHorizontalScroll(page);
+  });
+
+  test.describe("the page's code late", () => {
+    // The service worker answers for the app's code by itself, past the route these hold.
+    test.use({ serviceWorkers: "block" });
+
+    test("reopened, then fifty files and more: what the Owner asked still leads the card, and their button waits for the page", async ({
+      page,
+    }, info) => {
+      const title = titleOf(info, "reopened");
+      await removeTasksTitled(title);
+      const taskId = await adminTask(title);
+      await crewFile(taskId, 1, "first.mp4");
+      await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+      for (const who of [admin, owner])
+        await rpcAs(who.email, who.password, "task_review", {
+          task_id: taskId,
+          decision: "approved",
+        });
+      await rpcAs(owner.email, owner.password, "task_reopen", {
+        task_id: taskId,
+        reason: "Use the new logo",
+      });
+      await manyInHistory(taskId);
+      const release = await holdCode(page);
+      await page.goto(`/tasks/${taskId}`, { waitUntil: "commit" });
+      await expect(place(page).locator('[data-slot="uploads-asked"]')).toHaveText(
+        "Reopened: Use the new logo",
+      );
+      // Their picker opens only within a tap, so the button is no button yet until the page is alive.
+      const add = place(page).getByRole("button", { name: "Add more" });
+      await expect(add).toBeDisabled();
+      await release();
+      await expect(add).toBeEnabled();
+      await expect(place(page).locator('[data-slot="uploads-version"]')).toHaveText(
+        "Version 1Reopened",
+      );
+    });
   });
 
   test("handed in with nothing but files by the link: never said to be without files", async ({

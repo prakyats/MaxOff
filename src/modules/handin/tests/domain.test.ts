@@ -13,7 +13,14 @@ import {
   versionFolderName,
 } from "../domain/files";
 import { leftOutNote } from "../domain/left-out";
-import { formatSize, handInTag, markDoneBlock, sizeOf, versionSummary } from "../domain/summary";
+import {
+  formatSize,
+  handedInSummary,
+  handInTag,
+  markDoneBlock,
+  sizeOf,
+  versionSummary,
+} from "../domain/summary";
 
 describe("cleanFileName", () => {
   it("keeps an ordinary name", () => {
@@ -132,6 +139,38 @@ describe("summary words", () => {
     expect(versionSummary(14, 6.1 * GB)).toBe("14 files · 6.1 GB");
     expect(versionSummary(1, 2 * MB)).toBe("1 file · 2 MB");
     expect(versionSummary(0, 0)).toBe("no files");
+  });
+  it("never counts one that came after Mark done, and says nothing to the Crew of what came by link", () => {
+    const file = (size: number, handedIn: boolean, link: object | null = null) => ({
+      size: size * MB,
+      handedIn,
+      link,
+    });
+    const version = {
+      files: [file(10, true), file(20, true), file(500, false)],
+      link: null,
+      driveLinks: [],
+    };
+    expect(handedInSummary(version, true)).toBe("2 files · 30 MB");
+    expect(handedInSummary(version, false)).toBe("2 files · 30 MB");
+    const byLink = {
+      files: [file(500, false), file(40, true, { sender: "Sam" })],
+      link: { files: 1, bytes: 40 * MB },
+      driveLinks: [],
+    };
+    expect(handedInSummary(byLink, true)).toBe("1 file · 40 MB");
+    expect(handedInSummary(byLink, false)).toBeNull();
+    expect(handedInSummary({ files: [], link: null, driveLinks: [] }, true)).toBe("no files");
+    // A pasted Drive link counts with what was copied until Mark done, for the Crew too.
+    const copy = (state: string) => ({
+      state,
+      filesCopied: 5,
+      filesLate: 2,
+      bytesCopied: 50 * MB,
+      bytesLate: 20 * MB,
+    });
+    const pasted = { files: [], link: null, driveLinks: [copy("done"), copy("left_out")] };
+    expect(handedInSummary(pasted, false)).toBe("3 files · 30 MB");
   });
   it("tags a version with how many files it holds", () => {
     expect(handInTag(2, 14)).toBe("v2 · 14 files");

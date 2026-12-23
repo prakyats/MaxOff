@@ -46,7 +46,7 @@ export function FileDetails({
         note={marksOf(row)}
         action={
           <>
-            <RowActions row={row} onLeave={onLeave} onAgain={onAgain} />
+            <RowActions row={row} last={!row.href} onLeave={onLeave} onAgain={onAgain} />
             {row.href ? (
               <OpenElsewhere
                 href={row.href}

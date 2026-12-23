@@ -112,8 +112,9 @@ let copied: string[] = [];
 let idsGiven = 0;
 let usedBytes = 1_000_000_000_000;
 const LONG_AGO = "2026-12-01T04:00:00.000Z";
-/** Sessions cancelled with a DELETE (Leave out while uploading), by name. */
+/** Sessions cancelled with a DELETE (Leave out while uploading), by name, and by their id. */
 let cancelled: string[] = [];
+let cancelledIds = new Set<string>();
 /** Sessions (by name) whose status question answers "incomplete" even once finished: the race where
  * the last chunk lands while a cancel is on its way (the owner's re-walk, 19 Dec). */
 let statusIncomplete = new Set<string>();
@@ -287,6 +288,7 @@ const server = createServer(async (req, res) => {
     copied = [];
     usedBytes = 1_000_000_000_000;
     cancelled = [];
+    cancelledIds = new Set();
     statusIncomplete = new Set();
     damaged = new Set();
     violations = [];
@@ -639,12 +641,17 @@ const server = createServer(async (req, res) => {
     if (!session) return json(res, 404, { error: { code: 404, message: "Session gone" } });
     sessions.delete(id);
     cancelled.push(session.name);
+    cancelledIds.add(id);
     return void res.writeHead(499).end();
   }
   if (path === "/upload/drive/v3/files" && req.method === "PUT") {
     const uploadId = url.searchParams.get("upload_id") ?? "";
     const session = sessions.get(uploadId);
-    const gone = () => json(res, 404, { error: { code: 404, message: "Session gone" } });
+    // One that was cancelled still says so when it is asked again.
+    const gone = () =>
+      cancelledIds.has(uploadId)
+        ? void res.writeHead(499).end()
+        : json(res, 404, { error: { code: 404, message: "Session gone" } });
     if (!session) return gone();
     const range = String(req.headers["content-range"] ?? "");
     const answerStatus = () => {
