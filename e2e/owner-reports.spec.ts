@@ -42,6 +42,64 @@ test.describe("the Owner's reports", () => {
     await expect(pageHeader(page).getByRole("heading", { name: "Tasks by person" })).toBeVisible();
   });
 
+  test("the buttons above a report stand in one row, on every phone from 360 px up", async ({
+    page,
+  }) => {
+    const full = page.viewportSize()!;
+    const widths = full.width < 768 ? [full.width, 390, 360] : [full.width];
+    for (const path of ["/reports/client-work", "/reports/stages", "/reports/people"]) {
+      await page.goto(path);
+      await hydrated(page);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: full.height });
+        // Week, Month, Custom and the arrow back: one height, each a whole target.
+        const boxes = await page
+          .locator('[data-slot="report-period"] a:visible')
+          .evaluateAll((all) =>
+            all
+              .map((one) => one.getBoundingClientRect())
+              .map(({ y, height }) => [y + height / 2, height]),
+          );
+        expect(boxes, `${path} at ${width} px`).toHaveLength(4);
+        const middles = boxes.map(([middle]) => middle!);
+        expect(
+          Math.max(...middles) - Math.min(...middles),
+          `${path} at ${width} px: one row`,
+        ).toBeLessThan(4);
+        if (full.width < 768) {
+          expect(Math.min(...boxes.map(([, height]) => height!))).toBeGreaterThanOrEqual(44);
+        }
+      }
+      await page.setViewportSize(full);
+    }
+  });
+
+  test("Tasks by person in a window between a phone and a laptop: names have room, the table where it fits", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "desktop", "a window's width");
+    for (const [width, table] of [
+      [820, false],
+      [1010, true],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/reports/people");
+      await hydrated(page);
+      const name = page.locator('[data-slot="person-name"]:visible').first();
+      await expect(name).toBeVisible();
+      // The name's place, not the name: "Asha" is shorter. The drawn column is 155 px.
+      const place = await name.evaluate(
+        (el) =>
+          el
+            .closest<HTMLElement>('[data-slot="person-row"]')!
+            .firstElementChild!.getBoundingClientRect().width,
+      );
+      expect(place, `the name's place at ${width} px`).toBeGreaterThanOrEqual(150);
+      const header = page.getByText("First handed in", { exact: true });
+      await expect(header).toBeVisible({ visible: table });
+    }
+  });
+
   test("a client's name opens the client at its top, from anywhere down the report (owner walk, step 8)", async ({
     page,
   }, info) => {
@@ -122,10 +180,18 @@ test.describe("the Owner's reports", () => {
       await expect(rows.first()).toHaveAttribute("href", /^\/people\/[\w-]+$/);
       // v3.12's "‹Name›'s tasks" lands here: each row is its own anchor.
       const id = await rows.first().getAttribute("data-member");
-      await expect(page.locator(`#person-${id}`)).toHaveCount(1); // v3.15 T1: plain words. A phone card: the counts line, then the facts line; a laptop:
+      await expect(page.locator(`#person-${id}`)).toHaveCount(1);
+      // A phone (owner 23 Dec 2026): a line a person, and every number behind "All numbers"; a laptop:
       // the one-line header and the column meanings in a footnote.
       const narrow = (page.viewportSize()?.width ?? 1280) < 768;
       if (narrow) {
+        await expect(rows.first().locator('[data-slot="person-counts"]')).toHaveText(
+          /^(No tasks|\d+ (done|open|overdue)(, \d+ late)?( · \d+ (open|overdue))*)$/,
+        );
+        await expect(rows.first().locator('[data-slot="person-facts"]')).toHaveCount(0);
+        await expect(page.locator('[data-slot="people-footnote"]')).toBeHidden();
+        await page.locator('[data-slot="people-all"]:visible').click();
+        await expect(page).toHaveURL(/[?&]all=1$/);
         await expect(rows.first().locator('[data-slot="person-counts"]')).toHaveText(
           /^\d+ done · \d+ open · \d+ overdue$/,
         );
@@ -274,7 +340,12 @@ for (const role of ["admin", "staff"] as const) {
     test.use({ storageState: storageStateFor(role) });
 
     test("are not theirs to open", async ({ page }) => {
-      for (const path of ["/reports/people", "/reports/stages", "/reports/client-work"]) {
+      for (const path of [
+        "/reports/people",
+        "/reports/stages",
+        "/reports/client-work",
+        "/reports/speed",
+      ]) {
         await page.goto(path);
         await expect(page).toHaveURL(/\/forbidden(\?|$)/);
       }

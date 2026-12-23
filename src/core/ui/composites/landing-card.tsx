@@ -111,6 +111,7 @@ export function LandingRow({
   page,
   label,
   data,
+  lines = 1,
   children,
 }: {
   href: string;
@@ -122,6 +123,8 @@ export function LandingRow({
   label?: string;
   /** Extra `data-*` attributes on the link (a row's state, for tests and styles). */
   data?: Readonly<Record<`data-${string}`, string>>;
+  /** 2: words that may take a second line (two full names) keep its place where they may. */
+  lines?: 1 | 2;
   children: ReactNode;
 }) {
   return (
@@ -135,7 +138,7 @@ export function LandingRow({
         "active:bg-muted/60 focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
       )}
     >
-      <span className={ROW_LINES}>
+      <span className={cn(ROW_LINES, lines === 2 && TWO_LINES)}>
         <span
           className={cn("min-w-0 break-words", quiet ? "text-muted-foreground" : "font-medium")}
         >
@@ -153,13 +156,24 @@ export function LandingRow({
 /** The row's words over its page's name on a phone; side by side from `sm`. */
 const ROW_LINES =
   "flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3";
+/**
+ * A row whose words may wrap: its height is the wrapped one on a phone and on a small laptop's half
+ * card, so it is the same before the words are there. One line stands in its middle.
+ */
+const TWO_LINES = "max-sm:min-h-14 max-sm:justify-center lg:max-xl:min-h-10";
 const ROW_PAGE = "text-muted-foreground shrink-0 text-xs leading-4 sm:text-right";
 
 /** A footer row while it reads: the row's height, its words' bar, the page's bar, the arrow. */
-export function LandingRowSkeleton({ width = "w-44" }: { width?: string }) {
+export function LandingRowSkeleton({
+  width = "w-44",
+  lines = 1,
+}: {
+  width?: string;
+  lines?: 1 | 2;
+}) {
   return (
     <div aria-hidden className={ROW}>
-      <span className={ROW_LINES}>
+      <span className={cn(ROW_LINES, lines === 2 && TWO_LINES)}>
         <span className="flex h-5 min-w-0 items-center">
           <Skeleton className={cn("h-3.5 max-w-full", width)} />
         </span>
@@ -241,10 +255,13 @@ export function LandingCellSkeleton() {
 
 /**
  * The pair of cells (the locked design): full width under a divider, two halves with a divider
- * between them, at every width.
+ * between them. From `md` up; a phone says the same in one quiet line (`LANDING_LINE`; owner 23 Dec
+ * 2026, "the first page, on the phone").
  */
 export const LANDING_CELLS =
-  "border-border -mx-4 grid min-w-0 grid-cols-2 border-t last:-mb-4 sm:-mx-5";
+  "border-border -mx-4 hidden min-w-0 grid-cols-2 border-t last:-mb-4 sm:-mx-5 md:grid";
+/** The cells' figures on a phone, a `FactLine` in the card's text: one fact a line. */
+export const LANDING_LINE = "flex-col gap-y-0 text-xs md:hidden";
 
 /** The hero line: a big figure, then its words ("12 of 30 due this month done"). */
 export function LandingHero({

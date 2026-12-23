@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
  * `patches/next@16.3.5.patch` (its header says why) is pinned here against the installed copy of
  * Next, in both of its builds (dist/client and dist/esm/client), so a reinstall without the patch
  * or an upgrade that moves the code fails the unit run instead of quietly bringing back a jump to
- * the top (3 Nov, option b), a full page load after a view switch (1 Dec, option A) or an empty
- * page after a quick tap (22 Dec).
+ * the top (3 Nov, option b), a full page load after a view switch (1 Dec, option A), an empty page
+ * after a quick tap (22 Dec) or a page that has come and is not shown (23 Dec).
  */
 const require_ = createRequire(import.meta.url);
 const nextRoot = path.dirname(require_.resolve("next/package.json"));
@@ -189,10 +189,84 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
     expect(await firstContent({ rsc: null }), "an answer with nothing in it").toBe("waiting");
   });
 
-  it("the page's title and viewport are upstream's: they never hold a page back", () => {
-    expect(ppr).toMatch(
+  /**
+   * The page's title and viewport (its head) when the navigation meets their prefetch still on its way
+   * (23 Dec): the patch's one line, run from the installed source with what stands around it. `page` is
+   * whether the page itself is asked for, `seed` a head the navigation already has.
+   */
+  function headMet({ page = true, seed = null }: { page?: boolean; seed?: unknown } = {}) {
+    const body = functionSource(ppr, "createCacheNodeForSegment");
+    expect(body, "createCacheNodeForSegment moved").toBeDefined();
+    expect(body, "Next no longer waits for a head on its way").toMatch(
       /cachedHead = .*waitForSegmentCacheEntry\)?\(metadataEntry\)\.then\(\(entry\)=>entry !== null \? entry\.rsc : null\);/,
     );
+    const line = body?.match(
+      /doesHeadNeedDynamicRequest = isCachedHeadPartial;\s*}\s*(?:\/\/.*\s*)*(if \(cachedHead instanceof Promise .*})\n/,
+    )?.[1];
+    expect(line, "the page's own head is not taken").toBeDefined();
+    const deferred = functionSource(ppr, "createDeferredRsc");
+    expect(deferred, "createDeferredRsc moved").toBeDefined();
+    let prefetched: (head: unknown) => void = () => {};
+    const upstream = new Promise((resolve) => {
+      prefetched = resolve;
+    });
+    const { head, prefetchHead } = new Function(
+      "cachedHead",
+      "seedHead",
+      "doesSegmentNeedDynamicRequest",
+      // Upstream's choice for a complete head: the prefetch's is the page's only one.
+      `const DEFERRED = Symbol(); ${deferred}
+       let prefetchHead = null, head = cachedHead; ${line} return { head, prefetchHead };`,
+    )(upstream, seed, page) as { head: unknown; prefetchHead: unknown };
+    return {
+      /** The prefetch's answer; null when it failed. */
+      prefetched,
+      /** The page's own answer, as `finishPendingCacheNode` settles it. */
+      own: (value: unknown) =>
+        (head as { resolve: (value: unknown, debugInfo: null) => void }).resolve(value, null),
+      shown: () =>
+        Promise.race([head, new Promise((resolve) => setTimeout(() => resolve("nothing"), 0))]),
+      head,
+      prefetchHead,
+      upstream,
+    };
+  }
+
+  it("a page that has come is shown under its own title, its prefetch still out (23 Dec)", async () => {
+    const met = headMet();
+    expect(await met.shown()).toBe("nothing");
+    met.own("its own title");
+    expect(await met.shown()).toBe("its own title");
+    met.prefetched("the prefetched title");
+    expect(await met.shown(), "a late one changes nothing").toBe("its own title");
+  });
+
+  it("a prefetch that fails leaves the page its own title", async () => {
+    const met = headMet();
+    met.prefetched(null);
+    expect(await met.shown()).toBe("nothing");
+    met.own("its own title");
+    expect(await met.shown()).toBe("its own title");
+  });
+
+  it("the prefetch first, as nearly always: one head, never exchanged for another", async () => {
+    const met = headMet();
+    met.prefetched("the prefetched title");
+    expect(await met.shown()).toBe("the prefetched title");
+    met.own("its own title");
+    expect(await met.shown()).toBe("the prefetched title");
+    expect(met.prefetchHead, "a second head would hold the page's content back").toBeNull();
+  });
+
+  it("a head the navigation already has is never waited for", () => {
+    const met = headMet({ page: false, seed: "the answer's title" });
+    expect(met.head).toBe("the answer's title");
+    expect(met.prefetchHead).toBeNull();
+  });
+
+  it("a page that is not asked for keeps upstream's: its prefetch is all there is", () => {
+    const met = headMet({ page: false });
+    expect(met.head).toBe(met.upstream);
   });
 
   it("anything else is upstream: a navigation elsewhere, or no tree", () => {

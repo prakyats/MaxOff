@@ -29,10 +29,12 @@ import {
   listClientRows,
   sumBoard,
   TeamStrip,
+  TeamStripSkeleton,
   type BoardClient,
   listClientBoard,
   PeriodControls,
   clippedWords,
+  CLIENT_WORK_CONTROLS,
   clientWorkQuery,
   clientWorkView,
   ClientWorkViewSwitch,
@@ -117,6 +119,7 @@ export default async function ClientWorkReportPage({
   const adminFacts =
     view === "admin" ? savedOr(saved?.facts, () => listAdminFacts(period.from, period.to)) : null;
   startEarly(...[facts, board, directory, adminFacts].filter((read) => read !== null));
+  const strip = <TeamStripSkeleton prior={previousWords(period, today)} />;
   const description = saved ? CLIENT_WORK_CLOSED_DESCRIPTION : CLIENT_WORK_DESCRIPTION;
   return (
     <>
@@ -126,14 +129,16 @@ export default async function ClientWorkReportPage({
         description={description}
         help={description}
       />
-      <ClientWorkViewSwitch view={view} period={period} base={BASE} />
-      <PeriodControls
-        period={period}
-        today={today}
-        base={BASE}
-        query={query}
-        line={closed ? <ClosedMonthLink month={period.from} saved={closed} /> : null}
-      />
+      <div className={CLIENT_WORK_CONTROLS}>
+        <ClientWorkViewSwitch view={view} period={period} base={BASE} />
+        <PeriodControls
+          period={period}
+          today={today}
+          base={BASE}
+          query={query}
+          line={closed ? <ClosedMonthLink month={period.from} saved={closed} /> : null}
+        />
+      </div>
       {period.kind === "custom" ? (
         <div className="mb-4">
           <CustomRange
@@ -147,7 +152,7 @@ export default async function ClientWorkReportPage({
         </div>
       ) : null}
       {facts ? (
-        <Suspense fallback={<ClientWorkSkeleton />}>
+        <Suspense fallback={<ClientWorkSkeleton strip={strip} />}>
           <ClientWorkSection
             facts={facts}
             ownerId={me.id}
@@ -157,7 +162,7 @@ export default async function ClientWorkReportPage({
         </Suspense>
       ) : null}
       {board && directory && adminFacts ? (
-        <Suspense fallback={<AdminWorkSkeleton />}>
+        <Suspense fallback={<AdminWorkSkeleton strip={strip} />}>
           <ByAdminSection
             rows={board}
             directory={directory}

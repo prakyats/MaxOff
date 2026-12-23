@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 
 import type { ISODate } from "@/core/time";
 
+import { parsePeopleSort, peopleQuery } from "../domain/tasks-by-person";
 import { CUSTOM_MAX_DAYS, parsePeriod } from "../domain/work-report";
 import { PeriodControls } from "./period-controls";
 
@@ -38,14 +39,21 @@ export function PendingPeriodControls({
     maxDays,
     fallback,
   );
-  // Client work's view (By Admin) stays with the period.
+  // Client work's view (By Admin) and Tasks by person's order and All numbers stay with the period.
   const view = params.get("view");
   return (
     <PeriodControls
       period={period}
       today={today}
       base={base}
-      query={view === "admin" ? "view=admin" : undefined}
+      query={
+        view === "admin"
+          ? "view=admin"
+          : peopleQuery(
+              parsePeopleSort({ sort: params.get("sort") ?? undefined }),
+              params.get("all") === "1",
+            )
+      }
     />
   );
 }
