@@ -24,6 +24,7 @@ import { describeError } from "@/core/ui/toast";
 
 import { clockTime } from "../domain/history";
 import { routineDaysLabel, type PendingDay } from "../domain/review";
+import { clearLateToast } from "./clear-late-toast";
 import { RoutineBatch } from "./routine-batch";
 
 /** The same delayed send as one row's Approve (it outlives the page). */
@@ -63,8 +64,11 @@ if (typeof window !== "undefined") onLeaving(() => batch.flush());
  */
 export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
   const [open, setOpen] = useState(false);
-  // A batch still waiting when the row comes back (a refresh) shows as approved.
-  const [held, setHeld] = useState(() => batch.waiting());
+  // A batch still waiting when the row comes back (a refresh) shows as approved. The row says how many it
+  // holds: a day that joins the list meanwhile (a Late just cleared, v7.2) is not approved with them, and
+  // once theirs are gone from the list the row is about whoever is left.
+  const [sent, setSent] = useState<readonly string[]>(() => batch.held());
+  const held = days.some((day) => sent.includes(day.id));
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   // False in the server's HTML, true once this chunk has hydrated: its buttons answer taps from
@@ -79,12 +83,12 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
     () =>
       batch.subscribe((outcome) => {
         if ("undone" in outcome) {
-          setHeld(false);
+          setSent([]);
           return;
         }
         if (!outcome.ok) {
           setError(outcome.message || `${NETWORK_ERROR_MESSAGE} Not every day was approved.`);
-          setHeld(false);
+          setSent([]);
         }
         router.refresh();
       }),
@@ -99,7 +103,7 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
   function approveAll() {
     if (!startBatch(days)) return false;
     setError(null);
-    setHeld(true);
+    setSent(batch.held());
     return true;
   }
 
@@ -136,7 +140,7 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
           }
           title={
             <span data-slot="routine-days-label">
-              {held ? `Approved ${count} ${count === 1 ? "day" : "days"}` : label}
+              {held ? `Approved ${sent.length} ${sent.length === 1 ? "day" : "days"}` : label}
             </span>
           }
           error={error ?? undefined}
@@ -174,6 +178,8 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
 function startBatch(days: readonly PendingDay[]): boolean {
   const listed = days.map((day) => day.id);
   if (!batch.start(listed)) return false;
+  // Approved now: a Late cleared just before can't be put back under it.
+  for (const id of listed) toast.dismiss(clearLateToast(id));
   const approved = `Approved ${listed.length} ${listed.length === 1 ? "day" : "days"}`;
   toast(approved, {
     id: TOAST,

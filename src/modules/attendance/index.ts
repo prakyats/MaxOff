@@ -29,6 +29,9 @@ export {
   type MonthHours,
   monthHoursCounts,
 } from "./domain/hours";
+/** "Stay until" for a day ahead (v7.2): the Owner's, on the person's page. */
+export { getPersonStay, type PersonStay } from "./data/stay-plans";
+export { stayDay, type StayOn, stayOnDays, stayWords } from "./domain/stay-plans";
 export { addMonths, historyMonth, monthLabel, monthOf, monthRange } from "./domain/months";
 export {
   PersonTodayLine,

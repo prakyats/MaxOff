@@ -293,7 +293,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Your attendance strip has one button. Before you start it says “Start your day · work starts 10 am”, and Start day shows the time it will record. On an approved leave day the strip says “You’re on leave today” with an outline “I’m working today”, and on a day off “I worked today”. The working hours apply to you as to everyone who records attendance: a start more than 15 minutes late asks for one line (“You’re starting 22 minutes late”, shown after as an amber “Late 22 min”), and before your end time (6 pm, or later on a shoot day) End day reads “Ask to leave early”.",
+              text: "Your attendance strip has one button. Before you start it says “Start your day · work starts 10 am”, and Start day shows the time it will record. On an approved leave day the strip says “You’re on leave today” with an outline “I’m working today”, and on a day off “I worked today”. The working hours apply to you as to everyone who records attendance: a start more than 15 minutes late asks for one line (“You’re starting 22 minutes late”, shown after as an amber “Late 22 min”), and before your end time (6 pm, or later on a shoot day) End day reads “Ask to leave early”. With no signal, Start day and End day say “No network, tap again.”: nothing was sent, so tap again when the signal is back. If your start is late by then, the reason already says when you first tried, by your phone’s time, and the Owner can clear the Late if that was in time.",
             },
             {
               kind: "steps",
@@ -319,7 +319,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Only the Owner decides attendance, early leave and “Stay until”. You never decide anyone else’s day and get no one else’s late or early-leave alerts, and your own is never overwritten: a correction sits beside the original. On leave, a half day asks “Morning off” or “Afternoon off”.",
+              text: "Only the Owner decides attendance, early leave and “Stay until”. Asked to stay late on a day ahead, you get an alert at once, and that morning the strip says “Stay until 8 pm today”. You never decide anyone else’s day and get no one else’s late or early-leave alerts, and your own is never overwritten: a correction sits beside the original. On leave, a half day asks “Morning off” or “Afternoon off”.",
             },
           ],
           link: { href: "/leave/attendance", label: "See your attendance" },

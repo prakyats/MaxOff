@@ -4,12 +4,12 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## v4.23.0: A weak signal, and nothing made twice (v7.0, `phase-v70b`)
+## v4.24.0: A weak signal, and Clear Late (`weak-signal-clear-late`)
 
-**Not released yet.** The first release of v7.0 "Reliable anywhere", after v4.22.1. It ships on its own tag, after its PR run, the speed
-gate and the Owner's walk (`docs/handoff/v7.0-owner-walk-script.md`).
+**Not released yet.** Two pieces in one release, so one walk covers both (24 Dec 2026): v7.0's first, "a weak signal, and nothing made twice"
+(planned as v4.23.0, a number that stays unused), and v7.2, "Clear Late, Stay until for any day, the days ahead". After v4.22.1.
 
-**What ships:**
+**What ships, a weak signal:**
 - **Back returns to your place in a list.** After noting a task, sending a message, or reading for more than half a minute,
   going back put you at the top of the list. Now you are where you were, and so are the tabs at the bottom.
 - **Retry after a lost connection, on everything the team adds often:** a task, a task suggestion, a client, a contact, a
@@ -53,16 +53,35 @@ gate and the Owner's walk (`docs/handoff/v7.0-owner-walk-script.md`).
 - **More, Sign out and a task's Work, Chat and Details answer the first tap,** also in the second before the page is ready.
 - **Help has a page on it** for every role: "When the signal is weak".
 
-**What the Crew will notice:** Back brings them to the same place in a list, and asks before it loses a leave request or a
+**What ships, Clear Late and Stay until (the Owner's approved pictures, 23 Dec 2026):**
+- **Start day with no signal** (Admins, Crew): it says "No network, tap again." Nothing was sent, and nothing is sent later by itself.
+  If the start that gets through is late, the reason is filled in with when they first tried, by their phone's time. End day
+  says the same line.
+- **Clear Late** (Owner): such a day has "no network" beside the name and Clear Late in Approve's place, when the first try was in
+  time. One tap, with Undo. The day is then on time, still waits for Approve and joins "Approve n on time". The start and the
+  minutes stay in the record; Today, the month and the reports leave the Late out. A saved end-of-day report keeps it, marked.
+- **Stay until for any day** (Owner): from ⋯ on a person's page, today or up to 60 days ahead. A line on the page while one is set.
+  Refused on a day off, a holiday and leave, the afternoon off too; one of those added later leaves it unused.
+- **The days ahead** (Owner), in a person's month and End of day's month, can be read.
+
+**And one small mend:** Escape closes a window from the first moment it is there. Pressed in the instant a window opened from a ⋯
+menu, it was sometimes lost.
+
+**What the Crew will notice, a weak signal:** Back brings them to the same place in a list, and asks before it loses a leave request or a
 claim; Retry by the button after a lost connection; "Still loading" on a screen that is slow; and "Not sent yet" on a chat
 message that didn't get through.
+
+**What the Crew will notice, Start day and Stay until:** the line under Start day when there is no signal, the filled-in reason, an alert when they are asked to
+stay on a day ahead, and "Stay until 8 pm today" that morning. When a Late is cleared, the mark is gone; no alert. Two moments
+that used to start the day without a question now ask why when it is late by then: **Retry** under Start day after a tap that got
+no answer, and "Started working?" opened with no signal.
 
 **Under the hood:** three shared reads name the row they mean (security review of v2.0), and the two speed diagnostics
 answer a member at most 60 times a minute. New automatic checks: every one of these creates with its answer lost, and
 Start day, a leave request, Task Noted and Mark done, End day and an approval on a slow phone at Slow 4G.
 
-**After the release, on its own:** nothing runs. Two migrations that only add (`v70_security_hardening`,
-`v70_request_keys`).
+**Database:** four migrations that only add (`v70_security_hardening`, `v70_request_keys`, `v72_clear_late`,
+`v72_stay_until_any_day`). The app before this one runs on them unchanged. **After the release, on its own:** nothing runs.
 
 ## v4.22.1: Windows come at once (`small-fixes`)
 

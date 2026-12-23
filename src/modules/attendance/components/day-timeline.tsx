@@ -6,6 +6,7 @@ import {
   describeEvent,
   describeHistoryDay,
   type HistoryDay,
+  shownEvents,
   type Viewpoint,
 } from "../domain/history";
 
@@ -24,6 +25,7 @@ export function DayTimeline({
   today: string;
 }) {
   const summary = describeHistoryDay(day, viewpoint);
+  const events = shownEvents(day, viewpoint);
   return (
     <div className="flex flex-col gap-4">
       <dl className="flex flex-col gap-3">
@@ -44,9 +46,9 @@ export function DayTimeline({
           </div>
         ) : null}
       </dl>
-      {day.events.length > 0 ? (
+      {events.length > 0 ? (
         <ol data-slot="day-timeline" className="border-border flex flex-col gap-3 border-l pl-4">
-          {day.events.map((event) => {
+          {events.map((event) => {
             const line = describeEvent(event, viewpoint);
             return (
               <li key={event.id} data-slot="day-event" className="flex flex-col gap-0.5">

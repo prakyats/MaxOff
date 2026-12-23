@@ -36,7 +36,8 @@ const CELL: Record<DayStripStatus, string> = {
   // brighter than a working day's cell.
   off: "bg-muted/50 text-muted-foreground",
   none: "bg-card",
-  ahead: "bg-transparent opacity-35",
+  // v7.2 (owner 23 Dec 2026): 35 % was too faint to read; at 60 % the number is over 4.5:1.
+  ahead: "bg-transparent opacity-60",
 };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;

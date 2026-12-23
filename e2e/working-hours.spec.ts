@@ -3,7 +3,7 @@ import type { Browser, Locator, Page, Route, TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 // The app's own clock (ADR-0008).
-import { systemClock } from "../src/core/time";
+import { addISTDays, formatIST, istDayStart, systemClock, todayIST } from "../src/core/time";
 
 import {
   animationsSettled,
@@ -11,9 +11,12 @@ import {
   expectNoHorizontalScroll,
   hydrated,
   memberIdOf,
+  pageLive,
   resetAttendanceAndLeaveOf,
   rpcAs,
   runInstalled,
+  serviceDelete,
+  serviceInsert,
   serviceSelect,
   serviceUpdate,
   signIn,
@@ -147,10 +150,15 @@ function strip(page: Page): Locator {
 }
 
 /** The Owner, in a context of their own at this project's size. */
-async function ownerPage(browser: Browser, info: TestInfo): Promise<Page> {
+async function ownerPage(
+  browser: Browser,
+  info: TestInfo,
+  more: { serviceWorkers?: "block" } = {},
+): Promise<Page> {
   const { viewport, hasTouch, isMobile } = info.project.use;
   const context = await browser.newContext({
     storageState: storageStateFor("owner"),
+    ...more,
     ...(viewport ? { viewport } : {}),
     ...(hasTouch !== undefined ? { hasTouch } : {}),
     ...(isMobile !== undefined ? { isMobile } : {}),
@@ -672,6 +680,711 @@ test("Stay until: row 2's ⋯, tapped before hydration, opens row 2's sheet (#19
   await owner.context().close();
 });
 
+/** The next days somebody works, by the calendar in the database (no weekly off, no holiday). */
+async function workingDaysAhead(count: number): Promise<string[]> {
+  const today = todayIST();
+  const [settings] = await serviceSelect<{ weekly_off_days: number[] }>(
+    "org_settings?select=weekly_off_days&limit=1",
+  );
+  const holidays = await serviceSelect<{ date: string }>(`holidays?date=gt.${today}&select=date`);
+  const off = new Set(holidays.map((holiday) => holiday.date));
+  const days = Array.from({ length: 30 }, (_, index) => addISTDays(today, index + 1)).filter(
+    (day) =>
+      !off.has(day) &&
+      !(settings?.weekly_off_days ?? []).includes(new Date(`${day}T00:00:00Z`).getUTCDay()),
+  );
+  return days.slice(0, count);
+}
+
+const nameOf = async (email: string) =>
+  (
+    await serviceSelect<{ full_name: string }>(
+      `members?email=eq.${encodeURIComponent(email)}&select=full_name`,
+    )
+  )[0]!.full_name;
+
+/** What the database keeps of a Late, its note and its clearing (v7.2). */
+async function lateOf(email: string) {
+  const id = await memberIdOf(email);
+  const [day] = await serviceSelect<{
+    id: string;
+    state: string;
+    started_at: string;
+    late_minutes: number | null;
+    late_reason: string | null;
+    offline_in_time: boolean | null;
+    offline_clock_off_seconds: number | null;
+    late_cleared_at: string | null;
+  }>(
+    `attendance_days?member_id=eq.${id}&select=id,state,started_at,late_minutes,late_reason,offline_in_time,offline_clock_off_seconds,late_cleared_at&order=work_date.desc&limit=1`,
+  );
+  return day!;
+}
+
+test("no signal at Start day: No network, tap again; the Owner clears the Late, undoes it, clears it from the panel", async ({
+  page,
+  context,
+  browser,
+}, info) => {
+  const email = person("staff", info);
+  await resetAttendanceAndLeaveOf(email);
+  const { startedAgo, grace } = await hoursAround(40, 120);
+  await signIn(page, email, PASSWORD, { day: "stop" });
+  const prompt = startPrompt(page);
+  await expect(prompt).toBeVisible();
+  await hydrated(page);
+
+  // The phone says a time inside the grace, and has no signal: nothing is sent, and it says so.
+  const inTime = new Date(systemClock().getTime() - (startedAgo - Math.floor(grace / 2)) * 60_000);
+  await page.clock.setFixedTime(inTime);
+  await context.setOffline(true);
+  await prompt.getByRole("button", { name: /^Start day/ }).click();
+  await expect(prompt.locator('[data-slot="start-day-no-network"]')).toHaveText(
+    "No network, tap again.",
+  );
+  await expectFits(page, prompt, info);
+  expect(await dayOf(email), "nothing was sent").toBeUndefined();
+
+  // The signal is back, and it is late by now: the sheet starts from the phone's own word.
+  await context.setOffline(false);
+  await page.clock.setFixedTime(systemClock());
+  await prompt.getByRole("button", { name: /^Start day/ }).click();
+  const sheet = page.locator('[data-slot="late-sheet"]');
+  await expect(sheet).toContainText("From your phone");
+  await expect(sheet.getByLabel("Reason (optional)")).toHaveValue(
+    /^No network\. First tried \d{1,2}(:\d{2})? [ap]m \(phone time\)$/,
+  );
+  await expectFits(page, sheet, info);
+  await sheet.getByRole("button", { name: "Start day" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(strip(page).locator('[data-slot="attendance-hours"]')).toContainText(/Late \d+ min/);
+  const before = await lateOf(email);
+  expect(before.offline_in_time, "first tried in time").toBe(true);
+  expect(Math.abs(before.offline_clock_off_seconds ?? 999)).toBeLessThan(60);
+  expect(before.late_minutes ?? 0).toBeGreaterThanOrEqual(startedAgo - 1);
+
+  // The Owner's row: "no network", and Clear Late in Approve's place.
+  const id = await memberIdOf(email);
+  const owner = await ownerPage(browser, info);
+  await owner.goto("/approvals?all=attendance");
+  await pageLive(owner);
+  const row = owner.locator(
+    `[data-slot="approval-row"][data-group="attendance"][data-member="${id}"]`,
+  );
+  await expect(row.locator('[data-slot="day-no-network"]')).toHaveText("no network");
+  await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(/late\s·\sToday$/);
+  await expect(row.locator("[data-variant]")).toHaveCount(1);
+  await expect(row.locator("[data-variant]")).toHaveText("Clear Late");
+  await expectNoHorizontalScroll(owner);
+
+  // The panel says both times, and has one solid button.
+  await row.locator('[data-slot="approval-row-open"]').click();
+  const panel = owner.locator('[data-slot="review-sheet"]');
+  await expect(panel).toContainText(
+    /First tried\s*\d{1,2}(:\d{2})? [ap]m, no network \(phone time\)/,
+  );
+  await expect(panel).toContainText(/Started\s*\d{1,2}(:\d{2})? [ap]m · .+ late/);
+  await expect(panel.getByRole("button", { name: "Approve as late" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Correct…" })).toBeVisible();
+  await expect(panel.locator('[data-variant="approve"]')).toHaveText("Clear Late");
+  await expectFits(owner, panel, info);
+  await owner.goBack();
+  await expect(panel).toBeHidden();
+
+  // One tap: on time, still waiting for Approve, and the focus stays on the row.
+  await row.getByRole("button", { name: "Clear Late" }).click();
+  await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(/^Present\s·\sToday$/);
+  await expect(row.locator('[data-slot="day-no-network"]')).toHaveCount(0);
+  await expect(row.getByRole("button", { name: "Approve" })).toBeFocused();
+  await expect(owner.getByText(/^Late cleared for /)).toBeVisible();
+  const cleared = await lateOf(email);
+  expect(cleared.late_cleared_at).not.toBeNull();
+  expect({ ...cleared, late_cleared_at: null }, "nothing that was recorded has changed").toEqual(
+    before,
+  );
+
+  // Undo puts it back, on the server too.
+  await owner.getByRole("button", { name: "Undo" }).click();
+  await expect(row.getByRole("button", { name: "Clear Late" })).toBeVisible();
+  await expect.poll(async () => (await lateOf(email)).late_cleared_at).toBeNull();
+
+  // Cleared from the panel; the person has lost the mark and is told nothing.
+  await row.locator('[data-slot="approval-row-open"]').click();
+  await panel.getByRole("button", { name: "Clear Late" }).click();
+  await expect(panel).toBeHidden();
+  await expect(row.getByRole("button", { name: "Approve" })).toBeVisible();
+  await owner.reload();
+  await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(/^Present\s·\sToday$/);
+  await page.reload();
+  await expect(strip(page).locator('[data-slot="attendance-hours"]')).toBeVisible();
+  await expect(strip(page).locator('[data-slot="attendance-hours"]')).not.toContainText("Late");
+  expect(
+    await serviceSelect(`notifications?recipient_id=eq.${id}&entity_id=eq.${before.id}&select=id`),
+  ).toEqual([]);
+
+  // Their day, as the Owner reads it: a word on the line, how late it was in the day.
+  await owner.goto(`/people/${id}/attendance`);
+  await pageLive(owner);
+  const line = owner.locator('[data-slot="person-day"]').first();
+  await expect(line).toContainText("Late cleared");
+  await expect(line).not.toContainText("was");
+  await line.click();
+  await expect(panel).toContainText(/Late cleared · was /);
+  await owner.context().close();
+});
+
+test("a first try that was late already is only said: the Owner has Approve, no Clear Late", async ({
+  page,
+  context,
+  browser,
+}, info) => {
+  const email = person("half", info);
+  await resetAttendanceAndLeaveOf(email);
+  await hoursAround(40, 120);
+  await signIn(page, email, PASSWORD, { day: "stop" });
+  const prompt = startPrompt(page);
+  await expect(prompt).toBeVisible();
+  await hydrated(page);
+  await page.clock.setFixedTime(new Date(systemClock().getTime() - 60_000));
+  await context.setOffline(true);
+  await prompt.getByRole("button", { name: /^Start day/ }).click();
+  await expect(prompt.locator('[data-slot="start-day-no-network"]')).toBeVisible();
+  await context.setOffline(false);
+  await page.clock.setFixedTime(systemClock());
+  await prompt.getByRole("button", { name: /^Start day/ }).click();
+  const sheet = page.locator('[data-slot="late-sheet"]');
+  await sheet.getByLabel("Reason (optional)").fill("Lift was stuck");
+  await sheet.getByRole("button", { name: "Start day" }).click();
+  await expect(sheet).toBeHidden();
+  await expect.poll(async () => (await lateOf(email)).offline_in_time).toBe(false);
+
+  const owner = await ownerPage(browser, info);
+  await owner.goto("/approvals?all=attendance");
+  await pageLive(owner);
+  const row = owner.locator(
+    `[data-slot="approval-row"][data-group="attendance"][data-member="${await memberIdOf(email)}"]`,
+  );
+  await expect(row.locator("[data-variant]")).toHaveText("Approve");
+  await expect(row.locator('[data-slot="day-no-network"]')).toHaveCount(0);
+  await row.locator('[data-slot="approval-row-open"]').click();
+  const panel = owner.locator('[data-slot="review-sheet"]');
+  await expect(panel).toContainText("no network (phone time)");
+  await expect(panel).toContainText("“Lift was stuck”");
+  await expect(panel.getByRole("button", { name: "Clear Late" })).toHaveCount(0);
+  await expect(panel.locator('[data-variant="approve"]')).toHaveText("Approve");
+  await owner.context().close();
+});
+
+test("End day with no signal says so too, and asks nothing", async ({ page, context }, info) => {
+  const email = person("admin", info);
+  await hoursOff();
+  await startedPerson(page, email);
+  await context.setOffline(true);
+  await strip(page).getByRole("button", { name: "End day" }).click();
+  await expect(strip(page).locator('[data-slot="end-day-no-network"]')).toHaveText(
+    "No network, tap again.",
+  );
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+  await context.setOffline(false);
+  await strip(page).getByRole("button", { name: "End day" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("End your day?");
+  await expect(strip(page).locator('[data-slot="end-day-no-network"]')).toHaveCount(0);
+  expect((await dayOf(email))?.ended_at ?? null).toBeNull();
+});
+
+test("Stay until for a day ahead, from the person's page: set, moved, taken back; and their morning", async ({
+  page,
+  browser,
+}, info) => {
+  const email = person("half", info);
+  await resetAttendanceAndLeaveOf(email);
+  const { end } = await hoursAround(5, 30);
+  const until = end + Math.min(30, LAST_MINUTE - end);
+  const id = await memberIdOf(email);
+  const name = await nameOf(email);
+  const first = name.split(" ")[0];
+  await serviceDelete(`notifications?recipient_id=eq.${id}&kind=eq.stay_until_set`);
+  const told = async () =>
+    (
+      await serviceSelect<{ title: string }>(
+        `notifications?recipient_id=eq.${id}&kind=eq.stay_until_set&select=title&order=created_at.asc,id.asc`,
+      )
+    ).map((row) => row.title);
+  const [day, next] = await workingDaysAhead(2);
+  const words = (date: string) => formatIST(istDayStart(date), "EEE d MMM");
+
+  const owner = await ownerPage(browser, info);
+  await owner.goto("/people");
+  await owner.goto(`/people/${id}`);
+  await pageLive(owner);
+  const lines = owner.locator('[data-slot="person-stay"]');
+  await expect(lines, "no line while none is set").toHaveCount(0);
+  const openMenu = async () => {
+    await owner.locator('[data-slot="person-menu"]').click();
+    await owner.getByRole("menuitem", { name: "Stay until…" }).click();
+  };
+  await openMenu();
+  const sheet = owner.locator('[data-slot="stay-until-sheet"]');
+  await expect(sheet).toContainText(`${name} · Stay until`);
+  await expect(sheet.getByLabel("Day")).toHaveValue(addISTDays(todayIST(), 1));
+  await expectFits(owner, sheet, info);
+
+  // A day off has no end time to move: said in the sheet, which stays open.
+  const sunday = Array.from({ length: 7 }, (_, index) => addISTDays(todayIST(), index + 1)).find(
+    (date) => new Date(`${date}T00:00:00Z`).getUTCDay() === 0,
+  )!;
+  await sheet.getByLabel("Day").fill(sunday);
+  await sheet.getByLabel("Stay until").fill(hhmm(until));
+  await sheet.getByRole("button", { name: `Set ${wall(until)}` }).click();
+  await expect(sheet.locator('[data-slot="form-alert"]')).toHaveText(
+    "That's a day off. There's no end time to move.",
+  );
+
+  await sheet.getByLabel("Day").fill(day!);
+  await sheet.getByRole("button", { name: `Set ${wall(until)}` }).click();
+  await expect(sheet).toBeHidden();
+  await expect(lines.getByRole("button")).toHaveText(`${words(day!)}:Stays until ${wall(until)}`);
+  await expect(
+    owner.getByText(`${first} was asked to stay until ${wall(until)} on ${words(day!)}`),
+  ).toBeVisible();
+  expect(await told()).toEqual([`Please stay until ${wall(until)} on ${words(day!)}`]);
+  await expectNoHorizontalScroll(owner);
+
+  // Moved to another day: one line still, and one alert says both days.
+  await lines.getByRole("button").click();
+  await expect(sheet.getByLabel("Day")).toHaveValue(day!);
+  await sheet.getByLabel("Day").fill(next!);
+  await sheet.getByRole("button", { name: `Set ${wall(until)}` }).click();
+  await expect(sheet).toBeHidden();
+  await expect(lines.getByRole("button")).toHaveText(`${words(next!)}:Stays until ${wall(until)}`);
+  const all = await told();
+  expect(all).toHaveLength(2);
+  expect(all[1]).toMatch(/^Stay until moved from \w{3} \d{1,2}( \w{3})? to /);
+  expect(all[1]).toContain(`to ${words(next!)}`);
+
+  // Taken back: no line.
+  await lines.getByRole("button").click();
+  await sheet.locator('[data-slot="stay-until-clear"]').click();
+  await expect(sheet).toBeHidden();
+  await expect(lines).toHaveCount(0);
+
+  // For today, before they start: under Start day, and the day's own once they have.
+  await openMenu();
+  await sheet.getByLabel("Day").fill(todayIST());
+  await sheet.getByLabel("Stay until").fill(hhmm(until));
+  await sheet.getByRole("button", { name: `Set ${wall(until)}` }).click();
+  await expect(lines.getByRole("button")).toHaveText(`Today:Stays until ${wall(until)}`);
+  await signIn(page, email, PASSWORD, { day: "stop" });
+  await startPrompt(page).getByRole("button", { name: "Just looking" }).click();
+  await expect(strip(page).locator('[data-slot="attendance-stay-ahead"]')).toHaveText(
+    `Stay until ${wall(until)} today`,
+  );
+  await expectNoHorizontalScroll(page);
+  await strip(page)
+    .getByRole("button", { name: /^Start day/ })
+    .click();
+  await expect(strip(page).locator('[data-slot="attendance-end-line"]')).toContainText(
+    `The Owner asked you to stay until ${wall(until)}`,
+  );
+  await expect(strip(page).locator('[data-slot="attendance-stay-ahead"]')).toHaveCount(0);
+  await expect.poll(async () => (await dayOf(email))?.stay_until ?? null).not.toBeNull();
+  await owner.reload();
+  await expect(owner.locator('[data-slot="person-today"]')).toBeVisible();
+  await expect(lines, "the day has it now").toHaveCount(0);
+  await owner.context().close();
+});
+
+/** A server action's request: a tap that writes. */
+const isWrite = (route: Route) => route.request().method() === "POST";
+
+/** Late by `ago` minutes with the prompt open, and the phone's clock still inside the grace. */
+async function lateMorning(page: Page, email: string) {
+  await resetAttendanceAndLeaveOf(email);
+  const { startedAgo, grace } = await hoursAround(40, 120);
+  await signIn(page, email, PASSWORD, { day: "stop" });
+  const prompt = startPrompt(page);
+  await expect(prompt).toBeVisible();
+  await hydrated(page);
+  const inTime = () =>
+    page.clock.setFixedTime(
+      new Date(systemClock().getTime() - (startedAgo - Math.floor(grace / 2)) * 60_000),
+    );
+  return { prompt, inTime, start: prompt.getByRole("button", { name: /^Start day/ }) };
+}
+
+const FIRST_TRIED = /^No network\. First tried \d{1,2}(:\d{2})? [ap]m \(phone time\)$/;
+
+// The review of 24 Dec 2026, points 3, 10, 16, 17 and 18: a signal that looks alive and isn't.
+test("a start that got no answer: kept while it waits, and Retry past the grace opens the late sheet", async ({
+  page,
+}, info) => {
+  const email = person("staff", info);
+  const { prompt, inTime, start } = await lateMorning(page, email);
+  const sheet = page.locator('[data-slot="late-sheet"]');
+
+  // It never answers, and the app is closed on it: the try was kept with the tap.
+  await inTime();
+  await page.route("**/*", (route) => (isWrite(route) ? undefined : route.fallback()));
+  await start.click();
+  await expect(prompt.getByRole("button", { name: "Starting…" })).toBeVisible();
+  await page.reload();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await hydrated(page);
+  await expect(prompt).toBeVisible();
+  expect((await dayOf(email))?.started_at ?? null, "nothing had arrived").toBeNull();
+
+  // The next one fails too; Retry comes when it is late, and asks what the button would.
+  await inTime();
+  await page.route("**/*", (route) => (isWrite(route) ? route.abort() : route.fallback()));
+  await start.click();
+  await expect(prompt.locator('[data-slot="action-failed"]')).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.clock.setFixedTime(systemClock());
+  await prompt.getByRole("button", { name: "Retry" }).click();
+  await expect(sheet).toContainText("From your phone");
+  await expect(sheet.getByLabel("Reason (optional)")).toHaveValue(FIRST_TRIED);
+  await sheet.getByRole("button", { name: "Start day" }).click();
+  await expect(sheet).toBeHidden();
+  await expect.poll(async () => (await lateOf(email)).offline_in_time).toBe(true);
+});
+
+test("a start that was saved, its answer lost: Retry is refused, and the note is kept all the same", async ({
+  page,
+}, info) => {
+  const email = person("half", info);
+  const { prompt, inTime, start } = await lateMorning(page, email);
+  await inTime();
+  await page.route("**/*", async (route) => {
+    if (!isWrite(route)) return route.fallback();
+    await route.fetch();
+    return route.abort();
+  });
+  await start.click();
+  await expect(prompt.locator('[data-slot="action-failed"]')).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  const saved = await lateOf(email);
+  expect(saved.late_minutes, "the first request was saved, Late").not.toBeNull();
+  expect(saved.offline_in_time, "with no note").toBeNull();
+  await page.clock.setFixedTime(systemClock());
+  await prompt.getByRole("button", { name: "Retry" }).click();
+  const sheet = page.locator('[data-slot="late-sheet"]');
+  await sheet.getByRole("button", { name: "Start day" }).click();
+  await expect(page.getByText("Your day has already started.")).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await expect(prompt, "today is read again").toBeHidden();
+  await expect.poll(async () => (await lateOf(email)).offline_in_time).toBe(true);
+});
+
+test("a prompt opened with no signal still asks why, and a late sheet that got no answer is kept", async ({
+  page,
+}, info) => {
+  const email = person("staff", info);
+  await page.route("**/api/attendance/late-rule", (route) => route.abort());
+  const { prompt, start } = await lateMorning(page, email);
+  // The signal is back while the prompt is open: the rule is read again by itself, and a tap that comes
+  // before its answer waits for it.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  const asked = page.waitForRequest("**/api/attendance/late-rule");
+  await page.route("**/api/attendance/late-rule", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await asked;
+  await start.click();
+  await expect(prompt.getByRole("button", { name: "Starting…" })).toBeVisible();
+  const sheet = page.locator('[data-slot="late-sheet"]');
+  await expect(sheet).toBeHidden();
+  answer();
+  await expect(sheet).toBeVisible();
+  await expect(sheet).not.toContainText("From your phone");
+  expect((await dayOf(email))?.started_at ?? null, "asked, not started").toBeNull();
+
+  await page.route("**/*", (route) => (isWrite(route) ? route.abort() : route.fallback()));
+  await sheet.getByRole("button", { name: "Start day" }).click();
+  await expect(sheet.locator('[data-slot="action-failed"]')).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.clock.setFixedTime(new Date(systemClock().getTime() + 1_000));
+  await sheet.getByRole("button", { name: "Retry" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(prompt).toBeHidden();
+  // Late already when they first tried: the panel's fact, and no Clear Late.
+  await expect.poll(async () => (await lateOf(email)).offline_in_time).toBe(false);
+});
+
+/** A Late whose start was first tried in time with no signal, as the phone's note leaves it. */
+async function lateWithNote(email: string): Promise<{ id: string; dayId: string }> {
+  await resetAttendanceAndLeaveOf(email);
+  const { startedAgo, grace } = await hoursAround(40, 120);
+  await rpcAs(email, PASSWORD, "attendance_start_day", {});
+  const now = systemClock().getTime();
+  const noted = await rpcAs<boolean>(email, PASSWORD, "attendance_note_offline_try", {
+    tried_at: new Date(now - (startedAgo - Math.floor(grace / 2)) * 60_000).toISOString(),
+    phone_now: new Date(now).toISOString(),
+  });
+  expect(noted).toBe(true);
+  return { id: await memberIdOf(email), dayId: (await lateOf(email)).id };
+}
+
+// Points 4, 5, 19 and 23.
+test("Clear Late: another panel stays open, Back leaves the page, a lost Undo is offered again", async ({
+  browser,
+}, info) => {
+  const email = person("staff", info);
+  const other = person("half", info);
+  await resetAttendanceAndLeaveOf(other);
+  const { id, dayId } = await lateWithNote(email);
+  await rpcAs(other, PASSWORD, "attendance_start_day", {});
+  const owner = await ownerPage(browser, info);
+  // The live updates stay out of it: each step below is the list's own doing.
+  await owner.routeWebSocket(/realtime/, () => {});
+  await owner.goto("/today");
+  await owner.goto("/approvals?all=attendance");
+  await pageLive(owner);
+  const rowOf = (member: string) =>
+    owner.locator(`[data-slot="approval-row"][data-group="attendance"][data-member="${member}"]`);
+  const row = rowOf(id);
+  const panel = owner.locator('[data-slot="review-sheet"]');
+
+  // The answer comes while somebody else's panel is open: that one stays.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await owner.route("**/*", async (route) => {
+    if (isWrite(route)) await held;
+    return route.fallback();
+  });
+  await row.getByRole("button", { name: "Clear Late" }).click();
+  await rowOf(await memberIdOf(other))
+    .locator('[data-slot="approval-row-open"]')
+    .click();
+  await expect(panel).toContainText(await nameOf(other));
+  answer();
+  await expect(owner.getByText(/^Late cleared for /)).toBeVisible();
+  await expect(panel).toContainText(await nameOf(other));
+  await owner.unrouteAll({ behavior: "ignoreErrors" });
+  await owner.goBack();
+  await expect(panel).toBeHidden();
+
+  // Undo with the signal gone: said, and there to be tried again.
+  await owner.context().setOffline(true);
+  await owner.getByRole("button", { name: "Undo" }).click();
+  await expect(owner.getByText(/Couldn't reach MaxOff/).first()).toBeVisible();
+  await owner.context().setOffline(false);
+  await owner.getByRole("button", { name: "Undo" }).click();
+  await expect(row.getByRole("button", { name: "Clear Late" })).toBeVisible();
+  await expect.poll(async () => (await lateOf(email)).late_cleared_at).toBeNull();
+
+  // Cleared elsewhere meanwhile: refused, and the line is read again.
+  await rpcAs("owner@maxoff.local", "owner-local-password", "attendance_clear_late", {
+    day_id: dayId,
+  });
+  await row.getByRole("button", { name: "Clear Late" }).click();
+  await expect(owner.getByText("This Late is already cleared.")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Approve" })).toBeVisible();
+
+  // Cleared from the panel, which closes by itself: the next Back leaves the page.
+  await rpcAs("owner@maxoff.local", "owner-local-password", "attendance_clear_late", {
+    day_id: dayId,
+    undo: true,
+  });
+  await owner.reload();
+  await pageLive(owner);
+  await row.locator('[data-slot="approval-row-open"]').click();
+  await panel.getByRole("button", { name: "Clear Late" }).click();
+  await expect(panel).toBeHidden();
+  await expect(row.getByRole("button", { name: "Approve" })).toBeVisible();
+  await expect(owner).toHaveURL(/\/approvals/);
+  await owner.goBack();
+  await expect(owner).toHaveURL(/\/today$/);
+  await owner.context().close();
+});
+
+// Point 22.
+test("Correct… asked for while its code is still coming: Back takes the question back too", async ({
+  browser,
+}, info) => {
+  const { id } = await lateWithNote(person("staff", info));
+  // A service worker that takes over half way would fetch the held file past the hold.
+  const owner = await ownerPage(browser, info, { serviceWorkers: "block" });
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  let holding = 0;
+  await owner.route("**/_next/static/chunks/**", async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes("correct-comp-hint")) {
+      holding++;
+      await held;
+    }
+    await route.fulfill({ response });
+  });
+  await owner.goto("/approvals?all=attendance");
+  await pageLive(owner);
+  await owner
+    .locator(`[data-slot="approval-row"][data-member="${id}"] [data-slot="approval-row-open"]`)
+    .click();
+  const panel = owner.locator('[data-slot="review-sheet"]');
+  const dialog = owner.getByRole("dialog", { name: /^Correct .+ day$/ });
+  await panel.getByRole("button", { name: "Correct…" }).click();
+  await expect.poll(() => holding).toBeGreaterThan(0);
+  await owner.goBack();
+  await expect(panel).toBeHidden();
+  const came = owner.waitForResponse((response) => response.url().includes("/chunks/"));
+  arrive();
+  await came;
+  await pageLive(owner);
+  await expect(dialog).toHaveCount(0);
+  // It is there for the next tap.
+  await owner
+    .locator(`[data-slot="approval-row"][data-member="${id}"] [data-slot="approval-row-open"]`)
+    .click();
+  await panel.getByRole("button", { name: "Correct…" }).click();
+  await expect(dialog).toBeVisible();
+  await owner.context().close();
+});
+
+// Point 7.
+test("Today: a Late cleared while Approve all waits is not counted among the approved", async ({
+  browser,
+}, info) => {
+  const email = person("staff", info);
+  const onTime = [person("half", info), person("admin", info)];
+  for (const one of onTime) await resetAttendanceAndLeaveOf(one);
+  const { id } = await lateWithNote(email);
+  await hoursAround(5, 120);
+  for (const one of onTime) await rpcAs(one, PASSWORD, "attendance_start_day", {});
+  const owner = await ownerPage(browser, info);
+  await owner.goto("/today");
+  await pageLive(owner);
+  const fold = owner.locator('[data-slot="routine-days-row"]');
+  // Its buttons answer from here: a tap before its code has come reaches nothing (kept from v7.1 on).
+  await expect(fold).toHaveAttribute("data-ready", "");
+  await expect(fold.locator('[data-slot="routine-days-label"]')).toHaveText(
+    /^\d+ days, all on time$/,
+  );
+  const count = parseInt(await fold.locator('[data-slot="routine-days-label"]').innerText(), 10);
+  await fold.getByRole("button", { name: "Approve all…" }).click();
+  await owner.getByRole("button", { name: `Approve ${count} days` }).click();
+  await expect(fold).toHaveAttribute("data-state", "approved");
+  const reread = owner.waitForResponse((response) => response.url().includes("_rsc="));
+  await owner
+    .locator(`[data-slot="approval-row"][data-member="${id}"]`)
+    .getByRole("button", { name: "Clear Late" })
+    .click();
+  await reread;
+  await expect(owner.locator(`[data-slot="approval-row"][data-member="${id}"]`)).toHaveCount(0);
+  await expect(fold.locator('[data-slot="routine-days-label"]')).toHaveText(
+    `Approved ${count} days`,
+  );
+  // Sent: theirs are gone, and the one that was cleared still waits, on its own line.
+  await expect(
+    owner
+      .locator(`[data-slot="approval-row"][data-member="${id}"]`)
+      .getByRole("button", { name: "Approve" }),
+  ).toBeVisible({ timeout: 15_000 });
+  expect((await lateOf(email)).state).toBe("pending_review");
+  await owner.context().close();
+});
+
+// Points 6, 8, 11 and 20.
+test("the Stay until sheet says what stands on the day that is chosen; a morning off is told too", async ({
+  page,
+  browser,
+}, info) => {
+  const email = person("half", info);
+  await resetAttendanceAndLeaveOf(email);
+  const { end } = await hoursAround(5, 30);
+  const until = end + 1;
+  const id = await memberIdOf(email);
+  const [day, next] = await workingDaysAhead(2);
+  const ownerSets = (date: string, minutes: number) =>
+    rpcAs("owner@maxoff.local", "owner-local-password", "attendance_stay_plan_set", {
+      member_id: id,
+      work_date: date,
+      until: `${date}T${hhmm(minutes)}:00+05:30`,
+    });
+  await ownerSets(day!, until);
+  const owner = await ownerPage(browser, info);
+  await owner.goto(`/people/${id}`);
+  await pageLive(owner);
+  const sheet = owner.locator('[data-slot="stay-until-sheet"]');
+  const open = async () => {
+    await owner.locator('[data-slot="person-menu"]').click();
+    await owner.getByRole("menuitem", { name: "Stay until…" }).click();
+    await expect(sheet).toBeVisible();
+  };
+  await open();
+  await sheet.getByLabel("Day").fill(day!);
+  await expect(sheet).toContainText(`Their day ends at ${wall(until)}.`);
+  await expect(sheet.getByLabel("Stay until")).toHaveValue(hhmm(until));
+  await expect(sheet.getByRole("button", { name: `Back to ${wall(end)}` })).toBeVisible();
+  await sheet.getByLabel("Day").fill(next!);
+  await expect(sheet).toContainText(`Their day ends at ${wall(end)}.`);
+  await expect(sheet.getByRole("button", { name: `Keep ${wall(end)}` })).toBeVisible();
+
+  // The longest day of next year is whole beside the time, and nothing is wider than the phone.
+  await sheet.getByLabel("Day").fill(`${Number(todayIST().slice(0, 4)) + 1}-01-20`);
+  const cut = await sheet
+    .locator('[data-slot="date-time-label"]')
+    .evaluateAll((all) => all.filter((one) => one.scrollWidth > one.clientWidth).length);
+  expect(cut, "a day or a time that is cut").toBe(0);
+  await expectFits(owner, sheet, info);
+
+  // Emptied (Clear in the date picker), then Set: said under the field, and the page stays (24 Dec 2026).
+  const set = sheet.locator('[data-slot="stay-until-set"]');
+  await sheet.getByLabel("Day").fill("");
+  await set.click();
+  await expect(sheet.getByText("Choose a day.")).toBeVisible();
+  await sheet.getByLabel("Day").fill(next!);
+  await sheet.getByLabel("Stay until").fill("");
+  await set.click();
+  await expect(sheet.getByText("Choose a time, like 8 pm.")).toBeVisible();
+  await expect(owner.locator('[data-slot="person-menu"]')).toBeAttached();
+  await sheet.getByLabel("Stay until").fill(hhmm(until));
+
+  // Taken back from the chosen day, not from the line.
+  await sheet.getByLabel("Day").fill(day!);
+  await sheet.getByRole("button", { name: `Back to ${wall(end)}` }).click();
+  await expect(sheet).toBeHidden();
+  await expect(owner.locator('[data-slot="person-stay"]')).toHaveCount(0);
+
+  // A morning off: their strip says it before they start.
+  await serviceInsert("leave_requests", {
+    member_id: id,
+    type: "half_day",
+    half: "morning",
+    start_date: todayIST(),
+    end_date: todayIST(),
+    state: "approved",
+    source: "owner",
+    decided_by: await memberIdOf("owner@maxoff.local"),
+    decided_at: systemClock().toISOString(),
+  });
+  await ownerSets(todayIST(), until);
+  await signIn(page, email, PASSWORD, { day: "stop" });
+  if (await startPrompt(page).isVisible()) {
+    await startPrompt(page).getByRole("button", { name: "Just looking" }).click();
+  }
+  await expect(strip(page)).toContainText("Half day");
+  await expect(strip(page).locator('[data-slot="attendance-stay-ahead"]')).toHaveText(
+    `Stay until ${wall(until)} today`,
+  );
+
+  // Started: the page has no line for it, and the sheet still knows.
+  await rpcAs(email, PASSWORD, "attendance_start_day", {});
+  await owner.reload();
+  await pageLive(owner);
+  await expect(owner.locator('[data-slot="person-stay"]')).toHaveCount(0);
+  await open();
+  await sheet.getByLabel("Day").fill(todayIST());
+  await expect(sheet).toContainText(`Their day ends at ${wall(until)}.`);
+  await sheet.getByRole("button", { name: `Back to ${wall(end)}` }).click();
+  await expect(sheet).toBeHidden();
+  await expect.poll(async () => (await dayOf(email))?.stay_until ?? null).toBeNull();
+  await owner.context().close();
+});
+
 test.describe("installed (ARCHITECTURE §14.2): the new sheets close one per back", () => {
   test("the late sheet, the ask sheet and Stay until", async ({ page, browser }, info) => {
     test.skip(!isPhone(info), "the installed app is a phone");
@@ -713,6 +1426,19 @@ test.describe("installed (ARCHITECTURE §14.2): the new sheets close one per bac
     const stay = owner.locator('[data-slot="stay-until-sheet"]');
     await expect(stay).toBeVisible();
     await expectBackStack(owner, [{ closes: stay, url: /\/today\/people$/ }, { url: /\/today$/ }]);
+
+    // v7.2: the same sheet from a person's page, one layer over it.
+    const id = await memberIdOf(email);
+    await owner.goto("/people");
+    await owner.goto(`/people/${id}`);
+    await pageLive(owner);
+    await owner.locator('[data-slot="person-menu"]').click();
+    await owner.getByRole("menuitem", { name: "Stay until…" }).click();
+    await expect(stay).toBeVisible();
+    await expectBackStack(owner, [
+      { closes: stay, url: new RegExp(`/people/${id}$`) },
+      { url: /\/people$/ },
+    ]);
     await owner.context().close();
   });
 });

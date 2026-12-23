@@ -14,6 +14,7 @@ import {
   serviceDelete,
   serviceInsert,
   serviceSelect,
+  serviceUpdate,
   storageStateFor,
   USERS,
 } from "./helpers";
@@ -171,6 +172,86 @@ test.describe("Reports → End of day, as the Owner", () => {
       await page.goto(`/reports/end-of-day/${addISTDays(todayIST(), 3)}`);
       await expect(page.getByText("That day hasn't come yet")).toBeVisible();
     } finally {
+      await serviceDelete(`eod_reports?report_date=eq.${date}`);
+    }
+  });
+
+  // v7.2 (owner, 23 Dec 2026: a saved report is "kept, and marked Late cleared").
+  test("a Late cleared after the report was saved: marked there, and the saved row stays as it was", async ({
+    page,
+  }, info) => {
+    const date = addISTDays(savedDate(info), -10);
+    const memberId = await memberIdOf(`reach-staff-${info.project.name}@maxoff.local`);
+    const attendance = savedReport(date).attendance;
+    const late = {
+      ...attendance.people[0]!,
+      started_at: istInstant(date, "10:31"),
+      end_not_recorded: false,
+      late_minutes: 31,
+    };
+    const data = {
+      ...savedReport(date),
+      attendance: {
+        counts: { ...attendance.counts, in: 2, late: 2, end_not_recorded: 0 },
+        people: [
+          { ...late, name: "Meera Late", late_reason: "Traffic at the bridge" },
+          { ...late, name: "Ravi Signal", member_id: memberId, late_reason: "No network" },
+        ],
+      },
+    };
+    const line = page.locator('[data-slot="eod-attendance-line"]');
+    // This day alone: `reachability.spec` signs in as the same person.
+    const clear = async () => {
+      const own = `attendance_days?member_id=eq.${memberId}&work_date=eq.${date}`;
+      for (const { id } of await serviceSelect<{ id: string }>(`${own}&select=id`)) {
+        await serviceDelete(`attendance_events?attendance_day_id=eq.${id}`);
+      }
+      await serviceDelete(own);
+    };
+    await clear();
+    await writeSavedReport(date);
+    try {
+      await serviceUpdate(`eod_reports?report_date=eq.${date}`, { data });
+      const [before] = await serviceSelect<object>(`eod_reports?report_date=eq.${date}`);
+      const day = await serviceInsert<{ id: string }>("attendance_days", {
+        member_id: memberId,
+        work_date: date,
+        is_day_off: false,
+        state: "pending_review",
+        submitted_choice: "present",
+        started_at: istInstant(date, "10:31"),
+        late_minutes: 31,
+        late_reason: "No network",
+        offline_tried_at: istInstant(date, "10:04"),
+        offline_clock_off_seconds: 0,
+        offline_in_time: true,
+      });
+      await page.goto(`/reports/end-of-day/${date}`);
+      await expect(line).toHaveText("In 2 · 2 late (Meera Late, 10:31 am; Ravi Signal, 10:31 am)");
+
+      await rpcAs(USERS.owner.email, USERS.owner.password, "attendance_clear_late", {
+        day_id: day.id,
+      });
+      await page.reload();
+      await pageLive(page);
+      await expect(line).toHaveText(
+        "In 2 · 1 late (Meera Late, 10:31 am) · 1 Late cleared (Ravi Signal)",
+      );
+      await expect(page.locator('[data-slot="eod-saved-note"]')).toContainText("Saved");
+      await page.locator('[data-slot="eod-attendance-row"]').click();
+      const people = page.locator('[data-slot="eod-attendance-row-sheet"]');
+      const person = (name: string) =>
+        people.locator('[data-slot="eod-person"]').filter({ hasText: name });
+      await expect(person("Ravi Signal")).toContainText("Late cleared, was 31 min: “No network”");
+      await expect(person("Meera Late")).toContainText("Late 31 min: “Traffic at the bridge”");
+      await expect(person("Meera Late")).not.toContainText("cleared");
+      await page.goBack();
+      await expect(people).toHaveCount(0);
+      expect(await serviceSelect(`eod_reports?report_date=eq.${date}`), "never rewritten").toEqual([
+        before,
+      ]);
+    } finally {
+      await clear();
       await serviceDelete(`eod_reports?report_date=eq.${date}`);
     }
   });

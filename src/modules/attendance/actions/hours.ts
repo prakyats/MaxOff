@@ -7,13 +7,20 @@ import { assertPermission } from "@/core/permissions/server";
 import { istInstant, todayIST } from "@/core/time";
 
 import * as repo from "../data/hours";
+import { rpcStayPlanClear, rpcStayPlanMove, rpcStayPlanSet } from "../data/stay-plans";
 import {
   type AskLeaveEarlyInput,
   askLeaveEarlySchema,
+  type ClearLateInput,
+  clearLateSchema,
+  type ClearStayPlanInput,
+  clearStayPlanSchema,
   type DecideEarlyLeaveInput,
   decideEarlyLeaveSchema,
   type LateReasonInput,
   lateReasonSchema,
+  type StayPlanInput,
+  stayPlanSchema,
   type StayUntilInput,
   stayUntilSchema,
 } from "../domain/schemas";
@@ -70,6 +77,44 @@ export const setStayUntil = action(async (input: StayUntilInput): Promise<Result
   const data = stayUntilSchema.parse(input);
   await assertPermission("attendance.decide");
   await repo.rpcStayUntil(data.memberId, data.until ? istInstant(todayIST(), data.until) : null);
+  revalidateHours();
+  dispatchPushSoon();
+  return ok(null);
+});
+
+/**
+ * v7.2: the Owner's one tap on a Late whose Start day was first tried in time with no network, or its
+ * Undo. Sent at once, unlike Approve's six seconds: "Approve 3 on time" reads the day as the server
+ * has it. It decides nothing (the day still waits) and nobody is told.
+ */
+export const clearLate = action(async (input: ClearLateInput): Promise<Result<null>> => {
+  const data = clearLateSchema.parse(input);
+  await assertPermission("attendance.decide");
+  await repo.rpcClearLate(data.dayId, data.undo);
+  revalidateHours();
+  return ok(null);
+});
+
+/**
+ * v7.2: the Owner's "Stay until" for a person's date, today or up to 60 days ahead; they are told at
+ * once. One changed, its time or its day, is one step and one alert.
+ */
+export const setStayPlan = action(async (input: StayPlanInput): Promise<Result<null>> => {
+  const data = stayPlanSchema.parse(input);
+  await assertPermission("attendance.decide");
+  const until = istInstant(data.workDate, data.until);
+  if (data.planId) await rpcStayPlanMove(data.planId, data.workDate, until);
+  else await rpcStayPlanSet(data.memberId, data.workDate, until);
+  revalidateHours();
+  dispatchPushSoon();
+  return ok(null);
+});
+
+/** v7.2: "Back to 6 pm" for a Stay until set ahead; they are told. */
+export const clearStayPlan = action(async (input: ClearStayPlanInput): Promise<Result<null>> => {
+  const data = clearStayPlanSchema.parse(input);
+  await assertPermission("attendance.decide");
+  await rpcStayPlanClear(data.planId);
   revalidateHours();
   dispatchPushSoon();
   return ok(null);

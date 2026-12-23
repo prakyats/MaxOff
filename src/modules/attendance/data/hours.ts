@@ -105,6 +105,30 @@ export async function rpcLateReason(reason: string): Promise<void> {
   if (error) throw error;
 }
 
+/**
+ * v7.2: today's Late start was first tried at `triedAt` with no network, by the phone's clock
+ * (`attendance_note_offline_try`: a note beside the record; false when it doesn't count).
+ */
+export async function rpcNoteOfflineTry(input: {
+  triedAt: string;
+  phoneNow: string;
+}): Promise<boolean> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("attendance_note_offline_try", {
+    tried_at: input.triedAt,
+    phone_now: input.phoneNow,
+  });
+  if (error) throw error;
+  return data;
+}
+
+/** v7.2: the Owner clears a waiting day's Late, or takes that back (`attendance_clear_late`). */
+export async function rpcClearLate(dayId: string, undo: boolean): Promise<void> {
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("attendance_clear_late", { day_id: dayId, undo });
+  if (error) throw error;
+}
+
 /** "Ask to leave early" with a reason (`attendance_ask_leave_early`); the Owner is told. */
 export async function rpcAskLeaveEarly(reason: string): Promise<string> {
   const supabase = await createServerSupabase();

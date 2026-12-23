@@ -82,7 +82,6 @@ export function LateReasonButton({
       <LateSheetLazy
         open={open}
         onOpenChange={setOpen}
-        mode="reason"
         minutes={minutes}
         suggestion={suggestion}
         onDone={() => {

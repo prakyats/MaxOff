@@ -294,8 +294,8 @@ Owner decision, 11 Nov 2026 (the advisor on #89, 6786992841): the release after 
 - [ ] **2. Weak network** (owner decision sheet answers, 14 Nov 2026, #89):
   - [x] A Playwright project at Slow 4G and CPU ×4 on the core flows (Start day, End day, leave request, task Noted/Done, approve). (`slow-4g`, `phase-v70b`)
   - [x] A ~10 s timeout on the Supabase fetch (audit 12) and the clear state after it ("may or may not have been saved. Check before trying again": a write can land after the limit). (`phase-v70b`)
-  - **Q1, no offline queue:** Start / End day with no network say "No network, tap again"; a tap counts only when it reaches MaxOff. (Moved on 22 Dec 2026 to the Clear Late release, with Q2: it needs that release's sample.)
-  - **Q2, a note plus a one-tap clear:** the phone records "Tried at 9:58, no network (phone time)" on that day, and Approvals offers the Owner a one-tap **Clear Late**. That is an Owner correction with a reason, so invariant 7 holds and nothing is automatic. A small sample goes to the owner first.
+  - [x] **Q1, no offline queue:** Start / End day with no network say "No network, tap again"; a tap counts only when it reaches MaxOff. (Built with v7.2, v4.24.0, not released yet.)
+  - [x] **Q2, a note plus a one-tap clear:** the phone records "Tried at 9:58, no network (phone time)" on that day, and Approvals offers the Owner a one-tap **Clear Late**. That is an Owner correction with a reason, so invariant 7 holds and nothing is automatic. A small sample goes to the owner first. (Approved 23 Dec 2026; built with v7.2, v4.24.0, not released yet.)
   - [x] **Q3, repeat-safe creates on everything created often** (`phase-v70b`): tasks, task requests, projects, deliverables, clients, contacts, expense claims and comments (the `request_keys` ledger, `_once` wrappers, and a `request_key` column on the plain inserts; decision sheet Part 2).
 - [ ] **3. iPhone:** a WebKit (iPhone) Playwright project on the core flows, plus installed-PWA push on iOS checked on a real iPhone at the walk.
 - [ ] **4. Accessibility in CI:** axe checks on every screen per role, with zero serious violations. **Owner, 14 Nov:** raise the calendar's other-month days to at least 4.5:1, and allow CI to download WebKit from `cdn.playwright.dev` for unit 3.
@@ -317,7 +317,7 @@ Owner decision, 11 Nov 2026 (the advisor on #89, 6786992841): the release after 
 - [x] **The two kept diagnostics** (60 a minute per member, `phase-v70b`) (`/diagnostics/timing`, `/diagnostics/approvals-timing`) are open to any member (about six reads a hit): a per-member rate limit or a probe-only token (advisor, #89 6798443489).
 - [ ] **From Ideas:** the refresh that empties the router's prefetches (left out, 22 Dec 2026: the IDEAS line stays), and ~~NavProgress finishing early~~ (`phase-v70b`: "Still loading" and Retry now come on every screen's outline).
 - [x] **Added on 22 Dec 2026** (the advisor; all `phase-v70b`): "Still loading" and Retry on a slow task page; Back keeps the place in a list; a second quick back is never lost; leave, claim and billing forms ask before Back loses what was typed.
-- [ ] **Stay until ahead of time from the person's page** (owner 12 Nov 2026, #89 6815077432).
+- [x] **Stay until ahead of time from the person's page** (owner 12 Nov 2026, #89 6815077432): built as v7.2 (24 Dec 2026, v4.24.0, not released yet).
 
 **Admin productivity (owner 14 Nov 2026; every sample approved; plan `docs/handoff/v2.1-plan.md`; boards https://claude.ai/artifact/EgFYQUCuF6f6eEX8Ex9px3 and https://claude.ai/artifact/WMdFpTnpveWEm4JCVzfxRF; #89 6874042506, 6874350719, 6874389662, 6874423650):**
 - [x] **9. Calendar for Admins, Crew busy.** (Built in v6.0 "Admin calendar" on `phase-v60`: the data in unit A 581b206, the screens 90b0625, the people picker with unit 12; 25 Nov 2026. Not released yet.)

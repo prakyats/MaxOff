@@ -275,15 +275,26 @@ export const OWNER_GUIDE: Guide = {
               },
               'It opens with when they started, their week (this day marked), their comp leave and any note. Tap Approve there, or "Correct…" if the day was something else.',
             ),
+            text(
+              'A late start with "no network" beside the name: their phone had no signal when they first tapped Start day, and that was in time. The button is "Clear Late" instead of Approve. Tap it and the day is on time; it still waits for Approve, and today\'s joins "Approve 5 on time…". You can Undo for 6 seconds. Tap the line first to see both times ("First tried 9:52 am, no network (phone time)", "Started 10:22 am · 22 min late"), how far their phone\'s clock is off when it is, and "Approve as late" or "Correct…". It is their phone\'s word, so you decide.',
+            ),
             next(
-              "Original records are never overwritten: a correction is kept beside the original.",
+              "Original records are never overwritten: a correction is kept beside the original. A cleared Late leaves Today, their month and the reports; the start time stays as it was. They get no alert. An end-of-day report already saved keeps it, marked “1 Late cleared”.",
             ),
             note(
               "You do not mark your own attendance. The Owner has no Start day or End day. A link to My Day or to the team's Leave screens opens your own Today or Approvals instead.",
             ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
-          keywords: ["attendance", "present", "correct", "approve day"],
+          keywords: [
+            "attendance",
+            "present",
+            "correct",
+            "approve day",
+            "clear late",
+            "no network",
+            "late cleared",
+          ],
         },
         {
           id: "owner-early-leave",
@@ -316,8 +327,12 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-stay-until",
           title: "Ask someone to stay late",
-          summary: "Set Stay until on a person's row; they are told at once.",
+          summary: "Today, or a day up to 60 days ahead; they are told at once.",
           blocks: [
+            text(
+              'For a day ahead, open People, tap the person, then ⋯ and "Stay until…". Pick the day (today or up to 60 days ahead) and the time, and tap "Set 8 pm". A line under their today says "Thu 24 Dec: Stays until 8 pm": tap it to change the day or the time, or "Back to 6 pm" to take it back. The sheet says when the day you pick ends now. That morning they see "Stay until 8 pm today" under Start day. A day off, a holiday or leave (the afternoon off too) has no end time to move, so it is refused; one added later makes the line say "Not used: day off" or "Not used: on leave", and "Take it back" removes it.',
+            ),
+            text("For today, once they have started:"),
             steps(
               'Open Today and tap the "Attendance" line for everyone today.',
               "Tap ⋯ at the end of the person's row. It shows only while their day is started and not ended.",
@@ -1056,7 +1071,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "What needs you about them, then Profile, Leave, Attendance and Month.",
           blocks: [
             text(
-              'Open a person to see one line about their day ("Today: In since 9:52 am") and four tabs: Profile, Leave, Attendance and Month. A status is beside the name only when they are not active. The header\'s clock opens their History (invited, joined, role and job title changes, deactivated); your own changes read "You". The ⋯ menu has Edit, Change sign-in email, Reset two-step sign-in (once they have set up a code), Change coordinator, Invite as employee, Copy invite link, Reactivate, and Deactivate or Revoke invite.',
+              'Open a person to see one line about their day ("Today: In since 9:52 am") and four tabs: Profile, Leave, Attendance and Month. A line under it says each day you asked them to stay ("Thu 24 Dec: Stays until 8 pm"; see Ask someone to stay late). A status is beside the name only when they are not active. The header\'s clock opens their History (invited, joined, role and job title changes, deactivated); your own changes read "You". The ⋯ menu has Stay until…, Edit, Change sign-in email, Reset two-step sign-in (once they have set up a code), Change coordinator, Invite as employee, Copy invite link, Reactivate, and Deactivate or Revoke invite.',
             ),
             text(
               'Profile opens with "Needs you": the days and the leave of theirs that wait for you, a line each, as many as in Approvals. Tap one to open the tab where you decide it. Under it are their leave this month (a half day counts as ½) and their comp leave with its last day. One card holds their phone, sign-in email, role and joining date; "Edit" in it changes their name, role or job title. A freelancer\'s Coordinator is in a card under it.',

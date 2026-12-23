@@ -116,7 +116,11 @@ insert into api_public values
   ('month_saved_report'), ('app_speed_add'), ('app_speed'),
   -- The calm Settings (read on 23 Dec 2026): the emails the daily limit held back, counts only, the Owner's
   -- (settings.manage); an Admin gets no row, Crew are refused.
-  ('emails_held_back');
+  ('emails_held_back'),
+  -- v7.2 (24 Dec 2026): a person's own note that Start day found no signal (attendance.self, their own day);
+  -- the Owner's Clear Late and Stay until for a day ahead (each asks app.attendance_require_decider first).
+  ('attendance_note_offline_try'), ('attendance_clear_late'), ('attendance_stay_plan_set'),
+  ('attendance_stay_plan_move'), ('attendance_stay_plan_clear'), ('attendance_stay_plans_ahead');
 
 select cmp_ok((select count(*) from definer_fn), '>=', 300::bigint,
   'the audit saw the definer functions');

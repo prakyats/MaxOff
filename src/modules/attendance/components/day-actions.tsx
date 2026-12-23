@@ -8,6 +8,7 @@ import { cn } from "@/core/lib/utils";
 import { systemClock } from "@/core/time/clock";
 import { clockWords } from "@/core/time/clock-words";
 import { ActionStatus } from "@/core/ui/action/action-status";
+import { isNetworkError } from "@/core/ui/action/network-error";
 import { useAction } from "@/core/ui/action/use-action";
 import { ConfirmDialogLazy } from "@/core/ui/composites/confirm-dialog-lazy";
 import { useFollowUpTrigger } from "@/core/ui/composites/follow-up";
@@ -18,6 +19,13 @@ import { toastResult } from "@/core/ui/toast";
 import { endDay, startDay } from "../actions/attendance";
 import { type LateRule, lateMinutesAt } from "../domain/hours";
 import type { DURATION_OPTIONS } from "../domain/notes";
+import {
+  forgetOfflineTry,
+  NO_NETWORK_MESSAGE,
+  readOfflineTry,
+  rememberOfflineTry,
+  startTry,
+} from "../domain/offline-tries";
 
 import { LateSheetLazy } from "./hours-sheets-lazy";
 
@@ -31,13 +39,25 @@ const OvertimeNoteFields = dynamic(
   { ssr: false },
 );
 
+/** How long a tap waits for a Late rule that isn't there yet before it is sent all the same. */
+const LATE_RULE_WAIT_MS = 4_000;
+
+/** Read at the tap, never at render: a phone that blocks it only remembers nothing. */
+const phoneStorage = () => window.localStorage;
+
 /**
  * Start day (PRODUCT §4.2, 3b.1): **the tap is the start**, so there is no confirmation in
  * between (one would move the recorded time). The database refuses a second start, a day off
  * and a day on leave, and the refusal shows as a toast. `size="sm"` on the one-line strip; the
  * 44px touch minimum still applies on a phone.
+ *
+ * **With no network it can still be tapped** (v7.2, owner 14 Nov 2026; the one commit besides End day
+ * that isn't grey then): it sends nothing, queues nothing and says "No network, tap again." The
+ * phone keeps the day's first such tap, and a request that got no answer, for the start that lands
+ * (`domain/offline-tries.ts`).
  */
 export function StartDayButton({
+  memberId,
   size = "default",
   variant = "primary",
   label = "Start day",
@@ -45,7 +65,10 @@ export function StartDayButton({
   statusClassName,
   showTime = false,
   late = null,
+  readLate,
 }: {
+  /** Whose day: the phone remembers a try with no network per person. */
+  memberId: string;
   size?: "default" | "sm";
   /**
    * Says the time the tap will record, live ("Start day · 9:41 am", PP-crew-2), on the strip of
@@ -65,13 +88,52 @@ export function StartDayButton({
    * (or before the grace) the tap is the start, as before.
    */
   late?: LateRule | null;
+  /**
+   * While the rule isn't known yet (the prompt reads it after it opens, and can't with no signal): the
+   * tap asks for it first, a few seconds at most, so a late one is never sent without its question.
+   */
+  readLate?: (() => Promise<LateRule | null | undefined>) | undefined;
 }) {
   const router = useRouter();
-  const [lateMinutes, setLateMinutes] = useState<number | null>(null);
+  // The late sheet while it is open: the tap, the minutes late, and today's try with no network if any.
+  const [lateSheet, setLateSheet] = useState<{
+    at: Date;
+    minutes: number;
+    triedAt: string | null;
+  } | null>(null);
+  const [noNetwork, setNoNetwork] = useState(false);
+  /** The one way a start is sent, from the button or the late sheet: with the phone's word, kept or used. */
+  async function send(at: Date, lateReason?: string) {
+    const tried = startTry(phoneStorage, memberId, at, systemClock());
+    const { offlineTry } = tried;
+    try {
+      const result = await startDay({ ...(offlineTry ? { offlineTry } : {}), lateReason });
+      tried.answered(result.ok ? null : result.error.code);
+      return result;
+    } catch (error) {
+      tried.failed(isNetworkError(error));
+      throw error;
+    }
+  }
   // One request per tap, "Starting…" at once, and a slow or lost connection said under it
   // (ARCHITECTURE §14.1): the tap is the start, so it must never be sent twice.
-  const action = useAction(async () => {
-    const result = await startDay();
+  const action = useAction(async (at: Date) => {
+    if (readLate) {
+      // Kept first, as with the start itself, and forgotten once MaxOff answered: that is no lost try.
+      const triedAt = readOfflineTry(phoneStorage, memberId, at);
+      rememberOfflineTry(phoneStorage, memberId, at);
+      const rule = await Promise.race([
+        readLate(),
+        new Promise<undefined>((resolve) => setTimeout(resolve, LATE_RULE_WAIT_MS)),
+      ]);
+      if (rule !== undefined && !triedAt) forgetOfflineTry(phoneStorage, memberId);
+      const minutes = lateMinutesAt(rule ?? null, at);
+      if (minutes !== null) {
+        setLateSheet({ minutes, at, triedAt });
+        return;
+      }
+    }
+    const result = await send(at);
     if (!toastResult(result, { success: "Your day has started" })) {
       // Refused ("Your day has already started": another device, or a prompt left open):
       // re-read today, so a prompt or strip that no longer applies goes away.
@@ -81,6 +143,19 @@ export function StartDayButton({
     if (onStarted) onStarted();
     else router.refresh();
   });
+  /** A tap on the button, or on Retry under it: the same questions, asked of the time it is now. */
+  function tap() {
+    const at = systemClock();
+    if (!navigator.onLine) {
+      rememberOfflineTry(phoneStorage, memberId, at);
+      setNoNetwork(true);
+      return;
+    }
+    setNoNetwork(false);
+    const minutes = readLate ? null : lateMinutesAt(late, at);
+    if (minutes === null) action.run(at);
+    else setLateSheet({ minutes, at, triedAt: readOfflineTry(phoneStorage, memberId, at) });
+  }
   // Siblings, not a wrapper: the button keeps its place in the caller's layout (full width in the
   // prompt), and the status line goes where the caller says, never widening the button's cell.
   return (
@@ -88,35 +163,58 @@ export function StartDayButton({
       <Button
         variant={variant}
         size={size}
-        commits
+        commits={false}
         pending={action.pending}
         pendingLabel="Starting…"
         data-slot="start-day"
-        onClick={() => {
-          const minutes = lateMinutesAt(late, systemClock());
-          if (minutes === null) action.run();
-          else setLateMinutes(minutes);
-        }}
+        onClick={tap}
       >
         {label}
         {showTime ? <NowTime /> : null}
       </Button>
-      <ActionStatus action={action} className={statusClassName} />
+      {noNetwork ? (
+        <NoNetwork slot="start-day-no-network" className={statusClassName} />
+      ) : (
+        <ActionStatus action={{ ...action, retry: tap }} className={statusClassName} />
+      )}
       {late ? (
         <LateSheetLazy
-          open={lateMinutes !== null}
-          onOpenChange={(open) => (open ? null : setLateMinutes(null))}
-          mode="start"
-          minutes={lateMinutes ?? 0}
+          open={lateSheet !== null}
+          onOpenChange={(open) => (open ? null : setLateSheet(null))}
+          onLost={() => {
+            if (lateSheet) rememberOfflineTry(phoneStorage, memberId, lateSheet.at);
+          }}
+          onStart={async (reason) => {
+            const result = await send(systemClock(), reason);
+            // Started already (the answer to an earlier tap was lost): as the button's own refusal, said,
+            // and today is read again.
+            if (!result.ok && result.error.code === "INVALID_STATE") {
+              toastResult(result);
+              setLateSheet(null);
+              router.refresh();
+            }
+            return result;
+          }}
+          minutes={lateSheet?.minutes ?? 0}
           suggestion={late.suggestion}
+          triedAt={lateSheet?.triedAt ?? null}
           onDone={() => {
-            setLateMinutes(null);
+            setLateSheet(null);
             if (onStarted) onStarted();
             else router.refresh();
           }}
         />
       ) : null}
     </>
+  );
+}
+
+/** Under the button that was just tapped: nothing was sent, and nothing will be by itself. */
+function NoNetwork({ slot, className }: { slot: string; className?: string | undefined }) {
+  return (
+    <div data-slot={slot} className={className}>
+      <ErrorText slot="form-alert">{NO_NETWORK_MESSAGE}</ErrorText>
+    </div>
   );
 }
 
@@ -153,6 +251,7 @@ export function EndDayButton({
   yesterday = false,
   noteTaken = false,
   endsOn,
+  statusClassName,
 }: {
   size?: "default" | "sm";
   /** The open day is yesterday's (worked past midnight): the copy says so. */
@@ -161,6 +260,8 @@ export function EndDayButton({
   noteTaken?: boolean;
   /** The IST date the End day closes (today, or yesterday after midnight). */
   endsOn: string;
+  /** Where "No network, tap again." goes in the caller's layout, as Start day's line. */
+  statusClassName?: string;
 }) {
   const router = useRouter();
   const id = useId();
@@ -170,6 +271,7 @@ export function EndDayButton({
   const [minutes, setMinutes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [claim, setClaim] = useState(false);
+  const [noNetwork, setNoNetwork] = useState(false);
   const openClaims = useFollowUpTrigger();
 
   function reset() {
@@ -182,9 +284,19 @@ export function EndDayButton({
 
   return (
     <>
-      <Button variant="strong" size={size} onClick={() => setOpen(true)} data-slot="end-day">
+      <Button
+        variant="strong"
+        size={size}
+        onClick={() => {
+          // As Start day (v7.2): nothing is sent or queued without a network, and the tap says so.
+          setNoNetwork(!navigator.onLine);
+          if (navigator.onLine) setOpen(true);
+        }}
+        data-slot="end-day"
+      >
         End day
       </Button>
+      {noNetwork ? <NoNetwork slot="end-day-no-network" className={statusClassName} /> : null}
       <ConfirmDialogLazy
         open={open}
         onOpenChange={(next) => {

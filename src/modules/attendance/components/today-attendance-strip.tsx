@@ -17,6 +17,7 @@ import {
   hoursStrip,
   type LateRule,
   lateRule,
+  stayAheadLine,
   type OwnHours,
 } from "../domain/hours";
 import type { NoteDay } from "../domain/notes";
@@ -44,11 +45,14 @@ const HISTORY_HREF = "/leave/attendance";
  * once the person starts it or chooses leave (`attendance_own_today()` reads, never writes).
  */
 export async function TodayAttendanceStrip({
+  memberId,
   endDayFollowUp,
 }: {
+  /** Whose day it is: the person signed in. */
+  memberId: string;
   /** The expense claim form End day opens after "Yes" (3b.3; the page hands it over). */
   endDayFollowUp?: ReactNode;
-} = {}) {
+}) {
   const [today, ownHours] = await Promise.all([getOwnToday(), getOwnHours()]);
   const base = describeTodayStrip(today);
   // v1.9 W4 (the working-hours sample §1–2): the rules on, the start time joins "Start your day";
@@ -57,6 +61,8 @@ export async function TodayAttendanceStrip({
   const late = lateRule(hours);
   const open = base.kind === "started" || (base.kind === "half_day" && base.action?.kind === "end");
   const facts = hoursStrip(hours, open, systemClock());
+  // Before the start, on a morning off too.
+  const stayAhead = base.action?.kind === "start" ? stayAheadLine(hours) : null;
   const strip =
     base.kind === "start" && late
       ? { ...base, text: `${base.text} · work starts ${formatTime(late.startAt)}` }
@@ -113,6 +119,7 @@ export async function TodayAttendanceStrip({
       {strip.action ? (
         <div className="contents [&>button]:ml-auto">
           <StripActionButton
+            memberId={memberId}
             action={strip.action}
             workDate={today.workDate}
             noteDays={noteDays}
@@ -125,6 +132,14 @@ export async function TodayAttendanceStrip({
           />
         </div>
       ) : null}
+      {stayAhead ? (
+        <p
+          data-slot="attendance-stay-ahead"
+          className="text-muted-foreground basis-full px-3 pb-2.5 text-sm"
+        >
+          {stayAhead}
+        </p>
+      ) : null}
       <HoursRow facts={facts} hours={hours} workDate={today.workDate} />
       {facts.refreshAt ? <RefreshAt at={facts.refreshAt} /> : null}
     </div>
@@ -135,6 +150,7 @@ export async function TodayAttendanceStrip({
 }
 
 function StripActionButton({
+  memberId,
   action,
   workDate,
   noteDays,
@@ -145,6 +161,7 @@ function StripActionButton({
   hours,
   facts,
 }: {
+  memberId: string;
   action: StripAction;
   /** Today's Late rule: Start day asks the reason first when the tap is late (v1.9 W4). */
   late: LateRule | null;
@@ -163,7 +180,13 @@ function StripActionButton({
     case "start":
       // The one solid commit action on the screen: the tap records the start (§14.1).
       return (
-        <StartDayButton size="sm" showTime statusClassName="basis-full px-3 pb-2" late={late} />
+        <StartDayButton
+          memberId={memberId}
+          size="sm"
+          showTime
+          statusClassName="basis-full px-3 pb-2"
+          late={late}
+        />
       );
     case "end":
       if (!yesterday && hours && facts.endAction === "ask") {
@@ -178,7 +201,15 @@ function StripActionButton({
         );
       }
       if (!yesterday && facts.endAction === "none") return null;
-      return <EndDayButton size="sm" yesterday={yesterday} noteTaken={noteTaken} endsOn={endsOn} />;
+      return (
+        <EndDayButton
+          size="sm"
+          yesterday={yesterday}
+          noteTaken={noteTaken}
+          endsOn={endsOn}
+          statusClassName="basis-full px-3 pb-2"
+        />
+      );
     case "working":
       return <WorkingTodayButton size="sm" />;
     case "worked_day_off":

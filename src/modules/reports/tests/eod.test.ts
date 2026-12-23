@@ -32,6 +32,7 @@ import {
   adminRowLine,
   attendanceDots,
   attendanceRow,
+  withLatesCleared,
   eodStrip,
   PACE_WORDS,
   taskBoxes,
@@ -529,6 +530,53 @@ describe("v3.1 one truth: the end-of-day report v2", () => {
       "In 3 · 1 late (Arjun, 10:38 am) · 1 not decided (Rohan)",
     );
     expect(attendanceDots([waiting, late, inside])).toEqual(["in", "late", "undecided"]);
+  });
+
+  it("keeps a saved Late the Owner cleared since, counted no more and marked (v7.2)", () => {
+    const parsed = parseEodReport(report())!;
+    const base = parsed.attendance.people[0]!;
+    const person = (id: string, name: string, minutes: number | null) => ({
+      ...base,
+      member_id: id,
+      name,
+      status: "present" as const,
+      waiting: false,
+      proposed: false,
+      late_minutes: minutes,
+      late_reason: null,
+      left_early: null,
+      started_at: "2026-12-17T05:08:00.000Z",
+    });
+    const saved = {
+      ...parsed,
+      attendance: {
+        ...parsed.attendance,
+        counts: {
+          ...parsed.attendance.counts,
+          in: 3,
+          late: 2,
+          waiting: 0,
+          absent: 0,
+          on_leave: 0,
+          not_started: 0,
+          left_early: 0,
+          end_not_recorded: 0,
+          overtime: 0,
+        },
+        people: [person("a", "Joel", 22), person("b", "Arjun", 38), person("c", "Isha", null)],
+      },
+    };
+    // Nobody cleared, or somebody whose saved day had no Late: the report as it was saved.
+    expect(withLatesCleared(saved, new Set())).toBe(saved);
+    expect(withLatesCleared(saved, new Set(["c", "z"]))).toBe(saved);
+
+    const { counts, people } = withLatesCleared(saved, new Set(["a"])).attendance;
+    expect(attendanceRow(counts, people)).toBe(
+      "In 3 · 1 late (Arjun, 10:38 am) · 1 Late cleared (Joel)",
+    );
+    expect(attendanceDots(people)).toEqual(["in", "in", "late"]);
+    expect(personDetail(people[0]!)).toContain("Late cleared, was 22 min");
+    expect(saved.attendance.counts.late).toBe(2);
   });
 
   it("puts the day's tasks in five boxes, Overdue the only red", () => {

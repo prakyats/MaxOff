@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import type { ResultError } from "@/core/errors";
 import { getInBackground } from "@/core/http/background";
@@ -9,6 +9,7 @@ import { cn } from "@/core/lib/utils";
 import { systemClock } from "@/core/time";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
+import { useOnline } from "@/core/ui/connection/online";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { Button } from "@/core/ui/primitives/button";
 import {
@@ -30,6 +31,7 @@ import { type Half, HALF_COPY, HALVES, type LateRule } from "../domain/hours";
 
 /** Today's Late rule (v1.9 W4), a background read when the prompt opens (ARCHITECTURE §4.4). */
 const LATE_RULE_URL = "/api/attendance/late-rule";
+const LATE_RULE_AGAIN_MS = 3_000;
 import { ATTENDANCE_REASON_MAX_LENGTH } from "../domain/limits";
 import { parseShownAt, promptDueNow, promptSnoozeKey } from "../domain/prompt";
 import { dayLabel } from "../domain/today";
@@ -52,20 +54,38 @@ export function StartDayPrompt({ memberId, workDate }: { memberId: string; workD
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"ask" | "leave">("ask");
   // v1.9 W4: today's Late rule, read once the prompt opens (never by the layout), so a late Start
-  // day asks the reason first (the working-hours sample §1).
-  const [late, setLate] = useState<LateRule | null>(null);
+  // day asks the reason first (the working-hours sample §1). Undefined until a read has answered.
+  const [late, setLate] = useState<LateRule | null | undefined>(undefined);
   const key = promptSnoozeKey(memberId, workDate);
 
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    void getInBackground<LateRule | null>(LATE_RULE_URL).then((result) => {
-      if (!cancelled && result.ok) setLate(result.data);
+  // Opened with no signal, the rule can't be read: again once the signal is back, and every few seconds
+  // on one that looks alive and isn't, or a late start would skip the sheet that says so (v7.2). A tap
+  // that comes before the answer waits for the same read.
+  const online = useOnline();
+  const reading = useRef<Promise<LateRule | null | undefined> | null>(null);
+  const readLate = useCallback(() => {
+    const read = getInBackground<LateRule | null>(LATE_RULE_URL).then((result) => {
+      if (!result.ok) return undefined;
+      setLate(result.data);
+      return result.data;
     });
-    return () => {
-      cancelled = true;
+    reading.current = read;
+    return read;
+  }, []);
+  useEffect(() => {
+    if (!open || !online) return;
+    let timer: number | undefined;
+    let over = false;
+    const read = async () => {
+      const rule = await readLate();
+      if (rule === undefined && !over) timer = window.setTimeout(read, LATE_RULE_AGAIN_MS);
     };
-  }, [open]);
+    void read();
+    return () => {
+      over = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, online, readLate]);
 
   useEffect(() => {
     const check = () => {
@@ -86,6 +106,12 @@ export function StartDayPrompt({ memberId, workDate }: { memberId: string; workD
       window.removeEventListener("focus", check);
     };
   }, [key]);
+
+  /** The read that is under way, or, once it has failed, another. */
+  const askLate = async () => {
+    const rule = await reading.current;
+    return rule === undefined ? readLate() : rule;
+  };
 
   function dismiss() {
     try {
@@ -124,7 +150,12 @@ export function StartDayPrompt({ memberId, workDate }: { memberId: string; workD
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-2">
-              <StartDayButton onStarted={() => close(() => router.refresh())} late={late} />
+              <StartDayButton
+                memberId={memberId}
+                onStarted={() => close(() => router.refresh())}
+                late={late ?? null}
+                readLate={late === undefined ? askLate : undefined}
+              />
               {/* Its words wrap: on one line at very large text it pushed the sheet past the phone. */}
               <Button
                 variant="secondary"

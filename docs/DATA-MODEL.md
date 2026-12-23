@@ -752,6 +752,25 @@ attendance_days      id, member_id, work_date date (IST), is_day_off bool,
                      -- person's one line, attendance_late_reason()), stay_until timestamptz null and
                      -- stay_until_by null → members (the Owner's "Stay until" for that day,
                      -- attendance_stay_until()). Written by transition functions only, audited.
+                     -- v7.2 (migration v72_clear_late, expand-only; owner 14 Nov and 23 Dec 2026): the
+                     -- phone's note on a Late start, offline_tried_at timestamptz null (when it first
+                     -- tried Start day with no network, by the PHONE'S clock), offline_clock_off_seconds
+                     -- int null (that clock minus the server's as the note arrived) and offline_in_time
+                     -- bool null (the try, the difference taken off, was within the grace); and the
+                     -- Owner's Clear Late, late_cleared_at / late_cleared_by → members /
+                     -- late_clear_reason text (<= 200), all three or none, only with late_minutes.
+                     -- started_at, late_minutes and late_reason are NEVER changed by any of them: a
+                     -- figure that counts a Late asks `late_cleared_at is null` as well.
+attendance_stay_plans id, org_id, member_id → members, work_date (IST), until, set_by → members, set_at,
+                     cleared_at null, cleared_by null → members (both or none), applied_day_id null →
+                     attendance_days
+                     -- v7.2 (migration v72_stay_until_any_day; owner 12 Nov and 23 Dec 2026): the Owner's
+                     -- "Stay until" for a date whose day hasn't started. One live row per person and
+                     -- date (unique partial index where cleared_at is null); a change or "Back to 6 pm"
+                     -- clears it and keeps it. attendance_start_day() puts it on
+                     -- attendance_days.stay_until (applied_day_id). RLS: SELECT own rows, or
+                     -- attendance.decide in the org; no API write. Audited (set | changed | moved |
+                     -- cleared | used). Whether it counts is never stored: app.stay_plan_not_used()
 early_leave_requests id, org_id, member_id → members, day_id → attendance_days, requested_at (the "Ask to
                      leave early" tap), reason (1-300), end_at (the day's end time when asked), state
                      ('waiting'|'approved'|'stay'|'left_unanswered'|'corrected'|'lapsed'), left_at null
@@ -764,7 +783,8 @@ early_leave_requests id, org_id, member_id → members, day_id → attendance_da
                      -- org (the Owner); no API INSERT / UPDATE / DELETE (attendance_ask_leave_early(),
                      -- early_leave_decide(), attendance_end_day() write it). Audited (audit_row_change).
 attendance_events    id bigint identity, attendance_day_id, action ('submitted'|'proposed_absent'|'derived_from_leave'|
-                     'approved'|'corrected'|'overtime_flagged'|'started'|'ended'), from_status, to_status, reason,
+                     'approved'|'corrected'|'overtime_flagged'|'started'|'ended'|'late_cleared'|
+                     'late_clear_undone' (v7.2: the Owner's Clear Late and its Undo)), from_status, to_status, reason,
                      -- started | ended (3b.1): the Start day and End day taps (actor = the member).
                      -- 'logout' (2.x) is closed for new rows by a NOT VALID check (3c.1): rows that
                      -- carry it stay readable (never destroy history), nothing writes it
@@ -888,6 +908,46 @@ public.attendance_decide(day_id, decision, status, reason)
                                 per row. Notifies the member
 (app.attendance_logout(member_id), the 2.x logout stamp, was dropped by the 3c.1 contract migration:
                                 the End day tap is the end of a day, attendance_end_day below)
+public.attendance_note_offline_try(tried_at, phone_now) -> boolean
+                                v7.2. attendance.self, own day today: the phone's note, once, on a Late
+                                day still pending_review, when the try (tried_at less the clocks'
+                                difference) was before started_at and today. Else false, no error.
+                                Audited offline_try_noted; nobody is told
+public.attendance_clear_late(day_id, undo default false)
+                                v7.2. attendance.decide; only while pending_review, both ways
+                                (INVALID_STATE after a decision). Needs late_minutes and offline_in_time.
+                                Decides nothing: the day still waits. attendance_events and the log
+                                late_cleared / late_clear_undone; nobody is told. attendance_own_hours,
+                                attendance_hours_today, month_summary_hours, report_people_days (and _v2)
+                                and app.eod_report_payload leave a cleared Late out; a saved report and a
+                                closed month are not touched
+public.attendance_stay_plan_set(member_id, work_date, until) -> plan id
+                                v7.2. attendance.decide; an active permanent member with attendance.self;
+                                today to 60 days ahead, later than work_end_time that day; refused on a
+                                day off and on leave (full, comp, or the afternoon off). Today once
+                                started: attendance_stay_until(), returns null. The live one for that date
+                                is cleared and replaced; the same time again changes nothing (today too).
+                                stay_until_set to the person, push and in-app, never email
+public.attendance_stay_plan_move(plan_id, work_date, until) -> plan id
+                                v7.2. attendance.decide: changes one still ahead, its time or its day,
+                                under the same refusals. To another day the old one is cleared in the same
+                                step (audit 'moved') and one alert says both days. Onto today once started:
+                                the day's own stay_until, the same one step and one alert (null). Onto a
+                                date that has the same time already: only the old one goes, and is told
+public.attendance_stay_plan_clear(plan_id)
+                                v7.2. attendance.decide, before that day starts; the person is told. Taken
+                                back already: nothing
+public.attendance_stay_plans_ahead(member_id) -> (id, work_date, until, not_used)
+                                v7.2. attendance.decide: live and unused from today on; not_used is
+                                day_off | on_leave | null. Left out: today's once the day has started (it
+                                never takes one then), and one work_end_time has overtaken. A day running
+                                today with a Stay until comes with id null (the sheet's; no line)
+app.stay_plan_not_used(member, date), app.stay_plan_rule(day_off, leave)
+                                v7.2. The one rule for whether a plan counts, asked each time (a holiday
+                                or a leave added later needs no job). service_role only: it says whether
+                                somebody is on leave. app.attendance_hours_on() reads the live plan before
+                                the start in the statement it already runs. app.stay_plan_put() is what set
+                                and move share
 public.attendance_flag_overtime(day_id, reason)
                                 attendance.self, own day, any state: overtime_flag = true and
                                 overtime_reason, REQUIRED (VALIDATION when empty, 2.2; a second call
