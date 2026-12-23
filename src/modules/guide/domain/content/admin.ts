@@ -979,7 +979,7 @@ export const ADMIN_GUIDE: Guide = {
                 "Tap a client’s row to open that client. A row says the one number that matters most, such as “4 on track” or “3 on hold · since 8 Dec”.",
                 "The row at the foot says how many deliverables are stuck: waiting more than 3 working days at their next stage, the same rule as the Owner’s. Tap it to open the client whose work has waited longest.",
                 "Where your deliverables sit shows your open deliverables by their next stage, with the longest wait at each.",
-                "Tasks you can see: Rework, Acknowledgement lag, Overdue now (with who holds them; tap it for the list) and Handed in on time, each against the same point last period.",
+                "Tasks you can see: Sent back for changes (the share of what was handed in), Task Noted after (the typical time before someone taps Task Noted) and Handed in on time, each against the same point last period; the last two say “nothing to compare with yet” when there was none. Overdue now says who holds them; tap it for the list.",
                 "Who is loaded this week: a dot for each open task due by Sunday, overdue ones in red, employees then freelancers. Tap a person to see their tasks.",
               ],
             },
