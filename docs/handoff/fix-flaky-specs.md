@@ -1,6 +1,8 @@
-# fix-flaky-specs (22 Dec 2026)
+# fix-flaky-specs (22–23 Dec 2026)
 
-Tests and CI only, on top of #243 (`ci-balance`). No app code, no limit raised, nothing skipped or retried. The reds themselves are described in `docs/IDEAS.md`, "Flaky on main".
+**Joined with `ci-staging-tools-ps` on 23 Dec** (advisor, to spare a full run; the Owner allowed the push by name, `phone-speed.yml` and `preview.yml` included): the staging tools and the real-phone timings come from there, with their own handoffs (`ci-staging-tools.md`, `phone-speed.md`). They are the only app code here (`src/core/observability`, `src/core/ui/navigation`); `deploy.yml` is as on main. What follows is this branch's own part.
+
+Tests and CI only, on top of #243 (`ci-balance`). No app code of its own, no limit raised, nothing skipped or retried. The reds themselves are described in `docs/IDEAS.md`, "Flaky on main".
 
 ## Built
 
@@ -28,6 +30,9 @@ Tests and CI only, on top of #243 (`ci-balance`). No app code, no limit raised, 
 - The specs most likely to notice the shared wait (clock, offline, reloads, back; about 40 files): 344 passed at 430 px and 327 at 1280, none failed.
 - The explaining helper costs the taps nothing: with it 40 rows and 40 More taps, median 176 and 88 ms; without it 60 of each, 192 and 96 (in turns, the same machine).
 - An independent review of the whole branch: no must-fix; its three should-fixes and its nits are in. The advisor's three readers after it (nine real merges replayed): the gate holds; three small changes, in: the cache job's token only in its two questions (Turbopack writes the build's environment into the cache), a stuck run no longer stops the cache for good, and a file moved out of `src/` into `docs/` no longer counts as docs only (`--no-renames`; older than this branch).
+
+- The order (23 Dec): shards 8, 3 and 2 in full, each on a new database with every scheduled job off: 194, 242 and 291 passed, none failed. dashboards before launch and mobile on one database: no leftover.
+- The joined tree (main e398952c, v4.11.0's code): `pnpm check` green, 4,189 unit tests and pgTAP.
 
 ## Lessons
 
