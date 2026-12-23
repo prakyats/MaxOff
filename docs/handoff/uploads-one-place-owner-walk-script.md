@@ -20,9 +20,9 @@ Each line: **tap → you should see.**
 12. **Help → "Approve a task or ask for changes"** → it says what you just saw. (The pictures wait, as you decided.)
 
 ## What differs from the pictures you approved
-- The empty chat box says "Message everyone on this task…". On the pictures it says "Message…", and on 23 October you kept "Message ‹first name›…". Yours to say: one line to change.
-- On a laptop, opening a task counts its chat as read, because the chat is open beside the work. What is new stands under a red "New" line.
-- Settings, Task types: the switch "Has hand-in" is called "Takes files". What it does stays the same.
+- The empty chat box says "Message everyone on this task…" (your yes of 23 December; the pictures say "Message…").
+- On a laptop, opening a task counts its chat as read, because the chat is open beside the work (your yes of 23 December). What is new stands under a red "New" line.
+- Settings, Task types: "Has hand-in" is called "Takes files" (your yes of 23 December). What it does stays the same.
 - No "Paste a Drive link" yet: it comes in the next release. An empty card says "No files yet."
 - An Admin's files are one line each, as in the Uploads pictures you approved last.
 
