@@ -1,7 +1,7 @@
 import { getInBackground } from "@/core/http/background";
-import type { ISODate } from "@/core/time";
+import { type ISODate, toISTDate } from "@/core/time";
 
-import type { AvailabilityDay } from "../domain/warnings";
+import { type AvailabilityDay, availabilityDays } from "../domain/warnings";
 
 /** Everyone's day, as "Who's on it?" lists it; `failed` when it could not be read. */
 export type DayAnswer = { rows: AvailabilityDay[]; failed: boolean };
@@ -27,6 +27,11 @@ export function askAhead(days: readonly ISODate[]): void {
   const mine: Ahead = { key: days.join(","), read: readDays(days), answer: null };
   ahead = mine;
   void mine.read.then((answer) => (mine.answer = answer));
+}
+
+/** The same for one task: its deadline's day and its event's. */
+export function askAheadFor(task: { dueAt: string; eventDate: ISODate | null }): void {
+  askAhead(availabilityDays(toISTDate(task.dueAt), task.eventDate));
 }
 
 /** What was asked ahead for exactly these days (`days.join(",")`), answered or still on its way. */
