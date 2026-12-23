@@ -1,14 +1,18 @@
 // Page inventory: two readings of the same rows, the live build and the new one, side by side. For
 // everything a role had on a page it says where it is now: the same place, another place (and how many
-// taps from where it was), the same thing in other words, or gone. Pure (`tests/page-inventory.test.ts`).
+// taps from where it was), the same thing in other words, or gone. **Every spot counts on its own:**
+// "3 overdue" beside a client and "3 overdue" beside a task are two things, matched one to one, so one
+// of them going is seen although the words still stand on the page. Pure
+// (`tests/page-inventory.test.ts`).
 
 /** @typedef {import("./walk.mjs").Inventory} Inventory */
 /** @typedef {import("./walk.mjs").Place} Place */
 /** @typedef {import("./walk.mjs").Item} Item */
 /** @typedef {import("./walk.mjs").Row} Row */
+/** @typedef {{ place: Place, item: Item }} Spot */
 /**
  * @typedef {{
- *   status: "gone" | "moved" | "reworded",
+ *   status: "gone" | "moved" | "reworded" | "fewer" | "number",
  *   page: string, place: string, part: string, what: string, kind: string,
  *   now: string, taps: number | null, beside?: string,
  * }} Finding `beside`: what it stood with in one row, when only that is lost
@@ -28,14 +32,16 @@ export const bare = (/** @type {string} */ text) =>
     .replace(/[.…:!?›→"“”'’()+]/g, "")
     .replace(/\s+/g, " ")
     .trim();
-const onlyData = (/** @type {string} */ text) =>
+const plainFact = (/** @type {string} */ fact) => fact.replace(/^\[(.*)\]$/, "$1");
+const said = (/** @type {string} */ fact) => bare(plainFact(fact));
+export const onlyData = (/** @type {string} */ text) =>
   !/[A-Za-z]/.test(text.replace(/\{\w+\}|<\w+>|₹#/g, ""));
 const saysAFigure = (/** @type {string} */ text) => /#|<length>|<time>|<date>|₹/.test(text);
 const placeName = (/** @type {Place} */ place) =>
   place.opened.map((name) => `“${name}”`).join(" › ");
 const idOf = (/** @type {{ page: string, opened: string[] }} */ place) =>
   JSON.stringify([place.page, place.opened]);
-/** A link is its words and where it goes, a control its name, a text its words. */
+/** What a thing is: a link its words and where it goes, a control its name, a text its words. */
 const keyOf = (/** @type {Item} */ item) =>
   item.to !== undefined
     ? `to ${item.to}|${bare(item.name)}`
@@ -43,6 +49,10 @@ const keyOf = (/** @type {Item} */ item) =>
       ? `press ${bare(item.name)}`
       : `say ${bare(item.name)}`;
 const withoutView = (/** @type {string} */ address) => address.replace(/[?#].*$/, "");
+/** The part's own name, whatever it stands in: "This week › Team today" is "Team today". */
+const lastOf = (/** @type {string} */ part) => bare(part.split(" › ").at(-1) ?? "");
+const samePart = (/** @type {string} */ a, /** @type {string} */ b) =>
+  a === b || (a !== "" && b !== "" && lastOf(a) === lastOf(b));
 
 /** How alike two pieces of text are, by their words: 0 to 1. */
 export function likeness(/** @type {string} */ a, /** @type {string} */ b) {
@@ -147,6 +157,49 @@ function twinOf(/** @type {Place} */ place, /** @type {Place[]} */ after) {
 }
 
 /**
+ * The pairs with the best scores, each side used once.
+ * @template L, N
+ * @param {{ live: L, fresh: N, score: number }[]} pairs
+ */
+function bestPairs(pairs) {
+  /** @type {Map<L, N>} */
+  const matched = new Map();
+  const taken = new Set();
+  for (const { live, fresh } of [...pairs].sort((a, b) => b.score - a.score)) {
+    if (matched.has(live) || taken.has(fresh)) continue;
+    matched.set(live, fresh);
+    taken.add(fresh);
+  }
+  return { matched, taken };
+}
+
+/** Every thing of one place matched, one to one, with the same words in the new place. */
+function matchPlace(/** @type {Place} */ place, /** @type {Place | undefined} */ twin) {
+  /** @type {Map<string, Item[]>} */
+  const theirs = new Map();
+  const put = (/** @type {string} */ key, /** @type {Item} */ item) =>
+    theirs.set(key, [...(theirs.get(key) ?? []), item]);
+  for (const item of twin?.items ?? []) {
+    put(keyOf(item), item);
+    // A text may have become a button's or a link's words: the words are still there to read.
+    if (!isText(item)) put(`say ${bare(item.name)}`, item);
+  }
+  /** @type {{ live: Item, fresh: Item, score: number }[]} */
+  const pairs = [];
+  for (const item of place.items) {
+    for (const other of theirs.get(keyOf(item)) ?? []) {
+      const score =
+        (item.part === other.part ? 8 : samePart(item.part, other.part) ? 6 : 0) +
+        (item.slot !== "" && item.slot === other.slot ? 3 : 0) +
+        ((item.of ?? "") === (other.of ?? "") ? 1 : 0) +
+        (item.kind === other.kind ? 0.5 : 0);
+      pairs.push({ live: item, fresh: other, score });
+    }
+  }
+  return bestPairs(pairs);
+}
+
+/**
  * @param {Inventory} live
  * @param {Inventory} fresh
  * @returns {Comparison}
@@ -158,7 +211,6 @@ export function compare(live, fresh) {
   let same = 0;
 
   // The new build's things: by what they are, by their words, by where they go.
-  /** @typedef {{ place: Place, item: Item }} Spot */
   /** @type {Map<string, Spot[]>} */
   const byKey = new Map();
   /** @type {Map<string, Spot[]>} */
@@ -181,9 +233,23 @@ export function compare(live, fresh) {
       if (item.to !== undefined) put(byTarget, item.to, { place, item });
     }
   }
-  const nearest = (/** @type {string} */ page, /** @type {Spot[] | undefined} */ spots) => {
+  /** A slot many parts share (a badge, a dialog's title) says nothing about which thing it is. */
+  /** @type {Map<string, Set<string>>} */
+  const slotParts = new Map();
+  for (const { page, items } of [...live.places, ...fresh.places]) {
+    for (const { slot, part } of items) {
+      slotParts.set(
+        slot,
+        (slotParts.get(slot) ?? new Set()).add(`${page.split("/")[1]}|${lastOf(part)}`),
+      );
+    }
+  }
+  const ownSlot = (/** @type {string} */ slot) =>
+    slot !== "" && (slotParts.get(slot)?.size ?? 0) <= 5;
+
+  const nearest = (/** @type {string} */ page, /** @type {Spot[]} */ spots) => {
     let best = /** @type {(Spot & { taps: number | null }) | null} */ (null);
-    for (const spot of spots ?? []) {
+    for (const spot of spots) {
       const away = taps(page, spot.place);
       if (best === null || (away !== null && (best.taps === null || away < best.taps)))
         best = { ...spot, taps: away };
@@ -201,25 +267,33 @@ export function compare(live, fresh) {
     return [on, inside].filter(Boolean).join(", ");
   };
   /**
-   * The same words elsewhere, about the same kind of record: a fact of a client's row is there on a
-   * client's page or in another row that opens a client. Loose words ("Due") prove nothing elsewhere.
+   * The same thing in another place of the role, never one that already answers for another spot of
+   * this page. Words alone prove little ("Edit", "Late"): the address, the record it is about, its
+   * own spot in the code, its part's name, or three words of its own make it the same thing.
    */
   const elsewhere = (
     /** @type {string} */ page,
     /** @type {Item} */ item,
-    /** @type {boolean} */ words,
+    /** @type {ReadonlySet<Item>} */ spoken,
   ) => {
-    const spots =
-      (words && isText(item) ? byWords.get(bare(item.name)) : byKey.get(keyOf(item))) ?? [];
-    if (!item.of) return nearest(page, spots);
-    const about = spots.filter(
-      (spot) =>
-        spot.item.of === item.of ||
-        spot.place.address === item.of ||
-        withoutView(spot.place.address) === withoutView(item.of),
-    );
-    return (
-      nearest(page, about) ?? (bare(item.name).split(" ").length >= 3 ? nearest(page, spots) : null)
+    const spots = [
+      ...(byKey.get(keyOf(item)) ?? []),
+      ...(isText(item) ? (byWords.get(bare(item.name)) ?? []) : []),
+    ].filter((spot) => !spoken.has(spot.item));
+    const about = item.of ? withoutView(item.of) : "";
+    return nearest(
+      page,
+      spots.filter(({ place, item: other }) => {
+        if (item.to !== undefined && other.to === item.to) return true;
+        if (
+          about !== "" &&
+          (withoutView(place.address) === about || (other.of && withoutView(other.of) === about))
+        )
+          return true;
+        if (ownSlot(item.slot) && item.slot === other.slot) return true;
+        if (about === "" && item.part !== "" && samePart(item.part, other.part)) return true;
+        return bare(item.name).split(" ").length >= 3;
+      }),
     );
   };
 
@@ -238,129 +312,199 @@ export function compare(live, fresh) {
         taps: null,
       });
     }
-    const liveKeys = new Set(before.flatMap((place) => place.items.map(keyOf)));
-    /** What the new page says that the live one did not: where a thing in other words is looked for. */
+    // Everything of the page matched first, so a thing in other words is looked for only among what
+    // no live thing answers for.
+    const places = before.map((place) => {
+      const twin = twinOf(place, after);
+      return { place, twin, ...matchPlace(place, twin) };
+    });
+    /** @type {Set<Item>} */
+    const spoken = new Set(places.flatMap(({ taken }) => [...taken]));
     const news = after.flatMap((place) =>
-      place.items.filter((item) => !liveKeys.has(keyOf(item))).map((item) => ({ place, item })),
+      place.items.filter((item) => !spoken.has(item)).map((item) => ({ place, item })),
     );
 
-    for (const place of before) {
-      const twin = twinOf(place, after);
-      const twinKeys = new Set((twin?.items ?? []).map(keyOf));
-      const twinWords = new Set((twin?.items ?? []).map((item) => bare(item.name)));
+    for (const { place, twin, matched } of places) {
+      const finding = (/** @type {Item} */ item) => ({
+        page,
+        place: placeName(place),
+        part: item.part,
+        what: item.to === undefined ? item.name : `${item.name} → ${item.to}`,
+        kind: item.kind,
+      });
+      // A part whose things now stand together under another heading has a new name; its things are
+      // where they were.
+      /** @type {Map<string, string>} */
+      const renamed = new Map();
+      const parts = new Set(place.items.map((item) => item.part));
+      const newParts = new Set((twin?.items ?? []).map((item) => item.part));
+      for (const part of parts) {
+        if ([...newParts].some((other) => samePart(part, other))) continue;
+        /** @type {Map<string, number>} */
+        const to = new Map();
+        let all = 0;
+        for (const [item, other] of matched) {
+          if (item.part !== part) continue;
+          all += 1;
+          to.set(other.part, (to.get(other.part) ?? 0) + 1);
+        }
+        const [most] = [...to].sort((a, b) => b[1] - a[1]);
+        if (most && most[1] >= 2 && most[1] * 2 >= all) renamed.set(part, most[0]);
+      }
+      /** What is still said in its own part: only that can be missing from a row and nowhere else. */
+      /** @type {Set<string>} */
+      const here = new Set();
       /** @type {Map<string, string>} */
       const otherWords = new Map();
-      const here = new Set();
       /** @type {Item[]} */
       const lost = [];
-      const done = new Set();
       for (const item of place.items) {
-        const key = keyOf(item);
-        if (done.has(key)) continue;
-        done.add(key);
-        // Data on its own ("{person}", "#") is judged in its row, where it means something.
-        if (isText(item) && onlyData(item.name)) continue;
+        // Data on its own in a row ("{person}", "#") is judged with its row, where it means something.
+        if (item.row && isText(item) && onlyData(item.name)) continue;
         if (place.opened.length > 0 && EVERY_LAYER.test(item.name)) continue;
-        if (twinKeys.has(key) || (isText(item) && twinWords.has(bare(item.name)))) {
+        const other = matched.get(item);
+        if (!other) {
+          lost.push(item);
+          continue;
+        }
+        if (
+          samePart(item.part, other.part) ||
+          renamed.get(item.part) === other.part ||
+          item.part === "" ||
+          other.part === ""
+        ) {
           same += 1;
-          here.add(bare(item.name));
-        } else lost.push(item);
+          here.add(`${item.part}|${bare(item.name)}`);
+          if (item.numbers && other.numbers && item.numbers.join() !== other.numbers.join()) {
+            const gone = item.numbers.filter((each) => !other.numbers?.includes(each));
+            const come = other.numbers.filter((each) => !item.numbers?.includes(each));
+            findings.push({
+              status: "number",
+              ...finding(item),
+              now: `${gone.join(", ") || "–"} → ${come.join(", ") || "–"}`,
+              taps: 0,
+            });
+          }
+        } else {
+          findings.push({
+            status: "moved",
+            ...finding(item),
+            now: `this page, under “${other.part}”`,
+            taps: 0,
+          });
+        }
       }
 
       // The same thing in other words, best matches first, each new thing once.
-      const pairs = lost.flatMap((item) =>
-        news.flatMap((spot) => {
-          const { item: other } = spot;
-          const alike = likeness(item.name, other.name);
-          const spotOfCode = item.slot !== "" && item.slot === other.slot;
-          const near = spot.place === twin ? 0.2 : 0;
-          if (item.to !== undefined) {
-            if (other.to === item.to && (alike >= 0.34 || spotOfCode))
-              return [{ item, spot, score: 1 + alike + near }];
-            if (isText(other) && alike >= 0.6) return [{ item, spot, score: alike + near }];
-            return [];
-          }
-          if (PRESSED.has(item.kind)) {
-            if (!PRESSED.has(other.kind)) return [];
-            return spotOfCode || alike >= 0.5
-              ? [{ item, spot, score: (spotOfCode ? 0.6 : 0) + alike + near }]
+      const { matched: worded, taken } = bestPairs(
+        lost.flatMap((item) =>
+          news.flatMap((spot) => {
+            const { item: other } = spot;
+            const alike = likeness(item.name, other.name);
+            const spotOfCode = item.slot !== "" && item.slot === other.slot;
+            const near =
+              (spot.place === twin ? 0.2 : 0) + (samePart(item.part, other.part) ? 0.3 : 0);
+            const pair = (/** @type {number} */ score) => [{ live: item, fresh: spot, score }];
+            if (item.to !== undefined) {
+              if (other.to === item.to && (alike >= 0.34 || spotOfCode))
+                return pair(1 + alike + near);
+              return isText(other) && alike >= 0.6 ? pair(alike + near) : [];
+            }
+            if (PRESSED.has(item.kind)) {
+              if (!PRESSED.has(other.kind)) return [];
+              return spotOfCode || alike >= 0.5 ? pair((spotOfCode ? 0.6 : 0) + alike + near) : [];
+            }
+            if (PRESSED.has(other.kind)) return [];
+            return alike >= 0.5 && (spotOfCode || near >= 0.3 || alike >= 0.66)
+              ? pair(alike + (spotOfCode ? 0.3 : 0) + near)
               : [];
-          }
-          if (PRESSED.has(other.kind)) return [];
-          return alike >= 0.5 &&
-            (spotOfCode || item.part === other.part || alike >= 0.66 || near > 0)
-            ? [{ item, spot, score: alike + (spotOfCode ? 0.3 : 0) + near }]
-            : [];
-        }),
+          }),
+        ),
       );
-      pairs.sort((a, b) => b.score - a.score);
-      /** @type {Map<Item, { place: Place, item: Item }>} */
-      const worded = new Map();
-      const taken = new Set();
-      for (const { item, spot } of pairs) {
-        if (worded.has(item) || taken.has(spot.item)) continue;
-        worded.set(item, spot);
-        taken.add(spot.item);
-      }
+      for (const spot of taken) spoken.add(/** @type {Spot} */ (spot).item);
 
       for (const item of lost) {
-        const finding = {
-          page,
-          place: placeName(place),
-          part: item.part,
-          what: item.to === undefined ? item.name : `${item.name} → ${item.to}`,
-          kind: item.kind,
-        };
-        const found = elsewhere(page, item, true);
+        const base = finding(item);
         const spot = worded.get(item);
+        const found = elsewhere(page, item, spoken);
         if (found && (found.place.page === page || !spot)) {
           findings.push({
             status: "moved",
-            ...finding,
+            ...base,
             now: whereIs(page, found.place),
             taps: found.taps,
           });
-          if (found.place === twin) here.add(bare(item.name));
           continue;
         }
         if (spot) {
-          here.add(bare(item.name));
-          otherWords.set(bare(item.name), bare(spot.item.name));
+          here.add(`${item.part}|${bare(item.name)}`);
+          otherWords.set(`${item.part}|${bare(item.name)}`, bare(spot.item.name));
+          const inPart =
+            samePart(item.part, spot.item.part) || spot.item.part === ""
+              ? ""
+              : `, under “${spot.item.part}”`;
           findings.push({
             status: "reworded",
-            ...finding,
-            now: `“${spot.item.name}”${spot.place === twin ? "" : `, ${whereIs(page, spot.place)}`}`,
+            ...base,
+            now: `“${spot.item.name}”${spot.place === twin ? inPart : `, ${whereIs(page, spot.place)}`}`,
             taps: taps(page, spot.place),
           });
           continue;
         }
-        const target = item.to === undefined ? null : nearest(page, byTarget.get(item.to));
+        // Said more than once in this part before, and still said once: fewer, not gone.
+        const still = (twin?.items ?? []).filter((other) => bare(other.name) === bare(item.name));
+        if (
+          still.some(
+            (other) => samePart(item.part, other.part) || renamed.get(item.part) === other.part,
+          )
+        ) {
+          findings.push({
+            status: "fewer",
+            ...base,
+            now: "still said here, one time fewer",
+            taps: 0,
+          });
+          continue;
+        }
+        const target = item.to === undefined ? null : nearest(page, byTarget.get(item.to) ?? []);
         if (target && !saysAFigure(item.name)) {
           findings.push({
             status: "reworded",
-            ...finding,
+            ...base,
             now: `“${target.item.name}”, ${whereIs(page, target.place)}`,
             taps: target.taps,
           });
           continue;
         }
+        const other = still.find((each) => each.part !== "")?.part;
+        // The words stand somewhere else, with nothing to show that it is the same thing: said, so the
+        // reader can look, and still gone.
+        const also = nearest(
+          page,
+          (byKey.get(keyOf(item)) ?? []).filter((each) => !spoken.has(each.item)),
+        );
         findings.push({
           status: "gone",
-          ...finding,
+          ...base,
           now: target
             ? `the words are gone; “${target.item.name}” (${whereIs(page, target.place)}) opens the same page`
-            : "",
+            : other
+              ? `gone from here; the same words under “${other}” were there before too`
+              : also
+                ? `gone from here; the same words stand in ${whereIs(page, also.place)}, perhaps for something else`
+                : "",
           taps: null,
         });
       }
 
       // Rows: what stood together. A row that said two things and now says one at a time is not seen
-      // above, because both are still somewhere on the page.
-      const said = (/** @type {string} */ fact) => bare(fact.replace(/^\[(.*)\]$/, "$1"));
+      // above, because both are still said in the part.
       /** @type {Set<string>} */
       const told = new Set();
       for (const row of place.rows) {
-        const facts = row.says.map((fact) => otherWords.get(said(fact)) ?? said(fact));
+        const facts = row.says.map(
+          (fact) => otherWords.get(`${row.part}|${said(fact)}`) ?? said(fact),
+        );
         let best = /** @type {{ row: Row, score: number, missing: number[] } | null} */ (null);
         for (const other of twin?.rows ?? []) {
           const has = new Set(other.says.map(said));
@@ -370,64 +514,72 @@ export function compare(live, fresh) {
             (onlyData(fact) &&
               fact.split(" ").every((word) => [...has].some((words) => words.includes(word))));
           const missing = facts.flatMap((fact, index) => (holds(fact) ? [] : [index]));
+          const inPart = samePart(other.part, row.part) || renamed.get(row.part) === other.part;
           const score =
             facts.length -
             missing.length +
             (other.to !== "" && other.to === row.to ? 0.5 : 0) +
-            (other.part === row.part ? 0.25 : 0);
+            (inPart ? 1 : 0);
           if (best === null || score > best.score) best = { row: other, score, missing };
         }
-        if (!best || best.score < 1) continue; // the whole row went: said above, thing by thing
+        if (!best || best.score < 2) continue; // the whole row went: said above, thing by thing
         const missing = best.missing;
         for (const index of missing) {
           const fact = row.says[index] ?? "";
           const words = said(fact);
-          // Said above already when it is nowhere on the page.
-          if (!onlyData(fact.replace(/^\[(.*)\]$/, "$1")) && !here.has(words)) continue;
+          // Said above already when its part does not say it any more.
+          if (!onlyData(plainFact(fact)) && !here.has(`${row.part}|${words}`)) continue;
           const key = JSON.stringify([row.part, words]);
           if (told.has(key)) continue;
           told.add(key);
           // Where the same record still says it: its own page first, then another row about it.
-          const own =
-            row.to === ""
-              ? []
-              : fresh.places.filter(
-                  (other) =>
-                    withoutView(other.address) === withoutView(row.to) &&
-                    other.items.some((item) => bare(item.name) === words),
-                );
-          const rows =
-            row.to === ""
-              ? []
-              : fresh.places.filter(
-                  (other) =>
-                    other !== twin &&
-                    other.rows.some(
-                      (each) => each.to === row.to && each.says.map(said).includes(words),
-                    ),
-                );
-          const full = nearest(
-            page,
-            [...own, ...rows].map((other) => ({
-              place: other,
-              item: /** @type {Item} */ (other.items[0]),
-            })),
-          );
+          const about = row.to === "" ? null : withoutView(row.to);
+          const spots = fresh.places
+            .filter((other) => other !== twin)
+            .filter(
+              (other) =>
+                about !== null &&
+                ((withoutView(other.address) === about &&
+                  other.items.some((item) => bare(item.name) === words)) ||
+                  other.rows.some(
+                    (each) => withoutView(each.to) === about && each.says.map(said).includes(words),
+                  )),
+            )
+            .map((other) => ({ place: other, item: /** @type {Item} */ (other.items[0]) }));
+          const full = nearest(page, spots);
           findings.push({
             status: full ? "moved" : "gone",
             page,
             place: placeName(place),
             part: row.part,
-            what: fact.replace(/^\[(.*)\]$/, "$1"),
+            what: plainFact(fact),
             kind: "row",
             now: full ? whereIs(page, full.place) : "",
             taps: full?.taps ?? null,
             beside: row.says
               .filter((_, at) => at !== index && !missing.includes(at))
-              .map((each) => each.replace(/^\[(.*)\]$/, "$1"))
+              .map(plainFact)
               .join(" + "),
           });
         }
+      }
+
+      // How many rows a part shows before it folds.
+      for (const [part, count] of Object.entries(place.lines)) {
+        const now = Object.entries(twin?.lines ?? {}).find(
+          ([other]) => other === part || samePart(other, part) || renamed.get(part) === other,
+        )?.[1];
+        if (now === undefined || now >= count) continue;
+        findings.push({
+          status: "fewer",
+          page,
+          place: placeName(place),
+          part,
+          what: `${count} rows`,
+          kind: "rows",
+          now: `${now} rows`,
+          taps: 0,
+        });
       }
     }
   }
@@ -450,7 +602,13 @@ export function compare(live, fresh) {
   return { findings, same, added };
 }
 
-const ORDER = { gone: 0, moved: 1, reworded: 2 };
+const SECTIONS = /** @type {const} */ ([
+  ["gone", "GONE"],
+  ["moved", "Moved"],
+  ["reworded", "Reworded"],
+  ["fewer", "Still there, but fewer (rows shown, or the same words said twice in one part)"],
+  ["number", "Same words, another number (both builds read the same rows)"],
+]);
 /** @type {Record<string, string>} */
 const LABELS = { owner: "Owner", admin: "Admin", staff: "Crew" };
 
@@ -490,30 +648,34 @@ export function table(parts, names) {
       .filter((role) => byRole.has(role))
       .map((role) => {
         const widths = byRole.get(role) ?? [];
-        return `${LABELS[role]}${widths.length === 1 ? (widths[0] === "375" ? " (phone)" : " (laptop)") : ""}`;
+        const only = widths.length === 1 ? (widths[0] === "375" ? " (phone)" : " (laptop)") : "";
+        return `${LABELS[role]}${only}`;
       })
       .join(", ");
   };
   /** @type {Map<string, (Finding & { who: Set<string> })[]>} */
   const groups = new Map();
   for (const line of lines.values()) {
+    const alone =
+      line.place === "" || line.status !== "moved"
+        ? `${line.part}|${line.what}|${line.beside ?? ""}`
+        : "";
     const key = JSON.stringify([
       line.status,
       line.page,
       line.place,
-      line.place === "" || line.status === "reworded"
-        ? `${line.part}|${line.what}|${line.beside ?? ""}`
-        : "",
+      alone,
       line.now,
       who(line.who),
     ]);
     groups.set(key, [...(groups.get(key) ?? []), line]);
   }
+  const order = SECTIONS.map(([status]) => /** @type {string} */ (status));
   const sorted = [...groups.values()].sort((a, b) => {
     const [x, y] = [a[0], b[0]];
     if (!x || !y) return 0;
     return (
-      ORDER[x.status] - ORDER[y.status] ||
+      order.indexOf(x.status) - order.indexOf(y.status) ||
       x.page.localeCompare(y.page) ||
       x.place.localeCompare(y.place) ||
       x.part.localeCompare(y.part) ||
@@ -521,25 +683,25 @@ export function table(parts, names) {
     );
   });
   const cell = (/** @type {string} */ text) => text.replace(/\|/g, "\\|");
-  const say = (/** @type {Finding} */ line) =>
-    line.beside !== undefined
-      ? `“${line.what}”, in the row that says “${line.beside}”`
-      : `${line.kind === "text" || line.kind === "page" ? "" : `${line.kind} `}${line.kind === "page" ? line.what : `“${line.what}”`}`;
+  const say = (/** @type {Finding} */ line) => {
+    if (line.beside !== undefined) return `“${line.what}”, in the row that says “${line.beside}”`;
+    if (line.kind === "page" || line.kind === "rows") return line.what;
+    return `${line.kind === "text" ? "" : `${line.kind} `}“${line.what}”`;
+  };
   const count = (/** @type {string} */ status) =>
     [...lines.values()].filter((line) => line.status === status).length;
   const out = [
     `# ${names.live} → ${names.fresh}`,
     "",
     ...(names.note ? [names.note, ""] : []),
-    `**Gone ${count("gone")} · moved ${count("moved")} · reworded ${count("reworded")}** · the same ${parts.reduce((sum, part) => sum + part.comparison.same, 0)} (each role and width counted).`,
+    `**Gone ${count("gone")} · moved ${count("moved")} · reworded ${count("reworded")}** · fewer ${count("fewer")} · other number ${count("number")} · the same ${parts.reduce((sum, part) => sum + part.comparison.same, 0)} (each role and width counted).`,
     "",
   ];
-  const titles = { gone: "GONE", moved: "Moved", reworded: "Reworded" };
-  for (const status of /** @type {const} */ (["gone", "moved", "reworded"])) {
+  for (const [status, title] of SECTIONS) {
     const part = sorted.filter((group) => group[0]?.status === status);
     if (part.length === 0) continue;
     out.push(
-      `## ${titles[status]}`,
+      `## ${title}`,
       "",
       "| Who | Page | Where on it | What | Now | Taps |",
       "|---|---|---|---|---|---|",
@@ -547,19 +709,22 @@ export function table(parts, names) {
     for (const group of part) {
       const line = group[0];
       if (!line) continue;
-      const parts = [...new Set(group.map((each) => each.part))];
-      const spot = [line.place, parts.length === 1 ? parts[0] : ""].filter(Boolean).join(" · ");
+      const inParts = [...new Set(group.map((each) => each.part))];
+      const spot = [line.place, inParts.length === 1 ? inParts[0] : ""].filter(Boolean).join(" · ");
       out.push(
         `| ${who(line.who)} | ${cell(line.page)} | ${cell(spot)} | ${cell(group.map(say).join("; "))} | ${cell(line.now || "nowhere for this role")} | ${line.taps ?? ""} |`,
       );
     }
     out.push("");
   }
+  /** @type {Map<string, Added & { who: Set<string> }>} */
   const news = new Map();
   for (const { role, width, comparison } of parts) {
     for (const each of comparison.added) {
       const key = JSON.stringify([each.page, each.place, each.what]);
-      news.set(key, { ...each, who: (news.get(key)?.who ?? new Set()).add(`${role} ${width}`) });
+      const known = news.get(key) ?? { ...each, who: new Set() };
+      known.who.add(`${role} ${width}`);
+      news.set(key, known);
     }
   }
   if (news.size > 0) {

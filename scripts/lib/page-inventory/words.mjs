@@ -99,15 +99,32 @@ export function wordsReader(names) {
         )
       : null;
 
-  /** One piece of text as the page says it, its data replaced. */
-  const read = (/** @type {string} */ raw) => {
+  const named = (/** @type {string} */ raw) => {
     let text = tidy(raw);
     if (pattern) text = text.replace(pattern, (found) => known.get(found) ?? found);
     if (firstPattern) text = text.replace(firstPattern, "{person}");
+    return text;
+  };
+  /** One piece of text as the page says it, its data replaced. */
+  const read = (/** @type {string} */ raw) => {
+    let text = named(raw);
     for (const [rule, placeholder] of RULES) text = text.replace(rule, placeholder);
     return plain(text);
   };
-  return { read };
+  /** The counts and amounts in it, as they stand: two builds on the same rows must say the same. */
+  const numbers = (/** @type {string} */ raw) => {
+    let text = named(raw);
+    /** @type {string[]} */
+    const found = [];
+    for (const [rule, placeholder] of RULES) {
+      text = text.replace(rule, (match) => {
+        if (placeholder === "#" || placeholder === "₹#") found.push(match.replace(/\s/g, ""));
+        return placeholder;
+      });
+    }
+    return found;
+  };
+  return { read, numbers };
 }
 
 /**

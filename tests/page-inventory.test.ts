@@ -70,15 +70,17 @@ type Told = {
   title?: string;
   items?: Partial<Item>[];
   rows?: Partial<Row>[];
+  lines?: Record<string, number>;
 };
 const inventory = (places: Told[]): Inventory => ({
   role: "admin",
   width: 1280,
-  places: places.map(({ page, opened = [], title = "", items = [], rows = [] }) => ({
+  places: places.map(({ page, opened = [], title = "", items = [], rows = [], lines = {} }) => ({
     page,
     address: page,
     opened,
     title,
+    lines,
     items: items.map((item) => ({ kind: "text", name: "", part: "", slot: "", ...item })),
     rows: rows.map((row) => ({ part: "", to: "", slot: "", says: [], ...row })),
   })),
@@ -86,6 +88,7 @@ const inventory = (places: Told[]): Inventory => ({
   stopped: [],
   warnings: [],
   presses: 0,
+  reloads: [],
 });
 const said = (live: Told[], fresh: Told[]) =>
   compare(inventory(live), inventory(fresh)).findings.map(({ status, what, now, taps }) => ({
@@ -116,15 +119,82 @@ describe("what became of each thing", () => {
   });
 
   it("calls it moved when the role can still reach it, with the page and the taps", () => {
-    const live = [nav, { page: "/today", items: [{ kind: "button", name: "Export" }] }];
+    const send = { kind: "button", name: "Export", slot: "export-list" };
+    const live = [nav, { page: "/today", items: [send] }];
     const fresh = [
       nav,
       { page: "/today" },
       { page: "/clients", items: [{ kind: "button", name: "More" }] },
-      { page: "/clients", opened: ["More"], items: [{ kind: "item", name: "Export" }] },
+      { page: "/clients", opened: ["More"], items: [{ ...send, kind: "item" }] },
     ];
     expect(said(live, fresh)).toEqual([
       { status: "moved", what: "Export", now: "/clients, in “More”", taps: 2 },
+    ]);
+  });
+
+  it("does not take one word on another page for the same thing: gone, and where to look", () => {
+    const edit = { kind: "button", name: "Edit" };
+    expect(
+      said(
+        [nav, { page: "/today", items: [{ ...edit, slot: "day-edit" }] }],
+        [nav, { page: "/today" }, { page: "/clients", items: [{ ...edit, slot: "client-edit" }] }],
+      ),
+    ).toEqual([
+      {
+        status: "gone",
+        what: "Edit",
+        now: "gone from here; the same words stand in /clients, perhaps for something else",
+        taps: null,
+      },
+    ]);
+  });
+
+  it("finds one of two that say the same words in two parts of a page", () => {
+    const overdue = (part: string, of: string) => ({
+      name: "# overdue",
+      part,
+      of,
+      row: true as const,
+    });
+    const live = [
+      {
+        page: "/today",
+        items: [overdue("My clients", "/clients/:id"), overdue("Tasks I gave", "/tasks/:id")],
+      },
+    ];
+    expect(
+      said(live, [{ page: "/today", items: [overdue("Tasks I gave", "/tasks/:id")] }]),
+    ).toEqual([
+      {
+        status: "gone",
+        what: "# overdue",
+        now: "gone from here; the same words under “Tasks I gave” were there before too",
+        taps: null,
+      },
+    ]);
+  });
+
+  it("knows a part under a new name by what stands in it", () => {
+    const part = (name: string) => ({
+      page: "/today",
+      items: [
+        { name: "# open task", part: name },
+        { name: "Nothing late", part: name },
+        { kind: "button", name: "Remind", part: name },
+      ],
+    });
+    expect(said([part("Everyone today")], [part("Team")])).toEqual([]);
+  });
+
+  it("says when a part shows fewer rows, and when a count is another one", () => {
+    const today = (rows: number, count: string) => ({
+      page: "/today",
+      items: [{ name: "# late", part: "Tasks", numbers: [count] }],
+      lines: { Tasks: rows },
+    });
+    expect(said([today(5, "3")], [today(3, "2")])).toEqual([
+      { status: "number", what: "# late", now: "3 → 2", taps: 0 },
+      { status: "fewer", what: "5 rows", now: "3 rows", taps: 0 },
     ]);
   });
 

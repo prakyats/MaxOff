@@ -10,16 +10,23 @@ import { addressOf, factsOf, isOnlyData } from "./words.mjs";
 /** @typedef {import("@playwright/test").Page} Page */
 /** @typedef {import("@playwright/test").Browser} Browser */
 /**
- * @typedef {{ kind: string, name: string, to?: string, part: string, slot: string, of?: string }} Item `of`:
- *   what its row opens, so "3 overdue" of a client is not taken for a task's
+ * @typedef {{ read(text: string): string, numbers(text: string): string[] }} Words
+ * @typedef {{
+ *   kind: string, name: string, to?: string, part: string, slot: string, of?: string,
+ *   row?: true, numbers?: string[],
+ * }} Item one thing in one spot: the same words in two parts of a page are two items. `of`: what its
+ *   row opens, so "3 overdue" of a client is not taken for a task's; `row`: it stands in a row;
+ *   `numbers`: the counts and amounts it said, as they stood
  * @typedef {{ part: string, to: string, slot: string, says: string[] }} Row
  * @typedef {{
  *   page: string, address: string, opened: string[], title: string, items: Item[], rows: Row[],
+ *   lines: Record<string, number>,
  * }} Place `page`: the page by its record's state ("/tasks/:taskDone"); `address`: as links write it;
- *   `opened`: what was pressed on the page to get here, empty for the page itself
+ *   `opened`: what was pressed on the page to get here, empty for the page itself; `lines`: how many
+ *   rows each part shows
  * @typedef {{
  *   role: string, width: number, places: Place[],
- *   notOpened: string[], stopped: string[], warnings: string[], presses: number,
+ *   notOpened: string[], stopped: string[], warnings: string[], presses: number, reloads: string[],
  * }} Inventory
  */
 
@@ -34,10 +41,10 @@ const ITS_PAST = /^(Chat|History)\b/;
 const NEVER =
   /^(start (day|work)|sign out|log ?out|enable|turn on|send|approve$|delete$|save\b|install|refresh$|reload)/i;
 
-/** The page's rows and things in words that hold for any data. */
+/** The page's things and rows in words that hold for any data. */
 export function readable(
   /** @type {Thing[]} */ things,
-  /** @type {{ words: { read(text: string): string }, base: string }} */ { words, base },
+  /** @type {{ words: Words, base: string }} */ { words, base },
 ) {
   /** @type {Map<string, Item>} */
   const items = new Map();
@@ -52,27 +59,33 @@ export function readable(
   for (const thing of things) {
     const part = partOf(thing.at, words);
     const to = thing.to === undefined ? undefined : addressOf(thing.to, base);
+    const of = opens.get(thing.row);
     // A control is named by its first fact; what else it says stands beside it ("Show all 12 · 1 on leave").
-    const facts = factsOf(words.read(thing.name));
-    const of = thing.to === undefined ? opens.get(thing.row) : undefined;
-    for (const [index, name] of facts.entries()) {
-      const item =
-        index === 0
-          ? {
-              kind: thing.kind,
-              name,
-              ...(to === undefined ? {} : { to }),
-              part,
-              slot: thing.slot,
-              ...(of ? { of } : {}),
-            }
-          : { kind: "text", name, part, slot: thing.slot, ...((to ?? of) ? { of: to ?? of } : {}) };
-      items.set(JSON.stringify([item.kind, name, item.to ?? "", part, item.of ?? ""]), item);
+    const facts = factsOf(thing.name)
+      .map((fact) => ({ name: words.read(fact), numbers: words.numbers(fact) }))
+      .filter(({ name }) => name !== "");
+    for (const [index, { name, numbers }] of facts.entries()) {
+      /** @type {Item} */
+      const item = {
+        kind: index === 0 ? thing.kind : "text",
+        name,
+        ...(index === 0 && to !== undefined ? { to } : {}),
+        part,
+        slot: thing.slot,
+        ...((index > 0 || to === undefined) && (to ?? of) ? { of: to ?? of ?? "" } : {}),
+        ...(thing.row === 0 ? {} : { row: /** @type {const} */ (true) }),
+      };
+      const key = JSON.stringify(item);
+      const all = [
+        ...(items.get(key)?.numbers ?? []),
+        ...(numbers.length > 0 ? [numbers.join(" ")] : []),
+      ];
+      items.set(key, all.length > 0 ? { ...item, numbers: [...new Set(all)].sort() } : item);
     }
     if (thing.row === 0) continue;
     const row = rows.get(thing.row) ?? { part, to: "", slot: thing.slot, says: new Set() };
     if (to && !row.to) row.to = to;
-    for (const [index, name] of facts.entries()) {
+    for (const [index, { name }] of facts.entries()) {
       row.says.add(
         index > 0 || thing.kind === "text" || thing.kind === "link" ? name : `[${name}]`,
       );
@@ -81,16 +94,25 @@ export function readable(
   }
   /** @type {Map<string, Row>} */
   const shapes = new Map();
+  /** @type {Record<string, number>} */
+  const lines = {};
   for (const row of rows.values()) {
+    if (row.says.size === 0) continue;
+    lines[row.part] = (lines[row.part] ?? 0) + 1;
     if (row.says.size < 2) continue;
     const shape = { part: row.part, to: row.to, slot: row.slot, says: [...row.says].sort() };
     shapes.set(JSON.stringify([shape.part, shape.to, shape.says]), shape);
   }
-  const by = (/** @type {unknown} */ a, /** @type {unknown} */ b) => {
-    const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
-    return x < y ? -1 : x > y ? 1 : 0;
+  return {
+    items: [...items.values()].sort(inOrder),
+    rows: [...shapes.values()].sort(inOrder),
+    lines: Object.fromEntries(Object.entries(lines).sort(inOrder)),
   };
-  return { items: [...items.values()].sort(by), rows: [...shapes.values()].sort(by) };
+}
+
+function inOrder(/** @type {unknown} */ a, /** @type {unknown} */ b) {
+  const [x, y] = [JSON.stringify(a), JSON.stringify(b)];
+  return x < y ? -1 : x > y ? 1 : 0;
 }
 
 /** The numbers controls are marked with never start over: a page opened again has none of the old ones. */
@@ -126,7 +148,7 @@ function partOf(/** @type {string[]} */ at, /** @type {{ read(text: string): str
 /**
  * @param {{
  *   browser: Browser, app: string, base: string, role: string, width: number, person: { email: string, password: string },
- *   pages: { path: string, page: string }[], words: { read(text: string): string },
+ *   pages: { path: string, page: string }[], words: Words,
  *   canOpen: (control: { own?: string | undefined, slot: string, name: string }) => boolean,
  *   tabs?: number, only?: RegExp | null, follow?: boolean, log?: (line: string) => void,
  * }} options
@@ -294,7 +316,7 @@ export async function walk({
       /** @type {string} */ title,
       /** @type {Thing[]} */ things,
     ) => {
-      const { items, rows } = readable(things, { words, base });
+      const { items, rows, lines } = readable(things, { words, base });
       const id = JSON.stringify([page, opened]);
       const place = places.get(id);
       if (!place) {
@@ -305,17 +327,21 @@ export async function walk({
           title: words.read(title),
           items,
           rows,
+          lines,
         });
         return;
       }
-      // The same place in another state (a task handed in, a task done): one list of both.
+      // The same place in another state (two rows whose buttons share a name): one list of both.
       const add = (/** @type {any[]} */ to, /** @type {any[]} */ from) => {
         const have = new Set(to.map((entry) => JSON.stringify(entry)));
         for (const entry of from) if (!have.has(JSON.stringify(entry))) to.push(entry);
-        to.sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+        to.sort(inOrder);
       };
       add(place.items, items);
       add(place.rows, rows);
+      for (const [part, count] of Object.entries(lines)) {
+        place.lines[part] = Math.max(place.lines[part] ?? 0, count);
+      }
     };
 
     const keyOf = (/** @type {Thing} */ thing) =>
