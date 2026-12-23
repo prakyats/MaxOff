@@ -74,6 +74,19 @@ async function expectPromptFitsThePhone(page: Page): Promise<void> {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+
+  // At the phone's largest text the sheet is still as wide as the phone, its buttons whole (24 Dec 2026).
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const outside = await startPrompt(page).evaluate((sheet) =>
+    [...sheet.querySelectorAll("button, h2, p")]
+      .filter((one) => {
+        const { left, right } = one.getBoundingClientRect();
+        return left < 0 || right > innerWidth || one.scrollWidth > one.clientWidth + 1;
+      })
+      .map((one) => one.textContent),
+  );
+  expect(outside, "past the sheet's edge at 200 %").toEqual([]);
+  await page.evaluate(() => (document.documentElement.style.fontSize = ""));
 }
 
 test.use({ storageState: { cookies: [], origins: [] } });
