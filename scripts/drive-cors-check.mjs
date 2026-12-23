@@ -6,8 +6,9 @@
 // data; it makes one small test file in that Drive's "MaxOff" folder and deletes nothing.
 //
 // Environment (the staging GitHub environment): SUPABASE_URL, SUPABASE_SECRET_KEY (to read the
-// sealed grant), DRIVE_TOKEN_KEY, GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, and ORIGIN
-// (the page origin the browser runs on, e.g. the phase-v40 preview). Nothing secret is printed.
+// sealed grant), DRIVE_TOKEN_KEY, GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET (and the
+// GOOGLE_PERSONAL_* pair once staging is connected through that app), and ORIGIN (the page origin
+// the browser runs on, e.g. the phase-v40 preview). Nothing secret is printed.
 import { chromium } from "@playwright/test";
 
 const env = (name) => {
@@ -48,7 +49,7 @@ async function main() {
 
   // 1. The connected account, read with the service key (staging only).
   const accountRes = await fetch(
-    `${env("SUPABASE_URL")}/rest/v1/drive_account?state=eq.connected&select=refresh_token_encrypted,root_folder_id`,
+    `${env("SUPABASE_URL")}/rest/v1/drive_account?state=eq.connected&select=refresh_token_encrypted,root_folder_id,oauth_app`,
     {
       headers: {
         apikey: env("SUPABASE_SECRET_KEY"),
@@ -62,15 +63,16 @@ async function main() {
   }
   const refreshToken = await unseal(accounts[0].refresh_token_encrypted, env("DRIVE_TOKEN_KEY"));
 
-  // 2. A fresh access token.
+  // 2. A fresh access token, from the app that issued the connection (ADR-0020).
+  const app = accounts[0].oauth_app === "personal" ? "GOOGLE_PERSONAL" : "GOOGLE_OAUTH";
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "refresh_token",
       refresh_token: refreshToken,
-      client_id: env("GOOGLE_OAUTH_CLIENT_ID"),
-      client_secret: env("GOOGLE_OAUTH_CLIENT_SECRET"),
+      client_id: env(`${app}_CLIENT_ID`),
+      client_secret: env(`${app}_CLIENT_SECRET`),
     }).toString(),
   });
   const token = await tokenRes.json();

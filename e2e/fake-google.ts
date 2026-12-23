@@ -4,7 +4,9 @@
  * only), and so do the browser's resumable PUTs (the session address it hands out is its own). It
  * keeps everything in memory and answers as Google does, as far as MaxOff reads the answers:
  *
- * - `POST /token`: an access token for any refresh token.
+ * - `POST /token`: an access token for any refresh token or code (a code also gives a refresh
+ *   token), with the permission its app has: a client id that starts with "own-" is the studio's
+ *   own app, for the whole Drive (ADR-0020).
  * - `GET /drive/v3/about`: a 2 TB Drive, half used.
  * - `GET|POST /drive/v3/files/:id/permissions`: a file's sharing, listed and added.
  * - `POST /drive/v3/files` (a folder), `PATCH /drive/v3/files/:id`, `GET /drive/v3/files/:id`:
@@ -15,7 +17,7 @@
  *   where it stands. CORS lets the page read `Range` and the final answer.
  *
  * `/__fake/*` lets a spec look and steer: `state` (bytes received per session, and the bytes sent
- * twice), `add/:json` (a file or folder already there), `remove/:id`,
+ * twice), `add/:json` (a file or folder already there, as somebody put it there by hand), `remove/:id`,
  * `trash/:id`, `daily-limit/on|off` (the next session opens are refused as Google's daily upload
  * limit), `drop/:n` (the next n chunk PUTs fail mid-file), `slow/:ms` (every Google call answers
  * after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
@@ -38,6 +40,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 type Session = {
   id: string;
   name: string;
+  /** What its upload said of it; a file put there by hand (`add`) has none. */
+  description?: string;
   parents: string[];
   size: number;
   /** The MD5 of the bytes received so far, fed in order (no copy of the bytes is kept). */
@@ -49,6 +53,7 @@ type Session = {
 type DriveFile = {
   id: string;
   name: string;
+  description?: string;
   size: number;
   md5: string;
   parents: string[];
@@ -79,6 +84,8 @@ let statusIncomplete = new Set<string>();
 let damaged = new Set<string>();
 /** Requests Google itself would have refused (the strict rules above). */
 let violations: string[] = [];
+/** Which app each token call named, in order ("sign-in ‹client id›", "renewal ‹client id›"). */
+let tokenCalls: string[] = [];
 const KIB256 = 256 * 1024;
 const FOLDER_MIME = "application/vnd.google-apps.folder";
 /** Each chunk PUT's answer is held this long (`slow/:ms`). */
@@ -153,6 +160,7 @@ function finish(session: Session): DriveFile {
   const file: DriveFile = {
     id: `fake-${session.id.slice(0, 12)}`,
     name: session.name,
+    ...(session.description ? { description: session.description } : {}),
     size: session.received,
     md5: damaged.delete(session.name) ? "0".repeat(32) : session.hash.digest("hex"),
     parents: session.parents,
@@ -185,6 +193,7 @@ const server = createServer(async (req, res) => {
     statusIncomplete = new Set();
     damaged = new Set();
     violations = [];
+    tokenCalls = [];
     slowMs = 0;
     lineRate = 0;
     lineFreeAt = 0;
@@ -193,6 +202,7 @@ const server = createServer(async (req, res) => {
   if (path === "/__fake/state") {
     return json(res, 200, {
       violations,
+      tokenCalls,
       cancelled,
       sessions: [...sessions.values()].map((s) => ({
         name: s.name,
@@ -269,11 +279,15 @@ const server = createServer(async (req, res) => {
 
   // --- OAuth -----------------------------------------------------------------------------------
   if (path === "/token" && req.method === "POST") {
-    await body(req);
+    const asked = new URLSearchParams((await body(req)).toString());
+    const app = asked.get("client_id") ?? "";
+    const signIn = asked.get("grant_type") === "authorization_code";
+    tokenCalls.push(`${signIn ? "sign-in" : "renewal"} ${app}`);
     return json(res, 200, {
       access_token: `fake-access-${randomUUID()}`,
       expires_in: 3600,
-      scope: "https://www.googleapis.com/auth/drive.file",
+      scope: `https://www.googleapis.com/auth/${app.startsWith("own-") ? "drive" : "drive.file"}`,
+      ...(signIn ? { refresh_token: `fake-refresh-${randomUUID()}` } : {}),
     });
   }
   if (path === "/revoke") return json(res, 200, {});
@@ -299,7 +313,11 @@ const server = createServer(async (req, res) => {
         !removed.has(file.id),
     );
     return json(res, 200, {
-      files: found.map((file) => ({ id: file.id, size: String(file.size) })),
+      files: found.map((file) => ({
+        id: file.id,
+        size: String(file.size),
+        ...(file.description ? { description: file.description } : {}),
+      })),
     });
   }
   if (path === "/drive/v3/files" && req.method === "POST") {
@@ -400,6 +418,7 @@ const server = createServer(async (req, res) => {
   if (path === "/upload/drive/v3/files" && req.method === "POST") {
     const meta = JSON.parse((await body(req)).toString() || "{}") as {
       name?: string;
+      description?: string;
       parents?: string[];
     };
     if (dailyLimit) {
@@ -420,6 +439,7 @@ const server = createServer(async (req, res) => {
     const session: Session = {
       id: randomUUID(),
       name: meta.name ?? "",
+      ...(meta.description ? { description: meta.description } : {}),
       parents: meta.parents ?? [],
       size: Number(req.headers["x-upload-content-length"] ?? 0),
       hash: createHash("md5"),

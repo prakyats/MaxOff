@@ -11,7 +11,7 @@ import { disconnectDrive } from "../actions";
 
 /**
  * Disconnect (v4.0): red outline before its confirmation, the named red commit inside it
- * (ADR-0015). Nothing in Drive is touched; archiving stops until someone connects again.
+ * (ADR-0015). Nothing in Drive is touched; uploads wait until someone connects again.
  */
 export function DisconnectDriveButton() {
   const router = useRouter();
