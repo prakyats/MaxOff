@@ -972,6 +972,70 @@ test.describe("staff tasks, the flows", () => {
       await removeTasksTitled(title);
     });
 
+    // What a ⋯ asked ahead serves the one Edit it was asked for, and only while it is fresh.
+    for (const then of ["New task for the same day", "Edit, from a menu left open"] as const) {
+      test(`${then}: who is free is asked anew, never what an earlier ⋯ was told`, async ({
+        page,
+      }, info) => {
+        const edits = then.startsWith("Edit");
+        const title = `Asked anew ${edits ? "edit" : "new"} ${info.project.name}`;
+        await removeTasksTitled(title);
+        const staff = person("staff", info);
+        const coord = person("coord", info);
+        const day = workingDay(edits ? 30 : 29);
+        const book = async (name: string, who: ReturnType<typeof person>) => {
+          const id = await memberIdOf(who.email);
+          return ownerCreates({
+            title: `${title}${name}`,
+            assignees: [id],
+            primary: id,
+            due: istInstant(day, "12:00"),
+            type: await taskTypeId("Shoot / Site Visit"),
+            event: { date: day, start: "10:00", end: "12:00" },
+          });
+        };
+        const taskId = await book("", staff);
+        const dialog = formDialog(page);
+        if (edits) await page.clock.install();
+        await page.goto(`/tasks/${taskId}`);
+        await hydrated(page);
+        const told = page.waitForResponse("**/api/tasks/availability*");
+        await page.getByRole("button", { name: "Task actions" }).click();
+        await told;
+        const edit = page.getByRole("menuitem", { name: "Edit task" });
+        await expect(edit).toBeVisible();
+        // Told that the other one is free; then somebody books them for the same hours.
+        await book(", the other shoot", coord);
+        if (edits) {
+          await page.clock.fastForward(60_000);
+          await edit.click();
+        } else {
+          await page.keyboard.press("Escape");
+          await expect(edit).toBeHidden();
+          // The same visit: nothing is loaded anew on the way to New task.
+          await page.evaluate(() => Object.assign(window, { sameVisit: true }));
+          await page.locator('[data-slot="page-back"]:visible').click();
+          await expect(page).toHaveURL(/\/tasks$/);
+          await page.getByRole("button", { name: "New task" }).click();
+          await chooseTaskType(page, dialog, "Shoot / Site Visit");
+          await dialog.getByLabel("When", { exact: true }).fill(day);
+          await dialog.getByLabel("From", { exact: true }).fill("10:00");
+          await dialog.getByLabel("To", { exact: true }).fill("12:00");
+          expect(await page.evaluate(() => "sameVisit" in window)).toBe(true);
+        }
+        const picker = await openPeoplePicker(page, dialog);
+        await expect(picker.locator('[data-slot="picker-list"]')).not.toHaveAttribute(
+          "aria-busy",
+          "true",
+        );
+        await expect(
+          pickerRow(picker.locator('[data-slot="picker-busy"]'), coord.name),
+          "booked since",
+        ).toHaveCount(1);
+        await removeTasksTitled(title);
+      });
+    }
+
     test("sets the task's own reminders from the collapsed line; Use the default saves []", async ({
       page,
     }, info) => {

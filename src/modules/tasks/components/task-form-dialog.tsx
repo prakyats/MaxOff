@@ -461,9 +461,10 @@ function TaskForm({
   const days = availabilityDays(dueDay, eventDay);
   const daysKey = days.join(",");
   const needsCheck = days.length > 0;
-  // Edit asked for its day as the ⋯ opened (`askAhead`): most often the answer is here already.
+  // Edit asked for its day as the ⋯ opened (`askAheadFor`): most often the answer is here already.
+  const editing = mode.kind === "edit" ? mode.task.id : null;
   const [checked, setChecked] = useState<({ key: string } & DayAnswer) | null>(() => {
-    const answer = askedAhead(daysKey)?.answer;
+    const answer = editing ? askedAhead(editing, daysKey)?.answer : null;
     return answer && !answer.failed ? { key: daysKey, ...answer } : null;
   });
   const checking = needsCheck && checked?.key !== daysKey;
@@ -487,7 +488,7 @@ function TaskForm({
     const land = (answer: DayAnswer) => {
       if (live) setChecked({ key: daysKey, ...answer });
     };
-    const asked = askedAhead(daysKey);
+    const asked = editing ? askedAhead(editing, daysKey) : null;
     forgetAhead();
     if (asked) {
       void asked.read.then(land);
@@ -501,7 +502,7 @@ function TaskForm({
       live = false;
       clearTimeout(timer);
     };
-  }, [daysKey, needsCheck]);
+  }, [daysKey, needsCheck, editing]);
 
   const current = useMemo(() => {
     if (mode.kind !== "edit") return undefined;
