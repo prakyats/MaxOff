@@ -169,6 +169,16 @@ describe("a pasted link that is on its way", () => {
       yours: false,
       acts: [],
     });
+    // The words the owner approved for a copy that runs; one that is only looked at is no copy yet.
+    expect(said(LINK, { owner: false, ...off }).why).toBe(
+      "The Owner has to reconnect Google Drive. The copy then carries on by itself.",
+    );
+    expect(said(LINK, { owner: true, ...off }).why).toBe(
+      "MaxOff can't reach the studio's Drive. The copy carries on once you reconnect it.",
+    );
+    expect(said(link({ ...LOOKS, started: false }), { owner: false, ...off }).why).toBe(
+      "The Owner has to reconnect Google Drive. It then carries on by itself.",
+    );
     expect(said(link(LOOKS), { owner: true, ...off })).toMatchObject({
       word: "Paused",
       yours: false,
