@@ -40,6 +40,7 @@ into the same folder.
 | Word | It means |
 |---|---|
 | **GONE** | That role can't find it anywhere any more. It needs the owner's yes before the release. |
+| **Lines gone from a list** | The list is still there, the line about one record is not: whose it was, and where that record still has a line. |
 | **Not seen** | The button that opened it is still there, but this reading did not see what it opens now. Look by hand. |
 | **Not to be read any more** | A picture, an icon or nothing stands there now; only a screen reader still says the words (a name that became a photo). |
 | **Moved** | Off its place, but the role still reaches it: on which page, and in how many taps from where it was. |
@@ -64,7 +65,7 @@ into the same folder.
   deliverables late, due, sent back and undated, each kind of request, a full team day, claims. Made through the app's own
   functions.
 - **Data never counts as words.** People, clients, titles, dates, times, amounts and counts become placeholders
-  ("Due <date>", "# overdue", "{person}"). Counts are compared on their own.
+  ("Due <date>", "# overdue", "{person}"). Counts are compared on their own, and so is whose line stands in which list.
 - **What is pressed:** only what says itself that it opens something, or what the build's own source proves changes
   nothing but the screen (`openers.mjs` follows every call the button can reach; a server action, a request that writes or
   anything unknown is not proved). Submit buttons and solid commit buttons never. The reading's `notOpened` names what was

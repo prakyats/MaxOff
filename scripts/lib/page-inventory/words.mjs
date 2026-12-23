@@ -61,24 +61,40 @@ const escape = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/
  * @param {Iterable<readonly [string, string]>} names
  */
 export function wordsReader(names) {
+  const all = [...names].map(
+    ([name, placeholder]) => /** @type {const} */ ([tidy(name), placeholder]),
+  );
   /** @type {Map<string, string>} */
   const known = new Map();
+  /** One name for every way a person is written: "Ravi Kumar" and "Ravi K" are "Ravi K", or "Ravi". */
+  /** @type {Map<string, string>} */
+  const oneName = new Map();
+  const people = new Set(all.flatMap(([name, kind]) => (kind === "{person}" ? [name] : [])));
+  const namesakes = (/** @type {string} */ first) =>
+    [...people].filter((name) => name.split(" ")[0] === first).length;
   /** First names stand alone on calm rows ("Asha · 2 – 4 pm"): replaced only as a whole fact. */
   /** @type {Set<string>} */
   const firstNames = new Set();
-  for (const [name, placeholder] of names) {
-    const text = tidy(name);
+  for (const [text, placeholder] of all) {
     if (text.length < 3) continue;
     known.set(text, placeholder);
     if (placeholder !== "{person}") continue;
     const [first, ...rest] = text.split(" ");
     if (!first || rest.length === 0) continue;
     firstNames.add(first);
-    if (first.length > 3 && !WORDS_TOO.has(first) && !known.has(first))
-      known.set(first, placeholder);
+    const plainWord = first.length <= 3 || WORDS_TOO.has(first);
+    if (!plainWord && !known.has(first)) known.set(first, placeholder);
+    const last = (rest.at(-1) ?? "").replace(/[^A-Za-z]/g, "").charAt(0);
+    const one = namesakes(first) > 1 && last ? `${first} ${last}` : first;
+    oneName.set(text, one);
     for (const part of rest) {
       const initial = part.replace(/[^A-Za-z]/g, "").charAt(0);
-      if (initial) firstNames.add(`${first} ${initial}`).add(`${first} ${initial}.`);
+      if (!initial) continue;
+      for (const form of [`${first} ${initial}`, `${first} ${initial}.`]) {
+        firstNames.add(form);
+        if (!plainWord && !known.has(form)) known.set(form, placeholder);
+        if (initial === last) oneName.set(form, one);
+      }
     }
   }
   const sorted = [...known.keys()].sort((a, b) => b.length - a.length);
@@ -124,7 +140,23 @@ export function wordsReader(names) {
     }
     return found;
   };
-  return { read, numbers };
+  /**
+   * The records a text names, as [what it is, its name], in the order of the page, people named by
+   * their first name last.
+   */
+  const about = (/** @type {string} */ raw) => {
+    /** @type {[string, string][]} */
+    const found = [];
+    const keep = (/** @type {string} */ name, /** @type {string} */ kind) => {
+      found.push([kind, oneName.get(name) ?? name]);
+      return kind;
+    };
+    let text = tidy(raw);
+    if (pattern) text = text.replace(pattern, (name) => keep(name, known.get(name) ?? ""));
+    if (firstPattern) text.replace(firstPattern, (name) => keep(name, "{person}"));
+    return found;
+  };
+  return { read, numbers, about };
 }
 
 /**
@@ -197,4 +229,17 @@ function valueOf(/** @type {string} */ value) {
     .replace(/\d{4}-\d{2}-\d{2}/g, ":date")
     .replace(/\d{4}-\d{2}/g, ":month")
     .replace(/\d+/g, "#");
+}
+
+/** What a list has that the other does not, name by name, each as often as it is missing. */
+export function beyond(
+  /** @type {readonly string[]} */ names,
+  /** @type {readonly string[]} */ other,
+) {
+  const left = [...other];
+  return names.filter((name) => {
+    const at = left.indexOf(name);
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
 }

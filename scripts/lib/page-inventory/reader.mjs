@@ -468,9 +468,12 @@ export function readPage({ inLayer, from = 1 }) {
  */
 export function comeToRest({ calm, most, unlike, patience = 0 }) {
   const begun = performance.now();
-  /** What the page still has to do, and a timer that is no part of it (`work.mjs`). */
+  /**
+   * What the page still has to do, a timer that is no part of it (`work.mjs`), what the lock stopped,
+   * and what the page says while it waits for that.
+   */
   const own =
-    /** @type {{ __inventoryWork?: () => number, __inventoryTimeout?: typeof setTimeout }} */ (
+    /** @type {{ __inventoryWork?: () => number, __inventoryTimeout?: typeof setTimeout, __inventoryStopped?: string[], __inventoryNoAnswer?: string[] }} */ (
       /** @type {unknown} */ (window)
     );
   const later = own.__inventoryTimeout ?? setTimeout;
@@ -508,8 +511,13 @@ export function comeToRest({ calm, most, unlike, patience = 0 }) {
           el.getAttribute("data-state") === "closed" ||
           (el.textContent ?? "").replace(/close/i, "").trim() === "",
       );
-  /** "Checking their day…": what the page says while it looks something up. */
+  /**
+   * "Checking their day…": what the page says while it looks something up. A question it asks through
+   * a server action never gets its answer here (the lock stopped it): that one is not waited for.
+   */
   const lookingUp = () => {
+    const noAnswer = (own.__inventoryNoAnswer ??= []);
+    const stopped = own.__inventoryStopped?.includes("a server action") ?? false;
     const words = ["Checking", "Loading", "Looking up", "Reading", "Getting"];
     const found = document.evaluate(
       `//*[text()[${words.map((word) => `starts-with(normalize-space(.), "${word} ")`).join(" or ")}][contains(., "…")]]`,
@@ -517,10 +525,15 @@ export function comeToRest({ calm, most, unlike, patience = 0 }) {
       null,
       XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
     );
-    for (let index = 0; index < found.snapshotLength; index += 1)
-      if (/** @type {Element} */ (found.snapshotItem(index)).getClientRects().length > 0)
-        return true;
-    return false;
+    let waits = false;
+    for (let index = 0; index < found.snapshotLength; index += 1) {
+      const el = /** @type {Element} */ (found.snapshotItem(index));
+      const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (el.getClientRects().length === 0 || noAnswer.includes(text)) continue;
+      if (stopped) noAnswer.push(text);
+      else waits = true;
+    }
+    return waits;
   };
   const restless = () =>
     (own.__inventoryWork?.() ?? 0) > 0 ||

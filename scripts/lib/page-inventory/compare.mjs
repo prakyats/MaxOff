@@ -5,6 +5,8 @@
 // of them going is seen although the words still stand on the page. Pure
 // (`tests/page-inventory.test.ts`).
 
+import { beyond } from "./words.mjs";
+
 /** @typedef {import("./walk.mjs").Inventory} Inventory */
 /** @typedef {import("./walk.mjs").Place} Place */
 /** @typedef {import("./walk.mjs").Item} Item */
@@ -12,11 +14,13 @@
 /** @typedef {{ place: Place, item: Item }} Spot */
 /**
  * @typedef {{
- *   status: "gone" | "unseen" | "moved" | "heard" | "reworded" | "fewer" | "number",
+ *   status: "gone" | "line" | "unseen" | "moved" | "heard" | "reworded" | "fewer" | "number",
  *   page: string, place: string, part: string, what: string, kind: string,
- *   now: string, taps: number | null, beside?: string,
- * }} Finding `beside`: what it stood with in one row, when only that is lost; "unseen": it stood behind
- *   a button that is still there, and this reading did not see what the button opens now
+ *   now: string, taps: number | null, beside?: string, numbers?: string[],
+ * }} Finding `beside`: what it stood with in one row, when only that is lost; `numbers`: what a lone
+ *   figure said, so a reader knows which one it was; "unseen": it stood behind a button that is still
+ *   there, and this reading did not see what the button opens now; "line": one record's line went from
+ *   a list that is still there, `what` says whose
  * @typedef {{ page: string, place: string, what: string }} Added
  * @typedef {{ findings: Finding[], same: number, added: Added[] }} Comparison
  */
@@ -56,6 +60,16 @@ const withoutView = (/** @type {string} */ address) => address.replace(/[?#].*$/
 const lastOf = (/** @type {string} */ part) => bare(part.split(" › ").at(-1) ?? "");
 const samePart = (/** @type {string} */ a, /** @type {string} */ b) =>
   a === b || (a !== "" && b !== "" && lastOf(a) === lastOf(b));
+
+/** One list, whatever it calls its halves: "Team today › Booked" and "Team today › Everyone else". */
+const sameList = (/** @type {string} */ a, /** @type {string} */ b) => {
+  const above = (/** @type {string} */ part) => part.split(" › ").slice(0, -1).join(" › ");
+  return samePart(a, b) || (above(a) !== "" && above(a) === above(b));
+};
+/** What the rows of a part are about, and the other names they say. */
+const mains = (/** @type {readonly string[][]} */ rows) =>
+  rows.flatMap((names) => names.slice(0, 1));
+const others = (/** @type {readonly string[][]} */ rows) => rows.flatMap((names) => names.slice(1));
 
 /** How alike two pieces of text are, by their words: 0 to 1. */
 export function likeness(/** @type {string} */ a, /** @type {string} */ b) {
@@ -137,16 +151,31 @@ function tapsIn(inventory) {
   };
 }
 
-/** The place in the new build that is this one: opened the same way, by the same title, or the same inside. */
+/**
+ * The place in the new build that is this one: opened the same way; a sheet by its title; a list folded
+ * out by a button that says a little more or less now ("Show all 12", "Show all 12 · 1 on leave"); or
+ * the same inside.
+ */
 function twinOf(/** @type {Place} */ place, /** @type {Place[]} */ after) {
   const same = after.find((other) => idOf(other) === idOf(place));
   if (same || place.opened.length === 0) return same;
   const layers = after.filter((other) => other.opened.length > 0);
+  // What folds out on the page itself has the page's title, which says nothing about it.
+  const pageTitle = after.find((other) => other.opened.length === 0)?.title;
   const titled =
-    place.title && !onlyData(place.title)
+    place.title && place.title !== pageTitle && !onlyData(place.title)
       ? layers.find((other) => other.title === place.title)
       : undefined;
   if (titled) return titled;
+  const opener = bare(place.opened.at(-1) ?? "");
+  const way = JSON.stringify(place.opened.slice(0, -1));
+  const alike = layers.find((other) => {
+    if (JSON.stringify(other.opened.slice(0, -1)) !== way) return false;
+    const theirs = bare(other.opened.at(-1) ?? "");
+    const [short, long] = opener.length < theirs.length ? [opener, theirs] : [theirs, opener];
+    return short.split(" ").length >= 2 && long.startsWith(`${short} `);
+  });
+  if (alike) return alike;
   const keys = new Set(place.items.map(keyOf));
   let best = /** @type {{ other: Place, share: number } | null} */ (null);
   for (const other of layers) {
@@ -315,6 +344,27 @@ export function compare(live, fresh) {
     );
   };
 
+  /** The rows of one part, by the records they name. */
+  const rowsIn = (/** @type {Place | undefined} */ place, /** @type {string} */ part) =>
+    Object.entries(place?.whose ?? {})
+      .filter(([other]) => samePart(other, part))
+      .flatMap(([, rows]) => rows);
+  const liveById = new Map(live.places.map((place) => [idOf(place), place]));
+  /** The names of `had` that `now` has no line for: neither of its own nor on one it shares now. */
+  const linesLost = (/** @type {string[][]} */ had, /** @type {string[][]} */ now) =>
+    beyond(beyond(mains(had), mains(now)), beyond(others(now), others(had)));
+  /** Every part of the new build that names a record, and whether it says more of it than before. */
+  const linesOf = (/** @type {string} */ name) =>
+    fresh.places.flatMap((place) =>
+      Object.entries(place.whose ?? {})
+        .filter(([, rows]) => rows.some((names) => names.includes(name)))
+        .map(([part, rows]) => ({
+          place,
+          part,
+          come: linesLost(rows, rowsIn(liveById.get(idOf(place)), part)).includes(name),
+        })),
+    );
+
   for (const page of new Set(live.places.map((place) => place.page))) {
     const had = live.places.filter((place) => place.page === page);
     const after = fresh.places.filter((place) => place.page === page);
@@ -363,6 +413,7 @@ export function compare(live, fresh) {
         part: item.part,
         what: item.to === undefined ? item.name : `${item.name} → ${item.to}`,
         kind: item.kind,
+        ...(item.numbers && onlyData(item.name) ? { numbers: item.numbers } : {}),
       });
       // A part whose things now stand together under another heading has a new name; its things are
       // where they were.
@@ -619,9 +670,51 @@ export function compare(live, fresh) {
         }
       }
 
-      // How many rows a part shows before it folds.
+      // Whose line went from a list that is still there. Its words are other lines' words too, so
+      // nothing above says it.
+      for (const [part, rows] of Object.entries(place.whose ?? {})) {
+        if (!twin) break;
+        const now = Object.entries(twin.whose ?? {})
+          .filter(([other]) => samePart(other, part) || renamed.get(part) === other)
+          .flatMap(([, theirs]) => theirs);
+        for (const name of linesLost(rows, now)) {
+          const spots = linesOf(name)
+            .filter((spot) => !sameScreen(page, spot.place))
+            .map((spot) => ({
+              ...spot,
+              here: spot.place.page === page,
+              taps: taps(page, spot.place),
+            }))
+            .sort((a, b) => (a.taps ?? 99) - (b.taps ?? 99));
+          const come = spots.find((spot) => spot.here && spot.come);
+          // The same list, folded elsewhere: it is as near as it was.
+          if (come && sameList(come.part, part) && (come.taps ?? 99) <= place.opened.length)
+            continue;
+          const still = spots.find((spot) => spot.here) ?? spots[0];
+          const spot = come ?? still;
+          const under = spot?.part ? `, under “${spot.part}”` : "";
+          findings.push({
+            status: "line",
+            page,
+            place: placeName(place),
+            part,
+            what: name,
+            kind: "line",
+            now:
+              !come && mains(now).includes(name)
+                ? "one line fewer about it here"
+                : spot
+                  ? `${whereIs(page, spot.place)}${under}${spot.come ? "" : ", as before"}`
+                  : "",
+            taps: spot?.taps ?? null,
+          });
+        }
+      }
+
+      // How many rows a part shows before it folds, where the lines do not say whose they are.
       for (const [part, count] of Object.entries(place.lines)) {
         const lines = twin?.lines ?? {};
+        if (twin?.whose && place.whose?.[part]?.length === count) continue;
         const now =
           lines[part] ??
           Object.entries(lines).find(
@@ -662,6 +755,7 @@ export function compare(live, fresh) {
 
 const SECTIONS = /** @type {const} */ ([
   ["gone", "GONE"],
+  ["line", "Lines gone from a list: whose they were, and where that record still has one"],
   ["unseen", "Not seen: the button is still there, what it opens was not read. Look by hand"],
   ["heard", "Not to be read any more: only a screen reader still says it"],
   ["moved", "Moved"],
@@ -740,9 +834,11 @@ export function table(parts, names) {
   const groups = new Map();
   for (const line of lines) {
     const alone =
-      line.place === "" || (line.status !== "moved" && line.status !== "unseen")
-        ? `${line.part}|${line.what}|${line.beside ?? ""}`
-        : "";
+      line.status === "line"
+        ? line.part
+        : line.place === "" || (line.status !== "moved" && line.status !== "unseen")
+          ? `${line.part}|${line.what}|${line.beside ?? ""}`
+          : "";
     const key = JSON.stringify([
       line.status,
       line.page,
@@ -769,7 +865,9 @@ export function table(parts, names) {
   const say = (/** @type {Finding} */ line) => {
     if (line.beside !== undefined) return `“${line.what}”, in the row that says “${line.beside}”`;
     if (line.kind === "page" || line.kind === "rows") return line.what;
-    return `${line.kind === "text" ? "" : `${line.kind} `}“${line.what}”`;
+    if (line.kind === "line") return `“${line.what}”`;
+    const figure = line.numbers ? ` (it said ${line.numbers.join(", ")})` : "";
+    return `${line.kind === "text" ? "" : `${line.kind} `}“${line.what}”${figure}`;
   };
   const count = (/** @type {string} */ status) =>
     lines.filter((line) => line.status === status).length;
@@ -777,7 +875,7 @@ export function table(parts, names) {
     `# ${names.live} → ${names.fresh}`,
     "",
     ...(names.note ? [names.note, ""] : []),
-    `**Gone ${count("gone")} · moved ${count("moved")} · reworded ${count("reworded")}** · only heard ${count("heard")} · not seen ${count("unseen")} · fewer ${count("fewer")} · other number ${count("number")} · the same ${parts.reduce((sum, part) => sum + part.comparison.same, 0)} (each role and width counted).`,
+    `**Gone ${count("gone")} · moved ${count("moved")} · reworded ${count("reworded")}** · lines gone from a list ${count("line")} · only heard ${count("heard")} · not seen ${count("unseen")} · fewer ${count("fewer")} · other number ${count("number")} · the same ${parts.reduce((sum, part) => sum + part.comparison.same, 0)} (each role and width counted).`,
     "",
   ];
   const rows = (/** @type {typeof sorted} */ part) => {

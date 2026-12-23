@@ -4,14 +4,17 @@
 // request that is not a plain read is stopped in the browser before it leaves.
 import { stopWrites } from "./lock.mjs";
 import { comeToRest, pageMark, readPage, standing } from "./reader.mjs";
-import { addressOf, factsOf, isOnlyData } from "./words.mjs";
+import { addressOf, beyond, factsOf, isOnlyData } from "./words.mjs";
 import { watchWork } from "./work.mjs";
 
 /** @typedef {import("./reader.mjs").Thing} Thing */
 /** @typedef {import("@playwright/test").Page} Page */
 /** @typedef {import("@playwright/test").Browser} Browser */
 /**
- * @typedef {{ read(text: string): string, numbers(text: string): string[] }} Words
+ * @typedef {{
+ *   read(text: string): string, numbers(text: string): string[],
+ *   about(text: string): [string, string][],
+ * }} Words
  * @typedef {{
  *   kind: string, name: string, to?: string, part: string, slot: string, of?: string,
  *   row?: true, heard?: true, numbers?: string[],
@@ -23,10 +26,10 @@ import { watchWork } from "./work.mjs";
  *   what the eye reads in it; `hears`: what only a screen reader says of its pictures
  * @typedef {{
  *   page: string, address: string, opened: string[], title: string, items: Item[], rows: Row[],
- *   lines: Record<string, number>,
+ *   lines: Record<string, number>, whose?: Record<string, string[][]>,
  * }} Place `page`: the page by its record's state ("/tasks/:taskDone"); `address`: as links write it;
  *   `opened`: what was pressed on the page to get here, empty for the page itself; `lines`: how many
- *   rows each part shows
+ *   rows each part shows; `whose`: the records each of them names, what it is about first
  * @typedef {{
  *   role: string, width: number, places: Place[],
  *   notOpened: string[], stopped: string[], warnings: string[], presses: number, reloads: string[],
@@ -47,6 +50,24 @@ const NEVER =
 /** Opens nothing worth a look: a way out of a layer, a guide's picture made larger. */
 const PLAIN = /^(cancel$|enlarge\b|move \{)/i;
 
+/** What a row is about, when it names several records: the first of these. A place is no record. */
+const RECORDS = [
+  "{task}",
+  "{deliverable}",
+  "{project}",
+  "{template}",
+  "{contact}",
+  "{client}",
+  "{person}",
+];
+const mainOf = (/** @type {readonly string[]} */ names) => names[0] ?? "";
+/** The names in a row, each once, what the row is about first. */
+const recordsOf = (/** @type {[string, string][]} */ named) => {
+  const main = RECORDS.flatMap((kind) => named.filter(([each]) => each === kind))[0]?.[1];
+  const records = named.flatMap(([kind, name]) => (RECORDS.includes(kind) ? [name] : []));
+  return main === undefined ? [] : [...new Set([main, ...records])];
+};
+
 /** The page's things and rows in words that hold for any data. */
 export function readable(
   /** @type {Thing[]} */ things,
@@ -56,6 +77,8 @@ export function readable(
   const items = new Map();
   /** @type {Map<number, { part: string, to: string, slot: string, says: Set<string>, hears: Set<string> }>} */
   const rows = new Map();
+  /** @type {Map<number, [string, string][]>} */
+  const named = new Map();
   /** @type {Map<number, string>} */
   const opens = new Map();
   for (const thing of things) {
@@ -92,6 +115,7 @@ export function readable(
       items.set(key, all.length > 0 ? { ...item, numbers: [...new Set(all)].sort() } : item);
     }
     if (thing.row === 0) continue;
+    named.set(thing.row, [...(named.get(thing.row) ?? []), ...words.about(thing.name)]);
     const row = rows.get(thing.row) ?? {
       part,
       to: "",
@@ -111,9 +135,13 @@ export function readable(
   const shapes = new Map();
   /** @type {Record<string, number>} */
   const lines = {};
-  for (const row of rows.values()) {
+  /** @type {Record<string, string[][]>} */
+  const whose = {};
+  for (const [id, row] of rows) {
     if (row.says.size === 0) continue;
     lines[row.part] = (lines[row.part] ?? 0) + 1;
+    const records = recordsOf(named.get(id) ?? []);
+    if (records.length > 0) (whose[row.part] ??= []).push(records);
     if (row.says.size < 2) continue;
     const hears = [...row.hears].filter((fact) => !row.says.has(fact)).sort();
     const shape = {
@@ -129,6 +157,7 @@ export function readable(
     items: [...items.values()].sort(inOrder),
     rows: [...shapes.values()].sort(inOrder),
     lines: Object.fromEntries(Object.entries(lines).sort(inOrder)),
+    whose,
   };
 }
 
@@ -369,7 +398,7 @@ export async function startWalk({
       /** @type {string} */ title,
       /** @type {Thing[]} */ things,
     ) => {
-      const { items, rows, lines } = readable(things, { words, base });
+      const { items, rows, lines, whose } = readable(things, { words, base });
       const id = JSON.stringify([page, opened]);
       const place = places.get(id);
       if (!place) {
@@ -381,6 +410,7 @@ export async function startWalk({
           items,
           rows,
           lines,
+          whose,
         });
         return;
       }
@@ -394,6 +424,14 @@ export async function startWalk({
       add(place.rows, rows);
       for (const [part, count] of Object.entries(lines)) {
         place.lines[part] = Math.max(place.lines[part] ?? 0, count);
+      }
+      for (const [part, records] of Object.entries(whose)) {
+        const known = place.whose?.[part] ?? [];
+        const more = new Set(beyond(records.map(mainOf), known.map(mainOf)));
+        place.whose = {
+          ...place.whose,
+          [part]: [...known, ...records.filter((names) => more.has(mainOf(names)))],
+        };
       }
     };
 
@@ -674,8 +712,13 @@ export async function startWalk({
       /** @type {boolean} */ inLayer,
       /** @type {string} */ here,
     ) => {
+      const noAnswer = await tool.page.evaluate(
+        () =>
+          /** @type {{ __inventoryNoAnswer?: string[] }} */ (/** @type {unknown} */ (window))
+            .__inventoryNoAnswer ?? [],
+      );
       const waits = (/** @type {{ things: Thing[] }} */ view) =>
-        view.things.some(({ name }) => LOOKING_UP.test(name));
+        view.things.some(({ name }) => LOOKING_UP.test(name) && !noAnswer.includes(name));
       let view = await look(tool.page, inLayer);
       for (let tries = 0; tries < 3 && waits(view); tries += 1) {
         await tool.settled(150);

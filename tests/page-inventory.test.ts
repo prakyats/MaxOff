@@ -59,6 +59,23 @@ describe("words that hold for any data", () => {
     ]);
   });
 
+  it("knows a person by one name, however the page writes it", () => {
+    const team = wordsReader([
+      ["Ravi Kumar", "{person}"],
+      ["Ravi Nair", "{person}"],
+      ["Ananya Rao", "{person}"],
+      ["Cut the lamp teaser", "{task}"],
+    ]);
+    const names = (text: string) => team.about(text).map(([, name]) => name);
+    expect(names("Ravi Kumar · booked by Ananya")).toEqual(["Ravi K", "Ananya"]);
+    expect(names("Ravi K. · booked by Ananya Rao")).toEqual(["Ravi K", "Ananya"]);
+    expect(team.read("Ravi K · 2 – 4 pm · booked by Ananya R")).toBe(
+      "{person} · <time> · booked by {person}",
+    );
+    expect(team.about("Cut the lamp teaser")).toEqual([["{task}", "Cut the lamp teaser"]]);
+    expect(names("Free all day")).toEqual([]);
+  });
+
   it("puts ids, dates and numbers out of an address, and keeps its view", () => {
     const id = "3000000a-0000-4000-8000-000000000001";
     expect(addressOf(`/clients/${id}/projects/${id}?cycle=${id}`, "http://localhost:3201")).toBe(
@@ -83,6 +100,7 @@ type Told = {
   items?: Partial<Item>[];
   rows?: Partial<Row>[];
   lines?: Record<string, number>;
+  whose?: Record<string, string[][]>;
 };
 const inventory = (places: Told[]): Inventory => ({
   role: "admin",
@@ -93,6 +111,7 @@ const inventory = (places: Told[]): Inventory => ({
     opened: place.opened ?? [],
     title: place.title ?? "",
     lines: place.lines ?? {},
+    ...(place.whose ? { whose: place.whose } : {}),
     items: (place.items ?? []).map((item) => ({
       kind: "text",
       name: "",
@@ -285,6 +304,55 @@ describe("what became of each thing", () => {
     ]);
   });
 
+  describe("the line of one record", () => {
+    const each = (names: string[]) => names.map((name) => name.split(" by "));
+    const today = (needs: string[], week: string[], more: string[] = []) => [
+      { page: "/today", whose: { "Needs you": each(needs), "This week": each(week) } },
+      ...(more.length > 0
+        ? [{ page: "/today", opened: ["Show all #"], whose: { "This week": each(more) } }]
+        : []),
+    ];
+    const lines = (live: Told[], fresh: Told[]) =>
+      said(live, fresh).map(({ what, now, taps }) => [what, now, taps]);
+
+    it("is told by name when it went from its list, and where the record still has one", () => {
+      expect(lines(today(["Reel"], ["Reel", "Shoot"]), today(["Reel"], ["Shoot"]))).toEqual([
+        ["Reel", "this page, under “Needs you”, as before", 0],
+      ]);
+      expect(lines(today(["Shoot"], ["Reel"]), today(["Shoot"], []))).toEqual([["Reel", "", null]]);
+    });
+
+    it("counts a record's lines, and says when it has one fewer", () => {
+      expect(lines(today(["Asha", "Asha"], []), today(["Asha"], []))).toEqual([
+        ["Asha", "one line fewer about it here", 0],
+      ]);
+    });
+
+    it("still counts on a line it shares now, but not where it only booked somebody", () => {
+      expect(lines(today([], ["Asha", "Ravi"]), today([], ["Asha by Ravi"]))).toEqual([]);
+      const booked = ["Ravi by Asha", "Joel by Asha"];
+      expect(lines(today([], ["Asha", ...booked]), today([], booked))).toEqual([
+        ["Asha", "this page, under “This week”, as before", 0],
+      ]);
+    });
+
+    it("is one tap further when the list folds before it, and no matter when it came nearer", () => {
+      const open = today([], ["Reel", "Shoot"]);
+      const folded = today([], ["Reel"], ["Shoot"]).map((place) => ({
+        ...place,
+        items: [{ kind: "button", name: "Show all #", part: "This week" }],
+      }));
+      expect(
+        compare(inventory(open), inventory(folded)).findings.map(({ what, now, taps }) => [
+          what,
+          now,
+          taps,
+        ]),
+      ).toEqual([["Shoot", "this page, in “Show all #”, under “This week”", 1]]);
+      expect(lines(folded, open).filter(([what]) => what === "Shoot")).toEqual([]);
+    });
+  });
+
   it("calls it reworded when it goes to the same place in other words", () => {
     const link = (name: string) => ({
       page: "/today",
@@ -354,6 +422,15 @@ describe("what became of each thing", () => {
     ).toEqual([]);
   });
 
+  it("knows a list folded out on the page by its button, not by the page's title", () => {
+    const today = (button: string) => [
+      { page: "/today", title: "Today" },
+      { page: "/today", title: "Today", opened: ["See all #"], items: [{ name: "Emails" }] },
+      { page: "/today", title: "Today", opened: [button], items: [{ name: "Free all day" }] },
+    ];
+    expect(said(today("Show all #"), today("Show all # · # on leave"))).toEqual([]);
+  });
+
   it("says not seen, never gone, when the button is still there and what it opens was not read", () => {
     const page = { page: "/today", items: [{ kind: "button", name: "Edit hours" }] };
     const sheet = {
@@ -421,6 +498,20 @@ describe("a row's facts stand together", () => {
       },
     ]);
     expect(items.map((item) => item.name)).toEqual(["{client}", "# open task", "# overdue"]);
+  });
+
+  it("remembers what each row is about: a task before the people on it", () => {
+    const at = ["Needs you"];
+    const { whose } = readable(
+      [
+        { at, row: 1, slot: "", kind: "text", name: "Ananya Rao" },
+        { at, row: 1, slot: "", kind: "link", name: "Cut the lamp teaser", to: "/tasks/1" },
+        { at, row: 2, slot: "", kind: "text", name: "Ananya · on leave" },
+        { at, row: 3, slot: "", kind: "text", name: "Nothing else" },
+      ],
+      { words, base: "http://localhost:3201" },
+    );
+    expect(whose).toEqual({ "Needs you": [["Cut the lamp teaser", "Ananya"], ["Ananya"]] });
   });
 });
 
