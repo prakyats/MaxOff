@@ -316,9 +316,11 @@ update public.clients set name = 'Client 162 renamed' where id = pg_temp.fx('cli
 update public.projects set name = 'Monthly 162 renamed' where id = pg_temp.fx('p');
 update public.project_items set title = 'A renamed' where id = pg_temp.fx('item_a');
 update public.members set full_name = 'Test Crew renamed' where id = pg_temp.fx('staff');
-select ok(app.month_snapshot_build(pg_temp.fx('org'), pg_temp.mo('m1')) <> (select data from kept where key = 'v1'),
+select ok(app.month_snapshot_build(pg_temp.fx('org'), pg_temp.mo('m1')) || app.month_snapshot_reports(pg_temp.fx('org'), pg_temp.mo('m1'))
+          <> (select data from kept where key = 'v1'),
   'the renames make the documents differ as text');
-select is(app.month_snapshot_figures(app.month_snapshot_build(pg_temp.fx('org'), pg_temp.mo('m1'))),
+select is(app.month_snapshot_figures(app.month_snapshot_build(pg_temp.fx('org'), pg_temp.mo('m1'))
+                                     || app.month_snapshot_reports(pg_temp.fx('org'), pg_temp.mo('m1'))),
   app.month_snapshot_figures((select data from kept where key = 'v1')), 'but not their figures');
 select pg_temp.as_member('owner');
 select is(pg_temp.err(format('select public.month_correct(%L, %L)', pg_temp.mo('m1'), 'The client was renamed')),
@@ -352,7 +354,8 @@ select is(((select data from kept where key = 'v1') #>> '{revenue,totals,achieve
   'and still says 3,000');
 select pg_temp.as_owner_inside('owner');
 select is((select s.data from public.month_snapshots s where s.org_id = pg_temp.fx('org') and s.version = 2),
-  app.month_snapshot_build(pg_temp.fx('org'), pg_temp.mo('m1')), 'version 2 is a fresh build');
+  app.month_snapshot_build(pg_temp.fx('org'), pg_temp.mo('m1')) || app.month_snapshot_reports(pg_temp.fx('org'), pg_temp.mo('m1')),
+  'version 2 is a fresh build, the three reports included');
 select pg_temp.as_member('owner');
 select is(pg_temp.err(format('select public.month_correct(%L, %L)', pg_temp.mo('m1'), 'Checking the month again')),
   'INVALID_STATE: Nothing changed.', 'with nothing changed since version 2, refused again');

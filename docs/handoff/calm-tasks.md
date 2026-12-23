@@ -14,6 +14,16 @@ Branch `calm-tasks`, on top of `calm-today` (it needs that branch's rows). **The
 
 - **New task and Edit stay still** while someone's day is checked: `task-form-still` (c1ad56d8), merged here once the Owner had said yes to its picture (22 Dec). What it does and why: `docs/handoff/task-form-still.md`.
 
+## Put back on 23 Dec 2026 (the owner's rule: nothing on the live page is lost, nothing works differently, without their yes)
+An independent comparison with the live page found these; each is back in a place that fits the new page, with a unit test and a browser test:
+- **An Admin's task to check** says "Urgent" or "High" (`reasonFlag` → `rowFlag`) and who still hasn't noted it, for how long (`needsYou` keeps `waitingOn` on it; Done never waits for a note).
+- **An Admin's shoot under Needs you** names everyone on it, as Upcoming does, and its client (`rowMeta`'s `people`): since it stands once, that line had only whoever marks it done.
+- **The Owner's Needs you:** "Not noted · 26 h" with the photo of whoever has waited longest (`aboutWhom`), as on Today; a shoot, visit or meeting today or still to come says its day and start, its deadline only when that is another day (`needsYouFact`).
+- **The Owner's Open tasks:** a task handed in whose day has gone by says "Waiting for check" (`AgendaTask`'s `state`). No other line says its state, as approved.
+- **"No open tasks"** also while only a suggestion waits for the Owner.
+- **The Crew's Upcoming:** a freelancer's shoot they are not on says who else is on it (`rowNote`'s `everyone`; My Day's rows are as they were).
+- **New task and Edit:** who is Busy, on a late answer (`docs/handoff/task-form-still.md`).
+
 ## Shared parts added (all additive; Today draws the same)
 `ListRow` / `TaskRow` `whole`, `ListRowSkeleton` / `TaskRowsSkeleton` `wrapped`; in `modules/dashboards`: `FactRow` `marker` and `data`, `FactRowsSkeleton`, `AgendaDay`, `AgendaTask`, `AgendaSkeleton`, `WhenAndName`; `dueFact` exported.
 
@@ -23,7 +33,7 @@ Owner and Admins: none added. Crew: **one**, the briefs, beside the unread count
 ## Tests
 - `e2e/tasks-calm.spec.ts` (working-hours projects: 1280, 375, 430, installed on the phones): every tap from a row and Back to the same place, what a row says and no longer says, names whole, days and order, the outline's place and width, the people list, 200 % text.
 - Edited: `task-lists`, `type-first-tasks`, `tasks`, `dashboards` (the Owner's row), `loading-screens` (the Owner's outline; My tasks' week column left it).
-- Unit: `by-day`, `lists`, `people-picker`, `list-row`, `compact-line`.
+- Unit: `by-day`, `lists`, `people-picker`, `list-row`, `compact-line`, `today-rows`, `warnings`, `my-day/words`, and the Owner's page as drawn (`(list)/owner-tasks.test.tsx`).
 - The builder's walk: `e2e/walks/calm-tasks.walk.ts` (Preview → `walk`, `also=calm-tasks`, one run per role; read-only). It answers "Started working?" with Just looking, once (`role.ts`).
 
 ## Checked (22 Dec 2026, on the local build with made-up data)

@@ -13,13 +13,17 @@ import {
 } from "./email-content";
 
 /**
- * The Owner's morning message (v3.1 "One truth", spec §B; PRODUCT §2.1, WORKFLOWS §9): the email
- * `digest_daily` queues at 08:00 IST (kind `owner_digest`, payload version 2 from
+ * The Owner's morning message (v3.1 "One truth", spec §B; PRODUCT §2.1, WORKFLOWS §9), written by
+ * `digest_daily` at 08:00 IST (kind `owner_digest`, payload version 2 from
  * `app.morning_message_payload`). One message, told once: the decisions that wait (the same number
  * as Approvals), who is behind on deliverables (the By Admin rule), overdue tasks (never one handed
  * in), and one line on yesterday (a waiting day is "waiting", never present). Counts and names only,
- * never an amount. Pure: the dispatcher hands in the origin; `/diagnostics/morning` renders the same.
- * A digest queued before v3.1 (no `version`) still renders through `digest-content.ts`.
+ * never an amount.
+ *
+ * **It goes out as a push only** (owner, 23 Dec 2026), in the database's own words
+ * (`app.morning_message_title` and `_text`). This file is the same message as an email, each line
+ * with its screen: `/diagnostics/morning` shows it. Pure: the caller hands in the origin. A digest
+ * queued before v3.1 (no `version`) still renders through `digest-content.ts`.
  */
 const count = z.number().int().min(0);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);

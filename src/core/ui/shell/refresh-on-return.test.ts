@@ -26,4 +26,10 @@ describe("refresh on return (ARCHITECTURE §14.2 i)", () => {
       shouldRefresh({ now: 10 * 60_000, lastRefresh: 0, sendWaiting: false, editing: true }),
     ).toBe(false);
   });
+
+  it("never refreshes while the page says you're signed out (v7.5)", () => {
+    expect(
+      shouldRefresh({ now: 10 * 60_000, lastRefresh: 0, sendWaiting: false, signedOut: true }),
+    ).toBe(false);
+  });
 });

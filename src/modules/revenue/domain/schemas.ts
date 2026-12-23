@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { todayIST } from "@/core/time";
+import { businessDate } from "@/core/time/business-date-schema";
 
 import { BILLING_CATEGORIES } from "./billing";
 import { AMOUNT_LIMIT } from "./money";
@@ -16,9 +17,10 @@ const wholeRupees = z
   .lt(AMOUNT_LIMIT, "That amount is too large.");
 
 /** A day up to today (IST): money is never received or returned in the future. */
-const dayUpToToday = z.iso
-  .date({ error: "Pick a day up to today." })
-  .refine((date) => date <= todayIST(), "Pick a day up to today.");
+const dayUpToToday = businessDate("Pick a day up to today.").refine(
+  (date) => date <= todayIST(),
+  "Pick a day up to today.",
+);
 
 const note = z
   .string()

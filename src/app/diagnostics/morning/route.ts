@@ -14,10 +14,10 @@ import { observabilityEnv } from "@/core/observability/env";
 export const dynamic = "force-dynamic";
 
 /**
- * v3.1: the Owner's morning message as it would be sent now (`morning_message_preview()`, a read
- * only), rendered by the dispatcher's own renderer with the subject and text part above it. Local
- * and staging builds only (production 404s); the Owner only (anyone else 404s). Nothing is written
- * or sent.
+ * v3.1: what the Owner's morning message holds now (`morning_message_preview()`, a read only), each
+ * line with its screen. It goes out as a push only (owner, 23 Dec 2026): this page is the message as
+ * an email, with the subject and text part above it. Local and staging builds only (production
+ * 404s); the Owner only (anyone else 404s). Nothing is written or sent.
  */
 export async function GET(request: Request): Promise<Response> {
   const appEnv = observabilityEnv().appEnv;

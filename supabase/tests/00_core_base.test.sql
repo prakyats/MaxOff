@@ -206,6 +206,10 @@ insert into app_internal values
   -- v3.5 U6: the reminder's months and words, called only inside month_close_reminder() and the weekly
   -- digest (migration v35_month_reminder, pgTAP 167)
   ('month_close_reminder'), ('month_close_reminder_line'),
+  -- Month close keeps every report (22 Dec 2026): the three saved reports' builder and who moved since the
+  -- close, called only inside month_close, month_correct and month_close_read (migration
+  -- month_close_saves_reports, pgTAP 220)
+  ('month_snapshot_reports'), ('month_report_changes'),
   -- v2.0.1: per-half leave conflicts, their message and label, the two halves of a date and the
   -- day settled from them (migration split_leave_days, pgTAP 150)
   ('leave_conflict'), ('leave_conflict_message'), ('leave_label'), ('leave_halves'),
@@ -228,7 +232,12 @@ insert into app_internal values
   ('org_is_working_day'), ('org_working_days_after'), ('undated_deliverables'),
   -- v6.5: the day someone on leave is back (migration v65_team_view_reads, pgTAP 192), read by
   -- member_people_glance() only, as app.leave_covering
-  ('member_back_on');
+  ('member_back_on'),
+  -- v7.5: the limits on write, trigger functions nobody calls (migration v75_write_limits, pgTAP 202)
+  ('write_texts'), ('write_dates'), ('write_comment_pace'),
+  -- v5.5 (ADR-0020): the shared half of drive_connect_complete's two signatures, which run as its owner
+  -- (migration drive_two_google_apps, pgTAP 211)
+  ('drive_connect_store');
   -- 3c.1 (contract migration): attendance_logout and logout_not_recorded are gone with the 2.x gate.
 select is(
   (select count(*) from pg_proc p
@@ -249,7 +258,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 173::bigint,
+             and p.proname in (select name from app_internal)), 179::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

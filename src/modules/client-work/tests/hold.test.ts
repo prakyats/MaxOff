@@ -107,6 +107,15 @@ describe("resumeProblems (the transaction refuses the same)", () => {
     ).toEqual(["Reel 3: choose a date from today on."]);
   });
 
+  it("asks to check a year nothing is planned in (v7.5)", () => {
+    expect(
+      messages([
+        ...GOOD.filter((entry) => entry.itemId !== "Reel 3"),
+        { itemId: "Reel 3", plannedDate: "20266-11-09" as ISODate },
+      ]),
+    ).toEqual(["Reel 3: check the year."]);
+  });
+
   it("refuses a close without a reason, or with a date", () => {
     const rest = GOOD.filter((entry) => entry.itemId !== "Reel 2");
     expect(messages([...rest, { itemId: "Reel 2", decision: "close" }])).toEqual([
@@ -188,6 +197,11 @@ describe("a one-time project's passed delivery date (owner 2026-11-03, W7 Q5)", 
     expect(deliveryMessages(oneTime("2026-11-01", "2026-10-31"))).toEqual([
       "Choose a delivery date from today on.",
     ]);
+  });
+
+  it("asks to check the year of one nobody means (v7.5)", () => {
+    expect(deliveryMessages(oneTime("2026-11-01", "20266-11-09"))).toEqual(["Check the year."]);
+    expect(deliveryMessages(oneTime(null, "0026-11-09"))).toEqual(["Check the year."]);
   });
 
   it("stays optional when the date is today or later, or there is none", () => {

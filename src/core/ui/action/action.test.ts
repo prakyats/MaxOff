@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { isNetworkError } from "./network-error";
+import { SIGNED_OUT_ANSWER } from "@/core/auth/signed-out";
+import { ERROR_MESSAGES } from "@/core/errors/codes";
+
+import {
+  isNetworkError,
+  NETWORK_ERROR_CREATE_MESSAGE,
+  NETWORK_ERROR_MESSAGE,
+  thrownMessage,
+} from "./network-error";
 import { workingLabel } from "./working-label";
 
 describe("workingLabel", () => {
@@ -42,5 +50,17 @@ describe("isNetworkError", () => {
     expect(isNetworkError(new Error("Cannot read properties of undefined"))).toBe(false);
     expect(isNetworkError("Failed to fetch")).toBe(false);
     expect(isNetworkError(null)).toBe(false);
+  });
+});
+
+describe("thrownMessage", () => {
+  it("says what happened: no answer, signed out, or something on our side", () => {
+    const lost = new TypeError("Failed to fetch");
+    expect(thrownMessage(lost)).toBe(NETWORK_ERROR_MESSAGE);
+    expect(thrownMessage(lost, NETWORK_ERROR_CREATE_MESSAGE)).toBe(NETWORK_ERROR_CREATE_MESSAGE);
+    expect(thrownMessage(new Error(SIGNED_OUT_ANSWER))).toBe(
+      "You're signed out. Sign in to carry on.",
+    );
+    expect(thrownMessage(new Error("boom"))).toBe(ERROR_MESSAGES.INTERNAL);
   });
 });

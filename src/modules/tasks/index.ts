@@ -82,6 +82,7 @@ export {
   heldOpen,
   isOwnWork,
   managesTask,
+  namedPerson,
   MY_GROUP_TITLES,
   MY_GROUPS,
   MY_LIST_GROUPS,
@@ -119,7 +120,14 @@ export {
   withoutUpcoming,
 } from "./domain/upcoming";
 export { openByDay } from "./domain/by-day";
-export { approvalFact, dueFact, notNotedMeta, ownTaskFact, withPeople } from "./domain/today-rows";
+export {
+  approvalFact,
+  dueFact,
+  needsYouFact,
+  notNotedMeta,
+  ownTaskFact,
+  withPeople,
+} from "./domain/today-rows";
 export {
   ALL,
   FILTER_DEFAULT_LABELS,

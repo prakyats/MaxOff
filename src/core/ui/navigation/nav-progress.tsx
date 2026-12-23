@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { systemClock } from "@/core/time/clock";
+import { noteActionAnswer, noteScreenAnswer } from "@/core/ui/connection/app-updated";
 import { Button } from "@/core/ui/primitives/button";
 
 import {
   actionEmptiesCaches,
   actionLeavesScreen,
+  departure,
   isNavigationFetch,
   isRouterActionFetch,
   NAV_DONE_ATTRIBUTE,
@@ -17,6 +19,7 @@ import {
   NAV_READY_ATTRIBUTE,
   NAV_TARGET_ATTRIBUTE,
   NAV_TRACK_START,
+  type NavDeparture,
   navigationDone,
   navStage,
   type NavStage,
@@ -28,6 +31,8 @@ import {
 } from "./progress";
 import {
   BACK_FROM_ATTRIBUTE,
+  NAV_ARRIVED_EVENT,
+  type NavArrival,
   TAB_ATTRIBUTE,
   TAB_HOME_ATTRIBUTE,
   TAB_TOP_ATTRIBUTE,
@@ -174,6 +179,11 @@ export function NavProgress() {
     // The router's counted fetches and commits for the navigation under way (`NavTrack`): when
     // they end it is `navigationDone`'s rule.
     let track: NavTrack = NAV_TRACK_START;
+    // For `NavArrival`: the move as the person made it, and the router's last request for a screen
+    // (a tap's own goes out before its move begins).
+    let leaving: NavDeparture | null = null;
+    let asked = "";
+    let askedAt = 0;
     let unloading = false;
     let unloadTimer = 0;
     let doneTimer = 0;
@@ -193,15 +203,20 @@ export function NavProgress() {
       }
       html.removeAttribute(NAV_PENDING_ATTRIBUTE);
       destination.current = null;
+      leaving = null;
       setStage(null);
     };
 
     const finish = () => {
       if (!pending()) return;
+      const move = leaving;
       clear();
       html.setAttribute(NAV_DONE_ATTRIBUTE, "");
       window.clearTimeout(doneTimer);
       doneTimer = window.setTimeout(() => html.removeAttribute(NAV_DONE_ATTRIBUTE), DONE_MS);
+      if (!move) return;
+      const detail: NavArrival = { ...move, asked, askedAt };
+      window.dispatchEvent(new CustomEvent(NAV_ARRIVED_EVENT, { detail }));
     };
 
     // One loop per navigation: arrival, standing down, and the slow line.
@@ -246,6 +261,14 @@ export function NavProgress() {
       html.removeAttribute(NAV_DONE_ATTRIBUTE);
       if (!pending()) html.setAttribute(NAV_PENDING_ATTRIBUTE, String(now()));
       startedAt = Number(html.getAttribute(NAV_PENDING_ATTRIBUTE)) || now();
+      const history = how === "history";
+      leaving = departure(leaving, {
+        to: to === null ? null : new URL(to, location.href).href,
+        from: origin,
+        // A back during another move is a move of its own, though the bar carries on.
+        tappedAt: history ? now() : startedAt,
+        history,
+      });
       // A back or forward has already changed the address: it is measured from where it left.
       from = origin;
       kind.current = how;
@@ -308,6 +331,7 @@ export function NavProgress() {
         // A revalidating answer re-draws this screen and empties the router's history cache.
         answer.then(
           (response) => {
+            noteActionAnswer(response.status);
             if (!actionEmptiesCaches(response.headers)) return;
             const at = now();
             freshness.emptied(at);
@@ -322,6 +346,7 @@ export function NavProgress() {
       }
       if (!isNavigationFetch(method, headers)) return realFetch(input, init);
       const url = new URL(request?.url ?? String(input), location.href);
+      const full = url.href;
       url.searchParams.delete("_rsc");
       const to = url.pathname + url.search;
       // Every screen fetch reports when it has answered (pull-to-refresh waits on its own).
@@ -332,6 +357,7 @@ export function NavProgress() {
       };
       const send = () => {
         const answer = realFetch(input, init);
+        answer.then(noteScreenAnswer, () => {});
         endOnCompletion(answer, noteRouterFetchStarted());
         return answer;
       };
@@ -350,6 +376,8 @@ export function NavProgress() {
         track = trackSettle(track, to, failed);
         settledAt = now();
       };
+      asked = full;
+      askedAt = now();
       return reported(
         send().then(
           (response) => {

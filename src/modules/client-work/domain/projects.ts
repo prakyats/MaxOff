@@ -177,6 +177,26 @@ function meterOf(
 }
 
 /**
+ * Each client's current cycles, added up (the Admin's Today "My clients", kickoff 6 decision 9 /
+ * kickoff 7: "cycle progress joins its counts"): the working projects' running cycles.
+ */
+export function progressByClient(
+  current: readonly CurrentCycleStates[],
+): Map<string, ReturnType<typeof progressOf>> {
+  const result = new Map<string, ReturnType<typeof progressOf>>();
+  for (const cycle of current) {
+    const progress = progressOf(cycle.states.map((state) => ({ state })));
+    const sum = result.get(cycle.clientId) ?? { total: 0, done: 0, closed: 0 };
+    result.set(cycle.clientId, {
+      total: sum.total + progress.total,
+      done: sum.done + progress.done,
+      closed: sum.closed + progress.closed,
+    });
+  }
+  return result;
+}
+
+/**
  * The Clients list's work column (N4, UX review 2026-10-21; never money, invariant 2): "3 open ·
  * 9/12 done", null when the client has nothing now. Open is every open deliverable of its running
  * projects in any cycle (`openItems`, v4.7.2), as the project's unfinished count; done/total are
@@ -190,6 +210,14 @@ export function clientWorkLine(
   const open = progress.openItems ?? progress.total - progress.done;
   if (progress.total === 0) return open > 0 ? `${open} open` : null;
   return `${open} open · ${progress.done}/${progress.total} done`;
+}
+
+/** "Deliverables 9/12 done" (amendment D3; 6b wording), or null when the client has none now. */
+export function clientProgressLine(
+  progress: ReturnType<typeof progressOf> | undefined,
+): string | null {
+  if (!progress || progress.total === 0) return null;
+  return `Deliverables ${progress.done}/${progress.total} done`;
 }
 
 /** A client's open deliverables by date (PP-admin-10): how many are late, and the next one due. */

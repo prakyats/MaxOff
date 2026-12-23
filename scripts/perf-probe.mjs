@@ -84,6 +84,7 @@ import {
   planMemberRoutes,
   summaryLine,
 } from "./lib/perf-gate.mjs";
+import { endSession, roleSession, stagingClients } from "./lib/staging-signin.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -183,48 +184,34 @@ async function mintSession() {
   if (!env.url || !env.publishableKey) {
     throw new Error("SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are required to sign in.");
   }
-  const { createClient } = require("@supabase/supabase-js");
-  const anon = createClient(env.url, env.publishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-
   if (env.email && env.password) {
+    const { createClient } = require("@supabase/supabase-js");
+    const anon = createClient(env.url, env.publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
     const { data, error } = await anon.auth.signInWithPassword({
       email: env.email,
       password: env.password,
     });
     if (error) throw new Error(`password sign-in failed: ${error.message}`);
-    return { session: data.session, email: env.email };
+    endSignIn = () => endSession(anon, data.session.access_token);
+    return data.session;
   }
-
   if (!env.secretKey) {
     throw new Error("Set PROBE_EMAIL + PROBE_PASSWORD, or SUPABASE_SECRET_KEY, to sign in.");
   }
-  const service = createClient(env.url, env.secretKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  const clients = stagingClients({
+    supabaseUrl: env.url,
+    publishableKey: env.publishableKey,
+    secretKey: env.secretKey,
   });
-  let email = env.email;
-  if (!email) {
-    const { data, error } = await service
-      .from("members")
-      .select("email")
-      .eq("role", role)
-      .eq("status", "active")
-      .order("created_at", { ascending: true })
-      .limit(1);
-    if (error) throw new Error(`members read failed: ${error.message}`);
-    email = data?.[0]?.email;
-    if (!email) throw new Error(`no active ${role} on this project`);
-  }
-  const link = await service.auth.admin.generateLink({ type: "magiclink", email });
-  if (link.error) throw new Error(`generateLink failed: ${link.error.message}`);
-  const verified = await anon.auth.verifyOtp({
-    token_hash: link.data.properties.hashed_token,
-    type: "magiclink",
-  });
-  if (verified.error) throw new Error(`verifyOtp failed: ${verified.error.message}`);
-  return { session: verified.data.session, email };
+  const session = await roleSession(clients, role, env.email);
+  endSignIn = () => endSession(clients.service, session.access_token);
+  return session;
 }
+
+/** Ends the probe's own session, once there is one (`mintSession`). */
+let endSignIn = null;
 
 /** The `Cookie` header `@supabase/ssr` would make the browser send for this session. */
 async function cookieHeaderFor(session) {
@@ -573,7 +560,7 @@ async function main() {
   let memberRole = null;
   let who = "signed out";
   if (signIn) {
-    const { session, email } = await mintSession();
+    const session = await mintSession();
     cookie = await cookieHeaderFor(session);
     ({ role: memberRole, ids } = await pickIds(session));
     // The ended month the v3.5 routes open: last month in IST.
@@ -582,7 +569,7 @@ async function main() {
     const [, payload] = session.access_token.split(".");
     const header = JSON.parse(Buffer.from(session.access_token.split(".")[0], "base64url"));
     const claims = JSON.parse(Buffer.from(payload, "base64url"));
-    who = `${email} (${memberRole}; JWT ${claims.role ?? "?"}, ${header.alg}${
+    who = `${memberRole} (JWT ${claims.role ?? "?"}, ${header.alg}${
       header.alg?.startsWith("HS") ? ": symmetric, getClaims() asks GoTrue every time" : ""
     })`;
   }
@@ -967,7 +954,21 @@ function report(
   return { summary, judgements };
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
+let failure = null;
+try {
+  await main();
+} catch (error) {
+  failure = error;
+}
+// The probe's session ends with it, passed or failed. A warning only: the exit code is the gate's.
+try {
+  await endSignIn?.();
+} catch (error) {
+  process.stderr.write(
+    `::warning title=Sign-out::the probe's session: ${error instanceof Error ? error.message : error}\n`,
+  );
+}
+if (failure) {
+  console.error(failure instanceof Error ? failure.message : failure);
   process.exit(1);
-});
+}

@@ -116,6 +116,8 @@ import {
   assignmentWarnings,
   type AvailabilityDay,
   availabilityDays,
+  busyOn,
+  dayNotes,
   eventWindow,
   type WarningLine,
   warningsToRecord,
@@ -837,7 +839,14 @@ function TaskForm({
     />
   );
 
-  // What the check says of the people picked; nothing once it finds everyone free.
+  // What the check says of the people picked; nothing once it finds everyone free. Late, their chips say
+  // nothing, so whoever is Busy is said here, in the room already kept.
+  const notes = dayNotes(
+    warnings,
+    late && check === "ready"
+      ? draft.assigneeIds.filter((id) => pickerRowOf(list, id)?.chips.includes("busy"))
+      : [],
+  );
   const dayCheck =
     draft.assigneeIds.length === 0 ? null : checking ? (
       <p className="text-muted-foreground flex items-center gap-1.5" data-slot="task-checking">
@@ -848,19 +857,25 @@ function TaskForm({
       <p className="text-muted-foreground" data-slot="task-check-failed">
         {CHECK_FAILED}
       </p>
-    ) : warnings.length > 0 ? (
+    ) : notes.lines.length > 0 || notes.together.length > 0 ? (
       <ul className="flex flex-col gap-1" data-slot="task-warnings">
-        {warnings.map((warning) => (
+        {notes.lines.map((line) => (
           <li
-            key={`${warning.memberId}-${warning.kind}`}
+            key={`${line.memberId}-${line.kind}`}
             data-slot="task-warning"
-            data-kind={warning.kind}
-            data-member={warning.memberId}
+            data-kind={line.kind}
+            data-member={line.memberId}
             className="text-attention"
           >
-            <WarningWords name={nameOf(warning.memberId)} warning={warning} />
+            <WarningWords name={nameOf(line.memberId)} warning={line} />
           </li>
         ))}
+        {dueDay && notes.together.length > 0 ? (
+          <li data-slot="task-busy" className="text-muted-foreground">
+            <span className="font-medium">{notes.together.map(nameOf).join(", ")}:</span>{" "}
+            {busyOn(dueDay)}
+          </li>
+        ) : null}
       </ul>
     ) : null;
   // The room of a late answer: the failed line, a line each for the first two people, or one clash.
@@ -1127,7 +1142,7 @@ function TaskForm({
                 {draft.assigneeIds.map((id) => {
                   const name = nameOf(id);
                   // No word on a chip once their day's answer is late: it would push the next chip and
-                  // "Add a person" along, and the line under them says what is wrong.
+                  // "Add a person" along; the line under them says who is busy or what is wrong.
                   const short =
                     check === "ready" && !late ? (pickerRowOf(list, id)?.short ?? "") : "";
                   return (

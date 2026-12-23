@@ -33,6 +33,7 @@ export {
   adminScope,
   boardForGroup,
   clientCounts,
+  openTaskWords,
   eventsStrip,
   heldEmailsLine,
   leaveRisks,

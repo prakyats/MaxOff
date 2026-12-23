@@ -19,24 +19,26 @@ import {
   RowList,
 } from "@/modules/dashboards";
 import {
-  dueFact,
   lateLabel,
   type NeedsYouItem,
   type NeedsYouSummary,
+  needsYouFact,
   openByDay,
-  ownTaskFact,
   PRIORITY_LABELS,
+  stateLabel,
   type TaskListRow,
   UnreadMarker,
+  waitedLabel,
 } from "@/modules/tasks";
 
 import { toApproveLine } from "./words";
 
 /**
  * The Owner's Tasks (owner, 22 Dec 2026: calm; "a task name is enough"), two parts: **Needs you**, a
- * name, its deadline and why it needs them; **Open tasks**, by day, when and the name, as This week
- * on Today. The place, the client, who is on it and the state are on the task's page, one tap in;
- * every filter is in All tasks. From a 56 rem content width the two stand side by side, as Today's
+ * name, its deadline (a shoot still to come, its day and start) and why it needs them; **Open tasks**,
+ * by day, when and the name, as This week on Today. The place, the client, who is on it and the state
+ * are on the task's page, one tap in; every filter is in All tasks. Only a task already handed in whose
+ * day has gone by says so on its line, or it would read as late. From a 56 rem content width the two stand side by side, as Today's
  * columns; narrower, one after the other, the links last.
  */
 export function OwnerTasks({
@@ -112,7 +114,7 @@ export function OwnerTasks({
                     data={{ "data-task": item.row.id }}
                     kind={item.reason}
                     href={`/tasks/${item.row.id}`}
-                    person={faceOf(item.row.primaryOwnerId)}
+                    person={faceOf(aboutWhom(item))}
                     title={item.row.title}
                     marker={marker(item.row)}
                     {...(fact ? { fact } : {})}
@@ -143,6 +145,9 @@ export function OwnerTasks({
                             ? PRIORITY_LABELS[row.priority]
                             : null
                         }
+                        state={
+                          row.state === "submitted" && day.date < today ? stateLabel(row) : null
+                        }
                       />
                     ))}
                   </AgendaDay>
@@ -150,7 +155,7 @@ export function OwnerTasks({
               </RowList>
             </DashSection>
           </div>
-        ) : nothing ? (
+        ) : needs.length === 0 ? (
           <EmptyState
             title="No open tasks"
             description="Give out work with New task. Each one opens on its own page, where people note it and you approve it."
@@ -207,6 +212,11 @@ const TWO_COLUMNS =
 /** One part only: a line no wider than it reads. */
 const ONE_COLUMN = "max-w-[43rem]";
 
+/** Whose photo leads the row: whoever has waited longest to note it, as on Today; else who marks it done. */
+function aboutWhom(item: NeedsYouItem): string {
+  return item.waitingOn[0]?.memberId ?? item.row.primaryOwnerId;
+}
+
 /** Why it needs the Owner, in a dot and a word or two. */
 function needAlert(item: NeedsYouItem, now: Date) {
   switch (item.reason) {
@@ -214,8 +224,13 @@ function needAlert(item: NeedsYouItem, now: Date) {
       return { label: "To approve", tone: "attention" as const };
     case "overdue":
       return { label: lateLabel(item.row, now) ?? "Late", tone: "danger" as const };
-    case "not_noted":
-      return { label: "Not noted", tone: "attention" as const };
+    case "not_noted": {
+      const first = item.waitingOn[0];
+      return {
+        label: first ? `Not noted · ${waitedLabel(first.hours)}` : "Not noted",
+        tone: "attention" as const,
+      };
+    }
     case "your_note":
       return { label: "Note it", tone: "attention" as const };
     case "changes_requested":
@@ -223,8 +238,8 @@ function needAlert(item: NeedsYouItem, now: Date) {
   }
 }
 
-/** Its deadline; the Owner's own shoot or meeting today, its start. A late one says how late instead. */
+/** When it is, or its deadline (`needsYouFact`). A late one says how late instead. */
 function needFact(item: NeedsYouItem, today: ISODate): string | null {
   if (item.reason === "overdue") return null;
-  return item.part.self ? ownTaskFact(item.row, today) : dueFact(item.row.dueAt, today);
+  return needsYouFact(item.row, today, { own: item.part.self });
 }

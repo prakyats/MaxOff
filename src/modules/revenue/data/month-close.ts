@@ -9,17 +9,21 @@ import {
   type MonthCloseRead,
   type MonthCloseStates,
   monthSnapshotsSchema,
+  type SavedReport,
+  type SavedReportName,
   toMonthCloseRead,
   toMonthCloseStates,
+  toSavedReport,
 } from "../domain/month-close";
 import { type MonthCloseLine, toMonthCloseLine } from "../domain/month-reminder";
 
 /**
  * The month close (v3.5; WORKFLOWS §7.4, DATA-MODEL §9): the Owner's close, correction and the
  * one read. Owner only: `month_close` and `month_correct` need `months.close`, the read needs
- * `finance.view`, and each refuses everyone else in the database. A page starts the read only
- * after its own permission check, so an Admin's request never sends it. The close and the
- * correction are wrapped by `actions/month-close.ts` (U4).
+ * `finance.view`, and each refuses everyone else in the database. A page starts a read only after
+ * its own permission check, so an Admin's request never sends it; only `readSavedReport` may start
+ * beside the check, and is refused. The close and the correction are wrapped by
+ * `actions/month-close.ts` (U4).
  */
 
 /**
@@ -62,6 +66,23 @@ export const readMonthSnapshots = cache(
       latest: read.latest ? { schema: read.latest.schema, revenue: read.latest.revenue } : null,
       firstPricedMonth: read.first_priced_month,
     };
+  },
+);
+
+/**
+ * One saved report of a closed month, for Month, Tasks by person or Client work (owner 22 Dec
+ * 2026): its latest version's rows as they were stored, never an amount; null when the month is
+ * not closed. One light call, `month_saved_report`, which answers the Owner alone (one refusal for
+ * everyone else, whatever the month), so a page may start it beside its permission check
+ * (`checkThenRead`). Only for a month that has ended: this month's page reads what it always read.
+ * `month` is any date of the month. `cache()`d per request.
+ */
+export const readSavedReport = cache(
+  async (month: string, report: SavedReportName): Promise<SavedReport | null> => {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc("month_saved_report", { month, report });
+    if (error) throw error;
+    return toSavedReport(data);
   },
 );
 

@@ -24,7 +24,11 @@ kept. A screen reader now hears the answer (`aria-live`).
 **Still adds a line:** more than that room at once (two warnings for one person, two clashes, a third person's). **Not touched:**
 the people list regroups as an event's answer lands (IDEAS, 22 Dec).
 
-**Cost to the eye:** "Free" and "Busy" are not on the names in Edit (they are in the people list); two people, or a shoot, keep one
+**Since 23 Dec, on `calm-tasks`:** who is **Busy** on a deadline's day is said in that line too, everyone on one line ("Ravi Kumar,
+Kiran Rao: Busy on 31 Dec") or first on that person's own warning ("Busy · 5 tasks already due on 31 Dec"), so no word of the names
+is lost and nobody takes two lines (`dayNotes`, `busyOn`). A word only: never counted, never recorded.
+
+**Cost to the eye:** "Free" is not on the names in Edit (it is in the people list); two people, or a shoot, keep one
 or two blank lines there. The other way tried, keeping each name's room for its longest word, put "Add a person" on a row of its
 own on a phone in every Edit.
 

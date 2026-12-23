@@ -4,6 +4,7 @@ import { ChevronDownIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, startTransition, useActionState, useState } from "react";
 import { toast } from "sonner";
 
+import { unlessSignedOut } from "@/core/auth/signed-out";
 import type { Result } from "@/core/errors";
 import {
   draftFromRules,
@@ -58,9 +59,9 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
   const [grace, setGrace] = useState(String(thresholds.lateGraceMinutes));
   const [highTimes, setHighTimes] = useState<string[]>(thresholds.approvalReminderHighTimes);
   const [state, formAction, pending] = useActionState(
-    async (_previous: Result<null> | null, formData: FormData) => {
+    async (previous: Result<null> | null, formData: FormData) => {
       const value = (name: string) => String(formData.get(name) ?? "");
-      const result = await updateThresholds({
+      const saving = updateThresholds({
         logoutReminderTime: value("logoutReminderTime"),
         endDayCutoffTime: value("endDayCutoffTime"),
         ackRepeatHours: value("ackRepeatHours"),
@@ -86,6 +87,8 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
           .map((time) => String(time)),
         approvalReminderDailyTime: value("approvalReminderDailyTime"),
       });
+      const result = await unlessSignedOut(saving);
+      if (!result) return previous;
       if (result.ok) toast.success("Thresholds saved");
       return result;
     },

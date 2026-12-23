@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 
-import { ERROR_MESSAGES } from "@/core/errors/codes";
 import { type StageGroup, stageGroupsIssue } from "@/core/lib/stage-groups";
-import { isNetworkError, NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
+import { thrownMessage } from "@/core/ui/action/network-error";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { ReviewSheet } from "@/core/ui/composites/review-sheet";
@@ -71,7 +70,7 @@ export function LineStagesSheet({
       onClose();
     } catch (error) {
       // No answer (the connection dropped): the draft stays, and the sheet stays usable.
-      setError(isNetworkError(error) ? NETWORK_ERROR_MESSAGE : ERROR_MESSAGES.INTERNAL);
+      setError(thrownMessage(error));
     } finally {
       setSaving(false);
     }

@@ -28,11 +28,14 @@ export function rowFlag(
  * for Asha"; under "Not noted", whose note is missing), who is with them on their own task, and what to
  * hand in. Everyone on it is named once: nobody the first part names is said again, and a freelancer it
  * leaves out (one who has noted it) is among the others. `peopleSaid`: the line says who is with them.
+ * `everyone` (Tasks' Upcoming): a shoot that is only their freelancer's says who else is on it too; whoever
+ * marks it done is on the line above.
  */
 export function rowNote(
   { row, part }: MyTaskItem,
   {
     notNoted,
+    everyone = false,
     viewerId,
     nameOf,
     withName,
@@ -40,6 +43,7 @@ export function rowNote(
   }: {
     /** The row stands under "Not noted". */
     notNoted: boolean;
+    everyone?: boolean;
     viewerId: string;
     nameOf: (memberId: string) => string;
     /** A name on the "With …" line; null for someone the viewer's directory does not have. */
@@ -49,12 +53,13 @@ export function rowNote(
 ): { note: string | null; peopleSaid: boolean } {
   const named = notNoted ? part.notNoted : [...(part.self ? [viewerId] : []), ...part.forIds];
   const forWhom = forNote(named, viewerId, nameOf);
-  // Their own task only, never a freelancer's.
-  const withWhom = part.self
-    ? withPeople(row, new Set([viewerId, ...(forWhom ? named : [])]), withName)
-    : null;
+  const alreadySaid = [part.self ? viewerId : row.primaryOwnerId, ...(forWhom ? named : [])];
+  const withWhom = part.self || everyone ? withPeople(row, new Set(alreadySaid), withName) : null;
   const said = [forWhom, withWhom, brief].filter(Boolean);
-  return { note: said.length > 0 ? said.join(" · ") : null, peopleSaid: withWhom !== null };
+  return {
+    note: said.length > 0 ? said.join(" · ") : null,
+    peopleSaid: part.self && withWhom !== null,
+  };
 }
 
 /** "For Asha", or "You, and for Asha" when the viewer is among them; null when nobody else is. */

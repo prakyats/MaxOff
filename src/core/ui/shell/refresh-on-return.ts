@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { systemClock } from "@/core/time/clock";
+import { signedOutShown } from "@/core/ui/connection/app-updated";
 import { anySendWaiting, sentAtLeaving } from "@/core/ui/delayed-sends";
 import { anyEditDirty } from "@/core/ui/edit/edit-guard";
 import {
@@ -42,20 +43,24 @@ export const REFRESH_MIN_INTERVAL_MS = 30_000;
  * Whether a return should refresh now. Never while an approval is still inside its Undo window
  * (`anySendWaiting`): the list would come back before the send has left, and the send is the
  * one that refreshes once it lands. Nor while an editor holds unsaved changes (2.9,
- * `anyEditDirty`): what someone is typing stays exactly as they left it.
+ * `anyEditDirty`): what someone is typing stays exactly as they left it. Nor while "You're signed
+ * out" shows (v7.5, `signedOutShown`): the answer would be the sign-in page.
  */
 export function shouldRefresh({
   now,
   lastRefresh,
   sendWaiting,
   editing = false,
+  signedOut = false,
 }: {
   now: number;
   lastRefresh: number;
   sendWaiting: boolean;
   editing?: boolean;
+  signedOut?: boolean;
 }): boolean {
-  return !sendWaiting && !editing && now - lastRefresh >= REFRESH_MIN_INTERVAL_MS;
+  if (sendWaiting || editing || signedOut) return false;
+  return now - lastRefresh >= REFRESH_MIN_INTERVAL_MS;
 }
 
 /** Mounted once in the signed-in layout. The page it mounts on was just rendered: fresh. */
@@ -74,6 +79,7 @@ export function RefreshOnReturn(): null {
           lastRefresh,
           sendWaiting: anySendWaiting(),
           editing: anyEditDirty(),
+          signedOut: signedOutShown(),
         })
       )
         return;
@@ -88,7 +94,7 @@ export function RefreshOnReturn(): null {
         channel.port1.close();
         const now = systemClock().getTime();
         const freshness = pageFreshness(now);
-        if (anySendWaiting() || anyEditDirty()) return;
+        if (anySendWaiting() || anyEditDirty() || signedOutShown()) return;
         const stale = restoredNeedsRefresh({
           now,
           drawnAt: freshness.drawnAt(path),
@@ -102,7 +108,7 @@ export function RefreshOnReturn(): null {
     };
     const recheck = sentAtLeaving()
       ? window.setTimeout(() => {
-          if (anySendWaiting() || anyEditDirty()) return;
+          if (anySendWaiting() || anyEditDirty() || signedOutShown()) return;
           lastRefresh = systemClock().getTime();
           router.refresh();
         }, SENT_AT_LEAVING_SETTLES_MS)

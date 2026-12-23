@@ -112,7 +112,7 @@ export const ADMIN_GUIDE: Guide = {
                   shot: "admin/today",
                 },
                 "Glance at Team today to see who is booked and who is free (“See who's free today” explains it).",
-                "Look at Client work and My clients for deliverables due soon.",
+                "Look at Client work for deliverables due soon, then at My clients: each one says what is overdue, how many tasks are open and how many deliverables are done.",
                 "Check My tasks, then This week for what is coming.",
               ],
             },
@@ -205,7 +205,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Client work lists deliverables on your clients that are overdue or due this week, each with its client and the day it is planned; its project and its stages are one tap in. After the first five, “See all N” opens the rest. Each row offers “Next: ‹stage›”, which ticks that stage with Undo, until every stage is ticked; then it offers Mark done. My clients is the clients you run, each with how many tasks are late, or how many are open when none is; one that is not Active shows its state beside its name (for example “· Paused”). My tasks shows your own tasks that are not noted (the amber “Note it” chip), have changes requested, are overdue or are due today. A shoot, visit or meeting says its day and time, and its deadline when that is not its end (“Mon 21 Dec · 2 – 4 pm · due today, 6 pm”). This week shows the next seven days, one line each, the time and then the name: holidays, events, your own deadlines (“Due 6 pm”) and your own leave. The place is on the event itself, one tap in. Issues appears only when something is wrong on a task you created or check: an assignee on leave on a deadline day, or someone who can’t be reached. Each issue shows the reason as a chip, such as “On leave”, with the plain words under the task. Tap anywhere on a task row, its chips included, to open the task.",
+              text: "Client work lists deliverables on your clients that are overdue or due this week, each with its client and the day it is planned; its project and its stages are one tap in. After the first five, “See all N” opens the rest. Each row offers “Next: ‹stage›”, which ticks that stage with Undo, until every stage is ticked; then it offers Mark done. My clients is the clients you run, each with what is overdue first (a red dot), then how many tasks are open and how many deliverables are done (“1 overdue · 3 open tasks · Deliverables 4/6 done”); one that is not Active shows its state beside its name (for example “· Paused”). My tasks shows your own tasks that are not noted (the amber “Note it” chip), have changes requested, are overdue or are due today. A shoot, visit or meeting says its day and time, and its deadline when that is not its end (“Mon 21 Dec · 2 – 4 pm · due today, 6 pm”). This week shows the next seven days, one line each, the time and then the name: holidays, events, your own deadlines (“Due 6 pm”) and your own leave. The place is on the event itself, one tap in. Issues appears only when something is wrong on a task you created or check: an assignee on leave on a deadline day, or someone who can’t be reached. Each issue shows the reason as a chip, such as “On leave”, with the plain words under the task. Tap anywhere on a task row, its chips included, to open the task.",
             },
             {
               kind: "note",
@@ -367,7 +367,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Needs you comes first, a row for each: tasks waiting for your check (the chip says “Waiting for check”; Approvals has them too), suggested tasks to decide, and tasks flagged late (a red chip saying how late, such as “2 days late”), Changes requested or Not noted (your own note to give is the amber “Note it” chip). “Upcoming shoots and visits” comes next: each shoot, visit or meeting you can see from today to six days ahead, soonest first, with its day, time, place and people; one listed there is not repeated under Open tasks, and one that needs you (late, or not noted) is under Needs you only, until it no longer does. Open tasks follows, ordered by deadline, without the tasks already under Needs you. A shoot, visit or meeting shows its day, time and place instead of the deadline (“Today · 2 – 4 pm · Riverside Cafe”), and its deadline too when that is not its end (“2 – 4 pm · due 6 pm”); a place that was not entered is left out. A section with nothing in it is not shown; an empty Needs you is one quiet line. Each row shows the task, who and when under it, a speech bubble with the number of new comments beside the name, and chips on the right (the reason, then the state), then ›. On a phone the name, the people and the time are always shown in full. Tap anywhere on a row, its chips included, to open the task. Two links take you deeper: “All tasks, with filters” and Suggested tasks.",
+              text: "Needs you comes first, a row for each: tasks waiting for your check (the chip says “Waiting for check”, with “Urgent” or “High” beside it and a line under it when someone still hasn’t noted the task; Approvals has them too), suggested tasks to decide, and tasks flagged late (a red chip saying how late, such as “2 days late”), Changes requested or Not noted (your own note to give is the amber “Note it” chip). “Upcoming shoots and visits” comes next: each shoot, visit or meeting you can see from today to six days ahead, soonest first, with its day, time, place and people; one listed there is not repeated under Open tasks, and one that needs you (late, or not noted) is under Needs you only, with everyone on it, until it no longer does. Open tasks follows, ordered by deadline, without the tasks already under Needs you. A shoot, visit or meeting shows its day, time and place instead of the deadline (“Today · 2 – 4 pm · Riverside Cafe”), and its deadline too when that is not its end (“2 – 4 pm · due 6 pm”); a place that was not entered is left out. A section with nothing in it is not shown; an empty Needs you is one quiet line. Each row shows the task, who and when under it, a speech bubble with the number of new comments beside the name, and chips on the right (the reason, then the state), then ›. On a phone the name, the people and the time are always shown in full. Tap anywhere on a row, its chips included, to open the task. Two links take you deeper: “All tasks, with filters” and Suggested tasks.",
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -407,7 +407,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2 – 4 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. Stages can be added only while you create the task. After that you can still add, remove and reorder them from the task page.",
+              text: "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2 – 4 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. There, and when you change the day after picking people, whoever is busy that day is named under the names (“Ravi Kumar: Busy on 31 Dec”). Stages can be added only while you create the task. After that you can still add, remove and reorder them from the task page.",
             },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -753,7 +753,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "All tasks shows every open task and the latest finished ones.",
+              text: "All tasks shows every open task you can see, and the latest finished ones: the tasks you are on, the ones you made or check, and those on your clients. A task only the Owner is on is not listed, even on your client, unless you made it or check it. The Calendar shows when the Owner is busy.",
             },
             {
               kind: "steps",
