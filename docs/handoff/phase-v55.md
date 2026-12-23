@@ -86,6 +86,14 @@ Ready before it, in another Google account: a folder of about 20 photos and vide
 | 10 | **Mark done**. Then as an Admin of the task: open it, tap a pasted folder | The files are counted; ↗ opens the copy in the studio's Drive, in the task's folder, named "v1 - …" |
 | 11 | As yourself, on a task you aren't on | The links are listed; there is no way to paste one |
 
+**Good to know, nothing to do:** it changes nothing about today's two ways.
+- At most 10 links in a version, 20,000 files behind one, and 30 pastes an hour for one person.
+- MaxOff copies at most 500 GB a day, so uploads always have room (Google's own limit is 750).
+- The folder is looked at again 3 hours later and the next morning at 9, for files the sender was still uploading.
+- A copy that hasn't moved for 30 minutes says "Stuck"; Mark done no longer waits for it.
+- Cancelling the task stops the copy and keeps what is there; opened again, it goes on. On hold changes nothing.
+- A new version copies the link again, in full.
+
 **On a preview** nothing copies by itself (no timer): Preview → `drive-copier`, "also" = how many minutes. It has to run during every walk.
 
 **On staging, before the owner's walk**
