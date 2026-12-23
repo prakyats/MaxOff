@@ -22,8 +22,15 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
   same, and tapping it opens Today. Without a phone with notifications on, no email replaces it. Your weekly summary still
   comes by email.
 
+### What Admins will notice
+- **Today, My clients: both numbers are back.** Each client says what is overdue first, then its open tasks and the deliverables
+  done ("1 overdue · 3 open tasks · Deliverables 4/6 done"), in one line under the name. The Owner asked for this summary on
+  17 Dec; the calm Today had left one of the two out (`docs/handoff/today-client-counts.md`).
+
 ### What Admins and the Crew will notice
-- Nothing.
+- **Extra work fits the phone.** A note answered with "Counted as a day worked" made the whole page wider than the screen. The
+  answer wraps now, and the bottom menu and the Add note form stay whole.
+- Nothing about closing a month: only the Owner sees that a month is closed.
 
 ### What happens on its own
 - The emails of the 08:00 message stop with the release.
