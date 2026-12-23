@@ -353,7 +353,9 @@ test.describe("whoever does the work", () => {
 
     // Mark done says what goes with it.
     await page.getByRole("button", { name: "Mark done" }).first().click();
-    await expect(doneWindow(page).locator('[data-slot="uploads-done"]')).toHaveText("1 file1.8 GB");
+    await expect(doneWindow(page).locator('[data-slot="uploads-done"]')).toHaveText(
+      "1 file1.8 GB · all in Drive",
+    );
     await expectBackStack(page, [
       { closes: doneWindow(page), url: new RegExp(`/tasks/${taskId}$`) },
       { url: /\/my-day$/ },
