@@ -25,6 +25,7 @@ Each step: **do this → you should see this.**
 12. **Help → "Read the Approvals screen"** → it says what you just saw. (Pictures are retaken at the end, as you decided.)
 
 ## Differences from the pictures you approved
+- An absence MaxOff marked itself still says "Absent (proposed)" on its line, as you answered on 23 December. The picture had "Absent".
 - "Waiting 1 day" starts with a capital, as on Today.
 - A group you opened with "Show all n" is folded again when you come back from a person's page, as "See all" on Today.
 - From Today, a line like "3 days proposed absent" opens Approvals with every one of that person's days in view.
