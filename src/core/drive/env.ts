@@ -1,26 +1,37 @@
 /**
- * Google Drive configuration (v4.0, ADR-0010). The three values are read at runtime (Worker
- * secrets through `deploy.yml`; `.env.local` locally) and checked with zod. Anything missing or
- * malformed means **Drive is not set up**: Settings says so, nothing calls Google, and the app
- * never crashes. Values are never printed or logged here.
+ * Google Drive configuration (v4.0, ADR-0010; two Google apps, ADR-0020). The values are read at
+ * runtime (Worker secrets through `deploy.yml`; `.env.local` locally) and checked with zod. Without
+ * the first three **Drive is not set up**: Settings says so, nothing calls Google, and the app never
+ * crashes. The studio's own app is optional: missing or malformed, everything runs on the main one.
+ * Values are never printed or logged here.
  */
 import { z } from "zod";
 
 export const GOOGLE_OAUTH_CLIENT_ID = "GOOGLE_OAUTH_CLIENT_ID";
 export const GOOGLE_OAUTH_CLIENT_SECRET = "GOOGLE_OAUTH_CLIENT_SECRET";
+export const GOOGLE_PERSONAL_CLIENT_ID = "GOOGLE_PERSONAL_CLIENT_ID";
+export const GOOGLE_PERSONAL_CLIENT_SECRET = "GOOGLE_PERSONAL_CLIENT_SECRET";
 export const DRIVE_TOKEN_KEY = "DRIVE_TOKEN_KEY";
 
 export type EnvSource = Readonly<Record<string, string | undefined>>;
 
+/**
+ * The Google apps a connection may have been issued by (`drive_account.oauth_app`): MaxOff's first
+ * one, which reaches only the files it made, and the studio's own ("Personal"), for the whole Drive.
+ */
+export type DriveApp = "main" | "personal";
+export type DriveClient = { clientId: string; clientSecret: string };
+
+const clientId = (name: string) =>
+  z
+    .string()
+    .trim()
+    .regex(/\.apps\.googleusercontent\.com$/, `${name} must be a web client id`);
+const clientSecret = (name: string) => z.string().trim().min(10, `${name} is too short`);
+
 const driveEnvSchema = z.object({
-  [GOOGLE_OAUTH_CLIENT_ID]: z
-    .string()
-    .trim()
-    .regex(/\.apps\.googleusercontent\.com$/, `${GOOGLE_OAUTH_CLIENT_ID} must be a web client id`),
-  [GOOGLE_OAUTH_CLIENT_SECRET]: z
-    .string()
-    .trim()
-    .min(10, `${GOOGLE_OAUTH_CLIENT_SECRET} is too short`),
+  [GOOGLE_OAUTH_CLIENT_ID]: clientId(GOOGLE_OAUTH_CLIENT_ID),
+  [GOOGLE_OAUTH_CLIENT_SECRET]: clientSecret(GOOGLE_OAUTH_CLIENT_SECRET),
   // 32 random bytes, base64 (`openssl rand -base64 32`): the AES-256-GCM key for the tokens.
   [DRIVE_TOKEN_KEY]: z
     .string()
@@ -28,8 +39,22 @@ const driveEnvSchema = z.object({
     .refine((value) => decodedLength(value) === 32, `${DRIVE_TOKEN_KEY} must be 32 bytes, base64`),
 });
 
+const personalAppSchema = z.object({
+  [GOOGLE_PERSONAL_CLIENT_ID]: clientId(GOOGLE_PERSONAL_CLIENT_ID),
+  [GOOGLE_PERSONAL_CLIENT_SECRET]: clientSecret(GOOGLE_PERSONAL_CLIENT_SECRET),
+});
+
 export type DriveEnv =
-  | { mode: "on"; clientId: string; clientSecret: string; tokenKey: string }
+  | {
+      mode: "on";
+      tokenKey: string;
+      /** The app each connection is renewed with; null: its settings aren't here. */
+      apps: Record<DriveApp, DriveClient | null>;
+      /** What a new sign-in uses: the studio's own app as soon as its settings are here. */
+      connectWith: { app: DriveApp; client: DriveClient };
+      /** The studio's own app is half set up: the names of the missing or faulty values. */
+      personalFaults: string[];
+    }
   | { mode: "off"; reason: string };
 
 export function readDriveEnv(env: EnvSource = process.env): DriveEnv {
@@ -43,16 +68,52 @@ export function readDriveEnv(env: EnvSource = process.env): DriveEnv {
   }
   const parsed = driveEnvSchema.safeParse(raw);
   if (!parsed.success) {
-    // The names of the faulty values only, never the values.
-    const names = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
-    return { mode: "off", reason: `Google Drive settings are incomplete: ${names.join(", ")}.` };
+    const names = faultyNames(parsed.error).join(", ");
+    return { mode: "off", reason: `Google Drive settings are incomplete: ${names}.` };
   }
-  return {
-    mode: "on",
+  const main: DriveClient = {
     clientId: parsed.data[GOOGLE_OAUTH_CLIENT_ID],
     clientSecret: parsed.data[GOOGLE_OAUTH_CLIENT_SECRET],
-    tokenKey: parsed.data[DRIVE_TOKEN_KEY],
   };
+  const personal = readPersonalApp(env);
+  return {
+    mode: "on",
+    tokenKey: parsed.data[DRIVE_TOKEN_KEY],
+    apps: { main, personal: personal.client },
+    connectWith: personal.client
+      ? { app: "personal", client: personal.client }
+      : { app: "main", client: main },
+    personalFaults: personal.faults,
+  };
+}
+
+function readPersonalApp(env: EnvSource): { client: DriveClient | null; faults: string[] } {
+  const raw = {
+    [GOOGLE_PERSONAL_CLIENT_ID]: env[GOOGLE_PERSONAL_CLIENT_ID],
+    [GOOGLE_PERSONAL_CLIENT_SECRET]: env[GOOGLE_PERSONAL_CLIENT_SECRET],
+  };
+  if (Object.values(raw).every((value) => value === undefined || value.trim() === "")) {
+    return { client: null, faults: [] };
+  }
+  const parsed = personalAppSchema.safeParse(raw);
+  if (!parsed.success) return { client: null, faults: faultyNames(parsed.error) };
+  return {
+    client: {
+      clientId: parsed.data[GOOGLE_PERSONAL_CLIENT_ID],
+      clientSecret: parsed.data[GOOGLE_PERSONAL_CLIENT_SECRET],
+    },
+    faults: [],
+  };
+}
+
+/** The names of the faulty values only, never the values. */
+function faultyNames(error: z.ZodError): string[] {
+  return [...new Set(error.issues.map((issue) => String(issue.path[0])))];
+}
+
+/** `drive_account.oauth_app` as this version knows it; null: an app of a newer release. */
+export function driveApp(value: string | null | undefined): DriveApp | null {
+  return value === "main" || value === "personal" ? value : null;
 }
 
 function decodedLength(base64: string): number {

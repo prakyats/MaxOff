@@ -31,7 +31,8 @@ name is the first cell and the expiry the last, between the two `register` marke
   each environment named.
 - **Cloudflare Worker secrets** (`maxoff-staging`, `maxoff`): never set by hand. `deploy.yml` writes them at
   each deploy from the GitHub environment (`--secrets-file`; `SUPABASE_SECRET_KEY`, `SESSION_IP_HASH_SALT`,
-  the `S3_*` set from `R2_*`, `CRON_SECRET`, `RESEND_API_KEY`, `VAPID_PRIVATE_KEY`). So **a rotated value
+  the `S3_*` set from `R2_*`, `CRON_SECRET`, `RESEND_API_KEY`, `VAPID_PRIVATE_KEY`, the Google Drive set and
+  `UPLOAD_LINK_KEY`). So **a rotated value
   reaches production only with the next production deploy**, which is a `v*` tag the Owner makes and
   approves. Staging gets it on the next green `main`.
 - **Supabase dashboard:** the Auth SMTP password (a Resend key).
@@ -59,6 +60,13 @@ name is the first cell and the expiry the last, between the two `register` marke
 | `VAPID_PRIVATE_KEY` | GitHub `staging`, `production`; Worker secret | Signs Web Push messages | GitHub → Settings → Environments | Only if it leaked: a new pair on the Owner's laptop, update `VAPID_PRIVATE_KEY` and the variable `VAPID_PUBLIC_KEY` together, deploy. **Every phone must then turn notifications on again** (old subscriptions stop): tell the team first | none |
 | `BACKUP_R2_ACCESS_KEY_ID` | GitHub `backup` | The backup bucket `maxoff-backups-production` (the nightly upload and pruning) | GitHub → Settings → Environments → backup | Cloudflare → R2 → Manage R2 API Tokens → create a token, Object Read & Write, scoped to the backup bucket only; update both backup R2 names, run Actions → Backup → Run workflow, then delete the old token | unknown – Owner to fill |
 | `BACKUP_R2_SECRET_ACCESS_KEY` | GitHub `backup` | The other half of the backup bucket token | GitHub → Settings → Environments → backup | Rotates with `BACKUP_R2_ACCESS_KEY_ID` | unknown – Owner to fill |
+| `GOOGLE_OAUTH_CLIENT_ID` | GitHub `staging`, `production`; Worker secret | MaxOff's first Google app (v4.0): signs the Owner in to Drive and renews every connection it issued | GitHub → Settings → Environments | Does not rotate: a new app is a new connection | none |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | GitHub `staging`, `production`; Worker secret | The secret of that app | GitHub → Settings → Environments | Google Cloud console → the app's client → add a secret, update GitHub, deploy, then delete the old one. No reconnect needed | unknown – Owner to fill |
+| `GOOGLE_PERSONAL_CLIENT_ID` | GitHub `staging`, `production`; Worker secret | The studio's own Google app (v5.5, ADR-0020; optional): the same, for the whole Drive | GitHub → Settings → Environments | Does not rotate: a new app is a new connection. **Never remove it once the Owner has reconnected through it** | none |
+| `GOOGLE_PERSONAL_CLIENT_SECRET` | GitHub `staging`, `production`; Worker secret | The secret of that app | GitHub → Settings → Environments | As the first app's secret | unknown – Owner to fill |
+| `GOOGLE_DRIVE_API_KEY` | GitHub `staging`, `production`; Worker secret | An API key of the studio's own app's project, for pasted Drive links (v5.5, later; nothing reads it yet) | GitHub → Settings → Environments | Google Cloud console → APIs & Services → Credentials → a new key limited to the Google Drive API, update GitHub, deploy, then delete the old one | none |
+| `DRIVE_TOKEN_KEY` | GitHub `staging`, `production`; Worker secret | Seals the Drive connection and the upload addresses in the database (AES-256-GCM) | GitHub → Settings → Environments | A new `openssl rand -base64 32` on the Owner's laptop, then deploy, then Settings → Google Drive → Reconnect | none |
+| `UPLOAD_LINK_KEY` | GitHub `staging`, `production`; Worker secret | Makes the upload links (v4.5) | GitHub → Settings → Environments | A new `openssl rand -base64 32`, then deploy: every upload link stops, and the Admins make new ones | none |
 | Auth SMTP password | Supabase (each project) | Supabase Auth's own emails (password links) through Resend SMTP | Supabase → Authentication → Emails → SMTP settings | Resend → API Keys → a new key, paste it as the SMTP password, send yourself a "Forgot password" email, then delete the old key | unknown – Owner to fill |
 | age private key (`maxoff-backup.key`) | Offline, with the Owner | Decrypts the backups for a restore | The Owner's password manager and a printed copy | Only if it leaked: `age-keygen` a new pair, update the variable `BACKUP_AGE_RECIPIENT` in `backup`, keep the old key until the last old backup has aged out (31 days) | none |
 

@@ -1094,7 +1094,9 @@ export type Database = {
           connected_by: string;
           google_email: string;
           google_sub: string;
+          grant_ends_at: string | null;
           last_error: string | null;
+          oauth_app: string;
           org_id: string;
           quota_alert_level: number;
           quota_checked_at: string | null;
@@ -1114,7 +1116,9 @@ export type Database = {
           connected_by: string;
           google_email: string;
           google_sub: string;
+          grant_ends_at?: string | null;
           last_error?: string | null;
+          oauth_app?: string;
           org_id: string;
           quota_alert_level?: number;
           quota_checked_at?: string | null;
@@ -1134,7 +1138,9 @@ export type Database = {
           connected_by?: string;
           google_email?: string;
           google_sub?: string;
+          grant_ends_at?: string | null;
           last_error?: string | null;
+          oauth_app?: string;
           org_id?: string;
           quota_alert_level?: number;
           quota_checked_at?: string | null;
@@ -6648,18 +6654,33 @@ export type Database = {
       };
       digest_daily: { Args: { p_now?: string }; Returns: number };
       digest_weekly: { Args: { p_now?: string }; Returns: number };
-      drive_connect_complete: {
-        Args: {
-          p_access_enc: string;
-          p_email: string;
-          p_expires_at: string;
-          p_refresh_enc: string;
-          p_root_folder_id: string;
-          p_scopes: string[];
-          p_sub: string;
-        };
-        Returns: string;
-      };
+      drive_connect_complete:
+        | {
+            Args: {
+              p_access_enc: string;
+              p_email: string;
+              p_expires_at: string;
+              p_refresh_enc: string;
+              p_root_folder_id: string;
+              p_scopes: string[];
+              p_sub: string;
+            };
+            Returns: string;
+          }
+        | {
+            Args: {
+              p_access_enc: string;
+              p_email: string;
+              p_expires_at: string;
+              p_grant_ends_at: string;
+              p_oauth_app: string;
+              p_refresh_enc: string;
+              p_root_folder_id: string;
+              p_scopes: string[];
+              p_sub: string;
+            };
+            Returns: string;
+          };
       drive_disconnect: { Args: never; Returns: undefined };
       drive_folder_claim: {
         Args: {
