@@ -511,6 +511,8 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
         }
         if (entry.opening === opening) entry.opening = null;
         openWorked();
+        // Cancelled and added again since: this answers the old try, and the new one asks for itself.
+        if (entries.get(entry.item.key) !== entry) return;
         if ("refused" in opened) {
           // Final, even for a run that was paused meanwhile: no Google call, no report.
           forget(entry);

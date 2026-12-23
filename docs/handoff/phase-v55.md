@@ -45,9 +45,9 @@ From step 3 on, no release from before this one may run on production (`docs/run
 Rules: WORKFLOWS §5D, PERMISSIONS §1 (third column), DATA-MODEL §8c, ADR-0010 (amendment 2026-12-22, pasted links), ADR-0020 (amendment: the API key). On `uploads-one-place` and the two Google apps; it ships last.
 
 **Built**
-- `20261222135840_v55_drive_links`, pgTAP **212**: the three tables, who may paste, the copier's steps, Google's limits, the notices.
-- `20261222141406_v55_drive_links_handed_in`, pgTAP **213**: links in a version, Mark done, redo, on time and overdue, "Removed in Drive"; pgTAP **215**: the five-minute watch waits for nobody's lock.
-- `20261222175357_v55_job_runs`, pgTAP **214** (its own small commit): the three every-minute jobs say when they were called, and one that stops is told to us (WORKFLOWS §8).
+- `20261223030000_v55_drive_links`, pgTAP **212**: the three tables, who may paste, the copier's steps, Google's limits, the notices.
+- `20261223031000_v55_drive_links_handed_in`, pgTAP **213**: links in a version, Mark done, redo, on time and overdue, "Removed in Drive"; pgTAP **215**: the five-minute watch waits for nobody's lock.
+- `20261223032000_v55_job_runs`, pgTAP **214** (its own small commit): the three every-minute jobs say when they were called, and one that stops is told to us (WORKFLOWS §8).
 - `core/drive/copy.ts` (Google's side) and `pasted-link.ts` (what counts as a link); `modules/drive-links` (the every-minute job, `/api/cron/drive-copy`); `modules/handin/actions/drive-links.ts` (what a person taps).
 - `core/lib/one-truth.ts` `isTaskOverdue`: a task whose link was pasted in time isn't overdue while Google copies. Every screen and report that counts overdue goes through it or through the database's own rule; the contract test (151) holds one such task.
 - Late and overdue in three more places: the calendar (`dueLate`), the Owner's own tasks on Today, and the late report judge a task with a pasted link as every list does.

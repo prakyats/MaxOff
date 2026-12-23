@@ -74,7 +74,7 @@ unset PGPASSWORD
 -- 3. The pg_cron jobs, in the new project's SQL editor. restore.sh's last WARNING names every missing
 --    cron.schedule call: the cron schema is never dumped, and the restored migration history
 --    means the next `db push` re-runs nothing, so the migrations' calls are re-run here by hand.
---    All 16 jobs, as of v5.5's pasted Drive links (15 up to v4.10.0, checked 22 Dec 2026).
+--    All 17 jobs, as of v5.5's pasted Drive links: the same list as pgTAP 145 (tests/scheduled-jobs.test.ts keeps them equal).
 --    (The three extension lines are the ones of supabase/migrations/20260921151323_core_base.sql;
 --    each job's schedule is that of the migration that last sets it:
 --      absent_check                20260925010221_attendance_jobs.sql
@@ -84,8 +84,9 @@ unset PGPASSWORD
 --      cron_history_trim           20261016032240_p2_db_memory.sql
 --      cycle_close_prompt          20261008155951_client_work_alerts_answers.sql (08:05 IST)
 --      cycle_generate              20261008182234_client_work_morning_window.sql (00:00 IST, Q12 (b))
+--      digest_daily                20261222145526_v4102_morning_message_schedule.sql (08:00 IST)
 --      digest_weekly               20261016032240_p2_db_memory.sql
---      drive_links_watch           20261222135840_v55_drive_links.sql (v5.5; leave it out for an older dump)
+--      drive_links_watch           20261223031000_v55_drive_links_handed_in.sql (v5.5; leave it out for an older dump)
 --      end_not_recorded            20260927184255_start_end_day.sql
 --      eod_report                  20261007130000_eod_report_weekly_digest.sql
 --      expense_pay_day             20261208100000_v313_pay_day_reminder.sql
@@ -103,6 +104,7 @@ select cron.schedule('client_work_alerts', '30-55/5 2 * * *', $$select app.clien
 select cron.schedule('cron_history_trim', '15 22 * * *', $$select app.cron_history_trim(now())$$);
 select cron.schedule('cycle_close_prompt', '35 2 * * *', $$select app.cycle_close_prompt()$$);
 select cron.schedule('cycle_generate', '30 18 * * *', $$select app.cycle_generate()$$);
+select cron.schedule('digest_daily', '30 2 * * *', $$select public.digest_daily(now())$$);
 select cron.schedule('digest_weekly', '*/5 2-18 * * *', $$select public.digest_weekly(now())$$);
 select cron.schedule('drive_links_watch', '*/5 * * * *', $$select app.drive_links_watch(now())$$);
 select cron.schedule('end_not_recorded', '30 18 * * *', $$select app.end_not_recorded()$$);

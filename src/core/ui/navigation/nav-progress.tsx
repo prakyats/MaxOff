@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { systemClock } from "@/core/time/clock";
+import { noteActionAnswer, noteScreenAnswer } from "@/core/ui/connection/app-updated";
 import { Button } from "@/core/ui/primitives/button";
 
 import {
@@ -308,6 +309,7 @@ export function NavProgress() {
         // A revalidating answer re-draws this screen and empties the router's history cache.
         answer.then(
           (response) => {
+            noteActionAnswer(response.status);
             if (!actionEmptiesCaches(response.headers)) return;
             const at = now();
             freshness.emptied(at);
@@ -332,6 +334,7 @@ export function NavProgress() {
       };
       const send = () => {
         const answer = realFetch(input, init);
+        answer.then(noteScreenAnswer, () => {});
         endOnCompletion(answer, noteRouterFetchStarted());
         return answer;
       };

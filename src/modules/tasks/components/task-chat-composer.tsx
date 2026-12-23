@@ -3,7 +3,9 @@
 import { SendHorizontalIcon } from "lucide-react";
 import { type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 
+import { isSignedOutError } from "@/core/auth/signed-out";
 import { ActionStatus } from "@/core/ui/action/action-status";
+import { isStaleDeployError } from "@/core/ui/action/stale-deploy";
 import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { keyIntent } from "@/core/ui/keyboard/keys";
@@ -51,7 +53,8 @@ export function ChatComposer({
 }: {
   taskId: string;
   body: string;
-  onBodyChange: (body: string) => void;
+  /** The box's new words, or how to make them from the ones there now. */
+  onBodyChange: (body: string | ((now: string) => string)) => void;
   writingFor: string;
   onWritingForChange: (writingFor: string) => void;
   forOptions: { id: string; name: string }[];
@@ -70,18 +73,30 @@ export function ChatComposer({
   const [error, setError] = useState<string | null>(null);
   const action = useAction(
     async (sent: string, takeBack?: () => void) => {
+      // Not sent: its words go back to the box, above anything typed since. A message the feed never
+      // showed is still there.
+      const giveBack = () => {
+        if (!takeBack) return;
+        takeBack();
+        onBodyChange((since) => (since.trim() ? `${sent}\n${since}` : sent));
+      };
       const result = await addTaskComment({
         taskId,
         body: sent,
         onBehalfOf: writingFor === WRITING_AS_SELF ? null : writingFor,
+      }).catch((error: unknown) => {
+        // Nothing was sent (signed out, or a tab from before an update); the notice at the top says
+        // why. After a lost reply it may have been.
+        if (isSignedOutError(error) || isStaleDeployError(error)) giveBack();
+        throw error;
       });
       if (!result.ok) {
-        takeBack?.();
-        onBodyChange(sent);
+        giveBack();
         setError(result.error.fieldErrors?.body?.[0] ?? result.error.message);
         return;
       }
-      onBodyChange("");
+      // Shown in the feed, it left the box with the tap: what is there now is the next message.
+      if (!takeBack) onBodyChange("");
       // The saved message replaces it as the page re-reads; never left behind if that is slow.
       if (takeBack) window.setTimeout(takeBack, 5000);
       // Ready for the next message on a laptop (a clicked Send took the focus); on a phone the

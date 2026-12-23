@@ -9,6 +9,8 @@
  * What lives here is Google's protocol only. Who may upload where, and what a file must be, is the
  * caller's: a module passes an `UploadPolicy` and the folder id it has already authorised.
  */
+import { canBeSaved } from "@/core/lib/savable-text";
+
 import { googleOrigins } from "./endpoints";
 import { folderName } from "./folders";
 import { DriveApiError, DriveAuthError, type ErrorBody, type Fetch, FOLDER_MIME } from "./google";
@@ -82,7 +84,8 @@ function typeAllowed(mime: string, allowed: readonly string[] | undefined): bool
 
 /** The policy check alone, for a caller that wants to refuse before anything else. */
 export function checkPolicy(target: ResumableTarget, policy: UploadPolicy): PolicyRefusal | null {
-  if (!target.name || target.name.length > 255 || /[\u0000-\u001f]/.test(target.name)) {
+  const { name } = target;
+  if (!name || name.length > 255 || /[\u0000-\u001f]/.test(name) || !canBeSaved(name)) {
     return "bad_name";
   }
   if (!Number.isSafeInteger(target.size) || target.size <= 0) return "empty";
@@ -336,7 +339,7 @@ export type RecordedFile = { name: string | null; sizeBytes: number; parentId: s
 
 /**
  * Is this the file the row records? A file (never a folder) with its name and its size, in its folder.
- * Asked before a hand-in file is put in Drive's trash or brought back (v5.0 Leave out, Put back).
+ * Asked before a hand-in file is put in Drive's trash (v5.0 Leave out).
  */
 export function isRecordedFile(facts: FileFacts | null, row: RecordedFile): facts is FileFacts {
   return (
@@ -349,6 +352,17 @@ export function isRecordedFile(facts: FileFacts | null, row: RecordedFile): fact
     row.parentId !== null &&
     facts.parents.includes(row.parentId)
   );
+}
+
+/**
+ * Is this still that file, whatever it is called now and wherever it was moved? Asked before a hand-in
+ * file is brought back (v5.0 Put back). Its id is Google's own and never another file's, so with the
+ * size the row records it is the same file: somebody who restored it in Drive by hand may have renamed
+ * or moved it, and Put back refused it every time (22 Dec 2026). Bringing a file back takes nothing
+ * away; putting one in the trash asks more (`isRecordedFile`).
+ */
+export function isStillThatFile(facts: FileFacts | null, row: RecordedFile): facts is FileFacts {
+  return facts !== null && !facts.folder && facts.sizeBytes === row.sizeBytes;
 }
 
 /** A store of folders under one parent, keyed by a path ('' = the top folder itself). */

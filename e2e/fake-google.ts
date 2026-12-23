@@ -711,7 +711,12 @@ const server = createServer(async (req, res) => {
       violations.push(`a body of ${arrived} bytes for the range ${range}`);
       return json(res, 400, { error: { code: 400, message: "Body length does not match" } });
     }
-    if (session.received >= session.size && !session.fileId && born === resets) finish(session);
+    // Cancelled while its last bytes were on the line (or already in this server's buffer, the page
+    // long gone): as at Google, a cancelled session never becomes a file. Nor does one from before a
+    // `reset`.
+    if (!sessions.has(url.searchParams.get("upload_id") ?? ""))
+      return json(res, 404, { error: { code: 404, message: "Session gone" } });
+    if (session.received >= session.size && !session.fileId) finish(session);
     return answerStatus();
   }
 

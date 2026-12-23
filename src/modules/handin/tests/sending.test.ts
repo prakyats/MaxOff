@@ -4,6 +4,7 @@ import type { Result } from "@/core/errors/result";
 import type * as Upload from "@/core/upload";
 import type { SendChunk } from "@/core/upload";
 import { anySending } from "@/core/upload/sending";
+import { signedOutShown } from "@/core/ui/connection/app-updated";
 
 /**
  * The card's own store and engine on a MaxOff and a Google kept in memory (`handin_file_start` and its
@@ -32,6 +33,8 @@ const world = {
   /** Google takes no new file for a moment. */
   busy: false,
   damaged: false,
+  /** The person's session has ended. */
+  signedOut: false,
   hashed: 0,
   cancelled: 499,
   /** Starts asked for. */
@@ -98,6 +101,7 @@ function answerStart(body: Body): Result<unknown> {
 vi.mock("@/core/http/background", () => ({
   postInBackground: async (path: string, body: Body): Promise<Result<unknown>> => {
     await Promise.resolve();
+    if (world.signedOut) return { ok: false, error: { code: "UNAUTHENTICATED", message: "" } };
     if (path === "/api/handin/start") {
       const answer = answerStart(body);
       await world.answers;
@@ -146,7 +150,7 @@ vi.mock("@/core/upload", async (original) => ({
   },
 }));
 
-const { addFiles, addingFor, dropUnknown, sendAgain, stopSending } =
+const { addFiles, addingFor, dropUnknown, sendAgain, settleLeaving, stopSending } =
   await import("../components/adding");
 const { uploadRows } = await import("../domain/rows");
 // It loads after the page there; here it is ready, so no test waits for the import.
@@ -194,6 +198,7 @@ beforeEach(() => {
     down: false,
     busy: false,
     damaged: false,
+    signedOut: false,
     hashed: 0,
     cancelled: 499,
   });
@@ -374,6 +379,50 @@ describe("sending files to a task", () => {
     await until("in", () => status("draft.mp4") === "in");
   });
 
+  it.each(["waits for Google", "is sent"])(
+    "left out by somebody else while it %s: it stops as the page says so, and picked again it is a new file",
+    async (how) => {
+      const go = hold();
+      world.busy = how === "waits for Google";
+      addFiles(adding(), [photo("draft.mp4")], nothing);
+      await until("MaxOff knows it", () => adding().files.get(keyOf("draft.mp4"))?.id !== null);
+      const first = row("draft.mp4").id;
+      leaveOut("draft.mp4");
+      settleLeaving(adding(), [first]);
+      expect(shown()).toEqual([]);
+      expect(anySending()).toBe(false);
+
+      addFiles(adding(), [photo("draft.mp4")], { inDrive: new Set(), out: new Set([first]) });
+      world.busy = false;
+      go();
+      await until("in", () => status("draft.mp4") === "in", 1000);
+      expect(world.rows.map((one) => one.state)).toEqual(["left_out", "done"]);
+    },
+  );
+
+  it("picked again while MaxOff still answers for the one before: that answer changes nothing", async () => {
+    world.busy = true;
+    addFiles(adding(), [photo("draft.mp4")], nothing);
+    await until("Google's pause", () => adding().view.hold === "busy");
+    const first = row("draft.mp4").id;
+    // It asks again by itself. Before the answer comes it is left out elsewhere, and picked again here.
+    const answer = hold("answers");
+    const asked = world.starts;
+    await until("asked again", () => world.starts > asked, 5000);
+    leaveOut("draft.mp4");
+    settleLeaving(adding(), [first]);
+    addFiles(adding(), [photo("draft.mp4")], nothing);
+    world.busy = false;
+    const ids: (string | null)[] = [];
+    adding().listeners.add(() => ids.push(adding().files.get(keyOf("draft.mp4"))?.id ?? null));
+    answer();
+    await until("in", () => status("draft.mp4") === "in", 1000);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(ids).not.toContain(first);
+    expect(world.rows.map((one) => one.state)).toEqual(["left_out", "done"]);
+    expect(world.starts).toBe(asked + 2);
+  });
+
   it("in Drive already, by a colleague a moment ago: the card is told which", async () => {
     world.rows.push({
       id: "theirs",
@@ -389,6 +438,24 @@ describe("sending files to a task", () => {
     await until("told", () => said.length > 0);
     expect(said).toEqual(["logo.png"]);
     expect(status("logo.png")).toBeNull();
+  });
+
+  it("signed out meanwhile: the files wait, the notice says why, and they go on once the person is back", async () => {
+    const go = hold();
+    addFiles(adding(), [photo("a.jpg")], nothing);
+    await until("on its way", () => adding().files.get(keyOf("a.jpg"))?.id !== null);
+    world.signedOut = true;
+    go();
+    addFiles(adding(), [photo("b.jpg")], nothing);
+    await until("said", () => signedOutShown());
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(shown().map((one) => one.status)).not.toContain("not_added");
+    expect(world.rows.map((one) => one.state)).toEqual(["uploading"]);
+
+    world.signedOut = false;
+    const bothIn = () => world.rows.filter((one) => one.state === "done").length === 2;
+    await until("both in", bothIn, 1000);
+    expect(signedOutShown()).toBe(false);
   });
 
   it("the app around the card knows while files are on their way, and when they are all in", async () => {

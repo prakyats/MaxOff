@@ -20,7 +20,118 @@ describe("scrubString", () => {
     expect(scrubString("Phone 9876543210 invalid")).toBe(`Phone ${SCRUBBED} invalid`);
   });
 
+  it("replaces a phone number however it is spaced, and one from another country", () => {
+    for (const phone of [
+      "98765 43210",
+      "+91 98765-43210",
+      "+919876543210",
+      "919876543210",
+      "098765 43210",
+      "9876 543 210",
+      "(98765) 43210",
+      "(080) 41234567",
+      "022-2345 6789",
+      "0484 2345678",
+      "+44 20 7946 0958",
+      "98765  43210",
+      "98765.43210",
+      "98765/43210",
+      "04842345678",
+    ]) {
+      expect(scrubString(`Call ${phone} now`), phone).toBe(`Call ${SCRUBBED} now`);
+    }
+  });
+
+  it("replaces an amount written with no sign", () => {
+    for (const amount of ["12,000", "1,20,000.50", "500/-", "2.5 lakh", "3 crores"]) {
+      expect(scrubString(`Paid ${amount} on Monday`), amount).toBe(`Paid ${SCRUBBED} on Monday`);
+    }
+  });
+
+  it("replaces quoted values and a row's values, and keeps the names of code", () => {
+    const cases: [string, string][] = [
+      [
+        'invalid input syntax for type uuid: "asha"',
+        `invalid input syntax for type uuid: "${SCRUBBED}"`,
+      ],
+      ["No task called 'Asha's reel' here", `No task called '${SCRUBBED}' here`],
+      ["No client “Sharma Wedding”", `No client “${SCRUBBED}”`],
+      ["Key (name)=(Sharma (Pune)) already exists.", `Key (name)=(${SCRUBBED}) already exists.`],
+      ["Failing row contains (7, Asha Rao, null).", `Failing row contains (${SCRUBBED}).`],
+      ["Failing row contains (7, Asha Ra", `Failing row contains (${SCRUBBED})`],
+      [
+        `Unexpected token 'A', "Asha Rao i"... is not valid JSON`,
+        `Unexpected token '${SCRUBBED}', "${SCRUBBED}"... is not valid JSON`,
+      ],
+      // A quote that closes on another line, or never.
+      ['No task called "Asha\nRao" here', `No task called "${SCRUBBED}" here`],
+      ['No task called "Asha Rao', `No task called "${SCRUBBED}"`],
+      [
+        'column "title" is long: "Asha\nRao" and "Ravi"',
+        `column "title" is long: "${SCRUBBED}" and "${SCRUBBED}"`,
+      ],
+      ["No task called “Asha\nRao” here", `No task called "${SCRUBBED}" here`],
+      ["No task called ‘Asha\nRao’ here", `No task called "${SCRUBBED}" here`],
+      // What is set aside comes back in its own place, also past a quote that swallowed one.
+      [
+        'insert "Asha\nrelation "tasks" Rao" broke constraint "clients_name_key"',
+        `insert "${SCRUBBED}" broke constraint "clients_name_key"`,
+      ],
+      // A row's values over two lines.
+      [
+        "Key (full_name)=(Asha\nRao) already exists.",
+        `Key (full_name)=(${SCRUBBED}) already exists.`,
+      ],
+      ["Failing row contains (1, Asha\nRao", `Failing row contains (${SCRUBBED})`],
+    ];
+    for (const [text, expected] of cases) expect(scrubString(text)).toBe(expected);
+    for (const kept of [
+      'duplicate key value violates unique constraint "clients_name_key"',
+      'null value in column "title" of relation "tasks" violates not-null constraint',
+      "Could not find the 'full_name' column of 'members' in the schema cache",
+      "Cannot read properties of undefined (reading 'map')",
+      "Cannot destructure property 'rows' of 'data' as it is undefined.",
+      "Failed to execute 'insertBefore' on 'Node': The node is not a child of this node.",
+      "undefined is not an object (evaluating 'e.list.map((t) => t.id)')",
+      "undefined is not an object (evaluating 'n=(0,a.b)(e)')",
+      "Could not find a relationship between 'tasks' and 'members' in the schema cache",
+      'record "new" has no field "client_id"',
+      'column reference "id" is ambiguous',
+      "Unexpected token '<'",
+      "The app can't reach the server and won't retry",
+    ]) {
+      expect(scrubString(kept)).toBe(kept);
+    }
+  });
+
+  it("cuts a file's own name from its storage address", () => {
+    const key = "3f1c2a9e-1b2c-4d3e-8f90-123456789abc/2026/12/7a1c2a9e-1b2c-4d3e-8f90-123456789abc";
+    expect(
+      scrubString(`PutObject failed (403): <Key>maxoff/${key}/Asha's #1 photo.jpg</Key>`),
+    ).toBe(`PutObject failed (403): <Key>maxoff/${key}/${SCRUBBED}</Key>`);
+    expect(scrubUrl(`https://r2.example/maxoff/${key}/Asha%20Rao.jpg?X-Amz-Signature=1`)).toBe(
+      `https://r2.example/maxoff/${key}/${SCRUBBED}`,
+    );
+    expect(scrubUrl("https://files.example/Asha%20Rao/list")).toBe(
+      `https://files.example/${SCRUBBED}/list`,
+    );
+  });
+
+  it("reads the start of a very long text, and at once", () => {
+    for (const long of ["a".repeat(500_000), "1,".repeat(250_000), '"'.repeat(500_001)]) {
+      const started = performance.now();
+      expect(scrubString(`Asha's file: "Rao" ${long}`)).toContain(`"${SCRUBBED}"`);
+      expect(performance.now() - started).toBeLessThan(1_000);
+    }
+  });
+
   it("keeps ordinary text, ids and short numbers", () => {
+    for (const id of [
+      "/tasks/98765432-1098-4765-8432-109876543210",
+      "10000000-0000-4000-8000-000000000001 at 2026-12-22 21:10:05",
+    ]) {
+      expect(scrubString(id)).toBe(id);
+    }
     expect(scrubString("Shoot at Rsvp Studio")).toBe("Shoot at Rsvp Studio");
     expect(scrubString("Task Noted")).toBe("Task Noted");
     expect(scrubString("task 12345 in state submitted")).toBe("task 12345 in state submitted");
@@ -100,7 +211,7 @@ describe("scrubUrl", () => {
 });
 
 describe("scrubValue", () => {
-  it("replaces financial keys at any depth, in objects and arrays", () => {
+  it("replaces financial and personal keys at any depth, in objects and arrays", () => {
     const input = {
       task: { title: "Edit reel", client: "Acme" },
       project: { billing_category: "retainer", items: [{ id: 1, amount: 5000 }] },
@@ -108,7 +219,7 @@ describe("scrubValue", () => {
       rates: [{ rate: 1 }],
     };
     expect(scrubValue(input)).toEqual({
-      task: { title: "Edit reel", client: "Acme" },
+      task: { title: SCRUBBED, client: SCRUBBED },
       project: { billing_category: SCRUBBED, items: [{ id: 1, amount: SCRUBBED }] },
       meta: { nested: { deeper: { totalValue: SCRUBBED } } },
       rates: SCRUBBED,
@@ -116,8 +227,8 @@ describe("scrubValue", () => {
   });
 
   it("scrubs strings wherever they sit", () => {
-    expect(scrubValue({ note: "a@b.co paid ₹5", list: ["Rs 9"] })).toEqual({
-      note: `${SCRUBBED} paid ${SCRUBBED}`,
+    expect(scrubValue({ message: "a@b.co paid ₹5", list: ["Rs 9"] })).toEqual({
+      message: `${SCRUBBED} paid ${SCRUBBED}`,
       list: [SCRUBBED],
     });
   });
@@ -154,7 +265,7 @@ describe("scrubBreadcrumb", () => {
         response_body_size: 12,
       },
     };
-    expect(scrubBreadcrumb(crumb).data).toEqual({
+    expect(scrubBreadcrumb(crumb)?.data).toEqual({
       method: "POST",
       status_code: 200,
       url: "https://x.supabase.co/rest/v1/items",
@@ -166,20 +277,81 @@ describe("scrubBreadcrumb", () => {
       category: "navigation",
       data: { from: "/reports?client=Acme", to: "/tasks/1?value=9" },
     };
-    expect(scrubBreadcrumb(crumb).data).toEqual({ from: "/reports", to: "/tasks/1" });
+    expect(scrubBreadcrumb(crumb)?.data).toEqual({ from: "/reports", to: "/tasks/1" });
   });
 
-  it("scrubs financial keys and messages on other breadcrumbs", () => {
+  it("scrubs keys and messages on other breadcrumbs", () => {
     const crumb: Breadcrumb = {
-      category: "ui.click",
-      message: "Approve ₹4,000",
-      data: { label: "Approve", amount: 4000 },
+      category: "sentry.event",
+      message: "Error: paid ₹4,000",
+      data: { label: "Approve", amount: 4000, state: "submitted" },
     };
     expect(scrubBreadcrumb(crumb)).toEqual({
-      category: "ui.click",
-      message: `Approve ${SCRUBBED}`,
-      data: { label: "Approve", amount: SCRUBBED },
+      category: "sentry.event",
+      message: `Error: paid ${SCRUBBED}`,
+      data: { label: SCRUBBED, amount: SCRUBBED, state: "submitted" },
     });
+  });
+
+  it("keeps the server SDK's requests to method, status and path too (its category is http)", () => {
+    const crumb: Breadcrumb = {
+      category: "http",
+      type: "http",
+      data: {
+        "http.method": "GET",
+        status_code: 200,
+        url: "https://x.supabase.co/rest/v1/members",
+        "http.query": "?full_name=ilike.*asha*",
+      },
+    };
+    expect(scrubBreadcrumb(crumb)?.data).toEqual({
+      method: "GET",
+      status_code: 200,
+      url: "https://x.supabase.co/rest/v1/members",
+    });
+  });
+
+  it("leaves out what was logged", () => {
+    const crumb: Breadcrumb = {
+      category: "console",
+      message: "Asha",
+      data: { arguments: ["Asha"] },
+    };
+    expect(scrubBreadcrumb(crumb)).toBeNull();
+    expect(scrubEvent({ type: undefined, breadcrumbs: [crumb] }).breadcrumbs).toEqual([]);
+  });
+
+  it("says a tap by tag and data-slot, read from the element, and never by its label", () => {
+    const element = (tagName: string, attributes: Record<string, string>, parentNode?: object) => ({
+      tagName,
+      parentNode,
+      getAttribute: (name: string) => attributes[name] ?? null,
+    });
+    const page = element("MAIN", { "data-slot": "task-page" }, element("BODY", {}));
+    const plain = element("DIV", { "aria-label": "Asha Rao" }, page);
+    const target = element(
+      "BUTTON",
+      {
+        "data-slot": "row-menu",
+        "aria-label": "Actions for Asha Rao",
+        title: "Asha Rao",
+        name: "asha",
+      },
+      plain,
+    );
+    const crumb: Breadcrumb = {
+      category: "ui.click",
+      message: 'div[aria-label="Asha Rao"] > button[aria-label="Actions for Asha Rao"]',
+      data: { "ui.component_name": "Asha" },
+    };
+    const tapped = scrubBreadcrumb(crumb, { event: { target } });
+    expect(tapped).toEqual({
+      category: "ui.click",
+      message: 'main[data-slot="task-page"] > button[data-slot="row-menu"]',
+    });
+    // The event's own pass has no element: a line already in that shape stays, any other goes.
+    expect(scrubBreadcrumb(tapped!)).toEqual(tapped);
+    expect(scrubBreadcrumb(crumb)).toEqual({ category: "ui.click", message: SCRUBBED });
   });
 });
 
@@ -229,7 +401,7 @@ describe("scrubEvent", () => {
     const out = scrubEvent(event);
     expect(out.message).toBe(`Item worth ${SCRUBBED}`);
     expect(out.extra).toEqual({ item: { id: 7, price: SCRUBBED } });
-    expect(out.contexts).toEqual({ form: { revenue: SCRUBBED, note: "ok" } });
+    expect(out.contexts).toEqual({ form: { revenue: SCRUBBED, note: SCRUBBED } });
     expect(out.tags).toEqual({ runtime: "server", billing: SCRUBBED });
     expect(out.breadcrumbs).toEqual([{ category: "log", data: { amount: SCRUBBED } }]);
     expect(out.exception?.values).toEqual([

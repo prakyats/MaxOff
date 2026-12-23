@@ -15,6 +15,11 @@ describe("what a refusal to take a file means", () => {
   it.each([
     ["the per-minute limit, which has the daily limit's reason", PER_MINUTE, "busy"],
     [
+      "the per-user limit in the words of Google's guide",
+      new DriveApiError("User Rate Limit Exceeded", 403, "userRateLimitExceeded"),
+      "busy",
+    ],
+    [
       "the project's rate",
       new DriveApiError("Rate Limit Exceeded", 403, "rateLimitExceeded"),
       "busy",
@@ -87,13 +92,6 @@ describe("the daily limit is asked about once more before it is believed", () =>
     });
   });
 
-  it("the form in Google's guide counts too, in any case", async () => {
-    const short = new DriveApiError("User Rate Limit Exceeded", 403, "userRateLimitExceeded");
-    expect((await open([short, short])) as object).toMatchObject({
-      error: { name: "DriveDailyLimitError" },
-    });
-  });
-
   it("a burst that has passed: the file goes on", async () => {
     expect(await open([DAILY, "session"])).toEqual({ value: "session", calls: 2 });
   });
@@ -105,6 +103,10 @@ describe("the daily limit is asked about once more before it is believed", () =>
 
   it.each([
     ["the per-minute limit", PER_MINUTE],
+    [
+      "the per-user limit in the words of Google's guide",
+      new DriveApiError("User Rate Limit Exceeded", 403, "userRateLimitExceeded"),
+    ],
     ["a refused grant", new DriveAuthError("Google refused the access token")],
     ["another error", new Error("fetch failed")],
   ])("%s is never asked twice here", async (_, error) => {

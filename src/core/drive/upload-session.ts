@@ -40,6 +40,7 @@ import {
   type FileSeen,
   filesSeen,
   isRecordedFile,
+  isStillThatFile,
   isUploadAddress,
   openResumableSession,
   type RecordedFile,
@@ -446,9 +447,10 @@ export class NotTheRecordedFileError extends Error {
 
 /**
  * v5.0 Leave out and Put back (owner 18 Dec 2026): a file MaxOff made goes to Drive's trash, or out
- * of it, on the organisation's connected account. Only the file the row records is moved: Google is
- * asked first (`isRecordedFile`), and anything else throws `NotTheRecordedFileError`. Throws when
- * there is no usable connection or Drive refuses, so the caller keeps the step for a retry.
+ * of it, on the organisation's connected account. Google is asked first: into the trash goes only the
+ * file exactly as the row records it (`isRecordedFile`), out of it also one renamed or moved by hand
+ * (`isStillThatFile`); anything else throws `NotTheRecordedFileError`. Throws when there is no usable
+ * connection or Drive refuses, so the caller keeps the step for a retry.
  */
 export async function driveSetTrashed(input: {
   service: ServiceSupabase;
@@ -466,7 +468,8 @@ export async function driveSetTrashed(input: {
     { service: input.service, row, fetchImpl: input.fetchImpl, now: input.now },
     async (connection) => {
       const facts = await fileFacts(input.fetchImpl, connection.accessToken, input.driveFileId);
-      if (!isRecordedFile(facts, input.recorded)) {
+      const isIt = input.trashed ? isRecordedFile : isStillThatFile;
+      if (!isIt(facts, input.recorded)) {
         throw new NotTheRecordedFileError(
           facts === null && connection.accountId === input.accountId,
         );

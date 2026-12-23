@@ -1,8 +1,10 @@
 import { z } from "zod";
 
+import { businessDate } from "@/core/time/business-date-schema";
+
 import { CLAIM_AMOUNT_LIMIT, CLAIM_NOTE_MAX_LENGTH } from "./claims";
 
-const isoDate = z.iso.date({ error: "Pick the day of the expense." });
+const isoDate = businessDate("Pick the day of the expense.");
 
 /**
  * At most two decimals, read in paise with a tolerance: `150.1 * 100` is 15009.999999999998 in
@@ -50,7 +52,7 @@ export type RejectClaimInput = z.input<typeof rejectClaimSchema>;
 /** Mark paid: one claim or several at once, on a date (default today, IST). */
 export const markPaidSchema = z.object({
   claimIds: z.array(z.uuid()).min(1, "Nothing to mark paid.").max(200),
-  paidOn: z.iso.date({ error: "Pick the payment date." }).nullable().default(null),
+  paidOn: businessDate("Pick the payment date.").nullable().default(null),
 });
 export type MarkPaidInput = z.input<typeof markPaidSchema>;
 

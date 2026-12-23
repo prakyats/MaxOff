@@ -4,7 +4,7 @@ import { toast } from "sonner";
 // brings zod and server error reporting into every screen that shows a toast (task 2.8).
 import { ERROR_MESSAGES } from "@/core/errors/codes";
 import type { Result, ResultError } from "@/core/errors/result";
-import { isNetworkError, NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
+import { thrownMessage } from "@/core/ui/action/network-error";
 
 /**
  * Turns an action's error into toast copy. Shows the raiser's own message when it has one
@@ -60,5 +60,5 @@ export function toastResult<T>(
  * (a row's button; a form or a confirmation uses `useAction` with `ActionStatus`).
  */
 export function toastThrown(error: unknown): void {
-  toast.error(isNetworkError(error) ? NETWORK_ERROR_MESSAGE : ERROR_MESSAGES.INTERNAL);
+  toast.error(thrownMessage(error));
 }

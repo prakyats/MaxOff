@@ -30,11 +30,11 @@ beforeEach(() => {
 
 describe("the every-minute jobs say when they were called", () => {
   it("covers every job of that timer, in the Worker, its route and the database alike", () => {
-    const routes = /"\* \* \* \* \*": \[([^\]]*)\]/.exec(file("worker/index.js"))![1]!;
+    const routes = /"\* \* \* \* \*": \[([^\]]*)\]/.exec(file("worker/entry.js"))![1]!;
     expect([...routes.matchAll(/\/api\/cron\/([a-z-]+)/g)].map((found) => found[1]).sort()).toEqual(
       Object.values(JOBS).sort(),
     );
-    const migration = file("supabase/migrations/20261222175357_v55_job_runs.sql");
+    const migration = file("supabase/migrations/20261223032000_v55_job_runs.sql");
     for (const [job, route] of Object.entries(JOBS)) {
       expect(file(`src/app/api/cron/${route}/route.ts`)).toContain(`await jobRan("${job}")`);
       expect(migration).toContain(`('${job}', interval`);

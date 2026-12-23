@@ -57,6 +57,7 @@ describe("opening a resumable session", () => {
     [{ name: "" }, {}, "bad_name"],
     [{ name: "x".repeat(256) }, {}, "bad_name"],
     [{ name: "bad\u0007name.mov" }, {}, "bad_name"],
+    [{ name: "half\ud83dname.mov" }, {}, "bad_name"],
     [{ size: 0 }, {}, "empty"],
     [{ size: 1.5 }, {}, "empty"],
     [{ size: 2_000 }, { maxBytes: 1_000 }, "too_big"],

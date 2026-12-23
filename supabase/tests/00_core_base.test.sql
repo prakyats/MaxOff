@@ -247,7 +247,9 @@ insert into app_internal values
   -- and in a hand-in (migration v55_drive_links_handed_in, pgTAP 213): what Mark done waits for, when a version
   -- was all there, the trigger that keeps tasks.copying_since, and a version's links as handin_versions reads them
   ('drive_links_wait_for'), ('drive_links_judged_at'), ('drive_links_copying'), ('drive_links_read'), ('drive_copying_on'),
-  ('drive_copying_since');
+  ('drive_copying_since'),
+  -- v7.5: the limits on write, trigger functions nobody calls (migration v75_write_limits, pgTAP 202)
+  ('write_texts'), ('write_dates'), ('write_comment_pace');
   -- 3c.1 (contract migration): attendance_logout and logout_not_recorded are gone with the 2.x gate.
 select is(
   (select count(*) from pg_proc p
@@ -268,7 +270,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 214::bigint,
+             and p.proname in (select name from app_internal)), 217::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

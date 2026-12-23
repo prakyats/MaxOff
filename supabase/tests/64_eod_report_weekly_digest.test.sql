@@ -8,7 +8,7 @@
 -- only, the zero skip, an Owner-set cutoff. (6) eod_report_preview per role. (7) digest_weekly: the
 -- digest day at 08:00 IST, not before yesterday's report is saved, the seven-day window from the
 -- saved reports only, one a day at most (65: the window since the last digest), the zero skip, the preview per role, email_claim takes it first.
--- (8) The schedule: digest_daily unscheduled, eod_report and digest_weekly every 5 minutes.
+-- (8) The schedule: eod_report and digest_weekly every 5 minutes, digest_daily beside them.
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
@@ -520,8 +520,9 @@ select results_eq(
   $$ values ('digest_weekly', '*/5 2-18 * * *', 'select public.digest_weekly(now())', true),
             ('eod_report', '*/5 * * * *', 'select app.eod_report()', true) $$,
   'pg_cron runs eod_report every 5 minutes and digest_weekly every 5 minutes from 07:30 to 00:25 IST (since migration p2_db_memory, pgTAP 80; each acts once its setting''s time has passed)');
-select is((select count(*) from cron.job where jobname = 'digest_daily'), 0::bigint, 'digest_daily is unscheduled (the function stays as history)');
-select ok(has_function_privilege('service_role', 'public.digest_daily(timestamptz)', 'execute'), 'and still callable by hand as history');
+select is((select count(*) from cron.job where jobname = 'digest_daily'), 1::bigint,
+  'digest_daily is scheduled beside it: the Owner''s morning message since v3.1, sent since v4.10.2 (pgTAP 55)');
+select ok(has_function_privilege('service_role', 'public.digest_daily(timestamptz)', 'execute'), 'and the service role may call it');
 
 select * from finish();
 rollback;

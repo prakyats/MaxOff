@@ -86,6 +86,45 @@ test.describe("production build", () => {
     expect(response.headers().location).toMatch(/\/login$/);
   });
 
+  test("a POST goes on only where its page takes one (v7.5)", async ({ request }) => {
+    const action = { "next-action": "0".repeat(42), "content-type": "text/plain;charset=UTF-8" };
+    const post = (path: string, data = "[]") =>
+      request.post(path, { headers: action, data, maxRedirects: 0 });
+
+    // Signed out, a member's page: the caller is told so, in the plain words Next hands on.
+    const today = await post("/today?tab=people");
+    expect(today.status()).toBe(401);
+    expect(today.headers()["content-type"]).toBe("text/plain");
+    expect(await today.text()).toBe("Signed out of MaxOff");
+    expect(today.headers()["x-frame-options"]).toBe("DENY");
+    // Anything but an action follows a redirect that makes it a GET.
+    const form = await request.post("/today", { form: { a: "1" }, maxRedirects: 0 });
+    expect(form.status()).toBe(303);
+    expect(form.headers().location).toMatch(/\/login\?next=%2Ftoday$/);
+
+    // No form of its own: the upload page, a handler, the offline page, a file, a page's address
+    // that ends like a file's.
+    for (const path of [
+      "/upload",
+      "/offline",
+      "/api/health",
+      "/api/no-such-route",
+      "/sw.js",
+      "/icons/icon-192.png",
+      "/_next/static/none.js",
+      "/tasks/none.png",
+    ]) {
+      expect((await post(path)).status(), path).toBe(404);
+    }
+
+    // Sign in takes its own short form: a longer one is refused, and an old tab's still reaches
+    // Next, whose answer is what "MaxOff was updated" is shown for.
+    expect((await post("/login", "x".repeat(16 * 1024 + 1))).status()).toBe(413);
+    const old = await post("/login");
+    expect(old.status()).toBe(404);
+    expect(old.headers()["x-nextjs-action-not-found"]).toBe("1");
+  });
+
   test("/login renders without a session and carries no preview member", async ({ request }) => {
     const response = await request.get("/login", { maxRedirects: 0 });
     expect(response.status()).toBe(200);

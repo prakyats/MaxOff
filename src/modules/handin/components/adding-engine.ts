@@ -1,7 +1,9 @@
 "use client";
 
+import { SIGNED_OUT_STATUS } from "@/core/auth/signed-out";
 import type { Result } from "@/core/errors/result";
 import { postInBackground } from "@/core/http/background";
+import { noteActionAnswer } from "@/core/ui/connection/app-updated";
 import {
   createFileHasher,
   createUploadEngine,
@@ -28,11 +30,16 @@ function digestOf(file: Blob): Promise<string | null> {
 
 /**
  * What MaxOff answered. No answer at all is thrown, so the engine asks again by itself, further and
- * further apart (a file whose end never arrives would stay "Uploading" there). A refusal is an answer.
+ * further apart (a file whose end never arrives would stay "Uploading" there). So is a session that has
+ * ended: the notice at the top says it (v7.5), and the files go on once the person is signed in again, from
+ * another tab. A refusal is an answer.
  */
 async function answered<T>(path: string, body: unknown): Promise<Result<T>> {
   const result = await postInBackground<T>(path, body);
-  if (!result.ok && result.error.code === "INTERNAL") throw new Error(`${path} got no answer`);
+  const signedOut = !result.ok && result.error.code === "UNAUTHENTICATED";
+  if (result.ok || signedOut) noteActionAnswer(signedOut ? SIGNED_OUT_STATUS : 200);
+  if (signedOut || (!result.ok && result.error.code === "INTERNAL"))
+    throw new Error(`${path} got no answer`);
   return result;
 }
 
@@ -89,6 +96,8 @@ export function startEngine(adding: Adding): UploadEngine {
         // The file this carries on with: somebody may have left it out while it was sent, or waited.
         ...(file?.id ? { fileId: file.id } : {}),
       });
+      // Stopped and picked again since: this answers the pick before, and the new one asks for itself.
+      if (adding.items.get(item.key) !== item) return { refused: "left_out" };
       if (!result.ok) return { refused: "stopped" };
       const answer = result.data;
       if (answer.kind === "open" || answer.kind === "wait") {

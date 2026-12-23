@@ -61,8 +61,13 @@ const COUNT_DOT: Record<CountTone | "zero", string> = {
   zero: "bg-muted-foreground/40",
 };
 
-/** v3.2.1: the Owner's three big counts (In, Not started, On leave) in equal columns, inside the card. */
-const TODAY_GRID = "grid grid-cols-3 gap-1 p-1";
+/**
+ * v3.2.1: the Owner's three big counts (In, Not started, On leave) in equal columns, inside the
+ * card. Under 15rem (200 % text on a phone, §14.2 i) as many columns as hold a whole label, so
+ * "Not started" and "On leave" never print over each other (fix-taps-text, 22 Dec 2026).
+ */
+const TODAY_GRID =
+  "grid grid-cols-3 gap-1 p-1 @max-[15rem]:grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))]";
 /** One count: the dot and the number (20 px, one step up: PP-today-3) on a 28px line, the label
  * under it; 44px tall at least. */
 const COUNT_CELL =

@@ -1455,6 +1455,133 @@ test.describe("adding files (fake Google)", () => {
     ]);
   });
 
+  /** A task's recorded files, in the order they were added. */
+  const recorded = (taskId: string) =>
+    serviceSelect<{ id: string; name: string; state: string }>(
+      `handin_files?task_id=eq.${taskId}&select=id,name,state&order=created_at,name`,
+    );
+  const states = async (taskId: string) =>
+    (await recorded(taskId)).map((file) => `${file.name} ${file.state}`);
+  /** The task's files the fake Drive holds (its folders have other names). */
+  const driveNames = async () =>
+    (await fakeState()).files.map((file) => file.name).filter((name) => name.startsWith("v1 - "));
+
+  /** The task open with Google's daily limit on, and the page's own clock to move on by hand. */
+  async function openLimited(page: Page, info: TestInfo, title: string) {
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}${title}`);
+    await started(taskId);
+    await page.clock.install();
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    await fakeGoogle("daily-limit/on");
+    return { taskId, foot: place(page).locator('[data-slot="uploads-keep-open"]') };
+  }
+
+  test("left out on another device while it waits for Google: it stops here too; picked again, it goes", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const { taskId, foot } = await openLimited(page, info, "elsewhere waits");
+    await addFiles(page, [
+      { name: "stays-out.jpg", bytes: 1600 },
+      { name: "again.jpg", bytes: 1700 },
+    ]);
+    await expect(foot).toContainText("Google's daily limit is reached.", { timeout: 15_000 });
+    await expect.poll(async () => (await recorded(taskId)).length).toBe(2);
+    for (const { id } of await recorded(taskId)) {
+      await rpcAs(staff.email, staff.password, "handin_file_left_out", { p_file_id: id });
+    }
+
+    // Back on this device, the page reads it: both are gone, and nothing here is on its way.
+    await page.clock.fastForward("00:31");
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(leftOutRow(page)).toHaveText("2 left out");
+    await expect(place(page).locator('[data-slot="uploads-file"]')).toHaveCount(0);
+    await expect(foot).toHaveCount(0);
+
+    await addFiles(page, [{ name: "again.jpg", bytes: 1700 }]);
+    await expect(fileRow(page, "again.jpg")).toContainText("Waiting");
+    await fakeGoogle("daily-limit/off");
+    await page.clock.fastForward("15:30");
+    await inDrive(page, "again.jpg");
+    await expect(foot).toHaveCount(0);
+    // A new file of the version, so with a name of its own in Drive.
+    expect(await driveNames()).toEqual(["v1 - again (2).jpg"]);
+    await expect
+      .poll(async () => (await states(taskId)).sort())
+      .toEqual(["again.jpg done", "again.jpg left_out", "stays-out.jpg left_out"]);
+  });
+
+  test("left out as it asks Google once more after a wait: it stays out", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const { taskId, foot } = await openLimited(page, info, "asks again");
+    await addFiles(page, [{ name: "late.jpg", bytes: 1600 }]);
+    await expect(foot).toContainText("Google's daily limit is reached.", { timeout: 15_000 });
+
+    // It asks again by itself. Google still takes nothing, and that answer is on its way…
+    let deliver!: () => void;
+    const delivered = new Promise<void>((resolve) => (deliver = resolve));
+    let asked!: () => void;
+    const asking = new Promise<void>((resolve) => (asked = resolve));
+    await page.route("**/api/handin/start", async (route) => {
+      const response = await route.fetch();
+      asked();
+      await delivered;
+      await route.fulfill({ response });
+    });
+    await page.clock.fastForward("15:30");
+    await asking;
+    // …as the person leaves the file out.
+    await leaveOut(page, "late.jpg");
+    await expect.poll(() => states(taskId)).toEqual(["late.jpg left_out"]);
+    const answer = page.waitForResponse("**/api/handin/start");
+    deliver();
+    await (await answer).finished();
+
+    // An hour later Google allows it, and another file goes: the one left out doesn't.
+    await fakeGoogle("daily-limit/off");
+    await page.clock.fastForward("01:00:30");
+    await addFiles(page, [{ name: "next.jpg", bytes: 1700 }]);
+    await inDrive(page, "next.jpg");
+    await expect(foot).toHaveCount(0);
+    expect(await driveNames()).toEqual(["v1 - next.jpg"]);
+    await expect.poll(() => states(taskId)).toEqual(["late.jpg left_out", "next.jpg done"]);
+  });
+
+  test("left out on another device in the middle of its upload: it stops here and stays out", async ({
+    page,
+    context,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const taskId = await openTask(page, info, "half way");
+    // A slow line, and a file of two chunks: the first is on its way when the file is left out.
+    await fakeGoogle(`rate/${200 * 1024}`);
+    await addFiles(page, [{ name: "half.jpg", bytes: 9 * 1024 * 1024 }]);
+    await expect
+      .poll(async () => (await fakeState()).sessions.some((one) => one.name === "v1 - half.jpg"))
+      .toBe(true);
+
+    const other = await context.newPage();
+    await other.goto(`/tasks/${taskId}`);
+    await uploadsReady(other);
+    await leaveOut(other, "half.jpg");
+    await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - half.jpg");
+    await other.close();
+    await fakeGoogle("rate/0");
+
+    // Here the next chunk finds its session gone: the page asks for the file again, and hears that it
+    // was left out.
+    await expect(leftOutRow(page)).toHaveText("1 left out", { timeout: 20_000 });
+    await expect(fileRow(page, "half.jpg")).toHaveCount(0);
+    await expect(place(page).locator('[data-slot="uploads-keep-open"]')).toHaveCount(0);
+    expect(await driveNames()).toEqual([]);
+    expect(await states(taskId)).toEqual(["half.jpg left_out"]);
+  });
+
   /**
    * The owner's re-walk (19 Dec): a file left out while it still read "Uploading" had finished at
    * Google; the whole file stayed in Drive. Three orders, against the fake Google, the browser's

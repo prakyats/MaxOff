@@ -76,11 +76,13 @@ export function StatusBadge({
       variant="outline"
       data-status={status}
       data-tone={resolved}
-      className={cn("relative border-transparent pl-[18px]", TONE_CLASSES[resolved], className)}
+      className={cn("relative border-transparent pl-[1.125rem]", TONE_CLASSES[resolved], className)}
     >
       {/* The leading dot every sample chip has (the design gate, 23 Oct): the tone's own colour,
           so the word and the dot say the same thing. Placed, not a flex item, so the chip's
-          baseline stays its word's and a line holding it keeps its height. */}
+          baseline stays its word's and a line holding it keeps its height. Its room (the chip's
+          left padding) is in rem like the dot itself: in px, large text put the dot on the first
+          character ("16 h late" read "6 h late"; fix-taps-text, 22 Dec 2026). */}
       <span
         aria-hidden
         data-slot="status-badge-dot"

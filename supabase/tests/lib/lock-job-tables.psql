@@ -15,7 +15,16 @@
 -- savepoint. If any one is held by a running job, the savepoint rolls back (releasing every lock
 -- just taken), the file waits 50 ms and asks again, so it never waits while holding a lock. A job
 -- runs for milliseconds; after 30 s it stops with an error that names the reason.
-\set job_tables 'public.members, public.activity_log, public.approval_reminder_sends, public.attendance_days, public.attendance_events, public.client_work_alerts, public.drive_link_alerts, public.drive_links, public.early_leave_requests, public.eod_reports, public.member_reachability, public.notification_deliveries, public.notifications, public.project_cycles, public.project_item_stage_list, public.project_items, public.task_reminders, public.tasks, public.upload_files, public.upload_rate_hits, public.upload_uploaders'
+--
+-- After it: never ask for a stronger lock on one of these tables. `drop trigger`, `truncate` and most
+-- `alter table` need ACCESS EXCLUSIVE, which a plain read blocks: a job that has read the table and now
+-- waits here to write to it holds that read lock, so the two wait for each other (pgTAP 71, 18 Dec
+-- 2026). To switch a trigger off, `alter table ... disable trigger` needs less than what is held.
+-- `tests/pgtap-job-locks.test.ts` keeps every file to this.
+--
+-- A file that counts what the jobs write for the seeded people (their notifications, their waiting
+-- early leaves) includes it too, or a job that runs in the middle changes the count (pgTAP 81, 8 Dec).
+\set job_tables 'public.members, public.activity_log, public.approval_reminder_sends, public.attendance_days, public.attendance_events, public.client_work_alerts, public.drive_link_alerts, public.drive_links, public.early_leave_requests, public.eod_reports, public.handin_files, public.member_reachability, public.notification_deliveries, public.notifications, public.project_cycles, public.project_item_stage_list, public.project_items, public.task_reminders, public.tasks, public.upload_files, public.upload_rate_hits, public.upload_uploaders'
 select set_config('tests.job_tables', :'job_tables', true);
 do $lock$
 declare

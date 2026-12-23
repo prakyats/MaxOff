@@ -66,7 +66,7 @@ const FAILED_WORDS: Record<string, string> = {
 
 /** Why a file waits, in its row (review 1, S8: each reason in its own words). */
 const WAITING_WORDS: Record<Exclude<PageFile["waiting"], null | "no_space">, string> = {
-  busy: "waiting for your other files, starts by itself",
+  busy: "waiting its turn, starts by itself",
   too_many: "the link's limit for now, starts by itself",
   daily_limit: "Google's daily limit, starts by itself",
   drive_unavailable: "the studio's Drive is away, starts by itself",
@@ -532,7 +532,11 @@ export function engineOpening(
 /** A held file asks again after this long, while the page is open (screen N). */
 export const HELD_RETRY_SECONDS = 60;
 
-/** The banner a waiting file puts at the top (one at a time, the most important first). */
+/**
+ * The banner a waiting file puts at the top (one at a time, the most important first). A file that
+ * waits its turn (`busy`: the link or the person has all their places taken, or Google asks for a
+ * moment) says so in its row and starts by itself.
+ */
 export type Banner =
   "drive_unavailable" | "daily_limit" | "too_many" | "no_space" | "stopped" | null;
 
@@ -541,7 +545,7 @@ export function bannerOf(files: readonly PageFile[], stopped: boolean): Banner {
   const reasons = new Set(files.map((file) => file.waiting).filter(Boolean));
   if (reasons.has("drive_unavailable")) return "drive_unavailable";
   if (reasons.has("daily_limit")) return "daily_limit";
-  if (reasons.has("too_many") || reasons.has("busy")) return "too_many";
+  if (reasons.has("too_many")) return "too_many";
   if (reasons.has("no_space")) return "no_space";
   return null;
 }

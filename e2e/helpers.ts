@@ -1046,6 +1046,65 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
 }
 
 /**
+ * Every amount inside `root` can be read whole, at the page's width now: no box from the amount up
+ * to `root` holds less than it has to show (`scrollWidth` against `clientWidth`), so none is cut
+ * by a card's edge, ends in "…" or runs out of its column. An amount without its last digit is a
+ * wrong amount (22 Dec 2026: Revenue read "of ₹1,90,00"). Fails when there is no amount to check.
+ */
+export async function expectAmountsWhole(root: Locator): Promise<void> {
+  const found = await root.evaluate(async (top) => {
+    await document.fonts.ready;
+    const amounts = [...top.querySelectorAll<HTMLElement>("*")].filter(
+      (el) =>
+        el.getClientRects().length > 0 &&
+        [...el.childNodes].some(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.includes("₹"),
+        ),
+    );
+    const cut: string[] = [];
+    for (const amount of amounts) {
+      for (let box: HTMLElement | null = amount; box && top.contains(box);) {
+        // An inline box has no width of its own (0); one pixel is rounding.
+        if (box.clientWidth > 0 && box.scrollWidth > box.clientWidth + 1) {
+          const slot = box.dataset.slot ?? box.className;
+          cut.push(
+            `"${amount.textContent}": ${box.scrollWidth} in ${box.clientWidth} px (${slot})`,
+          );
+          break;
+        }
+        box = box.parentElement;
+      }
+    }
+    return { amounts: amounts.length, cut };
+  });
+  const width = root.page().viewportSize()?.width;
+  expect(found.amounts, `there are amounts to check at ${width} px`).toBeGreaterThan(0);
+  expect(found.cut, `every amount is whole at ${width} px`).toEqual([]);
+}
+
+/**
+ * A column of figures ends on one right edge, whatever their length (owner's laptop, 22 Dec 2026:
+ * "₹12,500 of ₹20,000" stood 14 px to the right of "₹0 of ₹0"). `cells` are the column's cells on
+ * screen; the words' own right edge is measured, never the box's.
+ */
+export async function expectOneRightEdge(cells: Locator): Promise<void> {
+  const found = await cells.filter({ visible: true }).evaluateAll(async (all) => {
+    await document.fonts.ready;
+    return all.map((cell) => {
+      const words = document.createRange();
+      words.selectNodeContents(cell);
+      return { text: cell.textContent, right: words.getBoundingClientRect().right };
+    });
+  });
+  expect(found.length, "there are figures to compare").toBeGreaterThan(1);
+  const edges = found.map((figure) => figure.right);
+  expect(
+    Math.max(...edges) - Math.min(...edges),
+    `one right edge: ${found.map((figure) => `"${figure.text}" ${figure.right.toFixed(1)}`).join(", ")}`,
+  ).toBeLessThanOrEqual(1);
+}
+
+/**
  * The screen has streamed in: its title bar is up and no skeleton is left. `page.goto` resolves
  * on `load`, and that is not the end of a streamed page: React 19.2 reveals a server-rendered
  * Suspense boundary in batches (`$RC` schedules the swap up to 300 ms after the previous reveal),

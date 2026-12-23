@@ -256,6 +256,15 @@ select pg_temp.as_member('owner');
 insert into fx values ('asha', public.member_add_freelancer('Asha', null, null, pg_temp.fx('old')));
 select public.member_set_coordinator(pg_temp.fx('asha'), pg_temp.fx('coord'), 'handover');
 select pg_temp.as_system();
+-- v7.5: an alert about a task is written for somebody who can open it, so the two records these rows
+-- are about are real tasks with those people on them (taken away again after section 3).
+insert into public.tasks (id, org_id, title, task_type_id, priority, due_at, created_by, primary_owner_id)
+select pg_temp.fx(k), pg_temp.fx('org'), 'Fixture ' || k, pg_temp.type_id('Normal'), 'medium', pg_temp.due(),
+       pg_temp.fx('owner'), pg_temp.fx('staff1')
+from unnest(array['client_a', 'client_b']) k;
+insert into public.task_assignees (task_id, member_id, is_primary) values
+  (pg_temp.fx('client_a'), pg_temp.fx('staff1'), true), (pg_temp.fx('client_a'), pg_temp.fx('staff2'), false),
+  (pg_temp.fx('client_a'), pg_temp.fx('asha'), false), (pg_temp.fx('client_b'), pg_temp.fx('staff1'), true);
 select pg_temp.clear();
 
 select throws_ok($$ select app.notify(array[pg_temp.fx('staff1')], 'not_a_kind', 'x') $$,
@@ -342,6 +351,9 @@ select throws_ok($$ select public.notifications_mark_read('tasks', pg_temp.fx('c
 select pg_temp.as_member('staff1');
 select throws_ok(format($$ update public.notifications set recipient_id = %L $$, pg_temp.fx('owner')), '42501', null,
   'a row cannot be handed to someone else');
+select pg_temp.as_system();
+delete from public.task_assignees where task_id in (pg_temp.fx('client_a'), pg_temp.fx('client_b'));
+delete from public.tasks where id in (pg_temp.fx('client_a'), pg_temp.fx('client_b'));
 
 -- 4. push_subscriptions: own rows ---------------------------------------------------------------------
 select pg_temp.as_member('staff1');
