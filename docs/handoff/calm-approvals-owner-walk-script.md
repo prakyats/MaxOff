@@ -46,4 +46,6 @@ On Today, since this morning:
 - On an Admin's Today a task not noted names only the people who still have to note it.
 - An Admin's People list now also says when a booked person is on leave or has asked for it.
 
+On Reports → Month, a closed month: "2½ days not decided at close" opens Approvals again, as you decided on 23 December.
+
 **Everything above as described? Yes / No** (and what differed).

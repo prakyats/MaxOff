@@ -32,6 +32,7 @@ Admin's Approvals is exactly as it was.
   of a split day is comp leave; who has not noted a task ("Asha +2 not noted"); the emails held back always in view, with
   whether their limit can be changed; how many are free in "Show all 11 · 6 free · 1 on leave"; who booked you, in Team
   today; work an Admin still has to check, in This week; and an Admin's own comp leave by its name.
+- **On a closed month, Reports → Month opens Approvals again** from "2½ days not decided at close", as on an open month.
 
 **What the Crew will notice:** "This week" is shorter and quieter, and says the same.
 
