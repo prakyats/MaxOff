@@ -150,7 +150,9 @@ const SCREENS = [
   // (v3.3, was Stage durations) and Client work.
   { path: "/reports/people", role: "owner" },
   { path: "/reports/people?period=month", role: "owner" },
+  { path: "/reports/people?period=month&all=1", role: "owner" },
   { path: "/reports/stages", role: "owner" },
+  { path: "/reports/speed", role: "owner" },
   { path: "/reports/client-work", role: "owner" },
   // 6.4: the calendar, every role.
   { path: "/calendar", role: "owner" },
@@ -252,7 +254,9 @@ const LARGE_TEXT_SCREENS = {
     "/clients/items/decide",
     // v3.0: the Owner's reports.
     "/reports/people?period=month",
+    "/reports/people?period=month&all=1",
     "/reports/stages",
+    "/reports/speed",
     "/reports/client-work",
   ],
   admin: [
@@ -361,6 +365,30 @@ async function expectWordsInsideButtons(page: Page): Promise<void> {
   expect(outside, "a button's words stay inside it").toEqual([]);
 }
 
+/** The counts beside a ring never lie over each other (live until 23 Dec 2026, at 200 %). */
+async function expectCountsApart(page: Page): Promise<void> {
+  const over = await page.locator('[data-slot="admin-card-counts"]:visible').evaluateAll((groups) =>
+    groups.flatMap((group) => {
+      const words = [...group.children].map((count) => {
+        const range = document.createRange();
+        range.selectNodeContents(count);
+        return { text: count.textContent?.trim() ?? "", box: range.getBoundingClientRect() };
+      });
+      return words.flatMap((one, at) =>
+        words
+          .slice(at + 1)
+          .filter(
+            ({ box }) =>
+              Math.min(one.box.right, box.right) - Math.max(one.box.left, box.left) > 1 &&
+              Math.min(one.box.bottom, box.bottom) - Math.max(one.box.top, box.top) > 1,
+          )
+          .map((other) => `"${one.text}" over "${other.text}"`),
+      );
+    }),
+  );
+  expect(over, "the counts beside the ring stand apart").toEqual([]);
+}
+
 for (const [role, paths] of Object.entries(LARGE_TEXT_SCREENS)) {
   test.describe(`${role} screens at large system text`, () => {
     test.use({ storageState: storageStateFor(role as keyof typeof LARGE_TEXT_SCREENS) });
@@ -369,6 +397,10 @@ for (const [role, paths] of Object.entries(LARGE_TEXT_SCREENS)) {
       test(`${path}: fits at 130% and 200%`, async ({ page }) => {
         await page.goto(path);
         await expectSettled(page);
+        // The cards a report keeps behind a line, open (owner 23 Dec 2026): their words are read too.
+        await page
+          .locator('details[data-slot^="fold-"]')
+          .evaluateAll((folds) => folds.forEach((fold) => fold.setAttribute("open", "")));
         for (const scale of [130, 200]) {
           await page.evaluate((percent) => {
             document.documentElement.style.fontSize = `${percent}%`;
@@ -378,6 +410,7 @@ for (const [role, paths] of Object.entries(LARGE_TEXT_SCREENS)) {
           await expectNoHorizontalScroll(page);
           await expectReadableTruncation(page);
           await expectWordsInsideButtons(page);
+          await expectCountsApart(page);
         }
       });
     }

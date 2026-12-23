@@ -9,6 +9,7 @@ import {
   lateForRows,
   lateHeadingWords,
   lateRowWords,
+  lateFoldWords,
   seeAllWords,
   sortLate,
   splitLate,
@@ -155,5 +156,25 @@ describe("the see-the-rest row (v3.15 T2)", () => {
     );
     expect(seeAllWords([delay({ taskId: "a" }), delay({ taskId: "b" })])).toBe("See both tasks");
     expect(seeAllWords([delay({}), delay({}), delay({})])).toBe("See all 3");
+  });
+
+  it("names the freelancers' tasks when they are all there is, never See all 0", () => {
+    const apart = [delay({ taskId: "f" })];
+    expect(seeAllWords([], apart)).toBe("See the overdue task");
+    expect(seeAllWords([], [...apart, delay({ taskId: "g" })])).toBe("See both tasks");
+    expect(seeAllWords([delay({}), delay({}), delay({})], apart)).toBe("See all 3");
+  });
+
+  it("says the charts in one line by the biggest client label", () => {
+    const labels = [
+      { key: "m", label: "Maple & Moss Florists", count: 3 },
+      { key: "", label: "No label", count: 2 },
+    ];
+    expect(lateFoldWords(labels)).toBe("most: Maple & Moss Florists, 3");
+    // The chart's first bar, whichever it is: tasks without a label too.
+    expect(lateFoldWords([{ key: "", label: "No label", count: 6 }, ...labels])).toBe(
+      "most: No label, 6",
+    );
+    expect(lateFoldWords([])).toBe("");
   });
 });

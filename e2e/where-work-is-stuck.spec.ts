@@ -128,6 +128,12 @@ test.describe("Where work is stuck", () => {
         links.map((link) => link.getBoundingClientRect().height),
       );
       expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+      // The other cards are a line each (owner 23 Dec 2026): a tap opens the card in place.
+      const age = report.locator('[data-slot="fold-age"] summary');
+      await expect(age).toContainText(/Waiting by age.*\d+ (under a day|for |up to 3 days)/);
+      await expect(report.locator('[data-slot="waiting-by-age"]')).toBeHidden();
+      await age.click();
+      await report.locator('[data-slot="fold-stage"] summary').click();
       // Waiting by age: five buckets; the two over 3 days are Stuck now's rows.
       const buckets = report.locator('[data-slot="age-bucket"]');
       await expect(buckets).toHaveCount(5);
@@ -266,6 +272,11 @@ test.describe("Where work is stuck", () => {
       await hydrated(page);
       const url = page.url();
 
+      const fold = page.locator('[data-slot="fold-projects"] > summary');
+      await expect(fold).toContainText("Projects · ");
+      expect((await fold.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await fold.click();
+      await page.locator('[data-slot="fold-steps"] > summary').click();
       const project = page.locator('[data-slot="project-stage-row"]', {
         hasText: `${name} project`,
       });
