@@ -76,6 +76,8 @@ describe("Late and overdue tasks (v3.11, as drawn)", () => {
       "Late one",
     ]);
     const counts = lateCounts(split.employees);
+    // A closed month's saved figures (22 Dec 2026).
+    expect(lateHeadingWords(counts, true)).toMatch(/ completed late · \d+ overdue at close$/);
     expect(lateHeadingWords(counts)).toBe(
       "Employees · 3 in the period: 1 completed late · 2 overdue now",
     );

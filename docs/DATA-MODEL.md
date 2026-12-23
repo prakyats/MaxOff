@@ -50,7 +50,7 @@ notification_kind  a lookup table, not an enum (5.1, expand-only across releases
                    then, now fallback only). 5B adds the reminder, escalation, digest and
                    reachability kinds by inserting rows; its always-emailed ones carry always_email.
                    in_app (5B, migration owner_digest): false for a kind never shown in-app (owner_digest,
-                   the Owner's morning message, pushed since v3.1; owner_digest_weekly, email only) (§9).
+                   the Owner's morning message, a push only; owner_digest_weekly, email only) (§9).
                    member_unreachable (5B 5.4, migration reachability: actionable false,
                    always_email true, in_app true): the Owner's alert that someone has not been
                    reachable by push for 48 h, at most weekly per person (§9 member_reachability).
@@ -2165,7 +2165,7 @@ handin_folders       v5.0. id, org_id, task_id → tasks, version, account_sub, 
   - **A file that has not finished in 8 days** (v7.5; the days an upload link's session has, §8a) is failed as `gave_up` by `app.upload_housekeeping` and its session address dropped; choosing it again carries on with the same row. Nothing in Drive is touched, and there is no shorter clean-up. The space guard counts only files on their way, by the same 15 minutes.
   - `handin_progress(file, bytes)` (the adder's own uploading file; at most one write per 5 s) and `handin_file_failed(file, reason)` (`damaged` | `gave_up` | `unreadable`). Not history.
   - `handin_file_left_out(file, on_behalf_of)` (Q3): the open version only (INVALID_STATE once handed in); the adder or the primary owner (or a freelancer primary's coordinator); the session address dropped. Nothing is deleted.
-- **Service-role functions (the Worker):** `handin_folder_find` / `handin_folder_put` (insert or return) / `handin_folder_replace` (a cached folder found gone in Drive points at the one made again, v4.5 R3), `handin_session_set` (the file must be uploading; since v5.5 a new session starts from nothing: no bytes; a damaged copy it replaces goes on the row's `damaged_copies`), `handin_damaged_put_away(file, drive_file_id, trashed)` (v5.5: that copy is in Drive's trash, history `handin_damaged_trashed` with no actor, or was no longer the one recorded and stays; off the list either way), `handin_file_no_room(file)` (v5.5: Google said the Drive is full: the file is failed, the Owner told as by the space guard), `handin_session_get`, `handin_file_done(file, drive_file_id, size, md5_drive, parent_id, md5_page)` (after the Worker asked Google itself: size or parent wrong → failed `size_mismatch` / `wrong_folder`; an MD5 mismatch → failed `damaged`; otherwise done, session cleared, history `handin_file_added`; idempotent for the same Drive id), `handin_drive_check_claim(file_ids)` (done or missing files not checked for 10 minutes, stamped in the same statement), `handin_drive_check_daily(now, limit)` (the daily pass after `drive_space_check`: handed-in files received or seen missing in the last 30 days, at most 500, claimed the same way) and `handin_drive_seen(file, 'present' | 'not_found' | 'trashed')` (done ⇄ missing_in_drive, with history).
+- **Service-role functions (the Worker):** `handin_folder_find` / `handin_folder_put` (insert or return) / `handin_folder_replace` (a cached folder found gone in Drive points at the one made again, v4.5 R3), `handin_session_set` (the file must be uploading; since v5.5 a new session starts from nothing: no bytes; a damaged copy it replaces goes on the row's `damaged_copies`), `handin_damaged_put_away(file, drive_file_id, trashed)` (v5.5: that copy is in Drive's trash, history `handin_damaged_trashed` with no actor, or was no longer the one recorded and stays; off the list either way. The Worker leaves one alone, on the list, while another Google account than the file's is connected), `handin_file_no_room(file)` (v5.5: Google said the Drive is full: the file is failed, the Owner told as by the space guard), `handin_session_get`, `handin_file_done(file, drive_file_id, size, md5_drive, parent_id, md5_page)` (after the Worker asked Google itself: size or parent wrong → failed `size_mismatch` / `wrong_folder`; an MD5 mismatch → failed `damaged`; otherwise done, session cleared, history `handin_file_added`; idempotent for the same Drive id; since v5.5 a call that names a copy that arrived damaged before answers failed and changes nothing, so the upload in its place goes on), `handin_drive_check_claim(file_ids)` (done or missing files not checked for 10 minutes, stamped in the same statement), `handin_drive_check_daily(now, limit)` (the daily pass after `drive_space_check`: handed-in files received or seen missing in the last 30 days, at most 500, claimed the same way) and `handin_drive_seen(file, 'present' | 'not_found' | 'trashed')` (done ⇄ missing_in_drive, with history).
 - **`task_submit_done` (re-created, every path):** refuses with INVALID_STATE ("2 files are still uploading. Wait for them, or leave them out.") while a file of the open version is uploading; after writing the version, sets `submission_id` on its done files; the `submitted` / `completed` history row's meta gains `files` and `bytes`; the `task_submitted` / `task_completed` body gains " · v2 · 14 files" when there are files.
 - **`handin_counts(submission_ids)`** (≤ 500; security definer; the tasks the caller sees): per handed-in version, its files in Drive and their bytes, for the Approvals rows ("v2 · 14 files").
 - **New kind:** `handin_space_held` (actionable, email only as the fallback; the Owner).
@@ -2195,7 +2195,7 @@ handin_redo          id, org_id, task_id → tasks, review_id → task_reviews, 
 - **Leave out:** `handin_file_left_out` keeps its signature and checks; a file still uploading or failed keeps its sealed session in `cancel_session_encrypted` with `cleanup = 'cancel'`; a done file gets `cleanup = 'trash'`. The Worker then cancels the session or trashes the file and calls `handin_cleanup_done(file, ok, error)` (service role): ok → `cleanup` cleared (and `trashed_at` for a trash, history `handin_file_trashed`); not ok → `cleanup_failed_at`, `cleanup_error`, the step kept for Try again (`handin_cleanup_retry(file)`, the same people as Leave out).
 - **A file left out while it still read "Uploading" but already finished at Google** (owner's re-walk, 19 Dec 2026; migration `20261219042809`): before cancelling, the Worker asks Google where the session stands; a finished session, or a file with its Drive name found in its folder (after a cancel too, in case the last chunk landed meanwhile), makes `handin_left_out_finished(file, drive_file_id)` (service role) record the Drive id and owe a **trash** instead; a finish call that lands after the Leave out makes the Worker look again, the same way. It is never reported as "nothing kept".
 - **A hand-in file is matched with Drive before it is put away or brought back** (22 Dec 2026): Google says what the id is, and the Worker acts only on a file (never a folder) of the row's `size_bytes`; to put it away it must also have the row's `drive_name` and `drive_parent_id`. A file somebody renamed or moved in Drive can still be brought back: its id is its own, and nothing is taken away. Anything else stays where it is: `handin_cleanup_done` records `check_drive`, the row says to check Drive, and a Put back can be tried again once the file is right there.
-- **Put back:** `handin_file_put_back(file, on_behalf_of)`: a left-out, trashed file of the open version, the same people; `cleanup = 'untrash'`; on the Worker's ok the file is done again (left-out stamps and `trashed_at` cleared, history `handin_file_put_back`). One that had just finished when it was left out was never recorded as in Drive: Put back records it then, checked by its size. One that was damaged on the way never comes back (its two checksums are kept when it fails): it is added again. The damaged copy stays named on the row (v5.5; once the new session is stored, in `damaged_copies`), so `handin_file_done` never takes it for the file sent after it. The Worker puts it in Drive's trash when the good one is recorded, or when the file is left out, and the daily check does it again when Drive didn't answer.
+- **Put back:** `handin_file_put_back(file, on_behalf_of)`: a left-out, trashed file of the open version, the same people; `cleanup = 'untrash'`; on the Worker's ok the file is done again (left-out stamps and `trashed_at` cleared, history `handin_file_put_back`). One that had just finished when it was left out was never recorded as in Drive: Put back records it then, checked by its size. One that was damaged on the way never comes back (its two checksums are kept when it fails): it is added again. The damaged copy stays named on the row (v5.5; once the new session is stored, in `damaged_copies`), so neither `handin_file_done` nor `handin_left_out_finished` ever takes it for the file. The Worker puts it in Drive's trash when the good one is recorded, or when the file is left out, and the daily check does it again when Drive didn't answer: for a file left out, together with what its Leave out still owes.
 - **A Put back always ends** (22 Dec 2026; migration `*_handin_put_back_ends`): one that Drive did not do changes nothing. `handin_cleanup_done(file, false, …)` clears the step, stamps the failure and keeps `trashed_at`, so the file is left out as before the tap and Put back can be tapped again. When **Drive no longer has the file** (error `gone`: its 30 days are over, or the trash was emptied), `trashed_at` is cleared too: it stays left out, the row says so, history `handin_file_gone`. A Leave out whose file is already gone ends the same way.
 - **Mark done** also refuses while a Put back is on its way (`cleanup = 'untrash'`): "A file is still being put back. Try again in a moment.", and for at most 2 minutes after the tap: one that failed or was cut off never holds Mark done and ends with it. A trash or a cancel never changes what is handed in, so it never holds Mark done, and Try again still works for it after Mark done.
 - **Request changes with files:** `task_review_files(task, reason, file_ids)`: `task_review(task, 'rejected', reason ‖ "\nRedo: v1 - a.jpg, …")` in the same transaction (its permission, step and notification), then one `handin_redo` row per ticked file (files of the latest handed-in version that are done; none is allowed). 
@@ -2203,13 +2203,13 @@ handin_redo          id, org_id, task_id → tasks, review_id → task_reviews, 
 
 ### 8b.2 One Uploads place (v5.5, owner 22 Dec 2026)
 
-> The owner's table (PERMISSIONS §1, 18:03 IST) and "Uploads approved, A" (18:17 IST). Migration `20261223022000_uploads_one_place`, pgTAP 210. Expand-only: four nullable columns and a list that starts empty, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures and the rights they have.
+> The owner's table (PERMISSIONS §1, 18:03 IST) and "Uploads approved, A" (18:17 IST). Migration `20261223090000_uploads_one_place`, pgTAP 210. Expand-only: four nullable columns and a list that starts empty, `handin_redo.file_id` may be null, new helpers, functions re-created with their signatures and the rights they have.
 
 ```
 upload_files (added) version null (≥ 1: the version the file belongs to, set when it arrives), submission_id
                      null → task_submissions (set by Mark done, as on handin_files); submission_id ⇒ version
-handin_files (added) google_limit_at null (when Google last refused it for its daily limit; null once it is
-                     asked for again), damaged_copies text[] default '{}' (Drive ids of copies that arrived
+handin_files (added) google_limit_at null (when Google last refused it for its daily limit; null once Google
+                     takes it), damaged_copies text[] default '{}' (Drive ids of copies that arrived
                      damaged and are still in Drive while it is sent again)
 handin_redo (added)  upload_file_id null → upload_files; file_id is null for these: exactly one of the two;
                      unique (review_id, upload_file_id)
@@ -2220,7 +2220,7 @@ handin_redo (added)  upload_file_id null → upload_files; file_id is null for t
 - **An Admin adds files without being on the task: `app.handin_actor(task, on_behalf_of)`.** With no `on_behalf_of`, one of the task's Admins who isn't on it acts as themselves; everyone else goes through `app.task_actor`, unchanged. Only `handin_file_start` and `app.handin_file_for_change` use it, so Noted, Start and Mark done are as strict as before.
 - **Files that came by the upload link belong to a version.** `upload_file_done` takes the task row `for share` first and stamps the open version, or the last one handed in when the task is no longer with its people ("Arrived after Mark done"). `task_submit_done` ties the open version's received files to the submission, so its count, history and notice hold both kinds, as do `handin_counts` rows. A size there is that of the files added on the task only: the Crew can read both, and of the others they are told the number. Rows from before were placed once, by the migration, from `done_at` and the submissions' times.
 - **Ticking them to redo:** `task_review_files` takes ids of either kind. The reason's "Redo:" line names the files added on the task and only counts the others ("2 files received by link"), because the Crew read it. `handin_redo_claim` returns both kinds; the history of such a move is on `upload_files` (`moved_earlier`), which only the task's Admins read.
-- **An upload that stopped moving** (`app.upload_moving`: bytes, a new session or the start itself in the last 15 minutes) no longer holds Mark done, one of the person's 6 places, or room in Drive. It stays `uploading`: if its page comes back it carries on. **One that waits for Google's daily limit isn't stopped:** the Worker marks it (`handin_file_at_limit`, service role: `google_limit_at`), and Mark done waits for it until Google takes it or it is left out. `app.handin_on_its_way(file)` is both together; the refusal and the read ask it. Its place and its room are as for the others: 15 minutes.
+- **An upload that stopped moving** (`app.upload_moving`: bytes, a new session or the start itself in the last 15 minutes) no longer holds Mark done, one of the person's 6 places, or room in Drive. It stays `uploading`: if its page comes back it carries on. **One that waits for Google's daily limit isn't stopped:** the Worker marks it (`handin_file_at_limit`, service role: `google_limit_at`), and Mark done waits for it until Google takes it or it is left out; asking Google again doesn't end the wait. `app.handin_on_its_way(file)` is both together; the refusal and the read ask it. Its place and its room are as for the others: 15 minutes.
 - **Mark done's refusal says whose files it waits for:** "Kavya Rao is still uploading 3 files. Wait for them, or leave them out."
 - **`handin_versions` keeps its shape and gains:** `choices` (`files`, `link`: `shown` and `reason`), `received` (`files`, `more`; for whoever is on the task but not one of its Admins: null for those, and for somebody who may only look), `link_sending` (people sending now; the task's Admins only), `waiting` (whose uploads hold Mark done), per file `stuck`, `at_limit` (uploading, and Google takes no new file today), `can_leave_out`, `can_put_back`, `can_retry` (also a step in Drive cut off more than 2 minutes ago), `handed_in` (part of what its version handed in: only these can be ticked to redo; a file gone from Drive at the hand-in is neither that nor `after_handin`, `app.upload_was_gone`), and per version `link` (`files`, `bytes`, `senders`, and the first 200 as `rows`), **present for the task's Admins only**. pgTAP pins the exact keys the Crew get.
 - **`app.task_lock` takes the lock an update takes** (`for no key update`; it was `for update`), so a row that only points at the task doesn't wait for a task function: a file that comes by the upload link locks its link first, Mark done the task first, and neither is refused when both happen at once.
@@ -2340,12 +2340,13 @@ files                id, org_id, storage_key, name, mime, size_bytes, sha256 nul
                      -- the cleanup runs one not-exists per FK column on every batch.
 notification_kinds   kind pk, actionable bool, always_email bool, description   -- §0 (5.1); API select only
                      in_app bool not null default true (5B, migration owner_digest, expand-only): false =
-                     -- an email-only kind, never in the bell, its unread count, the Alerts list or
+                     -- a kind never in the bell, its unread count, the Alerts list or
                      -- Realtime (the notifications SELECT policy hides it). Two such kinds, both the
-                     -- Owner's, actionable false, always_email true, written directly by their pg_cron
-                     -- function (not through app.notify()) with read_at set at insert: owner_digest, the
-                     -- 08:00 IST morning message (public.digest_daily(); since v3.1 with one push delivery),
-                     -- and owner_digest_weekly (6.5, public.digest_weekly(); no push).
+                     -- Owner's, actionable false, written directly by their pg_cron function (not through
+                     -- app.notify()) with read_at set at insert: owner_digest, the 08:00 IST morning
+                     -- message (public.digest_daily(); since v3.1 with one push delivery, and since
+                     -- 23 Dec 2026 a push only: always_email false, migration morning_message_push_only),
+                     -- and owner_digest_weekly (6.5, public.digest_weekly(); always_email true, no push).
 job_runs             job pk ('push_dispatch' | 'upload_watch' | 'drive_copy'), quiet_after, ran_at null, reported_at null
                      -- v5.5: when the Worker's every-minute timer last called each job (job_ran), so one that
                      -- stops is told to us once an outage (jobs_stopped; WORKFLOWS §8). No org_id: they are the
@@ -2456,7 +2457,8 @@ notification_deliveries  id, notification_id → notifications (cascade), channe
                      -- 'resend_<status>' otherwise. Invites, password and email-change mails never use
                      -- deliveries, so they are never counted or skipped. Index notifications(created_at).
                      -- 5B (migration owner_digest): email_claim re-created, same signature, one more
-                     -- result column (payload, the notification's): the Owner's digest (kind owner_digest)
+                     -- result column (payload, the notification's): the Owner's digest (kind owner_digest,
+                     -- and since 6.5 owner_digest_weekly, the only one emailed since 23 Dec 2026)
                      -- is always an email of its own (never in a batch, batch_id null), taken into a run
                      -- before other ordinary rows and ordered after escalations and before every other
                      -- ordinary group; it is capped as an ordinary email (email_daily_cap_org - 10 and
@@ -2667,15 +2669,14 @@ data = {
   },
   expenses: [{ member_id, full_name, approved, paid }],   -- U2; totals per person for the month
   month_summary: [ one object per member: the columns of month_summary(month), §7b ],   -- U2
-  -- Added later, same schema number while only keys are added (below):
-  -- people:      the people report of v3.0 "Reports"
-  -- client_work: client work progress of v3.0 "Reports"
+  -- Added on 22 Dec 2026, same schema number while only keys are added ("As built (every report)" below):
+  -- team, people, client_work: Month, Tasks by person and Client work
 }
 ```
 - **Stable ids:** every line carries the id of the row it came from (cycle, item, one-time project, advance, override, member), and names are copied beside them as they read at close. "Changed since close" and a correction compare by these ids (WORKFLOWS §7.1), so a renamed client is not a change and a reopened deliverable is.
 - **Revenue comes from §7's own views** (`revenue_by_cycle_v` / `app.revenue_cycles`, `item_values_v` / `app.item_values`, `revenue_project_lines_v`, `revenue_advances_v`) for the month, so the snapshot and the live Revenue page share one definition. The block above was the plan; **the exact field names are in "As built (U2)" below**, which wins.
 - **Billing status at close** is `billing_status` and `billed_on` on each cycle and one-time line. The live status is read beside it, and both show only when they differ (v3.5 Q13, advisor autopilot 2026-11-25, owner to confirm).
-- **Staging (v3.5 Q2, advisor autopilot 2026-11-25, owner to confirm):** U1–U2 build `revenue`, `expenses` and `month_summary`. `people` and `client_work` belong to v3.0 "Reports", which is not on this branch; they are added **after v3.0 is merged to `main` and `main` is merged into this branch**. A month closed before then gets them through a correction.
+- **Staging (v3.5 Q2, advisor autopilot 2026-11-25, owner to confirm):** U1–U2 built `revenue`, `expenses` and `month_summary`; `team`, `people` and `client_work` came on 22 Dec 2026. A month closed before then gets them through a correction.
 - **No raw rows (v3.5 Q3, advisor autopilot 2026-11-25, owner to confirm):** the v3.5 snapshot holds report figures and revenue lines only. The raw rows the AI export needs (attendance, tasks, items) are not in it: exports are deferred (ROADMAP 9.5) and the rows come later via a correction.
 - **Expense totals** are read in SQL by the snapshot builder (`app.month_snapshot_build`, internal), per person, approved and paid, for claims with an expense date in the month. `modules/revenue` still imports nothing from `modules/expenses` (ADR-0007 amendment 2026-09-27); the totals reach the app only inside the Owner-only snapshot.
 
@@ -2718,6 +2719,31 @@ data = {
 - **The builder builds only for an Owner of `org`** (`finance.view` and the caller's organization = `org`, else `FORBIDDEN`): the money views are gated on the caller's `finance.view` and `month_summary()` reads the caller's organization, so it never builds an empty document by mistake. It runs inside the security-definer functions, where the views see every organization, so every read in it is filtered by `org` (pgTAP 161: another org's figures, clients and people never enter). Executable by `service_role` only.
 - **`app.first_priced_month(org)`** reads the tables, not the gated views (the reminder, U6, asks from a job with no caller): the earliest `period_start` month of a retainer cycle with `cycle_billing.cycle_amount` set, or the month of a one-time line priced by the view's own rules (the line's month as `revenue_project_lines_v`, `fixed_amount` set and month ≥ `priced_from`); ₹0 counts. pgTAP 161 pins it against the views. `service_role` only.
 
+**As built (every report, 22 Dec 2026; migration `month_close_saves_reports`, pgTAP 220).** Expand-only: three new keys, no column, no stored row touched. `app.month_snapshot_reports(org, month)` builds them, apart from `app.month_snapshot_build` (which stays "the same data builds the same document"), because they also hold what was only true at the moment of the close. `month_close` and `month_correct` store `build || reports`.
+```
+team: [{ month_summary_v2(M)'s own columns (id = the member),                                -- Month
+         hours: month_summary_hours(M)'s columns | null,
+         days: [ report_people_days_v2's word for each IST day of M ] | null }],
+people: { rows: [ report_people_v2(M)'s columns, open_now and overdue_now of the tasks due by M's    -- Tasks by person
+                  end only; without someone who joined after M, unless work of theirs is in it, and without
+                  someone who has left and is on the live page for later work alone ],
+          late: [ report_task_delays_v2(M)'s columns, for the people in rows (never the Owner's own),
+                  without an open task due after M ] },
+client_work: {                                                                               -- Client work
+  clients: [ report_client_board_v3(M, the month before)'s client rows (no project columns), with
+             overdue_earlier (open, overdue and dated before M) in place of overdue_outside and due_next_3_days,
+             oldest_overdue_days and stuck of the deliverables dated by M's end only (no stuck_oldest_*; every one,
+             where the live lists stop at the 200 longest waits), and on_board: By Admin lists it too (a deliverable
+             of M, of the month before or still open from earlier, or a project completed in M); without a client
+             first Active after M, unless work of theirs is in it, and without one no longer Active who is on the live
+             page for later work alone ],
+  admins:  [{ admin_id | null (the Owner's own), sent_back, approve_median_hours, overdue_earlier }] }
+```
+- **No amount in any of the three**, though the table is money: they are read by `month_saved_report` only, which can name no other key.
+- **Order:** `team` keeps the page's (by name, then id), so a closed month reads as it did; the others are by id and sorted by their pages. **The comparison** (`app.month_snapshot_figures`) takes each, and `month_summary` with them, by its id and drops the names, the states, what is only true at the moment and the rows that hold nothing (WORKFLOWS §7.1); a row is compared by the keys it was saved with; `client_work.admins` is not compared (a client's Admin may change; the clients' own rows hold what moved).
+- `app.month_report_changes(stored, live)` answers who moved: ids and names. Both helpers are `service_role` only. The builder writes its times in UTC whatever the session's time zone, because they are compared as written.
+- **Read back for years:** `modules/attendance` and `modules/reports` check the rows with zod and map them with the live reads' own functions. A key added to one of these reads later must be optional there.
+
 **Functions (WORKFLOWS §7.4 has the checks and paths):**
 ```
 month_close(month date) returns int               months.close; version 1; refused for the current or a later
@@ -2725,8 +2751,15 @@ month_close(month date) returns int               months.close; version 1; refus
 month_correct(month date, note text) returns int  months.close; note 10-500; a full rebuild as version N+1,
                                                   corrects_id = the latest; "Nothing changed" when equal
 month_close_read(month date) returns jsonb        finance.view (security definer, its own check; U3): can it be closed, the waiting
-                                                  list's counts, the latest snapshot, the versions' headers,
-                                                  "Changed since close" (revenue lines and totals only)
+                                                  list's counts, the latest snapshot (without team, people and
+                                                  client_work), the versions' headers, "Changed since close"
+                                                  (revenue lines and totals) and changed_reports: who moved in
+                                                  the other three (ids and names)
+month_saved_report(month date, report text) returns jsonb
+                                                  finance.view + reports.all + attendance.view_all (security
+                                                  definer, its own check; 22 Dec 2026): { version, saved_at,
+                                                  report } of the latest version, report = team | people |
+                                                  client_work (null: not saved with it); null: not closed
 month_snapshots_read(month date) returns jsonb    finance.view (security definer, its own check; after the
                                                   v2.5 merge): the Revenue page's light read of an ended month:
                                                   the versions (number, closed_at), the latest version's schema
@@ -2740,8 +2773,9 @@ month_close_states(last_month date default null) returns jsonb
                                                   v35_month_close_states, pgTAP 172): Revenue's six month rows,
                                                   the six IST months ending at last_month (default this one):
                                                   { first_priced_month, months: [{ month, version (latest),
-                                                  first_closed_at }] } for the closed ones only; months only,
-                                                  never data, a note or an amount
+                                                  first_closed_at, potential, achieved (that version's, since
+                                                  22 Dec 2026) }] } for the closed ones only; no other part of
+                                                  data, no note
 app.month_snapshot_build(org_id, month) returns jsonb   internal (service_role only): the document above (U2)
 app.first_priced_month(org_id) returns date             internal: the earliest month with a cycle amount or a
                                                   priced one-time line in the org (v3.5 Q1, advisor autopilot
@@ -2755,7 +2789,7 @@ app.first_priced_month(org_id) returns date             internal: the earliest m
 No table or column changes. New functions (security invoker unless noted; `revoke` from public/anon, `grant` to authenticated and service_role; pgTAP 55, 64, 71, 72 and the contract test 151):
 - Row predicates (immutable): `app.task_is_overdue(state, due_at, held_at, now)`, `app.deliverable_status(item_state, planned_date, project_state, project_held_at, today)` → done / overdue / on_track / on_hold / null, and since v3.0.2 `app.deliverable_period_date(planned, period_end, delivery)` and the six-argument `app.deliverable_status(item_state, planned_date, period_date, project_state, project_held_at, today)` → done / on_hold / overdue / **no_date** / on_track (read by `report_*_v2`, `app.deliverables_by_admin` and `app.eod_report_payload`; E1 stays dated-only), `app.attendance_bucket(state, final_status)` → waiting / not_started / the decided status, `app.attendance_is_in(state, final_status, started_at)`.
 - Per organisation: `app.decisions_waiting(org)` (jsonb: one count per Approvals group and `total`), `app.tasks_overdue(org, now)` (setof tasks), `app.deliverables_by_admin(org, today)` (per client Admin now: overdue, on_track, on_hold, due_next_3_days, done_today, status behind / at_risk / on_track).
-- The morning message: `app.morning_message_payload(org, now)` (version 2), `app.morning_message_title(jsonb)`, `app.morning_message_text(jsonb)`; `public.morning_message_preview()` (security definer, the Owner only). `public.digest_daily` re-created to write it with one push delivery. Its pg_cron row (`digest_daily`, `30 2 * * *` UTC = 08:00 IST), gone since 6.5, is back since v4.10.2 (migration `20261222145526_v4102_morning_message_schedule`); pgTAP 145 lists every pg_cron job.
+- The morning message: `app.morning_message_payload(org, now)` (version 2), `app.morning_message_title(jsonb)`, `app.morning_message_text(jsonb)`; `public.morning_message_preview()` (security definer, the Owner only). `public.digest_daily` re-created to write it with one push delivery. It is a push only since 23 Dec 2026 (migration `20261223034400_morning_message_push_only`, pgTAP 221: `always_email` off for `owner_digest`, an email of it still waiting recorded `failed` / `push_only`). Its pg_cron row (`digest_daily`, `30 2 * * *` UTC = 08:00 IST), gone since 6.5, is back since v4.10.2 (migration `20261222145526_v4102_morning_message_schedule`); pgTAP 145 lists every pg_cron job.
 - Re-created with the same signatures: `app.owner_digest_payload` (overdue by `task_is_overdue`; attendance gains `waiting`, a waiting day is never present), `app.eod_report_payload` (version 2: `strip`, `attendance.counts.in` / `not_started`, a waiting day's status null, tasks in one list, `client_work` per Admin `status`, `pace`, `overdue` group, no `approved`), `app.eod_report_text`, `app.client_work_alerts` (the Owner's E1 escalation and Q9 reminder recorded, not sent). `notification_kinds` descriptions say "deliverables".
 - Migration `20261130140505_v31_morning_escalated` (advisor 30 Nov): `app.morning_message_payload` / `_text` re-created; each `behind` row gains `escalated` (overdue deliverables whose E1 notice to that Admin counts and whose `item_overdue_escalate_hours` have passed, read from the notices, never from the escalation row), `told_at` and `told_days` ("Ravi: 3 overdue · 2 escalated (told 2 days ago)"; escalated rows first, the oldest told first).
 - Migration `20261130151500_v31_one_truth_yours` (after v3.0.1, advisor 30 Nov): re-creates `app.client_work_alerts` (v3.0.1's body from `20261130134139`, which sorts before v3.1, + v3.1's two edits), `app.eod_report_payload` (v3.1's v2 + v3.0.1's "Yours" attribution from `20261130140244`, which sorts after v3.1, the overdue-now group included), `app.deliverables_by_admin` (an Owner-run client under `admin_id` null, "Yours"), `app.morning_message_payload` (never escalated about an Owner-run client) and `app.morning_message_text` ("Yours"). pgTAP 90 and 151 prove both releases' rules on the final schema.

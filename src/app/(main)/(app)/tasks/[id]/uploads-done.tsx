@@ -80,7 +80,12 @@ export async function UploadsDoneSummary({ read: reading }: { read: Promise<Hand
           </span>
           {/* The Crew are told how many came by link, never how big (the owner's "only the number"). */}
           <span className="text-muted-foreground shrink-0 tabular-nums">
-            {bytes > 0 ? formatSize(bytes) : null}
+            {[
+              bytes > 0 ? formatSize(bytes) : null,
+              behind > 0 || short.length > 0 || sending ? null : "all in Drive",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </p>
       ) : null}

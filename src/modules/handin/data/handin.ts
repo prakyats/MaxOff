@@ -573,8 +573,9 @@ async function askToStart(input: {
 
 /**
  * Copies of a file that arrived damaged go to Drive's trash: **only once the good one is in**, or the file was
- * left out. One that somebody removed, renamed or moved since stays as it is. Throws when Drive doesn't answer:
- * what is left stays on the row, for Try again or the daily check.
+ * left out. One that somebody removed, renamed or moved since stays as it is; one in another Google account
+ * than the connected one stays on the row, untouched. Throws when Drive doesn't answer: what is left stays on
+ * the row, for Try again or the daily check.
  */
 async function putDamagedAway(
   service: ReturnType<typeof createServiceSupabase>,
@@ -607,6 +608,7 @@ async function putDamagedAway(
       });
     } catch (error) {
       if (!(error instanceof NotTheRecordedFileError)) throw error;
+      if (error.otherAccount) continue;
       trashed = false;
     }
     const { error } = await service.rpc("handin_damaged_put_away", {
@@ -1273,14 +1275,38 @@ export async function runHandinDailyCheck(now: Date): Promise<HandinDailyReport>
       captureException(caught);
     }
   }
-  // A damaged copy that Drive didn't take to the trash when the good file came in.
-  const { data: damaged, error: damagedError } = await service
+  await putDueDamagedAway(service);
+  return report;
+}
+
+/**
+ * Damaged copies Drive didn't take to its trash when the good file came in, or when the file was left out.
+ * Only the connected account's: the others can't be reached, and must not take their place.
+ */
+async function putDueDamagedAway(service: ReturnType<typeof createServiceSupabase>): Promise<void> {
+  const { data: accounts, error: accountsError } = await service
+    .from("drive_account")
+    .select("google_sub")
+    .eq("state", "connected");
+  if (accountsError) throw accountsError;
+  const { data: due, error } = await service
     .from("handin_files")
-    .select(DAMAGED_COPIES)
-    .eq("state", "done")
+    .select(`${DAMAGED_COPIES}, cleanup`)
+    .in("state", ["done", "left_out"])
+    .in(
+      "account_sub",
+      (accounts ?? []).map((account) => account.google_sub),
+    )
     .not("damaged_copies", "eq", "{}")
     .limit(50);
-  if (damagedError) throw damagedError;
-  for (const file of damaged ?? []) await putDamagedAway(service, file).catch(captureException);
-  return report;
+  if (error) throw error;
+  for (const file of due ?? []) {
+    try {
+      await putDamagedAway(service, file);
+      // Left out, and its own step is still owed: these copies went first, now the rest of it.
+      if (file.cleanup === "cancel" || file.cleanup === "trash") await runCleanup(file.id);
+    } catch (caught) {
+      captureException(caught);
+    }
+  }
 }

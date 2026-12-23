@@ -1,7 +1,7 @@
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { MonthCloseSkeleton } from "@/modules/revenue";
 
-import { CLOSE_DESCRIPTION } from "./copy";
+import { CLOSE_DESCRIPTION, CLOSE_FROM } from "./copy";
 
 /**
  * The close screen traced (v3.5 U4): the header with its back to Revenue, then the month's line
@@ -13,7 +13,7 @@ export default function Loading() {
   return (
     <>
       <PageHeader
-        back={{ href: "/reports/revenue", label: "Revenue" }}
+        back={{ href: "/reports/revenue", label: "Revenue", from: CLOSE_FROM }}
         title="Month close"
         description={CLOSE_DESCRIPTION}
         help={CLOSE_DESCRIPTION}

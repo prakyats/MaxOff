@@ -1,24 +1,27 @@
-import type { ChangeRow } from "../domain/month-close-view";
+import type { ChangeRow, ReportRow } from "../domain/month-close-view";
 
 import { CLOSE_CARD, CLOSE_ROW, CLOSE_ROW_TEXT } from "./month-close-layout";
 
-/** "Changed since close": each line that moved, then one "Month total" row with each total that moved. */
+/**
+ * "Changed since close": the month's other saved reports that moved, one row each with who (22 Dec
+ * 2026), then each revenue line that moved and one "Month total" row with each total that moved.
+ */
 export function ChangeList({
+  reports,
   changes,
   totals,
 }: {
+  reports: readonly ReportRow[];
   changes: readonly ChangeRow[];
   totals: readonly { key: string; text: string }[];
 }) {
-  if (changes.length === 0 && totals.length === 0) {
+  if (reports.length === 0 && changes.length === 0 && totals.length === 0) {
     return (
       <div className={CLOSE_CARD} data-slot="month-close-unchanged">
         <div className={CLOSE_ROW}>
           <div className={CLOSE_ROW_TEXT}>
             <p className="font-medium">Nothing has moved.</p>
-            <p className="text-muted-foreground text-xs">
-              Every revenue line and total is as it was saved.
-            </p>
+            <p className="text-muted-foreground text-xs">Every report is as it was saved.</p>
           </div>
         </div>
       </div>
@@ -26,6 +29,19 @@ export function ChangeList({
   }
   return (
     <ul className={CLOSE_CARD} data-slot="month-close-changes">
+      {reports.map((report) => (
+        <li
+          key={report.key}
+          className={CLOSE_ROW}
+          data-slot="month-close-report"
+          data-report={report.key}
+        >
+          <span className={CLOSE_ROW_TEXT}>
+            <span className="font-medium break-words">{report.name}</span>
+            <span className="text-muted-foreground text-xs break-words">{report.who}</span>
+          </span>
+        </li>
+      ))}
       {changes.map((change) => (
         <li key={change.key} className={CLOSE_ROW} data-slot="month-close-change">
           <span className={CLOSE_ROW_TEXT}>

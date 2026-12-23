@@ -198,7 +198,9 @@ export async function UploadsSlot({
       version: version.version,
       state: again ? "Reopened" : request ? "Sent back" : null,
       handedInAt: version.submittedAt,
-      line: line ? `${line} · ${handedInSummary(version)}` : null,
+      line: line
+        ? [line, handedInSummary(version, read.reviewer)].filter(Boolean).join(" · ")
+        : null,
       why: (
         <>
           {request ? (
@@ -335,12 +337,17 @@ function handedInLine(
   return `Handed in by ${who}, ${formatDateTime(version.submittedAt)}`;
 }
 
-/** "14 files · 5.4 GB": what that version handed in, also what Drive no longer has. */
-function handedInSummary(version: HandinVersion): string {
+/**
+ * "14 files · 5.4 GB": what that version handed in, also what Drive no longer has. Null for the Crew when
+ * none was added or pasted on the task: they aren't told whether some came by the upload link, so "no files"
+ * may be wrong.
+ */
+function handedInSummary(version: HandinVersion, reviewer: boolean): string | null {
   const added = version.files.filter(
     (file) => file.link === null && (file.state === "done" || file.state === "missing_in_drive"),
   );
   const pasted = version.driveLinks.filter((one) => one.state !== "left_out");
+  if (!reviewer && added.length + pasted.length === 0) return null;
   return versionSummary(
     added.length +
       (version.link?.files ?? 0) +

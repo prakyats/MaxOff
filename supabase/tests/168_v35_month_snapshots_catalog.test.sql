@@ -7,15 +7,18 @@
 --   public.month_close, public.month_correct, public.month_close_read, public.month_close_reminder,
 --   public.month_snapshots_read (migration v35_revenue_read_after_v25: the Revenue page's light read),
 --   public.month_close_states (migration v35_month_close_states: the close state of Revenue's six month rows),
---   public.month_close_line (migration v35_month_close_line: the Reports month close line's one read)
+--   public.month_close_line (migration v35_month_close_line: the Reports month close line's one read),
+--   public.month_saved_report (migration month_close_saves_reports: one saved report of a closed month, no amount)
 --     the Owner's entry points: security definer, search_path set, never anon;
 --   app.first_priced_month, app.month_snapshot_build, app.month_snapshot_figures, app.month_revenue_changes,
---   app.month_waiting, app.month_close_reminder, app.month_close_reminder_line
+--   app.month_waiting, app.month_close_reminder, app.month_close_reminder_line, app.month_snapshot_reports,
+--   app.month_report_changes (the last two: migration month_close_saves_reports)
 --     their internal helpers: service_role only (never anon, never authenticated), search_path set. They are
 --     security invoker on purpose: they run inside the definer functions above (or the digest job), as those
 --     functions' owner, and the builder checks the caller is an Owner of the organization itself.
 -- Of the family, the ones whose source names month_snapshots are exactly month_close, month_correct,
--- month_close_read, month_close_states, month_close_line, month_snapshots_read and app.month_close_reminder; public.month_close_reminder reaches the table only through
+-- month_close_read, month_close_states, month_close_line, month_snapshots_read, month_saved_report and
+-- app.month_close_reminder; public.month_close_reminder reaches the table only through
 -- app.month_close_reminder, whose only callers are it and app.digest_weekly_payload (the weekly digest's
 -- payload, service_role only). The one TypeScript read of the table left (modules/revenue
 -- data/month-close.ts, readClosedMonths) is a table select under the select policy, not a database object,
@@ -37,8 +40,8 @@ create temporary table refs on commit drop as
 select is(
   array(select name from refs order by name),
   array['app.month_close_reminder', 'public.month_close', 'public.month_close_line', 'public.month_close_read',
-        'public.month_close_states', 'public.month_correct', 'public.month_snapshots_read']::text[],
-  'only month_close, month_correct, month_close_read, month_close_states, month_close_line, month_snapshots_read and app.month_close_reminder name month_snapshots in their source');
+        'public.month_close_states', 'public.month_correct', 'public.month_saved_report', 'public.month_snapshots_read']::text[],
+  'only month_close, month_correct, month_close_read, month_close_states, month_close_line, month_snapshots_read, month_saved_report and app.month_close_reminder name month_snapshots in their source');
 
 select is(
   array(select (n.nspname::text || '.' || p.proname::text) collate "C"
@@ -52,7 +55,9 @@ select is(
 select is_empty(
   $$ select 1 from refs r
      where r.name not in ('public.month_close', 'public.month_correct', 'public.month_close_read',
-                          'public.month_close_reminder', 'public.month_snapshots_read', 'public.month_close_states', 'public.month_close_line', 'app.first_priced_month', 'app.month_snapshot_build',
+                          'public.month_close_reminder', 'public.month_snapshots_read', 'public.month_close_states', 'public.month_close_line',
+                          'public.month_saved_report', 'app.month_snapshot_reports', 'app.month_report_changes',
+                          'app.first_priced_month', 'app.month_snapshot_build',
                           'app.month_snapshot_figures', 'app.month_revenue_changes', 'app.month_waiting',
                           'app.month_close_reminder', 'app.month_close_reminder_line') $$,
   'no function outside the month-close family names month_snapshots');
@@ -95,25 +100,29 @@ select is(
   array(select (n.nspname::text || '.' || p.proname::text) collate "C"
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where (n.nspname = 'public' and p.proname in ('month_close', 'month_correct', 'month_close_read', 'month_close_reminder',
-                                            'month_snapshots_read', 'month_close_states', 'month_close_line'))
+                                            'month_snapshots_read', 'month_close_states', 'month_close_line',
+                                            'month_saved_report'))
         or (n.nspname = 'app' and p.proname in ('first_priced_month', 'month_snapshot_build', 'month_snapshot_figures',
                                                 'month_revenue_changes', 'month_waiting', 'month_close_reminder',
-                                                'month_close_reminder_line'))
+                                                'month_close_reminder_line',
+                                                'month_snapshot_reports', 'month_report_changes'))
      order by 1),
   array['app.first_priced_month', 'app.month_close_reminder', 'app.month_close_reminder_line',
-        'app.month_revenue_changes', 'app.month_snapshot_build', 'app.month_snapshot_figures',
-        'app.month_waiting', 'public.month_close', 'public.month_close_line', 'public.month_close_read',
-        'public.month_close_reminder', 'public.month_close_states', 'public.month_correct',
-        'public.month_snapshots_read']::text[],
-  'the family is fourteen functions, one of each name (no overload)');
+        'app.month_report_changes', 'app.month_revenue_changes', 'app.month_snapshot_build', 'app.month_snapshot_figures',
+        'app.month_snapshot_reports', 'app.month_waiting', 'public.month_close', 'public.month_close_line',
+        'public.month_close_read', 'public.month_close_reminder', 'public.month_close_states', 'public.month_correct',
+        'public.month_saved_report', 'public.month_snapshots_read']::text[],
+  'the family is seventeen functions, one of each name (no overload)');
 
 select is_empty(
   $$ select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where ((n.nspname = 'public' and p.proname in ('month_close', 'month_correct', 'month_close_read', 'month_close_reminder',
-                                            'month_snapshots_read', 'month_close_states', 'month_close_line'))
+                                            'month_snapshots_read', 'month_close_states', 'month_close_line',
+                                            'month_saved_report'))
          or (n.nspname = 'app' and p.proname in ('first_priced_month', 'month_snapshot_build', 'month_snapshot_figures',
                                                  'month_revenue_changes', 'month_waiting', 'month_close_reminder',
-                                                 'month_close_reminder_line')))
+                                                 'month_close_reminder_line',
+                                                 'month_snapshot_reports', 'month_report_changes')))
        and not ('search_path=""' = any(coalesce(p.proconfig, '{}'::text[]))) $$,
   'every function of the family has search_path set (empty)');
 
@@ -126,9 +135,10 @@ select is_empty(
 select is_empty(
   $$ select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.proname in ('month_close', 'month_correct', 'month_close_read', 'month_close_reminder',
-                                            'month_snapshots_read', 'month_close_states', 'month_close_line')
+                                            'month_snapshots_read', 'month_close_states', 'month_close_line',
+                                            'month_saved_report')
        and not p.prosecdef $$,
-  'the seven public functions are security definer');
+  'the eight public functions are security definer');
 
 select is_empty(
   $$ select 1 from refs r join pg_proc p on p.oid = r.oid join pg_namespace n on n.oid = p.pronamespace
@@ -138,31 +148,35 @@ select is_empty(
 select is_empty(
   $$ select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.proname in ('month_close', 'month_correct', 'month_close_read', 'month_close_reminder',
-                                            'month_snapshots_read', 'month_close_states', 'month_close_line')
+                                            'month_snapshots_read', 'month_close_states', 'month_close_line',
+                                            'month_saved_report')
        and has_function_privilege('anon', p.oid, 'execute') $$,
-  'anon may execute none of the seven public functions');
+  'anon may execute none of the eight public functions');
 
 select is_empty(
   $$ select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
        aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
      where n.nspname = 'public' and p.proname in ('month_close', 'month_correct', 'month_close_read', 'month_close_reminder',
-                                            'month_snapshots_read', 'month_close_states', 'month_close_line')
+                                            'month_snapshots_read', 'month_close_states', 'month_close_line',
+                                            'month_saved_report')
        and a.grantee = 0 $$,
-  'PUBLIC holds no execute on the seven public functions');
+  'PUBLIC holds no execute on the eight public functions');
 
 select is_empty(
   $$ select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.proname in ('month_close', 'month_correct', 'month_close_read', 'month_close_reminder',
-                                            'month_snapshots_read', 'month_close_states', 'month_close_line')
+                                            'month_snapshots_read', 'month_close_states', 'month_close_line',
+                                            'month_saved_report')
        and not has_function_privilege('authenticated', p.oid, 'execute') $$,
-  'authenticated may execute the seven public functions (each checks the Owner''s permission itself)');
+  'authenticated may execute the eight public functions (each checks the Owner''s permission itself)');
 
 -- 5. The app helpers: service_role only ---------------------------------------------------------------------------
 select is_empty(
   $$ select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'app' and p.proname in ('first_priced_month', 'month_snapshot_build', 'month_snapshot_figures',
                                                'month_revenue_changes', 'month_waiting', 'month_close_reminder',
-                                               'month_close_reminder_line')
+                                               'month_close_reminder_line', 'month_snapshot_reports',
+                                               'month_report_changes')
        and (has_function_privilege('authenticated', p.oid, 'execute')
             or has_function_privilege('anon', p.oid, 'execute')) $$,
   'neither authenticated nor anon may execute an app helper of the family');
@@ -172,7 +186,8 @@ select is_empty(
        aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
      where n.nspname = 'app' and p.proname in ('first_priced_month', 'month_snapshot_build', 'month_snapshot_figures',
                                                'month_revenue_changes', 'month_waiting', 'month_close_reminder',
-                                               'month_close_reminder_line')
+                                               'month_close_reminder_line', 'month_snapshot_reports',
+                                               'month_report_changes')
        and a.grantee = 0 $$,
   'PUBLIC holds no execute on an app helper of the family');
 
@@ -180,7 +195,8 @@ select is_empty(
   $$ select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'app' and p.proname in ('first_priced_month', 'month_snapshot_build', 'month_snapshot_figures',
                                                'month_revenue_changes', 'month_waiting', 'month_close_reminder',
-                                               'month_close_reminder_line')
+                                               'month_close_reminder_line', 'month_snapshot_reports',
+                                               'month_report_changes')
        and not has_function_privilege('service_role', p.oid, 'execute') $$,
   'service_role may execute every app helper of the family');
 

@@ -1893,8 +1893,10 @@ begin
   if v.id is null then
     perform app.fail('NOT_FOUND', 'This file does not exist.');
   end if;
-  -- Only a left-out file; one already trashed (or owed a trash or a put back) is left as it is.
-  if v.state <> 'left_out' or v.trashed_at is not null or v.cleanup in ('trash', 'untrash') then
+  -- Only a left-out file, and never the copy of it that arrived damaged; one already trashed (or owed a trash or a put
+  -- back) is left as it is.
+  if v.state <> 'left_out' or v.trashed_at is not null or v.cleanup in ('trash', 'untrash')
+     or p_drive_file_id = any (v.damaged_copies) then
     return false;
   end if;
   -- v5.5: the Worker asks before it chooses; asked again here, where it is recorded.

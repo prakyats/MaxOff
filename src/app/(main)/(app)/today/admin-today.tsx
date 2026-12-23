@@ -13,10 +13,16 @@ import { can } from "@/core/permissions";
 import { addISTDays, systemClock, todayIST } from "@/core/time";
 import { EmptyRow } from "@/core/ui/composites/empty-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
-import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { TodayAttendanceStrip } from "@/modules/attendance";
 import { CLIENT_STATE_LABELS } from "@/modules/clients";
-import { dueThisWeek, itemView, lastChangeOf, undatedByClient } from "@/modules/client-work";
+import {
+  clientProgressLine,
+  dueThisWeek,
+  itemView,
+  lastChangeOf,
+  progressByClient,
+  undatedByClient,
+} from "@/modules/client-work";
 import { DatesCard } from "@/modules/client-work/components/dates-card";
 import {
   ADMIN_NEEDS_YOU_EMPTY,
@@ -66,6 +72,7 @@ import { readDirectory, readOpenTasks } from "../tasks/reads";
 
 import {
   readAdminClientWork,
+  readClientProgress,
   readClients,
   readEscalation,
   readEventTasks,
@@ -79,6 +86,7 @@ import {
   eventsHorizon,
 } from "./reads";
 import { TeamTodayColumn } from "./team-today";
+import { ClientCounts } from "./client-counts";
 import { TodayClientWorkLazy } from "./client-work-lazy";
 import { ClientWorkRowsSkeleton } from "./client-work-skeleton";
 
@@ -102,7 +110,8 @@ const OWN_GROUPS = ["not_noted", "changes_requested", "overdue", "due_today"] as
  * not noted past the escalation) → **Client work** (7.3: deliverables overdue or due this week, oldest
  * first, five then "See all N", each with its next step and Undo; loaded after the page; the project
  * and the stages are in its panel) → **My tasks** (their own assigned work, exception rows only) →
- * **My clients** (each one's name and one fact: what is late, else how much is open) → **Issues** (an
+ * **My clients** (each one's name, what is late, its open tasks and the deliverables done: the summary
+ * the owner asked for on 17 Dec 2026, `ClientCounts`) → **Issues** (an
  * assignee on approved leave on an open task's deadline or event day, or who can't be reached, on the
  * tasks they created or approve; hidden when empty). **Team today** and **This week** (when, and the
  * name) are the right column on a laptop; on a phone Team today follows Needs you and This week is
@@ -133,6 +142,7 @@ export async function AdminToday({
     events,
     holidays,
     work,
+    progress,
     ownLeave,
   ] = await Promise.all([
     readOpenTasks(),
@@ -148,6 +158,7 @@ export async function AdminToday({
     readHolidays(today),
     // Client work (kickoff 7 decision 19, amendment C): only for whoever ticks items.
     can(viewer.role, "items.tick") ? readAdminClientWork(today, viewer.id) : Promise.resolve(null),
+    can(viewer.role, "items.tick") ? readClientProgress(today) : Promise.resolve(null),
     // This week's own leave (FINAL 8): the reader's approved requests in the next seven days.
     listApprovedLeaveBetween(viewer.id, today, addISTDays(today, STRIP_DAYS - 1)),
   ]);
@@ -202,11 +213,13 @@ export async function AdminToday({
   const due = work ? dueThisWeek(work.due, today) : [];
   const shownItems = due.slice(0, CLIENT_WORK_SHOWN);
 
-  // My clients: the clients they run (not closed), each with its labelled tasks' counts.
+  // My clients: the clients they run (not closed), each with its labelled tasks' counts and what is
+  // done of its running months' deliverables.
   const runs = clients.filter(
     (client) => client.adminId === viewer.id && client.state !== "inactive",
   );
   const perClient = clientCounts(runs, rows, now);
+  const clientProgress = progress ? progressByClient(progress) : null;
 
   // Issues: on the open tasks they created or approve (5.4's Admin scope).
   const scoped = adminScope(rows.map(toRiskTask), viewer.id);
@@ -481,20 +494,12 @@ export async function AdminToday({
                           </>
                         )
                       }
-                      // One fact: what is late, else how much is open; the client's page has both.
-                      trailing={
-                        overdue > 0 ? (
-                          <StatusBadge
-                            status="overdue"
-                            tone="danger"
-                            label={`${overdue} overdue`}
-                          />
-                        ) : (
-                          <span className="text-muted-foreground text-xs">
-                            {open} open
-                            <span className="sr-only"> {open === 1 ? "task" : "tasks"}</span>
-                          </span>
-                        )
+                      detail={
+                        <ClientCounts
+                          overdue={overdue}
+                          open={open}
+                          done={clientProgressLine(clientProgress?.get(client.id))}
+                        />
                       }
                     />
                   ))}

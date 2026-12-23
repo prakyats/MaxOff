@@ -45,8 +45,9 @@ const ROW_FOCUS =
  * - **Cannot be closed** (not ended, or before the first priced month): the function's own reason
  *   and no button.
  * - **Closed:** "Closed 3 Oct · v1", every version (a correction with its note), "Changed since
- *   close" (revenue lines and totals, before → after in rupees, who changed a deliverable when the
- *   history says) and Correct, which shows the differences and asks for a note.
+ *   close" (who moved in Month, Tasks by person and Client work, then the revenue lines and totals,
+ *   before → after in rupees, who changed a deliverable when the history says) and Correct, which
+ *   shows the differences and asks for a note.
  *
  * **Owner only** (`finance.view`, checked by the route before the read starts; the read refuses
  * anyone else). A read that fails is this screen's own error with "Try again"; no amount is in a
@@ -239,13 +240,13 @@ export async function MonthCloseScreen({
         >
           <h3 id="month-close-changed" className={CLOSE_HEADING}>
             Changed since close
-            {view.changes.length > 0 ? (
+            {view.moved > 0 ? (
               <span className={CLOSE_COUNT} data-slot="month-close-changed-count">
-                {view.changes.length}
+                {view.moved}
               </span>
             ) : null}
           </h3>
-          <ChangeList changes={view.changes} totals={view.totals} />
+          <ChangeList reports={view.reports} changes={view.changes} totals={view.totals} />
         </section>
       </div>
 
@@ -255,6 +256,7 @@ export async function MonthCloseScreen({
           month={data.month}
           monthName={name}
           nextVersion={view.nextVersion}
+          reports={view.reports}
           changes={view.changes}
           totals={view.totals}
         />
