@@ -1,6 +1,6 @@
-# Handoff: text and date limits, and the Owner's own tasks (`v75-protections`)
+# Handoff: text and date limits, and the Owner's own tasks (`v75-protections`, ships as v4.10.3)
 
-Only this branch writes this file. From `main` f2212d4a, with v4.10.2 merged in. The plan, the rulings and what is left are in the
+Only this branch writes this file. From `main` b2f3cd46 (v4.10.2). The plan, the rulings and what is left are in the
 private repo (`maxoff_data/advisor/2026-12-22-phase-v75b-handoff.md`); this file says what is built.
 
 ## Built

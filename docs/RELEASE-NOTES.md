@@ -4,9 +4,9 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## Text and date limits, and the Owner's own tasks (`v75-protections`)
+## v4.10.3: Text and date limits, and the Owner's own tasks (`v75-protections`)
 
-**Not released yet.** No screen moves or looks different. Four expand-only migrations.
+**Not released yet.** Ships on its own tag, after v4.10.2. No screen moves or looks different. Four expand-only migrations.
 
 ### What anyone might notice
 - **"Check the year."** beside a date outside 2000 to 2100. What you typed stays there.
