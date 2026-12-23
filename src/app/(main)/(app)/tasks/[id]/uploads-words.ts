@@ -1,4 +1,4 @@
-import type { UploadChoice, UploadChoices } from "@/modules/handin";
+import type { HandinFile, UploadChoice, UploadChoices } from "@/modules/handin";
 
 /**
  * The words of a task's Uploads card that depend on who looks and what they may do (the owner's table,
@@ -111,21 +111,38 @@ export function filesWords(files: number): string {
 export function keepOpenWords(
   hold: "daily_limit" | "busy" | "six_at_once" | null,
   { done, total, amount }: { done: number; total: number; amount: string | null },
-): { lead: string; text: string } {
+): { lead: string; text: string; soFar: string | null } {
   // One file's own row says how far it is.
-  const soFar = total === 1 ? "" : ` ${done} of ${total} so far${amount ? ` · ${amount}` : ""}.`;
+  const soFar = total === 1 ? null : `${done} of ${total} so far${amount ? ` · ${amount}` : ""}.`;
   if (hold === "daily_limit")
     return {
       lead: "Google's daily limit is reached.",
-      text: `Keep MaxOff open: the files carry on by themselves. Or add them again later.${soFar}`,
+      text: `Keep MaxOff open: the files carry on by themselves. Or add them again later.`,
+      soFar,
     };
   if (hold === "busy")
     return {
       lead: "Google is busy.",
-      text: `Keep MaxOff open: the files carry on in a moment.${soFar}`,
+      text: `Keep MaxOff open: the files carry on in a moment.`,
+      soFar,
     };
   return {
     lead: "Keep MaxOff open",
-    text: total === 1 ? "until it's in." : `until they're in.${soFar}`,
+    text: total === 1 ? "until it's in." : "until they're in.",
+    soFar,
   };
+}
+
+/**
+ * A handed-in file in Request changes' list: its name in Drive, or for one that came by link the name it gets
+ * there once it is redone, "Sam - C0001.MP4"; and the folder it came in, so two cameras' files are told apart.
+ */
+export function redoChoice(
+  file: Pick<HandinFile, "id" | "name" | "driveName" | "relativePath" | "link">,
+): { id: string; name: string; folder: string | null } {
+  if (!file.link)
+    return { id: file.id, name: file.driveName ?? file.name, folder: file.relativePath || null };
+  // Its path starts with the sender's own folder.
+  const folder = file.relativePath.split("/").slice(1).join("/");
+  return { id: file.id, name: `${file.link.sender} - ${file.name}`, folder: folder || null };
 }

@@ -16,7 +16,9 @@ import {
 
 import type { StartAnswer } from "../data/handin";
 
-import { type Adding, publish, setId, setLeaving, setSend } from "./adding";
+import { OTHER_PERSON } from "../domain/files";
+
+import { type Adding, finished, publish, setId, setLeaving, setSend } from "./adding";
 import { createHold, type HoldReason } from "./hold";
 
 /** Each file's MD5 is read off the page's thread, once: a file sent again keeps the one it has. */
@@ -32,13 +34,14 @@ function digestOf(file: Blob): Promise<string | null> {
  * What MaxOff answered. No answer at all is thrown, so the engine asks again by itself, further and
  * further apart (a file whose end never arrives would stay "Uploading" there). So is a session that has
  * ended: the notice at the top says it (v7.5), and the files go on once the person is signed in again, from
- * another tab. A refusal is an answer.
+ * another tab. And so is somebody else signed in here by now: the files wait for their own person, never
+ * under the next one's name. A refusal is an answer.
  */
 async function answered<T>(path: string, body: unknown): Promise<Result<T>> {
   const result = await postInBackground<T>(path, body);
   const signedOut = !result.ok && result.error.code === "UNAUTHENTICATED";
   if (result.ok || signedOut) noteActionAnswer(signedOut ? SIGNED_OUT_STATUS : 200);
-  if (signedOut || (!result.ok && result.error.code === "INTERNAL"))
+  if (signedOut || (!result.ok && ["INTERNAL", OTHER_PERSON].includes(result.error.code)))
     throw new Error(`${path} got no answer`);
   return result;
 }
@@ -49,7 +52,7 @@ async function answered<T>(path: string, body: unknown): Promise<Result<T>> {
  * to Google; MaxOff's server opens its session and records what Google says.
  */
 export function startEngine(adding: Adding): UploadEngine {
-  const { taskId, onBehalfOf } = adding;
+  const { taskId, onBehalfOf, viewerId } = adding;
 
   /** MaxOff has it already: it takes no new place among the six. */
   const isKnown = (key: string) => (adding.files.get(key)?.id ?? null) !== null;
@@ -86,6 +89,7 @@ export function startEngine(adding: Adding): UploadEngine {
       if (why && !(why === "six_at_once" && isKnown(item.key))) return waits(item, why);
       const file = adding.files.get(item.key);
       const result = await answered<StartAnswer>("/api/handin/start", {
+        viewerId,
         taskId,
         name: item.file.name,
         relativePath: item.relativePath,
@@ -106,7 +110,11 @@ export function startEngine(adding: Adding): UploadEngine {
           // leaves it out too, so it never holds Mark done; nothing is sent.
           const { fileId } = answer;
           setLeaving(adding, fileId, true);
-          void postInBackground("/api/handin/leave-out", { fileId, onBehalfOf }).then((left) => {
+          void postInBackground("/api/handin/leave-out", {
+            viewerId,
+            fileId,
+            onBehalfOf,
+          }).then((left) => {
             // Not left out after all: its row comes back with the page's next read.
             if (!left.ok) setLeaving(adding, fileId, false);
             settle();
@@ -130,18 +138,25 @@ export function startEngine(adding: Adding): UploadEngine {
     report: async (event) => {
       if (event.kind === "progress") {
         // A lost one is made good by the next.
-        await postInBackground("/api/handin/progress", { fileId: event.fileId, bytes: event.sent });
+        await postInBackground("/api/handin/progress", {
+          viewerId,
+          fileId: event.fileId,
+          bytes: event.sent,
+        });
         return;
       }
       if (event.kind === "done") {
-        await answered("/api/handin/finish", {
+        const result = await answered<{ state: "done" | "failed" }>("/api/handin/finish", {
+          viewerId,
           fileId: event.fileId,
           driveFileId: event.driveFileId,
           localMd5: event.localMd5,
         });
+        finished(adding, event.fileId, result.ok ? result.data.state : "not_taken");
       } else {
         const unreadable = event.reason.startsWith("unreadable");
         await answered("/api/handin/fail", {
+          viewerId,
           fileId: event.fileId,
           reason: unreadable ? "unreadable" : "gave_up",
         });
@@ -152,8 +167,8 @@ export function startEngine(adding: Adding): UploadEngine {
       // For the engine a held file is refused; for the person it waits, and starts by itself.
       if (state.state === "refused" && hold.has(key))
         return setSend(adding, key, { state: "waiting" });
-      if (state.state === "done") adding.items.delete(key);
-      setSend(adding, key, state);
+      // Google has it all; it is in once MaxOff has said so (`finished`).
+      setSend(adding, key, state.state === "done" ? { state: "finishing" } : state);
     },
   });
   return engine;

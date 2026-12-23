@@ -2,14 +2,17 @@
 
 import { ExternalLinkIcon, LinkIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 
 import { sizeWords } from "@/core/lib/size-words";
 import { cn } from "@/core/lib/utils";
 import type { MemberRole } from "@/core/permissions";
+import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
 import { QuietRow, WorkingRow } from "@/core/ui/composites/quiet-row";
 import { ICONS } from "@/core/ui/icons";
 import { AfterPage } from "@/core/ui/lazy/after-page";
+import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
 import type { LinkFiles, ListedFile, ReceivedByLink } from "@/modules/handin";
 import { FileRows } from "@/modules/handin/components/file-rows";
@@ -34,7 +37,7 @@ import {
 /** A version handed in before the one on the card: a line on it, the rest in the panel. */
 export type EarlierVersion = {
   version: number;
-  state: "Sent back" | "Reopened" | null;
+  state: "Sent back" | "Reopened" | "Not handed in" | null;
   handedInAt: string | null;
   /** "Handed in by Rohan Das, 22 Dec, 5:40 pm · 14 files · 5.4 GB". */
   line: string | null;
@@ -68,6 +71,8 @@ export type UploadsCardProps = {
   /** The version in view, its left-out files too; what came by the upload link is in `link`. */
   files: ListedFile[];
   handedIn: string | null;
+  /** Why the version in view was sent back, on a task cancelled since. */
+  cameBack: ReactNode;
   earlier: EarlierVersion[];
   /** Why it came back, for whoever has to fix it. */
   asked: ReactNode;
@@ -79,8 +84,8 @@ export type UploadsCardProps = {
     readAt: number;
     /** The link last made belongs to the version in view. */
     inView: boolean;
-    /** Everyone who sent files for that version, on any of its links; null while the read doesn't say. */
-    senders: string[] | null;
+    /** Everyone the read names for that version: something of theirs is in, on any of its links. */
+    senders: string[];
     /** What of it was handed in with that version; null while the version is still open. */
     handedIn: { files: number; bytes: number } | null;
     /** Those of the version in view that came too late for it, or are to be done again. */
@@ -106,6 +111,11 @@ export type UploadsCardProps = {
 
 /** The second tap of a double one comes within this. */
 const DOUBLE_TAP_MS = 400;
+
+/** False in the server's HTML, true once this device runs the page. */
+const noChange = () => () => undefined;
+const onDevice = () => true;
+const onServer = () => false;
 
 const loadWindow = () => import("./uploads-window").then((module) => module.UploadsWindow);
 const loadPanel = () => import("./uploads-panel").then((module) => module.UploadsPanel);
@@ -140,7 +150,11 @@ export function UploadsCard(props: UploadsCardProps) {
     initial: props.link?.card ?? null,
     readAt: props.link?.readAt ?? 0,
     inView: props.link?.inView ?? false,
-    senderIds: props.link?.senders ?? null,
+    senderIds: props.link?.senders ?? [],
+    before: earlier.map((version) => ({
+      handedInAt: version.handedInAt,
+      senders: version.link?.senders.map((sender) => sender.id) ?? [],
+    })),
     root,
   });
   const [panel, setPanel] = useState(false);
@@ -179,6 +193,20 @@ export function UploadsCard(props: UploadsCardProps) {
         ? files.totalOf(count, bytes)
         : `${filesWords(count)} · ${sizeWords(bytes)}`;
 
+  // Before the page is alive a tap on what opens a window is held for it (`data-hold-tap`). The phone's own
+  // picker opens only within a tap, never from a held one: until then that button waits.
+  const onThisDevice = useSyncExternalStore(noChange, onDevice, onServer);
+  const opener = {
+    type: "button",
+    ref: markLive,
+    "data-slot": "uploads-button",
+    ...(ways.link ? { "data-hold-tap": "uploads" } : { disabled: !onThisDevice }),
+  } as const;
+  /** A window whose code never came: said, and the next tap asks for it again. */
+  const lost = (close: () => void) => {
+    close();
+    toast.error(NETWORK_ERROR_MESSAGE);
+  };
   const openPanel = () => setPanel(true);
   const pickFiles = () => filesInput.current?.click();
   const pickFolder = () => folderInput.current?.click();
@@ -246,10 +274,12 @@ export function UploadsCard(props: UploadsCardProps) {
           </span>
           {held || !(ways.files || ways.link) ? null : (
             <span className="flex min-w-0 items-center gap-4 max-md:contents">
-              {ways.files && !ways.link ? <PickFolder onClick={pickFolder} /> : null}
+              {ways.files && !ways.link ? (
+                <PickFolder disabled={!onThisDevice} onClick={pickFolder} />
+              ) : null}
               <Button
+                {...opener}
                 variant="secondary"
-                data-slot="uploads-button"
                 className="h-11 max-md:w-full md:h-8"
                 onClick={start}
               >
@@ -266,14 +296,11 @@ export function UploadsCard(props: UploadsCardProps) {
             folder={props.folder}
             short={props.version !== null && ways.files}
           >
-            {ways.files && !ways.link ? <PickFolder onClick={pickFolder} /> : null}
+            {ways.files && !ways.link ? (
+              <PickFolder disabled={!onThisDevice} onClick={pickFolder} />
+            ) : null}
             {ways.files ? (
-              <Button
-                variant="secondary"
-                data-slot="uploads-button"
-                className="h-11 md:h-8"
-                onClick={start}
-              >
+              <Button {...opener} variant="secondary" className="h-11 md:h-8" onClick={start}>
                 <PlusIcon aria-hidden />
                 Add more
               </Button>
@@ -361,7 +388,7 @@ export function UploadsCard(props: UploadsCardProps) {
               />
             ))}
             {/* In the link's own place, until there is one. */}
-            {linkOnly && !live ? <CreateLinkRow onClick={start} /> : null}
+            {linkOnly && !live ? <CreateLinkRow opener={opener} onClick={start} /> : null}
           </ul>
           {files.sending ? (
             <Foot slot="uploads-keep-open">
@@ -369,7 +396,9 @@ export function UploadsCard(props: UploadsCardProps) {
             </Foot>
           ) : held ? (
             <Foot slot="uploads-held">
-              <HeldLine held={held} />
+              <span role="status">
+                <HeldLine held={held} />
+              </span>
             </Foot>
           ) : null}
           {/* The one thing to do, only once it can be done. */}
@@ -401,6 +430,8 @@ export function UploadsCard(props: UploadsCardProps) {
       {windowed ? (
         <AfterPage
           load={loadWindow}
+          wanted={choosing !== null}
+          onLost={() => lost(() => setChoosing(null))}
           props={{
             at: choosing,
             onClose: () => setChoosing(null),
@@ -415,6 +446,8 @@ export function UploadsCard(props: UploadsCardProps) {
       {empty ? null : (
         <AfterPage
           load={loadPanel}
+          wanted={panel}
+          onLost={() => lost(() => setPanel(false))}
           props={{
             open: panel,
             onOpenChange: setPanel,
@@ -422,6 +455,7 @@ export function UploadsCard(props: UploadsCardProps) {
             files,
             leftOut,
             handedIn: props.handedIn,
+            cameBack: props.cameBack,
             earlier,
             received,
             link,
@@ -490,12 +524,12 @@ function Head({
 }
 
 /** A quiet line of the list, where the upload link will be. */
-function CreateLinkRow({ onClick }: { onClick: () => void }) {
+function CreateLinkRow({ opener, onClick }: { opener: object; onClick: () => void }) {
   return (
     <li className="flex min-w-0">
       <button
         type="button"
-        data-slot="uploads-button"
+        {...opener}
         onClick={onClick}
         className="pressable-row text-muted-foreground focus-visible:ring-ring flex min-h-11 w-full min-w-0 items-center gap-3 px-4 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset md:min-h-10"
       >
@@ -513,19 +547,24 @@ function Foot({ slot, children }: { slot: string; children: ReactNode }) {
     <p
       className="border-border text-muted-foreground border-t px-4 py-2.5 text-xs"
       data-slot={slot}
-      role="status"
     >
       {children}
     </p>
   );
 }
 
-/** Only for the person whose own device is sending: closing MaxOff would stop it. */
+/**
+ * Only for the person whose own device is sending: closing MaxOff would stop it. A screen reader reads the
+ * words out; the count beside them changes several times a second and is only there to be read.
+ */
 function KeepOpen({ files }: { files: Pick<Files, "hold" | "soFar"> }) {
-  const { lead, text } = keepOpenWords(files.hold, files.soFar);
+  const { lead, text, soFar } = keepOpenWords(files.hold, files.soFar);
   return (
     <>
-      <span className="text-attention font-semibold">{lead}</span> {text}
+      <span role="status">
+        <span className="text-attention font-semibold">{lead}</span> {text}
+      </span>
+      {soFar ? <span data-slot="uploads-so-far"> {soFar}</span> : null}
     </>
   );
 }
@@ -552,13 +591,14 @@ function HeldLine({ held }: { held: Held }) {
 }
 
 /** Whoever has no question to answer picks a folder here (a laptop; a phone has no folders to pick). */
-function PickFolder({ onClick }: { onClick: () => void }) {
+function PickFolder({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       data-slot="uploads-pick-folder"
+      disabled={disabled}
       onClick={onClick}
-      className="pressable text-muted-foreground focus-visible:ring-ring hidden min-h-8 items-center rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-2 md:inline-flex"
+      className="pressable text-muted-foreground focus-visible:ring-ring hidden min-h-8 items-center rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-2 disabled:opacity-50 md:inline-flex"
     >
       Pick a folder
     </button>

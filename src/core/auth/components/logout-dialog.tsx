@@ -1,13 +1,26 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
+
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 import { forgetShellViewer } from "@/core/ui/pwa/shell-viewer";
 import { backToHomeThen } from "@/core/ui/shell/tab-history";
 import { toastResult } from "@/core/ui/toast";
+import { anySending, stopAllSending } from "@/core/upload/sending";
 
 import { logout } from "../actions";
+
+/** What `redirect()` in the action throws here (`unstable_rethrow` passes on only Next's own signals). */
+function isRedirect(error: unknown): boolean {
+  try {
+    unstable_rethrow(error);
+    return false;
+  } catch {
+    return true;
+  }
+}
 
 /**
  * The "Sign out of this device?" confirmation itself, opened by `LogoutProvider`, which loads
@@ -56,12 +69,23 @@ export function LogoutDialog({
         // redirect is the router's, never a navigation the service worker sees, so it is told.
         forgetShellViewer();
         // On success the action redirects; only a failure comes back as a Result.
-        toastResult(await logout(pushEndpoint ? { pushEndpoint } : {}));
+        toastResult(
+          await logout(pushEndpoint ? { pushEndpoint } : {}).catch((error: unknown) => {
+            // Signed out: the redirect arrives as a throw. Nobody's files go on under the next person.
+            if (isRedirect(error)) stopAllSending();
+            throw error;
+          }),
+        );
         return true;
       }}
     >
       {unsaved ? (
         <ErrorText slot="logout-unsaved">Your unsaved changes will be lost.</ErrorText>
+      ) : null}
+      {open && anySending() ? (
+        <ErrorText slot="logout-sending">
+          Your files are still uploading. Signing out stops them: add them again to finish.
+        </ErrorText>
       ) : null}
     </ConfirmDialog>
   );

@@ -2931,7 +2931,7 @@ export const OWNER_GUIDE: Guide = {
               "Only you can change task types. They set the list in New task, and event types ask for a date, a location and a purpose.",
             ),
             text(
-              '"Takes files" is on for every type to start with: its tasks have a place called Uploads, for photos, videos and files that go to the studio\'s Drive. Open a type that never has any, such as a meeting, a call or a site visit, untick "Takes files" and Save. Its tasks then have no Uploads, and its row says "no files". A task can always be marked done without files.',
+              '"Takes files" is on for every type to start with: its tasks have a place called Uploads, for photos, videos and files that go to the studio\'s Drive. Open a type that never has any, such as a meeting or a call, untick "Takes files" and Save. Its tasks then have no Uploads: nobody can add files or make an upload link on them, and its row says "no files". A task can always be marked done without files.',
             ),
           ],
           link: { href: "/settings/task-types", label: "Open Task types" },

@@ -9,22 +9,42 @@ const SLICE = 8 * 1024 * 1024;
  * Hashes files off the page's thread (review 3, B5): a small pool of workers (`md5-worker.ts`), each
  * reading its file in 8 MiB slices; where the browser has no worker, the same reading on the page,
  * yielding between slices. Made once per page, on its first file.
+ *
+ * A worker whose own code doesn't load (a release since, a weak line) says so without throwing: what it
+ * was given is read on the page instead, or those files would never be reported as finished.
  */
 export function createFileHasher(workers = 2): HashFile {
   const pool: Worker[] = [];
   let next = 0;
   let id = 0;
-  const waiting = new Map<number, (md5: string | null) => void>();
+  const waiting = new Map<
+    number,
+    { by: Worker; file: Blob; answer: (md5: string | null) => void }
+  >();
+  let broken = false;
+
+  /** The workers don't work here: every file, waiting or to come, is read on the page. */
+  function lost(worker: Worker): void {
+    broken = true;
+    worker.terminate();
+    for (const [ask, { by, file, answer }] of waiting) {
+      if (by !== worker) continue;
+      waiting.delete(ask);
+      void onThePage(file).then(answer);
+    }
+  }
 
   function worker(): Worker | null {
-    if (typeof Worker === "undefined") return null;
+    if (broken || typeof Worker === "undefined") return null;
     if (pool.length < workers) {
       try {
         const made = new Worker(new URL("./md5-worker.ts", import.meta.url), { type: "module" });
         made.onmessage = (event: MessageEvent<{ id: number; md5: string | null }>) => {
-          waiting.get(event.data.id)?.(event.data.md5);
+          waiting.get(event.data.id)?.answer(event.data.md5);
           waiting.delete(event.data.id);
         };
+        made.onerror = () => lost(made);
+        made.onmessageerror = () => lost(made);
         pool.push(made);
       } catch {
         if (pool.length === 0) return null;
@@ -40,8 +60,8 @@ export function createFileHasher(workers = 2): HashFile {
     if (!chosen) return onThePage(file);
     id += 1;
     const ask = id;
-    return new Promise((resolve) => {
-      waiting.set(ask, resolve);
+    return new Promise((answer) => {
+      waiting.set(ask, { by: chosen, file, answer });
       chosen.postMessage({ id: ask, file });
     });
   };
