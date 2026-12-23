@@ -218,7 +218,7 @@ export async function UploadsSlot({
       note: note ? <LinkedText text={note} lead={`${short(version.submittedBy)}: `} /> : null,
       late: late ? <LinkedText slot="uploads-late" text={late} lead="Late: " /> : null,
       files: added(version),
-      pasted: pasted(version).filter((one) => one.state !== "left_out"),
+      pasted: pasted(version),
       link: version.link,
       linkEnded: version.version === linkVersion,
       byLinkToSay: byLinkToSay(version),

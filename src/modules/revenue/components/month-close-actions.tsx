@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@/core/ui/primitives/button";
 
-import type { ChangeRow } from "../domain/month-close-view";
+import type { ChangeRow, ReportRow } from "../domain/month-close-view";
 
 /**
  * The close screen's one action (v3.5 U4): Close on an open month, Correct on a closed one. Each
@@ -71,6 +71,7 @@ export function CorrectMonthButton({
   month,
   monthName,
   nextVersion,
+  reports,
   changes,
   totals,
 }: {
@@ -78,6 +79,8 @@ export function CorrectMonthButton({
   monthName: string;
   /** The version a correction would save (latest + 1). */
   nextVersion: number;
+  /** The other saved reports that moved, or were not saved with the close. */
+  reports: readonly ReportRow[];
   changes: readonly ChangeRow[];
   totals: readonly { key: string; text: string }[];
 }) {
@@ -89,7 +92,7 @@ export function CorrectMonthButton({
         type="button"
         // v3.15 M4 (owner, 10 Dec 2026): with nothing moved since the close, Correct is not the
         // page's call to action, so it is an outline (secondary); solid once something has moved.
-        variant={changes.length === 0 ? "secondary" : "primary"}
+        variant={reports.length + changes.length === 0 ? "secondary" : "primary"}
         opens
         data-slot="month-correct-button"
         onClick={() => setOpen(true)}
@@ -101,6 +104,7 @@ export function CorrectMonthButton({
           month={month}
           monthName={monthName}
           nextVersion={nextVersion}
+          reports={reports}
           changes={changes}
           totals={totals}
           onClose={() => setOpen(false)}

@@ -206,6 +206,10 @@ insert into app_internal values
   -- v3.5 U6: the reminder's months and words, called only inside month_close_reminder() and the weekly
   -- digest (migration v35_month_reminder, pgTAP 167)
   ('month_close_reminder'), ('month_close_reminder_line'),
+  -- Month close keeps every report (22 Dec 2026): the three saved reports' builder and who moved since the
+  -- close, called only inside month_close, month_correct and month_close_read (migration
+  -- month_close_saves_reports, pgTAP 220)
+  ('month_snapshot_reports'), ('month_report_changes'),
   -- v2.0.1: per-half leave conflicts, their message and label, the two halves of a date and the
   -- day settled from them (migration split_leave_days, pgTAP 150)
   ('leave_conflict'), ('leave_conflict_message'), ('leave_label'), ('leave_halves'),
@@ -270,7 +274,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 218::bigint,
+             and p.proname in (select name from app_internal)), 220::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

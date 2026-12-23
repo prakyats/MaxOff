@@ -1,6 +1,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import { cn } from "@/core/lib/utils";
+import { PagerMiddle } from "@/core/ui/composites/pager-middle";
 import { ViewLink } from "@/core/ui/composites/view-link";
 import { Button } from "@/core/ui/primitives/button";
 
@@ -16,18 +17,26 @@ export function LeavePager({
   previousLabel,
   nextLabel,
   compact = false,
+  line,
 }: {
   /**
    * v3.12 (the locked Reports design: `.laptop .pager`): from `md` up, "‹ December 2026 ›" sits
    * together at the left instead of spread across the width. A phone is unchanged.
    */
   compact?: boolean;
+  /** A line with the label (a closed month's, owner 22 Dec 2026); without one nothing changes. */
+  line?: React.ReactNode;
   label: string;
   previous: string | null;
   next: string | null;
   previousLabel: string;
   nextLabel: string;
 }) {
+  const name = (
+    <p className="min-w-0 text-center text-sm font-medium tabular-nums" aria-live="polite">
+      {label}
+    </p>
+  );
   return (
     <div
       data-slot="leave-pager"
@@ -39,9 +48,7 @@ export function LeavePager({
       <PagerLink href={previous} label={previousLabel}>
         <ChevronLeftIcon aria-hidden />
       </PagerLink>
-      <p className="min-w-0 text-center text-sm font-medium tabular-nums" aria-live="polite">
-        {label}
-      </p>
+      {line ? <PagerMiddle name={name} line={line} /> : name}
       <PagerLink href={next} label={nextLabel}>
         <ChevronRightIcon aria-hidden />
       </PagerLink>

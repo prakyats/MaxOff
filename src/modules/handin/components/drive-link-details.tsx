@@ -320,9 +320,15 @@ function marksOf(link: DriveLink) {
   );
 }
 
-/** The links left out of the version, with Put back until it is marked done. */
-export function LeftOutLinks({ links }: { links: DriveLinks }) {
-  return links.leftOut.map((link) => {
+/** The links left out of a version (`rows`; without it, of the one in view), with Put back until it is marked done. */
+export function LeftOutLinks({
+  links,
+  rows = links.leftOut,
+}: {
+  links: DriveLinks;
+  rows?: readonly ListedLink[];
+}) {
+  return rows.map((link) => {
     const name = linkName(link);
     const busy = links.busy.has(link.id);
     return (
