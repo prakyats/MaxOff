@@ -29,3 +29,6 @@ export const CLIENT_WORK_DESCRIPTION =
 /** A closed month's, without "now" (owner 22 Dec 2026). */
 export const CLIENT_WORK_CLOSED_DESCRIPTION =
   "Each client's deliverables for the period: planned and done, on time, overdue and on hold.";
+/** App speed (owner 23 Dec 2026). */
+export const SPEED_DESCRIPTION =
+  "How fast each screen opens on the team’s phones. Timings only, kept 30 days.";

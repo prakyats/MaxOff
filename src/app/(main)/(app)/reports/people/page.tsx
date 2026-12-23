@@ -7,6 +7,10 @@ import { requirePermission } from "@/core/permissions/server";
 import { systemClock, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import {
+  AllNumbersLink,
+  PEOPLE_ASIDE,
+  peopleQuery,
+  wantsAllNumbers,
   PeriodControls,
   clippedWords,
   type DelayFact,
@@ -25,7 +29,6 @@ import {
   type PersonLook,
   type PersonTasks,
   savedPeople,
-  sortQuery,
   lateForRows,
 } from "@/modules/reports";
 import { ScrollToHashCard } from "@/modules/reports/components/scroll-to-hash-card";
@@ -46,7 +49,7 @@ const BASE = "/reports/people";
  * Tasks by person (v3.11; the locked design, page 6): one row per person from `report_people_v2`,
  * every task counted once, for its primary owner; Employees and Freelancers apart, each with its
  * subtotal (the employees' equals the landing's Tasks card). Name order by default; Sort (Name ·
- * Open · Overdue) is a view control. Then the delay patterns (kickoff 9 decision 14). The header,
+ * Open · Overdue) is a view control, and so is a phone's All numbers. Then the delay patterns (kickoff 9 decision 14). The header,
  * the period switch and Sort paint at once; each section streams in behind a skeleton of its shape.
  *
  * **A closed month stays as it was closed** (owner 22 Dec 2026): its rows and its late tasks are the
@@ -61,6 +64,7 @@ export default async function PeopleReportPage({
   const today = todayIST();
   const period = parsePeriod(params, today, OWNER_CUSTOM_MAX_DAYS, "month");
   const sort = parsePeopleSort(params);
+  const all = wantsAllNumbers(params);
   const [, closed] = await checkThenRead(
     requirePermission("reports.all"),
     period.kind === "month" && period.to < today
@@ -84,7 +88,7 @@ export default async function PeopleReportPage({
         period={period}
         today={today}
         base={BASE}
-        query={sortQuery(sort)}
+        query={peopleQuery(sort, all)}
         line={closed ? <ClosedMonthLink month={period.from} saved={closed} /> : null}
       />
       {period.kind === "custom" ? (
@@ -94,7 +98,7 @@ export default async function PeopleReportPage({
             to={period.to}
             today={today}
             base={BASE}
-            query={sortQuery(sort)}
+            query={peopleQuery(sort, all)}
             note={clippedWords(period, OWNER_CUSTOM_MAX_DAYS)}
           />
         </div>
@@ -103,16 +107,23 @@ export default async function PeopleReportPage({
         {/* As drawn (advisor 3 Dec 2026): no wrapper heading; the page is "Tasks by person" and the
             blocks' own "Employees" and "Freelancers" are the section's headings. */}
         <section aria-label="Tasks by person" className="flex min-w-0 flex-col gap-2">
-          <Suspense fallback={<PeopleSkeleton />}>
-            <PeopleSection facts={facts} directory={directory} sort={sort} period={period} />
+          <Suspense fallback={<PeopleSkeleton all={all} />}>
+            <PeopleSection
+              facts={facts}
+              directory={directory}
+              sort={sort}
+              all={all}
+              period={period}
+            />
           </Suspense>
         </section>
         <section aria-labelledby="delays-title" className="flex min-w-0 flex-col gap-2">
-          <Suspense fallback={<LateTasksSkeleton />}>
+          <Suspense fallback={<LateTasksSkeleton all={all} />}>
             <DelaysSection
               delays={delays}
               facts={facts}
               savedAt={saved && closed ? closed.savedAt : null}
+              all={all}
             />
           </Suspense>
         </section>
@@ -125,11 +136,13 @@ async function PeopleSection({
   facts,
   directory,
   sort,
+  all,
   period,
 }: {
   facts: Promise<PersonTasks[]>;
   directory: Promise<TeamMember[]>;
   sort: PeopleSort;
+  all: boolean;
   period: Period;
 }) {
   const [rows, members] = await Promise.all([facts, directory]);
@@ -165,7 +178,13 @@ async function PeopleSection({
             key={block.engagement}
             block={block}
             looks={looks}
-            aside={<PeopleSortControl period={period} sort={sort} />}
+            all={all}
+            aside={
+              <span className={PEOPLE_ASIDE}>
+                <PeopleSortControl period={period} sort={sort} all={all} />
+                <AllNumbersLink period={period} sort={sort} all={all} />
+              </span>
+            }
           />
         ))}
     </div>
@@ -176,11 +195,13 @@ async function DelaysSection({
   delays,
   facts,
   savedAt,
+  all,
 }: {
   delays: Promise<DelayFact[]>;
   facts: Promise<PersonTasks[]>;
   /** When a closed month's figures were saved: an overdue task's days count to it. Null: live. */
   savedAt: string | null;
+  all: boolean;
 }) {
   const [late, rows] = await Promise.all([delays, facts]);
   const people = new Map(rows.map((row) => [row.memberId, row]));
@@ -190,6 +211,7 @@ async function DelaysSection({
       nameOf={(id) => people.get(id)?.fullName ?? "Someone"}
       now={savedAt === null ? systemClock() : new Date(savedAt)}
       saved={savedAt !== null}
+      all={all}
     />
   );
 }

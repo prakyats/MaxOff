@@ -8,7 +8,12 @@ export const MONTH_GRID =
   "grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]";
 /** The Team card: first at every width. */
 export const MONTH_TEAM = "min-w-0 lg:col-start-1 lg:row-start-1";
-/** Expenses to pay: last on a phone, beside the Team card on a laptop. */
-export const MONTH_EXPENSES = "order-last min-w-0 lg:order-none lg:col-start-2 lg:row-start-1";
+/**
+ * Expenses to pay: last on a phone, beside the Team card on a laptop. There it keeps the whole card's
+ * place (total, four rows, "+ n more") with nothing to pay too: the Team card is lower than that since
+ * its boxes are one line, and By person moved up 35 px as the page loaded (23 Dec 2026).
+ */
+export const MONTH_EXPENSES =
+  "order-last min-w-0 lg:order-none lg:col-start-2 lg:row-start-1 lg:min-h-[calc(23rem+5px)]";
 /** By person: under the Team card on a phone, across both columns on a laptop. */
 export const MONTH_PEOPLE = "min-w-0 lg:col-span-2 lg:row-start-2";
