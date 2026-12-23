@@ -26,7 +26,8 @@ kept. A screen reader now hears the answer (`aria-live`).
 **The people list was not part of it, and the first release note promised too much** (the owner's walk of v4.13.0, 23 Dec: in
 Edit, names moved 16 and 32 px half a second after the form had opened; live did the same, by more). The form's side and the
 window stay still; the list sorted itself as the answer landed. **Mended in v4.15.0 for Edit** (`day-check.ts`): the task's days
-are asked for as its ⋯ opens (`askAhead`; whoever may edit, once an opening, one small read), so the list is drawn once, in its
+are asked for as its ⋯ opens (`askAheadFor`; whoever may edit, once an opening, one small read, its code loaded with that tap;
+the answer serves only the Edit of that task, for 15 seconds, else the form asks for itself), so the list is drawn once, in its
 groups; when the answer is later than the form, the list is its outline until then (`PickerOutline`), never names that move.
 A day changed in the form is asked again, as before. **New task stays as it was:** the list sorts itself when its date is set.
 Test: `e2e/tasks.spec.ts`, "a person in the people list never moves once their name is there" (each name's place, frame by

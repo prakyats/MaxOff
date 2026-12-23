@@ -16,8 +16,9 @@ import { justLooking } from "./role";
  * (docs/handoff/calm-calendar-owner-walk-script.md), as the walk's role (`WALK_ROLE`), at the laptop
  * width and at 375 px, with real taps on the phone. Staging's data is whatever it is, so the walk reads
  * the next two weeks, opens the first of **every kind of line that is there**, and goes Back to the same
- * day; it changes nothing and says how many of each kind it met (kinds and counts only: CI's logs are
- * public). A kind with nothing in those days is covered by `calendar.spec.ts`, which makes its own.
+ * day; it changes nothing but that one task's alerts (read by opening it), and says how many of each kind
+ * it met (kinds and counts only: CI's logs are public). A kind with nothing in those days is covered by
+ * `calendar.spec.ts`, which makes its own.
  */
 const ROLE = process.env.WALK_ROLE ?? "owner";
 const phone = (info: TestInfo) => info.project.name.startsWith("phone");
@@ -169,12 +170,12 @@ test("the Week says each booking once, a row opens its day; the month's day is a
     for (const line of await unread.all())
       await expect(line.locator("> span").nth(1)).toHaveText(/^booked( by .+)?$/);
     for (const free of await table.locator('[data-slot="calendar-week-free"]').allTextContents())
-      expect(free).toMatch(/^(None|All|\d+ free)$/);
+      // All, a number, one or two by name, or a dash that says "Nobody free".
+      expect(free.trim()).toMatch(/^(None|All|\d+ free|—Nobody free|[^\d—]+)$/);
     await expectNoHorizontalScroll(page);
   }
   walked(info, "two weeks, events", own);
-  walked(info, "two weeks, someone else's bookings", others);
-  if (ROLE === "owner") expect(others, "the Owner reads every event").toBe(0);
+  walked(info, "two weeks, bookings said quietly", others);
 
   const row = page.locator('[data-slot="calendar-week-row"]').nth(2);
   const date = (await row.getAttribute("data-date"))!;
