@@ -102,10 +102,12 @@ describe("the Owner's Needs you on Tasks: when it is, or its deadline", () => {
 
   it("and its deadline beside it only when that is another day", () => {
     const event = shoot(TOMORROW, at(TOMORROW, "14:00"), at(TOMORROW, "16:00"));
-    expect(fact(at("2026-12-25", "18:00"), event)).toBe("Tomorrow, 2 pm · due Fri 25 Dec");
+    expect(fact(at("2026-12-25", "18:00"), event)).toBe(
+      "Tomorrow, 2 pm · due\u00a0Fri\u00a025\u00a0Dec",
+    );
     expect(fact(at(TOMORROW, "18:00"), event)).toBe("Tomorrow, 2 pm");
     // The papers for it are due today.
-    expect(fact(at(TODAY, "18:00"), event)).toBe("Tomorrow, 2 pm · due today, 6 pm");
+    expect(fact(at(TODAY, "18:00"), event)).toBe("Tomorrow, 2 pm · due\u00a0today,\u00a06\u00a0pm");
   });
 
   it("a shoot whose day has passed, and any other task, says its deadline", () => {

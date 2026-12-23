@@ -35,6 +35,7 @@ Owner and Admins: none added. Crew: **one**, the briefs, beside the unread count
 - Edited: `task-lists`, `type-first-tasks`, `tasks`, `dashboards` (the Owner's row), `loading-screens` (the Owner's outline; My tasks' week column left it).
 - Unit: `by-day`, `lists`, `people-picker`, `list-row`, `compact-line`, `today-rows`, `warnings`, `my-day/words`, and the Owner's page as drawn (`(list)/owner-tasks.test.tsx`).
 - The builder's walk: `e2e/walks/calm-tasks.walk.ts` (Preview → `walk`, `also=calm-tasks`, one run per role; read-only). It answers "Started working?" with Just looking, once (`role.ts`).
+- The Owner's walk on staging: `calm-tasks-items` makes its five "WALK tasks" (as `admin`, `owner`, `staff`, on the day of the walk), `calm-tasks-steps` walks the Owner's own steps on them (each role, laptop and 375 px, saves nothing), `calm-tasks-clear` takes them away.
 
 ## Checked (22 Dec 2026, on the local build with made-up data)
 - The whole `pnpm check`, and `tasks-calm` and `today-calm` after the merge of `calm-today` (each width on its own database).
