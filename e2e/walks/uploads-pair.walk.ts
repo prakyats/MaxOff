@@ -146,7 +146,8 @@ async function walkRound(
   const input = card.locator(`[data-slot="${side.input}"]`);
   await time("all tasks", async () => {
     await page.goto("/tasks/all", { timeout: NEVER });
-    await soon(page.getByRole("searchbox", { name: "Search tasks" }));
+    // By its label, not its role: the question about the day may lie over the page already.
+    await soon(page.locator('[aria-label="Search tasks"]'));
     await hydrated(page);
   });
   await justLooking(page);
