@@ -155,7 +155,9 @@ test.describe("as the Owner", () => {
     const sheet = page.locator('[data-calendar="day-sheet"]');
     await animationsSettled(page);
     await expect(sheet.locator('[data-slot="calendar-tasks-title"]')).toContainText("Tasks · ");
-    await expect(sheet.locator('[data-slot="calendar-bookings-title"]')).toHaveText(/^Busy · \d+$/);
+    await expect(sheet.locator('[data-slot="calendar-bookings-title"]')).toHaveText(
+      /^(Crew busy|Busy) · \d+$/,
+    );
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
   });

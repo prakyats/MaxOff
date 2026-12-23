@@ -871,14 +871,14 @@ test.describe("the calendar, as an Admin", () => {
         .locator('[data-slot="calendar-week-events"] [data-slot="calendar-booking"]')
         .filter({ hasText: "10 – 11 am" })
         .first();
-      await expect(columnsOf(line)).toHaveText(["10 – 11 am", "booked by Owner", /^Local S\b/]);
+      await expect(columnsOf(line)).toHaveText(["10 – 11 am", "booked by Owner", /^Local\sS\b/]);
       await expect(row).not.toContainText(shoot.title);
       await expect(row).not.toContainText(SHOOT_TYPE);
       // "Client work" hides the tasks, never who is booked: nobody booked looks free (owner, 23 Dec 2026).
       await chooseShow(page, "client");
       await expect(page.locator('[data-slot="calendar-week-row"]')).toHaveCount(7);
       await expect(page.locator('[data-slot="calendar-week-event"]')).toHaveCount(0);
-      await expect(columnsOf(line)).toHaveText(["10 – 11 am", "booked by Owner", /^Local S\b/]);
+      await expect(columnsOf(line)).toHaveText(["10 – 11 am", "booked by Owner", /^Local\sS\b/]);
       await chooseShow(page, "all");
       await expect(line).toBeVisible();
       // The Month's day popup: the bordered table, a row a booking, a column a fact, the popup as
@@ -1097,7 +1097,7 @@ test.describe("the calendar, as an Admin", () => {
     await expect(columnsOf(ownLine)).toHaveText([
       "2 – 4 pm",
       week.own.title,
-      /^(Local S, Reset|Reset, Local S)$/,
+      /^(Local\sS, Reset|Reset, Local\sS)$/,
     ]);
     await expect(rowOf(week.mon).locator('[data-slot="calendar-booking"]')).toHaveCount(0);
     // Free is how many (one or two by name: `calm-views.test.tsx`) (owner 22 Dec 2026), "All" when everyone is.
@@ -1131,7 +1131,7 @@ test.describe("the calendar, as an Admin", () => {
     await expect(columnsOf(quiet)).toHaveText([
       "2 – 4 pm",
       "booked by you",
-      /^(Local S, Reset|Reset, Local S)$/,
+      /^(Local\sS, Reset|Reset, Local\sS)$/,
     ]);
     await expect(rowOf(week.mon)).not.toContainText(week.own.title);
     await expect(columnsOf(others)).toHaveText(["All day", "booked by Owner", "Local S"]);

@@ -139,12 +139,17 @@ describe("a day with nothing of its own", () => {
   it('never says "Nothing on this day." beside someone booked, away or asking for leave', () => {
     for (const layout of ["phone", "laptop"] as const) {
       expect(day({}, layout)).toBe("Nothing on this day.");
-      expect(day({ onLeave: crew.onLeave }, layout)).toBeNull();
-      expect(day({ requested: free("Meera Nair") }, layout)).toBeNull();
     }
-    // Beside others' bookings the laptop says whose day is empty; the phone's lists are right under it.
-    expect(day({ busy: crew.busy }, "laptop")).toBe("Nothing of yours on this day.");
-    expect(day({ busy: crew.busy }, "phone")).toBeNull();
+    // Beside them the laptop says whose day is empty (its column is never blank); the phone's lists
+    // are right under it.
+    for (const who of [
+      { busy: crew.busy },
+      { onLeave: crew.onLeave },
+      { requested: free("Meera Nair") },
+    ]) {
+      expect(day(who, "laptop")).toBe("Nothing of yours on this day.");
+      expect(day(who, "phone")).toBeNull();
+    }
     expect(day({ onLeave: crew.onLeave }, "laptop", true)).toBe("Nothing matches your filters.");
   });
 });

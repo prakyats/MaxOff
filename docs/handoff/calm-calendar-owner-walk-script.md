@@ -32,7 +32,7 @@ Each step: **do this → you should see this.**
 ## Small things that differ
 From the app you have now:
 - With a filter on one person, the Day and the phone's day now also list other people's leave requests under On leave. Until now the filter hid them, so someone who had asked for leave was in no list at all.
-- An empty day says "Nothing of yours on this day." when only others are booked, and "Nothing matches your filters." when a filter hides everything.
+- An empty day says "Nothing of yours on this day." when only others are booked, away or asking for leave (laptop; the phone goes straight to their list), and "Nothing matches your filters." when a filter hides everything.
 - Back from a task shows the day you had chosen, for everyone (step 2). Until now it jumped to the day the calendar had first opened on.
 
 From the pictures you approved:

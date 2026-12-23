@@ -53,7 +53,8 @@ export function CalmDay({
   const off = day.holiday !== null || day.weeklyOff;
   const empty = lines.length + day.due.length + day.items.length === 0;
   // "Nothing on this day." never stands beside someone away or asking for leave (owner's walk, 19 Dec
-  // 2026). A phone's lists are right under this, so it says none of the three while they say anything.
+  // 2026). A phone's lists are right under this, so it says none of the three while they say anything;
+  // the laptop's stand in a card beside it, so this column says whose day is empty and is never blank.
   const nothing = !crewSaysSomething(crew)
     ? filtered
       ? NO_MATCH
@@ -62,9 +63,7 @@ export function CalmDay({
       ? null
       : filtered
         ? NO_MATCH
-        : crew.busy.length > 0
-          ? NOTHING_OF_YOURS
-          : null;
+        : NOTHING_OF_YOURS;
   return (
     <section
       aria-labelledby={phone ? headingId : undefined}
