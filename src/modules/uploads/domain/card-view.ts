@@ -64,6 +64,33 @@ export function senderWord(u: UploadCardUploader, now: Date, linkOpen: boolean):
   return u.filesFailed > 0 ? { word: `${u.filesFailed} failed`, kind: "failed" } : null;
 }
 
+/**
+ * Who sends for the version in view: whoever is on the link that works (`onLink`), everyone the version
+ * names, and whoever no version names because nothing of theirs is in yet, when they last sent after the
+ * last hand-in. Their link may have been stopped and another made since: their row is the only way to what
+ * they are still sending, and to what MaxOff knows of them.
+ */
+export function sendersInView(
+  uploaders: readonly UploadCardUploader[],
+  onLink: boolean,
+  named: readonly string[],
+  before: readonly { handedInAt: string | null; senders: readonly string[] }[],
+): UploadCardUploader[] {
+  // A version not handed in, before the one in view: the task was cancelled, and they sent for that one.
+  const closed = before.some((version) => version.handedInAt === null);
+  const since = Math.max(0, ...before.map((version) => Date.parse(version.handedInAt ?? "") || 0));
+  return uploaders.filter((sender) => {
+    if (sender.currentLink && onLink) return true;
+    if (named.includes(sender.id)) return true;
+    return (
+      !sender.currentLink &&
+      !closed &&
+      before.every((version) => !version.senders.includes(sender.id)) &&
+      Date.parse(sender.lastActivityAt) > since
+    );
+  });
+}
+
 /** How many senders a card names; the rest are one tap in. */
 export const FIRST_SENDERS = 5;
 

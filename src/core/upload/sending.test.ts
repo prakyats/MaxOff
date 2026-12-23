@@ -24,8 +24,8 @@ function page() {
 const list = {};
 const other = {};
 afterEach(() => {
-  setSending(list, false);
-  setSending(other, false);
+  setSending(list, null);
+  setSending(other, null);
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -34,13 +34,13 @@ describe("closing MaxOff while this device sends files", () => {
   it("is asked about from the first file to the last, whatever screen is open", () => {
     const { asks } = page();
     expect(asks()).toBe(false);
-    setSending(list, true);
-    setSending(list, true);
-    setSending(other, true);
+    setSending(list, () => undefined);
+    setSending(list, () => undefined);
+    setSending(other, () => undefined);
     expect(asks()).toBe(true);
-    setSending(list, false);
+    setSending(list, null);
     expect([anySending(), asks()]).toEqual([true, true]);
-    setSending(other, false);
+    setSending(other, null);
     expect([anySending(), asks()]).toEqual([false, false]);
   });
 });
@@ -61,7 +61,7 @@ describe("a re-read MaxOff starts by itself", () => {
 
   it("with files on their way: only once the same MaxOff has answered", async () => {
     page();
-    setSending(list, true);
+    setSending(list, () => undefined);
     vi.stubGlobal("fetch", answers("build-1"));
     const refresh = vi.fn();
     expect(await rereadPage(refresh)).toBe(true);
@@ -75,7 +75,7 @@ describe("a re-read MaxOff starts by itself", () => {
     ["a MaxOff updated since", () => answers("build-2")],
   ])("%s: the page stays as it is, and the files go on", async (_, server) => {
     page();
-    setSending(list, true);
+    setSending(list, () => undefined);
     vi.stubGlobal("fetch", server());
     const refresh = vi.fn();
     expect(await rereadPage(refresh)).toBe(false);
@@ -90,7 +90,7 @@ describe("a re-read MaxOff starts by itself", () => {
     ["on the way to one", (now: ReturnType<typeof page>) => now.attributes.add("data-nav-pending")],
   ])("%s: not read", async (_, move) => {
     const now = page();
-    setSending(list, true);
+    setSending(list, () => undefined);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {

@@ -37,6 +37,26 @@ export function versionSummary(files: number, bytes: number): string {
   return files === 0 ? "no files" : `${filesWord(files)} · ${formatSize(bytes)}`;
 }
 
+/**
+ * "14 files · 5.4 GB": what a version handed in, also what Drive no longer has; one that came after Mark done
+ * is listed, never counted. Null for the Crew when none was added on the task: they aren't told whether some
+ * came by link, so "no files" may be wrong.
+ */
+export function handedInSummary(
+  version: {
+    files: readonly { link: unknown; handedIn: boolean; size: number }[];
+    link: { files: number; bytes: number } | null;
+  },
+  reviewer: boolean,
+): string | null {
+  const added = version.files.filter((file) => file.link === null && file.handedIn);
+  if (!reviewer && added.length === 0) return null;
+  return versionSummary(
+    added.length + (version.link?.files ?? 0),
+    added.reduce((sum, file) => sum + file.size, version.link?.bytes ?? 0),
+  );
+}
+
 /** What notifications and Approvals add after a version: "v2 · 14 files", or "" with none. */
 export function handInTag(version: number, files: number): string {
   return files === 0 ? "" : `v${version} · ${filesWord(files)}`;

@@ -99,6 +99,7 @@ import { loadTaskFormSetup } from "../task-form-setup";
 import { loadNames, loadTask, TASK_BACK, UUID } from "./task";
 import { UploadsDoneSummary } from "./uploads-done";
 import { UploadsSlot } from "./uploads-slot";
+import { redoChoice } from "./uploads-words";
 
 /**
  * The tab names the task ("Test 4 · MaxOff") from its title alone (`getTaskTitle`, one column under
@@ -294,7 +295,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       ? latestHandedIn.files
           .filter((file) => file.handedIn && file.state === "done")
           .sort(byFolderAndName)
-          .map((file) => ({ id: file.id, name: file.driveName ?? file.name }))
+          .map(redoChoice)
       : [];
   if (
     handinNow?.versions.some((version) =>
@@ -318,7 +319,12 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       // On any type: someone may still be sending by a link from before "Takes files" went off.
       doneExtra={
         <Suspense fallback={null}>
-          <UploadsDoneSummary read={handinRead} />
+          <UploadsDoneSummary
+            taskId={task.id}
+            viewerId={viewer.id}
+            onBehalfOf={actions.handin.onBehalfOf}
+            read={handinRead}
+          />
         </Suspense>
       }
       handin={hasHandin}
@@ -344,7 +350,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     (actorId, onBehalfOf) =>
       pairName({ ...shortNames, [viewer.id]: self }, actorId, onBehalfOf);
   const wrote = written("You");
-  const lateReason = lateReasonNow(task, data.activity);
+  const lateReason = lateReasonNow(task, data.turns);
   // The task's one Uploads place (v5.5, `uploads-slot.tsx`), and under it what whoever handed those
   // files in wrote with them. The notes of the versions before are in the place's own panel.
   const handedInNow = hasHandin && isLocked(task.state) ? (data.submissions[0] ?? null) : null;
@@ -365,7 +371,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         handin={actions.handin}
         submissions={data.submissions}
         reviews={data.reviews}
-        activity={data.activity}
+        turns={data.turns}
         solid={free}
       />
       {handedInNow ? (
@@ -827,9 +833,9 @@ function DoneNotes({
   lateReason: string | null;
 }) {
   const latest = data.submissions[0] ?? null;
-  const reopened = reopenAfterHandIn(latest, data.activity);
+  const reopened = reopenAfterHandIn(latest, data.turns);
   const stands = isLocked(task.state) && !reopened ? latest : null;
-  const lateBy = lateReasonsByVersion(data.activity);
+  const lateBy = lateReasonsByVersion(data.turns);
   const before = data.submissions.filter((submission) => submission !== stands);
   const said = before.some((one) => one.note !== null || lateBy[one.version] !== undefined);
   const earlier = reopened !== null || said ? before : [];

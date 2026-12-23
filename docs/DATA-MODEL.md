@@ -2215,6 +2215,7 @@ handin_redo (added)  upload_file_id null → upload_files; file_id is null for t
                      unique (review_id, upload_file_id)
 ```
 
+- **`task_page()` carries the task's `turns` too:** every `submitted`, `completed` and `reopened` entry of its history (the newest 200), apart from the 50 newest of `activity`: each file added is an entry, so after 50 files the page no longer knew why a version was late or why the task was reopened. Everything else in it is as before (security invoker; pgTAP 137).
 - **Who may use which way: `app.upload_way(task, 'files' | 'link')`**, one table inside one function. Null: yes. Otherwise why not: `not_yours`, `no_files` (the type takes none; a link that already works there may still be replaced), `task_closed`, `drive_off`, `too_many` (2,000 files in the open version). `handin_can_add`, `handin_file_start`, `upload_link_create`, `upload_link_renew` and the read all ask it.
 - **"The task's Admins" (`app.upload_manager`) are wider:** also an Admin on the task, and an Admin who coordinates any active freelancer on it (it was the primary owner's only). `app.upload_recipients` (the notices about senders) follows.
 - **An Admin adds files without being on the task: `app.handin_actor(task, on_behalf_of)`.** With no `on_behalf_of`, one of the task's Admins who isn't on it acts as themselves; everyone else goes through `app.task_actor`, unchanged. Only `handin_file_start` and `app.handin_file_for_change` use it, so Noted, Start and Mark done are as strict as before.

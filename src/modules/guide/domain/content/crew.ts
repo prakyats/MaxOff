@@ -741,7 +741,7 @@ export const CREW_GUIDE: Guide = {
               steps: [
                 "Open the task.",
                 'In Uploads, tap "Upload files" ("Add more" once there are some) and choose your photos, videos or any other files. On a laptop you can also tap "Pick a folder", or drop files and folders anywhere on the page: folders stay as they are, with every file in them.',
-                'Keep MaxOff open until each file says "In Drive". They keep going while you move around MaxOff; closing it stops them. After a lost connection they carry on by themselves, and so do files that say "Waiting" because Google\'s daily limit is reached.',
+                'Keep MaxOff open until each file says "In Drive". They keep going while you move around MaxOff; closing it or signing out stops them, and you add them again to finish. After a lost connection they carry on by themselves, and so do files that say "Waiting" because Google\'s daily limit is reached.',
                 'When everything is in, the primary owner taps "Mark done". It says how many files go with it, and how many aren\'t in and would stay behind.',
               ],
             },

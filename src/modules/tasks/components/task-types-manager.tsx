@@ -385,8 +385,8 @@ function TaskTypeDialog({
               <span>Takes files</span>
             </Label>
             <span className="text-muted-foreground text-xs">
-              Its tasks have a place for photos, videos and files, never required. Turn it off for
-              meetings, calls and site visits.
+              Its tasks have a place for photos, videos and files, never required. Turned off,
+              nobody can add files or make an upload link. Turn it off for meetings and calls.
             </span>
           </div>
           <fieldset className="flex min-w-0 flex-col gap-2" data-slot="task-type-colors">

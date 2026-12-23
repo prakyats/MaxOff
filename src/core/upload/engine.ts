@@ -820,6 +820,8 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
           if (!ENDED.has(before.state.state)) continue;
           // An old try's own timers and answers stop with it.
           before.gen += 1;
+          // So is its failure, if MaxOff hasn't been told of it yet: the file is on its way again.
+          if (options.askAgain) before.reportSeq += 1;
         }
         const entry: Entry = {
           item,

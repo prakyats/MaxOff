@@ -2,6 +2,7 @@
 
 import { FileIcon, FilesIcon, XIcon } from "lucide-react";
 
+import { cn } from "@/core/lib/utils";
 import {
   CutName,
   OpenElsewhere,
@@ -140,7 +141,7 @@ function FullRow({
       opens={{ label: `${row.name}, ${line}`, onOpen }}
       action={
         <>
-          <RowActions row={row} onLeave={onLeave} onAgain={onAgain} />
+          <RowActions row={row} last={!row.href} onLeave={onLeave} onAgain={onAgain} />
           {row.href ? (
             <OpenElsewhere
               href={row.href}
@@ -157,10 +158,13 @@ function FullRow({
 /** Try again, and ✕ to leave it out: the same buttons on the card and in the panel. */
 export function RowActions({
   row,
+  last,
   onLeave,
   onAgain,
 }: {
   row: UploadRow;
+  /** Nothing follows, so ✕ may reach past the row's edge; before ↗ each keeps its own 44 px. */
+  last: boolean;
   onLeave: (row: UploadRow) => void;
   onAgain: (row: UploadRow) => void;
 }) {
@@ -186,7 +190,10 @@ export function RowActions({
           aria-label={`Leave out ${row.name}`}
           data-slot="uploads-leave-out"
           onClick={() => onLeave(row)}
-          className="text-muted-foreground -my-1.5 size-11 shrink-0 max-md:-mr-2.5 md:my-0 md:size-8"
+          className={cn(
+            "text-muted-foreground -my-1.5 size-11 shrink-0 md:my-0 md:size-8",
+            last && "max-md:-mr-2.5",
+          )}
         >
           <XIcon aria-hidden />
         </Button>

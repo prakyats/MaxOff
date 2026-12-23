@@ -5,15 +5,15 @@ import { serverRunsAnotherBuild } from "@/core/ui/action/stale-deploy";
  * `core/ui/delayed-sends.ts`, so the app around the uploads can ask. Closing or reloading MaxOff would
  * stop the files, so while there are any the browser asks first.
  */
-const sending = new Set<object>();
+const sending = new Map<object, () => void>();
 
 const askFirst = (event: Event) => event.preventDefault();
 
-/** `list`: one task's files on this device. */
-export function setSending(list: object, on: boolean): void {
-  if (on === sending.has(list)) return;
+/** `list`: one task's files on this device; `stop`: what ends them, or null once none is on its way. */
+export function setSending(list: object, stop: (() => void) | null): void {
+  if ((stop !== null) === sending.has(list)) return;
   const before = sending.size;
-  if (on) sending.add(list);
+  if (stop) sending.set(list, stop);
   else sending.delete(list);
   if (before === 0) globalThis.addEventListener?.("beforeunload", askFirst);
   else if (sending.size === 0) globalThis.removeEventListener?.("beforeunload", askFirst);
@@ -21,6 +21,11 @@ export function setSending(list: object, on: boolean): void {
 
 export function anySending(): boolean {
   return sending.size > 0;
+}
+
+/** Signing out: whoever signs in here next never sends the files of the person before. */
+export function stopAllSending(): void {
+  for (const stop of [...sending.values()]) stop();
 }
 
 /**
