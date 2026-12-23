@@ -95,7 +95,5 @@ Ready before it, in another Google account: a folder of about 20 photos and vide
 **For whoever merges**
 - `drive_links_watch` is a new pg_cron job (every 5 minutes) and `drive_copy` a third call on the Worker's every-minute trigger.
 - v7.5 owns the list of who may run each function. New here for `service_role` only: `drive_links_claim`, `drive_link_next` and the copier's other steps (`drive_link_folder_gone` among them), `drive_links_check_claim`, `drive_links_check_daily`, `drive_link_seen`, `job_ran`, `jobs_stopped`. For members: `drive_link_paste`, `drive_link_start`, `drive_link_retry`, `drive_link_left_out`, `drive_link_put_back`, `drive_link_not_copied`.
-- v7.5's pgTAP 202 wants every text column bounded or named with a reason. These join its "written by the server alone" group: `drive_links.account_sub`, `.drive_id`, `.parent_drive_id`, `.state_before`, `drive_link_items.source_id`, `.source_key_sealed`, `.drive_id`, `.aside_id`, `drive_link_alerts.kind`, `.answers`. The migrations get dates after v7.5's, in the same order (tried on 22 Dec: everything else passes).
-- `core/observability/scrub.ts` is changed by both: keep v7.5's file and add the Google Drive patterns to its list.
-- `00_core_base` counts 214 internal helpers on this branch; v7.5's join them.
-- `supabase/tests/lib/lock-job-tables.psql`: `public.tasks` joined the tables the scheduled jobs write (the watch keeps `copying_since`). Keep both sides' tables.
+- **Joined with v7.5 and v4.10.2 on 23 Dec.** pgTAP 202 names the eleven text columns the server alone writes; `core/observability/scrub.ts` is v7.5's file with the Google Drive patterns first in its list; `00_core_base` counts 217 internal helpers; pgTAP 145 and the restore runbook list 17 scheduled jobs; `lib/lock-job-tables.psql` holds both sides' tables; the every-minute route is in `worker/entry.js`.
+- The three migrations are dated after `uploads_one_place` and `drive_two_google_apps`, and must stay last.
