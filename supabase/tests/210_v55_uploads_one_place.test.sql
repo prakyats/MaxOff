@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(224);
+select plan(241);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -768,7 +768,8 @@ select is(app.upload_recipients(pg_temp.fx('t')), array[pg_temp.fx('adm_c'), pg_
 select is(app.upload_recipients(pg_temp.fx('owner_on')), array[pg_temp.fx('adm_c'), pg_temp.fx('owner')], 'the Owner where nobody approves it');
 
 -- ===========================================================================================================
--- 11. A file that was damaged on the way: added again it is sent again; left out it goes with the rest
+-- 11. A file that was damaged on the way: added again it is sent again, and the damaged copy stays until the good one
+--     is in; left out it goes with the rest
 -- ===========================================================================================================
 create function pg_temp.damaged(k text) returns text language plpgsql as $$
 declare
@@ -807,7 +808,7 @@ select is((select v - 'file_id' - 'name' - 'relative_path' - 'size' from public.
   '{"outcome": "resume", "version": 1, "has_session": false}'::jsonb, 'added again: a new upload, not the damaged one coming back');
 select pg_temp.act_as('system');
 select is((select row(state, drive_file_id)::text from pg_temp.f('torn')), row('uploading', 'drive-torn')::text,
-  'the damaged copy stays named on it until the Worker has put it in Drive''s trash');
+  'the damaged copy stays named on it until the new one has its session');
 select is((select v -> 'drive_file_id' from pg_temp.row('adm_c', 'torn_task', 'torn') v), 'null'::jsonb, 'and nobody is offered to open it');
 savepoint before_its_session;
 select pg_temp.act_as('crew');
@@ -821,7 +822,71 @@ select public.handin_session_set(pg_temp.fx('torn'), 'sub-a', 'folder-' || pg_te
 select pg_temp.act_as('system');
 select is((select row(state, drive_file_id, md5_drive, md5_page, bytes_reported)::text from pg_temp.f('torn')),
   row('uploading', null::text, null::text, null::text, 0)::text, 'its new session has nothing of the first');
-select is(pg_temp.finish('torn'), 'done', 'and this time it is whole');
+select is((pg_temp.f('torn')).damaged_copies, array['drive-torn'], 'which is remembered: it is still in Drive');
+create function pg_temp.put_away(k text, drive_id text, trashed boolean) returns text[] language plpgsql as $$
+begin
+  perform pg_temp.act_as('service_role');
+  perform public.handin_damaged_put_away(pg_temp.fx(k), drive_id, trashed);
+  perform pg_temp.act_as('system');
+  return (pg_temp.f(k)).damaged_copies;
+end;
+$$;
+grant execute on function pg_temp.put_away(text, text, boolean) to authenticated, service_role, anon;
+create function pg_temp.trashed_damaged(k text) returns bigint language sql stable security definer as $$
+  select count(*) from public.activity_log l where l.entity = 'tasks' and l.action = 'handin_damaged_trashed'
+    and l.actor_id is null and l.meta ->> 'file_id' = pg_temp.fx(k)::text;
+$$;
+savepoint on_its_way_again;
+select pg_temp.act_as('crew');
+select public.handin_file_left_out(pg_temp.fx('torn'));
+select pg_temp.act_as('system');
+select is((select row(state, cleanup, damaged_copies)::text from pg_temp.f('torn')), row('left_out', 'cancel', array['drive-torn'])::text,
+  'left out now: the new upload is stopped, and the damaged copy is there to put away');
+select is(pg_temp.put_away('torn', 'drive-torn', true), '{}'::text[], 'which it is');
+rollback to savepoint on_its_way_again;
+-- Google forgets a session after a while, and the nightly tidy-up drops it.
+update public.handin_files set session_uri_encrypted = null where id = pg_temp.fx('torn');
+select pg_temp.act_as('crew');
+select public.handin_file_left_out(pg_temp.fx('torn'));
+select pg_temp.act_as('service_role');
+select is((pg_temp.f('torn')).cleanup, 'cancel', 'left out with no session any more: the damaged copy is still to put away');
+select public.handin_cleanup_done(pg_temp.fx('torn'), true);
+select pg_temp.act_as('system');
+select is((pg_temp.row('crew', 'torn_task', 'torn') ->> 'can_put_back')::boolean, false, 'and Put back isn''t offered: nothing whole of it is there');
+rollback to savepoint on_its_way_again;
+-- The page couldn't check the bytes, and names the damaged copy as the one it sent: same name, folder and size.
+select pg_temp.act_as('service_role');
+select is(public.handin_file_done(pg_temp.fx('torn'), 'drive-torn', 30, repeat('a', 32), 'folder-' || pg_temp.fx('torn_task'), null), 'failed',
+  'the damaged copy is never taken for the good one');
+select pg_temp.act_as('system');
+rollback to savepoint on_its_way_again;
+-- It arrives damaged a second time, and is sent a third.
+select pg_temp.act_as('service_role');
+select is(public.handin_file_done(pg_temp.fx('torn'), 'drive-torn-2', 30, repeat('a', 32), 'folder-' || pg_temp.fx('torn_task'), repeat('b', 32)), 'failed', 'damaged again');
+select pg_temp.act_as('system');
+select is(pg_temp.start('torn', 'crew', 'torn_task', 30), 'resume', 'sent a third time');
+select pg_temp.act_as('service_role');
+select public.handin_session_set(pg_temp.fx('torn'), 'sub-a', 'folder-' || pg_temp.fx('torn_task'), 'sealed-third');
+select pg_temp.act_as('system');
+select is((pg_temp.f('torn')).damaged_copies, array['drive-torn', 'drive-torn-2'], 'both damaged copies are remembered');
+rollback to savepoint on_its_way_again;
+select pg_temp.act_as('service_role');
+select is(public.handin_file_done(pg_temp.fx('torn'), 'drive-torn-whole', 30, repeat('b', 32), 'folder-' || pg_temp.fx('torn_task'), repeat('b', 32)), 'done',
+  'and this time it is whole');
+select pg_temp.act_as('system');
+select is((pg_temp.f('torn')).damaged_copies, array['drive-torn'], 'only now is the damaged copy to go to Drive''s trash');
+select is(pg_temp.put_away('torn', 'some-other-file', true), array['drive-torn'], 'no other file is ever taken for it');
+savepoint before_the_trash;
+select is(pg_temp.put_away('torn', 'drive-torn', false), '{}'::text[], 'moved or renamed by somebody since: it stays as it is, off the list');
+select is(pg_temp.trashed_damaged('torn'), 0::bigint, 'and nothing is said to be in the trash');
+rollback to savepoint before_the_trash;
+select is(pg_temp.put_away('torn', 'drive-torn', true), '{}'::text[], 'in the trash: off the list');
+select pg_temp.put_away('torn', 'drive-torn', true);
+select is(pg_temp.trashed_damaged('torn'), 1::bigint, 'written in the history once, as nobody''s doing');
+select is((select row(state, drive_file_id)::text from pg_temp.f('torn')), row('done', 'drive-torn-whole')::text, 'the good one is untouched');
+select pg_temp.act_as('crew');
+select alike(pg_temp.code(format('select public.handin_damaged_put_away(%L, ''drive-torn'', true)', pg_temp.fx('torn'))), 'permission denied%', 'nobody but the Worker says so');
+select pg_temp.act_as('system');
 
 -- ===========================================================================================================
 -- 12. Sent again from the start; the space in Drive; a step in Drive cut off; removed and back; who is told what

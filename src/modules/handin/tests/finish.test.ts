@@ -83,6 +83,8 @@ const googleFetch = (async (input: string | URL | Request, init?: RequestInit) =
 let row: Record<string, unknown>;
 /** What `handin_versions` answers (the read's own test). */
 let read: unknown;
+/** What the database says of a file Google holds: whole, or not the bytes that were sent. */
+let arrives: "whole" | "damaged";
 
 const client = {
   async rpc(name: string, args: Record<string, unknown> = {}) {
@@ -90,8 +92,14 @@ const client = {
     if (name === "handin_file_drive") return { data: [{ ...row }], error: null };
     if (name === "handin_file_failed") row = { ...row, state: "failed", reason: args.p_reason };
     if (name === "handin_file_done") {
-      row = { ...row, state: "done", drive_file_id: args.p_drive_file_id };
-      return { data: "done", error: null };
+      const state = arrives === "whole" ? "done" : "failed";
+      row = { ...row, state, drive_file_id: args.p_drive_file_id };
+      return { data: state, error: null };
+    }
+    if (name === "handin_damaged_put_away") {
+      const left = (row.damaged_copies as string[]).filter((id) => id !== args.p_drive_file_id);
+      row = { ...row, damaged_copies: left };
+      changed.push(`${args.p_trashed ? "noted" : "left alone"} ${String(args.p_drive_file_id)}`);
     }
     if (name === "handin_left_out_finished") {
       if (row.trashed_at || row.cleanup === "trash" || row.cleanup === "untrash") {
@@ -115,6 +123,11 @@ const client = {
     const chain = {
       select: () => chain,
       eq: () => chain,
+      not: () => chain,
+      limit: async () => ({
+        data: (row.damaged_copies as string[]).length > 0 ? [{ ...row }] : [],
+        error: null,
+      }),
       single: async () => ({
         data: table === "tasks" ? { org_id: "org-1" } : { ...row },
         error: null,
@@ -149,7 +162,8 @@ const sealed = {
   session: await encryptToken(SESSION, KEY),
 };
 
-const { finishFile, leaveOut, putBack, readHandin, retryCleanup } = await import("../data/handin");
+const { finishFile, leaveOut, putBack, readHandin, retryCleanup, runHandinDailyCheck } =
+  await import("../data/handin");
 
 function file(name = NAME): InDrive {
   return {
@@ -209,6 +223,7 @@ beforeEach(() => {
   changed = [];
   calls = 0;
   session = "open";
+  arrives = "whole";
   drive = { mine: file() };
   row = {
     id: "file-1",
@@ -222,6 +237,7 @@ beforeEach(() => {
     drive_file_id: null,
     session_uri_encrypted: null,
     cancel_session_encrypted: null,
+    damaged_copies: [],
     cleanup: null,
     trashed_at: null,
     error: null,
@@ -379,6 +395,94 @@ describe("a finish call for a file still on its way", () => {
       await expect(finish("mine")).rejects.toThrow();
       expect(row).toMatchObject({ state: "uploading", drive_file_id: null });
     });
+  });
+});
+
+describe("a copy that arrived damaged, once the file is sent again (v5.5)", () => {
+  beforeEach(() => {
+    row = {
+      ...row,
+      state: "uploading",
+      session_uri_encrypted: sealed.session,
+      damaged_copies: ["bad"],
+    };
+    // Beside the good one, under the same name and as big.
+    drive = { bad: file(), mine: file() };
+    session = "mine";
+  });
+
+  it("goes to Drive's trash only once the good one is in", async () => {
+    await expect(finish("mine")).resolves.toBe("done");
+    expect(changed).toEqual(["trash bad", "noted bad"]);
+    expect(row).toMatchObject({ state: "done", drive_file_id: "mine", damaged_copies: [] });
+    expect(drive.mine!.trashed).toBe(false);
+  });
+
+  it("stays where it is when the next one arrives damaged too", async () => {
+    arrives = "damaged";
+    await expect(finish("mine")).resolves.toBe("failed");
+    expect(changed).toEqual([]);
+    expect(row.damaged_copies).toEqual(["bad"]);
+  });
+
+  it("all of them go when it took more than one try", async () => {
+    row.damaged_copies = ["worse", "bad"];
+    drive.worse = file();
+    await finish("mine");
+    expect(changed).toEqual(["trash worse", "noted worse", "trash bad", "noted bad"]);
+  });
+
+  it.each([
+    ["moved", () => ({ ...file(), parents: ["another-task"] })],
+    ["renamed", () => file("keep this.mov")],
+  ])("stays as it is when somebody %s it since", async (_, now) => {
+    drive.bad = now();
+    await expect(finish("mine")).resolves.toBe("done");
+    expect(changed).toEqual(["left alone bad"]);
+  });
+
+  it("is looked at again in the morning when Drive didn't answer; the good one is in all the same", async () => {
+    row = { ...row, state: "done", drive_file_id: "mine" };
+    googleDown = true;
+    await runHandinDailyCheck(new Date("2026-12-24T03:35:00Z"));
+    expect(row.damaged_copies).toEqual(["bad"]);
+    googleDown = false;
+    await runHandinDailyCheck(new Date("2026-12-25T03:35:00Z"));
+    expect(changed).toEqual(["trash bad", "noted bad"]);
+    await runHandinDailyCheck(new Date("2026-12-26T03:35:00Z"));
+    expect(changed).toHaveLength(2);
+  });
+
+  it("goes first when the file is left out while it is sent again, so its folder can tell what else came", async () => {
+    row = {
+      ...row,
+      state: "left_out",
+      cleanup: "cancel",
+      cancel_session_encrypted: sealed.session,
+    };
+    session = "forgotten";
+    await expect(leaveOut("file-1", null)).resolves.toEqual({ step: "trash", ok: true });
+    expect(changed).toEqual(["trash bad", "noted bad", "trash mine"]);
+    expect(row).toMatchObject({ drive_file_id: "mine", damaged_copies: [], trashed_at: "now" });
+  });
+
+  it("and Try again is offered when Drive didn't take it", async () => {
+    row = {
+      ...row,
+      state: "left_out",
+      cleanup: "cancel",
+      cancel_session_encrypted: sealed.session,
+    };
+    googleDown = true;
+    await expect(leaveOut("file-1", null)).resolves.toEqual({ step: "cancel", ok: false });
+    expect(row).toMatchObject({ damaged_copies: ["bad"], cleanup: "cancel" });
+  });
+
+  it("a Put back brings the good one back, never a damaged one", async () => {
+    row = { ...row, state: "left_out", drive_file_id: "mine", cleanup: "untrash" };
+    drive.mine!.trashed = true;
+    await expect(putBack("file-1", null)).resolves.toEqual({ step: "untrash", ok: true });
+    expect(changed).toEqual(["restore mine"]);
   });
 });
 

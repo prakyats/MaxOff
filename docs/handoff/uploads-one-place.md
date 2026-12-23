@@ -29,7 +29,7 @@ Owner, 22 Dec 2026: "Uploads approved, A" (18:17 IST), the table of who gets whi
 
 **Settled last in the backend, 22 Dec** (each with a test)
 - A new Google session starts from nothing, so a file sent again from the start isn't "Stuck" while it goes.
-- The damaged copy of a file that is added again goes to Drive's trash before the new one is sent.
+- The damaged copy of a file that is added again stays in Drive until the good one is in, then goes to Drive's trash (`handin_files.damaged_copies`). Google's daily limit is told apart from a page that was closed (`google_limit_at`): Mark done waits for it. Both 23 Dec.
 - Google says the Drive is full, or our count of its space is old: the right words, the Owner told, and the file holds nothing up. A start that Google refused for any other reason holds nothing up either.
 - A file of the upload link and Mark done at the same moment go through together (`app.task_lock`).
 - A Leave out whose step in Drive was cut off offers Try again.

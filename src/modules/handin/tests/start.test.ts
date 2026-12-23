@@ -8,7 +8,7 @@ import type * as UploadSession from "@/core/drive/upload-session";
 
 /**
  * Starting a hand-in file (WORKFLOWS §5C): what Google answers decides whether it waits, is refused or is
- * failed; one that arrived damaged is put away before it is sent again; one left out from elsewhere stays out;
+ * failed; one that arrived damaged stays in Drive while it is sent again; one left out from elsewhere stays out;
  * and nobody is refused on an old count of the space.
  */
 vi.mock("server-only", () => ({}));
@@ -68,7 +68,6 @@ vi.mock("@/core/db/server", () => ({ createServerSupabase: async () => client })
 vi.mock("@/core/db/service", () => ({ createServiceSupabase: () => client }));
 
 const { DriveBusyError } = await import("@/core/drive/server");
-const { NotTheRecordedFileError } = await import("@/core/drive/upload-session");
 const { startFile } = await import("../data/handin");
 
 const start = (more: { fileId?: string } = {}) =>
@@ -180,39 +179,12 @@ describe("too big by an old count of the space", () => {
 });
 
 describe("sent again after it arrived damaged", () => {
-  beforeEach(() => {
+  it("nothing goes to Drive's trash yet: the damaged copy stays until the good one is in", async () => {
     starts = [{ outcome: "resume", file_id: "file-1", version: 2 }];
     ANSWERS.handin_file_drive = [{ drive_name: "v2 - clip.mov", drive_file_id: "bad-1" }];
-  });
-
-  it("the damaged copy goes to Drive's trash before a new one is sent", async () => {
-    const order: string[] = [];
-    driveSetTrashed.mockImplementation(async () => void order.push("trash"));
-    openUploadSession.mockImplementation(async () => {
-      order.push("open");
-      return SESSION;
-    });
     await expect(start({ fileId: "file-1" })).resolves.toMatchObject({ kind: "open" });
-    expect(order).toEqual(["trash", "open"]);
-    expect(driveSetTrashed).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        driveFileId: "bad-1",
-        trashed: true,
-        recorded: { name: "v2 - clip.mov", sizeBytes: 10, parentId: "task-folder" },
-      }),
-    );
-  });
-
-  it("removed or moved by somebody since: it stays as it is, and the new one is sent", async () => {
-    driveSetTrashed.mockRejectedValue(new NotTheRecordedFileError(true));
-    await expect(start()).resolves.toMatchObject({ kind: "open" });
-  });
-
-  it("Google is busy: it waits, and the copy is put away the next time", async () => {
-    driveSetTrashed.mockRejectedValue(new DriveApiError("Backend Error", 503));
-    await expect(start()).resolves.toMatchObject({ kind: "wait", reason: "busy" });
-    expect(openUploadSession).not.toHaveBeenCalled();
-    expect(called).not.toContain("handin_session_set");
+    expect(called).toContain("handin_session_set");
+    expect(driveSetTrashed).not.toHaveBeenCalled();
   });
 });
 

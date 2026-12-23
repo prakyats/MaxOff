@@ -233,7 +233,7 @@ select set_eq($$
     'drive_account.scopes', 'drive_account.root_folder_id', 'drive_folder_claims.account_sub', 'drive_folder_claims.drive_folder_id',
     'drive_folders.account_sub', 'drive_folders.drive_folder_id', 'drive_folders.name',
     'handin_files.account_sub', 'handin_files.drive_parent_id', 'handin_files.drive_file_id', 'handin_files.session_uri_encrypted',
-    'handin_files.cancel_session_encrypted', 'handin_folders.account_sub', 'handin_folders.drive_folder_id',
+    'handin_files.cancel_session_encrypted', 'handin_files.damaged_copies', 'handin_folders.account_sub', 'handin_folders.drive_folder_id',
     'handin_earlier_folders.account_sub', 'handin_earlier_folders.drive_folder_id',
     'upload_files.account_sub', 'upload_files.session_uri_encrypted', 'upload_folders.account_sub', 'upload_folders.drive_folder_id'],
   'every text column is bounded as it is written, under the rule, or named here with why it is neither');

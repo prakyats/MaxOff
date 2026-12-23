@@ -445,7 +445,6 @@ export async function startFile(input: {
   });
   if (driveError) throw driveError;
   const driveName = driveRows?.[0]?.drive_name ?? file.name;
-  const damagedCopy = driveRows?.[0]?.drive_file_id ?? null;
   if (raw.outcome === "resume" && file.session_uri_encrypted && !input.sessionGone) {
     return {
       kind: "open",
@@ -460,21 +459,6 @@ export async function startFile(input: {
   const origin = await appOrigin();
   let opened;
   try {
-    if (damagedCopy) {
-      // It arrived damaged and is sent again: Drive's trash first, or its folder would hold two files of that
-      // name, and the bad one could be taken for this one.
-      await putDamagedAway({
-        service,
-        orgId: task.orgId,
-        driveFileId: damagedCopy,
-        accountId: file.account_sub,
-        recorded: {
-          name: driveName,
-          sizeBytes: Number(file.size_bytes),
-          parentId: file.drive_parent_id,
-        },
-      });
-    }
     opened = await openUploadSession({
       service,
       orgId: task.orgId,
@@ -564,20 +548,56 @@ async function askToStart(input: {
   return data as unknown as RawStart;
 }
 
-/** The copy that arrived damaged, to Drive's trash. Removed or moved by somebody since: it stays as it is. */
-async function putDamagedAway(input: {
-  service: ReturnType<typeof createServiceSupabase>;
-  orgId: string;
-  driveFileId: string;
-  accountId: string;
-  recorded: { name: string; sizeBytes: number; parentId: string | null };
-}): Promise<void> {
-  try {
-    await driveSetTrashed({ ...input, trashed: true, fetchImpl: fetch, now: systemClock() });
-  } catch (error) {
-    if (!(error instanceof NotTheRecordedFileError)) throw error;
+/**
+ * Copies of a file that arrived damaged go to Drive's trash: **only once the good one is in**, or the file was
+ * left out. One that somebody removed, renamed or moved since stays as it is. Throws when Drive doesn't answer:
+ * what is left stays on the row, for Try again or the daily check.
+ */
+async function putDamagedAway(
+  service: ReturnType<typeof createServiceSupabase>,
+  file: {
+    id: string;
+    org_id: string;
+    size_bytes: number;
+    account_sub: string;
+    drive_name: string | null;
+    drive_parent_id: string | null;
+    damaged_copies: readonly string[];
+  },
+): Promise<void> {
+  for (const driveFileId of file.damaged_copies) {
+    let trashed = true;
+    try {
+      await driveSetTrashed({
+        service,
+        orgId: file.org_id,
+        driveFileId,
+        accountId: file.account_sub,
+        recorded: {
+          name: file.drive_name,
+          sizeBytes: Number(file.size_bytes),
+          parentId: file.drive_parent_id,
+        },
+        trashed: true,
+        fetchImpl: fetch,
+        now: systemClock(),
+      });
+    } catch (error) {
+      if (!(error instanceof NotTheRecordedFileError)) throw error;
+      trashed = false;
+    }
+    const { error } = await service.rpc("handin_damaged_put_away", {
+      p_file_id: file.id,
+      p_drive_file_id: driveFileId,
+      p_trashed: trashed,
+    });
+    if (error) throw error;
   }
 }
+
+/** What `putDamagedAway` needs of a row. */
+const DAMAGED_COPIES =
+  "id, org_id, size_bytes, account_sub, drive_name, drive_parent_id, damaged_copies";
 
 async function isLeftOut(taskId: string, fileId: string): Promise<boolean> {
   const { data, error } = await createServiceSupabase()
@@ -636,13 +656,18 @@ export async function finishFile(input: {
   const file = rows?.[0];
   if (!file) throw new AppError("NOT_FOUND");
   if (file.state === "done") return "done";
-  const [{ data: task, error: taskError }, { data: driveRows, error: driveError }] =
-    await Promise.all([
-      service.from("tasks").select("org_id").eq("id", file.task_id).single(),
-      service.rpc("handin_file_drive", { p_file_id: input.fileId }),
-    ]);
+  const [
+    { data: task, error: taskError },
+    { data: driveRows, error: driveError },
+    { data: before, error: beforeError },
+  ] = await Promise.all([
+    service.from("tasks").select("org_id").eq("id", file.task_id).single(),
+    service.rpc("handin_file_drive", { p_file_id: input.fileId }),
+    service.from("handin_files").select(DAMAGED_COPIES).eq("id", input.fileId).single(),
+  ]);
   if (taskError) throw taskError;
   if (driveError) throw driveError;
+  if (beforeError) throw beforeError;
   const sizeBytes = Number(file.size_bytes);
   if (file.state === "left_out") {
     // It is never part of the version; if it did reach Drive, it goes to the trash.
@@ -683,7 +708,10 @@ export async function finishFile(input: {
     ...(input.localMd5 ? { p_md5_page: input.localMd5 } : {}),
   });
   if (doneError) throw doneError;
-  return outcome === "done" ? "done" : "failed";
+  if (outcome !== "done") return "failed";
+  // The good one is in, whatever happens to the copy it replaces: that is looked at again every morning.
+  await putDamagedAway(service, before).catch(captureException);
+  return "done";
 }
 
 /**
@@ -771,7 +799,7 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
     return { step: "none" };
   const { data: orgRow, error: orgError } = await service
     .from("handin_files")
-    .select("org_id, size_bytes")
+    .select(DAMAGED_COPIES)
     .eq("id", fileId)
     .single();
   if (orgError) throw orgError;
@@ -780,6 +808,8 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
   let done: "cancel" | "trash" | "untrash" = step;
   let driveFileId = file.drive_file_id;
   try {
+    // Copies that arrived damaged before first: its folder then holds at most the one file this step is about.
+    if (step !== "untrash") await putDamagedAway(service, orgRow);
     if (step === "cancel" && file.cancel_session_encrypted) {
       // The owner's re-walk (19 Dec 2026): a file still marked as uploading may have finished at
       // Google; a finished one is trashed (never "nothing kept"), an open session is cancelled.
@@ -1158,5 +1188,14 @@ export async function runHandinDailyCheck(now: Date): Promise<HandinDailyReport>
       captureException(caught);
     }
   }
+  // A damaged copy that Drive didn't take to the trash when the good file came in.
+  const { data: damaged, error: damagedError } = await service
+    .from("handin_files")
+    .select(DAMAGED_COPIES)
+    .eq("state", "done")
+    .not("damaged_copies", "eq", "{}")
+    .limit(50);
+  if (damagedError) throw damagedError;
+  for (const file of damaged ?? []) await putDamagedAway(service, file).catch(captureException);
   return report;
 }
