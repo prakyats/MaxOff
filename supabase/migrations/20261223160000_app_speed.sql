@@ -89,8 +89,7 @@ returns table (
   now_ms integer,
   since date,
   before_ms integer,
-  days integer[],
-  first_day date
+  days integer[]
 )
 language plpgsql
 stable
@@ -168,8 +167,10 @@ begin
     group by x.name, x.day
     having max(x.openings) >= 20
   ),
+  -- Only what may be said: a screen opened less is not even named, for its name would tell that somebody
+  -- opened it.
   names as (
-    select t.name, min(t.day) as first_day from timed t group by t.name
+    select j.name from judged j where j.nth = 1
   ),
   bars as (
     select n.name, array_agg(d.median order by back.n desc) as days
@@ -178,18 +179,18 @@ begin
     left join by_day d on d.name = n.name and d.day = v_today - back.n
     group by n.name
   )
-  select nullif(n.name, ''), latest.median, latest.first_day, earlier.median, bars.days, n.first_day
+  select nullif(n.name, ''), latest.median, latest.first_day, earlier.median, bars.days
   from names n
   join bars on bars.name = n.name
-  left join judged latest on latest.name = n.name and latest.nth = 1
+  join judged latest on latest.name = n.name and latest.nth = 1
   left join judged earlier on earlier.name = n.name and earlier.nth = 2
   order by n.name;
 end;
 $$;
 comment on function public.app_speed() is
-  'App speed (reports.all, the Owner): one row per screen timed in the last 30 days, and one with screen '
-  'null for all of them: the median since the newest release with 20 openings or more, that release''s '
-  'first day, the median of the one before, the last 14 days'' medians (null under 20 openings) and the '
-  'first day timed. Never how often a screen was opened, and nothing about who.';
+  'App speed (reports.all, the Owner): one row per screen, and one with screen null for all of them, once '
+  'a release has 20 openings of it in the last 30 days: the median since the newest such release, that '
+  'release''s first day, the median of the one before, and the last 14 days'' medians (null under 20 '
+  'openings). Never how often a screen was opened, and nothing about who.';
 revoke all on function public.app_speed() from public, anon, service_role;
 grant execute on function public.app_speed() to authenticated;

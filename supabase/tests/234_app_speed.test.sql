@@ -4,7 +4,7 @@
 -- (4) 30 days, one organization. (5) Never how often a screen was opened. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(31);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -72,13 +72,13 @@ select results_eq($$ select now_ms, since, before_ms from w where screen = '/cal
 select results_eq($$ select now_ms, since, before_ms from w where screen = '/tasks' $$,
   $$ values (209, app.today_ist() - 3, null::integer) $$,
   'since that release came out, not since the screen''s own first opening; nothing before to compare with');
-select results_eq($$ select now_ms, since, before_ms, first_day from w where screen = '/people' $$,
-  $$ values (null::integer, null::date, null::integer, app.today_ist() - 9) $$, 'under 20 openings: no figure, only since when');
+select is_empty($$ select * from w where screen = '/people' $$,
+  'under 20 openings a screen is not even named: that would tell that somebody opened it');
 -- 49 openings since v4.10.0: Tasks' 20 are the fastest, so the 25th is Calendar's fifth (326 + 4). Before it 48:
 -- People's 19, so the 24th is Calendar's fifth (281 + 4).
-select results_eq($$ select now_ms, since, before_ms, first_day from w where screen is null $$,
-  $$ values (330, app.today_ist() - 3, 285, app.today_ist() - 20) $$, 'every screen together, by the same rule');
-select is((select count(*) from w), 4::bigint, 'a row a screen, and one for all of them');
+select results_eq($$ select now_ms, since, before_ms from w where screen is null $$,
+  $$ values (330, app.today_ist() - 3, 285) $$, 'every screen together, by the same rule');
+select is((select count(*) from w), 3::bigint, 'a row a screen, and one for all of them');
 
 select pg_temp.opened('v4.11.0', '/calendar', 0, 700, 1);
 select pg_temp.as_member('owner');
@@ -117,6 +117,14 @@ select results_eq($$ select now_ms, before_ms from public.app_speed() where scre
   $$ values (710, 310) $$, 'and a release comes before any of them');
 select pg_temp.as_system();
 
+-- Too few of everything, even across two releases: the Owner is told nothing, not even that there are some.
+delete from public.app_speed_times;
+select pg_temp.opened('v4.10.0', '/settings/job-titles', 1, 100, 19);
+select pg_temp.opened('v4.11.0', '/tasks', 0, 100, 19);
+select pg_temp.as_member('owner');
+select is_empty($$ select * from public.app_speed() $$, 'nineteen openings of a release: no row at all');
+select pg_temp.as_system();
+
 -- One time opened often weighs as often as it was opened.
 delete from public.app_speed_times;
 insert into public.app_speed_times values
@@ -153,8 +161,8 @@ select pg_temp.opened('v4.1.0', '/tasks', 30, 100, 40);
 select pg_temp.opened('v4.2.0', '/tasks', 29, 300, 21);
 select pg_temp.opened('v4.3.0', '/tasks', 0, 900, 40, 'other');
 select pg_temp.as_member('owner');
-select results_eq($$ select now_ms, since, before_ms, first_day from public.app_speed() where screen = '/tasks' $$,
-  $$ values (310, app.today_ist() - 29, null::integer, app.today_ist() - 29) $$,
+select results_eq($$ select now_ms, since, before_ms from public.app_speed() where screen = '/tasks' $$,
+  $$ values (310, app.today_ist() - 29, null::integer) $$,
   'today and the 29 days before, and only the caller''s organization');
 select is((select count(*) from public.app_speed()), 2::bigint, 'the other organization''s screens are not named');
 select pg_temp.as_system();
@@ -163,7 +171,7 @@ select pg_temp.as_system();
 select is((select array_agg(a.name order by a.n) from pg_proc p,
     unnest(p.proargnames, p.proargmodes) with ordinality a(name, mode, n)
     where p.oid = 'public.app_speed()'::regprocedure and a.mode = 't'),
-  array['screen', 'now_ms', 'since', 'before_ms', 'days', 'first_day'],
+  array['screen', 'now_ms', 'since', 'before_ms', 'days'],
   'a screen, its times and their days: never how often it was opened, nothing about who');
 select is((select provolatile from pg_proc where oid = 'public.app_speed()'::regprocedure), 's'::"char", 'it only reads');
 select is((select prosecdef from pg_proc where oid = 'public.app_speed()'::regprocedure), true,

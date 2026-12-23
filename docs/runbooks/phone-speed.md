@@ -76,6 +76,9 @@ answered, counted by day, version and screen, kept 30 days, with nothing that sa
 §18.4, DATA-MODEL §9.z). It needs no key. The Owner's page for it, **Reports → App speed**, comes in the release after;
 until then the numbers gather. The two should agree on first answers: the same taps are behind both.
 
+**After a rollback** it goes on calling the higher number the newest release, until the fix's own version has 20 openings:
+judge a rollback in Sentry, version against version.
+
 ## When a screen is slower
 
 1. Is it enough openings (20 or more in each version), and more than a day of them? A quiet Sunday is not a slowdown.

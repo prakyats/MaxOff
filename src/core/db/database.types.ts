@@ -6352,7 +6352,6 @@ export type Database = {
         Returns: {
           before_ms: number;
           days: number[];
-          first_day: string;
           now_ms: number;
           screen: string;
           since: string;
