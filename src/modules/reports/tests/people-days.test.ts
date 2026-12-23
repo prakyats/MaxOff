@@ -1,8 +1,27 @@
 import { describe, expect, it } from "vitest";
 
-import { calendarDays, dayWords, stripLabel, stripsOf, stripTally } from "../domain/people-days";
+import {
+  calendarDays,
+  dayWords,
+  daysFrom,
+  stripLabel,
+  stripsOf,
+  stripTally,
+} from "../domain/people-days";
 
 describe("the day strips (v3.6, on Month since the locked design)", () => {
+  it("spreads each person's day words from the month's first day on", () => {
+    expect(
+      daysFrom("2026-11-01", [
+        { memberId: "a", statuses: ["off", "in"] },
+        { memberId: "b", statuses: [] },
+      ]),
+    ).toEqual([
+      { memberId: "a", date: "2026-11-01", status: "off" },
+      { memberId: "a", date: "2026-11-02", status: "in" },
+    ]);
+  });
+
   it("groups the rows per person, days in order, an unknown word as none", () => {
     expect(
       stripsOf([

@@ -2,11 +2,12 @@ import { type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { addISTDays, formatIST, istDayStart, todayIST } from "../src/core/time";
+import { addISTDays, formatIST, istDayStart, istWeekday, todayIST } from "../src/core/time";
 import { compDateLabel } from "../src/modules/leave/domain/credits";
 
 import {
   expectBackStack,
+  expectNoHorizontalScroll,
   hydrated,
   memberIdOf,
   resetAttendanceAndLeave,
@@ -271,6 +272,44 @@ test("a day off worked: the note, and the Owner counts the day as worked", async
   await expect(noteRows(page).first()).toContainText(
     "Reviewed by the Owner · Counted as a day worked",
   );
+});
+
+// Live, 23 Dec 2026: the answer never wrapped, so this note made the whole page wider than the phone. The
+// bottom menu left the screen and the Add note form was cut on the right.
+test("a long answer on a note wraps: the page is never wider than the screen", async ({
+  page,
+}, info) => {
+  const email = person(info);
+  await resetAttendanceAndLeave(await memberIdOf(email));
+  // The last weekly day off, granted a day of comp leave and counted as worked: the longest answer.
+  const [settings] = await serviceSelect<{ weekly_off_days: number[] }>(
+    "org_settings?select=weekly_off_days&limit=1",
+  );
+  const offDays = settings?.weekly_off_days ?? [0];
+  const dayOff = [1, 2, 3, 4, 5, 6, 7]
+    .map((back) => addISTDays(todayIST(), -back))
+    .find((day) => offDays.includes(istWeekday(day)));
+  const note = await rpcAs<string>(email, PASSWORD, "extra_work_note_submit", {
+    kind: "day_off",
+    work_date: dayOff,
+    note: "Covered the Mehta engagement shoot",
+  });
+  await rpcAs(USERS.owner.email, USERS.owner.password, "extra_work_note_decide", {
+    note_id: note,
+    decision: "grant",
+    days: 1,
+    mark_day_worked: true,
+  });
+
+  await signIn(page, email, PASSWORD);
+  await page.goto("/leave/extra-work");
+  await expect(noteRows(page).first().locator('[data-slot="status-dot"]')).toHaveText(
+    /^1 comp leave granted · use by \d{1,2} [A-Z][a-z]{2} · Counted as a day worked$/,
+  );
+  await expectNoHorizontalScroll(page);
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.locator('[data-slot="extra-work-note-dialog"]')).toBeVisible();
+  await expectNoHorizontalScroll(page);
 });
 
 test("a prompt left open while the day starts elsewhere closes on its own Start day", async ({

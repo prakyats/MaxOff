@@ -8,7 +8,7 @@ import { ViewLink } from "@/core/ui/composites/view-link";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import type { MonthCloseStates } from "../domain/month-close";
-import { monthRowState } from "../domain/month-close-view";
+import { monthRowState, savedMonthRows } from "../domain/month-close-view";
 import {
   foldEmptyMonths,
   lakhs,
@@ -36,7 +36,7 @@ function monthWords(month: string): string {
  * marked. A row opens that month on this page: a view control (`ViewLink`, it replaces the entry,
  * §14.2 d). All categories, whatever the filter. Owner only, from `revenue_months_summary`,
  * streamed in its own boundary; a failed read hides the rows, a failed close-state read only the
- * close words.
+ * close words. A closed month says its saved figures (22 Dec 2026), as the page it opens does.
  */
 export async function RevenueMonths({
   read,
@@ -55,14 +55,15 @@ export async function RevenueMonths({
     captureException(error);
     return null;
   });
-  let rows: MonthTotalsRow[];
+  let live: MonthTotalsRow[];
   try {
-    rows = await read;
+    live = await read;
   } catch (error) {
     captureException(error);
     return null;
   }
   const close = await closeStates;
+  const rows = savedMonthRows(live, close);
   const newest = [...rows].reverse();
   const scale = Math.max(
     1,

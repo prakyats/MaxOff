@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
@@ -11,7 +11,9 @@ import {
   memberIdOf,
   ownSession,
   removeClientFixture,
+  removeFixturePerson,
   removeMonthSnapshots,
+  removeTasksTitled,
   rpcAs,
   rpcRefusedAs,
   runInstalled,
@@ -19,9 +21,17 @@ import {
   serviceSelect,
   serviceUpdate,
   storageStateFor,
+  taskTypeId,
   USERS,
 } from "./helpers";
-import { addISTDays, formatIST, istDayStart, todayIST } from "../src/core/time";
+import {
+  addISTDays,
+  formatIST,
+  istDayStart,
+  istInstant,
+  systemClock,
+  todayIST,
+} from "../src/core/time";
 import { monthReminderAction } from "../src/modules/revenue/domain/month-reminder";
 
 /**
@@ -189,6 +199,9 @@ test.describe("the Owner closes and corrects a month", () => {
       await closeButton(page).click();
       const confirm = closeDialog(page, month);
       await expect(confirm).toBeVisible();
+      await expect(confirm.locator('[data-slot="month-close-dialog-later"]')).toHaveText(
+        `Work due after ${formatIST(istDayStart(lastDay(month)), "d MMM")} stays in its own month.`,
+      );
       await expect(confirm.locator('[data-slot="month-close-dialog-waiting"]')).toContainText(
         "still waiting",
       );
@@ -662,13 +675,365 @@ test.describe("installed: the close screen (§14.2)", () => {
 });
 
 /**
+ * A closed month stays as it was closed (owner 22 Dec 2026): Month, Tasks by person and Client work
+ * show the rows the close saved, and a line with the month's name says so and opens the close
+ * screen. Each project's own months, further back than any above.
+ */
+const REPORTS_MONTH: Record<string, number> = { desktop: 15, mobile: 16, "mobile-lg": 17 };
+const REPORTS_BACK_MONTH: Record<string, number> = { mobile: 18, "mobile-lg": 19 };
+/** Two years back, the pager's end: before any amount a spec sets, so it can never be closed. */
+const UNPRICED_MONTH = 23;
+
+/**
+ * The three pages at a month, what each calls itself, and the words its header has only while its
+ * figures are live (an open month's page reads as it always did; Tasks by person has none).
+ */
+const reportsAt = (month: string) => [
+  { name: "Month", path: `/reports/month?month=${slug(month)}`, live: "IST month, live:" },
+  { name: "Tasks by person", path: `/reports/people?period=month&at=${month}`, live: null },
+  {
+    name: "Client work",
+    path: `/reports/client-work?period=month&at=${month}`,
+    live: "on hold now.",
+  },
+];
+/** The page's header says `live` on an open month, and not on a closed one. */
+async function expectHeader(page: Page, live: string | null, closed: boolean) {
+  const header = page.locator('[data-slot="page-header"]');
+  if (live === null) await expect(header).toContainText("Days and leave are on Month.");
+  else if (closed) await expect(header).not.toContainText(live);
+  else await expect(header).toContainText(live);
+}
+const closedLink = (page: Page) => page.locator('[data-slot="closed-month-link"]');
+/** The row with the month's name and its arrows. */
+const pager = (page: Page) =>
+  page.locator('[data-slot="leave-pager"], [data-slot="report-period"] > div').last();
+
+/**
+ * `closeFixture`'s client, and a Crew member of that month only (they joined on its 1st and left
+ * on its last day, so no other month's team holds them): one day worked, one still waiting for the
+ * Owner, one task handed in on time and one never handed in.
+ */
+async function reportsFixture(info: TestInfo, what: string, month: string) {
+  const client = nameOf(info, what);
+  const email = `closed-${what}-${info.project.name}@maxoff.local`;
+  const person = `Nila ${what} (${info.project.name})`;
+  // The project in brackets: the clean-up goes by the start of the title, and "mobile" starts
+  // "mobile-lg".
+  const task = `Closed ${what} (${info.project.name})`;
+  const remove = async () => {
+    await removeMonthSnapshots(month);
+    await removeTasksTitled(task);
+    await removeFixturePerson(email);
+    await removeClientFixture(client);
+  };
+  await remove();
+  const made = await closeFixture(client, month);
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  const ownerId = await memberIdOf(owner.email);
+  const on = (day: number, time: string) => istInstant(addISTDays(month, day - 1), time);
+  const { id: memberId } = await serviceInsert<{ id: string }>("members", {
+    id: crypto.randomUUID(),
+    org_id: org?.id,
+    full_name: person,
+    email,
+    role: "staff",
+    status: "deactivated",
+    engagement: "permanent",
+    joined_at: on(1, "09:00"),
+    deactivated_at: istInstant(lastDay(month), "18:00"),
+  });
+  const decided = { state: "approved", final_status: "present", decided_by: ownerId };
+  await serviceInsert("attendance_days", {
+    member_id: memberId,
+    work_date: addISTDays(month, 9),
+    is_day_off: false,
+    decided_at: on(11, "10:00"),
+    ...decided,
+  });
+  const waiting = await serviceInsert<{ id: string }>("attendance_days", {
+    member_id: memberId,
+    work_date: addISTDays(month, 10),
+    is_day_off: false,
+    state: "pending_review",
+    submitted_choice: "present",
+  });
+  const taskOf = async (title: string, fields: Record<string, unknown>) => {
+    const { id } = await serviceInsert<{ id: string }>("tasks", {
+      org_id: org?.id,
+      title,
+      task_type_id: await taskTypeId("Normal"),
+      primary_owner_id: memberId,
+      created_by: ownerId,
+      ...fields,
+    });
+    await serviceInsert("task_assignees", {
+      task_id: id,
+      member_id: memberId,
+      is_primary: true,
+      assigned_at: on(9, "10:00"),
+    });
+    return id;
+  };
+  const taskId = await taskOf(task, {
+    due_at: on(15, "18:00"),
+    state: "completed",
+    completed_at: on(14, "12:00"),
+  });
+  await serviceInsert("task_submissions", {
+    task_id: taskId,
+    submitted_by: memberId,
+    at: on(13, "10:00"),
+    version: 1,
+  });
+  const lateTask = `${task} never handed in`;
+  const lateId = await taskOf(lateTask, { due_at: on(20, "18:00"), state: "in_progress" });
+  return {
+    client,
+    person,
+    lateTask,
+    remove,
+    /**
+     * What moves each page after the close: the day decided, the one task opened again and the
+     * other cancelled, and Reel A opened again.
+     */
+    async move() {
+      await serviceUpdate(`attendance_days?id=eq.${waiting.id}`, {
+        decided_at: systemClock().toISOString(),
+        ...decided,
+      });
+      await serviceUpdate(`tasks?id=eq.${taskId}`, { state: "in_progress", completed_at: null });
+      await serviceUpdate(`tasks?id=eq.${lateId}`, {
+        state: "cancelled",
+        cancelled_at: systemClock().toISOString(),
+        cancelled_reason: "Not needed any more",
+      });
+      await rpcAs(admin.email, admin.password, "item_reopen", {
+        item_id: made.items["Reel A"],
+        reason: "Needs another pass",
+      });
+    },
+  };
+}
+
+test.describe("a closed month on Month, Tasks by person and Client work", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("the saved figures stay until it is corrected; the line opens the close screen, whose Back returns", async ({
+    page,
+    isMobile,
+  }, info) => {
+    const month = ownMonth(info, REPORTS_MONTH);
+    const made = await reportsFixture(info, "reports", month);
+    const [team, people, clientWork] = reportsAt(month);
+    const lateTask = page.locator('[data-slot="delay-row"]').filter({ hasText: made.lateTask });
+    /** Each page, the fixture's own row on it, and what else a closed month says there. */
+    const pages: {
+      name: string;
+      path: string;
+      live: string | null;
+      row: Locator;
+      closed?: () => Promise<void>;
+    }[] = [
+      {
+        ...team!,
+        row: page.locator('[data-slot="team-month-row"]').filter({ hasText: made.person }),
+        closed: () =>
+          expect(page.locator('[data-slot="team-month-waiting-words"]')).toHaveText(
+            "1 day not decided at close",
+          ),
+      },
+      {
+        ...people!,
+        row: page.locator('[data-slot="person-row"]').filter({ hasText: made.person }),
+        closed: async () => {
+          await expect(page.locator('[data-slot="late-counts"]')).toContainText("overdue at close");
+          await expect(lateTask).toContainText(/overdue \d+ days/);
+        },
+      },
+      {
+        ...clientWork!,
+        row: page.locator('[data-slot="by-client-row"]').filter({ hasText: made.client }),
+      },
+      {
+        ...clientWork!,
+        path: `${clientWork!.path}&view=admin`,
+        row: page.locator('[data-slot="admin-work-client"]').filter({ hasText: made.client }),
+      },
+    ];
+    /** All a row says on this screen: its words and figures, and its days' colours. */
+    const says = async (row: Locator) => {
+      const days = await row
+        .locator("[data-day-strip] > i")
+        .evaluateAll((cells) => cells.map((cell) => cell.getAttribute("data-status")).join(" "));
+      return `${(await row.innerText()).replace(/\s+/g, " ").trim()} ${days}`.trim();
+    };
+    const open = async (path: string) => {
+      await page.goto(path);
+      await hydrated(page);
+      await expectSettled(page);
+    };
+    try {
+      // Before the close: no line, and what each page says then.
+      const before: Record<string, { row: string; height: number }> = {};
+      for (const { path, live, row } of pages) {
+        await open(path);
+        await expect(closedLink(page)).toHaveCount(0);
+        await expectHeader(page, live, false);
+        before[path] = {
+          row: await says(row),
+          height: (await pager(page).boundingBox())?.height ?? 0,
+        };
+      }
+
+      // Closed, then things of that month move. The pages do not.
+      expect(await rpcAs<number>(owner.email, owner.password, "month_close", { month })).toBe(1);
+      await made.move();
+      for (const { name, path, live, row, closed } of pages) {
+        await open(path);
+        expect(await says(row), `${path} as it was closed`).toBe(before[path]?.row);
+        await expectHeader(page, live, true);
+        await closed?.();
+        const link = closedLink(page);
+        await expect(link).toHaveText(`Closed ${closedToday} · saved figures`);
+        await expectNoHorizontalScroll(page);
+        // The page does not grow for the line; on a phone the whole middle of the row is its tap.
+        expect((await pager(page).boundingBox())?.height, path).toBe(before[path]?.height);
+        const middle = (await link.locator("xpath=..").boundingBox())!;
+        if (isMobile) {
+          expect(middle.height).toBeGreaterThanOrEqual(44);
+          await page.mouse.click(middle.x + middle.width / 2, middle.y + 4);
+        } else {
+          await link.click();
+        }
+        await expect(page).toHaveURL(new RegExp(`/reports/close/${slug(month)}$`));
+        await hydrated(page);
+        const back = page.locator('[data-slot="page-back"]:visible');
+        await expect(back).toHaveAccessibleName(isMobile ? `Back to ${name}` : name);
+        await back.click();
+        await expect(page).toHaveURL(new RegExp(`${path.replace("?", "\\?")}$`));
+        await expect(closedLink(page)).toBeVisible();
+      }
+      // A custom range is always today's, the closed month's own dates included.
+      await open(`/reports/people?from=${month}&to=${lastDay(month)}`);
+      await expect(closedLink(page)).toHaveCount(0);
+      expect(await says(pages[1]!.row)).not.toBe(before[pages[1]!.path]?.row);
+      await expect(lateTask).toHaveCount(0);
+
+      // Who moved, before the revenue lines, on the close screen and in the correction.
+      await open(`/reports/close/${slug(month)}`);
+      const moved = {
+        team: ["Month", "Nila"],
+        people: ["Tasks by person", "Nila"],
+        client_work: ["Client work", made.client],
+      };
+      const expectMoved = async (scope: Locator | Page) => {
+        for (const [report, [name, who]] of Object.entries(moved)) {
+          const row = scope.locator(`[data-slot="month-close-report"][data-report="${report}"]`);
+          await expect(row).toContainText(name!);
+          await expect(row).toContainText(who!);
+          await expect(row).not.toContainText("₹");
+        }
+      };
+      await expectMoved(page);
+      await expectNoHorizontalScroll(page);
+      await page.locator('[data-slot="month-correct-button"]').click();
+      const correct = correctDialog(page, month);
+      await expectMoved(correct);
+      await correct
+        .getByRole("textbox", { name: "Why you're correcting it" })
+        .fill("A day decided, a task and a reel opened again, a task cancelled.");
+      await correct.getByRole("button", { name: "Save version 2" }).click();
+      await expect(correct).toBeHidden();
+      await expect(page.locator('[data-slot="month-close-unchanged"]')).toContainText(
+        "Every report is as it was saved.",
+      );
+
+      // Corrected: the line says that day, and each page the figures of today.
+      for (const { path, live, row } of pages) {
+        await open(path);
+        await expect(closedLink(page)).toHaveText(`Corrected ${closedToday} · saved figures`);
+        await expectHeader(page, live, true);
+        expect(await says(row), `${path} moved with the correction`).not.toBe(before[path]?.row);
+        if (!isMobile) continue;
+        // At 200% text the line wraps inside the row, never cut.
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "200%";
+        });
+        const cut = await closedLink(page).evaluate(
+          (link) => link.scrollWidth > link.clientWidth || link.scrollHeight > link.clientHeight,
+        );
+        expect(cut, `${path}: no word of the line is cut`).toBe(false);
+        // A By Admin card's own "2 deliverables in April 2025" does not wrap at this size, on any
+        // month (IDEAS, 22 Dec 2026).
+        if (!path.includes("view=admin")) await expectNoHorizontalScroll(page);
+      }
+    } finally {
+      await made.remove();
+    }
+  });
+
+  test("a month from before the first amount has no line and reads as before", async ({ page }) => {
+    const month = monthsBack(UNPRICED_MONTH);
+    expect(
+      await rpcAs(owner.email, owner.password, "month_saved_report", { month, report: "team" }),
+      "it was never closed",
+    ).toBeNull();
+    for (const { name, path, live } of reportsAt(month)) {
+      await page.goto(path);
+      await hydrated(page);
+      await expectSettled(page);
+      await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+      await expectHeader(page, live, false);
+      await expect(pager(page)).toContainText(longMonth(month));
+      await expect(pager(page)).not.toContainText(/closed|figures/i);
+      await expect(closedLink(page)).toHaveCount(0);
+      await expectNoHorizontalScroll(page);
+    }
+  });
+});
+
+test.describe("installed: a closed month's line (§14.2)", () => {
+  test.skip(({ isMobile }) => !isMobile, "the installed app is a phone");
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("back returns from the close screen to each report, then Today", async ({ page }, info) => {
+    const month = ownMonth(info, REPORTS_BACK_MONTH);
+    const client = nameOf(info, "reports back");
+    await removeMonthSnapshots(month);
+    await closeFixture(client, month);
+    try {
+      await rpcAs(owner.email, owner.password, "month_close", { month });
+      await runInstalled(page);
+      for (const { path } of reportsAt(month)) {
+        await page.goto("/today");
+        await hydrated(page);
+        await page.goto(path);
+        await hydrated(page);
+        await expectSettled(page);
+        await closedLink(page).click();
+        await expect(page).toHaveURL(new RegExp(`/reports/close/${slug(month)}$`));
+        await hydrated(page);
+        await expectBackStack(page, [
+          { url: new RegExp(`${path.replace("?", "\\?")}$`) },
+          { url: /\/today$/ },
+        ]);
+      }
+    } finally {
+      await removeMonthSnapshots(month);
+      await removeClientFixture(client);
+    }
+  });
+});
+
+/**
  * The reminder on Reports (v3.5 U6; decision 19, Q9; WORKFLOWS §7.3): from the 6th of the month
  * after M, the oldest month from the first priced month on that is not closed. Each project prices
- * a month further back than any other spec (desktop 12, 375 px 13, 430 px 14), so the first priced
- * month, and with it the line's month, is its own (whatever day of the month this runs: a month a
- * year back is always due; the 5th / 6th boundary is pgTAP 167's, at explicit instants). On a used
- * database with three workers another project's month can be older still, so the line's month is
- * asserted "at most this one", and its words against the month it names.
+ * a month a year or more back (desktop 12, 375 px 13, 430 px 14), so the line always has one to
+ * name (whatever day of the month this runs; the 5th / 6th boundary is pgTAP 167's, at explicit
+ * instants). Another project's month, or a closed month's report tests above (15 to 19 months
+ * back), can be older still while three workers run, so the line's month is asserted "at most this
+ * one", and its words against the month it names.
  */
 const REMINDER_MONTH: Record<string, number> = { desktop: 12, mobile: 13, "mobile-lg": 14 };
 const reminderLine = (page: Page) => page.locator('[data-slot="report-month-close"]');
@@ -769,6 +1134,15 @@ for (const role of ["admin", "staff"] as const) {
       expect(refused.details).toBe("Only the Owner sees a month's close.");
       const close = await rpcRefusedAs(user.email, user.password, "month_close", { month });
       expect(close.message).toBe("FORBIDDEN");
+      // The saved reports (22 Dec 2026): one refusal, whichever is asked for.
+      for (const report of ["team", "people", "client_work", "revenue"]) {
+        const saved = await rpcRefusedAs(user.email, user.password, "month_saved_report", {
+          month,
+          report,
+        });
+        expect(saved.message).toBe("FORBIDDEN");
+        expect(saved.details).toBe("Only the Owner sees which months are closed.");
+      }
 
       await page.goto(`/reports/close/${slug(month)}`);
       await expect(page).toHaveURL(/\/forbidden/);
@@ -776,9 +1150,14 @@ for (const role of ["admin", "staff"] as const) {
       await hydrated(page);
       await expect(screen(page)).toHaveCount(0);
       await expect(page.locator('[data-slot^="month-close"]')).toHaveCount(0);
-      // A closed month's Revenue page (U5) is refused the same way.
-      await page.goto(`/reports/revenue?month=${slug(month)}`);
-      await expect(page).toHaveURL(/\/forbidden/);
+      // A closed month's Revenue page (U5) and its three other reports are refused the same way.
+      for (const path of [
+        `/reports/revenue?month=${slug(month)}`,
+        ...reportsAt(month).map((report) => report.path),
+      ]) {
+        await page.goto(path);
+        await expect(page).toHaveURL(/\/forbidden/);
+      }
       // Not a month at all answers the same way: nothing tells which months exist or are closed.
       await page.goto("/reports/close/2019-13");
       await expect(page).toHaveURL(/\/forbidden/);
