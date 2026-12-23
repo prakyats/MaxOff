@@ -3,6 +3,7 @@
 import { CalendarOffIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
+import { formatDateField } from "@/core/time";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { ListAddButton, ListHeading } from "@/core/ui/composites/list-rows";
@@ -58,7 +59,7 @@ export function HolidaysPanel({ holidays, today }: { holidays: Holiday[]; today:
                     <div className="min-w-0">
                       <p className="text-sm font-medium break-words">{holiday.name}</p>
                       <p className="text-muted-foreground text-xs">
-                        {holiday.date} · {holiday.weekday}
+                        {holiday.day}
                         {isUpcoming(holiday, today) ? "" : " · past"}
                       </p>
                     </div>
@@ -89,7 +90,7 @@ export function HolidaysPanel({ holidays, today }: { holidays: Holiday[]; today:
             if (!open) setPendingDelete(null);
           }}
           title={`Remove ${pendingDelete.name}?`}
-          description={`${pendingDelete.date} becomes an ordinary day again. This can't be undone.`}
+          description={`${formatDateField(pendingDelete.date, today)} becomes an ordinary day again. This can't be undone.`}
           confirmLabel={`Remove ${pendingDelete.name}`}
           cancelLabel="Keep it"
           onConfirm={async () => {

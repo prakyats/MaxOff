@@ -4,7 +4,7 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## v4.17.0: One Uploads place, and the task page's new layout (`uploads-one-place`)
+## v4.18.0: One Uploads place, and the task page's new layout (`uploads-one-place`)
 
 **Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's walk
 (`docs/handoff/uploads-one-place-owner-walk-script.md`). The pictures were approved on 22 Dec 2026.
@@ -40,6 +40,32 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
   ("Harbour Hotel · Diwali reels · Sent back by Asha: the logo is wrong"). The project had been missing since v4.11.0.
 - **One very long word** in a task's name no longer makes Tasks by day wider than the phone.
 - **"Who's on it?" in New task** always asks who is free now, also after a task's ⋯ was opened for the same day.
+
+## v4.17.0: The calm Settings (`calm-settings`)
+
+**Not released yet.** Ships on its own tag after its PR run, the speed gate and the Owner's short walk
+(`docs/handoff/calm-settings.md`). One migration, which only adds two reads.
+
+### What the Owner will notice
+- **Settings says what is set now.** Under each name: "Sunday · next Fri 25 Dec, Christmas", "7 types", "1.2 TB free of 2 TB".
+  Amber waits for you: "2 can't be reached · 3 emails held back today". On a laptop Help stands beside the lists.
+- **A tap on a row opens it.** Task types, Job titles, Expenses, Custom fields and Templates, on the phone too. On a laptop the
+  icons show on the row you point at; the other rows show a quiet ⋯.
+- **Notifications starts with who can't be reached,** each person once. Everyone else is one line, "Can be reached"; tap it to see
+  their device and last delivery.
+- **Emails held back by the daily limit move from Today to here,** as you asked on 23 December ("Move it to Settings"): today's and
+  yesterday's, always in view, with the limit that held them and whether you can change it. On Today they are gone, also as the
+  last line of Attention that the calm Approvals put back; the other things it put back stay.
+- **Holidays read "Fri 25 Dec".**
+
+### What Admins will notice
+- The same lines and the same rows on their four sections. Their Notifications page is as it was.
+
+### What the Crew will notice
+- Nothing.
+
+### What happens on its own
+- Nothing. No data is touched.
 
 ## v4.16.0: The calm Reports, with App speed (`calm-reports`)
 

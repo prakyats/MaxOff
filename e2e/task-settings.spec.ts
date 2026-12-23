@@ -9,6 +9,7 @@ import {
   expectBackStack,
   hydrated,
   memberIdOf,
+  pressRowIcon,
   removeFieldDefinitions,
   removeTaskTypesNamed,
   removeTasksTitled,
@@ -133,7 +134,7 @@ test.describe("task types and per-type fields, the flows", () => {
     );
 
     const before = await typeNames(page);
-    await page.getByRole("button", { name: `Move ${name} visit up` }).click();
+    await pressRowIcon(page.getByRole("button", { name: `Move ${name} visit up` }));
     await expect
       .poll(() => typeNames(page))
       .toEqual([...before.slice(0, -2), `${name} visit`, before.at(-2) ?? ""]);
@@ -160,7 +161,7 @@ test.describe("task types and per-type fields, the flows", () => {
       location: "Bandra",
     });
 
-    await page.getByRole("button", { name: `Archive ${name} visit` }).click();
+    await pressRowIcon(page.getByRole("button", { name: `Archive ${name} visit` }));
     await page
       .getByRole("alertdialog")
       .getByRole("button", { name: `Archive ${name} visit` })
@@ -541,7 +542,7 @@ test.describe("task templates: Archive, grey on the row and neutral in its quest
     } else {
       const archive = row.getByRole("button", { name: `Archive ${name}` });
       await expect(archive).toHaveAttribute("data-variant", "ghost");
-      await archive.click();
+      await pressRowIcon(archive);
     }
     // The question confirms it with one named commit, the neutral primary: archive is never red
     // (owner 2026-10-21, ADR-0015); the row's own Archive stays grey.

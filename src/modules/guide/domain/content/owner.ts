@@ -112,7 +112,7 @@ export const OWNER_GUIDE: Guide = {
                 text: 'Read "Needs you" (highlighted): who or what waits for you, and one fact: “Kiran · Leave · Mon 12 – Wed 14”, “Meera · Absent (proposed) · Thu 8”, or a task and its deadline (“Due today, 6 pm”). The button to decide is at the end of the line. The number beside "Needs you" is the same as the Approvals badge. At most 5 lines, then "+3 more" opens Approvals. Your own tasks due today come last, with › instead of a button; a meeting says when it starts, and its deadline when that is later (“Today, 10 am · due 6 pm”).',
                 shot: "owner/today",
               },
-              'Read "Attention": only when something is wrong. Each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), tasks not noted yet, with who has to ("Asha +2 not noted · 24 h", amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached. Emails held back by a daily limit are its last line, with whether you can change that limit.',
+              'Read "Attention": only when something is wrong. Each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), tasks not noted yet, with who has to ("Asha +2 not noted · 24 h", amber), a task due today or tomorrow whose person is on leave, and someone who can\'t be reached. Emails held back by a daily limit are in Settings, Notifications.',
               {
                 text: 'Read "Attendance" (highlighted): how many are in, then only what is out of the ordinary: "5 not started" in amber, "1 absent" and "1 didn\'t end yesterday" in red. Someone who started but is not approved yet counts as in. Tap the line to see everyone by name.',
                 shot: "owner/attendance-board",
@@ -2627,7 +2627,7 @@ export const OWNER_GUIDE: Guide = {
               "Open Settings, then Templates. It lists Stage presets, Deliverable templates and Project templates, then, under a line, Task templates. On a phone each is a tab.",
               "Type in the search box to find any of them by name, stage or deliverable.",
               'Tap "Preview" on a stage preset, deliverable or project template to see what work made from it gets.',
-              'Tap the pencil ("Edit ‹name›") to change it, or the archive box ("Archive ‹name›") to stop offering it; on a phone both are in the row\'s ⋯. Archive asks first.',
+              'Tap a row to change it. To stop offering it, point at its row on a laptop and tap the archive box ("Archive ‹name›"); on a phone it is in the row\'s ⋯. Archive asks first.',
             ),
             next(
               'The message "‹name› archived" has Undo for a few seconds; later, "Archived (n)" at the foot of the list has Restore. Work already made from it does not change.',
@@ -2653,7 +2653,7 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             steps(
               "Open Settings, then Templates.",
-              'Tap the grey bin ("Delete ‹name›") on the template or preset; on a phone it is Delete in the row\'s ⋯. Only the Delete in the confirmation is red.',
+              'Point at the template or preset and tap its grey bin ("Delete ‹name›"); on a phone it is Delete in the row\'s ⋯. Only the Delete in the confirmation is red.',
               'Read the question: it says what uses it, such as "Used by 3 projects (2 still open)", and exactly what happens. Tap the red "Delete ‹name›", or "Keep it".',
             ),
             next(
@@ -2867,7 +2867,7 @@ export const OWNER_GUIDE: Guide = {
               "Company: the company name and the timezone everything runs on.",
               "Days off & holidays: weekly off days and the holiday list.",
               "Thresholds: reminders, escalations, the logout nudge and the email cap.",
-              "Notifications: who cannot be reached by push, and why.",
+              "Notifications: who cannot be reached by push, and why, and the emails held back by the daily limit.",
               "Expenses: expense categories, when a claim needs a receipt photo, and your pay day.",
               "Job titles: the titles people can be given.",
               "Task types: the kinds of task, their order and what each asks for.",
@@ -2876,7 +2876,7 @@ export const OWNER_GUIDE: Guide = {
               "Google Drive: the studio's Google account client work is archived to, and its space.",
             ),
             text(
-              "The sections sit in groups named by what they hold: Company and working days; Team (Notifications, Job titles); Lists, templates and integrations. Each row says in one line what it holds, and Help, at the foot, opens How MaxOff works. Admins can open Notifications, Job titles, Custom fields and Templates. The rest are yours alone.",
+              "The sections sit in groups named by what they hold: Company and working days; Team (Notifications, Job titles); Lists, templates and integrations. Each row says in one line what is set now, such as “Sunday · next Fri 25 Dec, Christmas”. A line in amber waits for you: someone can't be reached, emails were held back today, or Google Drive needs reconnecting. Help opens How MaxOff works: beside the lists on a laptop, at the foot on a phone. Admins can open Notifications, Job titles, Custom fields and Templates. The rest are yours alone.",
             ),
           ],
           link: { href: "/settings", label: "Open Settings" },
@@ -2957,11 +2957,14 @@ export const OWNER_GUIDE: Guide = {
           summary: "People who will not get push notifications.",
           blocks: [
             text(
-              'Settings, Notifications lists "Can\'t be reached". You see everyone, with device detail and a warning if the server is not set up for push. An Admin sees only the people on their open tasks. When everyone is fine it says "Everyone can be reached."',
+              'Settings, Notifications starts with "Can\'t be reached": each person once, why, their device and the last delivery that worked. Everyone else is one line under it, "Can be reached" with how many: tap it to see them, tap it again to close. When everyone is fine it says "Everyone can be reached." There is also a warning if the server is not set up for push. An Admin sees only the people on their open tasks.',
+            ),
+            text(
+              "Emails the daily limit held back are here too, for today and yesterday, with the limit that held them (\"3 emails held back today\"). The limit per person can be changed: tap the line to open Thresholds. The email plan's own limit can't be changed in MaxOff. They are no longer on Today; the Notifications line in Settings says today's in amber.",
             ),
           ],
           link: { href: "/settings/notifications", label: "Open Notifications settings" },
-          keywords: ["push", "unreachable", "device", "reachability"],
+          keywords: ["push", "unreachable", "device", "reachability", "held back", "email limit"],
         },
         {
           id: "owner-task-types",
@@ -2989,7 +2992,7 @@ export const OWNER_GUIDE: Guide = {
                 ".",
             ),
             text(
-              'Every Settings list works the same way: "Add ‹thing›" at the top of the list ("Add job title", "Add holiday", "Add task type") opens a form. On a laptop each row has Move up, Move down, Rename or Edit, and Archive; on a phone they are in the row\'s ⋯. Archive asks first, and its message has Undo for a few seconds; whoever already has the value keeps it. Later, open "Archived (n)" at the foot of the list: Restore brings a row back, and Delete removes one nothing else ever used.',
+              'Every Settings list works the same way: "Add ‹thing›" at the top of the list ("Add job title", "Add task type") opens a form. Tap a row to change it, on a laptop and on a phone. The rest is on the row: on a laptop, point at it and Move up, Move down, Rename or Edit, Archive and Delete appear in place of the ⋯ (with a touch screen they are always there); on a phone, tap its ⋯. Archive asks first, and its message has Undo for a few seconds; whoever already has the value keeps it. Later, open "Archived (n)" at the foot of the list: Restore brings a row back, and Delete removes one nothing else ever used. Holidays are simpler: a holiday still ahead has only its bin.',
             ),
           ],
           link: { href: "/settings/job-titles", label: "Open Job titles" },
@@ -3002,7 +3005,7 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             steps(
               {
-                text: 'In Settings, open Job titles, Expenses, Task types or Custom fields and tap the grey bin ("Delete ‹name›") on the row (highlighted); on a phone it is Delete in the row\'s ⋯. Only the Delete in the confirmation is red.',
+                text: 'In Settings, open Job titles, Expenses, Task types or Custom fields and point at a row and tap its grey bin ("Delete ‹name›", highlighted); on a phone it is Delete in the row\'s ⋯. Only the Delete in the confirmation is red.',
                 shot: "owner/delete-unused",
               },
               'For a draft client or a contact, open its ⋯ menu and tap the red "Delete".',
@@ -3045,7 +3048,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Weekly off days and the holiday list.",
           blocks: [
             text(
-              'Days off & holidays holds the weekly off days and the list of holidays. On those days the Attendance line on Today reads "Day off", and counts only who came in.',
+              'Days off & holidays holds the weekly off days and the list of holidays, year by year ("Fri 25 Dec"). On those days the Attendance line on Today reads "Day off", and counts only who came in.',
             ),
             note(
               'A holiday still ahead has a bin ("Remove ‹name›"). On its day and after it stays, with no bin: it already counted for attendance and leave.',

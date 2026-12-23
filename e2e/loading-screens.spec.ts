@@ -313,7 +313,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/today",
     marker: 'data-slot="loading-today"',
-    hold: "/rest/v1/rpc/emails_held_today",
+    hold: "/rest/v1/rpc/deliverables_behind",
     // Since the Today refresh (owner 2026-10-09) "Needs you" comes first: the heading, then the
     // first compact approval row (every run has the Owner's approvals; with nothing waiting, V5b's
     // one quiet line takes the section's place). What follows comes after however many rows wait
@@ -1692,16 +1692,16 @@ const SETTINGS: Record<string, Point> = {
     settled: '[data-slot="settings-list"] > section:first-child li:first-child',
   },
   "last section": {
-    held: '[data-slot="loading-settings"] > div > section:last-child li:last-child',
-    settled: '[data-slot="settings-list"] > section:last-child li:last-child',
+    held: '[data-slot="loading-settings"] > div > section:nth-last-child(2) li:last-child',
+    settled: '[data-slot="settings-list"] > section:nth-last-child(2) li:last-child',
   },
-  // PP-settings-2: Help is a group of its own under the others, its row a section row.
+  // PP-settings-2: Help is a group of its own, the last, beside the lists on a laptop (owner 23 Dec 2026).
   "help and troubleshooting": {
-    held: '[data-slot="loading-settings"] > section ul',
+    held: '[data-slot="loading-settings"] > div > section:last-child ul',
     settled: '[data-slot="settings-help"]',
   },
   "its second line": {
-    held: '[data-slot="loading-settings"] > section ul li > div > span > :nth-child(2)',
+    held: '[data-slot="loading-settings"] > div > section:last-child li > div > span > :nth-child(2)',
     settled: '[data-slot="settings-guide-link"] > span > :nth-child(2)',
   },
 };
@@ -1873,7 +1873,7 @@ const WEEK_SCREENS = [
     role: "owner",
     path: "/today",
     marker: 'data-slot="loading-today"',
-    hold: "/rest/v1/rpc/emails_held_today",
+    hold: "/rest/v1/rpc/deliverables_behind",
     underTeamToday: true,
   },
   {

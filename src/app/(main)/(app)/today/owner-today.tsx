@@ -34,7 +34,6 @@ import {
   FactRow,
   PhoneDateLine,
   ThisWeek,
-  heldEmailsLine,
   leaveAfterToday,
   leaveRisks,
   MoreRow,
@@ -81,7 +80,6 @@ import {
   readApprovals,
   readDeliverablesBehind,
   readEventTasks,
-  readHeldEmails,
   readHolidays,
   readLeaveDays,
   readNotNoted,
@@ -111,8 +109,8 @@ const TASKS_TAB = "/tasks";
  *    `approvalsWaiting`, the same function as the Approvals tab badge.
  * 2. **Attention**, only when something is present: each Admin behind on deliverables (v3.1's
  *    `app.deliverables_by_admin`), overdue tasks (`isTaskOverdue`: never one handed in or held; the
- *    Owner's own overdue ones only here), tasks not noted, leave clashes, who can't be reached, emails held
- *    back (owner amendment 1 Dec).
+ *    Owner's own overdue ones only here), tasks not noted, leave clashes, who can't be reached (owner
+ *    amendment 1 Dec). The emails held back are in Settings → Notifications (owner 23 Dec 2026).
  * 3. **Attendance and the month's revenue**, one line each. A started day waiting for the Owner is in,
  *    never Present (`attendanceIsIn`). The revenue line (v2.5 R5) is for whoever holds `finance.view`,
  *    its amounts masked; the figures are read only on Show (v2.5 review), so Today's render
@@ -139,7 +137,6 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     types,
     behind,
     unreachable,
-    held,
     hoursToday,
     bundle,
   ] = await Promise.all([
@@ -158,10 +155,9 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     readTaskTypes(),
     // v3.2 Attention: each Admin behind on deliverables (the Owner's: reports.all).
     can(viewer.role, "reports.all") ? readDeliverablesBehind() : Promise.resolve([]),
-    // Attention (owner amendment 1 Dec): who can't be reached on open work (5.4's 48 hours), and
-    // the emails held back today by the daily limit, only when present.
+    // Attention (owner amendment 1 Dec): who can't be reached on open work (5.4's 48 hours), only
+    // when present.
     can(viewer.role, "notifications.reachability") ? readUnreachable() : Promise.resolve([]),
-    can(viewer.role, "settings.manage") ? readHeldEmails() : Promise.resolve(null),
     // v1.9 W4: who started Late and who ended after their end time (two lines, hidden at zero).
     getHoursToday(),
     // The shell's counts (the layout's own read, memoized): the one "Needs you" count.
@@ -317,8 +313,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
       openTasks: person.openTasks,
     })),
   ]);
-  const heldLine = held !== null && heldEmailsLine(held) !== null;
-  const attention = risks.length > 0 || behind.length > 0 || heldLine;
+  const attention = risks.length > 0 || behind.length > 0;
 
   // 4. This week, with nothing the page already says (`leftOutOfWeek`; who is away today is Team
   // today's).
@@ -507,7 +502,6 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                   ownerId={viewer.id}
                   behind={behind}
                   risks={risks}
-                  held={held}
                   nameOf={nameOf}
                   faceOf={(id) => faces[id]}
                   today={today}

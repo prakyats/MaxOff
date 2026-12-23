@@ -361,14 +361,15 @@ describe("holidaysByYear", () => {
     { id: "2", date: "2026-08-15", name: "Independence Day" },
   ];
 
-  it("groups by year, oldest first, naming the weekday", () => {
+  it("groups by year, oldest first, the day in words", () => {
     const years = holidaysByYear(holidays);
     expect(years.map((year) => year.year)).toEqual(["2026", "2027"]);
     expect(years[0]?.holidays.map((holiday) => holiday.name)).toEqual([
       "Independence Day",
       "Gandhi Jayanti",
     ]);
-    expect(years[0]?.holidays[0]?.weekday).toBe("Saturday");
+    expect(years[0]?.holidays[0]?.day).toBe("Sat 15 Aug");
+    expect(years[1]?.holidays[0]?.day).toBe("Tue 26 Jan");
   });
 
   it("has nothing to group when there are no holidays", () => {

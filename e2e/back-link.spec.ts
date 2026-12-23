@@ -63,13 +63,11 @@ const STATIC_SCREENS: Screen[] = [
     "templates",
     "company",
     "custom-fields",
+    // Nothing on Today opens Thresholds since the emails held back moved to Notifications (23 Dec 2026).
+    "thresholds",
   ].map((section) => ({ path: `/settings/${section}`, parent: "/settings" })),
-  // Attention on the Owner's Today opens these two: back to Today from there (owner 22 Dec 2026).
-  ...["notifications", "thresholds"].map((section) => ({
-    path: `/settings/${section}`,
-    parent: "/settings",
-    fromToday: "/today",
-  })),
+  // Attention on the Owner's Today opens it: back to Today from there (owner 22 Dec 2026).
+  { path: "/settings/notifications", parent: "/settings", fromToday: "/today" },
   { path: "/tasks/all", parent: "/tasks" },
   { path: "/tasks/requests", parent: "/tasks" },
   {

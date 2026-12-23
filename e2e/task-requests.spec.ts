@@ -10,6 +10,7 @@ import {
   memberIdOf,
   openMoreOptions,
   pageHeader,
+  pressRowIcon,
   removeClientFixture,
   removeRequestsTitled,
   removeTasksTitled,
@@ -107,10 +108,9 @@ async function pick(page: Page, trigger: Locator, option: string | RegExp): Prom
 /** A template row's Edit or Archive: on the row from `md` up, in its ⋯ sheet on a phone. */
 async function templateAction(page: Page, name: string, action: "Edit" | "Archive") {
   if ((page.viewportSize()?.width ?? 1280) >= 768) {
-    await page
-      .getByRole("button", { name: `${action} ${name}` })
-      .filter({ visible: true })
-      .click();
+    await pressRowIcon(
+      page.getByRole("button", { name: `${action} ${name}` }).filter({ visible: true }),
+    );
     return;
   }
   await page.getByRole("button", { name: `Actions for ${name}` }).click();
