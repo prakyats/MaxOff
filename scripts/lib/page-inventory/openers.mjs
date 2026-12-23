@@ -797,6 +797,33 @@ export function provedOpeners(root) {
     }
     return null;
   };
+  /** The slots of a row whose component is told its slot: `slot="leave-row"`, wherever it is used. */
+  const slotsOf = (
+    /** @type {string} */ name,
+    /** @type {ts.Expression | string} */ value,
+    depth = 0,
+  ) => {
+    if (!/^(data-slot|slot|data-action)$/.test(name) || depth > 3) return [];
+    if (typeof value === "string") return [value];
+    if (!ts.isIdentifier(value)) return [];
+    const declaration = declarationOf(value.text, value);
+    if (
+      !declaration ||
+      !ts.isBindingElement(declaration) ||
+      !ts.isParameter(declaration.parent.parent)
+    )
+      return [];
+    const component = ownerName(declaration);
+    const prop = (declaration.propertyName ?? declaration.name).getText();
+    /** @type {string[]} */
+    const found = [];
+    for (const use of elements) {
+      const given =
+        tagOf(use) === component && attributes(use).find(([each]) => each === prop)?.[1];
+      if (given) found.push(...slotsOf(name, given, depth + 1));
+    }
+    return found;
+  };
   /** @type {Map<string, NamedOpener>} */
   const names = new Map();
   for (const el of elements) {
@@ -808,10 +835,8 @@ export function provedOpeners(root) {
     why = "";
     const ok =
       !submits && handlers.every(([, value]) => typeof value !== "string" && valueStays(value));
-    for (const [name, value] of all) {
-      if (/^(data-slot|slot|data-action)$/.test(name) && typeof value === "string")
-        (ok ? slots : doubtful).add(value);
-    }
+    for (const [name, value] of all)
+      for (const slot of slotsOf(name, value)) (ok ? slots : doubtful).add(slot);
     const labels = labelsOf(el);
     const hasSlot = all.some(
       ([name, value]) => /^(data-slot|slot|data-action)$/.test(name) && typeof value === "string",
