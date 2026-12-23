@@ -72,6 +72,7 @@ on:
           - upload-pentest
           - staging-screenshots
           - staging-sign-out
+          - staging-counts
           - walk
       samples:
         description: "perf-probe: samples per route and connection kind"
@@ -106,7 +107,7 @@ on:
         type: string
         default: ""
       also:
-        description: "perf-probe: also probe these signed-in paths, comma-separated, e.g. /clients/items,/reports/end-of-day (:person, :client, :project, :task fill in a record). walk: the walk's name (e2e/walks/<name>.walk.ts)"
+        description: "perf-probe: also probe these signed-in paths, comma-separated, e.g. /clients/items,/reports/end-of-day (:person, :client, :project, :task fill in a record). walk: the walk's name (e2e/walks/<name>.walk.ts). staging-counts: the day to count from (YYYY-MM-DD)"
         type: string
         default: ""
       production:
@@ -1328,12 +1329,45 @@ jobs:
           BASE: ${{ vars.NEXT_PUBLIC_APP_URL }}
         run: node scripts/staging-sign-out.mjs
 
+  # Counts on staging since a day (`also`, YYYY-MM-DD): members added or changed, upload links open and
+  # made, and whether the Google Drive connection changed. By hand. Read-only and numbers only
+  # (scripts/lib/staging-counts.mjs).
+  staging-counts:
+    name: staging counts
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'staging-counts'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Count, and print the numbers
+        env:
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          BASE: ${{ vars.NEXT_PUBLIC_APP_URL }}
+          SINCE: ${{ inputs.also }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$SINCE" | grep -Eqx '[0-9]{4}-[0-9]{2}-[0-9]{2}'; then
+            echo "::error::also must be the day to count from, e.g. 2026-12-19."
+            exit 1
+          fi
+          node scripts/staging-counts.mjs "$SINCE" | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The builder's walk (CLAUDE.md "builder walks it first", ci-speedup 19 Dec 2026): one named walk,
   # `e2e/walks/<also>.walk.ts`, with real taps, at the laptop width and at 375 px, against a BRANCH
   # PREVIEW (`base_url`, a *.workers.dev address), signed in as the first active staging member of
   # `role` (the staging screenshots' sign-in, scripts/lib/staging-signin.mjs). Staging only: the
   # walk's setup refuses any other host and production's Supabase project. The report (every step, a
-  # screenshot after each test) is the artifact.
+  # screenshot after each test) is the artifact, and the session ends with the walk.
   walk:
     name: walk
     if: github.event_name == 'workflow_dispatch' && inputs.job == 'walk'

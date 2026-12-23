@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { sentryOptions } from "./options";
+import { scrubMetric } from "./screen-speed";
 import { scrubBreadcrumb, scrubEvent } from "./scrub";
 
 afterEach(() => {
@@ -20,6 +21,19 @@ describe("sentryOptions (ARCHITECTURE §18)", () => {
     expect(options.beforeBreadcrumb).toBe(scrubBreadcrumb);
     expect(options.initialScope).toEqual({ tags: { runtime: "server" } });
     expect(options.debug).toBe(false);
+  });
+
+  it("sends metrics from the browser alone, through the scrubber", () => {
+    expect(sentryOptions("client").enableMetrics).toBe(true);
+    expect(sentryOptions("server").enableMetrics).toBe(false);
+    expect(sentryOptions("edge").enableMetrics).toBe(false);
+    expect(sentryOptions("client").beforeSendMetric).toBe(scrubMetric);
+  });
+
+  it("sends no tally of what was not sent, from any side", () => {
+    for (const runtime of ["client", "server", "edge"] as const) {
+      expect(sentryOptions(runtime).sendClientReports).toBe(false);
+    }
   });
 
   it("is on with a DSN and tags the deployment", () => {

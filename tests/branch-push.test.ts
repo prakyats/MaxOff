@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { jobs, runScript, script, stepsOf, workflow } from "./workflows";
+import { jobs, runScript, script, stepsOf, whenNotTested, workflow } from "./workflows";
 
 /**
  * A push to a phase branch with a pull request was tested twice, and the second run,
@@ -30,7 +30,7 @@ describe("a push to a phase branch", () => {
 
   it("runs the same steps as ci.yml's two jobs", () => {
     for (const id of ["check", "db"]) {
-      expect(stepsOf(jobs(PUSH)[id]!), id).toBe(stepsOf(jobs(CI)[id]!));
+      expect(stepsOf(jobs(PUSH)[id]!), id).toBe(whenNotTested(stepsOf(jobs(CI)[id]!)));
       expect(jobs(PUSH)[id], id).toContain("if: needs.covered.outputs.test == 'true'");
     }
   });

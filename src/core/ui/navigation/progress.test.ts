@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  departure,
   headingElsewhere,
+  type NavDeparture,
   type NavMoment,
   NAV_SETTLE_MS,
   NAV_TRACK_START,
@@ -165,5 +167,49 @@ describe("navigationDone (when the bar and data-nav-pending end, §14.2 i): ever
     expect(navigationDone(at(refresh))).toBe(false);
     expect(navigationDone(at(trackSettle(refresh, "/my-day", false)))).toBe(true);
     expect(navigationDone(start)).toBe(false);
+  });
+});
+
+describe("departure (a move as the person made it)", () => {
+  const tap = (to: string | null, from: string, tappedAt: number): NavDeparture => ({
+    to,
+    from,
+    tappedAt,
+    history: false,
+  });
+  const back = (to: string, from: string, tappedAt: number) => ({
+    ...tap(to, from, tappedAt),
+    history: true,
+  });
+  const first = tap("/clients", "/today", 1_000);
+
+  it("is the first tap's, though the outline's own address is where the next one is made", () => {
+    expect(departure(null, first)).toBe(first);
+    // The same link again, or Retry: the address may already be the new screen's.
+    expect(departure(first, tap("/clients", "/clients", 1_500))).toBe(first);
+    // Anywhere else on the outline: it names nothing.
+    expect(departure(first, tap(null, "/clients", 1_500))).toBe(first);
+  });
+
+  it("is a new move when the tap names another place", () => {
+    const other = tap("/calendar", "/today", 1_400);
+    expect(departure(first, other)).toBe(other);
+  });
+
+  it("a back is always a move of its own, and stays one whatever is tapped on its way", () => {
+    const away = back("/today", "/clients", 2_000);
+    expect(departure(first, away)).toBe(away);
+    expect(departure(away, back("/tasks", "/today", 2_100)).to).toBe("/tasks");
+    // Even to the screen a tap was on its way to: that one is the phone's own copy.
+    const same = back("/clients", "/today", 1_200);
+    expect(departure(first, same)).toBe(same);
+    // Retry, or a tap on the outline, does not make it a tap.
+    expect(departure(away, tap(null, "/today", 2_300))).toBe(away);
+    expect(departure(away, tap("/today", "/today", 2_300)).history).toBe(true);
+  });
+
+  it("a tap made before hydration takes its place from the click that replays it", () => {
+    const early = tap(null, "/today", 1_000);
+    expect(departure(early, tap("/tasks", "/today", 1_900))).toEqual({ ...early, to: "/tasks" });
   });
 });
