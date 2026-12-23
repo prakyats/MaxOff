@@ -4,6 +4,7 @@ import { addISTDays, istInstant, todayIST } from "../src/core/time";
 import { expect, test } from "./fixtures";
 import {
   animationsSettled,
+  expectNoHorizontalScroll,
   expectSettled,
   hydrated,
   memberIdOf,
@@ -236,6 +237,11 @@ test.describe("a phone's menu opens by one tap, and that tap chooses nothing", (
       await open(page, path);
       const opener = page.getByRole("button", { name }).first();
       await onlyOpens(page, opener, { clear: true });
+      // Greyed out, while something is saved: a finger's press still reaches the button, and opens nothing.
+      await opener.evaluate((button: HTMLButtonElement) => (button.disabled = true));
+      await finger(opener);
+      await page.waitForTimeout(800);
+      await expect(menu(page)).toHaveCount(0);
     }
     await rpcAs(owner.email, owner.password, "task_cancel", { task_id: task, reason: "A test's" });
   });
@@ -268,6 +274,48 @@ test.describe("a phone's menu opens by one tap, and that tap chooses nothing", (
     await expect(sheet).toHaveCount(0);
     await expect(type).toHaveText(before);
   });
+});
+
+test("a laptop's menu is as wide as its longest line: none breaks in two", async ({
+  page,
+}, info) => {
+  test.skip(phones(info), "the laptop's");
+  const client = `One tap width ${info.project.name}`;
+  const { project, items } = await work(client);
+  await page.goto(project);
+  await hydrated(page);
+  await expectSettled(page);
+  const broken = async () =>
+    page.getByRole("menuitem").evaluateAll((lines) =>
+      lines
+        .filter((line) => {
+          const words = document.createRange();
+          words.selectNodeContents(line);
+          const text = [...words.getClientRects()].filter(
+            (box) => box.width > 0 && box.height < 30,
+          );
+          const tops = text.map((box) => box.top + box.height / 2);
+          return Math.max(...tops) - Math.min(...tops) > 8;
+        })
+        .map((line) => line.textContent),
+    );
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const boxes = page.locator('[data-slot="item-row"] [role="checkbox"]');
+  for (let index = 0; index < 2; index += 1) await boxes.nth(index).click();
+  for (const slot of ["bulk-tick", "bulk-edit"]) {
+    await page.locator(`[data-slot="${slot}"]`).click();
+    await expect(menu(page)).toBeVisible();
+    expect(await broken(), slot).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toHaveCount(0);
+  }
+  await page.goto(`${project}?item=${items[0]!}`);
+  await hydrated(page);
+  await page.locator('[data-slot="item-more"]').click();
+  await expect(menu(page)).toBeVisible();
+  expect(await broken(), "a deliverable's ⋯").toEqual([]);
+  await expectNoHorizontalScroll(page);
+  await removeClientFixture(client);
 });
 
 test("from a laptop's width up a press opens the menu as it goes down", async ({ page }, info) => {
