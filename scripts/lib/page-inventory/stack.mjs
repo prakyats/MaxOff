@@ -44,7 +44,7 @@ function signed(/** @type {string} */ secret, /** @type {string} */ memberId) {
     role: "service_role",
     sub: memberId,
     aud: "authenticated",
-    exp: Math.floor(now().getTime() / 1000) + 6 * 3600,
+    exp: 4_102_444_800, // 2100: the local stack's own secret, signed for nothing else
   })}`;
   return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
 }

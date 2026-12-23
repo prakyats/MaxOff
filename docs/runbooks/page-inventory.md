@@ -81,6 +81,8 @@ into the same folder.
 - Order on the page, colours, sizes, pictures without a name, and what shows only while the mouse is over something.
 - Steps behind a filled form (New project's second step), messages after saving, and errors.
 - What a button opens that the source does not prove safe: it is listed, not opened (`notOpened`).
+- What a question says once the server has answered it through an action: "Delete Travel?" stays at "Checking…", because
+  the lock stops the asking.
 - Only four of the same kind are opened: a month's days, the rows of one list. What a task's Chat and History say is read
   on three of its states.
 - A state no row has, and other months than this and the last.
