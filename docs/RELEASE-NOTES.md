@@ -4,6 +4,34 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## The calm Reports and App speed (`calm-reports`), its number comes with its slot
+
+**Not released yet.** As approved on 23 December. No migration, and no figure, order or permission changes.
+
+### What the Owner will notice
+- **Reports, on the phone:** the small boxes of Tasks, Team and Money are quiet lines. The laptop keeps its boxes.
+- **App speed**, new under More reports: which screens open slowly on the team's phones, against the release before. Tap a screen
+  for its last 14 days. It never says whose phone it was.
+- **One row of buttons** above every report, on the laptop and the phone.
+- **Client work:** the four boxes at the top are one line, for By client and By Admin.
+- **Where work is stuck:** Stuck now is as it was. The four cards under it are a line each with its answer; tap one to open it.
+- **Tasks by person, on the phone:** a line a person. "All numbers" beside Sort brings the rest back. The two charts of late
+  tasks open from one line under the list, on the laptop too.
+- **Month:** the four small boxes are one line.
+
+### What Admins will notice
+- **Reports, Tasks you can see:** "Rework" is now "Sent back for changes" and "Acknowledgement lag" is "Task Noted after".
+- **Reports:** Week, Month, Custom and the month with its arrows stand in one row; on the phone the month comes first.
+
+### Mended
+- An Admin's Reports said "Nothing handed in" under a real share, when only the period before had none.
+- Tasks by person lost the people's names on a tablet, and said "See all 0" when only a freelancer was late.
+- Reports moved as it loaded in a month without a late task, and with two long names under Most open.
+- At very large text the four counts beside a ring lay over each other.
+- Month close said "Achieved ₹0 → ₹0" for a deliverable without an amount; it says "Not priced".
+
+**What the Crew will notice:** nothing.
+
 ## v4.15.0: The calm Calendar (`calm-calendar`)
 
 **Not released yet.** After the calm Tasks and the calm Approvals. Release candidate: `calm-calendar` at the head named in the READY FOR OWNER
