@@ -12,7 +12,7 @@ One branch name for the whole of v5.5, because `phase-v55-maxoff-staging…` is 
 - Migration `20261223021000_drive_two_google_apps`, pgTAP 211: `drive_account.oauth_app`, `drive_account.grant_ends_at`, a second signature of `drive_connect_complete`, `drive_status()` with both.
 - `core/drive`: two optional settings (`env.ts`), the sign-in through the studio's own app once they are there (`connect.ts`), the renewal by the issuing app (`server.ts`), what Settings offers (`status.ts`, `connectionView`).
 - Decision: ADR-0020. Runbooks: `incident.md` ("A bad release" → Google Drive), `secrets.md` (the Drive names were missing from the register).
-- Staging tools: `staging-drive-secrets` takes the new names when they are set (also `GOOGLE_DRIVE_API_KEY`, read from c2 on); `drive-cors-check` renews with the right app.
+- Staging tools: `staging-drive-secrets` takes the new names when they are set (also `GOOGLE_DRIVE_API_KEY`, read from c2 on); `drive-cors-check` knows both apps, but its job in `preview.yml` still gets the first one's two values only: once staging stays on the new app, that job needs `GOOGLE_PERSONAL_CLIENT_ID` and `GOOGLE_PERSONAL_CLIENT_SECRET` too (two lines, with the owner's yes).
 - Expand-only both ways: an older Worker goes on using the first signature and the first app.
 
 ## What people see
@@ -20,7 +20,7 @@ One branch name for the whole of v5.5, because `phase-v55-maxoff-staging…` is 
 - **Once they exist**, only the Owner, in Settings → Google Drive: one reconnect, what Google will ask, and afterwards "Through the studio's own Google app."
 
 ## `deploy.yml`: the change it needs (its own commit)
-The owner said yes to its three names on 23 Dec 2026. It has to be on `main` before the owner's steps on production below; staging's proof doesn't need it (`preview.yml` passes the same three names to staging). Without the two values it changes nothing (run through the step's own `jq` for both environments: with both, with neither, with one).
+The owner said yes to its three names on 23 Dec 2026, and to the same three in `preview.yml`'s `staging-drive-secrets` job. It has to be on `main` before the owner's steps on production below; staging's proof doesn't need it. Without the two values it changes nothing (run through the step's own `jq` for both environments: with both, with neither, with one).
 
 ## On staging, in this order
 All of staging shares **one** Drive connection: the staging site, `main`'s preview and every branch's preview. A build without this release can't renew a connection made by the new app: about an hour after the move, uploads fail there until it is moved back or the build has this release. So the proof is one sitting, at a quiet moment, and the other builders are told first.
