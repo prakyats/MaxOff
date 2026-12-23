@@ -1,6 +1,6 @@
-# The calm Approvals: the Owner's walk (about 5 minutes)
+# The calm Approvals and the Crew's week: the Owner's walk (about 6 minutes)
 
-Use the **app on your phone**, on the **preview** of this release (address in the READY FOR OWNER post), never on the live app. Staging sign-ins only: you (Owner) and the test Admin.
+Use the **app on your phone**, on the **preview** of this release (address in the READY FOR OWNER post), never on the live app. Staging sign-ins only: you (Owner), the test Admin and the test Crew member.
 
 Each step: **do this → you should see this.**
 
@@ -17,9 +17,12 @@ Each step: **do this → you should see this.**
 ## As the test Admin, on the phone (30 seconds)
 9. **Open Approvals** → exactly as before: Review and Approve on each task.
 
+## As the test Crew member, on the phone (30 seconds)
+10. **Open My Day, down to This week** → each line is when, then the name: "4 – 5 pm", "Due 6 pm", "Holiday". An event says where and for whom under its name. No "Due" label, no arrows. **Tap a line** → the task. Swipe back.
+
 ## On a laptop, as Owner (1 minute)
-10. **Open Approvals** → people on the left, expenses and tasks on the right.
-11. **Help → "Read the Approvals screen"** → it says what you just saw. (Pictures are retaken at the end, as you decided.)
+11. **Open Approvals** → people on the left, expenses and tasks on the right.
+12. **Help → "Read the Approvals screen"** → it says what you just saw. (Pictures are retaken at the end, as you decided.)
 
 ## Differences from the pictures you approved
 - "Waiting 1 day" starts with a capital, as on Today.

@@ -24,8 +24,12 @@ Admin's Approvals is exactly as it was.
   expenses and someone with several days end in ›; "3 days absent" opens Approvals with all three in view.
 - **From Everyone today a line opens the person's attendance** (someone on leave: their leave). It always opened their leave.
   A person's month opens all their tasks.
+- **The Crew's "This week" is as calm as the Owner's** (approved as drawn, 23 Dec 2026), on My Day and, on a laptop, on Tasks:
+  "4 – 5 pm · Rooftop site visit" with the place and the client under it, "Due 6 pm · Menu reel, first cut", "Holiday ·
+  Christmas". The amber "Due" label, "until 5 pm" and the arrows are gone; the whole line opens. On Tasks an event now
+  says until when and for which client too.
 
-**What the Crew will notice:** nothing.
+**What the Crew will notice:** "This week" is shorter and quieter, and says the same. Their own comp leave says so there.
 
 **After the release, on its own:** nothing runs. No migration.
 

@@ -11,6 +11,12 @@ Branch `calm-approvals`, on top of `calm-today`. **The calm Approvals** (owner-a
 - **A leave's panel** has Approve (the row's own path, with its Undo).
 - **Today** (`today/owner-today.tsx`): the same rows, so "Absent" without "(proposed)", an expense without "No receipt", and › instead of a Review button.
 
+## The Crew's This week (its own commits; owner-approved as drawn, 23 Dec 2026)
+- **One kind of line** (`WhenAndName` in `modules/dashboards/components/day-blocks.tsx`): the Crew's full row is gone; theirs is Today's line with an optional second one (`detail`), and `whole` cuts nothing. `WeekVariant` says whose week it is (`crew`, `agenda`): the "Calendar ›" beside the heading, the empty week's line and "See the week" depend on it, the line does not.
+- **The words are the data's** (`weekBlocks`): "4 – 5 pm" from `endAt`, "Due 6 pm", "Holiday", "On leave"; `agendaWords` is gone. Only the Crew's pages hand over `endAt` and `detail` (`tasks/own-week.ts`), so the Owner's and an Admin's Today keep the start alone. My Day and Tasks hand over the same.
+- **Not in the picture:** their own leave reads "On leave · You until Thu 24", as on an Admin's Today, and comp leave says "Comp leave" (it said "You're on comp leave" before).
+- The loading picture (`ThisWeekSkeleton`) has the same line. No read added.
+
 ## Reads
 Approvals: none added (the files' count was already read; the files themselves only when a task's row is about to be opened). The Owner's Today: one small read more, `handin_counts`, only when tasks wait for the Owner, beside the unread counts. No migration, no pgTAP change, no permission change: the files' route already answers only who may see them.
 
