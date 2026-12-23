@@ -18,6 +18,9 @@ post. The Owner tags it after the phone walk (`docs/handoff/calm-calendar-owner-
 - **A leave request still waiting** is an amber hourglass beside the name, on the laptop's month too; the words are one tap in.
 - **"+ New task"** on the Day and the phone's day no longer repeats the date that is on the screen; it still opens on that day.
 - The pop-up from the month and the phone's day sheet are exactly as they were.
+- **Mended from the calm Tasks (v4.13.0): Edit's people list no longer moves under the pointer** (Owner and Admins). Who is free
+  is asked for as the ⋯ menu opens, so the list stands sorted when the form comes; on a slow connection it is a grey outline
+  until then. In New task the list still sorts itself when you set the date.
 - **Fixed for everyone:** Back from a task opened in the Day view, or in the day under the calendar on a phone, returns to the
   day you had chosen. It used to show the day the calendar had opened on.
 
@@ -104,9 +107,9 @@ leaves off is one tap in, with Back to the same place.
   due 6 pm · Riverside Cafe"), as Today and My Day do.
 - **New task, "Who's on it?":** "Free" is said once, by the heading, and people go by first name, so more of them are in view.
   Who is booked, by whom and when is still said.
-- **New task and Edit stay still while MaxOff checks someone's day** (Owner and Admins). The answer used to push the form
-  down, so a tap could land on the wrong field. In Edit, what is wrong with someone's day, and who is busy that day, is said
-  once, under the names.
+- **In New task and Edit, the form stays still while MaxOff checks someone's day** (Owner and Admins). The answer used to push
+  the form down, so a tap could land on the wrong field. In Edit, what is wrong with someone's day is said once, under the
+  names. The people list beside the form still sorts itself when the answer comes, as before (Edit's is mended in v4.15.0).
 
 **What the Crew will notice:** My tasks tells them more on each task, as My Day does.
 

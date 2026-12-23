@@ -29,8 +29,11 @@ import {
 /** What a row shows beside the picker's own words: the job title or "Freelancer · with Ravi". */
 export type PickerFace = { meta: string };
 
-/** Their day: being read, read, or not readable (people are picked all the same). */
-export type PickerCheck = "idle" | "checking" | "ready" | "failed";
+/**
+ * Their day: being read, read, or not readable (people are picked all the same). `opening`: Edit waits
+ * for its first answer, and the list is an outline until then.
+ */
+export type PickerCheck = "idle" | "opening" | "checking" | "ready" | "failed";
 
 /**
  * "Who's on it?" (v6.0 "Admin calendar", the owner-approved samples): the people, each with a
@@ -51,6 +54,7 @@ export function PeoplePicker({
   faces,
   check,
   note,
+  grouped = false,
   onToggle,
   searchRef,
   className,
@@ -61,6 +65,8 @@ export function PeoplePicker({
   check: PickerCheck;
   /** The day is off for everyone: "Sunday is a weekly off" or "‹holiday› is a holiday". */
   note?: string | null;
+  /** An event's list will stand in groups, each under its heading (the outline draws the first). */
+  grouped?: boolean;
   onToggle: (memberId: string, on: boolean) => void;
   searchRef?: Ref<HTMLInputElement>;
   className?: string;
@@ -117,10 +123,12 @@ export function PeoplePicker({
       ) : null}
       <div
         data-slot="picker-list"
-        aria-busy={check === "checking" ? true : undefined}
+        aria-busy={check === "checking" || check === "opening" ? true : undefined}
         className="border-border rounded-card flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain border"
       >
-        {pickerCount(found) === 0 ? (
+        {check === "opening" ? (
+          <PickerOutline rows={pickerCount(list)} grouped={grouped} />
+        ) : pickerCount(found) === 0 ? (
           <p
             className="text-muted-foreground px-3 py-6 text-center text-sm"
             data-slot="picker-empty"
@@ -148,7 +156,7 @@ export function PeoplePicker({
           </ul>
         )}
         {/* Freelancers last, names only: their availability is never tracked (owner, 20 Dec 2026). */}
-        {pickerCount(found) > 0 ? (
+        {check !== "opening" && pickerCount(found) > 0 ? (
           <PickerGroup
             title="Freelancers"
             count={found.freelancers.length}
@@ -158,6 +166,26 @@ export function PeoplePicker({
           </PickerGroup>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Edit before its day's answer: the list's own outline, an event's first heading as a band, then rows. Who is free then is
+ * not known yet, and a name shown now would jump into its group a moment later.
+ */
+function PickerOutline({ rows, grouped }: { rows: number; grouped: boolean }) {
+  return (
+    <div role="status" aria-label="Checking everyone's day" data-slot="picker-outline">
+      {grouped ? <div className="bg-muted border-border h-[33px] border-b" /> : null}
+      <ul aria-hidden className="divide-border flex flex-col divide-y">
+        {Array.from({ length: Math.min(rows, 12) }, (_, row) => (
+          <li key={row} className="flex min-h-11 items-center gap-3 px-3 py-2">
+            <Skeleton className="size-5 rounded-md" />
+            <Skeleton className="h-3.5 w-32 max-w-full" />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
