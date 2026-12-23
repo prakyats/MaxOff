@@ -10,7 +10,7 @@ import { captureException } from "@/core/observability/capture";
 import { can } from "@/core/permissions/can";
 import { systemClock } from "@/core/time";
 
-import { type DriveApp, driveApp, readDriveEnv } from "./env";
+import { type DriveApp, driveApp, type DriveClient, readDriveEnv } from "./env";
 import { ROOT_FOLDER } from "./folders";
 import {
   about,
@@ -21,6 +21,7 @@ import {
   exchangeCode,
   type Fetch,
   folderUsable,
+  refreshAccess,
 } from "./google";
 import { folderClaims, folderStore } from "./server";
 import { decryptToken, encryptToken } from "./token-crypto";
@@ -47,6 +48,7 @@ export type ConnectOutcome =
   | "reconnected"
   | "account_switched"
   | "another_account"
+  | "folder_not_seen"
   | "cancelled"
   | "expired"
   | "no_access"
@@ -190,7 +192,14 @@ export async function completeDriveConnect(
     const rootFolderId = await prepareRoot(orgId, account.accountId, {
       make: (input) => createFolder(fetchImpl, grant.accessToken, input),
       usable: (folderId) => folderUsable(fetchImpl, grant.accessToken, folderId),
+      // Only when another app takes over in the same account.
+      stillSeen: async (folderId) =>
+        previous !== null &&
+        previous.accountId === account.accountId &&
+        previous.app !== app &&
+        (await seenByAppBefore(fetchImpl, env.apps, previous, folderId, now)),
     });
+    if (rootFolderId === null) return settingsUrl("folder_not_seen");
     const sealedRefresh = await encryptToken(grant.refreshToken, env.tokenKey);
 
     const supabase = await createServerSupabase();
@@ -235,10 +244,40 @@ async function orgOf(memberId: string): Promise<string> {
 }
 
 /**
+ * Whether the app used until now still sees MaxOff's folder, outside the bin. No when it can't be asked for good (its
+ * access was taken back, its settings are gone), so nobody is held up by it; an outage throws, and is tried again.
+ */
+async function seenByAppBefore(
+  fetchImpl: Fetch,
+  apps: Record<DriveApp, DriveClient | null>,
+  before: { app: string; refreshToken: string | null },
+  folderId: string,
+  now: Date,
+): Promise<boolean> {
+  const app = driveApp(before.app);
+  const client = app && apps[app];
+  if (!client || !before.refreshToken) return false;
+  try {
+    const grant = await refreshAccess(
+      fetchImpl,
+      { refreshToken: before.refreshToken, client },
+      now,
+    );
+    return await folderUsable(fetchImpl, grant.accessToken, folderId);
+  } catch (error) {
+    if (error instanceof DriveAuthError) return false;
+    throw error;
+  }
+}
+
+/**
  * MaxOff's top folder in this account: the one already made for it (a reconnect) while it is
  * still there and not in the bin, otherwise a new "MaxOff" folder in My Drive, which the cached
  * key then points at (review S6). Kept in the folder cache under the account, so switching to
  * another account makes that account its own and never reuses (or deletes) the first's.
+ *
+ * Null, and nothing made: this sign-in can't see the folder while the app before it still can. A second
+ * top folder would hide every older file from MaxOff.
  */
 async function prepareRoot(
   orgId: string,
@@ -246,8 +285,9 @@ async function prepareRoot(
   drive: {
     make: (input: { name: string; parentId: null; description: string }) => Promise<{ id: string }>;
     usable: (folderId: string) => Promise<boolean>;
+    stillSeen: (folderId: string) => Promise<boolean>;
   },
-): Promise<string> {
+): Promise<string | null> {
   const store = folderStore(createServiceSupabase(), orgId);
   const step = {
     kind: "root",
@@ -258,6 +298,7 @@ async function prepareRoot(
   } as const;
   const cached = await store.find(step, accountId);
   if (cached && (await drive.usable(cached.driveFolderId))) return cached.driveFolderId;
+  if (cached && (await drive.stillSeen(cached.driveFolderId))) return null;
   // One maker per top folder (walk, 10 Dec 2026): a double callback makes it once. The key names
   // the folder it replaces, so a reconnect after the old one went to the bin makes a fresh one.
   const claim = folderClaims(createServiceSupabase(), orgId, accountId, systemClock);
