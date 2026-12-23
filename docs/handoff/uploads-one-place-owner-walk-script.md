@@ -29,6 +29,7 @@ Each line: **tap → you should see.**
 
 ## Small things that differ from today
 Nothing is lost with these. Say so if you want one as it was.
+- **With your yes of 23 Dec:** an Admin you put on a task opens its files in Drive, sees who sent what by the link and gets its alerts; "v1 · 3 files" counts the files that came by the link; a damaged copy goes to Drive's trash once the good file is in.
 - A task without stages: **Add a stage** is under ⋯ (today it stands in the page).
 - **Remind** isn't shown when the only other person on the task is that Admin's own freelancer: the reminder only came back to them.
 - Files are listed **photo2 before photo10**, as on a computer.

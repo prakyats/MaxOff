@@ -154,6 +154,10 @@ Every "Kickoff N decisions" block that was in PROGRESS.md, unchanged, with its s
       - An older version is one line, "Version 1 · Sent back". (18 Dec: the v2 / v1 switch.)
       - Settings, Task types: "Takes files". (25 Nov: "Has hand-in"; the switch itself is unchanged.)
       - On the task page: the empty chat box says "Message everyone on this task…" (23 Oct: "Message ‹first name›…"); opening a task on a laptop counts its chat as read, because the chat is beside the work; what is needed from the reader is written only when no button says it (30 Sep: always a line).
+    - **Three more, asked before the release and confirmed (owner, 23 Dec 2026, 19:44 IST):**
+      - An Admin who is only on a task also opens its files in Drive, sees what came by the upload link and from whom, and gets its notices, like the task's other Admins. (19 Nov: only whoever made the task, checks it, or looks after the freelancer who does it.)
+      - The number of files beside a version ("v1 · 3 files": Approvals, the notice, the history) counts those that came by the upload link too. (Until now only the files added on the task, so it was too low.)
+      - A file that arrived damaged and is added again is sent again, and MaxOff's own damaged copy goes to Drive's trash once the good one is in. (18 Dec: only Leave out put it there.)
   - (3) **The page inside a task: option B, with the chat on the right.** On a laptop the action buttons stay at the top of the right column; under them, Details and Chat take turns. The column is 15 to 20 % narrower than drawn (about 390 px at 1280, 420 px at 1440). The chat keeps its enlarge button at the top, which opens it over the whole screen, as today. A phone keeps its layout. This is the chat beside the work left for later on 18 Dec; it replaces the laptop part of point (1) of "v5.0 task page layout" above.
   - (4) **Two-step sign-in is optional, and off by default:** "it should be an option in a settings to enable it. it shouldnt be on by default".
   - (5) **The Me page: version B.** A short list that fits one phone screen, with the devices one tap in.
