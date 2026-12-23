@@ -46,14 +46,14 @@ Rules: WORKFLOWS §5D, PERMISSIONS §1 (third column), DATA-MODEL §8c, ADR-0010
 
 **Built**
 - `20261222135840_v55_drive_links`, pgTAP **212**: the three tables, who may paste, the copier's steps, Google's limits, the notices.
-- `20261222141406_v55_drive_links_handed_in`, pgTAP **213**: links in a version, Mark done, redo, on time and overdue, "Removed in Drive".
+- `20261222141406_v55_drive_links_handed_in`, pgTAP **213**: links in a version, Mark done, redo, on time and overdue, "Removed in Drive"; pgTAP **215**: the five-minute watch waits for nobody's lock.
 - `20261222175357_v55_job_runs`, pgTAP **214** (its own small commit): the three every-minute jobs say when they were called, and one that stops is told to us (WORKFLOWS §8).
 - `core/drive/copy.ts` (Google's side) and `pasted-link.ts` (what counts as a link); `modules/drive-links` (the every-minute job, `/api/cron/drive-copy`); `modules/handin/actions/drive-links.ts` (what a person taps).
 - `core/lib/one-truth.ts` `isTaskOverdue`: a task whose link was pasted in time isn't overdue while Google copies. Every screen and report that counts overdue goes through it or through the database's own rule; the contract test (151) holds one such task.
 - Late and overdue in three more places: the calendar (`dueLate`), the Owner's own tasks on Today, and the late report judge a task with a pasted link as every list does.
 - Expand-only: an older Worker works on the new database. Nothing can be pasted there, and links already there wait.
 
-**Proven:** the database by its two test files and by thousands of random stories (taps, answers that never came, a full Drive, another account, Mark done and cancel in the middle), each ending with every link settled and no file in Drive twice; the whole way against a pretend Google in a real build, `e2e/drive-copy.spec.ts` (17 stories: 1,050 files, a private link opened later, copying turned off, a file replaced while it is copied, Google's day limit, an answer that never came, cancel, Leave out and Put back…).
+**Proven:** the database by its test files and by thousands of random stories (taps, answers that never came, a full Drive, another account, Mark done and cancel in the middle), each ending with every link settled and no file in Drive twice; the whole way against a pretend Google in a real build, `e2e/drive-copy.spec.ts` (17 stories: 1,050 files, a private link opened later, copying turned off, a file replaced while it is copied, Google's day limit, an answer that never came, cancel, Leave out and Put back…).
 
 **The screens** (rules: WORKFLOWS §5D.1; the types are in `modules/handin/domain/drive-links.ts`)
 - `modules/handin/domain/drive-rows.ts` holds what the card says of a link, whom it is for and how soon to read again; `drive-details.ts` what only the panel, the window and Mark done say, and what the viewer can do. Pure, `drive-rows.test.ts`. The database decides all of it (`canStart`, `canRetry`, `canLeaveOut`, `canPutBack`, `resumesAt`, `started`); no screen works a rule out for itself.
@@ -97,4 +97,5 @@ Ready before it, in another Google account: a folder of about 20 photos and vide
 - v7.5 owns the list of who may run each function. New here for `service_role` only: `drive_links_claim`, `drive_link_next` and the copier's other steps (`drive_link_folder_gone` among them), `drive_links_check_claim`, `drive_links_check_daily`, `drive_link_seen`, `job_ran`, `jobs_stopped`. For members: `drive_link_paste`, `drive_link_start`, `drive_link_retry`, `drive_link_left_out`, `drive_link_put_back`, `drive_link_not_copied`.
 - v7.5's pgTAP 202 wants every text column bounded or named with a reason. These join its "written by the server alone" group: `drive_links.account_sub`, `.drive_id`, `.parent_drive_id`, `.state_before`, `drive_link_items.source_id`, `.source_key_sealed`, `.drive_id`, `.aside_id`, `drive_link_alerts.kind`, `.answers`. The migrations get dates after v7.5's, in the same order (tried on 22 Dec: everything else passes).
 - `core/observability/scrub.ts` is changed by both: keep v7.5's file and add the Google Drive patterns to its list.
-- `00_core_base` counts 210 internal helpers once all of v5.5 is in.
+- `00_core_base` counts 214 internal helpers on this branch; v7.5's join them.
+- `supabase/tests/lib/lock-job-tables.psql`: `public.tasks` joined the tables the scheduled jobs write (the watch keeps `copying_since`). Keep both sides' tables.

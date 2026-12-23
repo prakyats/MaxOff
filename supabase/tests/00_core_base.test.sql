@@ -243,9 +243,11 @@ insert into app_internal values
   ('drive_copy_left'), ('drive_room'), ('drive_link_counted'), ('drive_link_finished'), ('drive_link_idle'),
   ('drive_top_name'), ('drive_link_limited'), ('drive_link_late'), ('drive_links_on_task'), ('drive_links_watch'),
   ('drive_link_anew'), ('drive_link_settles'), ('drive_on_its_way'), ('drive_name'), ('drive_arrived'), ('drive_item_keeps'),
+  ('drive_link_why'), ('drive_link_forgets'),
   -- and in a hand-in (migration v55_drive_links_handed_in, pgTAP 213): what Mark done waits for, when a version
   -- was all there, the trigger that keeps tasks.copying_since, and a version's links as handin_versions reads them
-  ('drive_links_wait_for'), ('drive_links_judged_at'), ('drive_links_copying'), ('drive_links_read');
+  ('drive_links_wait_for'), ('drive_links_judged_at'), ('drive_links_copying'), ('drive_links_read'), ('drive_copying_on'),
+  ('drive_copying_since');
   -- 3c.1 (contract migration): attendance_logout and logout_not_recorded are gone with the 2.x gate.
 select is(
   (select count(*) from pg_proc p
@@ -266,7 +268,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 210::bigint,
+             and p.proname in (select name from app_internal)), 214::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');
