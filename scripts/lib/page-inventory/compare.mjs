@@ -404,7 +404,13 @@ export function compare(live, fresh) {
         ) {
           same += 1;
           here.add(`${item.part}|${bare(item.name)}`);
-          if (item.numbers && other.numbers && item.numbers.join() !== other.numbers.join()) {
+          if (
+            item.numbers &&
+            other.numbers &&
+            item.numbers.join() !== other.numbers.join() &&
+            // The bell counts down as its alerts are opened: another number after every page.
+            !(item.to ?? item.of ?? "").startsWith("/notifications")
+          ) {
             const gone = item.numbers.filter((each) => !other.numbers?.includes(each));
             const come = other.numbers.filter((each) => !item.numbers?.includes(each));
             findings.push({

@@ -117,8 +117,8 @@ if (mode === "studio") {
               : pagesFor(known, ids),
             words,
             canOpen,
-            // The Owner and the Admins have twice the Crew's pages.
-            tabs: Number(args.tabs ?? (role === "staff" ? 1 : 2)),
+            // Each as many as its share of the pages, so all three are done at about the same time.
+            tabs: Number(args.tabs ?? { owner: 3, admin: 2, staff: 1 }[known]),
             only: args.only ? new RegExp(args.only) : null,
             follow: args.follow !== "no" && !scene,
             log: args.log === "yes" ? say : () => {},

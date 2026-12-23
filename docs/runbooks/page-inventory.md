@@ -20,18 +20,20 @@ read, per build. Not across midnight in India: "today" would be another day for 
 By hand, against builds that already run on a prepared database:
 
 ```bash
-node scripts/page-inventory.mjs rows --out ids.json                 # the rows (after a reset and measure-seed.sql)
-node scripts/page-inventory.mjs read --base http://localhost:3201 --source <checkout> --ids ids.json --out live
+node scripts/page-inventory.mjs studio --studio studio.json     # an organisation of its own, with its people
+node scripts/page-inventory.mjs rows --studio studio.json       # its rows
+node scripts/page-inventory.mjs read --studio studio.json --base http://localhost:3201 --source <checkout> --out live
 node scripts/page-inventory.mjs compare --live live --new new --out table.md
 ```
 
 `--role`, `--width`, `--only '^/today$'` (paths) and `--log yes` narrow a reading and show its progress. The rows'
 times are set from the moment they are made: read both builds within two hours of it.
 
-**Scenes** (`scenes.mjs`): one set of rows can't show everything. `--scene "nothing there yet"` reads the lists before any
-row is made (what an empty page says); `"first requests decided"` and `"only tasks left"` read the Owner's Today and
-Approvals again once the first requests are decided, since Today lists five. `rows --scene <name>` makes the change, `read
---scene <name>` reads its pages into the same folder.
+**Scenes** (`scenes.mjs`): one set of rows can't show everything, so some pages are read again on another day:
+`"before the day starts"` (the Start day question), `"nothing there yet"` (what an empty page says), `"first requests
+decided"` and `"only tasks left"` (the Owner's Today lists five requests, the first kinds first), `"only a suggestion left"`
+(empty lists beside one that has something). `rows --scene <name>` makes the change, `read --scene <name>` reads its pages
+into the same folder.
 
 ## The table
 
@@ -77,3 +79,21 @@ Approvals again once the first requests are decided, since Today lists five. `ro
   History say is read on three of its states.
 - A state no row has, other months than this and the last, and the Start-day prompt.
 - The signed-out pages and the client's upload page.
+
+## The permanent test
+
+`e2e/z-nothing-lost.spec.ts` reads the pages of every pull request's build and compares them with `e2e/inventory/`: six
+files anybody can read, `owner`, `admin` and `crew` at 1280 and 375 px.
+
+- **Something is gone:** red, always. Put it back; or, with the owner's yes, add the line the test prints to
+  `e2e/inventory/removed-with-approval.txt` with the date and the owner's words.
+- **Something is new, moved or in other words:** red until the files are made again. `pnpm db:reset && pnpm inventory`,
+  look at the difference, commit it, and `pnpm db:reset` once more. `pnpm inventory` refuses to write while something is
+  gone without a yes. A file edited by hand to get past it shows in the pull request as deleted lines.
+- **Which pages:** every address of the app once, for every role that opens it (a unit test holds that), and of a task,
+  a client and a project the states whose buttons differ most (`KEPT` in `routes.mjs`). Each sheet is opened once.
+- **What it leaves to the whole comparison:** the other states of a task (new, late, on hold, sent back, cancelled…), of a
+  client and of a project; the empty pages and the other days (scenes); the same sheet on a second page; other counts and
+  fewer rows.
+- **Where it runs:** last in shard 15 (`working-hours-430`), both widths there. Its studio is a second organisation, after
+  which the history can't tell whose another spec's service write is, so nothing may run after it on the same database.

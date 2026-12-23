@@ -359,7 +359,7 @@ export async function makeRows(studio, { log = () => {} } = {}) {
   await start(ids.taskLate);
   await task("taskToday", "Export the lamp reel", { day: 0 });
   await start(ids.taskToday);
-  await task("taskHandedIn", "Trim the lamp intro", { day: 1 });
+  await task("taskHandedIn", "Trim the lamp intro", { day: 1, more: { priority: "high" } });
   await handIn(ids.taskHandedIn);
   await task("taskChecked", "Mix the lamp sound", { day: 1 });
   await handIn(ids.taskChecked);
@@ -501,6 +501,45 @@ export async function makeRows(studio, { log = () => {} } = {}) {
     by: owner,
     people: [ids.freelancer],
     approver: null,
+  });
+  await task("taskFreelancerShoot", "Lamp backdrop shoot", {
+    by: owner,
+    people: [ids.freelancer, ids.helper],
+    approver: null,
+    stages: [],
+    more: {
+      task_type_id: shoot,
+      ...event(1, istAt(istDay(1), "15:00"), istAt(istDay(1), "17:00"), "Studio B"),
+    },
+  }).catch(missed("a freelancer's shoot"));
+  // A whole day out, a shoot that is over and not handed in, and work handed in after its day.
+  await task("taskAllDay", "Lamp fair visit", {
+    stages: [],
+    more: {
+      task_type_id: shoot,
+      event_date: istDay(1),
+      location: "Fair ground",
+      due_at: istAt(istDay(2), "18:00"),
+    },
+  }).catch(missed("a whole day out"));
+  await task("taskShootLate", "Lamp morning shoot", {
+    people: [ids.staff, ids.helper],
+    stages: [],
+    more: { task_type_id: shoot, ...event(0, ...later, "River bank") },
+  });
+  await note(ids.taskShootLate);
+  await db
+    .rpc(admin, "task_update_assignment", {
+      task_id: ids.taskShootLate,
+      changes: { event_start_at: iso(-200), event_end_at: iso(-120), due_at: iso(-60) },
+    })
+    .catch(missed("a shoot that is over"));
+  await task("taskHandedInLate", "Print the lamp labels", { day: -1 });
+  await start(ids.taskHandedInLate);
+  await db.rpc(staff, "task_submit_done", {
+    task_id: ids.taskHandedInLate,
+    note: "All fifty of them.",
+    late_reason: "The printer was out of ink",
   });
   // Enough of them that a list folds, pages and says "See all".
   for (let n = 1; n <= 24; n += 1) {

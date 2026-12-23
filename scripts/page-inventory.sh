@@ -14,19 +14,21 @@ live="$(git -C "$root" rev-parse --verify "$1^{commit}")"
 new="$(git -C "$root" rev-parse --verify "$2^{commit}")"
 folder="$(mkdir -p "${3:-$root/../page-inventory}" && cd "${3:-$root/../page-inventory}" && pwd)"
 inventory="$root/scripts/page-inventory.mjs"
-ids="$folder/${live:0:8}-to-${new:0:8}-ids.json"
+studio="$folder/${live:0:8}-to-${new:0:8}-studio.json"
 
 # What `next build` and `next start` need: the local stack's own keys and throwaway values, as the
 # flow tests use (playwright.config.ts).
 env="$(cd "$root" && pnpm exec supabase status -o env 2>/dev/null)"
 value() { sed -nE "s/^$1=\"?([^\"]*)\"?$/\1/p" <<<"$env"; }
-export NEXT_PUBLIC_SUPABASE_URL SUPABASE_SECRET_KEY NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY DB_URL
+export NEXT_PUBLIC_SUPABASE_URL SUPABASE_SECRET_KEY NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY DB_URL JWT_SECRET
 NEXT_PUBLIC_SUPABASE_URL="$(value API_URL)"
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$(value PUBLISHABLE_KEY)"
 SUPABASE_SECRET_KEY="$(value SECRET_KEY)"
 DB_URL="$(value DB_URL)"
+JWT_SECRET="$(value JWT_SECRET)"
 export NEXT_PUBLIC_APP_ENV=local GITHUB_SHA=inventory NEXT_TELEMETRY_DISABLED=1 CRON_SECRET=inventory-only
 export S3_ENDPOINT=http://127.0.0.1:9000 S3_BUCKET=maxoff S3_ACCESS_KEY_ID=maxoff S3_SECRET_ACCESS_KEY=maxoff-local-secret S3_REGION=auto
+export GOOGLE_API_ORIGIN_FOR_TESTS=http://127.0.0.1:1 # nothing asks Google anything
 export GOOGLE_OAUTH_CLIENT_ID=inventory-only.apps.googleusercontent.com GOOGLE_OAUTH_CLIENT_SECRET=inventory-only
 export DRIVE_TOKEN_KEY=ZTJlLW9ubHktZHJpdmUtdG9rZW4ta2V5LTMyLWJ5dGVzIQ== UPLOAD_LINK_KEY=ZTJlLW9ubHktdXBsb2FkLWxpbmsta2V5LTMyYnl0ZXM=
 
@@ -53,26 +55,33 @@ serve() { # <sha> <port>
 
 read_both() { # [--scene <name>]
   echo "reading ${2:-every page}"
-  node "$inventory" read --base http://localhost:3201 --source "$folder/checkouts/$live" --ids "$ids" --out "$folder/$live" "$@"
-  node "$inventory" read --base http://localhost:3202 --source "$folder/checkouts/$new" --ids "$ids" --out "$folder/$new" "$@"
+  node "$inventory" read --studio "$studio" --base http://localhost:3201 --source "$folder/checkouts/$live" --out "$folder/$live" "$@"
+  node "$inventory" read --studio "$studio" --base http://localhost:3202 --source "$folder/checkouts/$new" --out "$folder/$new" "$@"
+}
+scene() {
+  node "$inventory" rows --studio "$studio" --scene "$1"
+  read_both --scene "$1"
 }
 
 build "$live" 3201
 build "$new" 3202
 echo "the database"
 (cd "$folder/checkouts/$new" && pnpm exec supabase db reset >"$folder/${new:0:8}-reset.log" 2>&1)
+# The local stack's scheduled jobs write rows every five minutes: not between two readings.
+psql "$DB_URL" -q -o /dev/null -c "select cron.alter_job(jobid, active := false) from cron.job"
 serve "$live" 3201
 serve "$new" 3202
 rm -rf "${folder:?}/$live" "${folder:?}/$new"
 
-read_both --scene "nothing there yet"
-psql "$DB_URL" -q -v ON_ERROR_STOP=1 -f "$root/scripts/measure-seed.sql" >/dev/null
-node "$inventory" rows --out "$ids"
+node "$inventory" studio --studio "$studio"
+scene "before the day starts"
+scene "nothing there yet"
+node "$inventory" rows --studio "$studio"
+psql "$DB_URL" -q -o /dev/null -c "select app.eod_report()" # the last days' saved reports
 read_both
-for scene in "first requests decided" "only tasks left"; do
-  node "$inventory" rows --scene "$scene" --ids "$ids"
-  read_both --scene "$scene"
-done
+scene "first requests decided"
+scene "only tasks left"
+scene "only a suggestion left"
 
 table="$folder/${live:0:8}-to-${new:0:8}.md"
 node "$inventory" compare --live "$folder/$live" --new "$folder/$new" \

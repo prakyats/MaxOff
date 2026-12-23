@@ -106,4 +106,18 @@ export const SCENES = {
       });
     },
   },
+  // Everything is done but a suggestion: a list with nothing in it beside one that has something.
+  "only a suggestion left": {
+    pages: /^\/(today|my-day|tasks|approvals|calendar)$/,
+    roles: ["owner", "admin", "staff"],
+    change: async ({ db, orgId, ids, people }) => {
+      const { iso } = clockOf(istDay());
+      await db.rpc(people.admin, "task_resume", { task_id: ids.taskHeld });
+      await db.update(`tasks?org_id=eq.${orgId}&state=not.in.(completed,cancelled)`, {
+        state: "cancelled",
+        cancelled_at: iso(-1),
+        cancelled_reason: "Done by the client",
+      });
+    },
+  },
 };

@@ -32,7 +32,7 @@ import { watchWork } from "./work.mjs";
  */
 
 /** Presses one page may take, and how deep: a sheet, a menu in it, a dialog from that menu. */
-const MOST_PRESSES = 60;
+const MOST_PRESSES = 90;
 /** The same control under names that are data (a month's days, the guide's topics): so many are opened. */
 const MOST_ALIKE = 4;
 const DEEPEST = 3;
@@ -589,7 +589,12 @@ export async function startWalk({
             for (const inside of view.things) if (inside.to !== undefined) queueUp(inside.to);
           const face = JSON.stringify([
             words.read(view.title),
-            view.things.map((inside) => `${inside.kind}${words.read(inside.name)}`).sort(),
+            view.things
+              .map(
+                ({ kind, name: says, on, off }) =>
+                  `${kind}${words.read(says)}${on ? " on" : ""}${off ? " off" : ""}`,
+              )
+              .sort(),
           ]);
           if (opened.length === 0 && view.layer !== "menu") {
             const before = constant.get(keyOf(thing));
