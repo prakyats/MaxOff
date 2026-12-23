@@ -69,6 +69,16 @@ differently.)_ Without this key the job tries the deploys' one, which `docs/runb
 
 _(The menu names follow Sentry's docs of Dec 2026, not checked in this account. Correct this file if they differ.)_
 
+## MaxOff's own count (from the release that carries `app-speed-data`)
+
+The same phones also tell MaxOff itself, once, as the app is put away: the **first answer** of each tap a warm server
+answered, counted by day, version and screen, kept 30 days, with nothing that says whose phone it was (ARCHITECTURE
+§18.4, DATA-MODEL §9.z). It needs no key. The Owner's page for it, **Reports → App speed**, comes in the release after;
+until then the numbers gather. The two should agree on first answers: the same taps are behind both.
+
+**After a rollback** it goes on calling the higher number the newest release, until the fix's own version has 20 openings:
+judge a rollback in Sentry, version against version.
+
 ## When a screen is slower
 
 1. Is it enough openings (20 or more in each version), and more than a day of them? A quiet Sunday is not a slowdown.
@@ -85,4 +95,5 @@ _(The menu names follow Sentry's docs of Dec 2026, not checked in this account. 
   Sentry's ingest host as the tab is hidden.
 - **Any label beyond the four, or a screen with an id in it:** a bug, and the first thing to fix (invariant: no person
   identified). `scrubMetric` in `src/core/observability/screen-speed.ts` is the gate.
-- Local runs and CI send nothing (no DSN). Staging and previews send under the environment `staging`.
+- Local runs and CI send Sentry nothing (no DSN). Staging and previews send under the environment `staging`. MaxOff's own
+  count runs in every production build: each copy of the app keeps its own.
