@@ -17,7 +17,7 @@ latest version's day is the line's day; who moved is the Owner's alone. A month 
 
 ## Differences from the approved pictures
 None on the six page pictures: the build matches them pixel for pixel (1280 and 375), and so do the close screen and the Correct sheet. Not in the pictures:
-- **The next month's work is left out** (the review's finding; the advisor's ruling, 22 Dec 23:38). An ended month's live page also counts what is
+- **The next month's work is left out** (the review's finding; the owner's yes, 23 Dec 09:14: "Only its own tasks", with the picture's 15 open and the built 2 side by side). An ended month's live page also counts what is
   open, overdue, stuck or due soon from after it, so January's late tasks would have stood in December for good. In a closed month Tasks by person's
   Open, Overdue and late list are the tasks due by its end; Client work's Overdue and Stuck are its own deliverables or older ones (every one: the live lists stop at the 200 longest waits); a By Admin card
   is never "At risk" and has no next action and no open escalations; a person or a client who came later is not listed. **At the tap on Close,
@@ -62,14 +62,22 @@ The builder prepares staging first, with the walk job as the Owner: `month-close
 October by taps and checks the three pages, the line, Back and Revenue), `month-close-items` again (one day, one task and one deliverable of October
 changed), `month-close` once more, then `month-close` as an Admin and as the Crew. November stays open for the Owner.
 
-**Reminders, before you start:**
-- **What you decided.** 9 October: closing a month saves everything its reports show, and a closed month never reopens; a mistake is corrected with a
-  note. 22 December: Month, Tasks by person and Client work stay as you closed them.
-- **A closed month keeps only its own work, so Open and Overdue can drop when you close it.** A task due in December leaves November's page and stays
-  on December's. The picture you approved still counted those: 15 open, 13 of them due in December; now it says 2. Late work left from before November
-  still counts.
-- **Close November on the test copy only. Do not close it in the live app before this release is out:** a month closed there today would keep only its
-  Revenue.
+**Close November on the test copy only. Do not close it in the live app before this release is out:** a month closed there today would keep only its
+Revenue.
+
+**What you decided:**
+- 9 October: closing a month saves everything its reports show, and a closed month never reopens; a mistake is corrected with a note.
+- 22 December: Month, Tasks by person and Client work stay as you closed them.
+- 23 December, "Only its own tasks": a closed month keeps only its own work, so Open and Overdue can drop when you close it. A task due in December
+  leaves November's page and stays on December's. Late work left from before November still counts.
+
+**Reminders, on a closed month only; these were not on your pictures:**
+- The sheet at Close says "Work due after 30 Nov stays in December." and names all four reports.
+- Client work, By Admin: no next thing to do, no escalations, never "At risk". This month's page keeps them.
+- Month: days you had not decided read "2½ days not decided at close", without the way to Approvals.
+- Revenue, Last 6 months: the saved figure, not today's.
+- After a correction the three pages say "Corrected ‹day› · saved figures"; Revenue keeps "Closed ‹day› · v2".
+- The three pages list the people and clients of that month, by the names they had then; Revenue uses today's names.
 
 1. **On the test copy:** Reports → Revenue → November → "Close month", then the button. **The sheet says "Work due after 30 Nov stays in December."**
    Close it.
