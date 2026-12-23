@@ -4,6 +4,16 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## Settings' quiet rows on a laptop with a touchscreen (`calm-settings-touch-laptop`), its number comes with its slot
+
+**Not released yet.** As approved on 23 December, now on a touchscreen laptop too (your choice of 24 December). No migration.
+
+### What the Owner and Admins will notice
+- **On a laptop with a touchscreen** the rows of Task types, Job titles, Expenses, Custom fields and Templates are quiet too: the icons
+  show on the row under the mouse. With a finger, tap the row's ⋯ for the same actions. Tablets and phones are as they were.
+
+### What the Crew will notice
+- Nothing.
 ## v4.17.1: Small repairs (`small-repairs`)
 
 **Not released yet.** No new read, nothing looks different unless the fault was there. One migration, for the part nobody sees.
