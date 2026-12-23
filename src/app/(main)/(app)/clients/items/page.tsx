@@ -13,6 +13,7 @@ import {
 } from "@/modules/client-work";
 import { ItemList, type ItemListFilter } from "@/modules/client-work/components/item-list";
 
+import { FROM_TODAY } from "../../today/back";
 import { loadPeople } from "../[id]/client";
 
 import { itemsDescription } from "./copy";
@@ -55,7 +56,11 @@ export default async function ClientItemsPage({
         title="Client deliverables"
         description={description}
         help={description}
-        back={{ href: owner ? "/today" : "/clients", label: owner ? "Today" : "Clients" }}
+        back={
+          owner
+            ? { href: "/today", label: "Today" }
+            : { href: "/clients", label: "Clients", from: FROM_TODAY }
+        }
       />
       <div className="min-w-0">
         <ItemList

@@ -489,9 +489,10 @@ export async function driveSetTrashed(input: {
  * have finished at Google already, so it is asked first. A finished session gives the file's own
  * id. One still open is cancelled and its folder checked after, in case its last chunk landed
  * meanwhile; one Google no longer knows is looked for in its folder. In the folder, only **exactly
- * one** file with the exact Drive name **and** the expected size counts as it; none means nothing
- * was kept; anything else is "check Drive" (nothing is trashed on a guess). Throws when Google
- * cannot be asked, so the caller keeps the step for Try again.
+ * one** file of MaxOff's with the exact Drive name **and** the expected size counts as it; none means
+ * nothing was kept; anything else is "check Drive" (nothing is trashed on a guess). `mark` is how the
+ * uploads of this kind begin their description. Throws when Google cannot be asked, so the caller
+ * keeps the step for Try again.
  */
 export async function driveSettleLeftOut(input: {
   service: ServiceSupabase;
@@ -501,6 +502,7 @@ export async function driveSettleLeftOut(input: {
   parentId: string | null;
   name: string;
   elsewhere: IdsElsewhere;
+  mark: string;
   fetchImpl: Fetch;
   now: Date;
 }): Promise<LeftOutAtGoogle> {
@@ -515,9 +517,9 @@ export async function driveSettleLeftOut(input: {
 export type IdsElsewhere = (ids: string[]) => Promise<readonly string[]>;
 
 /**
- * The folder's own answer for a left-out file: **exactly one** file there with the row's Drive name
- * and size counts as it (`leftOutVerdict`). A file recorded for something else (a pasted link's copy of the
- * same clip, another person's upload) is never it. Throws when Google cannot be asked.
+ * The folder's own answer for a left-out file: **exactly one** file there that MaxOff made (`mark`),
+ * with the row's Drive name and size, counts as it (`leftOutVerdict`). A file recorded for something
+ * else (another person's upload of the same clip) is never it. Throws when Google cannot be asked.
  */
 export async function driveLeftOutInFolder(input: {
   service: ServiceSupabase;
@@ -526,6 +528,7 @@ export async function driveLeftOutInFolder(input: {
   parentId: string | null;
   name: string;
   elsewhere: IdsElsewhere;
+  mark: string;
   fetchImpl: Fetch;
   now: Date;
 }): Promise<LeftOutAtGoogle> {
@@ -538,6 +541,7 @@ export async function driveLeftOutInFolder(input: {
       files: await filesNamed(input.fetchImpl, connection.accessToken, {
         parentId,
         name: input.name,
+        mark: input.mark,
       }),
     }),
   );

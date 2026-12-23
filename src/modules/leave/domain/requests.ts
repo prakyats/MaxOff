@@ -193,11 +193,12 @@ export function leaveKind(
   request: Pick<OwnLeaveRequest, "source" | "requestsCancellation" | "original">,
 ): string | null {
   if (request.requestsCancellation) return "Cancellation of this leave";
+  // Before `original`: leave the Owner edited replaces the old one too, and the member asked for no change.
+  if (request.source === "owner") return "Set by the Owner";
   if (request.original) {
     return `Change of ${LEAVE_TYPE_LABELS[request.original.type].toLowerCase()} on ${leaveDates(request.original.startDate, request.original.endDate)}`;
   }
   if (request.source === "attendance") return "Chosen at the start of the day";
-  if (request.source === "owner") return "Set by the Owner";
   return null;
 }
 

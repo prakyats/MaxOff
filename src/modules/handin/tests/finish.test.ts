@@ -19,6 +19,8 @@ const SESSION =
 
 type InDrive = {
   name: string;
+  /** What its upload said of it; a file put there by hand has none, or somebody's own words. */
+  description?: string;
   size?: string;
   mimeType: string;
   parents: string[];
@@ -56,7 +58,13 @@ const googleFetch = (async (input: string | URL | Request, init?: RequestInit) =
       ) ?? [];
     const files = Object.entries(drive)
       .filter(([, f]) => f.name === name && f.parents.includes(parent!) && !f.trashed)
-      .map(([found, f]) => ({ id: found, size: f.size }));
+      .map(([found, f]) => ({
+        id: found,
+        size: f.size,
+        ...(url.searchParams.get("fields")?.includes("description")
+          ? { description: f.description }
+          : {}),
+      }));
     return json({ files });
   }
   const file = drive[id];
@@ -150,8 +158,24 @@ const sealed = {
 const { finishFile, leaveOut, putBack, readHandin, retryCleanup } = await import("../data/handin");
 
 function file(name = NAME): InDrive {
-  return { name, size: "10", mimeType: "video/quicktime", parents: [TASK_FOLDER], trashed: false };
+  return {
+    name,
+    description: "Handed in on MaxOff: http://localhost:3000/tasks/task-1 (v1)",
+    size: "10",
+    mimeType: "video/quicktime",
+    parents: [TASK_FOLDER],
+    trashed: false,
+  };
 }
+/** The same file, put in the task's folder by hand: the studio's own Google app sees it too (ADR-0020). */
+const byHand = (description?: string): InDrive => ({
+  name: NAME,
+  ...(description ? { description } : {}),
+  size: "10",
+  mimeType: "video/quicktime",
+  parents: [TASK_FOLDER],
+  trashed: false,
+});
 const folder = (name: string, parent: string): InDrive => ({
   name,
   mimeType: FOLDER,
@@ -274,6 +298,29 @@ describe("a finish call for a file already left out", () => {
     await finish("mine");
     expect(changed).toEqual(["cancel"]);
     expect(row).toMatchObject({ drive_file_id: null, cleanup: null, error: null });
+  });
+
+  it.each([
+    ["without a word", undefined],
+    ["with somebody's own words", "Asha's copy, handed in on MaxOff: see the task"],
+  ])("never takes a file put there by hand for its own: %s", async (_, words) => {
+    drive = { "by-hand": byHand(words) };
+    await finish("by-hand");
+    expect(changed).toEqual([]);
+    expect(row).toMatchObject({ drive_file_id: null, trashed_at: null, error: null });
+    // Beside it, its own is still found, and only that one is put away.
+    drive = { "by-hand": byHand(words), mine: file() };
+    await finish("mine");
+    expect(changed).toEqual(["trash mine"]);
+    expect(row).toMatchObject({ drive_file_id: "mine", trashed_at: "now" });
+  });
+
+  it("stops an upload still open and keeps nothing, when only a file put there by hand is in its folder", async () => {
+    row = { ...row, cleanup: "cancel", cancel_session_encrypted: sealed.session };
+    drive = { "by-hand": byHand() };
+    await expect(leaveOut("file-1", null)).resolves.toEqual({ step: "cancel", ok: true });
+    expect(changed).toEqual(["cancel"]);
+    expect(row).toMatchObject({ drive_file_id: null, cleanup: null, trashed_at: null });
   });
 
   it("does the Leave out's own step first when it is still owed: the session says which file", async () => {

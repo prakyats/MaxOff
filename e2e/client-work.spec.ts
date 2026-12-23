@@ -34,6 +34,7 @@ import {
   watchReads,
 } from "./helpers";
 import { istDate, wallClock } from "./run-state";
+import { nameShortener } from "../src/core/lib/short-name";
 import { NETWORK_ERROR_CREATE_MESSAGE } from "../src/core/ui/action/network-error";
 
 /**
@@ -577,23 +578,33 @@ test("the Owner's Today: Attention names the Admin behind, opening By Admin (v3.
   const context = await browser.newContext({ storageState: storageStateFor("owner") });
   const page = await context.newPage();
   await page.goto("/today");
-  const [named] = await serviceSelect<{ full_name: string }>(
-    `members?email=eq.${encodeURIComponent(admin.email)}&select=full_name`,
+  const team = await serviceSelect<{ email: string; full_name: string }>(
+    "members?status=eq.active&select=email,full_name",
   );
+  const fullName = team.find((member) => member.email === admin.email)!.full_name;
+  // The first name, as in every list on Today (owner 22 Dec 2026).
+  const shortName = nameShortener(team.map((member) => member.full_name))(fullName);
   // v3.2 (one truth spec §A): Attention names each Admin behind on deliverables, in red, by v3.1's
   // one By Admin rule ("Ravi's clients · 2 overdue"), opening the By Admin view.
   const line = page
     .locator('[data-slot="today-attention"]:visible [data-slot="today-behind-row"]')
-    .filter({ hasText: `${named?.full_name ?? "admin"}'s clients` });
+    .filter({ hasText: `${shortName}'s clients` });
   await expect(line).toHaveCount(1);
-  // v3.2.1: the risk rows' two-line shape, the count as the row's one red chip.
-  await expect(line.locator('[data-slot="badge"][data-tone="danger"]')).toHaveText(
+  // One line (owner 22 Dec 2026): the name, then the count with its red dot.
+  await expect(line.locator('[data-slot="approval-waiting"][data-tone="danger"]')).toHaveText(
     /^[1-9]\d* overdue$/,
   );
   await expect(line.getByRole("link")).toHaveAttribute("href", "/reports/client-work?view=admin");
   await line.getByRole("link").click();
   await expect(page).toHaveURL(/\/reports\/client-work\?view=admin$/);
-  await expect(page.locator("main")).toContainText(named?.full_name ?? "admin");
+  await expect(page.locator("main")).toContainText(fullName);
+  // Opened from Today, its own back says Today and returns there (owner 22 Dec 2026).
+  await hydrated(page);
+  const back = page.locator('[data-slot="page-back"]:visible');
+  if ((page.viewportSize()?.width ?? 1280) >= 768) await expect(back).toHaveText("Today");
+  else await expect(back).toHaveAttribute("aria-label", "Back to Today");
+  await back.click();
+  await expect(page).toHaveURL(/\/today$/);
   await context.close();
   await removeClientFixture(client);
 });
@@ -705,8 +716,10 @@ test("the deliverable sheet from Today: the footer fits inside the sheet at ever
     });
     await expect(sheet).toBeVisible();
 
+    // The project first: Today's row names the client only (owner 22 Dec 2026).
+    await expect(sheet.locator("dl > div").first()).toHaveText("ProjectFit reels");
     // (2) The label says Planned; the value is the date alone.
-    await expect(sheet.locator("dl > div").first()).toHaveText("PlannedToday");
+    await expect(sheet.locator("dl > div").nth(1)).toHaveText("PlannedToday");
 
     // (3) Edit stages on the Stages heading row, beside the count; a 44 px target on a phone
     // (a laptop's pointer keeps the system's button height, as before).
@@ -1170,26 +1183,36 @@ test("the project page (6b.11): open first, Planned words, stage chips, the reop
     "5",
   );
 
-  // Today's Client work and the cross-client list: each deliverable's own stages in miniature,
-  // moving with a tick made elsewhere.
+  // Today's Client work: the deliverable, its client and when (owner 22 Dec 2026). Its project and
+  // how many stages are done are one tap in, in its panel, moving with a tick made elsewhere; back
+  // closes the panel over the same Today. The cross-client list has the stages in miniature.
   await page.goto("/today");
   await hydrated(page);
   const todayRow = page.locator('[data-slot="today-client-item"]', { hasText: "Late item" });
   await expect(todayRow).toContainText(`Planned ${shortOf(addDays(today(), -2))} · 2 days late`);
-  await expect(todayRow.locator('[data-slot="today-item-meter"]')).toHaveAttribute(
-    "data-done",
-    "0",
-  );
+  await expect(todayRow).toContainText(client);
+  await expect(todayRow).not.toContainText("Page work");
+  const panel = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Late item" });
+  const openPanel = async (done: string) => {
+    await expect(page.locator('[data-slot="today-client-work-rows"]')).toHaveAttribute(
+      "data-ready",
+      "",
+    );
+    await todayRow.getByRole("button").first().click();
+    await expect(panel).toContainText("Page work");
+    await expect(panel.locator('[data-slot="item-stages-heading"]')).toContainText(done);
+    await page.goBack();
+    await expect(panel).toBeHidden();
+    await expect(page).toHaveURL(/\/today$/);
+  };
+  await openPanel("0/3");
   const [lateFirst] = await serviceSelect<{ id: string }>(
     `project_item_stage_list?item_id=eq.${ids["Late item"]}&name=eq.Stage%201&select=id`,
   );
   await rpcAs(own.email, own.password, "item_stage_tick", { stage_id: lateFirst!.id, done: true });
   await page.reload();
   await hydrated(page);
-  await expect(todayRow.locator('[data-slot="today-item-meter"]')).toHaveAttribute(
-    "data-done",
-    "1",
-  );
+  await openPanel("1/3");
   await page.goto(`/clients/items?client=${clientId}`);
   await hydrated(page);
   const listRow = page.locator('[data-slot="item-list-row"]', { hasText: "Soon item" });

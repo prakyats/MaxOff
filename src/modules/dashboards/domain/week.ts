@@ -22,6 +22,10 @@ import type { LeaveDay } from "./today";
  * Days with nothing are left out. At most `WEEK_DAYS_SHOWN` days and `WEEK_ROWS_SHOWN` rows, then
  * "See the week" (the calendar's week). Pure, so it is unit-tested; the caller hands over the
  * calendar's own days (`buildCalendar`).
+ *
+ * **Two ways to draw it** (owner 22 Dec 2026, the calm Today): the Crew's rows in full (My Day, My
+ * tasks), and the Owner's and an Admin's Today as a short **agenda**, when and the name alone
+ * (`agendaWords`).
  */
 
 /** At most this many day blocks show before "See the week". */
@@ -30,12 +34,52 @@ export const WEEK_DAYS_SHOWN = 5;
 /** At most this many rows show, across the blocks, before "See the week". */
 export const WEEK_ROWS_SHOWN = 8;
 
+/** The Owner's Today: a shorter agenda (owner 22 Dec 2026). */
+export const OWNER_WEEK_ROWS = 6;
+
+/**
+ * The approved leave after `today` (owner 22 Dec 2026: nothing twice): who is away today is Team
+ * today's. Someone away for several days is in the week from tomorrow on, until their last day
+ * ("Tomorrow · On leave · Divya until Thu 24"), or the week would read as if they were back. The read
+ * has a row for every person and day, `leave` null on the days they work.
+ */
+export function leaveAfterToday(leave: readonly LeaveDay[], today: ISODate): LeaveDay[] {
+  return leave.filter((row) => row.day > today && leaveKind(row.leave) !== null);
+}
+
+/**
+ * The days without the tasks the page already says (owner 22 Dec 2026: nothing twice): the Owner's
+ * late work is Attention's, an own task today is in Needs you, the Crew's list stands beside their
+ * week. The caller knows what its page shows.
+ */
+export function withoutSaid<T extends Pick<WeekDay, "due" | "events">>(
+  days: readonly T[],
+  said: ReadonlySet<string>,
+): T[] {
+  return days.map((day) => ({
+    ...day,
+    due: day.due.filter((task) => !said.has(task.id)),
+    events: day.events.filter((event) => !said.has(event.id)),
+  }));
+}
+
+/** Handed in, or done. */
+const NOTHING_LEFT: ReadonlySet<string> = new Set(["submitted", "admin_approved", "completed"]);
+
+/**
+ * Whether a task still has something to happen: the Owner's agenda and My Day's week leave out one
+ * handed in or done (owner 22 Dec 2026), so a finished shoot never reads as one still to come.
+ */
+export function isStillToCome(task: { state: string }): boolean {
+  return !NOTHING_LEFT.has(task.state);
+}
+
 /** One day as the calendar's month view has it. */
 export type WeekDay = {
   date: ISODate;
   holiday: string | null;
   /** The open tasks due that day that are not events (the calendar's "3 due"), each by name. */
-  due: readonly { id: string; title: string; dueAt: string; overdue?: boolean }[];
+  due: readonly { id: string; title: string; dueAt: string }[];
   /** The day's event tasks, in the calendar's order (all-day first, then by time). */
   events: readonly { id: string; title: string; startAt: string | null; detail?: string | null }[];
 };
@@ -43,12 +87,6 @@ export type WeekDay = {
 /** A row: the time column, the words, where a tap goes, and what it is. */
 export type WeekRow = {
   kind: "holiday" | "leave" | "event" | "due";
-  /**
-   * v3.2 (one truth spec §A): what makes the row an exception, the only rows that carry a chip on the
-   * Owner's Today: a deadline overdue (by the one definition), someone on leave, a holiday. A plain
-   * deadline or an event is none.
-   */
-  exception?: "overdue" | "leave" | "holiday" | null;
   /** "All day", "11:49 am", "6:00 pm". */
   when: string;
   title: string;
@@ -56,12 +94,10 @@ export type WeekRow = {
   detail?: string | null;
   href: string;
   key: string;
-  /**
-   * v3.2.1 (owner-approved sample, the Owner's Today): a leave row's parts, for one row per item
-   * ("Prakyat" · "until Thu 15" · the chip "On leave" or "Half day"): the name alone, the span's
-   * end, and the kind of leave. Absent on any other row.
-   */
+  /** A leave row's parts, for the agenda: the name alone, the span's end, the kind of leave. */
   leave?: { who: string; until: string | null; kind: "leave" | "half_day" | "comp_leave" };
+  /** A holiday row's own name ("Diwali"), for the agenda. */
+  holiday?: string;
 };
 
 /** A day's block: its word and its rows. */
@@ -83,11 +119,6 @@ function leaveKind(value: string | null): LeaveKind | null {
 export function shortDay(date: ISODate, today: ISODate): string {
   const word = dayWord(date, today);
   return word === "Today" || word === "Tomorrow" ? word : word.replace(/ [A-Z][a-z]{2}$/, "");
-}
-
-/** "", or " · until Wed 14" for a span (its block's heading names the first day, PP-today-4). */
-export function spanTail(from: ISODate, to: ISODate, today: ISODate): string {
-  return from === to ? "" : ` · until ${shortDay(to, today)}`;
 }
 
 /** "Mon 12", or "Mon 12 – Wed 14" for a span. */
@@ -139,9 +170,9 @@ function dayRows(day: WeekDay, leave: readonly WeekRow[], today: ISODate): WeekR
   if (day.holiday !== null) {
     rows.push({
       kind: "holiday",
-      exception: "holiday",
       when: "All day",
       title: `Holiday: ${day.holiday}`,
+      holiday: day.holiday,
       href: dayHref(day.date, today),
       key: `holiday-${day.date}`,
     });
@@ -163,7 +194,6 @@ function dayRows(day: WeekDay, leave: readonly WeekRow[], today: ISODate): WeekR
   for (const task of due) {
     rows.push({
       kind: "due",
-      exception: task.overdue ? "overdue" : null,
       when: clockWord(task.dueAt),
       title: task.title,
       href: `/tasks/${task.id}`,
@@ -174,17 +204,20 @@ function dayRows(day: WeekDay, leave: readonly WeekRow[], today: ISODate): WeekR
 }
 
 /**
- * The week's blocks in date order, cut to `WEEK_DAYS_SHOWN` days and `WEEK_ROWS_SHOWN` rows (a
- * day's rows are cut too when the rows run out; the first day always shows), and how many rows
- * were left out (then "See the week").
+ * The week's blocks in date order, cut to `WEEK_DAYS_SHOWN` days and `rows` rows (a day's rows are
+ * cut too when the rows run out; the first day always shows), and how many rows were left out (then
+ * "See the week").
  */
 export function weekBlocks(input: {
   days: readonly WeekDay[];
+  /** One day more than `days`, where the caller has it: leave that goes on past the week says so. */
   leave: readonly LeaveDay[];
   nameOf: (memberId: string) => string;
   today: ISODate;
   /** The reader: their own leave reads "You're on leave". */
   selfId?: string;
+  /** Rows before "See the week" (the Owner's Today: `OWNER_WEEK_ROWS`; else `WEEK_ROWS_SHOWN`). */
+  rows?: number;
 }): { blocks: WeekBlock[]; hidden: number } {
   const days = [...input.days].sort((a, b) => a.date.localeCompare(b.date));
   const from = days[0]?.date;
@@ -194,18 +227,35 @@ export function weekBlocks(input: {
   const spans = leaveSpans(input.leave, { from, to })
     .map((span) => ({ ...span, name: input.nameOf(span.memberId) }))
     .sort((a, b) => a.from.localeCompare(b.from) || a.name.localeCompare(b.name));
+  const dayAfter = addISTDays(to, 1);
   for (const span of spans) {
+    // The last day the week shows is not the last day of leave that goes on after it.
+    const goesOn =
+      span.to === to &&
+      input.leave.some(
+        (row) =>
+          row.memberId === span.memberId && row.day === dayAfter && leaveKind(row.leave) !== null,
+      );
+    // The block's heading names the first day (PP-today-4).
+    const until =
+      span.from === span.to && !goesOn
+        ? null
+        : `until ${shortDay(span.to, input.today)}${goesOn ? " or later" : ""}`;
     const rows = leaveByDay.get(span.from) ?? [];
     rows.push({
       kind: "leave",
-      exception: "leave",
       when: "All day",
-      title: `${span.memberId === input.selfId ? "You're" : span.name} ${LEAVE_PHRASE[span.kind]}${spanTail(span.from, span.to, input.today)}`,
+      title: [
+        `${span.memberId === input.selfId ? "You're" : span.name} ${LEAVE_PHRASE[span.kind]}`,
+        until,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       href: dayHref(span.from, input.today),
       key: `leave-${span.memberId}-${span.from}`,
       leave: {
         who: span.memberId === input.selfId ? "You" : span.name,
-        until: span.from === span.to ? null : `until ${shortDay(span.to, input.today)}`,
+        until,
         kind: span.kind,
       },
     });
@@ -217,7 +267,7 @@ export function weekBlocks(input: {
   });
   const total = all.reduce((sum, block) => sum + block.rows.length, 0);
   const blocks: WeekBlock[] = [];
-  let left = WEEK_ROWS_SHOWN;
+  let left = input.rows ?? WEEK_ROWS_SHOWN;
   for (const block of all) {
     if (blocks.length === WEEK_DAYS_SHOWN || left === 0) break;
     const rows = block.rows.slice(0, left);
@@ -294,9 +344,18 @@ export function ownLeaveDays(
 }
 
 /**
- * v3.2.1: a deadline's time column on the Owner's Today, "Due 6 pm" ("Due 6:30 pm"): the clock
- * word without a ":00".
+ * One line of the agenda (the Owner's and an Admin's Today, owner 22 Dec 2026: "a task name is
+ * enough"): when, then what it is called. A deadline says "Due 6 pm"; a holiday and someone's leave
+ * say so in the time's place ("Holiday" · "Diwali", "On leave" · "Meera until Fri 16"), so no row
+ * needs a chip. Everything else is one tap in.
  */
-export function dueWhen(when: string): string {
-  return `Due ${when.replace(/:00(?= [ap]m$)/, "")}`;
+export function agendaWords(row: WeekRow): { when: string; title: string } {
+  if (row.holiday !== undefined) return { when: "Holiday", title: row.holiday };
+  if (row.leave) {
+    return {
+      when: row.leave.kind === "half_day" ? "Half day" : "On leave",
+      title: [row.leave.who, row.leave.until].filter(Boolean).join(" "),
+    };
+  }
+  return { when: row.kind === "due" ? `Due ${row.when}` : row.when, title: row.title };
 }

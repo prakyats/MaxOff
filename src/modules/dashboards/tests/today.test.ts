@@ -5,7 +5,6 @@ import {
   adminScope,
   boardForGroup,
   clientCounts,
-  clientCountsLine,
   eventsStrip,
   heldEmailsLine,
   leaveRisks,
@@ -258,6 +257,7 @@ describe("Overdue and risks (decision 6) and Issues (decision 10)", () => {
       title: "Reel",
       detail: "Asha",
       chip: "3 h late",
+      fact: "3 h late",
       tone: "danger",
       href: "/tasks/o",
       icon: "overdue",
@@ -278,6 +278,7 @@ describe("Overdue and risks (decision 6) and Issues (decision 10)", () => {
     ).toMatchObject({
       detail: "Asha and 1 more hasn't noted it",
       chip: "Not noted · 24 h",
+      fact: "Not noted · 24 h",
       tone: "attention",
       icon: "not_noted",
     });
@@ -293,8 +294,13 @@ describe("Overdue and risks (decision 6) and Issues (decision 10)", () => {
           on: "due",
         },
         context,
-      ).detail,
-    ).toBe("Ravi is on a half day tomorrow, the day it's due");
+      ),
+    ).toMatchObject({
+      detail: "Ravi is on a half day tomorrow, the day it's due",
+      chip: "Half day",
+      // One line on the Owner's Today: who and when, never "On leave" with no day (22 Dec 2026).
+      fact: "Ravi on a half day tomorrow",
+    });
     expect(
       riskWords(
         {
@@ -307,13 +313,19 @@ describe("Overdue and risks (decision 6) and Issues (decision 10)", () => {
           on: "event",
         },
         context,
-      ).detail,
-    ).toBe("Ravi is on leave on Mon 12 Oct, the day of the event");
+      ),
+    ).toMatchObject({
+      detail: "Ravi is on leave on Mon 12 Oct, the day of the event",
+      fact: "Ravi on leave on Mon 12 Oct",
+    });
     expect(
       riskWords({ kind: "unreachable", memberId: "a", name: "Asha", openTasks: 3 }, context),
     ).toMatchObject({
       title: "Asha",
+      detail: "No notification has reached them for 2 days · 3 open tasks",
       chip: "Can't be reached",
+      // The work at stake is on no other page: it stays on the row.
+      fact: "Can't be reached · 3 open tasks",
       tone: "attention",
       icon: "unreachable",
       href: "/settings/notifications",
@@ -325,14 +337,17 @@ describe("Overdue and risks (decision 6) and Issues (decision 10)", () => {
   it("names the limit that held emails back, and nothing at zero (decision 23)", () => {
     expect(heldEmailsLine({ orgCap: 0, memberCap: 0 })).toBeNull();
     expect(heldEmailsLine({ orgCap: 0, memberCap: 1 })).toEqual({
-      title: "1 email held back today by the daily limit",
-      detail: "1 by the per-person limit, which you can change in Thresholds.",
+      title: "1 email held back today",
+      fact: "By the per-person limit",
     });
-    const both = heldEmailsLine({ orgCap: 3, memberCap: 2 });
-    expect(both?.title).toBe("5 emails held back today by the daily limit");
-    expect(both?.detail).toContain(
-      "the email plan's daily limit, which can't be changed in Settings",
-    );
+    expect(heldEmailsLine({ orgCap: 4, memberCap: 0 })).toEqual({
+      title: "4 emails held back today",
+      fact: "By the email plan's limit",
+    });
+    expect(heldEmailsLine({ orgCap: 3, memberCap: 2 })).toEqual({
+      title: "5 emails held back today",
+      fact: "2 by the per-person limit · 3 by the email plan's",
+    });
   });
 });
 
@@ -405,8 +420,6 @@ describe("the Admin's clients (decision 9)", () => {
       ["c1", 3, 1],
       ["c2", 0, 0],
     ]);
-    expect(clientCountsLine({ open: 2, overdue: 1 })).toBe("2 open tasks · 1 overdue");
-    expect(clientCountsLine({ open: 1, overdue: 0 })).toBe("1 open task");
   });
 });
 

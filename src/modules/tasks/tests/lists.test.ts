@@ -349,6 +349,15 @@ describe("a row's lines", () => {
     expect(rowMeta(row("c", { primaryOwnerId: "ravi" }), context)).toBe("Due Fri 2 Oct, 6 pm");
   });
 
+  it("leaves the primary owner out when the row names its people on another line (My Day)", () => {
+    expect(rowMeta(row("a", { clientId: "sharma" }), { ...context, peopleSaid: true })).toBe(
+      "Due Fri 2 Oct, 6 pm · Sharma Weddings",
+    );
+    expect(rowMeta(row("a"), { ...context, peopleSaid: true }, "Today · 2 – 4 pm · Studio")).toBe(
+      "Today · 2 – 4 pm · Studio",
+    );
+  });
+
   it("names the freelancers a coordinator acts for", () => {
     expect(forLabel(["asha"], context.nameOf)).toBe("for Asha");
     expect(forLabel(["asha", "kiran"], context.nameOf)).toBe("for Asha and Kiran");

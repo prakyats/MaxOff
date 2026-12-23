@@ -24,7 +24,7 @@ const APPROVE_URL = "/api/approvals/approve";
 export type TaskApprovalItem = {
   id: string;
   title: string;
-  /** "Done by Ravi for Asha, 2 Oct, 5:10 pm · late". */
+  /** "Done by Ravi for Asha, 2 Oct, 5:10 pm · late"; on Today the deadline alone (`dueFact`). */
   subtitle: string;
   /** The task state for the dot, and its word ("Waiting for your check"). */
   status: string;
@@ -61,9 +61,9 @@ export function TaskApprovalGroup({
   tasks: TaskApprovalItem[];
   heading: string;
   /**
-   * The Owner's Today: compact rows for its one list (kind, title, the step's words and the
-   * hand-in, how long it waited, Approve with Undo; a tap opens Review), no heading and no
-   * Approve all (owner 2026-10-09).
+   * The Owner's Today: compact rows for its one list (the task's name and its deadline, how long it
+   * waited, Approve with Undo), no heading and no Approve all (owner 2026-10-09, 22 Dec 2026). The
+   * step, who handed it in and their note are in the panel a tap opens.
    */
   preview?: boolean;
   /** Each task's waiting words on the Owner's Today, worked out on the server. */
@@ -86,9 +86,7 @@ export function TaskApprovalGroup({
         rows={tasks.map((task) => ({
           id: task.id,
           title: task.title,
-          // A Today row (v3.2.1): "needs you" is the block's own heading; the step, the deadline
-          // and "late" make the second line.
-          subtitle: preview ? previewDetail(task) : task.subtitle,
+          subtitle: task.subtitle,
           status: task.status,
           statusLabel: task.statusLabel,
           approvedLabel: task.approvedLabel,
@@ -100,7 +98,9 @@ export function TaskApprovalGroup({
         approveAll={preview ? undefined : (taskIds) => approveTasks({ taskIds })}
         onReview={setReviewId}
         layout={preview ? "rows" : "group"}
-        kind="Task"
+        // A Today row is the task's name: no kind before its deadline.
+        kind=""
+        byPerson={false}
         approveHandle={approveHandle}
       />
       <ReviewSheet
@@ -185,24 +185,4 @@ export function TaskApprovalGroup({
       </ReasonDialog>
     </>
   );
-}
-
-/**
- * The Today row's second line after "Task" (v3.2.1, advisor: more than "Task", nothing new read):
- * an Admin's check ("Admin approved"), the deadline ("due Wed 2 Dec, 6:00 pm") and "late". Never
- * when it was handed in: from a day, that is the waiting chip's (spec §A.1).
- */
-function previewDetail(task: {
-  statusLabel: string;
-  deadline: string;
-  lateReason: string | null;
-}): string {
-  const step = task.statusLabel.replace(/ · needs you$/i, "");
-  return [
-    step === task.statusLabel ? null : step,
-    task.deadline ? `due ${task.deadline}` : null,
-    task.lateReason ? "late" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 }

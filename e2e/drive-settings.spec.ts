@@ -328,7 +328,8 @@ test.describe("with the studio's own Google app set up", () => {
       "data-variant",
       "primary",
     );
-    await expect(page.getByRole("link", { name: "Use another account" })).toBeVisible();
+    // Only the account that made that app can connect through it.
+    await expect(page.getByRole("link", { name: "Use another account" })).toHaveCount(0);
     await expectNoHorizontalScroll(page);
 
     await signIn(page, own, OWN_APP, "drive");
@@ -364,7 +365,7 @@ test.describe("with the studio's own Google app set up", () => {
     // ...and one through the first app is refused, with the connection left as it is.
     await signIn(page, "", MAIN_APP, "drive.file");
     await expect(page.locator('[data-slot="drive-outcome"]')).toContainText(
-      "This account is connected through the studio's own Google app",
+      "This account was connected through the studio's own Google app",
     );
     expect(await connection()).toMatchObject({ state: "connected", oauth_app: "personal" });
     await resetDrive();

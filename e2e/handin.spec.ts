@@ -133,7 +133,7 @@ async function fakeGoogle(path: string): Promise<unknown> {
   return response.json();
 }
 
-type FakeFile = { id: string; name: string; trashed: boolean; parents: string[] };
+type FakeFile = { id: string; name: string; size: number; trashed: boolean; parents: string[] };
 type FakeDriveState = {
   cancelled: string[];
   sessions: { name: string; done: boolean }[];
@@ -1629,12 +1629,17 @@ test.describe("adding files (fake Google)", () => {
     test.skip(!wide(page), "once, at 1280");
     const taskId = await openTask(page, info, "race");
     const finishBody = await finishedButUnknown(page, taskId, "race.jpg");
+    // Somebody put the same file into that folder by hand: never taken for MaxOff's own.
+    const landed = (await fakeFile("v1 - race.jpg"))!;
+    const twin = { id: "by-hand", name: landed.name, size: landed.size, parents: landed.parents };
+    await fakeGoogle(`add/${encodeURIComponent(JSON.stringify(twin))}`);
     // Google answers the status question as if still open: the Worker cancels, then checks the
     // folder and finds the file that landed.
     await fakeGoogle(`status-incomplete/${encodeURIComponent("v1 - race.jpg")}`);
     await leaveOut(page, "race.jpg");
     await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - race.jpg");
     await expect.poll(() => trashed("v1 - race.jpg")).toBe(true);
+    expect((await fakeState()).files.find((f) => f.id === "by-hand")?.trashed).toBe(false);
     // The browser's finish call, late: the file stays left out and trashed.
     const late = await page.request.post("/api/handin/finish", {
       data: JSON.parse(finishBody) as unknown,

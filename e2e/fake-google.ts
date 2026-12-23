@@ -22,8 +22,9 @@
  *   where it stands. CORS lets the page read `Range` and the final answer.
  *
  * `/__fake/*` lets a spec look and steer: `state` (bytes received per session, and the bytes sent
- * twice), `add/:json` (a file or folder already there; `owner: "other"` makes it somebody else's, with
- * `open`, `canCopy`, `canList`, `mimeType`, `md5`, `key`), `change/:json` (the same item, changed), `remove/:id`,
+ * twice), `add/:json` (a file or folder already there, as somebody put it there by hand; `owner: "other"`
+ * makes it somebody else's, with `open`, `canCopy`, `canList`, `mimeType`, `md5`, `key`), `change/:json`
+ * (the same item, changed), `remove/:id`,
  * `trash/:id`, `daily-limit/on|off` (the next session opens are refused as Google's daily upload
  * limit), `drop/:n` (the next n chunk PUTs fail mid-file), `slow/:ms` (every Google call answers
  * after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
@@ -47,6 +48,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 type Session = {
   id: string;
   name: string;
+  /** What its upload said of it; a file put there by hand (`add`) has none. */
+  description?: string;
   parents: string[];
   size: number;
   /** The MD5 of the bytes received so far, fed in order (no copy of the bytes is kept). */
@@ -58,6 +61,7 @@ type Session = {
 type DriveFile = {
   id: string;
   name: string;
+  description?: string;
   size: number;
   md5: string;
   parents: string[];
@@ -218,6 +222,7 @@ function described(file: DriveFile): Record<string, unknown> {
   return {
     id: file.id,
     name: file.name,
+    ...(file.description ? { description: file.description } : {}),
     mimeType: folder ? FOLDER_MIME : (file.mimeType ?? "application/octet-stream"),
     // As Google: a folder has no size and no checksum of its own, nor has a Google document.
     ...(folder || doc ? {} : { size: String(file.size), md5Checksum: file.md5 }),
@@ -252,6 +257,7 @@ function finish(session: Session): DriveFile {
   const file: DriveFile = {
     id: `fake-${session.id.slice(0, 12)}`,
     name: session.name,
+    ...(session.description ? { description: session.description } : {}),
     size: session.received,
     md5: damaged.delete(session.name) ? "0".repeat(32) : session.hash.digest("hex"),
     parents: session.parents,
@@ -481,6 +487,7 @@ const server = createServer(async (req, res) => {
     const meta = JSON.parse((await body(req)).toString() || "{}") as {
       id?: string;
       name?: string;
+      description?: string;
       parents?: string[];
       appProperties?: Record<string, string>;
     };
@@ -510,6 +517,10 @@ const server = createServer(async (req, res) => {
     const made: DriveFile = {
       id: meta.id ?? `1Doc${randomUUID().slice(0, 12)}`,
       name: meta.name ?? source.name,
+      // A copy keeps its source's words unless it is given its own.
+      ...((meta.description ?? source.description)
+        ? { description: meta.description ?? source.description }
+        : {}),
       size: source.size,
       md5: source.md5,
       ...(source.mimeType ? { mimeType: source.mimeType } : {}),
@@ -589,6 +600,7 @@ const server = createServer(async (req, res) => {
   if (path === "/upload/drive/v3/files" && req.method === "POST") {
     const meta = JSON.parse((await body(req)).toString() || "{}") as {
       name?: string;
+      description?: string;
       parents?: string[];
     };
     if (dailyLimit) {
@@ -609,6 +621,7 @@ const server = createServer(async (req, res) => {
     const session: Session = {
       id: randomUUID(),
       name: meta.name ?? "",
+      ...(meta.description ? { description: meta.description } : {}),
       parents: meta.parents ?? [],
       size: Number(req.headers["x-upload-content-length"] ?? 0),
       hash: createHash("md5"),

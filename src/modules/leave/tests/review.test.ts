@@ -122,6 +122,17 @@ describe("the Leave group's rows", () => {
     expect(shortDates("2026-10-30", "2026-11-02")).toBe("Fri 30 Oct – Mon 2 Nov");
   });
 
+  it("leaves the month out on the Owner's Today when it is this one (22 Dec 2026)", () => {
+    const today = "2026-10-09";
+    expect(pendingLeaveDetail(request({}), today)).toBe("Leave · Mon 12 – Wed 14");
+    expect(shortDates("2026-10-23", "2026-10-23", today)).toBe("Fri 23");
+    // Another month, on either side, keeps its name.
+    expect(shortDates("2026-10-30", "2026-11-02", today)).toBe("Fri 30 Oct – Mon 2 Nov");
+    expect(shortDates("2026-11-02", "2026-11-04", today)).toBe("Mon 2 – Wed 4 Nov");
+    // The same month next year is not this month.
+    expect(shortDates("2027-10-22", "2027-10-22", today)).toBe("Fri 22 Oct");
+  });
+
   it("warns when a change's original is gone (2.1 follow-up c)", () => {
     const gone = {
       type: "leave" as const,

@@ -50,6 +50,12 @@ import { type RawDriveLink, toDriveLink } from "./drive-links";
  * only after the caller's own function said yes, through `core/drive` (ADR-0010 amendment).
  */
 
+/**
+ * How the description of every file added on a task begins, in Drive. It tells MaxOff's own file from
+ * one somebody put in the same folder by hand (`filesNamed`).
+ */
+const HANDED_IN = "Handed in on MaxOff: ";
+
 export type HandinFile = {
   id: string;
   name: string;
@@ -501,7 +507,7 @@ export async function startFile(input: {
         name: driveName,
         size: Number(file.size_bytes),
         mimeType: input.mimeType ?? "",
-        description: `Handed in on MaxOff: ${origin}/tasks/${input.taskId} (v${file.version})`,
+        description: `${HANDED_IN}${origin}/tasks/${input.taskId} (v${file.version})`,
       },
       // Q4 (autopilot 25 Nov): any type, any size.
       policy: {},
@@ -721,6 +727,7 @@ async function settleLeftOutAgain(
     parentId: file.parentId,
     name: drive.drive_name ?? "",
     elsewhere: idsElsewhere(service, fileId),
+    mark: HANDED_IN,
     fetchImpl: fetch,
     now: systemClock(),
   });
@@ -809,6 +816,7 @@ async function runCleanup(fileId: string): Promise<CleanupOutcome> {
         parentId: file.drive_parent_id,
         name: file.drive_name ?? "",
         elsewhere: idsElsewhere(service, fileId),
+        mark: HANDED_IN,
         fetchImpl: fetch,
         now: systemClock(),
       });

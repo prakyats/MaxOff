@@ -76,13 +76,16 @@ export function spaceView(status: DriveStatus): SpaceView | null {
   };
 }
 
-/** The line under the heading: what it means, in one sentence. The heading alone names the state (owner, 26 Nov). */
-export function stateLine(status: DriveStatus): string {
+/**
+ * The line under the heading: what it means, in one sentence. The heading alone names the state (owner,
+ * 26 Nov). `canReconnect`: whether the page has the button for it.
+ */
+export function stateLine(status: DriveStatus, canReconnect = true): string {
   switch (status.state) {
     case "connected":
       return "Files handed in on tasks and sent through upload links are saved in this Google account.";
     case "needs_reconnect":
-      return "MaxOff can no longer reach this Google account. Reconnect to carry on.";
+      return `MaxOff can no longer reach this Google account.${canReconnect ? " Reconnect to carry on." : ""}`;
     case "disconnected":
       return "Connect the studio's Google account: files handed in on tasks and sent through upload links are saved in its Drive.";
   }
@@ -91,7 +94,7 @@ export function stateLine(status: DriveStatus): string {
 export type ConnectionView = {
   /** The one solid button, when there is something to do. */
   primary: "Connect Google Drive" | "Reconnect" | null;
-  /** "Use another account" beside it. */
+  /** "Use another account" beside it: the first app's only, as the studio's own lets in just the account that made it. */
   another: boolean;
   /** Why to reconnect, although it works; or why it can't be done from here. */
   notice: string | null;
@@ -138,7 +141,7 @@ export function connectionView(
         : null;
   return {
     primary,
-    another: connected,
+    another: connected && !own,
     notice: move
       ? "Reconnect once, with this same Google account: MaxOff now uses the studio's own Google app."
       : ending
@@ -183,7 +186,7 @@ export function outcomeLine(
     case "other_app":
       return {
         tone: "error",
-        text: "This account is connected through the studio's own Google app, and that app's settings are missing on this environment. Put them back and reconnect, or use another account.",
+        text: "This account was connected through the studio's own Google app, and that app's settings are missing on this environment. Put them back and reconnect, or use another account.",
       };
     case "failed":
       return { tone: "error", text: "Google Drive could not be connected. Try again in a minute." };

@@ -363,6 +363,7 @@ function MyTasks({
         slot="tasks-mine"
         laptopOnly
         week={<ThisWeek blocks={week.blocks} hidden={week.hidden} slot="tasks-week" />}
+        besideOnly={week.blocks.length === 0}
         main={
           <>
             {upcoming}

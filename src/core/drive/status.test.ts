@@ -107,7 +107,7 @@ describe("what Settings offers for the connection (ADR-0020)", () => {
 
   it("asks a connection on the main app to reconnect once, and says what Google will ask", () => {
     const moved = view({ state: "connected", oauth_app: "main" }, { ...main, ...own });
-    expect(moved).toMatchObject({ primary: "Reconnect", another: true, through: null });
+    expect(moved).toMatchObject({ primary: "Reconnect", through: null });
     expect(moved.notice).toMatch(/^Reconnect once, with this same Google account/);
     expect(moved.consent).toMatch(/^Google will ask to let MaxOff see, edit, create and delete/);
   });
@@ -115,11 +115,19 @@ describe("what Settings offers for the connection (ADR-0020)", () => {
   it("once moved there is nothing to do, and it says which app", () => {
     expect(view({ state: "connected", oauth_app: "personal" }, { ...main, ...own })).toEqual({
       primary: null,
-      another: true,
+      another: false,
       notice: null,
       consent: null,
       through: "Through the studio's own Google app.",
     });
+  });
+
+  it("never offers another account once the studio's own app is set up: Google lets in only the one that made it", () => {
+    for (const state of ["connected", "needs_reconnect", "disconnected"]) {
+      for (const oauth_app of ["main", "personal"]) {
+        expect(view({ state, oauth_app }, { ...main, ...own }).another).toBe(false);
+      }
+    }
   });
 
   it("says what Google will ask before every sign-in through the studio's own app", () => {
@@ -142,6 +150,12 @@ describe("what Settings offers for the connection (ADR-0020)", () => {
       expect(stuck).toMatchObject({ primary: null, another: false, consent: null });
       expect(stuck.notice).toContain("are missing on this environment");
     }
+    // The line above it doesn't ask for what the page can't offer.
+    const lost = toDriveStatus({ state: "needs_reconnect", oauth_app: "personal" });
+    expect(stateLine(lost, false)).toBe("MaxOff can no longer reach this Google account.");
+    expect(stateLine(lost)).toBe(
+      "MaxOff can no longer reach this Google account. Reconnect to carry on.",
+    );
     // Disconnected, another account can still be connected through the main app.
     expect(view({ state: "disconnected", oauth_app: "personal" }, main).primary).toBe(
       "Connect Google Drive",
@@ -165,6 +179,9 @@ describe("what Settings offers for the connection (ADR-0020)", () => {
 
   it("explains an account that can't go back to the main app", () => {
     expect(outcomeLine("other_app")).toMatchObject({ tone: "error" });
-    expect(outcomeLine("other_app")?.text).toContain("use another account");
+    // Read under "Not connected" as well as under "Connected".
+    expect(outcomeLine("other_app")?.text).toMatch(
+      /^This account was connected through .+use another account\.$/,
+    );
   });
 });

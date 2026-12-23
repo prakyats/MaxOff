@@ -23,22 +23,24 @@ One branch name for the whole of v5.5, because `phase-v55-maxoff-staging…` is 
 The owner said yes to its three names on 23 Dec 2026, and to the same three in `preview.yml`'s `staging-drive-secrets` job. It has to be on `main` before the owner's steps on production below; staging's proof doesn't need it. Without the two values it changes nothing (run through the step's own `jq` for both environments: with both, with neither, with one).
 
 ## On staging, in this order
-All of staging shares **one** Drive connection: the staging site, `main`'s preview and every branch's preview. A build without this release can't renew a connection made by the new app: about an hour after the move, uploads fail there until it is moved back or the build has this release. So the proof is one sitting, at a quiet moment, and the other builders are told first.
+All of staging shares **one** Drive connection: the staging site, `main`'s preview and every branch's preview. A build without this release can't renew a connection made by the new app: about an hour after the move, uploads fail there until it is moved back or the build has this release. So the proof is one sitting, at a quiet moment, and the other builders are told first. Finish it within 55 minutes of the Reconnect: after an hour, an upload on an older build asks Google to renew, and depending on Google's answer that build marks the shared connection "Needs reconnecting" for every build. Then the owner reconnects once more.
 
 1. The owner puts the test app's values in GitHub → Settings → Environments → `staging`: `GOOGLE_PERSONAL_CLIENT_ID`, `GOOGLE_PERSONAL_CLIENT_SECRET` (made fresh for this), `GOOGLE_DRIVE_API_KEY`.
 2. Push this branch (its migration goes to staging with it), then Preview → `staging-drive-secrets` on it, then Preview again so the preview carries them.
-3. The owner, on the preview: Settings → Google Drive → **Reconnect**, the staging test account, **Allow**. Expected: "Google Drive is reconnected." and "Through the studio's own Google app."
+3. The owner, on the preview: Settings → Google Drive → **Reconnect**, the staging test account, **Allow**. Expected: "Google Drive is **re**connected." and "Through the studio's own Google app." If it says "Now using the new Google account" instead, stop: Google then gives the account another id through the new app, and the first app's access was taken away.
 4. Preview → `upload-roundtrip` on this branch: files arrive in the folder the first app made.
 5. **The way back, the same day, tested last** (unless this release is merged that day). The owner, on the staging site itself, which runs `main`: Settings → Google Drive → Use another account → the same test account → Allow. `main` only knows the first app, so that puts it back for the staging site and every preview. Then Preview → `upload-roundtrip` on `main`'s preview: it must pass. Nothing was revoked, so uploads already on their way go on. The files of step 4 stay in Drive; the first app can't see them, which is right.
 6. Once it is merged and on staging, do step 3 once more there and leave it. **More than 8 days later** the 9 am check must still read the space ("Checked …" in Settings). That is the last thing to prove (ADR-0020).
 
 ## The owner's steps on production, later (before c2 is of use)
 1. Make the studio's own app, signed in to Google as the studio's account: the staging steps, with one return address, `https://app.maxoff.in/api/drive/callback`, and permission for the whole Drive.
-2. GitHub → Environments → `production`: the two `GOOGLE_PERSONAL_*` values. They reach MaxOff with the next `v*` release.
+2. GitHub → Environments → `production`: the two `GOOGLE_PERSONAL_*` values. They reach MaxOff with the next `v*` release: its Deploy run lists both names under "Secrets in this deployment" (with only one of them set, it sends neither and says nothing).
 3. After that release: Settings → Google Drive → Reconnect, the same account, Allow.
 4. A week later, in the Google account → Security → Third-party connections: remove the first MaxOff app.
 
-From step 3 on, no release from before this one may run on production (`docs/runbooks/incident.md`).
+From step 3 on, no deployment from before the one of step 2 may run on production, this release's own included (`docs/runbooks/incident.md`).
+
+**After production has moved:** the loading screen of Settings → Google Drive gets the line "Through the studio's own Google app." too, so nothing moves as the page comes in.
 
 ## c2. Pasted Drive links
 

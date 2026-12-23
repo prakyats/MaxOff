@@ -9,7 +9,7 @@ import {
   earlyLeaveTitle,
   type EarlyLeaveRequest,
   hoursStrip,
-  hoursTodayCounts,
+  lateToday,
   type HoursToday,
   lateChip,
   lateMinutesAt,
@@ -235,14 +235,14 @@ describe("the Owner's words (sample §3)", () => {
     );
   });
 
-  it("words the Owner's Today rows (W4 Q2): the time and reason, the day for a left one", () => {
-    expect(earlyLeavePreviewDetail(request, () => "Mon 2 Nov")).toBe(
-      "Leave at 4:30 pm · “Doctor's appointment at 5”",
-    );
+  it("says when on the Owner's Today rows, the day only for an earlier one (22 Dec 2026)", () => {
+    const day = () => "Mon 2";
+    expect(earlyLeavePreviewDetail(request, "2026-11-02", day)).toBe("4:30 pm");
     const left = { ...request, state: "left_unanswered" as const, leftAt: iso("17:05") };
-    expect(earlyLeavePreviewDetail(left, () => "Mon 2 Nov")).toBe(
-      "Ended 5:05 pm, Mon 2 Nov · “Doctor's appointment at 5”",
-    );
+    expect(earlyLeavePreviewDetail(left, "2026-11-02", day)).toBe("5:05 pm");
+    expect(earlyLeavePreviewDetail(left, "2026-11-03", day)).toBe("Mon 2, 5:05 pm");
+    // Their reason is on Approvals' own row, one tap in.
+    expect(earlyLeavePreviewDetail(request, "2026-11-02", day)).not.toContain("Doctor");
   });
 
   const today = (patch: Partial<HoursToday>): HoursToday => ({
@@ -261,14 +261,15 @@ describe("the Owner's words (sample §3)", () => {
     ...patch,
   });
 
-  it("counts Late and ended after the end time, none with the switch off", () => {
+  it("counts who started late today, none with the switch off", () => {
     expect(
-      hoursTodayCounts([
+      lateToday([
         today({ lateMinutes: 22 }),
         today({ endedAfterEnd: true }),
         today({ lateMinutes: 5, rulesOn: false }),
       ]),
-    ).toEqual({ late: 1, afterEnd: 1 });
+    ).toBe(1);
+    expect(lateToday([])).toBe(0);
   });
 
   it("says a board row's hours and when Stay until can be set", () => {
@@ -277,6 +278,10 @@ describe("the Owner's words (sample §3)", () => {
     );
     expect(boardHoursDetail(today({ stayUntil: iso("20:00"), earlyLeaveState: "waiting" }))).toBe(
       "Stay until 8 pm · Asked to leave early",
+    );
+    // Today's line no longer counts who stayed late: the board's row says it, one tap in.
+    expect(boardHoursDetail(today({ endedAt: iso("19:40"), endedAfterEnd: true }))).toBe(
+      "Stayed past end time",
     );
     expect(boardHoursDetail(today({}))).toBeNull();
     expect(boardHoursDetail(undefined)).toBeNull();
