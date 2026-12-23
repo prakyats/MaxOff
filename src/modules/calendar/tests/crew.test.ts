@@ -2,14 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { istInstant } from "@/core/time";
 
-import type { AvailabilitySource, EventSource } from "../domain/calendar";
+import type { AvailabilitySource, EventSource, LeaveSource } from "../domain/calendar";
 import {
-  awaySummary,
   besideCrew,
   buildCrew,
   crewOn,
   everyoneAvailable,
-  freeSummary,
   hasCrew,
   leaveName,
   nothingBesideCrew,
@@ -93,6 +91,7 @@ describe("the Crew on a day (v6.0)", () => {
         memberId: "m",
         name: "Meera",
         when: "All day",
+        startAt: null,
         allDay: true,
         typeName: "Shoot",
         color: "#f5a524",
@@ -102,6 +101,7 @@ describe("the Crew on a day (v6.0)", () => {
         memberId: "a",
         name: "Asha",
         when: "2 – 4 pm",
+        startAt: istInstant(DAY, "14:00"),
         allDay: false,
         typeName: "Shoot",
         color: "#f5a524",
@@ -142,6 +142,7 @@ describe("the Crew on a day (v6.0)", () => {
         memberId: "o",
         name: "Owner One",
         when: "10 – 11 am",
+        startAt: istInstant(DAY, "10:00"),
         allDay: false,
         typeName: "Meeting",
         color: "#b48cff",
@@ -195,7 +196,7 @@ describe("the Crew on a day (v6.0)", () => {
     const crew = crewOn(admin([]), DAY);
     expect(everyoneAvailable(crew)).toBe(true);
     expect(crew.free).toHaveLength(5);
-    expect(freeSummary(crew)).toBe("Everyone");
+    expect(crew.people).toBe(5);
   });
 
   it("a leave request still waiting is no leave and not free: the day never says everyone is available (owner's audit, 19 Dec)", () => {
@@ -229,14 +230,46 @@ describe("the Crew on a day (v6.0)", () => {
       expect(crew.free).toHaveLength(4);
       expect(crew.free.some((person) => person.memberId === pendingFor)).toBe(false);
       expect(everyoneAvailable(crew), scope).toBe(false);
-      expect(freeSummary(crew), scope).toBe("4 people");
-      expect(awaySummary(crew)).toEqual([
-        `${people.find((person) => person.id === pendingFor)?.name} · Leave requested`,
-      ]);
       // Both days of the request count; a day without one is everyone's again.
       expect(everyoneAvailable(crewOn(source, NEXT))).toBe(false);
       expect(everyoneAvailable(crewOn(source, "2026-11-16"))).toBe(true);
     }
+  });
+
+  it("someone away who has asked for more that day is on leave, with the request said beside it (22 Dec)", () => {
+    const half = (part: "morning" | "afternoon", pending: boolean) => ({
+      memberId: "r",
+      type: "half_day" as const,
+      startDate: DAY,
+      endDate: DAY,
+      pending,
+      half: part,
+    });
+    const of = (leave: LeaveSource[]) =>
+      crewOn(
+        buildCrew({
+          scope: "owner",
+          viewerId: "o",
+          owner: OWNER,
+          people,
+          types,
+          nameOf: () => null,
+          fallbackColor: "#2563eb",
+          events: [],
+          leave,
+          availability: null,
+        })!,
+        DAY,
+      );
+    const crew = of([half("morning", false), half("afternoon", true)]);
+    expect(crew.onLeave).toEqual([{ memberId: "r", name: "Arjun", kind: "half", waiting: true }]);
+    // Said once: beside their leave, not in the requests too, and never free.
+    expect(crew.requested).toEqual([]);
+    expect(crew.free.map((person) => person.name)).not.toContain("Arjun");
+    // Once it is decided there is nothing more to say.
+    expect(of([half("morning", false)]).onLeave).toEqual([
+      { memberId: "r", name: "Arjun", kind: "half" },
+    ]);
   });
 
   it("the Owner's Crew is built from the events and leave the Owner reads, with no title in it", () => {
@@ -361,7 +394,7 @@ describe("the Crew on a day (v6.0)", () => {
 });
 
 describe("the words", () => {
-  it("a person on leave, and the week's Free cell", () => {
+  it("a person on leave, and whether the day has anyone to say anything about", () => {
     expect(leaveName({ name: "Arjun", kind: "half" })).toBe("Arjun · Half day");
     expect(leaveName({ name: "Arjun", kind: "full" })).toBe("Arjun");
     expect(leaveName({ name: "Arjun", kind: "comp" })).toBe("Arjun · Comp leave");
@@ -372,10 +405,6 @@ describe("the words", () => {
       free: free.map((name) => ({ memberId: name, name })),
       people: total,
     });
-    expect(freeSummary(day([], 5))).toBe("Nobody");
-    expect(freeSummary(day(["Kiran", "Divya"], 5))).toBe("Kiran, Divya");
-    expect(freeSummary(day(["a", "b", "c"], 5))).toBe("3 people");
-    expect(freeSummary(day(["a", "b"], 2))).toBe("Everyone");
     // With nobody to name (an organisation of the Owner alone), the day has no Crew section.
     expect(hasCrew(day([], 0))).toBe(false);
     expect(hasCrew(day(["a"], 1))).toBe(true);
@@ -400,38 +429,20 @@ describe("the words", () => {
     expect(nothingBesideCrew({ ...day, leave: [], items: [{}] })).toBe(false);
   });
 
-  it("a day's short name, and the Week's Events · due cell", () => {
+  it("a day's short name, and what a Week row says besides its lines", () => {
     expect(shortDayName(DAY)).toBe("Sat 14");
-    expect(
-      weekEvents({
-        holiday: null,
-        weeklyOff: false,
-        events: [{ title: "Brand reel shoot" }, { title: "Wedding shoot" }],
-        due: ["Edit the reel"],
-      }),
-    ).toEqual({
-      titles: "Brand reel shoot, Wedding shoot",
-      due: "Due: Edit the reel",
+    expect(weekEvents({ holiday: null, weeklyOff: false, due: ["Edit the reel"] })).toEqual({
+      due: "Edit the reel",
       off: null,
     });
-    expect(weekEvents({ holiday: null, weeklyOff: true, events: [], due: [] })).toEqual({
-      titles: "",
+    expect(weekEvents({ holiday: null, weeklyOff: true, due: [] })).toEqual({
       due: "",
       off: "Weekly off",
     });
-    // A holiday on a weekly off is named as the holiday.
-    // What is due is named, never only counted (owner's audit, 19 Dec 2026).
+    // A holiday on a weekly off is named as the holiday. What is due is named, never only counted
+    // (owner's audit, 19 Dec 2026).
     expect(
-      weekEvents({
-        holiday: "Diwali",
-        weeklyOff: true,
-        events: [],
-        due: ["Post", "Acme · Reel 1"],
-      }),
-    ).toEqual({
-      titles: "",
-      due: "Due: Post, Acme · Reel 1",
-      off: "Diwali",
-    });
+      weekEvents({ holiday: "Diwali", weeklyOff: true, due: ["Post", "Acme · Reel 1"] }),
+    ).toEqual({ due: "Post, Acme · Reel 1", off: "Diwali" });
   });
 });

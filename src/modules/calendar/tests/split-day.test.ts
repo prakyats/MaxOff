@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { joinHalves, type LeaveSource } from "../domain/calendar";
-import { awaySummary, buildCrew, crewOn } from "../domain/crew";
+import { buildCrew, crewOn, leaveName } from "../domain/crew";
 
 /**
  * The owner's walk (19 Dec 2026): a whole day off made of two approved halves (a "Full day: ½ comp
@@ -34,7 +34,7 @@ function ownersCrew(leave: LeaveSource[]) {
     availability: null,
   });
   if (!crew) throw new Error("the Owner has a Crew");
-  return awaySummary(crewOn(crew, DAY));
+  return crewOn(crew, DAY).onLeave.map(leaveName);
 }
 
 describe("a day off made of two halves", () => {

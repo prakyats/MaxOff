@@ -7,7 +7,6 @@ import { type ReactNode, Suspense, use, useEffect, useMemo, useRef, useState } f
 import type { FieldDefinition } from "@/core/custom-fields";
 import { CustomFieldsForm } from "@/core/custom-fields/components/custom-fields-form";
 import type { ResultError } from "@/core/errors/result";
-import { getInBackground } from "@/core/http/background";
 import type { ReminderRule } from "@/core/lib/reminder-rules";
 import { ROLE_LABELS } from "@/core/lib/role-labels";
 import { cn } from "@/core/lib/utils";
@@ -114,7 +113,6 @@ import {
 import {
   type AssignmentWarning,
   assignmentWarnings,
-  type AvailabilityDay,
   availabilityDays,
   busyOn,
   dayNotes,
@@ -123,6 +121,7 @@ import {
   warningsToRecord,
   widestWarnings,
 } from "../domain/warnings";
+import { askedAhead, type DayAnswer, forgetAhead, readDays } from "./day-check";
 import { type PickerCheck, type PickerFace, PeoplePicker, PeopleSheet } from "./people-picker";
 
 /** What the dialog needs, read by the page and handed over as a promise (it opens on a tap). */
@@ -462,12 +461,16 @@ function TaskForm({
   const days = availabilityDays(dueDay, eventDay);
   const daysKey = days.join(",");
   const needsCheck = days.length > 0;
-  const [checked, setChecked] = useState<{
-    key: string;
-    rows: AvailabilityDay[];
-    failed: boolean;
-  } | null>(null);
+  // Edit asked for its day as the ⋯ opened (`askAheadFor`): most often the answer is here already.
+  const editing = mode.kind === "edit" ? mode.task.id : null;
+  const [checked, setChecked] = useState<({ key: string } & DayAnswer) | null>(() => {
+    const answer = editing ? askedAhead(editing, daysKey)?.answer : null;
+    return answer && !answer.failed ? { key: daysKey, ...answer } : null;
+  });
   const checking = needsCheck && checked?.key !== daysKey;
+  // Edit, before its first answer: who is free then is not known, so the people list is an outline,
+  // never names that move into their groups under the reader (the owner's walk, 23 Dec 2026).
+  const opening = !creating && checking && checked === null;
   // An answer still on its way for people already picked (the day changed after them, or an edit just
   // opened) is late: a click aimed at Reminders once hit the field below as one landed (20 Dec 2026).
   // From the asking until the people or the day change again, what it may say keeps its room.
@@ -482,21 +485,24 @@ function TaskForm({
   useEffect(() => {
     if (!needsCheck) return;
     let live = true;
-    // A plain request, never a server action (ARCHITECTURE §4.4): it goes out on a timer.
-    const timer = setTimeout(() => {
-      void getInBackground<AvailabilityDay[]>("/api/tasks/availability", {
-        everyone: "1",
-        day: daysKey.split(","),
-      }).then((result) => {
-        if (!live) return;
-        setChecked({ key: daysKey, rows: result.ok ? result.data : [], failed: !result.ok });
-      });
-    }, 250);
+    const land = (answer: DayAnswer) => {
+      if (live) setChecked({ key: daysKey, ...answer });
+    };
+    const asked = editing ? askedAhead(editing, daysKey) : null;
+    forgetAhead();
+    if (asked) {
+      void asked.read.then(land);
+      return () => {
+        live = false;
+      };
+    }
+    // On a timer: a day being typed or stepped through asks once.
+    const timer = setTimeout(() => void readDays(daysKey.split(",")).then(land), 250);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [daysKey, needsCheck]);
+  }, [daysKey, needsCheck, editing]);
 
   const current = useMemo(() => {
     if (mode.kind !== "edit") return undefined;
@@ -821,17 +827,20 @@ function TaskForm({
     : "";
   const check: PickerCheck = !when
     ? "idle"
-    : checking
-      ? "checking"
-      : answered?.failed
-        ? "failed"
-        : "ready";
+    : opening
+      ? "opening"
+      : checking
+        ? "checking"
+        : answered?.failed
+          ? "failed"
+          : "ready";
   const picker = (
     <PeoplePicker
       list={list}
       chosen={draft.assigneeIds}
       faces={faces}
       check={check}
+      grouped={when?.kind === "event"}
       note={dayOffNote(eventDay ?? dueDay, loaded.weeklyOffDays, loaded.holidays)}
       onToggle={togglePerson}
       searchRef={search}
