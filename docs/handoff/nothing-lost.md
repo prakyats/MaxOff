@@ -26,3 +26,13 @@ other way … don't remove anything explicitly without asking me." A test tool; 
   weeks), with rows of every kind there: on the 1st this month says almost nothing. What still follows the month's turn or
   the night is told, not judged (`inMotion`). Tried with the stack's clock moved to ten days and hours, every weekday
   among them: the lists are the same.
+
+## State (24 Dec 2026)
+- `pnpm check` green on main `453e705ef`; the permanent test green after it; `scripts/page-inventory.sh` run from start to
+  end on v4.10.3 against v4.11.0: the figure "My clients" had lost is found, the calendar button of Team today is not
+  reported.
+- Any merge of `main` that changes a screen: `pnpm db:reset && pnpm inventory`, look at the difference, commit it,
+  `pnpm db:reset`.
+- **Waits for the owner's yes:** the line in CLAUDE.md's Definition of Done.
+- **Known fault:** the Uploads card's file and sender rows are not proved safe to press, so the big comparison lists them as
+  not opened.
