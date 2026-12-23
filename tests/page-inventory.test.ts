@@ -6,7 +6,8 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { compare, likeness, table } from "../scripts/lib/page-inventory/compare.mjs";
 import { openerCheck, provedOpeners, routesOf } from "../scripts/lib/page-inventory/openers.mjs";
-import { PAGES } from "../scripts/lib/page-inventory/routes.mjs";
+import { PAGES, pagesFor } from "../scripts/lib/page-inventory/routes.mjs";
+import { SCENES } from "../scripts/lib/page-inventory/scenes.mjs";
 import {
   type Inventory,
   type Item,
@@ -48,6 +49,15 @@ describe("words that hold for any data", () => {
     expect(read("Local storage is off")).toEqual(["Local storage is off"]);
   });
 
+  it("keeps the counts and the amounts apart, and no time or date among them", () => {
+    expect(words.numbers("3 open tasks · ₹1,20,000 · 9/12 done · 2 h late · Wed 23 Dec")).toEqual([
+      "₹1,20,000",
+      "3",
+      "9",
+      "12",
+    ]);
+  });
+
   it("puts ids, dates and numbers out of an address, and keeps its view", () => {
     const id = "3000000a-0000-4000-8000-000000000001";
     expect(addressOf(`/clients/${id}/projects/${id}?cycle=${id}`, "http://localhost:3201")).toBe(
@@ -66,6 +76,7 @@ describe("words that hold for any data", () => {
 
 type Told = {
   page: string;
+  address?: string;
   opened?: string[];
   title?: string;
   items?: Partial<Item>[];
@@ -75,14 +86,20 @@ type Told = {
 const inventory = (places: Told[]): Inventory => ({
   role: "admin",
   width: 1280,
-  places: places.map(({ page, opened = [], title = "", items = [], rows = [], lines = {} }) => ({
-    page,
-    address: page,
-    opened,
-    title,
-    lines,
-    items: items.map((item) => ({ kind: "text", name: "", part: "", slot: "", ...item })),
-    rows: rows.map((row) => ({ part: "", to: "", slot: "", says: [], ...row })),
+  places: places.map((place) => ({
+    page: place.page,
+    address: place.address ?? place.page,
+    opened: place.opened ?? [],
+    title: place.title ?? "",
+    lines: place.lines ?? {},
+    items: (place.items ?? []).map((item) => ({
+      kind: "text",
+      name: "",
+      part: "",
+      slot: "",
+      ...item,
+    })),
+    rows: (place.rows ?? []).map((row) => ({ part: "", to: "", slot: "", says: [], ...row })),
   })),
   notOpened: [],
   stopped: [],
@@ -147,6 +164,17 @@ describe("what became of each thing", () => {
         taps: null,
       },
     ]);
+  });
+
+  it("never says moved to the same page with another record: there is no way there", () => {
+    const reopen = { kind: "button", name: "Reopen this task", slot: "task-reopen" };
+    const task = (page: string, items: Partial<Item>[]) => ({ page, address: "/tasks/:id", items });
+    expect(
+      said(
+        [task("/tasks/:late", [reopen]), task("/tasks/:done", [reopen])],
+        [task("/tasks/:late", []), task("/tasks/:done", [reopen])],
+      ),
+    ).toEqual([{ status: "gone", what: "Reopen this task", now: "", taps: null }]);
   });
 
   it("finds one of two that say the same words in two parts of a page", () => {
@@ -265,6 +293,24 @@ describe("what became of each thing", () => {
     expect(
       said([{ page: "/today" }, sheet("{client}")], [{ page: "/today" }, sheet("Set dates")]),
     ).toEqual([]);
+  });
+
+  it("says not seen, never gone, when the button is still there and what it opens was not read", () => {
+    const page = { page: "/today", items: [{ kind: "button", name: "Edit hours" }] };
+    const sheet = {
+      page: "/today",
+      opened: ["Edit hours"],
+      title: "Hours",
+      items: [{ kind: "field", name: "Work starts" }],
+    };
+    expect(said([page, sheet], [page])).toEqual([
+      { status: "unseen", what: "Work starts", now: "", taps: null },
+    ]);
+    // The button is gone too: then so is the field.
+    expect(said([page, sheet], [{ page: "/today" }]).map(({ status }) => status)).toEqual([
+      "gone",
+      "gone",
+    ]);
   });
 
   it("writes one line for the same finding at both widths", () => {
@@ -394,5 +440,15 @@ describe("the list of pages", () => {
       (route) => !NOT_LISTED.test(route) && !listed.has(route.replace(/\[\w+\]/g, "[]")),
     );
     expect(missing).toEqual([]);
+  });
+
+  it("reads each scene on pages of its roles, and none with a record before a row is made", () => {
+    const ids = { lastMonth: "2026-11", yesterday: "2026-12-22" };
+    for (const [name, scene] of Object.entries(SCENES)) {
+      for (const role of scene.roles) {
+        const pages = pagesFor(role as "owner", ids, (page) => scene.pages.test(page));
+        expect(pages.length, `${name}, ${role}`).toBeGreaterThan(0);
+      }
+    }
   });
 });

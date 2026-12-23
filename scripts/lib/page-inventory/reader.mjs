@@ -409,6 +409,12 @@ export function readPage({ inLayer, from = 1 }) {
  */
 export function comeToRest({ calm, most, unlike, patience = 0 }) {
   const begun = performance.now();
+  /** What the page still has to do, and a timer that is no part of it (`work.mjs`). */
+  const own =
+    /** @type {{ __inventoryWork?: () => number, __inventoryTimeout?: typeof setTimeout }} */ (
+      /** @type {unknown} */ (window)
+    );
+  const later = own.__inventoryTimeout ?? setTimeout;
   const layers = () =>
     [
       ...document.querySelectorAll(
@@ -430,7 +436,37 @@ export function comeToRest({ calm, most, unlike, patience = 0 }) {
       ]);
   const LOADING =
     '[data-slot="skeleton"], [role="status"][aria-busy="true"], [data-slot^="loading"], [data-slot="button"][data-pending]';
+  /** One layer going while the next is on its way: a sheet with its words out and only its Close left. */
+  const between = () =>
+    [
+      ...document.querySelectorAll(
+        '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+      ),
+    ]
+      .filter((el) => el.getClientRects().length > 0)
+      .some(
+        (el) =>
+          el.getAttribute("data-state") === "closed" ||
+          (el.textContent ?? "").replace(/close/i, "").trim() === "",
+      );
+  /** "Checking their day…": what the page says while it looks something up. */
+  const lookingUp = () => {
+    const words = ["Checking", "Loading", "Looking up", "Reading", "Getting"];
+    const found = document.evaluate(
+      `//*[text()[${words.map((word) => `starts-with(normalize-space(.), "${word} ")`).join(" or ")}][contains(., "…")]]`,
+      document.body,
+      null,
+      XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
+    );
+    for (let index = 0; index < found.snapshotLength; index += 1)
+      if (/** @type {Element} */ (found.snapshotItem(index)).getClientRects().length > 0)
+        return true;
+    return false;
+  };
   const restless = () =>
+    (own.__inventoryWork?.() ?? 0) > 0 ||
+    between() ||
+    lookingUp() ||
     !document.documentElement.hasAttribute("data-chrome") ||
     document.querySelector('[data-slot="page-header"]') === null ||
     [...document.querySelectorAll(LOADING)].some((el) => el.getClientRects().length > 0) ||
@@ -451,12 +487,12 @@ export function comeToRest({ calm, most, unlike, patience = 0 }) {
       resolve(answer);
     };
     const look = () => {
-      if (restless() || asBefore()) timer = setTimeout(look, 25);
+      if (restless() || asBefore()) timer = later(look, 25);
       else end(true);
     };
     const again = () => {
       clearTimeout(timer);
-      timer = setTimeout(look, calm);
+      timer = later(look, calm);
     };
     const changes = new MutationObserver(again);
     changes.observe(document, {
@@ -474,7 +510,7 @@ export function comeToRest({ calm, most, unlike, patience = 0 }) {
         "style",
       ],
     });
-    const limit = setTimeout(() => end(false), most);
+    const limit = later(() => end(false), most);
     again();
   });
 }

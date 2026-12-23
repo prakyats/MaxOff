@@ -3,11 +3,11 @@
 // every page, for each role at laptop and phone width, and compares two builds, so a redesign can't
 // drop anything without the owner's yes. How it works and how to run it: docs/runbooks/page-inventory.md.
 //
-//   node scripts/page-inventory.mjs rows                          # make the rows (local database)
+//   node scripts/page-inventory.mjs rows [--scene <name>]         # make the rows (local database)
 //   node scripts/page-inventory.mjs read --base http://localhost:3201 --source <checkout> --out <folder>
-//        [--role owner,admin,staff] [--width 1280,375] [--only <regex>] [--tabs 2]
+//        [--scene <name>] [--role owner,admin,staff] [--width 1280,375] [--only <regex>] [--tabs 2]
 //   node scripts/page-inventory.mjs compare --live <folder> --new <folder> [--out table.md]
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { chromium } from "@playwright/test";
@@ -16,9 +16,13 @@ import { compare, table } from "./lib/page-inventory/compare.mjs";
 import { startLock } from "./lib/page-inventory/lock.mjs";
 import { openerCheck, provedOpeners, routesOf } from "./lib/page-inventory/openers.mjs";
 import { pagesFor, PAGES, ROLES, WIDTHS } from "./lib/page-inventory/routes.mjs";
-import { api, istDay, makeRows, PEOPLE } from "./lib/page-inventory/rows.mjs";
+import { makeRows } from "./lib/page-inventory/rows.mjs";
+import { SCENES } from "./lib/page-inventory/scenes.mjs";
+import { api, istDay, PEOPLE } from "./lib/page-inventory/stack.mjs";
 import { walk } from "./lib/page-inventory/walk.mjs";
 import { wordsReader } from "./lib/page-inventory/words.mjs";
+
+/** @typedef {import("./lib/page-inventory/walk.mjs").Inventory} Inventory */
 
 /** @type {Record<string, string>} */
 const args = {};
@@ -38,22 +42,34 @@ const stack = {
   secret: process.env.SECRET_KEY ?? process.env.SUPABASE_SECRET_KEY ?? "",
 };
 
+const idsFile = args.ids ?? "page-inventory-ids.json";
+const scene = args.scene === undefined ? null : SCENES[args.scene];
+if (scene === undefined) {
+  throw new Error(`no scene ${args.scene}: ${Object.keys(SCENES).join(" | ")}`);
+}
+
 if (mode === "rows") {
-  const ids = await makeRows(stack, { log: (line) => say(`  ${line}`) });
-  writeFileSync(args.out ?? "page-inventory-ids.json", `${JSON.stringify(ids, null, 2)}\n`);
+  if (scene) {
+    await scene.change?.(api(stack), scene.before ? {} : JSON.parse(readFileSync(idsFile, "utf8")));
+  } else {
+    const ids = await makeRows(stack, { log: (line) => say(`  ${line}`) });
+    writeFileSync(args.out ?? idsFile, `${JSON.stringify(ids, null, 2)}\n`);
+  }
 } else if (mode === "read") {
-  const { base, source, out, ids: idsFile = "page-inventory-ids.json" } = args;
+  const { base, source, out } = args;
   if (!base || !source || !out) throw new Error("read needs --base, --source and --out");
   const lastMonth = `${istDay().slice(0, 8)}01`;
   const ids = {
-    ...JSON.parse(readFileSync(idsFile, "utf8")),
+    ...(scene?.before ? {} : JSON.parse(readFileSync(idsFile, "utf8"))),
     yesterday: istDay(-1),
     lastMonth: new Date(Date.parse(lastMonth) - 86_400_000).toISOString().slice(0, 7),
   };
   const started = performance.now();
   const canOpen = openerCheck(provedOpeners(source));
   const words = wordsReader(await namesOf());
-  const roles = (args.role ?? ROLES.join(",")).split(",");
+  const roles = (args.role ?? ROLES.join(","))
+    .split(",")
+    .filter((role) => !scene || scene.roles.includes(role));
   const widths = (args.width ?? WIDTHS.join(",")).split(",").map(Number);
   mkdirSync(out, { recursive: true });
   const listed = new Set(PAGES.map(([path]) => path.replace(/\?.*/, "").replace(/:\w+/g, "[id]")));
@@ -77,17 +93,28 @@ if (mode === "rows") {
             role,
             width,
             person: PEOPLE[known],
-            pages: pagesFor(known, ids),
+            pages: scene
+              ? pagesFor(known, ids, (page) => scene.pages.test(page))
+              : pagesFor(known, ids),
             words,
             canOpen,
             // The Owner and the Admins have twice the Crew's pages.
             tabs: Number(args.tabs ?? (role === "staff" ? 1 : 2)),
             only: args.only ? new RegExp(args.only) : null,
-            follow: args.follow !== "no",
+            follow: args.follow !== "no" && !scene,
             log: args.log === "yes" ? say : () => {},
           });
+          if (args.scene) {
+            // The same page on another day: a place of its own, and the frame is the one known.
+            inventory.places = inventory.places
+              .filter(({ page }) => page !== "every page")
+              .map((place) => ({ ...place, page: `${place.page} (${args.scene})` }));
+          }
           writeFileSync(
-            join(out, `${role}-${width}.json`),
+            join(
+              out,
+              `${role}-${width}${args.scene ? `.${args.scene.replace(/ /g, "-")}` : ""}.json`,
+            ),
             `${JSON.stringify(inventory, null, 1)}\n`,
           );
           say(
@@ -105,19 +132,35 @@ if (mode === "rows") {
 } else if (mode === "compare") {
   const { live, new: fresh, out } = args;
   if (!live || !fresh) throw new Error("compare needs --live and --new");
+  /** One role at one width, its scenes among its pages. @returns {Inventory | null} */
+  const inventoryOf = (/** @type {string} */ folder, /** @type {string} */ name) => {
+    const all = readdirSync(folder)
+      .filter((file) => file === `${name}.json` || file.startsWith(`${name}.`))
+      .sort((a, b) => a.length - b.length)
+      .map(
+        (file) => /** @type {Inventory} */ (JSON.parse(readFileSync(join(folder, file), "utf8"))),
+      );
+    const [first] = all;
+    return first
+      ? {
+          ...first,
+          places: all.flatMap(({ places }) => places),
+          notOpened: [...new Set(all.flatMap(({ notOpened }) => notOpened))].sort(),
+        }
+      : null;
+  };
   /** @type {Parameters<typeof table>[0]} */
   const parts = [];
   for (const role of ROLES) {
     for (const width of WIDTHS) {
-      const file = `${role}-${width}.json`;
-      if (!existsSync(join(live, file)) || !existsSync(join(fresh, file))) continue;
+      const before = inventoryOf(live, `${role}-${width}`);
+      const after = inventoryOf(fresh, `${role}-${width}`);
+      if (!before || !after) continue;
       parts.push({
         role,
         width,
-        comparison: compare(
-          JSON.parse(readFileSync(join(live, file), "utf8")),
-          JSON.parse(readFileSync(join(fresh, file), "utf8")),
-        ),
+        comparison: compare(before, after),
+        closed: before.notOpened,
       });
     }
   }

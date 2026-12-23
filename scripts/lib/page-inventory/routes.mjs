@@ -34,6 +34,11 @@ export const PAGES = [
   ["/tasks/:taskTwoPeople", ALL],
   ["/tasks/:taskShoot", ALL],
   ["/tasks/:adminNew", LEADS],
+  ["/tasks/:taskFiles", ALL],
+  ["/tasks/:taskFilesIn", ALL],
+  ["/tasks/:taskFilesBack", ALL],
+  ["/tasks/:taskLinkStopped", ALL],
+  ["/tasks/:taskLook", ALL],
   ["/tasks/:taskFreelancer", ["owner", "staff"]],
   ["/calendar", ALL],
   ["/calendar?view=day", ALL],
@@ -99,10 +104,11 @@ export const PAGES = [
 /**
  * @param {Role} role
  * @param {Record<string, string>} ids
+ * @param {(page: string) => boolean} [wanted]
  * @returns {{ path: string, page: string }[]}
  */
-export function pagesFor(role, ids) {
-  return PAGES.filter(([, roles]) => roles.includes(role)).map(([page]) => ({
+export function pagesFor(role, ids, wanted = () => true) {
+  return PAGES.filter(([page, roles]) => roles.includes(role) && wanted(page)).map(([page]) => ({
     page,
     path: page.replace(/:([A-Za-z]+)/g, (_, key) => {
       const id = ids[key];

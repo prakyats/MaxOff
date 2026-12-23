@@ -1,0 +1,118 @@
+// Page inventory: the local stack's API, the seeded people and the dates the rows are made with.
+// **Local stack only:** anything else is refused.
+
+/** @typedef {{ url: string, publishable: string, secret: string }} Stack */
+/** @typedef {{ email: string, password: string }} Person */
+/** @typedef {Record<string, unknown>} Row */
+
+export const PEOPLE = /** @type {const} */ ({
+  owner: { email: "owner@maxoff.local", password: "owner-local-password" },
+  admin: { email: "admin@maxoff.local", password: "admin-local-password" },
+  staff: { email: "staff@maxoff.local", password: "staff-local-password" },
+});
+
+const IST_MINUTES = 330;
+const DAY_MS = 86_400_000;
+
+/** This instant, from the machine's clock: business dates come from `istDay`, in India. */
+// eslint-disable-next-line no-restricted-syntax -- a script on Node, outside core/time's reach
+export const now = () => new Date();
+
+/** Today in India, "2026-12-23", `days` later. */
+export function istDay(days = 0, at = now()) {
+  return new Date(at.getTime() + IST_MINUTES * 60_000 + days * DAY_MS).toISOString().slice(0, 10);
+}
+/** An instant from an Indian day and clock ("18:00"). */
+export function istAt(/** @type {string} */ day, /** @type {string} */ clock) {
+  return new Date(`${day}T${clock}:00+05:30`).toISOString();
+}
+
+/** The local stack's API: as a person (their own rules) or as the service role. */
+export function api(/** @type {Stack} */ stack) {
+  if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(stack.url)) {
+    throw new Error(
+      `page inventory: the rows are made on the local stack only, not on ${stack.url}`,
+    );
+  }
+  /** @type {Map<string, Promise<string>>} */
+  const tokens = new Map();
+  const tokenOf = (/** @type {Person} */ person) => {
+    const known = tokens.get(person.email);
+    if (known) return known;
+    const token = fetch(`${stack.url}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: { apikey: stack.publishable, "content-type": "application/json" },
+      body: JSON.stringify(person),
+    }).then(async (answer) => {
+      const body = await answer.json();
+      if (!answer.ok) throw new Error(`sign-in for ${person.email}: ${JSON.stringify(body)}`);
+      return String(body.access_token);
+    });
+    tokens.set(person.email, token);
+    return token;
+  };
+  const call = async (
+    /** @type {Record<string, string>} */ auth,
+    /** @type {string} */ path,
+    /** @type {RequestInit} */ init,
+  ) => {
+    const answer = await fetch(`${stack.url}/rest/v1/${path}`, {
+      ...init,
+      headers: { ...auth, "content-type": "application/json", prefer: "return=representation" },
+    });
+    const text = await answer.text();
+    if (!answer.ok) throw new Error(`${init.method ?? "GET"} ${path}: ${answer.status} ${text}`);
+    return text ? JSON.parse(text) : null;
+  };
+  const service = stack.secret.startsWith("eyJ")
+    ? { apikey: stack.secret, authorization: `Bearer ${stack.secret}` }
+    : { apikey: stack.secret };
+  return {
+    /** A database function, as this person. @returns {Promise<any>} */
+    rpc: async (/** @type {Person} */ person, /** @type {string} */ fn, /** @type {Row} */ args) =>
+      call(
+        { apikey: stack.publishable, authorization: `Bearer ${await tokenOf(person)}` },
+        `rpc/${fn}`,
+        { method: "POST", body: JSON.stringify(args) },
+      ),
+    /** One row, as this person. @returns {Promise<any>} */
+    insertAs: async (
+      /** @type {Person} */ person,
+      /** @type {string} */ table,
+      /** @type {Row} */ row,
+    ) =>
+      (
+        await call(
+          { apikey: stack.publishable, authorization: `Bearer ${await tokenOf(person)}` },
+          table,
+          { method: "POST", body: JSON.stringify(row) },
+        )
+      )[0],
+    /** @returns {Promise<any[]>} */
+    select: (/** @type {string} */ path) => call(service, path, {}),
+    /** @returns {Promise<any>} */
+    insert: async (/** @type {string} */ table, /** @type {Row} */ row) =>
+      (await call(service, table, { method: "POST", body: JSON.stringify(row) }))[0],
+    update: (/** @type {string} */ path, /** @type {Row} */ patch) =>
+      call(service, path, { method: "PATCH", body: JSON.stringify(patch) }),
+  };
+}
+
+/**
+ * Times of today, from now: "running since 40 minutes" at whatever hour the rows are made, kept
+ * inside today. Whole five minutes, so a page says "4:35 pm" and not "4:33".
+ * @param {string} today
+ */
+export function clockOf(today, at = now()) {
+  const iso = (/** @type {number} */ minutes, latest = "23:50") => {
+    const step = 300_000;
+    const wanted = Math.round((at.getTime() + minutes * 60_000) / step) * step;
+    const first = Date.parse(istAt(today, "00:10"));
+    const last = Date.parse(istAt(today, latest));
+    return new Date(Math.min(Math.max(wanted, first), last)).toISOString();
+  };
+  /** The same as an Indian clock says it: "18:35". */
+  const clock = (/** @type {number} */ minutes, latest = "23:50") =>
+    new Date(Date.parse(iso(minutes, latest)) + IST_MINUTES * 60_000).toISOString().slice(11, 16);
+  return { iso, clock };
+}

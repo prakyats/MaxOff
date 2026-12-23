@@ -13,11 +13,11 @@ Needs the local stack (`pnpm db:start`, `pnpm storage:start`). **It resets the l
 scripts/page-inventory.sh <live ref> <new ref> [folder]
 ```
 
-It checks both out beside this repository, builds them, gives each its own database (its own migrations) and the same
-rows, reads every page and writes `<folder>/<live>-to-<new>.md`. About 5 minutes a build, plus a minute to build it. A
-build already read is kept: delete `<folder>/<sha>` to read it again.
+It checks both out beside this repository, builds them, makes **one database** with the new build's migrations and the
+same rows for both, reads every page of each and writes `<folder>/<live>-to-<new>.md`. About a minute to build and ten to
+read, per build. Not across midnight in India: "today" would be another day for the second build.
 
-By hand, against a build that already runs on a prepared database:
+By hand, against builds that already run on a prepared database:
 
 ```bash
 node scripts/page-inventory.mjs rows --out ids.json                 # the rows (after a reset and measure-seed.sql)
@@ -25,7 +25,13 @@ node scripts/page-inventory.mjs read --base http://localhost:3201 --source <chec
 node scripts/page-inventory.mjs compare --live live --new new --out table.md
 ```
 
-`--role`, `--width`, `--only '^/today$'` (paths) and `--log yes` narrow a reading and show its progress.
+`--role`, `--width`, `--only '^/today$'` (paths) and `--log yes` narrow a reading and show its progress. The rows'
+times are set from the moment they are made: read both builds within two hours of it.
+
+**Scenes** (`scenes.mjs`): one set of rows can't show everything. `--scene "nothing there yet"` reads the lists before any
+row is made (what an empty page says); `"first requests decided"` and `"only tasks left"` read the Owner's Today and
+Approvals again once the first requests are decided, since Today lists five. `rows --scene <name>` makes the change, `read
+--scene <name>` reads its pages into the same folder.
 
 ## The table
 
@@ -34,19 +40,24 @@ node scripts/page-inventory.mjs compare --live live --new new --out table.md
 | **GONE** | That role can't find it anywhere any more. It needs the owner's yes before the release. |
 | **Moved** | Off its place, but the role still reaches it: on which page, and in how many taps from where it was. |
 | **Reworded** | The same address or the same control, in other words. |
+| **Fewer** | A part lists fewer rows before it folds, or says the same words once instead of twice. |
+| **Another number** | The words are the same, the count beside them is not, although both builds read the same rows. |
 
+- **Every spot is looked for on its own.** "3 overdue" beside a client and "3 overdue" beside a task are two things. One
+  of them going is GONE, with the note "the same words under “…” were there before too".
 - A line that says "in the row that says …" is about **one row**: the page still says it somewhere, but no longer beside
-  the rest. That is how "3 open tasks · 1 overdue" turning into one of the two is found while another row still says the
-  other.
+  the rest. That is how "3 open tasks · 1 overdue" turning into one of the two is found.
 - "The words are gone; “…” opens the same page": the link is there, the figure it said is not.
+- "The same words stand in …, perhaps for something else": one or two plain words ("Edit") prove nothing. Look there.
 - Under the table: what is new, folded.
 
 ## What it reads, and how
 
-- **Same rows for both builds** (`rows.mjs`): a task in each state, clients in each state, projects, deliverables late,
-  due and undated, each approval group, bookings, leave, claims. Made through the app's own functions.
-- **Data never counts.** People, clients, titles, dates, times, amounts and counts become placeholders ("Due <date>",
-  "# overdue", "{person}").
+- **The same rows for both builds** (`rows.mjs`, `days.mjs`): a task in each state, clients in each state, projects,
+  deliverables late, due, sent back and undated, each kind of request, a full team day, claims. Made through the app's own
+  functions.
+- **Data never counts as words.** People, clients, titles, dates, times, amounts and counts become placeholders
+  ("Due <date>", "# overdue", "{person}"). Counts are compared on their own.
 - **What is pressed:** only what says itself that it opens something, or what the build's own source proves changes
   nothing but the screen (`openers.mjs` follows every call the button can reach; a server action, a request that writes or
   anything unknown is not proved). Submit buttons and solid commit buttons never. The reading's `notOpened` names what was
@@ -57,9 +68,12 @@ node scripts/page-inventory.mjs compare --live live --new new --out table.md
 
 ## What it does not see
 
-- What a button **does** once pressed for real, and calculations: a wrong number looks like a right one. Table 2 of the
-  owner's rule (calculations, order, alerts, permissions) is made by hand.
-- Order on the page, colours, sizes, and pictures without words.
-- Steps behind a filled form (New project's second step), and a sheet a proved button opens only for one state no row has.
-- The signed-out pages, the client's upload page, and pages only one state of the day shows (the Start-day prompt).
-- The guide's topics are listed by name; only a few are opened.
+- What a button **does** once pressed for real, and calculations. Table 2 of the owner's rule (calculations, order,
+  alerts, permissions) is made by hand.
+- Order on the page, colours, sizes, and pictures without a name.
+- Steps behind a filled form (New project's second step), messages after saving, and errors.
+- What a button opens that the source does not prove safe: it is listed, not opened (`notOpened`).
+- Only four of the same kind are opened: a month's days, the guide's topics, the rows of one list. What a task's Chat and
+  History say is read on three of its states.
+- A state no row has, other months than this and the last, and the Start-day prompt.
+- The signed-out pages and the client's upload page.

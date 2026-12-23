@@ -12,10 +12,11 @@
 /** @typedef {{ place: Place, item: Item }} Spot */
 /**
  * @typedef {{
- *   status: "gone" | "moved" | "reworded" | "fewer" | "number",
+ *   status: "gone" | "unseen" | "moved" | "reworded" | "fewer" | "number",
  *   page: string, place: string, part: string, what: string, kind: string,
  *   now: string, taps: number | null, beside?: string,
- * }} Finding `beside`: what it stood with in one row, when only that is lost
+ * }} Finding `beside`: what it stood with in one row, when only that is lost; "unseen": it stood behind
+ *   a button that is still there, and this reading did not see what the button opens now
  * @typedef {{ page: string, place: string, what: string }} Added
  * @typedef {{ findings: Finding[], same: number, added: Added[] }} Comparison
  */
@@ -266,6 +267,10 @@ export function compare(live, fresh) {
           : place.page;
     return [on, inside].filter(Boolean).join(", ");
   };
+  /** The page's own screen with another record or on another day: no way there from this one. */
+  const addresses = new Map(live.places.map((place) => [place.page, place.address]));
+  const sameScreen = (/** @type {string} */ page, /** @type {Place} */ place) =>
+    place.page !== page && place.address === addresses.get(page);
   /**
    * The same thing in another place of the role, never one that already answers for another spot of
    * this page. Words alone prove little ("Edit", "Late"): the address, the record it is about, its
@@ -279,7 +284,7 @@ export function compare(live, fresh) {
     const spots = [
       ...(byKey.get(keyOf(item)) ?? []),
       ...(isText(item) ? (byWords.get(bare(item.name)) ?? []) : []),
-    ].filter((spot) => !spoken.has(spot.item));
+    ].filter((spot) => !spoken.has(spot.item) && !sameScreen(page, spot.place));
     const about = item.of ? withoutView(item.of) : "";
     return nearest(
       page,
@@ -325,6 +330,20 @@ export function compare(live, fresh) {
     );
 
     for (const { place, twin, matched } of places) {
+      // The button that opened this is still on the page, and nothing was seen behind it: not proved
+      // safe in the new build, or it took no press. That is no word on what was in there.
+      const opener = bare(place.opened.at(-1) ?? "");
+      const unseen =
+        !twin &&
+        place.opened.length > 0 &&
+        after.some(
+          (other) =>
+            other.opened.length === place.opened.length - 1 &&
+            other.items.some(
+              (item) =>
+                PRESSED.has(item.kind) && item.to === undefined && bare(item.name) === opener,
+            ),
+        );
       const finding = (/** @type {Item} */ item) => ({
         page,
         place: placeName(place),
@@ -481,8 +500,14 @@ export function compare(live, fresh) {
         // reader can look, and still gone.
         const also = nearest(
           page,
-          (byKey.get(keyOf(item)) ?? []).filter((each) => !spoken.has(each.item)),
+          (byKey.get(keyOf(item)) ?? []).filter(
+            (each) => !spoken.has(each.item) && !sameScreen(page, each.place),
+          ),
         );
+        if (unseen) {
+          findings.push({ status: "unseen", ...base, now: "", taps: null });
+          continue;
+        }
         findings.push({
           status: "gone",
           ...base,
@@ -604,18 +629,21 @@ export function compare(live, fresh) {
 
 const SECTIONS = /** @type {const} */ ([
   ["gone", "GONE"],
+  ["unseen", "Not seen: the button is still there, what it opens was not read. Look by hand"],
   ["moved", "Moved"],
   ["reworded", "Reworded"],
   ["fewer", "Still there, but fewer (rows shown, or the same words said twice in one part)"],
   ["number", "Same words, another number (both builds read the same rows)"],
 ]);
+const HELP = "/me/guide";
 /** @type {Record<string, string>} */
 const LABELS = { owner: "Owner", admin: "Admin", staff: "Crew" };
 
 /**
  * The table the owner's rule asks for, as Markdown: gone first, then moved, then reworded. The same
  * finding for several roles and widths is one line; a sheet whose things all went the same way is one.
- * @param {{ role: string, width: number, comparison: Comparison }[]} parts
+ * @param {{ role: string, width: number, comparison: Comparison, closed?: string[] }[]} parts `closed`:
+ *   the buttons of the live build the tool did not open (`Inventory.notOpened`)
  * @param {{ live: string, fresh: string, note?: string }} names
  */
 export function table(parts, names) {
@@ -657,7 +685,7 @@ export function table(parts, names) {
   const groups = new Map();
   for (const line of lines.values()) {
     const alone =
-      line.place === "" || line.status !== "moved"
+      line.place === "" || (line.status !== "moved" && line.status !== "unseen")
         ? `${line.part}|${line.what}|${line.beside ?? ""}`
         : "";
     const key = JSON.stringify([
@@ -694,28 +722,39 @@ export function table(parts, names) {
     `# ${names.live} → ${names.fresh}`,
     "",
     ...(names.note ? [names.note, ""] : []),
-    `**Gone ${count("gone")} · moved ${count("moved")} · reworded ${count("reworded")}** · fewer ${count("fewer")} · other number ${count("number")} · the same ${parts.reduce((sum, part) => sum + part.comparison.same, 0)} (each role and width counted).`,
+    `**Gone ${count("gone")} · moved ${count("moved")} · reworded ${count("reworded")}** · not seen ${count("unseen")} · fewer ${count("fewer")} · other number ${count("number")} · the same ${parts.reduce((sum, part) => sum + part.comparison.same, 0)} (each role and width counted).`,
     "",
   ];
-  for (const [status, title] of SECTIONS) {
-    const part = sorted.filter((group) => group[0]?.status === status);
-    if (part.length === 0) continue;
-    out.push(
-      `## ${title}`,
-      "",
-      "| Who | Page | Where on it | What | Now | Taps |",
-      "|---|---|---|---|---|---|",
-    );
+  const rows = (/** @type {typeof sorted} */ part) => {
+    out.push("| Who | Page | Where on it | What | Now | Taps |", "|---|---|---|---|---|---|");
     for (const group of part) {
       const line = group[0];
       if (!line) continue;
       const inParts = [...new Set(group.map((each) => each.part))];
       const spot = [line.place, inParts.length === 1 ? inParts[0] : ""].filter(Boolean).join(" · ");
       out.push(
-        `| ${who(line.who)} | ${cell(line.page)} | ${cell(spot)} | ${cell(group.map(say).join("; "))} | ${cell(line.now || "nowhere for this role")} | ${line.taps ?? ""} |`,
+        `| ${who(line.who)} | ${cell(line.page)} | ${cell(spot)} | ${cell(group.map(say).join("; "))} | ${cell(line.now || (line.status === "unseen" ? "not read" : "nowhere for this role"))} | ${line.taps ?? ""} |`,
       );
     }
     out.push("");
+  };
+  const isHelp = (/** @type {typeof sorted[number]} */ group) =>
+    group[0]?.page.startsWith(HELP) ?? false;
+  for (const [status, title] of SECTIONS) {
+    const part = sorted.filter((group) => group[0]?.status === status && !isHelp(group));
+    if (part.length === 0) continue;
+    out.push(`## ${title}`, "");
+    rows(part);
+  }
+  // The guide's texts are rewritten with the screens they are about: apart, so they hide nothing.
+  const help = sorted.filter(isHelp);
+  if (help.length > 0) {
+    out.push(
+      `<details><summary>In "How MaxOff works": ${help.length} lines of its text</summary>`,
+      "",
+    );
+    rows(help);
+    out.push("</details>", "");
   }
   /** @type {Map<string, Added & { who: Set<string> }>} */
   const news = new Map();
@@ -736,6 +775,23 @@ export function table(parts, names) {
         `- ${who(each.who)} · ${each.page}${each.place ? ` · ${each.place}` : ""}: ${each.what}`,
       );
     }
+    out.push("", "</details>", "");
+  }
+  // What the live build has behind a button nobody opened is on no line above.
+  /** @type {Map<string, Set<string>>} */
+  const closed = new Map();
+  for (const { role, width, closed: names = [] } of parts) {
+    for (const name of names) {
+      closed.set(name, (closed.get(name) ?? new Set()).add(`${role} ${width}`));
+    }
+  }
+  if (closed.size > 0) {
+    out.push(
+      `<details><summary>Buttons of ${names.live} the tool did not open: ${closed.size}. What they open is not compared.</summary>`,
+      "",
+    );
+    for (const [name, set] of [...closed].sort(([a], [b]) => a.localeCompare(b)))
+      out.push(`- ${who(set)} · ${name}`);
     out.push("", "</details>", "");
   }
   return out.join("\n");

@@ -3,102 +3,15 @@
 // seeded Owner, Admin and Crew member (so alerts, history and rules are the real ones), and a few
 // times and dates written afterwards as the service role, as time passing would. **Local stack only.**
 
-/** @typedef {{ url: string, publishable: string, secret: string }} Stack */
-/** @typedef {{ email: string, password: string }} Person */
-/** @typedef {Record<string, unknown>} Row */
+import { makeDays } from "./days.mjs";
+import { makeFiles } from "./files.mjs";
+import { api, clockOf, istAt, istDay, PEOPLE } from "./stack.mjs";
 
-export const PEOPLE = /** @type {const} */ ({
-  owner: { email: "owner@maxoff.local", password: "owner-local-password" },
-  admin: { email: "admin@maxoff.local", password: "admin-local-password" },
-  staff: { email: "staff@maxoff.local", password: "staff-local-password" },
-});
+/** @typedef {import("./stack.mjs").Stack} Stack */
+/** @typedef {import("./stack.mjs").Person} Person */
+/** @typedef {import("./stack.mjs").Row} Row */
 
-const IST_MINUTES = 330;
 const DAY_MS = 86_400_000;
-
-/** This instant, from the machine's clock: business dates come from `istDay`, in India. */
-// eslint-disable-next-line no-restricted-syntax -- a script on Node, outside core/time's reach
-const now = () => new Date();
-
-/** Today in India, "2026-12-23", `days` later. */
-export function istDay(days = 0, at = now()) {
-  return new Date(at.getTime() + IST_MINUTES * 60_000 + days * DAY_MS).toISOString().slice(0, 10);
-}
-/** An instant from an Indian day and clock ("18:00"). */
-export function istAt(/** @type {string} */ day, /** @type {string} */ clock) {
-  return new Date(`${day}T${clock}:00+05:30`).toISOString();
-}
-
-/** The local stack's API: as a person (their own rules) or as the service role. */
-export function api(/** @type {Stack} */ stack) {
-  if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(stack.url)) {
-    throw new Error(
-      `page inventory: the rows are made on the local stack only, not on ${stack.url}`,
-    );
-  }
-  /** @type {Map<string, Promise<string>>} */
-  const tokens = new Map();
-  const tokenOf = (/** @type {Person} */ person) => {
-    const known = tokens.get(person.email);
-    if (known) return known;
-    const token = fetch(`${stack.url}/auth/v1/token?grant_type=password`, {
-      method: "POST",
-      headers: { apikey: stack.publishable, "content-type": "application/json" },
-      body: JSON.stringify(person),
-    }).then(async (answer) => {
-      const body = await answer.json();
-      if (!answer.ok) throw new Error(`sign-in for ${person.email}: ${JSON.stringify(body)}`);
-      return String(body.access_token);
-    });
-    tokens.set(person.email, token);
-    return token;
-  };
-  const call = async (
-    /** @type {Record<string, string>} */ auth,
-    /** @type {string} */ path,
-    /** @type {RequestInit} */ init,
-  ) => {
-    const answer = await fetch(`${stack.url}/rest/v1/${path}`, {
-      ...init,
-      headers: { ...auth, "content-type": "application/json", prefer: "return=representation" },
-    });
-    const text = await answer.text();
-    if (!answer.ok) throw new Error(`${init.method ?? "GET"} ${path}: ${answer.status} ${text}`);
-    return text ? JSON.parse(text) : null;
-  };
-  const service = stack.secret.startsWith("eyJ")
-    ? { apikey: stack.secret, authorization: `Bearer ${stack.secret}` }
-    : { apikey: stack.secret };
-  return {
-    /** A database function, as this person. @returns {Promise<any>} */
-    rpc: async (/** @type {Person} */ person, /** @type {string} */ fn, /** @type {Row} */ args) =>
-      call(
-        { apikey: stack.publishable, authorization: `Bearer ${await tokenOf(person)}` },
-        `rpc/${fn}`,
-        { method: "POST", body: JSON.stringify(args) },
-      ),
-    /** One row, as this person. @returns {Promise<any>} */
-    insertAs: async (
-      /** @type {Person} */ person,
-      /** @type {string} */ table,
-      /** @type {Row} */ row,
-    ) =>
-      (
-        await call(
-          { apikey: stack.publishable, authorization: `Bearer ${await tokenOf(person)}` },
-          table,
-          { method: "POST", body: JSON.stringify(row) },
-        )
-      )[0],
-    /** @returns {Promise<any[]>} */
-    select: (/** @type {string} */ path) => call(service, path, {}),
-    /** @returns {Promise<any>} */
-    insert: async (/** @type {string} */ table, /** @type {Row} */ row) =>
-      (await call(service, table, { method: "POST", body: JSON.stringify(row) }))[0],
-    update: (/** @type {string} */ path, /** @type {Row} */ patch) =>
-      call(service, path, { method: "PATCH", body: JSON.stringify(patch) }),
-  };
-}
 
 /**
  * Makes the rows and says which record is which, for the route list (`routes.mjs`).
@@ -110,6 +23,7 @@ export async function makeRows(stack, { log = () => {} } = {}) {
   const db = api(stack);
   const { owner, admin, staff } = PEOPLE;
   const today = istDay();
+  const { iso, clock } = clockOf(today);
   /** @type {Record<string, string>} */
   const ids = {};
   const idOf = async (/** @type {string} */ path) => {
@@ -124,20 +38,27 @@ export async function makeRows(stack, { log = () => {} } = {}) {
   ids.staff = await idOf(`members?email=eq.${staff.email}`);
   const mate = async (/** @type {number} */ n) =>
     idOf(`members?email=eq.measure-${String(n).padStart(2, "0")}@maxoff.local`);
+  /** A state this build has no way to: said, and the rows go on without it. */
+  const missed = (/** @type {string} */ what) => (/** @type {Error} */ error) => {
+    log(`no ${what}: ${error.message.slice(0, 160)}`);
+    return null;
+  };
   const typeId = (/** @type {string} */ name) =>
     idOf(`task_types?name=eq.${encodeURIComponent(name)}`);
   const normal = await typeId("Normal");
   const shoot = await typeId("Shoot / Site Visit");
   const meeting = await typeId("Meeting");
-  const [asha, bharat, chandra, deepa, esha, farah] = await Promise.all(
-    [8, 9, 10, 11, 12, 13].map(mate),
-  );
+  for (const n of [8, 9, 10, 11, 12, 13, 14, 15, 18, 19, 20, 21, 22])
+    ids[`mate${n}`] = await mate(n);
+  const { mate8: asha, mate9: bharat, mate10: chandra } = ids;
 
   // The working hours are on, so late starts, early leaving and "free now" have something to say.
+  // They began five hours ago and end in three, whenever the rows are made: both builds are read
+  // well inside them.
   await db.update("org_settings?org_id=not.is.null", {
     working_hours_on: true,
-    work_start_time: "10:00",
-    work_end_time: "18:00",
+    work_start_time: clock(-300),
+    work_end_time: clock(180),
   });
 
   // ── Clients: one in each state, run by the Admin ─────────────────────────────────────────────────
@@ -291,6 +212,15 @@ export async function makeRows(stack, { log = () => {} } = {}) {
     item_id: itemId("Lamp reel eight"),
     reason: "The client dropped it",
   });
+  // Marked done and sent back by the Owner.
+  await tick(itemId("Lamp reel seven"), 3);
+  await db.rpc(admin, "item_mark_done", { item_id: itemId("Lamp reel seven") });
+  await db
+    .rpc(owner, "item_reopen", {
+      item_id: itemId("Lamp reel seven"),
+      reason: "The logo is the old one",
+    })
+    .catch(missed("deliverable sent back"));
   // Late, today, this week, later; five to eight have no date (the "needs a date" card).
   const planned = /** @type {const} */ ([
     ["Lamp reel two", -2],
@@ -407,7 +337,7 @@ export async function makeRows(stack, { log = () => {} } = {}) {
     if (day < 1) {
       await db.rpc(by, "task_update_assignment", {
         task_id: ids[key],
-        changes: { due_at: istAt(istDay(day), day === 0 ? "21:00" : "18:00") },
+        changes: { due_at: istAt(istDay(day), day === 0 ? "23:45" : "18:00") },
       });
     }
     return ids[key];
@@ -433,7 +363,7 @@ export async function makeRows(stack, { log = () => {} } = {}) {
   );
   if (firstStage) {
     await db.update(`task_stages?id=eq.${firstStage.id}`, {
-      done_at: now().toISOString(),
+      done_at: iso(-30),
       done_by: ids.staff,
     });
   }
@@ -471,7 +401,7 @@ export async function makeRows(stack, { log = () => {} } = {}) {
   await db.rpc(admin, "task_hold", { task_id: ids.taskHeld, reason: "Waiting for the script" });
   await task("taskTwoPeople", "Pack the lamp props", { day: 2, people: [ids.staff, asha] });
   await note(ids.taskTwoPeople);
-  // Events: today and tomorrow, for the Crew member and two others.
+  // Events: one that runs, some later today, one tomorrow. A shoot's deadline is a day after it.
   const event = (
     /** @type {number} */ day,
     /** @type {string} */ from,
@@ -479,27 +409,57 @@ export async function makeRows(stack, { log = () => {} } = {}) {
     /** @type {string} */ where,
   ) => ({
     event_date: istDay(day),
-    event_start_at: istAt(istDay(day), from),
-    event_end_at: istAt(istDay(day), to),
+    event_start_at: from,
+    event_end_at: to,
     location: where,
     due_at: istAt(istDay(Math.max(day, 1)), "18:00"),
   });
+  const running = /** @type {const} */ ([iso(-40), iso(150)]);
+  const later = /** @type {const} */ ([iso(160, "23:20"), iso(220)]);
   await task("taskShoot", "Lamp product shoot", {
     people: [ids.staff, bharat],
     stages: [],
-    more: { task_type_id: shoot, ...forClient, ...event(0, "21:00", "22:30", "Studio B") },
+    more: { task_type_id: shoot, ...forClient, ...event(0, ...later, "Studio B") },
   });
   await note(ids.taskShoot);
   await task("taskMeeting", "Lamp client meeting", {
     people: [chandra],
     stages: [],
-    more: { task_type_id: meeting, ...event(0, "20:00", "21:00", "Lantern office") },
+    more: { task_type_id: meeting, ...event(0, ...running, "Lantern office") },
   });
   await task("taskVisit", "Lamp site visit", {
     people: [ids.staff],
     stages: [],
-    more: { task_type_id: shoot, ...event(1, "11:00", "13:00", "Falnir showroom") },
+    more: {
+      task_type_id: shoot,
+      ...event(1, istAt(istDay(1), "11:00"), istAt(istDay(1), "13:00"), "Falnir showroom"),
+    },
   });
+  // A full day for the team: more people booked than a first screen lists, the Owner among them.
+  for (const [key, title, by, person, hours] of /** @type {const} */ ([
+    ["taskOwnerBooked", "Lamp budget meeting", admin, ids.owner, later],
+    ["taskCrewBooked", "Lamp window shoot", owner, ids.mate14, running],
+    ["taskCrewLater", "Lamp rehearsal", admin, ids.mate15, later],
+  ])) {
+    await task(key, title, {
+      by,
+      people: [person],
+      approver: null,
+      stages: [],
+      more: { task_type_id: meeting, ...event(0, ...hours, "Studio A") },
+    }).catch(missed(title));
+  }
+  // Given more than a day ago and noted by nobody, and one for somebody who is away that day.
+  await task("taskNotNoted", "Sort the lamp footage", {
+    day: 1,
+    people: [asha, bharat, ids.mate14],
+    stages: [],
+    more: forClient,
+  });
+  const given = new Date(Date.parse(iso(0)) - 30 * 3_600_000).toISOString();
+  await db.update(`task_assignees?task_id=eq.${ids.taskNotNoted}`, { assigned_at: given });
+  await db.update(`task_reminder_arms?task_id=eq.${ids.taskNotNoted}`, { armed_at: given });
+  await task("taskAway", "Frame the lamp stills", { day: 1, people: [ids.mate11], stages: [] });
   // The Admin's own work, given by the Owner: not noted, late, due today, sent back.
   await task("adminNew", "Plan the lamp quarter", {
     by: owner,
@@ -523,6 +483,15 @@ export async function makeRows(stack, { log = () => {} } = {}) {
     stages: [],
   });
   await note(ids.adminToday, admin);
+  await db.update(`tasks?id=in.(${ids.adminToday},${ids.taskToday})`, { priority: "urgent" });
+  // The Owner's own work due today.
+  await task("ownerToday", "Sign the lamp contract", {
+    by: owner,
+    day: 0,
+    people: [ids.owner],
+    approver: null,
+    stages: [],
+  }).catch(missed("task of the Owner's own"));
   // Two people talking on a task, and a suggested one.
   for (const [who, body] of /** @type {const} */ ([
     [admin, "Please keep the logo clear."],
@@ -557,82 +526,15 @@ export async function makeRows(stack, { log = () => {} } = {}) {
       more: n % 5 === 0 ? forClient : {},
     });
   }
+  // A full week for the Crew member, so "This week" has more than it shows.
+  for (let n = 25; n <= 32; n += 1) {
+    await note(await task(`more${n}`, `Lamp errand ${n}`, { day: 3 + (n % 2), stages: [] }));
+  }
   log("tasks");
 
-  // ── Days, leave, extra work, claims ──────────────────────────────────────────────────────────────
-  await db.rpc(admin, "attendance_start_day", {});
-  await db.rpc(staff, "attendance_start_day", {});
-  await db.update(`attendance_days?member_id=eq.${ids.staff}&work_date=eq.${today}`, {
-    started_at: istAt(today, "10:22"),
-    late_minutes: 22,
-  });
-  await db.rpc(staff, "attendance_late_reason", { reason: "Traffic on the way" });
-  await db.update(`attendance_days?member_id=eq.${ids.admin}&work_date=eq.${today}`, {
-    started_at: istAt(today, "09:58"),
-  });
-  await db
-    .rpc(staff, "attendance_ask_leave_early", { reason: "Doctor at five" })
-    .catch((/** @type {Error} */ error) => log(`no early leave: ${error.message.slice(0, 160)}`));
-  await db.rpc(staff, "leave_submit", {
-    type: "leave",
-    start_date: istDay(15),
-    end_date: istDay(16),
-    reason: "Family function",
-  });
-  await db
-    .rpc(admin, "leave_submit", {
-      type: "half_day",
-      start_date: istDay(9),
-      end_date: istDay(9),
-      reason: "Bank work",
-      half: "morning",
-    })
-    .catch((/** @type {Error} */ error) => log(`no half day: ${error.message.slice(0, 160)}`));
-  // Away today, until later, half a day, and asked for: beside the bookings above.
-  const away = (
-    /** @type {string | undefined} */ who,
-    /** @type {string} */ type,
-    /** @type {number} */ until,
-    /** @type {string} */ state,
-  ) =>
-    db
-      .insert("leave_requests", {
-        member_id: who,
-        type,
-        start_date: today,
-        end_date: istDay(until),
-        state,
-        source: "form",
-        reason: "Personal work",
-        ...(state === "approved" ? { decided_at: now().toISOString(), decided_by: ids.owner } : {}),
-      })
-      .catch((/** @type {Error} */ error) => log(`no leave today: ${error.message.slice(0, 160)}`));
-  await away(deepa, "leave", 2, "approved");
-  await away(esha, "leave", 0, "approved");
-  await away(farah, "leave", 0, "submitted");
-  const [travel] = await db.select(
-    "list_items?list_key=eq.expense_category&name=eq.Travel&archived_at=is.null&select=id",
-  );
-  const claim = (
-    /** @type {Person} */ who,
-    /** @type {number} */ day,
-    /** @type {number} */ amount,
-    /** @type {string} */ words,
-  ) =>
-    db.rpc(who, "expense_claim_submit", {
-      expense_date: istDay(day),
-      amount,
-      category_id: travel?.id,
-      note: words,
-    });
-  await claim(staff, 0, 80, "Auto to the shoot");
-  const approved = await claim(staff, -1, 140, "Props for the lamp");
-  await db
-    .rpc(owner, "expense_claim_decide", { claim_id: approved, decision: "approve" })
-    .catch((/** @type {Error} */ error) =>
-      log(`no approved claim: ${error.message.slice(0, 160)}`),
-    );
-  await claim(admin, 0, 120, "Courier to the client");
-  log("days, leave, claims");
+  await makeFiles(db, ids, { task, note, missed });
+  log("files and upload links");
+  await makeDays(db, ids, { missed });
+  log("days, leave, claims, alerts");
   return ids;
 }

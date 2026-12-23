@@ -5,6 +5,7 @@
 import { stopWrites } from "./lock.mjs";
 import { comeToRest, pageMark, readPage, standing } from "./reader.mjs";
 import { addressOf, factsOf, isOnlyData } from "./words.mjs";
+import { watchWork } from "./work.mjs";
 
 /** @typedef {import("./reader.mjs").Thing} Thing */
 /** @typedef {import("@playwright/test").Page} Page */
@@ -40,6 +41,9 @@ const ITS_PAST = /^(Chat|History)\b/;
 /** Never pressed, whatever the source says of a button by the same name. */
 const NEVER =
   /^(start (day|work)|sign out|log ?out|enable|turn on|send|approve$|delete$|save\b|install|refresh$|reload)/i;
+
+/** Opens nothing worth a look: a way out of a layer, a guide's picture made larger. */
+const PLAIN = /^(cancel$|enlarge\b|move \{)/i;
 
 /** The page's things and rows in words that hold for any data. */
 export function readable(
@@ -226,6 +230,7 @@ export async function walk({
     await first.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 20_000 });
     await first.close();
     await context.addInitScript(stopWrites);
+    await context.addInitScript(watchWork);
 
     /** @type {{ path: string, page: string }[]} */
     const queue = [];
@@ -268,8 +273,12 @@ export async function walk({
         if (/^(image|media|font|websocket|eventsource|ping)$/.test(request.resourceType())) return;
         busy.set(request, performance.now());
       });
-      page.on("requestfinished", (request) => busy.delete(request));
-      page.on("requestfailed", (request) => busy.delete(request));
+      let ended = 0;
+      const over = (/** @type {import("@playwright/test").Request} */ request) => {
+        if (busy.delete(request)) ended = performance.now();
+      };
+      page.on("requestfinished", over);
+      page.on("requestfailed", over);
       // A request cut off by the next page never says that it ended; none is waited for longer than this.
       const waitedFor = () => [...busy.values()].some((since) => performance.now() - since < 3_000);
       const tool = {
@@ -287,11 +296,12 @@ export async function walk({
               .evaluate(comeToRest, {
                 calm,
                 most: 3_000,
-                ...(before ? { unlike: standing(before), patience: 600 } : {}),
+                ...(before ? { unlike: standing(before), patience: 250 } : {}),
               })
               .catch(() => false);
-            // What is on its way will change the page: rest again once it has come.
-            if (rest && !waitedFor()) return page.evaluate(pageMark);
+            // What is on its way will change the page: rest again once it has come, and was drawn.
+            if (rest && !waitedFor() && performance.now() - ended > 120)
+              return page.evaluate(pageMark);
             if (waitedFor()) await page.waitForTimeout(15);
           }
           return null;
@@ -365,7 +375,12 @@ export async function walk({
         if (thing.ref === undefined || thing.off || thing.commits) return false;
         if (!["button", "tab", "item", "select"].includes(thing.kind)) return false;
         const name = words.read(thing.name);
-        if (NEVER.test(name) || /-close$/.test(thing.own ?? "")) return false;
+        if (
+          NEVER.test(name) ||
+          (!thing.opens && PLAIN.test(name)) ||
+          /-close$/.test(thing.own ?? "")
+        )
+          return false;
         if (!thing.opens && !canOpen({ own: thing.own, slot: thing.slot, name: thing.name })) {
           notOpened.add(`${where}: ${name || thing.slot}`);
           return false;
@@ -395,7 +410,7 @@ export async function walk({
       const { page } = tool;
       const started = performance.now();
       const answer = await page.goto(base + path, { waitUntil: "commit" });
-      const mark = await tool.settled(260);
+      const mark = await tool.settled(150);
       const pattern = addressOf(path, base);
       addresses.set(where, pattern);
       if (!mark) warnings.push(`${where}: never came to rest`);
@@ -421,14 +436,6 @@ export async function walk({
         }
         window.scrollTo(0, 0);
       });
-      // Parts that load after the page, once the browser is idle (`core/ui/lazy/after-page.tsx`):
-      // theirs were asked for before this one, so they have started when it is answered.
-      await page.evaluate(
-        () =>
-          new Promise((next) =>
-            requestIdleCallback(() => setTimeout(() => next(undefined), 20), { timeout: 2_500 }),
-          ),
-      );
       await tool.settled(100);
       const view = await read(page, false);
       const shell = view.things.filter((thing) => thing.shell);
@@ -510,22 +517,19 @@ export async function walk({
         const here = [where, ...opened].join(" › ");
         /** Presses it as the page stands: "" when it took the press, else why not. */
         const press = async () => {
-          const target = await find(tool, home, trail, thing, key, inLayer);
+          let target = await find(tool, home, trail, thing, key, inLayer);
           if (!target) return { target: 0, before: null, refusal: "it was not there again" };
           const before = await page.evaluate(pageMark);
           await page.evaluate(takeStopped);
-          const refusal = await page
-            .locator(`[data-inventory-ref="${target}"]`)
-            .first()
-            .click({ timeout: 2_000 })
-            .then(() => "")
-            .catch((/** @type {Error} */ error) =>
-              (
-                /<[^>\n]*> intercepts pointer events/.exec(error.message)?.[0] ??
-                error.message.split("\n")[0] ??
-                ""
-              ).slice(0, 160),
-            );
+          let refusal = await click(page, target);
+          if (refusal !== "") {
+            // Drawn anew since it was read (a part of the page that came late): the one there now.
+            const now = await refOf(page, key, inLayer);
+            if (now !== null && now !== target) {
+              target = now;
+              refusal = await click(page, target);
+            }
+          }
           return { target, before, refusal };
         };
         let { target, before, refusal } = await press();
@@ -539,7 +543,10 @@ export async function walk({
           await reopen(tool, home);
           continue;
         }
-        const after = (await tool.settled(70, before)) ?? (await page.evaluate(pageMark));
+        let after = (await tool.settled(70, before)) ?? (await page.evaluate(pageMark));
+        // A menu that closed may only make way for the dialog its item opens.
+        if (after.layers < before.layers)
+          after = (await tool.settled(150)) ?? (await page.evaluate(pageMark));
         for (const tried of await page.evaluate(takeStopped)) {
           // The app says by itself, a while after it opens, that it is open: no doing of this press.
           if (!tried.endsWith("/api/app-report")) stopped.add(`${here}: "${name}" tried ${tried}`);
@@ -601,9 +608,26 @@ export async function walk({
               await explore(tool, home, where, path, unseen, [...trail, key], budget, within);
           }
         }
-        if (!inLayer) await putBack(tool, home);
-        else await stepBack(tool, before);
+        if (inLayer) await stepBack(tool, before);
+        // In a part folded out on the page: back to that, not to the page as it opened.
+        else await putBack(tool, home, trail.length > 0 ? before : home.mark);
       }
+    };
+
+    /** "" when it took the press, else why not: gone since, or what stands over it. */
+    const click = async (/** @type {Page} */ page, /** @type {number} */ ref) => {
+      const target = page.locator(`[data-inventory-ref="${ref}"]`).first();
+      if (!(await target.isVisible().catch(() => false))) return "drawn anew";
+      return target
+        .click({ timeout: 2_000 })
+        .then(() => "")
+        .catch((/** @type {Error} */ error) =>
+          (
+            /<[^>\n]*> intercepts pointer events/.exec(error.message)?.[0] ??
+            error.message.split("\n")[0] ??
+            ""
+          ).slice(0, 160),
+        );
     };
 
     /** Whether the control just pressed still stands in the top layer. */
@@ -630,14 +654,18 @@ export async function walk({
       }
     };
 
-    /** The page as it was opened: layers closed with Escape, or opened again when that is not enough. */
-    const putBack = async (/** @type {Tool} */ tool, /** @type {Home} */ home) => {
+    /** The page as it stood: layers closed with Escape, or opened again when that is not enough. */
+    const putBack = async (
+      /** @type {Tool} */ tool,
+      /** @type {Home} */ home,
+      /** @type {ReturnType<typeof pageMark>} */ stood = home.mark,
+    ) => {
       const { page } = tool;
       for (let tries = 0; tries < 4; tries += 1) {
         const now = await page.evaluate(pageMark);
-        if (now.layers <= home.mark.layers) {
+        if (now.layers <= stood.layers) {
           // Its words are what they were (parts loaded for a sheet may stay in the page unseen).
-          const { at, size, on, tall } = home.mark;
+          const { at, size, on, tall } = stood;
           if (now.at === at && now.size === size && now.on === on && now.tall === tall) return;
           break;
         }
