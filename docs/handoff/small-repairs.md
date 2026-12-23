@@ -9,4 +9,6 @@ Branch `small-repairs`, on `calm-settings` 08bdcc33 (v4.17.0). Small faults of t
 6. **A laptop's menu is as wide as its longest line**, up to 20 rem (`dropdown-menu.tsx`). It took its button's width, so the lines of "Tick a stage", "Edit 2" and a deliverable's ⋯ broke into two or three (the Owner's menu walk, 24 Dec). A phone's sheet is as it was. Test: `menu-one-tap.spec.ts` at 1280, red on `main`.
 7. **An Admin's Today names the project of a sent-back deliverable again** (`today/admin-today.tsx`), lost with the calm Today (v4.11.0). Test: `client-work.spec.ts`. The same commit is in `uploads-one-place` (5912f1aa).
 
+The builder's walk: `e2e/walks/small-repairs.walk.ts` (owner, admin, staff; it only looks), on the branch's preview.
+
 Seen, not changed: the Day's "Booked" list never breaks a name (approved); two names of 25 letters each would be wider than its column.
