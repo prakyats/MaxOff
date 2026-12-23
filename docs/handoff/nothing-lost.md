@@ -20,15 +20,15 @@ other way … don't remove anything explicitly without asking me." A test tool; 
 - **Never presses what isn't proved** to change only the screen: the build's own source is followed call by call. Behind
   that a lock that passes on reads only.
 - **It waits for the page's own work** (timers up to half a second, requests, scripts, steps back), never for a fixed time.
-- **The permanent test is the small one.** Each page is loaded once and read at both widths, and only its ⋯ menus are
-  opened: two minutes on two processors. What stands behind every other button is the big comparison's.
+- **The permanent test is the small one.** Each page is loaded once and read at both widths, and only its ⋯ menus and
+  the parts folded away are opened: two minutes on two processors. What stands behind every other button is the big comparison's.
 - **Its lists hold on any day and at any hour.** Pages that open on this month are opened on last month (or the last seven
   weeks), with rows of every kind there: on the 1st this month says almost nothing. What still follows the month's turn or
   the night is told, not judged (`inMotion`). Tried with the stack's clock moved to ten days and hours, every weekday
   among them: the lists are the same.
 
 ## State (24 Dec 2026)
-- `pnpm check` green on main `453e705ef`; the permanent test green after it; `scripts/page-inventory.sh` run from start to
+- `pnpm check` green on main `8cdbc2f8d`; the permanent test green after it; `scripts/page-inventory.sh` run from start to
   end on v4.10.3 against v4.11.0: the figure "My clients" had lost is found, the calendar button of Team today is not
   reported.
 - Any merge of `main` that changes a screen: `pnpm db:reset && pnpm inventory`, look at the difference, commit it,

@@ -1,7 +1,7 @@
 // Page inventory: a studio of its own. The rows live in a second organisation, with its own Owner, an
 // Admin, a Crew member and their team, so nothing else in the database shows on the pages that are
 // read, whatever ran there before, and nobody else sees these rows. **Local stack only.**
-import { api, isOff, istAt, istDay, now, weeklyOff } from "./stack.mjs";
+import { api, isOff, istAt, istDay, weeklyOff } from "./stack.mjs";
 
 /** @typedef {import("./stack.mjs").Stack} Stack */
 /** @typedef {import("./stack.mjs").Person} Person */

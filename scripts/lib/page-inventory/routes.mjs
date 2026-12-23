@@ -78,6 +78,7 @@ export const PAGES = [
   ["/reports/close/:lastMonth", OWNER],
   ["/reports/month", OWNER],
   ["/reports/exports", OWNER],
+  ["/reports/speed", OWNER],
   ["/reports/end-of-day", LEADS],
   ["/reports/end-of-day/:yesterday", LEADS],
   ["/leave", OWN_DAY],

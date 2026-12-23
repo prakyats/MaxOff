@@ -180,6 +180,9 @@ async function look(/** @type {Page} */ page, /** @type {boolean} */ inLayer) {
 }
 
 /** "Checking their day…": the page is still looking something up. */
+/** What a page says once every part folded away is folded out: the place it is listed in. */
+const FOLDED_OUT = "what is folded away";
+
 const LOOKING_UP = /^(checking|loading|looking up|reading|getting) .*…$/i;
 
 /** What the lock stopped since it was last asked (`lock.mjs`), in the page. */
@@ -214,7 +217,7 @@ function partOf(/** @type {string[]} */ at, /** @type {{ read(text: string): str
  * }} WalkOptions `follow`: open what the pages link to as well; `most`, `deepest`: presses a page may
  *   take and how deep; `sure`: on how many pages a sheet must say the same before it is taken to say it
  *   on the rest; `kinds`: behind the same button on many lines, so many kinds of line are opened;
- *   `menus`: only what opens a menu is pressed; `narrow`: each page once more in a window that wide, without loading it again or pressing anything
+ *   `menus`: only what opens a menu is pressed, and what folds a part of the page out, all of those at once; `narrow`: each page once more in a window that wide, without loading it again or pressing anything
  * @typedef {{ path: string, page: string }} Listed
  */
 
@@ -509,7 +512,7 @@ export async function startWalk({
       const { kindOf, recordOf } = linesIn(among);
       const open = things.filter((thing) => {
         if (thing.ref === undefined || thing.off || thing.commits) return false;
-        if (menus && !thing.menu) return false;
+        if (menus && !thing.menu && !thing.fold) return false;
         if (!["button", "tab", "item", "select"].includes(thing.kind)) return false;
         const name = words.read(thing.name);
         if (
@@ -607,7 +610,10 @@ export async function startWalk({
       };
       if (lookRound) await explore(tool, home, "every page", [], shell, [], budget);
       // A view found on the way is read; its buttons are the ones of the page it is a view of.
-      if (listed.has(where)) await explore(tool, home, where, [], own, [], budget);
+      const pressable = menus ? own.filter((thing) => !thing.fold) : own;
+      if (listed.has(where)) await explore(tool, home, where, [], pressable, [], budget, [], own);
+      if (menus && listed.has(where) && (await foldOut(tool, where, view.things, places)))
+        await foldIn(tool, home);
       if (narrow > 0) {
         await page.setViewportSize({ width: narrow, height: 812 });
         await tool.settled(100);
@@ -616,11 +622,69 @@ export async function startWalk({
         const onPage = small.things.filter((thing) => !thing.shell);
         keep(where, [], small.title, onPage, onPage, narrowPlaces);
         if (lookRound) keep("every page", [], "", inFrame, inFrame, narrowPlaces);
+        if (menus && listed.has(where)) await foldOut(tool, where, small.things, narrowPlaces);
       }
       if (most > 0 && budget.left <= 0) warnings.push(`${where}: stopped after ${most} presses`);
       log(
         `${role} ${width} ${where} ${most - budget.left} presses, ${Math.round(performance.now() - started)} ms`,
       );
+    };
+
+    /**
+     * Folds out every part of the page that is folded away, all together, and lists what that shows: one
+     * reading, where pressing one after another is a reading each.
+     * @param {Tool} tool
+     * @param {string} where
+     * @param {Thing[]} things the page as it opens
+     * @param {Map<string, Place>} into
+     * @returns {Promise<boolean>} whether there was one
+     */
+    const foldOut = async (tool, where, things, into) => {
+      const folds = openersIn(
+        things.filter((thing) => thing.fold && !thing.shell),
+        things,
+        where,
+        new Set(),
+      );
+      if (folds.length === 0) return false;
+      const before = await tool.page.evaluate(pageMark);
+      await tool.page.evaluate(
+        (refs) => {
+          for (const ref of refs) {
+            const el = document.querySelector(`[data-inventory-ref="${ref}"]`);
+            if (!(el instanceof HTMLElement)) continue;
+            el.setAttribute("data-inventory-fold", "");
+            el.click();
+          }
+        },
+        folds.map(({ ref }) => ref),
+      );
+      presses += folds.length;
+      const after = await tool.settled(60, before);
+      if ((after ?? before).layers > before.layers || (after ?? before).at !== before.at) {
+        warnings.push(`${where}: a fold opened something else than a part of the page`);
+        return true;
+      }
+      const view = await readAtRest(tool, false, `${where} › ${FOLDED_OUT}`);
+      const own = new Set(spotsOf(things).values());
+      const spots = spotsOf(view.things);
+      const fresh = view.things.filter(
+        (inside) => !inside.shell && !own.has(spots.get(inside) ?? ""),
+      );
+      const sight = view.things.filter((inside) => !inside.shell);
+      if (fresh.length > 0) keep(where, [FOLDED_OUT], view.title, fresh, sight, into);
+      return true;
+    };
+
+    /** The parts folded away again; the page opened anew when that is not how it stood. */
+    const foldIn = async (/** @type {Tool} */ tool, /** @type {Home} */ home) => {
+      const before = await tool.page.evaluate(pageMark);
+      await tool.page.evaluate(() => {
+        for (const el of document.querySelectorAll("[data-inventory-fold]"))
+          if (el instanceof HTMLElement) el.click();
+      });
+      await tool.settled(60, before);
+      await putBack(tool, home);
     };
 
     /**

@@ -370,6 +370,29 @@ export async function makeDays(studio, { missed }) {
   }
   await claim(admin, 0, 120, "Courier to the client");
 
+  // ── App speed: two releases, a screen that got slower, one that got faster, one opened too seldom ──
+  await db
+    .insertAll(
+      "app_speed_times",
+      Array.from({ length: 14 }, (_, back) =>
+        [
+          { screen: "/tasks", before: 180, after: 420, openings: 25 },
+          { screen: "/today", before: 390, after: 160, openings: 25 },
+          { screen: "/clients/:id", before: 150, after: 150, openings: 25 },
+          { screen: "/leave", before: 200, after: 200, openings: 1 },
+        ].map(({ screen, before, after, openings }) => ({
+          org_id: orgId,
+          day: istDay(-back),
+          version: back < 6 ? "v1.1.0" : "v1.0.0",
+          screen,
+          answer_ms: back < 6 ? after : before,
+          openings,
+        })),
+      ).flat(),
+    )
+    // The rows are also made for builds from before there was such a page.
+    .catch(missed("app speed"));
+
   // ── Alerts: somebody nobody can reach since days, and emails today's limits held back ──────────
   await db.update(`org_settings?org_id=eq.${orgId}`, {
     reachability_clock_from: new Date(Date.parse(iso(0)) - 120 * HOUR_MS).toISOString(),

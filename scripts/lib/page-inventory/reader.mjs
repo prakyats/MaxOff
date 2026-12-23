@@ -13,6 +13,7 @@
  *   ref?: number,         // data-inventory-ref, to press it
  *   opens?: boolean,      // it says itself that it opens something
  *   menu?: boolean,       // what it opens is a menu
+ *   fold?: boolean,       // it folds a part of the page out, where it stands
  *   commits?: boolean,    // a submit or a solid commit button
  *   off?: boolean,        // disabled
  *   on?: boolean,         // chosen: a tab, a filter, a box
@@ -379,6 +380,13 @@ export function readPage({ inLayer, from = 1 }) {
         ...(el instanceof HTMLAnchorElement ? { to: el.getAttribute("href") ?? "" } : {}),
         ...(opensItself ? { opens: true } : {}),
         ...(el.getAttribute("aria-haspopup") === "menu" ? { menu: true } : {}),
+        // It folds a part of the page out, where it stands.
+        ...((el.getAttribute("aria-expanded") === "false" &&
+          !el.hasAttribute("aria-haspopup") &&
+          el.getAttribute("role") !== "combobox") ||
+        (el.tagName === "SUMMARY" && !el.closest("details")?.open)
+          ? { fold: true }
+          : {}),
         ...(submits ||
         ((variant === "primary" || variant === "danger" || variant === "approve") &&
           !el.hasAttribute("data-opens"))

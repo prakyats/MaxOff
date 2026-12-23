@@ -315,6 +315,333 @@ title Me
   text “{person}” [card-content] in a row
   row Falguni: “since <date>” + “{person}” [card-content]
 
+== /me/guide › “what is folded away”
+title How MaxOff works
+-- Alerts and your phone
+  button “Alerts, the list of notifications, with Mark all read highlighted.” [guide-shot] in a row
+  button “Me, with the Notifications row highlighted.” [guide-shot] in a row
+  link “Open Alerts” → /notifications [guide-link] in a row
+  link “Open Me” → /me [guide-link] in a row
+  text “Alerts, the list of notifications, with Mark all read highlighted.” [guide-shot] in a row
+  text “Allow notifications when asked.” [guide-steps] in a row
+  text “Choose Light, Dark or System.” [guide-steps] in a row
+  text “Good to know: Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like <time>.” [guide-note] of /notifications in a row
+  text “Good to know: On an iPhone, add MaxOff to the Home Screen first. If it still does not work, see Help and troubleshooting at the end of this guide.” [guide-note] of /me in a row
+  text “Good to know: System follows your phone.” [guide-note] of /me in a row
+  text “Me opens with who you are: your photo, name and sign-in email, with Edit profile beside them to change your name or phone. Then, in this order: My work (Attendance, Claims), Notifications (this device, Your devices and Send a test notification), Appearance, and Help (this guide and Reload app). Sign out of this device is the last button, and the app's version is the small line at the very bottom.” [guide-topic-body] of /me in a row
+  text “Me, with the Notifications row highlighted.” [guide-shot] in a row
+  text “Open Me and find "Appearance".” [guide-steps] in a row
+  text “Open Me and find the "Notifications" section (highlighted).” [guide-steps] in a row
+  text “Open "Alerts" from the bell.” [guide-steps] in a row
+  text “Switch between "All" and "Unread", and tap "Mark all read" (highlighted) to clear the count.” [guide-steps] in a row
+  text “Tap Edit profile to change your name or phone, then Save.” [guide-steps] in a row
+  text “Tap Me in the bottom bar (on a laptop, in the sidebar, or click your photo at the top right).” [guide-steps] in a row
+  text “Tap "Turn on", or "Turn on here" if your phone already has them on.” [guide-steps] in a row
+  text “Tap a row under My work or Help to open it.” [guide-steps] in a row
+  text “Tap an alert to go straight to the task, leave or claim it is about.” [guide-steps] in a row
+  text “What happens next: When there is nothing, it says "Nothing yet" or "You're all caught up".” [guide-next] of /notifications in a row
+  text “What happens next: You see "Notifications are on for this device."” [guide-next] of /me in a row
+  text “What it's for: Choose Light, Dark or System on Me.” [guide-purpose] of /me in a row
+  text “What it's for: Do it once on each phone or laptop you use.” [guide-purpose] of /me in a row
+  text “What it's for: Each alert is a tap away from what it is about.” [guide-purpose] of /notifications in a row
+  text “What it's for: Your profile, your own pages, notifications and help, in one place.” [guide-purpose] of /me in a row
+  row “Alerts, the list of notifications, with Mark all read highlighted.” + “Switch between "All" and "Unread", and tap "Mark all read" (highlighted) to clear the count.” + “[Alerts, the list of notifications, with Mark all read highlighted.]” [guide-steps]
+  row “Me, with the Notifications row highlighted.” + “Open Me and find the "Notifications" section (highlighted).” + “[Me, with the Notifications row highlighted.]” [guide-steps]
+  row “Good to know: On an iPhone, add MaxOff to the Home Screen first. If it still does not work, see Help and troubleshooting at the end of this guide.” + “Open Me” + “What happens next: You see "Notifications are on for this device."” + “What it's for: Do it once on each phone or laptop you use.” → /me [guide-purpose]
+  row “Good to know: System follows your phone.” + “Open Me” + “What it's for: Choose Light, Dark or System on Me.” → /me [guide-purpose]
+  row “Me opens with who you are: your photo, name and sign-in email, with Edit profile beside them to change your name or phone. Then, in this order: My work (Attendance, Claims), Notifications (this device, Your devices and Send a test notification), Appearance, and Help (this guide and Reload app). Sign out of this device is the last button, and the app's version is the small line at the very bottom.” + “Open Me” + “What it's for: Your profile, your own pages, notifications and help, in one place.” → /me [guide-purpose]
+  row “Good to know: Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like <time>.” + “Open Alerts” + “What happens next: When there is nothing, it says "Nothing yet" or "You're all caught up".” + “What it's for: Each alert is a tap away from what it is about.” → /notifications [guide-purpose]
+-- Attendance
+  button “Attendance and leave with the Attendance tab highlighted, showing this month's days.” [guide-shot] in a row
+  button “The Request leave form for a full day of # comp + # leave, with Comp half and its Comp in the morning and Comp in the afternoon card highlighted.” [guide-shot] in a row
+  button “The Request leave form for a half day, with Which half? and its Morning off and Afternoon off cards highlighted.” [guide-shot] in a row
+  button “The Request leave form with the Kind of leave field highlighted.” [guide-shot] in a row
+  link “Open Attendance” → /leave/attendance [guide-link] in a row
+  link “Open Leave” → /leave [guide-link] in a row
+  text “# comp + # leave". The Owner approve or decline both halve together.” [guide-next] of /leave in a row
+  text “Add a reason if you like. It is optional.” [guide-steps] in a row
+  text “Approved: the leave is on.” [guide-steps] in a row
+  text “Attendance and leave with the Attendance tab highlighted, showing this month's days.” [guide-shot] in a row
+  text “Cancelled, or "Leave cancelled": the leave was cancelled.” [guide-steps] in a row
+  text “Choose a comp leave kind. If you do not have credit, these are not shown.” [guide-steps] in a row
+  text “Example: Two days off from <date> to <date>: Kind of leave = Leave, First day = <date>, Last day = <date>.” [guide-example] of /leave in a row
+  text “Good to know: Comp leave cannot be changed. To move it, cancel it and request it again. Once a full day of # comp + # leave is approved, each half can be cancelled on its own; a cancelled comp half give its # day back.” [guide-note] of /leave in a row
+  text “Good to know: One day can have its morning and its afternoon off as two half days, and each half can be a different kind: # comp leave in the morning and # leave in the afternoon, for example. If a half is already taken, MaxOff say which one: "You already has the morning off on <date>. Request the afternoon instead."” [guide-note] of /leave in a row
+  text “Good to know: Only the Owner corrects a day. In the last <length>, each row has "Add overtime note", or "I worked that day" on a day off.” [guide-note] of /leave/attendance in a row
+  text “Good to know: You can withdraw a request while it waits.” [guide-note] of /leave in a row
+  text “Good to know: "Set by the Owner" marks leave the Owner created for you.” [guide-note] of /leave in a row
+  text “Have half a day of comp leave and want the whole day off? Choose "Full day: # comp + # leave" and pick the Date.” [guide-steps] in a row
+  text “If you have comp leave, the line above the dates says how much is left. Pick the "First day" and "Last day" (an empty one reads "Choose a date"; tap it to open the calendar). A half day has a single "Date", and asks "Which half?" (highlighted): "Morning off" or "Afternoon off"; its button reads "Request half day".” [guide-steps] in a row
+  text “Not approved: the Owner declined. You see "The Owner's reason: …".” [guide-steps] in a row
+  text “Open Leave and tap "Request leave".” [guide-steps] in a row
+  text “Open Leave and tap the "Attendance" tab (highlighted).” [guide-steps] in a row
+  text “Open Leave.” [guide-steps] in a row
+  text “Open a day to read the Owner's reason and its history.” [guide-steps] in a row
+  text “Pick a working day before the use-by date.” [guide-steps] in a row
+  text “Replaced: a change you asked for took its place.” [guide-steps] in a row
+  text “Tap "Request full day".” [guide-steps] in a row
+  text “Tap "Request leave". Choose the "Kind of leave" (highlighted): Leave or Half day.” [guide-steps] in a row
+  text “Tap "Request leave".” [guide-steps] in a row
+  text “The Request leave form for a full day of # comp + # leave, with Comp half and its Comp in the morning and Comp in the afternoon card highlighted.” [guide-shot] in a row
+  text “The Request leave form for a half day, with Which half? and its Morning off and Afternoon off cards highlighted.” [guide-shot] in a row
+  text “The Request leave form with the Kind of leave field highlighted.” [guide-shot] in a row
+  text “Under "Comp half" (highlighted), choose "Comp in the morning" or "Comp in the afternoon". The other half is ordinary leave.” [guide-steps] in a row
+  text “Under the dates MaxOff shows how long it is, such as "<length>".” [guide-steps] in a row
+  text “Use "Previous month" and "Next month" to move. Each row has the date, how it was recorded, the start and end times ("Not recorded" for a start or end that never came; today's end shows "—" until you end the day), and notes.” [guide-steps] in a row
+  text “Waiting: the Owner has not decided yet.” [guide-steps] in a row
+  text “What happens next: If a day looks wrong, ask the Owner: the line under the table says so too. The original always stays beside the correction.” [guide-next] of /leave/attendance in a row
+  text “What happens next: The Owner decides. Under your requests you see "Comp leave: N” [guide-next] of /leave in a row
+  text “What happens next: You see "Leave requested". The Owner approves or declines it.” [guide-next] of /leave in a row
+  text “What happens next: Your requests show one card, "Full day” [guide-next] of /leave in a row
+  text “What it's for: Ask for a full day or a half day off. The Owner decides.” [guide-purpose] of /leave in a row
+  text “What it's for: See your days a month at a time. Only the Owner corrects a day.” [guide-purpose] of /leave/attendance in a row
+  text “What it's for: Spend a comp leave credit. Only shown when you have one.” [guide-purpose] of /leave in a row
+  text “What it's for: Waiting, Approved, Not approved and the rest.” [guide-purpose] of /leave in a row
+  text “When the Owner has granted you comp leave, "Request leave" also offers "Comp leave (<length>)", "Comp leave, half day (#)" and "Full day: # comp + # leave". The hint tell you how much you has and the date to use it by.” [guide-topic-body] of /leave in a row
+  text “Withdrawn: you took the request back.” [guide-steps] in a row
+  text “use by …".” [guide-next] of /leave in a row
+  row “Attendance and leave with the Attendance tab highlighted, showing this month's days.” + “Open Leave and tap the "Attendance" tab (highlighted).” + “[Attendance and leave with the Attendance tab highlighted, showing this month's days.]” [guide-steps]
+  row “If you have comp leave, the line above the dates says how much is left. Pick the "First day" and "Last day" (an empty one reads "Choose a date"; tap it to open the calendar). A half day has a single "Date", and asks "Which half?" (highlighted): "Morning off" or "Afternoon off"; its button reads "Request half day".” + “The Request leave form for a half day, with Which half? and its Morning off and Afternoon off cards highlighted.” + “[The Request leave form for a half day, with Which half? and its Morning off and Afternoon off cards highlighted.]” [guide-steps]
+  row “Tap "Request leave". Choose the "Kind of leave" (highlighted): Leave or Half day.” + “The Request leave form with the Kind of leave field highlighted.” + “[The Request leave form with the Kind of leave field highlighted.]” [guide-steps]
+  row “The Request leave form for a full day of # comp + # leave, with Comp half and its Comp in the morning and Comp in the afternoon card highlighted.” + “Under "Comp half" (highlighted), choose "Comp in the morning" or "Comp in the afternoon". The other half is ordinary leave.” + “[The Request leave form for a full day of # comp + # leave, with Comp half and its Comp in the morning and Comp in the afternoon card highlighted.]” [guide-steps]
+  row “# comp + # leave". The Owner approve or decline both halve together.” + “Good to know: Comp leave cannot be changed. To move it, cancel it and request it again. Once a full day of # comp + # leave is approved, each half can be cancelled on its own; a cancelled comp half give its # day back.” + “Open Leave” + “What happens next: The Owner decides. Under your requests you see "Comp leave: N” + “What happens next: Your requests show one card, "Full day” + “What it's for: Spend a comp leave credit. Only shown when you have one.” + “When the Owner has granted you comp leave, "Request leave" also offers "Comp leave (<length>)", "Comp leave, half day (#)" and "Full day: # comp + # leave". The hint tell you how much you has and the date to use it by.” + “use by …".” → /leave [guide-purpose]
+  row “Example: Two days off from <date> to <date>: Kind of leave = Leave, First day = <date>, Last day = <date>.” + “Good to know: One day can have its morning and its afternoon off as two half days, and each half can be a different kind: # comp leave in the morning and # leave in the afternoon, for example. If a half is already taken, MaxOff say which one: "You already has the morning off on <date>. Request the afternoon instead."” + “Good to know: You can withdraw a request while it waits.” + “Open Leave” + “What happens next: You see "Leave requested". The Owner approves or declines it.” + “What it's for: Ask for a full day or a half day off. The Owner decides.” → /leave [guide-purpose]
+  row “Good to know: "Set by the Owner" marks leave the Owner created for you.” + “Open Leave” + “What it's for: Waiting, Approved, Not approved and the rest.” → /leave [guide-purpose]
+  row “Good to know: Only the Owner corrects a day. In the last <length>, each row has "Add overtime note", or "I worked that day" on a day off.” + “Open Attendance” + “What happens next: If a day looks wrong, ask the Owner: the line under the table says so too. The original always stays beside the correction.” + “What it's for: See your days a month at a time. Only the Owner corrects a day.” → /leave/attendance [guide-purpose]
+-- Calendar
+  button “The calendar's month with today's date highlighted.” [guide-shot] in a row
+  link “Open Calendar” → /calendar [guide-link] in a row
+  text “#" with a red outline while a filter is on.” [guide-steps] in a row
+  text “Good to know: Laptop shortcuts: arrow keys to move, T for today, D, W and M for the view. An empty day says "Nothing on this day." A day you are on leave shows "You” [guide-note] of /calendar in a row
+  text “Good to know: You do not see anyone else's leave. Your own request still waiting reads "You” [guide-note] of /calendar in a row
+  text “Leave requested".” [guide-note] of /calendar in a row
+  text “On a laptop, choose "Day", "Week" or "Month". It opens on Month. ‹ and” [guide-steps] in a row
+  text “On a phone there is one calendar in three sizes: a week strip, a compact month and a full month.” [guide-topic-body] of /calendar in a row
+  text “On a phone, a day of the full month opens in a sheet with its timeline, and "Suggest a task on ‹day›" stays at the bottom of the sheet while you scroll. On a laptop a day opens in a dialog with "Open day"; in the Day view "Suggest a task on ‹day›" sits at the bottom of the day's timeline. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size.” [guide-steps] in a row
+  text “On a phone, swipe, or tap the handle, to change size.” [guide-steps] in a row
+  text “On leave" (just "You" beside the leave icon where a laptop’s day is narrow; it is never cut short). On a laptop the Week and Day name each task due in the row above the hours, and the hours open at the start of the working day.” [guide-note] of /calendar in a row
+  text “Open Calendar. Today’s date is a red circle on a lightly shaded box.” [guide-steps] in a row
+  text “Open a day and tap "Suggest a task on ‹day›" at the bottom. The day is filled in for you. There is none on a past day, or on today after <time>.” [guide-steps] in a row
+  text “Read it: your own event tasks (name, then time) and your freelancers' tasks, each due task by name (amber, red when overdue; on a phone’s full month one count, “# due”, or a red alert with the count when overdue), your own leave as a soft grey striped bar, holiday and weekly off (grey). Done thing is dimmed with a ✓, on a phone too. A day with more than fit end in “+N more”; tap it to see the whole day.” [guide-steps] in a row
+  text “The calendar's month with today's date highlighted.” [guide-shot] in a row
+  text “The day you choose shows under the calendar, with a timeline of the hours around its events; scroll the page to see all of it. The header has "Today" and "Filters", an icon that shows the count, "·#", with a red outline while a filter is on, so you can see the calendar is not showing everything.” [guide-steps] in a row
+  text “Use the "Type" filter to show fewer things.” [guide-steps] in a row
+  text “What it's for: Swipe between sizes on a phone; Day, Week, Month on a laptop.” [guide-purpose] of /calendar in a row
+  text “What it's for: Your events, due dates, leave and holidays.” [guide-purpose] of /calendar in a row
+  text “on either side of the month’s name move back and forward, and "Today" just after them brings you back (dimmed while today is already on screen); "Filters" is at the right, reading "Filters” [guide-steps] in a row
+  row “#" with a red outline while a filter is on.” + “On a laptop, choose "Day", "Week" or "Month". It opens on Month. ‹ and” + “on either side of the month’s name move back and forward, and "Today" just after them brings you back (dimmed while today is already on screen); "Filters" is at the right, reading "Filters” [guide-steps]
+  row “Open Calendar. Today’s date is a red circle on a lightly shaded box.” + “The calendar's month with today's date highlighted.” + “[The calendar's month with today's date highlighted.]” [guide-steps]
+  row “Good to know: Laptop shortcuts: arrow keys to move, T for today, D, W and M for the view. An empty day says "Nothing on this day." A day you are on leave shows "You” + “On a phone there is one calendar in three sizes: a week strip, a compact month and a full month.” + “On leave" (just "You" beside the leave icon where a laptop’s day is narrow; it is never cut short). On a laptop the Week and Day name each task due in the row above the hours, and the hours open at the start of the working day.” + “Open Calendar” + “What it's for: Swipe between sizes on a phone; Day, Week, Month on a laptop.” → /calendar [guide-purpose]
+  row “Good to know: You do not see anyone else's leave. Your own request still waiting reads "You” + “Leave requested".” + “Open Calendar” + “What it's for: Your events, due dates, leave and holidays.” → /calendar [guide-purpose]
+-- Claims
+  button “The Add an expense form with the Receipt photo field highlighted.” [guide-shot] in a row
+  button “The extra work note form with the What you worked on field highlighted.” [guide-shot] in a row
+  link “Open Expenses” → /leave/expenses [guide-link] in a row
+  link “Open Extra work” → /leave/extra-work [guide-link] in a row
+  text “Add a receipt photo (highlighted), if one is needed.” [guide-steps] in a row
+  text “Approved” [guide-steps] in a row
+  text “Enter "Amount (₹)" (the ₹ is already in the field: type the number), "Category" and "Date".” [guide-steps] in a row
+  text “Example: Yesterday you stayed until <time> on Reel # edit. Choose yesterday, write "About <length>" and "Reel # edit".” [guide-example] of /leave/extra-work in a row
+  text “Good to know: A receipt photo is needed when the amount is above the Owner's limit, which is ₹# unless the Owner changed it. At exactly ₹# none is needed. The date must be this month, or last month until the #th. You can also add claims when you end your day.” [guide-note] of /leave/expenses in a row
+  text “Good to know: Nothing is automatic. The Owner decides whether a note earns comp leave.” [guide-note] of /leave/extra-work in a row
+  text “Good to know: Only you and the Owner can see your claims. Nobody else does, and a receipt is shown only to you and the Owner.” [guide-note] of /leave/expenses in a row
+  text “Open Claims and tap "Add note".” [guide-steps] in a row
+  text “Open the "Expenses" tab and tap "Add expense".” [guide-steps] in a row
+  text “Paid on …: it was paid with your salary.” [guide-steps] in a row
+  text “Pick the "Day" (one of the last #).” [guide-steps] in a row
+  text “Rejected: the Owner gives a reason.” [guide-steps] in a row
+  text “Say roughly how long (optional) and "What you worked on" (highlighted).” [guide-steps] in a row
+  text “Send it.” [guide-steps] in a row
+  text “Tap "Add claim".” [guide-steps] in a row
+  text “The Add an expense form with the Receipt photo field highlighted.” [guide-shot] in a row
+  text “The extra work note form with the What you worked on field highlighted.” [guide-shot] in a row
+  text “Waiting for the Owner: you can still "Withdraw" it.” [guide-steps] in a row
+  text “What happens next: The Owner approves it and pays it with your salary. You can withdraw it while it waits.” [guide-next] of /leave/expenses in a row
+  text “What happens next: You see "Note sent to the Owner". The outcome shows on the "Extra work" tab: "Waiting for the Owner", "N comp leave granted” [guide-next] of /leave/extra-work in a row
+  text “What it's for: Claim what you spent for work. The Owner pays it with your salary.” [guide-purpose] of /leave/expenses in a row
+  text “What it's for: Tell the Owner. The Owner decides if it earns comp leave.” [guide-purpose] of /leave/extra-work in a row
+  text “What it's for: Waiting, approved, paid or rejected, and who sees it.” [guide-purpose] of /leave/expenses in a row
+  text “Write "What was it for?".” [guide-steps] in a row
+  text “not paid yet: the Owner agreed; payment comes next.” [guide-steps] in a row
+  text “use by …" or "Reviewed by the Owner". A comp leave card at the top shows what you have to use.” [guide-next] of /leave/extra-work in a row
+  row “Add a receipt photo (highlighted), if one is needed.” + “The Add an expense form with the Receipt photo field highlighted.” + “[The Add an expense form with the Receipt photo field highlighted.]” [guide-steps]
+  row “Approved” + “not paid yet: the Owner agreed; payment comes next.” [guide-steps]
+  row “Say roughly how long (optional) and "What you worked on" (highlighted).” + “The extra work note form with the What you worked on field highlighted.” + “[The extra work note form with the What you worked on field highlighted.]” [guide-steps]
+  row “Good to know: A receipt photo is needed when the amount is above the Owner's limit, which is ₹# unless the Owner changed it. At exactly ₹# none is needed. The date must be this month, or last month until the #th. You can also add claims when you end your day.” + “Open Expenses” + “What happens next: The Owner approves it and pays it with your salary. You can withdraw it while it waits.” + “What it's for: Claim what you spent for work. The Owner pays it with your salary.” → /leave/expenses [guide-purpose]
+  row “Good to know: Only you and the Owner can see your claims. Nobody else does, and a receipt is shown only to you and the Owner.” + “Open Expenses” + “What it's for: Waiting, approved, paid or rejected, and who sees it.” → /leave/expenses [guide-purpose]
+  row “Example: Yesterday you stayed until <time> on Reel # edit. Choose yesterday, write "About <length>" and "Reel # edit".” + “Good to know: Nothing is automatic. The Owner decides whether a note earns comp leave.” + “Open Extra work” + “What happens next: You see "Note sent to the Owner". The outcome shows on the "Extra work" tab: "Waiting for the Owner", "N comp leave granted” + “What it's for: Tell the Owner. The Owner decides if it earns comp leave.” + “use by …" or "Reviewed by the Owner". A comp leave card at the top shows what you have to use.” → /leave/extra-work [guide-purpose]
+-- Getting around
+  link “Open Alerts” → /notifications [guide-link] in a row
+  link “Open My Day” → /my-day [guide-link] in a row
+  text “Calendar: your events, due dates, leave and holidays.” [guide-steps] in a row
+  text “Good to know: On a laptop the bell shows a count of unread alerts.” [guide-note] of /notifications in a row
+  text “Good to know: "Claims" is in the laptop sidebar. On a phone it is on Me, under "My work", beside Attendance: "Note extra work and claim what you spent."” [guide-note] of /my-day in a row
+  text “Help (this guide) is in the Help section of Me, and on a laptop also at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click.” [guide-topic-body] of /my-day in a row
+  text “Leave: attendance and leave requests.” [guide-steps] in a row
+  text “Look for the bell. On a phone it sits in the title bar of each page. On a laptop it is in the top bar.” [guide-steps] in a row
+  text “Me: your profile, your own pages, notifications and help.” [guide-steps] in a row
+  text “My Day: your working day and what needs you today.” [guide-steps] in a row
+  text “On a phone each screen has one bar at the top: the back arrow (or, on a main tab, the small MaxOff “M”, which takes you to your home screen), the title, the screen's ⋯ menu when it has one, and the bell. A ⋯ menu opens as a sheet from the bottom; back closes it.” [guide-topic-body] of /my-day in a row
+  text “On a phone, the bar at the bottom has five tabs. With very large text set on the phone, it shows their icons only. On a laptop, the sidebar lists My Day, Tasks, Calendar, Attendance (the bar's Leave), Claims and Me. To get more room on a laptop, click the panel button at the top of the sidebar, beside MaxOff: the sidebar shrinks to its icons, and pointing at an icon shows its name. Click the M at the top to bring the names back. Ctrl+\ (⌘\ on a Mac) does the same. MaxOff remembers your choice on that computer.” [guide-topic-body] of /my-day in a row
+  text “Tap the bell to open "Alerts".” [guide-steps] in a row
+  text “Tasks: the work given to you.” [guide-steps] in a row
+  text “What it's for: Five tabs on a phone, a sidebar on a laptop.” [guide-purpose] of /my-day in a row
+  text “What it's for: The bell opens the Alerts screen.” [guide-purpose] of /notifications in a row
+  row “Good to know: "Claims" is in the laptop sidebar. On a phone it is on Me, under "My work", beside Attendance: "Note extra work and claim what you spent."” + “Help (this guide) is in the Help section of Me, and on a laptop also at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click.” + “On a phone each screen has one bar at the top: the back arrow (or, on a main tab, the small MaxOff “M”, which takes you to your home screen), the title, the screen's ⋯ menu when it has one, and the bell. A ⋯ menu opens as a sheet from the bottom; back closes it.” + “On a phone, the bar at the bottom has five tabs. With very large text set on the phone, it shows their icons only. On a laptop, the sidebar lists My Day, Tasks, Calendar, Attendance (the bar's Leave), Claims and Me. To get more room on a laptop, click the panel button at the top of the sidebar, beside MaxOff: the sidebar shrinks to its icons, and pointing at an icon shows its name. Click the M at the top to bring the names back. Ctrl+\ (⌘\ on a Mac) does the same. MaxOff remembers your choice on that computer.” + “Open My Day” + “What it's for: Five tabs on a phone, a sidebar on a laptop.” → /my-day [guide-purpose]
+  row “Good to know: On a laptop the bell shows a count of unread alerts.” + “Open Alerts” + “What it's for: The bell opens the Alerts screen.” → /notifications [guide-purpose]
+-- Help and troubleshooting
+  link “Open Me” → /me [guide-link] in a row
+  text “Check "Your devices", just above it. Tap "Remove" next to a device you no longer use, then confirm.” [guide-steps] in a row
+  text “Everyone on the team sees everyone's photo beside their name: in task chat, on a task's people, in the calendar's day, in Alerts and on the screens that list people. The Owner and Admins also see it on the rows waiting for their decision (on a task, whoever handed it in), on Today, on the Tasks tab's rows (whose task it is) and when picking people for a task. Without a photo, your initials show on a colour that is always yours. A photo never appears inside the calendar's month boxes or long tables.” [guide-topic-body] of /me in a row
+  text “Good to know: If you think you should see it, ask the Owner.” [guide-note] in a row
+  text “Good to know: On an iPhone, install MaxOff on the Home Screen first. Notifications will not work from Safari.” [guide-note] of /me in a row
+  text “Good to know: You rarely need to: going back to a screen you saw <length> or more ago read it again from the server, and so doe coming back to the app after a while, so other people' change arrive by themselve. What you is typing stay as it is.” [guide-note] of /me in a row
+  text “Good to know: Your phone makes a small copy for lists, so photos load quickly. The original is kept as you chose it.” [guide-note] of /me in a row
+  text “Good to know: "MaxOff was updated" at the top means a new version came out while this screen was open. Nothing is lost and nothing was saved twice: tap "Reload" to carry on with the new version.” [guide-note] of /me in a row
+  text “If a screen looks old or stuck, it usually just needs a fresh look at the data.” [guide-topic-body] of /me in a row
+  text “If the message says they are blocked, allow notifications for MaxOff in your browser or phone, then come back.” [guide-steps] in a row
+  text “In the same "Notifications" section, find "Send a test notification" and tap "Send test".” [guide-steps] in a row
+  text “Notifications are turned on for each device separately. Open Me and look at the "Notifications" section: this device first, then Your devices, then a test.” [guide-topic-body] of /me in a row
+  text “On Me, tap "Turn on". If it says "Turn on here", your phone has them on but this app does not yet.” [guide-steps] in a row
+  text “Open Me.” [guide-steps] in a row
+  text “Opening a screen that is not for your role shows No access. It names what was blocked and who it is for, such as “The team list is for the Owner and Admins”. The button takes you back to your home screen.” [guide-topic-body] in a row
+  text “Pull down on the screen to refresh it, or close it and open it again.” [guide-steps] in a row
+  text “Still stuck? Open Me and scroll to "Help".” [guide-steps] in a row
+  text “Tap "Add photo" (or "Change photo"), choose a picture and tap "Save photo".” [guide-steps] in a row
+  text “Tap "Reload app". MaxOff starts again from the beginning.” [guide-steps] in a row
+  text “Wait for the question "Did it arrive?" and answer it.” [guide-steps] in a row
+  text “What it's for: A screen for another role says who it is for.” [guide-purpose] in a row
+  text “What it's for: Pull down to refresh, or reload the app.” [guide-purpose] of /me in a row
+  text “What it's for: Turn them on, send a test, and check your devices.” [guide-purpose] of /me in a row
+  text “What it's for: Your photo shows beside your name for the whole team.” [guide-purpose] of /me in a row
+  row “Good to know: If you think you should see it, ask the Owner.” + “Opening a screen that is not for your role shows No access. It names what was blocked and who it is for, such as “The team list is for the Owner and Admins”. The button takes you back to your home screen.” + “What it's for: A screen for another role says who it is for.” [guide-purpose]
+  row “Everyone on the team sees everyone's photo beside their name: in task chat, on a task's people, in the calendar's day, in Alerts and on the screens that list people. The Owner and Admins also see it on the rows waiting for their decision (on a task, whoever handed it in), on Today, on the Tasks tab's rows (whose task it is) and when picking people for a task. Without a photo, your initials show on a colour that is always yours. A photo never appears inside the calendar's month boxes or long tables.” + “Good to know: Your phone makes a small copy for lists, so photos load quickly. The original is kept as you chose it.” + “Open Me” + “What it's for: Your photo shows beside your name for the whole team.” → /me [guide-purpose]
+  row “Good to know: On an iPhone, install MaxOff on the Home Screen first. Notifications will not work from Safari.” + “Notifications are turned on for each device separately. Open Me and look at the "Notifications" section: this device first, then Your devices, then a test.” + “Open Me” + “What it's for: Turn them on, send a test, and check your devices.” → /me [guide-purpose]
+  row “Good to know: "MaxOff was updated" at the top means a new version came out while this screen was open. Nothing is lost and nothing was saved twice: tap "Reload" to carry on with the new version.” + “Good to know: You rarely need to: going back to a screen you saw <length> or more ago read it again from the server, and so doe coming back to the app after a while, so other people' change arrive by themselve. What you is typing stay as it is.” + “If a screen looks old or stuck, it usually just needs a fresh look at the data.” + “Open Me” + “What it's for: Pull down to refresh, or reload the app.” → /me [guide-purpose]
+-- My Day
+  button “My Day with today's attendance strip highlighted at the top.” [guide-shot] in a row
+  button “The Ask to leave early sheet with Leave at the time now, the reason written, and Ask the Owner highlighted.” [guide-shot] in a row
+  button “The End your day? confirmation with the End day button highlighted.” [guide-shot] in a row
+  button “The attendance strip after the Owner approved: the day ended at the time asked, with Any expenses to claim today? highlighted.” [guide-shot] in a row
+  button “The attendance strip with the Waiting line highlighted: asked to leave, how long ago, and when End day comes back.” [guide-shot] in a row
+  link “Open My Day” → /my-day [guide-link] in a row
+  text “<length> ago. You can end your day at <time> if there's no answer." (highlighted). You stay checked in.” [guide-steps] in a row
+  text “Answer "Any expenses to claim today?". Choose Yes to add them next.” [guide-steps] in a row
+  text “Asked to leave at <time>” [guide-steps] in a row
+  text “At <time> MaxOff reminds you: "You haven't ended your day." If you forget completely, you can end yesterday's day the next morning.” [guide-topic-body] of /my-day in a row
+  text “Confirm.” [guide-steps] in a row
+  text “Each task says what you need to turn up and deliver: when it is, where, who it is for, who is with you ("With Meera, Kiran") and the start of what to hand in. When a shoot's deadline is not its end, both show ("<time>” [guide-steps] in a row
+  text “Example: You finish at <time> after a long edit. Tap End day, choose Yes for expenses, add the claim, then tap "Done".” [guide-example] of /my-day in a row
+  text “Good to know: An afternoon half day never needs to ask. If you simply leave without ending your day, it stays "End of day not recorded".” [guide-note] of /my-day in a row
+  text “Good to know: On a laptop "This week" is a column on the right, and says "Nothing else this week." when nothing more is ahead; in a narrow window or on a phone it sits below, only when there is something in it. "Suggest a task" is a quiet link at the bottom.” [guide-note] of /my-day in a row
+  text “Good to know: The end time is now, and it is final for today: there is no resume. If you choose Yes for expenses, the button reads "End day, add expenses" and the claim form opens. Before your day's end time (<time>, or later on a shoot day) the button reads "Ask to leave early" instead: see Leaving before your end time.” [guide-note] of /my-day in a row
+  text “Good to know: You can do this only before the cutoff (<time> unless the Owner changed it) and before you start today. After that, the day stays "End of day not recorded" and no end time is made up. Put the late work in an overtime note instead. The Owner can see which days were not ended.” [guide-note] of /my-day in a row
+  text “If a task of yours is on hold, an "On hold” [guide-steps] in a row
+  text “If the Owner approves, your day ends at the time you asked, and the strip shows "Any expenses to claim today?" (highlighted) to add your claims for the day.” [guide-steps] in a row
+  text “If you worked late, tap "Worked late? Add an overtime note" and say roughly how long and what you did.” [guide-steps] in a row
+  text “My Day with today's attendance strip highlighted at the top.” [guide-shot] in a row
+  text “Open My Day and tap "End day". "End your day?" asks you to confirm.” [guide-steps] in a row
+  text “Open My Day. The line reads "Yesterday not ended".” [guide-steps] in a row
+  text “Open My Day. Today's date is under the title, and the line at the top shows where your day stands, such as "Start your day" (highlighted).” [guide-steps] in a row
+  text “Read "End yesterday's day?". The end time recorded is now, on yesterday's day.” [guide-steps] in a row
+  text “Read the groups below it: "Not noted", "Changes requested", "Overdue" and "Due today".” [guide-steps] in a row
+  text “Tap "Ask the Owner" (highlighted).” [guide-steps] in a row
+  text “Tap "Ask to leave early". "Leave at" shows the time now: the time you ask is the time recorded.” [guide-steps] in a row
+  text “Tap "End day" (highlighted).” [guide-steps] in a row
+  text “Tap "End day".” [guide-steps] in a row
+  text “Tap anywhere on a task's row, its chip included, to open it. The whole brief and its links are there.” [guide-steps] in a row
+  text “Tap the words in that line to open your attendance.” [guide-steps] in a row
+  text “The Ask to leave early sheet with Leave at the time now, the reason written, and Ask the Owner highlighted.” [guide-shot] in a row
+  text “The End your day? confirmation with the End day button highlighted.” [guide-shot] in a row
+  text “The attendance strip after the Owner approved: the day ended at the time asked, with Any expenses to claim today? highlighted.” [guide-shot] in a row
+  text “The attendance strip with the Waiting line highlighted: asked to leave, how long ago, and when End day comes back.” [guide-shot] in a row
+  text “Under "Why", say what it is for. It is required.” [guide-steps] in a row
+  text “What happens next: If nothing is waiting, it says "Nothing needs you today."” [guide-next] of /my-day in a row
+  text “What happens next: If the Owner says stay, carry on until your end time; you are reminded then, and you can ask again. With no answer after <length>, End day comes back; ending your day then is marked "Left early, not answered" for the Owner to review.” [guide-next] of /my-day in a row
+  text “What happens next: Yesterday is closed, and the end time is final.” [guide-next] of /my-day in a row
+  text “What happens next: You see "Your day has ended". You can keep using MaxOff afterwards.” [guide-next] of /my-day in a row
+  text “What it's for: Ask the Owner to leave early, then wait for the answer.” [guide-purpose] of /my-day in a row
+  text “What it's for: Record that you have finished. It is final for the day.” [guide-purpose] of /my-day in a row
+  text “What it's for: You can still end it, until the cutoff the next morning.” [guide-purpose] of /my-day in a row
+  text “What it's for: Your day at the top, then only what needs you.” [guide-purpose] of /my-day in a row
+  text “While you wait, My Day shows "Waiting” [guide-steps] in a row
+  text “Your day ends at <time>, later when a shoot runs on ("Your shoot runs till <time>, so today ends at <time>") or when the Owner asks you to stay. Before then, End day reads "Ask to leave early".” [guide-topic-body] of /my-day in a row
+  text “"This week" is what else is coming: your events from when until when ("<time>"), with the place and who they are for under the name; your deadlines ("Due <time>"); holidays and your own leave. A task already in the groups above is not repeated, and one marked Done is no longer listed. Tap a row to open it; "Calendar" opens the calendar.” [guide-steps] in a row
+  text “due <time>"). A link in the brief shows as "(link)".” [guide-steps] in a row
+  text “n" line under the groups opens them.” [guide-steps] in a row
+  row “<length> ago. You can end your day at <time> if there's no answer." (highlighted). You stay checked in.” + “Asked to leave at <time>” + “The attendance strip with the Waiting line highlighted: asked to leave, how long ago, and when End day comes back.” + “While you wait, My Day shows "Waiting” + “[The attendance strip with the Waiting line highlighted: asked to leave, how long ago, and when End day comes back.]” [guide-steps]
+  row “Each task says what you need to turn up and deliver: when it is, where, who it is for, who is with you ("With Meera, Kiran") and the start of what to hand in. When a shoot's deadline is not its end, both show ("<time>” + “due <time>"). A link in the brief shows as "(link)".” [guide-steps]
+  row “If a task of yours is on hold, an "On hold” + “n" line under the groups opens them.” [guide-steps]
+  row “If the Owner approves, your day ends at the time you asked, and the strip shows "Any expenses to claim today?" (highlighted) to add your claims for the day.” + “The attendance strip after the Owner approved: the day ended at the time asked, with Any expenses to claim today? highlighted.” + “[The attendance strip after the Owner approved: the day ended at the time asked, with Any expenses to claim today? highlighted.]” [guide-steps]
+  row “My Day with today's attendance strip highlighted at the top.” + “Open My Day. Today's date is under the title, and the line at the top shows where your day stands, such as "Start your day" (highlighted).” + “[My Day with today's attendance strip highlighted at the top.]” [guide-steps]
+  row “Tap "Ask the Owner" (highlighted).” + “The Ask to leave early sheet with Leave at the time now, the reason written, and Ask the Owner highlighted.” + “[The Ask to leave early sheet with Leave at the time now, the reason written, and Ask the Owner highlighted.]” [guide-steps]
+  row “Tap "End day" (highlighted).” + “The End your day? confirmation with the End day button highlighted.” + “[The End your day? confirmation with the End day button highlighted.]” [guide-steps]
+  row “At <time> MaxOff reminds you: "You haven't ended your day." If you forget completely, you can end yesterday's day the next morning.” + “Good to know: You can do this only before the cutoff (<time> unless the Owner changed it) and before you start today. After that, the day stays "End of day not recorded" and no end time is made up. Put the late work in an overtime note instead. The Owner can see which days were not ended.” + “Open My Day” + “What happens next: Yesterday is closed, and the end time is final.” + “What it's for: You can still end it, until the cutoff the next morning.” → /my-day [guide-purpose]
+  row “Example: You finish at <time> after a long edit. Tap End day, choose Yes for expenses, add the claim, then tap "Done".” + “Good to know: The end time is now, and it is final for today: there is no resume. If you choose Yes for expenses, the button reads "End day, add expenses" and the claim form opens. Before your day's end time (<time>, or later on a shoot day) the button reads "Ask to leave early" instead: see Leaving before your end time.” + “Open My Day” + “What happens next: You see "Your day has ended". You can keep using MaxOff afterwards.” + “What it's for: Record that you have finished. It is final for the day.” → /my-day [guide-purpose]
+  row “Good to know: An afternoon half day never needs to ask. If you simply leave without ending your day, it stays "End of day not recorded".” + “Open My Day” + “What happens next: If the Owner says stay, carry on until your end time; you are reminded then, and you can ask again. With no answer after <length>, End day comes back; ending your day then is marked "Left early, not answered" for the Owner to review.” + “What it's for: Ask the Owner to leave early, then wait for the answer.” + “Your day ends at <time>, later when a shoot runs on ("Your shoot runs till <time>, so today ends at <time>") or when the Owner asks you to stay. Before then, End day reads "Ask to leave early".” → /my-day [guide-purpose]
+  row “Good to know: On a laptop "This week" is a column on the right, and says "Nothing else this week." when nothing more is ahead; in a narrow window or on a phone it sits below, only when there is something in it. "Suggest a task" is a quiet link at the bottom.” + “Open My Day” + “What happens next: If nothing is waiting, it says "Nothing needs you today."” + “What it's for: Your day at the top, then only what needs you.” → /my-day [guide-purpose]
+-- Tasks
+  button “A task On hold: the amber chip and the On hold since line with the reason, highlighted.” [guide-shot] in a row
+  button “My Day with the On hold line highlighted under the day's lists.” [guide-shot] in a row
+  button “Tasks with the Not noted group highlighted at the top.” [guide-shot] in a row
+  button “Tasks with the On hold line highlighted under the lists.” [guide-shot] in a row
+  link “Open My tasks” → /tasks [guide-link] in a row
+  link “Open Tasks” → /tasks [guide-link] in a row
+  text “# file").” [guide-steps] in a row
+  text “<time>” [guide-steps] in a row
+  text “A held task leaves your lists. My Day shows “On hold” [guide-steps] in a row
+  text “A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today” [guide-steps] in a row
+  text “A task On hold: the amber chip and the On hold since line with the reason, highlighted.” [guide-shot] in a row
+  text “Above them, "Upcoming shoots and visits" lists your shoots, visits and meetings from today to six days ahead, soonest first, with their day, time, place and who is on them. One you have not noted yet is under "Not noted" too, where you note it; it is not repeated in the other groups.” [guide-steps] in a row
+  text “An open task has a "Hand-in" panel, unless its type has nothing to hand in (a meeting or a call, for example). Files you add go straight into the studio's Google Drive, into the task's folder, at full quality. MaxOff keeps no copy and never changes them.” [guide-topic-body] of /tasks in a row
+  text “At the bottom are "N tasks with the reviewers", "All my tasks" and "Your suggestions".” [guide-steps] in a row
+  text “Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "<date>"). Quiet lines in the middle show when someone noted the task, the deadline moved or a reminder went out; the full story is in History (the clock in the header).” [guide-topic-body] of /tasks in a row
+  text “Each task says what you need to turn up and deliver: when it is, where and who it is for, then who is with you ("With Meera, Kiran") and the start of what to hand in. If you look after a freelancer, their shoot says "For Asha" and who else is on it. A link in the brief shows as "(link)". Names, times and places are always shown in full.” [guide-steps] in a row
+  text “Good to know: Chat stays open even while the task is with the reviewers.” [guide-note] of /tasks in a row
+  text “Good to know: Everyone on the task can add files; only the primary owner marks it done. Added the wrong file? Tap "Leave out" on it before Mark done: it is not counted. One still uploading stops at once (if it had just reached Drive, it goes to Drive's trash instead); one already in Drive moves to Drive's trash, where it can be restored for <length>, and "Put back" brings it back until you mark the task done. If Drive no longer has it (the <length> is over, or somebody emptied the trash), the row say so, it stay left out, and the task can be marked done without it. Your file is named in Drive with their version ("v# - photo#.jpg"). A file already added (same name, size and folder) is skipped as "Already added". Files are optional: a task with nothing to hand in is marked done with a note, as before.” [guide-note] of /tasks in a row
+  text “Good to know: While it is on hold, Start, Done and the stage ticks wait, and it is never late. Nothing to do until it is resumed.” [guide-note] of /tasks in a row
+  text “Good to know: You do not create tasks yourself; you can suggest one.” [guide-note] of /tasks in a row
+  text “If you scroll up and a message arrives, tap "Jump to latest". Older messages appear when you tap "Load earlier" at the top.” [guide-topic-body] of /tasks in a row
+  text “In the Hand-in panel, tap "Add photos and videos" on a phone, or "Choose files" or "Choose a folder" on a laptop (you can also drop files or folders there). A laptop keeps your folders as they are.” [guide-steps] in a row
+  text “Keep MaxOff open until every file says "In Drive". Uploads keep going while you move around MaxOff; open the task to see progress. Closing MaxOff stops them. A lost connection carries on by itself. If Google's daily limit is reached, the files say "Waiting" and carry on by themselves while MaxOff stays open.” [guide-steps] in a row
+  text “My Day with the On hold line highlighted under the day's lists.” [guide-shot] in a row
+  text “N new" when something is unread.” [guide-next] of /tasks in a row
+  text “On My tasks, the same “On hold” [guide-steps] in a row
+  text “On a laptop, "This week" sits beside the list (below it on a narrow window) with what the list doesn't have: a holiday or your own leave in the next seven days. With neither it says "Nothing else this week." Your tasks are only in the list, never twice. A phone shows only the list.” [guide-steps] in a row
+  text “On the right are chips, such as a red "<length> late" or "<length> late" on a late task, and the task' state, then ›. A speech bubble beside the name count new comment. Tap anywhere on a row, its chip included, to open the task: the whole brief and its link is there.” [guide-steps] in a row
+  text “Open Tasks. "My tasks" starts with "Not noted" (highlighted), then "Changes requested", "Overdue", "Due today" and "Upcoming". A group with nothing in it is not shown.” [guide-steps] in a row
+  text “Open one to read why it is on hold (highlighted). Its stages are greyed out until it is resumed. You can still note it and chat.” [guide-steps] in a row
+  text “Open the task and tap "Chat". On a phone it opens full screen; ‹ takes you back to the task. On a laptop it fills the screen under the tabs; scroll down and the tabs stay at the top while the chat grows, and ⤢ at the right end of the chat’s header, beside the names, opens it large (Esc, ✕ or back closes it).” [guide-steps] in a row
+  text “Open the task.” [guide-steps] in a row
+  text “Riverside Cafe"), on Tasks and on My Day, and its deadline too when that is not its end ("<time>” [guide-steps] in a row
+  text “Tap "Message…" at the bottom and type. The box grows as you write.” [guide-steps] in a row
+  text “Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.” [guide-steps] in a row
+  text “Tasks with the Not noted group highlighted at the top.” [guide-shot] in a row
+  text “Tasks with the On hold line highlighted under the lists.” [guide-shot] in a row
+  text “What happens next: An empty list says "Nothing on your list".” [guide-next] of /tasks in a row
+  text “What happens next: Everyone on the task sees your message. Yours sit on the right; others' on the left with their photo and name. The tab shows "Chat” [guide-next] of /tasks in a row
+  text “What happens next: Mark done hands the files in as one version (v#). If changes are requested, the files you add next go into v#; v# stay exactly as it was.” [guide-next] of /tasks in a row
+  text “What happens next: When it is resumed you get a note with its deadline, and it is back in your list.” [guide-next] of /tasks in a row
+  text “What it's for: Ask a question or share a link on the task.” [guide-purpose] of /tasks in a row
+  text “What it's for: Paused by the person who gave it: nothing is due until it resumes.” [guide-purpose] of /tasks in a row
+  text “What it's for: Put the files for a task straight into the studio's Drive, then Mark done.” [guide-purpose] of /tasks in a row
+  text “What it's for: See the work given to you, grouped by what needs you.” [guide-purpose] of /tasks in a row
+  text “When everything is in, the primary owner taps "Mark done". The sheet says what is handed in ("Hand-in v#” [guide-steps] in a row
+  text “Whoever gave you a task can put it on hold, for example while the footage it needs is on its way. You get a quiet note with the reason. The task shows an amber “On hold” chip and a line with why.” [guide-topic-body] of /tasks in a row
+  text “due <time>"); a place that was not entered is left out.” [guide-steps] in a row
+  text “n” (highlighted) instead: tap it to see your held tasks.” [guide-steps] in a row
+  text “n” line (highlighted) opens them too.” [guide-steps] in a row
+  row “# file").” + “When everything is in, the primary owner taps "Mark done". The sheet says what is handed in ("Hand-in v#” [guide-steps]
+  row “<time>” + “A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today” + “Riverside Cafe"), on Tasks and on My Day, and its deadline too when that is not its end ("<time>” + “due <time>"); a place that was not entered is left out.” [guide-steps]
+  row “A held task leaves your lists. My Day shows “On hold” + “My Day with the On hold line highlighted under the day's lists.” + “[My Day with the On hold line highlighted under the day's lists.]” + “n” (highlighted) instead: tap it to see your held tasks.” [guide-steps]
+  row “A task On hold: the amber chip and the On hold since line with the reason, highlighted.” + “Open one to read why it is on hold (highlighted). Its stages are greyed out until it is resumed. You can still note it and chat.” + “[A task On hold: the amber chip and the On hold since line with the reason, highlighted.]” [guide-steps]
+  row “On My tasks, the same “On hold” + “Tasks with the On hold line highlighted under the lists.” + “[Tasks with the On hold line highlighted under the lists.]” + “n” line (highlighted) opens them too.” [guide-steps]
+  row “Open Tasks. "My tasks" starts with "Not noted" (highlighted), then "Changes requested", "Overdue", "Due today" and "Upcoming". A group with nothing in it is not shown.” + “Tasks with the Not noted group highlighted at the top.” + “[Tasks with the Not noted group highlighted at the top.]” [guide-steps]
+  row “An open task has a "Hand-in" panel, unless its type has nothing to hand in (a meeting or a call, for example). Files you add go straight into the studio's Google Drive, into the task's folder, at full quality. MaxOff keeps no copy and never changes them.” + “Good to know: Everyone on the task can add files; only the primary owner marks it done. Added the wrong file? Tap "Leave out" on it before Mark done: it is not counted. One still uploading stops at once (if it had just reached Drive, it goes to Drive's trash instead); one already in Drive moves to Drive's trash, where it can be restored for <length>, and "Put back" brings it back until you mark the task done. If Drive no longer has it (the <length> is over, or somebody emptied the trash), the row say so, it stay left out, and the task can be marked done without it. Your file is named in Drive with their version ("v# - photo#.jpg"). A file already added (same name, size and folder) is skipped as "Already added". Files are optional: a task with nothing to hand in is marked done with a note, as before.” + “Open Tasks” + “What happens next: Mark done hands the files in as one version (v#). If changes are requested, the files you add next go into v#; v# stay exactly as it was.” + “What it's for: Put the files for a task straight into the studio's Drive, then Mark done.” → /tasks [guide-purpose]
+  row “Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "<date>"). Quiet lines in the middle show when someone noted the task, the deadline moved or a reminder went out; the full story is in History (the clock in the header).” + “Good to know: Chat stays open even while the task is with the reviewers.” + “If you scroll up and a message arrives, tap "Jump to latest". Older messages appear when you tap "Load earlier" at the top.” + “N new" when something is unread.” + “Open Tasks” + “What happens next: Everyone on the task sees your message. Yours sit on the right; others' on the left with their photo and name. The tab shows "Chat” + “What it's for: Ask a question or share a link on the task.” → /tasks [guide-purpose]
+  row “Good to know: While it is on hold, Start, Done and the stage ticks wait, and it is never late. Nothing to do until it is resumed.” + “Open My tasks” + “What happens next: When it is resumed you get a note with its deadline, and it is back in your list.” + “What it's for: Paused by the person who gave it: nothing is due until it resumes.” + “Whoever gave you a task can put it on hold, for example while the footage it needs is on its way. You get a quiet note with the reason. The task shows an amber “On hold” chip and a line with why.” → /tasks [guide-purpose]
+  row “Good to know: You do not create tasks yourself; you can suggest one.” + “Open Tasks” + “What happens next: An empty list says "Nothing on your list".” + “What it's for: See the work given to you, grouped by what needs you.” → /tasks [guide-purpose]
+
 == /me/guide
 title How MaxOff works
   heading “How MaxOff works” [page-header]
@@ -794,6 +1121,13 @@ title My tasks
   row Lamp site visit: “<time>” + “To do” + “Tomorrow” + “due <time>” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
   row Lamp fair visit: “All day” + “To do” + “Tomorrow” + “due <date>, <time>” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
 
+== /tasks/:taskDone › “what is folded away”
+address /tasks/:id
+title {task}
+about Archive the lamp rushes
+-- Work › Stages # of # ticked when the task was completed › Stages
+  text “{stage}” [task-stage] in a row
+
 == /tasks/:taskDone
 address /tasks/:id
 title {task}
@@ -825,6 +1159,30 @@ about Archive the lamp rushes
 -- Work › Stages # of # ticked when the task was completed
   button “Stages” [task-stages]
   text “# of # ticked when the task was completed” [task-stages]
+
+== /tasks/:taskFiles › “what is folded away”
+address /tasks/:id
+title {task}
+about Collect the lamp footage
+-- Work › Hand-in › Show all # · # left out › Left out
+  button “Put back” [handin-put-back] in a row
+  text “# MB” [handin-file] in a row
+  text “Left out” [status-badge-label] in a row
+  text “Moved to Drive's trash. It can be restored there for <length>.” [handin-file-note] in a row
+  text “Put back” [handin-put-back] in a row
+  text “left out by {person}” [handin-file] in a row
+  text “wrong take.mp#” [handin-file] in a row
+  row Tara: “# MB” + “Left out” + “Moved to Drive's trash. It can be restored there for <length>.” + “Put back” + “[Put back]” + “left out by {person}” + “wrong take.mp#” [handin-file]
+-- Work › Hand-in › Show all # · # left out › More files in v#
+  button “Leave out” [handin-leave-out] in a row
+  text “# MB” [handin-file] in a row
+  text “In Drive” [status-badge-label] in a row
+  text “Leave out” [handin-leave-out] in a row
+  text “Stills” [handin-file] in a row
+  text “photo#.jpg” [handin-file] in a row
+  text “setup.zip” [handin-file] in a row
+  row “# MB” + “In Drive” + “Leave out” + “Stills” + “[Leave out]” + “photo#.jpg” [handin-file]
+  row “# MB” + “In Drive” + “Leave out” + “[Leave out]” + “setup.zip” [handin-file]
 
 == /tasks/:taskFiles
 address /tasks/:id

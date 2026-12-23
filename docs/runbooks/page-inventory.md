@@ -109,8 +109,9 @@ files anybody can read, `owner`, `admin` and `crew` at 1280 and 375 px.
   notes, their part of the files stays as it was, and the first run after that judges them again. Every other page is
   judged always. Whoever changes one of these pages in those days looks at the notes, and runs `pnpm inventory` once more
   when the days are over.
-- **What it opens:** the ⋯ menus only, one of each kind a page. It takes about two minutes on two processors.
-- **What it leaves to the whole comparison:** what stands behind every other button (sheets, dialogs, folds, tabs, pickers);
+- **What it opens:** the ⋯ menus, one of each kind a page, and every part of a page that is folded away, all of them at
+  once at each width (in the files: “what is folded away”). It takes about two minutes on two processors.
+- **What it leaves to the whole comparison:** what stands behind every other button (sheets, dialogs, tabs, pickers);
   the other states of a task (new, late, on hold, sent back, cancelled…), of a client and of a project; the empty pages and
   the other days (scenes); other counts and fewer rows. So a big change of a screen still gets `scripts/page-inventory.sh`.
 - **Where it runs:** last in shard 15 (`working-hours-430`), both widths there. Its studio is a second organisation, after
