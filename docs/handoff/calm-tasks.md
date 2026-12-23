@@ -37,10 +37,12 @@ Owner and Admins: none added. Crew: **one**, the briefs, beside the unread count
 - The builder's walk: `e2e/walks/calm-tasks.walk.ts` (Preview → `walk`, `also=calm-tasks`, one run per role; read-only). It answers "Started working?" with Just looking, once (`role.ts`).
 - The Owner's walk on staging: `calm-tasks-items` makes its five "WALK tasks" (as `admin`, `owner`, `staff`, on the day of the walk), `calm-tasks-steps` walks the Owner's own steps on them (each role, laptop and 375 px, saves nothing), `calm-tasks-clear` takes them away.
 
-## Checked (22 Dec 2026, on the local build with made-up data)
-- The whole `pnpm check`, and `tasks-calm` and `today-calm` after the merge of `calm-today` (each width on its own database).
-- The Owner's walk script, every step, as Owner, Admin and Crew, at the laptop width and at 375 px with real taps; the branch preview's own walk comes after the push.
-- Beside the approved pictures (1280, 1440, 375, 430, dark): the same, except an Admin's phone, whose names are whole as asked. Light read too.
+## Checked (23 Dec 2026, on the local build with made-up data, `main` 4d2bd7ec merged)
+- The whole `pnpm check`: 4,271 unit tests, 9,534 pgTAP, build, first-load budgets.
+- Browser suites at 1280, 375 and 430: `tasks-calm` and `today-calm` (each width on its own database), `task-lists`, `type-first-tasks`, `tasks`, `dashboards`, `task-requests`, `first-wave`, and the loading outlines.
+- The live page (`main` 4d2bd7ec) and this one side by side on one day with every state, three roles, 1280 and 375 px, every heading, link, button and fact, and New task and Edit step by step: nothing is gone without the Owner's yes.
+- The Owner's own steps by script, each role, laptop and 375 px, on the data the walk makes.
+- Beside the approved pictures (1280, 1440, 375, 430, dark; light read too, 22 Dec): the same, except an Admin's phone, whose names are whole as asked, and what was put back.
 
 ## Not touched, on purpose
 Approvals, Calendar, the task page (their own passes). All tasks and Suggested tasks keep their rows.

@@ -767,31 +767,33 @@ test.describe("staff tasks, the flows", () => {
 
     // "Checking their day…" once had a line of its own, which left as the answer landed: a click aimed
     // at Reminders hit the field below (the next test, red on #240's run 50603928513).
-    test("their day's check never moves the form, at any text size", async ({ page }, info) => {
-      test.skip(info.project.name === "mobile-lg", "a laptop and 375 px cover it");
-      const staff = person("staff", info);
-      const coord = person("coord", info);
-      await page.goto("/tasks");
-      await page.getByRole("button", { name: "New task" }).click();
-      const dialog = formDialog(page);
-      await chooseTaskType(page, dialog, "Normal");
-      await openMoreOptions(dialog);
-      await addTaskPeople(page, dialog, [staff.name]);
-      // Three days apart: closer, both can land on the same Monday, and typing the same date again
-      // starts no check.
-      const days = [workingDay(22), workingDay(25)];
-      let round = 0;
-      const nextDay = () => dialog.getByLabel("Deadline").fill(days[round++ % 2]!);
-      const text = (size: string, letters: string) =>
-        page.evaluate(
-          ([percent, spacing]) => {
-            document.documentElement.style.fontSize = percent!;
-            document.documentElement.style.letterSpacing = spacing!;
-          },
-          [size, letters],
-        );
-      for (const people of [1, 2]) {
-        if (people === 2) await addTaskPeople(page, dialog, [coord.name]);
+    // A test each: every text size with every answer, for the two, is more than one test's time.
+    for (const people of [1, 2]) {
+      test(`their day's check never moves the form, at any text size: ${people} on it`, async ({
+        page,
+      }, info) => {
+        test.skip(info.project.name === "mobile-lg", "a laptop and 375 px cover it");
+        const staff = person("staff", info);
+        const coord = person("coord", info);
+        await page.goto("/tasks");
+        await page.getByRole("button", { name: "New task" }).click();
+        const dialog = formDialog(page);
+        await chooseTaskType(page, dialog, "Normal");
+        await openMoreOptions(dialog);
+        await addTaskPeople(page, dialog, [staff.name, coord.name].slice(0, people));
+        // Three days apart: closer, both can land on the same Monday, and typing the same date again
+        // starts no check.
+        const days = [workingDay(22), workingDay(25)];
+        let round = 0;
+        const nextDay = () => dialog.getByLabel("Deadline").fill(days[round++ % 2]!);
+        const text = (size: string, letters: string) =>
+          page.evaluate(
+            ([percent, spacing]) => {
+              document.documentElement.style.fontSize = percent!;
+              document.documentElement.style.letterSpacing = spacing!;
+            },
+            [size, letters],
+          );
         for (const [size, letters] of [
           ["100%", ""],
           // Another machine's letters are a little wider: the room is made of the words themselves.
@@ -805,19 +807,20 @@ test.describe("staff tasks, the flows", () => {
           }
         }
         await text("", "");
-      }
 
-      // The next change of people is the person's own, and their day is known by then: no room is left
-      // under the line, and the name says again what the list says of them.
-      await staysPut(page, dialog, { people: 2, answer: "free", at: "at the end" }, nextDay);
-      await dialog.getByRole("button", { name: `Remove ${coord.name}` }).click();
-      await expect(dialog.locator('[data-slot="task-assignee"]')).toContainText("Free");
-      const foot = async (slot: string) => {
-        const box = (await dialog.locator(`[data-slot="${slot}"]`).boundingBox())!;
-        return box.y + box.height;
-      };
-      expect(await foot("task-assignees")).toBeCloseTo(await foot("assign-hint"), 0);
-    });
+        if (people === 1) return;
+        // The next change of people is the person's own, and their day is known by then: no room is left
+        // under the line, and the name says again what the list says of them.
+        await staysPut(page, dialog, { people: 2, answer: "free", at: "at the end" }, nextDay);
+        await dialog.getByRole("button", { name: `Remove ${coord.name}` }).click();
+        await expect(dialog.locator('[data-slot="task-assignee"]')).toContainText("Free");
+        const foot = async (slot: string) => {
+          const box = (await dialog.locator(`[data-slot="${slot}"]`).boundingBox())!;
+          return box.y + box.height;
+        };
+        expect(await foot("task-assignees")).toBeCloseTo(await foot("assign-hint"), 0);
+      });
+    }
 
     test("Edit opens still: nothing moves as their day's check answers", async ({ page }, info) => {
       test.skip(info.project.name === "mobile-lg", "a laptop and 375 px cover it");
