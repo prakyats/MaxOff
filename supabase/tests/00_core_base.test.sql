@@ -234,7 +234,10 @@ insert into app_internal values
   -- holds outside people's names, so only handin_versions asks it, for the task's Admins)
   ('upload_way'), ('handin_actor'), ('handin_waits_for'), ('handin_link_files'), ('handin_space_held'), ('upload_was_gone'),
   -- v7.5: the limits on write, trigger functions nobody calls (migration v75_write_limits, pgTAP 202)
-  ('write_texts'), ('write_dates'), ('write_comment_pace');
+  ('write_texts'), ('write_dates'), ('write_comment_pace'),
+  -- v5.5 (ADR-0020): the shared half of drive_connect_complete's two signatures, which run as its owner
+  -- (migration drive_two_google_apps, pgTAP 211)
+  ('drive_connect_store');
   -- 3c.1 (contract migration): attendance_logout and logout_not_recorded are gone with the 2.x gate.
 select is(
   (select count(*) from pg_proc p
@@ -255,7 +258,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 182::bigint,
+             and p.proname in (select name from app_internal)), 183::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

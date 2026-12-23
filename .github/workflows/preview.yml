@@ -554,6 +554,10 @@ jobs:
           DRIVE_TOKEN_KEY: ${{ secrets.DRIVE_TOKEN_KEY }}
           # v4.5: the upload link's key (the owner's, staging's own; production's is separate).
           UPLOAD_LINK_KEY: ${{ secrets.UPLOAD_LINK_KEY }}
+          # v5.5 (ADR-0020), optional: the studio's own Google app and the key that reads public links.
+          GOOGLE_PERSONAL_CLIENT_ID: ${{ secrets.GOOGLE_PERSONAL_CLIENT_ID }}
+          GOOGLE_PERSONAL_CLIENT_SECRET: ${{ secrets.GOOGLE_PERSONAL_CLIENT_SECRET }}
+          GOOGLE_DRIVE_API_KEY: ${{ secrets.GOOGLE_DRIVE_API_KEY }}
         run: |
           set -euo pipefail
           for name in GOOGLE_OAUTH_CLIENT_ID GOOGLE_OAUTH_CLIENT_SECRET DRIVE_TOKEN_KEY UPLOAD_LINK_KEY; do
@@ -562,7 +566,11 @@ jobs:
               exit 1
             fi
           done
-          for name in GOOGLE_OAUTH_CLIENT_ID GOOGLE_OAUTH_CLIENT_SECRET DRIVE_TOKEN_KEY UPLOAD_LINK_KEY; do
+          names="GOOGLE_OAUTH_CLIENT_ID GOOGLE_OAUTH_CLIENT_SECRET DRIVE_TOKEN_KEY UPLOAD_LINK_KEY"
+          for name in GOOGLE_PERSONAL_CLIENT_ID GOOGLE_PERSONAL_CLIENT_SECRET GOOGLE_DRIVE_API_KEY; do
+            if [ -n "${!name:-}" ]; then names="$names $name"; else echo "$name is not set: left out."; fi
+          done
+          for name in $names; do
             printf '%s' "${!name}" | pnpm exec wrangler versions secret put "$name" --env staging \
               --message "Drive settings for previews (no deploy)" >/dev/null
             echo "Added $name to a new staging version (not deployed)."
@@ -581,8 +589,8 @@ jobs:
           ' "$RUNNER_TEMP/versions.json")"
           {
             echo "### Drive settings on the newest staging versions (names only)"; echo
-            echo "| Version | Tag / message | GOOGLE_OAUTH_CLIENT_ID | GOOGLE_OAUTH_CLIENT_SECRET | DRIVE_TOKEN_KEY | UPLOAD_LINK_KEY |"
-            echo "|---|---|:-:|:-:|:-:|:-:|"
+            echo "| Version | Tag / message | GOOGLE_OAUTH_CLIENT_ID | GOOGLE_OAUTH_CLIENT_SECRET | DRIVE_TOKEN_KEY | UPLOAD_LINK_KEY | GOOGLE_PERSONAL_CLIENT_ID | GOOGLE_PERSONAL_CLIENT_SECRET | GOOGLE_DRIVE_API_KEY |"
+            echo "|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|"
           } >>"$GITHUB_STEP_SUMMARY"
           for id in $ids; do
             pnpm exec wrangler versions view "$id" --env staging --json > "$RUNNER_TEMP/v.json"
@@ -591,7 +599,7 @@ jobs:
               const text = JSON.stringify(v);
               const has = (n) => (text.includes(`"${n}"`) ? "yes" : "no");
               const label = v.annotations?.["workers/tag"] ?? v.annotations?.["workers/message"] ?? "";
-              console.log(`| ${process.argv[2]} | ${String(label).slice(0, 40)} | ${has("GOOGLE_OAUTH_CLIENT_ID")} | ${has("GOOGLE_OAUTH_CLIENT_SECRET")} | ${has("DRIVE_TOKEN_KEY")} | ${has("UPLOAD_LINK_KEY")} |`);
+              console.log(`| ${process.argv[2]} | ${String(label).slice(0, 40)} | ${has("GOOGLE_OAUTH_CLIENT_ID")} | ${has("GOOGLE_OAUTH_CLIENT_SECRET")} | ${has("DRIVE_TOKEN_KEY")} | ${has("UPLOAD_LINK_KEY")} | ${has("GOOGLE_PERSONAL_CLIENT_ID")} | ${has("GOOGLE_PERSONAL_CLIENT_SECRET")} | ${has("GOOGLE_DRIVE_API_KEY")} |`);
             ' "$RUNNER_TEMP/v.json" "$id" | tee -a "$GITHUB_STEP_SUMMARY"
           done
 
