@@ -368,11 +368,8 @@ export async function makeRows(studio, { log = () => {} } = {}) {
   await start(ids.taskLate);
   await task("taskToday", "Export the lamp reel", { day: 0 });
   await start(ids.taskToday);
-  // Tomorrow morning: among the first lines of the Owner's week, while an Admin still has to check it.
-  await task("taskHandedIn", "Trim the lamp intro", {
-    day: 1,
-    more: { priority: "high", due_at: istAt(istDay(1), "09:30") },
-  });
+  // Due today, so it is among the first lines of the Owner's week while an Admin has to check it.
+  await task("taskHandedIn", "Trim the lamp intro", { day: 0, more: { priority: "high" } });
   await handIn(ids.taskHandedIn);
   await task("taskChecked", "Mix the lamp sound", { day: 1 });
   await handIn(ids.taskChecked);
