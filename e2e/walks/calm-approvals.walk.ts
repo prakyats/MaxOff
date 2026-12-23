@@ -304,10 +304,8 @@ test("the Crew's week: when, then the name, with the place and the client under 
   const api = await asMember(page);
   const visit = await taskNamed(api, VISIT);
   test.skip(!visit, NOT_MADE);
-  const screens = [["/my-day", "my-day-events"]];
-  // On a phone the Tasks tab has no such card.
-  if (!phone(info)) screens.push(["/tasks", "tasks-week"]);
-  for (const [path, slot] of screens) {
+  // Tasks' own week leaves out what its list says (the calm Tasks), so their tasks stand here alone.
+  for (const [path, slot] of [["/my-day", "my-day-events"]]) {
     await open(page, path!);
     const week = page.locator(`main [data-slot="${slot}"]:visible`);
     const line = (title: string) =>

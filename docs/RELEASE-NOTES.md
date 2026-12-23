@@ -4,9 +4,9 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## v4.13.0: The calm Approvals, with the Crew's week (`calm-approvals`)
+## v4.14.0: The calm Approvals, with the Crew's week (`calm-approvals`)
 
-**Not released yet.** Built on top of the calm Today. The Owner tags it after the phone walk
+**Not released yet.** Built on top of the calm Today and the calm Tasks. The Owner tags it after the phone walk
 (`docs/handoff/calm-approvals-owner-walk-script.md`).
 
 **What ships (the Owner's approved sample, version A, 22 Dec 2026):** the Owner's Approvals in the calm Today's rows. An
@@ -23,10 +23,10 @@ Admin's Approvals is exactly as it was.
   approved unseen. On-time days are still "Approve 5 on time…", with Undo.
 - **Today's Needs you reads as it does.** A tap on a line opens the same panels as on Approvals (a leave can be approved
   there, a task lists its files), and "3 days proposed absent" opens Approvals with all three in view.
-- **The Crew's "This week" is as calm as the Owner's** (approved as drawn, 23 Dec 2026), on My Day and, on a laptop, on Tasks:
-  "4 – 5 pm · Rooftop site visit" with the place and the client under it, "Due 6 pm · Menu reel, first cut", "Holiday ·
-  Christmas". The amber "Due" label, "until 5 pm" and the arrows are gone; the whole line opens. On Tasks an event now
-  says until when and for which client too.
+- **The Crew's "This week" on My Day is as calm as the Owner's** (approved as drawn, 23 Dec 2026): "4 – 5 pm · Rooftop site
+  visit" with the place and the client under it, "Due 6 pm · Menu reel, first cut", "Holiday · Christmas". The amber "Due"
+  label, "until 5 pm" and the arrows are gone; the whole line opens. On Tasks (laptop) the same line says a holiday or
+  their own leave: their tasks stand once, in the list beside it.
 - **Back on Today, which had left them out since v4.11.0** (the Owner's rule of 23 Dec 2026: nothing is lost without a yes):
   why someone asks to leave early, beside Approve; when an earlier day started; which day an expense is from and which half
   of a split day is comp leave; who has not noted a task ("Asha +2 not noted"); the emails held back always in view, with
@@ -35,6 +35,35 @@ Admin's Approvals is exactly as it was.
 - **On a closed month, Reports → Month opens Approvals again** from "2½ days not decided at close", as on an open month.
 
 **What the Crew will notice:** "This week" is shorter and quieter, and says the same.
+
+**After the release, on its own:** nothing runs. No migration.
+
+## v4.13.0: The calm Tasks (`calm-tasks`)
+
+**Not released yet.** After the calm Today and the calm Approvals. Release candidate: `calm-tasks` at the head named in the
+READY FOR OWNER post. The Owner tags it after the phone walk (`docs/handoff/calm-tasks-owner-walk-script.md`).
+
+**What ships (the Owner's approved sample, 22 Dec 2026):** one Tasks page a role. A task is listed once, and whatever a line
+leaves off is one tap in, with Back to the same place.
+- **The Owner's Tasks:** "Needs you" is a name and why it needs you ("To approve" and its deadline, "2 days late", or
+  "Not noted · 26 h" beside the photo of who hasn't). A shoot still to come says when it is ("Tomorrow, 2 pm").
+  "Open tasks" goes day by day, the time and then the name, beside it on a laptop. A task handed in whose day has gone by
+  says "Waiting for check".
+- **The Admin's Tasks:** every detail stays. A task waiting for their check is a row under "Needs you", so no line counts it
+  a second time and "Open tasks" no longer repeats it; "Urgent" and "High" and who still hasn't noted it stand on it. A shoot
+  that is late or not noted is under "Needs you" only, with everyone on it, and back under "Upcoming shoots and visits" once
+  it needs nobody. On a phone a task's name is never cut.
+- **The Crew's My tasks:** each task says who is with them and what to hand in, and nothing is cut. "This week" beside the
+  list (laptop) says only what the list doesn't: a holiday, their own leave.
+- **A shoot whose deadline is not its end** says both, on the Admin's and the Crew's rows and in All tasks ("Today · 2 – 4 pm ·
+  due 6 pm · Riverside Cafe"), as Today and My Day do.
+- **New task, "Who's on it?":** "Free" is said once, by the heading, and people go by first name, so more of them are in view.
+  Who is booked, by whom and when is still said.
+- **New task and Edit stay still while MaxOff checks someone's day** (Owner and Admins). The answer used to push the form
+  down, so a tap could land on the wrong field. In Edit, what is wrong with someone's day, and who is busy that day, is said
+  once, under the names.
+
+**What the Crew will notice:** My tasks tells them more on each task, as My Day does.
 
 **After the release, on its own:** nothing runs. No migration.
 

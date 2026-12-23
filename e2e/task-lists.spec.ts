@@ -2,10 +2,19 @@ import { type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { addISTDays, istInstant, istWeekday, systemClock, todayIST } from "../src/core/time";
+import {
+  addISTDays,
+  formatIST,
+  istDayStart,
+  istInstant,
+  istWeekday,
+  systemClock,
+  todayIST,
+} from "../src/core/time";
 
 import {
   expectBackStack,
+  hydrated,
   memberIdOf,
   pageHeader,
   removeClientFixture,
@@ -24,10 +33,12 @@ import {
  * The task lists, 4C (task 4.5; PRODUCT §4.6 "Tasks tab, first glance", §4.7 "Approvals", Kickoff
  * 4 decisions 5, 16, 17, 18; ADR-0013): Staff "My tasks" in its five groups with the Tasks badge,
  * a coordinator's freelancer's task "for Asha"; the Admin's "Needs you" (overdue, not noted past
- * the escalation time, the approvals row), the open tasks and the full list with each filter;
+ * the escalation time, the tasks waiting for their check), the open tasks and the full list with
+ * each filter;
  * the Admin's Approvals group (Approve with Undo, Approve all, a change request with a reason)
  * and the Approvals badge; installed at 375 and 430px, the back order of every new screen, sheet
- * and view control, and the screens at 130% and 200% text.
+ * and view control, and the screens at 130% and 200% text. What each role's rows say since the calm
+ * pages (owner, 22 Dec 2026) is in `tasks-calm.spec.ts`, which has the Owner's Tasks to itself.
  *
  * One set of people per project (`list-{staff,coord,admin}-<project>@maxoff.local` and the list
  * coordinator's freelancer, `supabase/seed.sql`). The tests of a project share them, so they run
@@ -288,9 +299,40 @@ test.describe("the task lists, the flows", () => {
     await expect(row).toContainText(`For ${who.freelancer.name}`);
     await expect(row).toContainText(`${who.freelancer.name} (freelancer)`);
     await expect(navBadge(page, info, "tasks")).toHaveText(/1/);
+
+    // Their shoot, noted for them: under Upcoming alone, and it says whose it is there too.
+    const [day] = (await eventDays(1)) as [string];
+    const shoot = await adminCreates(who.admin.email, {
+      title: `${prefix}freelance shoot`,
+      assignees: [who.freelancer.id],
+      due: istInstant(workingDay(8), "18:00"),
+      type: await taskTypeId("Shoot / Site Visit"),
+      more: {
+        event_date: day,
+        event_start_at: istInstant(day, "14:00"),
+        event_end_at: istInstant(day, "16:00"),
+        location: "Riverside Cafe",
+      },
+    });
+    await rpcAs(who.coord.email, PASSWORD, "task_acknowledge", {
+      task_id: shoot,
+      on_behalf_of: who.freelancer.id,
+    });
+    await page.reload();
+    await hydrated(page);
+    const shootRow = rowOf(page, `${prefix}freelance shoot`);
+    await expect(shootRow).toHaveCount(1);
+    await expect(section(page, "tasks-upcoming")).toContainText(`${prefix}freelance shoot`);
+    await expect(shootRow.locator('[data-slot="task-row-meta"]')).toContainText(
+      new RegExp(`Riverside Cafe\\s·\\s${escaped(who.freelancer.name)}\\s\\(freelancer\\)`),
+    );
+    await expect(shootRow.locator('[data-slot="task-row-note"]')).toHaveText(
+      `For ${who.freelancer.name}`,
+    );
+    await removeTasksTitled(prefix);
   });
 
-  test("an Admin: Needs you, the open tasks, the approvals row and every filter of the full list", async ({
+  test("an Admin: Needs you with the task to check, the open tasks and every filter of the full list", async ({
     page,
   }, info) => {
     const prefix = prefixOf(info);
@@ -378,13 +420,29 @@ test.describe("the task lists, the flows", () => {
     await expect(rowOf(page, `${prefix}quiet`)).toContainText(
       `${who.staff.name} hasn't noted it · 5 h`,
     );
-    await expect(section(page, "tasks-to-approve")).toHaveText(/1 task waiting for your approval/);
+    // The task waiting for the Admin's check is a row here, with its state (owner, 22 Dec 2026):
+    // no line beside it says it again.
+    const toCheck = rowOf(page, `${prefix}to check`);
+    await expect(needs.locator('[data-slot="task-row"]')).toHaveCount(3);
+    await expect(needs).toContainText(`${prefix}to check`);
+    await expect(toCheck).toHaveCount(1);
+    await expect(toCheck).toContainText("Waiting for check");
+    // The heading counts its rows: these three, and the row for anyone's suggestions to decide.
+    await expect
+      .poll(async () => {
+        const rows = needs.locator('[data-slot="task-row"], [data-slot="tasks-requests-waiting"]');
+        return `Needs you · ${await rows.count()}` === (await needs.locator("h2").innerText());
+      })
+      .toBe(true);
+    await expect(page.locator('[data-slot="tasks-to-approve"]')).toHaveCount(0);
     const open = section(page, "tasks-open");
-    for (const title of ["meeting", "to check", "freelance", "labelled"]) {
+    for (const title of ["meeting", "freelance", "labelled"]) {
       await expect(open).toContainText(`${prefix}${title}`);
     }
     // Listed once: a task under Needs you is not repeated among the open tasks.
-    await expect(open).not.toContainText(`${prefix}overdue`);
+    for (const title of ["overdue", "quiet", "to check"]) {
+      await expect(open).not.toContainText(`${prefix}${title}`);
+    }
     // The Approvals badge carries the task waiting for the Admin's check (decision 16).
     await expect(navBadge(page, info, "approvals")).toHaveText(/1/);
 
@@ -423,9 +481,13 @@ test.describe("the task lists, the flows", () => {
     await backControl(page).click();
     await expect(page).toHaveURL(/\/tasks$/);
 
-    // The approvals row opens Approvals, where the task waits for the Admin's check.
-    await section(page, "tasks-to-approve").click();
-    await expect(page).toHaveURL(/\/approvals$/);
+    // Its row opens the task, with what was handed in; Approvals has it too, where it is decided.
+    await toCheck.click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${handed}$`));
+    await expect(page.locator("main")).toContainText("Waiting for check");
+    await backControl(page).click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await page.goto("/approvals");
     await expect(page.locator('[data-slot="approval-group"][data-group="tasks"]')).toContainText(
       `${prefix}to check`,
     );
@@ -521,7 +583,8 @@ test.describe("the task lists, the flows", () => {
     // v6.5 S2 (owner 19 Dec 2026): the open event tasks the viewer sees from today to six days
     // ahead, soonest first; for Admins between Needs you and Open tasks, for the Crew first in My
     // tasks; listed once (the Crew keep "Not noted"); for every role an event task's row says its
-    // day, time and place instead of "Due …"; All tasks' column is "When".
+    // day, time and place instead of "Due …", and its deadline too when that is not its end (23 Dec
+    // 2026); All tasks' column is "When".
     const prefix = prefixOf(info);
     await removeTasksTitled(prefix);
     const who = people(info);
@@ -530,7 +593,10 @@ test.describe("the task lists, the flows", () => {
       await memberIdOf(who.coord.email),
     ];
     const [first, second] = (await eventDays(2)) as [string, string];
+    // Set by hand, days after the shoot and the visit: their rows say it beside the time.
     const due = istInstant(workingDay(8), "18:00");
+    const dueWords = `due ${formatIST(istDayStart(workingDay(8)), "EEE d MMM")}, 6 pm`;
+    const ownDeadline = escaped(dueWords).replaceAll(" ", "\\s");
     const shootType = await taskTypeId("Shoot / Site Visit");
     const cafe = await adminCreates(who.admin.email, {
       title: `${prefix}cafe shoot`,
@@ -549,7 +615,8 @@ test.describe("the task lists, the flows", () => {
     const meeting = await adminCreates(who.admin.email, {
       title: `${prefix}team meeting`,
       assignees: [staffId],
-      due,
+      // Its end, as New task sets it: the time says it alone.
+      due: istInstant(second, "11:00"),
       type: await taskTypeId("Meeting"),
       more: {
         event_date: second,
@@ -557,7 +624,7 @@ test.describe("the task lists, the flows", () => {
         event_end_at: istInstant(second, "11:00"),
       },
     });
-    // Not noted for five hours: past the Admin's escalation time, so it needs the Admin too.
+    // Not noted for five hours: past the Admin's escalation time, so it needs the Admin.
     await serviceUpdate(`task_assignees?task_id=eq.${meeting}`, {
       assigned_at: new Date(systemClock().getTime() - 5 * 3_600_000).toISOString(),
     });
@@ -588,20 +655,22 @@ test.describe("the task lists, the flows", () => {
         .locator('[data-slot="task-row-meta"]');
 
     // An Admin: the section between Needs you and Open tasks, soonest first (an all-day one
-    // before a timed one on its day); a row's one line is the time, place and people, no deadline.
+    // before a timed one on its day); a row's one line is the time, a deadline of its own, the place
+    // and the people.
     await signIn(page, who.admin.email, PASSWORD);
     await page.goto("/tasks");
     await expect
       .poll(() => titles("tasks-upcoming"))
-      .toEqual([`${prefix}cafe shoot`, `${prefix}site visit`, `${prefix}team meeting`]);
+      .toEqual([`${prefix}cafe shoot`, `${prefix}site visit`]);
     const cafeLine = metaOf("tasks-upcoming", `${prefix}cafe shoot`);
     await expect(cafeLine).toContainText(
-      new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe\\s·\\s${escaped(who.staff.name)}`),
+      new RegExp(
+        `${TWO_TO_FOUR.source}\\s·\\s${ownDeadline}\\s·\\sRiverside Cafe\\s·\\s${escaped(who.staff.name)}`,
+      ),
     );
-    await expect(cafeLine).not.toContainText("Due");
     // An empty place is left out.
-    await expect(metaOf("tasks-upcoming", `${prefix}team meeting`)).toContainText(
-      new RegExp(`${TEN_TO_ELEVEN.source}\\s·\\s${escaped(who.staff.name)}`),
+    await expect(metaOf("tasks-upcoming", `${prefix}site visit`)).toContainText(
+      new RegExp(`All day\\s·\\s${ownDeadline}\\s·\\sHarbour Road\\s·\\s`),
     );
     const needsBox = await section(page, "tasks-needs-you").boundingBox();
     const upcomingBox = await section(page, "tasks-upcoming").boundingBox();
@@ -609,7 +678,8 @@ test.describe("the task lists, the flows", () => {
     expect(needsBox!.y).toBeLessThan(upcomingBox!.y);
     expect(upcomingBox!.y).toBeLessThan(openBox!.y);
     // Listed once: Open tasks leaves Upcoming's out and keeps the shoot beyond six days, its row
-    // led by its day and place; the one that needs the Admin stays under Needs you, its time too.
+    // led by its day and place; the one that needs the Admin is under Needs you alone (owner, 22 Dec
+    // 2026), its time too, and an empty place left out.
     const open = section(page, "tasks-open");
     await expect(open).toContainText(`${prefix}far shoot`);
     for (const title of ["cafe shoot", "team meeting", "site visit"]) {
@@ -617,10 +687,13 @@ test.describe("the task lists, the flows", () => {
     }
     const farLine = metaOf("tasks-open", `${prefix}far shoot`);
     await expect(farLine).toContainText("All day · Hill Studio");
-    await expect(farLine).not.toContainText("Due");
+    await expect(farLine).not.toContainText(/due/i);
     const needsLine = metaOf("tasks-needs-you", `${prefix}team meeting`);
-    await expect(needsLine).toContainText(TEN_TO_ELEVEN);
-    await expect(needsLine).not.toContainText("Due");
+    await expect(needsLine).toContainText(
+      new RegExp(`${TEN_TO_ELEVEN.source}\\s·\\s${escaped(who.staff.name)}`),
+    );
+    await expect(needsLine).not.toContainText(/due/i);
+    await expect(rowOf(page, `${prefix}team meeting`)).toHaveCount(1);
 
     // All tasks: the column is "When", an event's cell its day, time and place; no client is "—".
     await section(page, "tasks-see-all").click();
@@ -630,8 +703,9 @@ test.describe("the task lists, the flows", () => {
       await expect(page.getByRole("columnheader", { name: "When" })).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "Deadline" })).toHaveCount(0);
       const tableRow = page.getByRole("row").filter({ hasText: `${prefix}cafe shoot` });
+      // The event's words, then the deadline on a line of its own.
       await expect(tableRow).toContainText(
-        new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe`),
+        new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe${ownDeadline}`),
       );
       await expect(tableRow).toContainText("—");
       await expect(tableRow).not.toContainText("No client");
@@ -641,7 +715,9 @@ test.describe("the task lists, the flows", () => {
           .getByRole("link")
           .filter({ hasText: `${prefix}cafe shoot` })
           .filter({ visible: true }),
-      ).toContainText(new RegExp(`${TWO_TO_FOUR.source}\\s·\\sRiverside Cafe`));
+      ).toContainText(
+        new RegExp(`${TWO_TO_FOUR.source}\\s·\\s${ownDeadline}\\s·\\sRiverside Cafe`),
+      );
     }
 
     // The Owner: no section on Tasks; All tasks says the event's time and place all the same.
@@ -671,7 +747,7 @@ test.describe("the task lists, the flows", () => {
     await expect(section(page, "tasks-group-not_noted")).toContainText(`${prefix}team meeting`);
     const notNotedLine = metaOf("tasks-group-not_noted", `${prefix}team meeting`);
     await expect(notNotedLine).toContainText(TEN_TO_ELEVEN);
-    await expect(notNotedLine).not.toContainText("Due");
+    await expect(notNotedLine).not.toContainText(/due/i);
     for (const group of ["due_today", "upcoming", "overdue", "changes_requested"]) {
       await expect(
         page
@@ -686,11 +762,26 @@ test.describe("the task lists, the flows", () => {
     await expect(page).toHaveURL(/\/tasks$/);
     await expect(section(page, "tasks-upcoming")).toBeVisible();
 
+    // The shoot's row says both, as the Admin's.
+    await expect(metaOf("tasks-upcoming", `${prefix}cafe shoot`)).toContainText(
+      new RegExp(`${TWO_TO_FOUR.source}\\s·\\s${ownDeadline}\\s·\\sRiverside Cafe`),
+    );
+
     // My Day: the not-noted meeting's row says its time, not "Due …".
     await page.goto("/my-day");
     const myDayLine = metaOf("my-day-group-not_noted", `${prefix}team meeting`);
     await expect(myDayLine).toContainText(TEN_TO_ELEVEN);
-    await expect(myDayLine).not.toContainText("Due");
+    await expect(myDayLine).not.toContainText(/due/i);
+
+    // Noted, it needs nobody: the Admin has it under Upcoming again, and nowhere else.
+    await rpcAs(who.staff.email, PASSWORD, "task_acknowledge", { task_id: meeting });
+    await page.context().clearCookies();
+    await signIn(page, who.admin.email, PASSWORD);
+    await page.goto("/tasks");
+    await expect
+      .poll(() => titles("tasks-upcoming"))
+      .toEqual([`${prefix}cafe shoot`, `${prefix}site visit`, `${prefix}team meeting`]);
+    await expect(rowOf(page, `${prefix}team meeting`)).toHaveCount(1);
     // Leave no bookings behind: later specs read these days' Busy lists.
     await removeTasksTitled(prefix);
   });
@@ -833,11 +924,13 @@ test.describe("the task lists, installed: back and large text", () => {
     await expect(group.locator('[data-slot="approval-count"]')).toHaveText("2");
   });
 
-  test("a row with two long chips keeps › on its title line, its chips on one line and its due time whole", async ({
+  test("a row with two long chips says its name whole, the chips one over the other and › beside it, the due time whole", async ({
     page,
   }, info) => {
     // The v1.8 design gate's follow-up (23 Oct): at 375 and 430 the chips cut the due time, a
     // chip's word wrapped and › dropped to a line of its own. The one row anatomy (`ListRow`).
+    // Since 22 Dec 2026 (the owner: "let the admin see the full … task name on the phone") the name
+    // wraps, so two chips stand one over the other and leave it its room.
     const prefix = prefixOf(info);
     await removeTasksTitled(prefix);
     const who = people(info);
@@ -874,19 +967,41 @@ test.describe("the task lists, installed: back and large text", () => {
     const geometry = await row.evaluate((li) => {
       const edges = (el: Element | null) => {
         const rect = el?.getBoundingClientRect();
-        return rect ? { top: rect.top, bottom: rect.bottom } : null;
+        return rect
+          ? { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right }
+          : null;
       };
+      const name = li.querySelector<HTMLElement>('[data-slot="task-row-title"]');
+      const words = document.createRange();
+      if (name) words.selectNodeContents(name);
+      const lines = [...words.getClientRects()];
       const meta = li.querySelector<HTMLElement>('[data-slot="task-row-meta"]');
-      const text = meta?.firstChild ?? null;
-      // The due time is the meta line's first part: "Due Mon 26 Oct, 6 pm".
-      const due = (text?.textContent ?? "").split(" · ")[0] ?? "";
+      // The due time is the meta line's first part: "Due Mon 26 Oct, 6 pm". Its words are held
+      // together in spans of their own, so the part ends in whichever text it reaches.
+      const due = (meta?.textContent ?? "").split(/\s·\s/)[0] ?? "";
       const range = document.createRange();
-      if (text) {
-        range.setStart(text, 0);
-        range.setEnd(text, due.length);
+      if (meta) {
+        range.setStart(meta, 0);
+        const texts = document.createTreeWalker(meta, NodeFilter.SHOW_TEXT);
+        for (let left = due.length; texts.nextNode();) {
+          const text = texts.currentNode as Text;
+          if (left <= text.length) {
+            range.setEnd(text, left);
+            break;
+          }
+          left -= text.length;
+        }
       }
       return {
-        title: edges(li.querySelector('[data-slot="list-row-title"]')),
+        name:
+          lines.length > 0
+            ? {
+                top: Math.min(...lines.map((line) => line.top)),
+                bottom: Math.max(...lines.map((line) => line.bottom)),
+              }
+            : null,
+        nameRight: Math.max(...lines.map((line) => line.right)),
+        nameCut: name ? name.scrollWidth > name.clientWidth + 1 : true,
         open: edges(li.querySelector('[data-slot="list-row-open"]')),
         chips: [...li.querySelectorAll('[data-slot="badge"]')].map((el) => edges(el)),
         labelLines: [...li.querySelectorAll('[data-slot="status-badge-label"]')].map(
@@ -898,26 +1013,29 @@ test.describe("the task lists, installed: back and large text", () => {
         metaTop: meta?.getBoundingClientRect().top ?? 0,
       };
     });
-    const titleLine = geometry.title;
+    const nameBox = geometry.name;
     const open = geometry.open;
-    expect(titleLine, "the title").not.toBeNull();
-    expect(open, "the ›").not.toBeNull();
-    if (!titleLine || !open) return;
-    const centre = (open.top + open.bottom) / 2;
-    expect(centre, "› sits on the title's line").toBeGreaterThanOrEqual(titleLine.top);
-    expect(centre, "› sits on the title's line").toBeLessThanOrEqual(titleLine.bottom);
     const [first, second] = geometry.chips;
-    expect(
-      Math.abs((first?.top ?? 0) - (second?.top ?? Number.NaN)),
-      "the chips share one line",
-    ).toBeLessThan(1);
+    expect(nameBox, "the name").not.toBeNull();
+    expect(open, "the ›").not.toBeNull();
+    if (!nameBox || !open || !first || !second) return;
+    expect(geometry.nameCut, "the name is whole").toBe(false);
+    expect(geometry.nameRight, "the name keeps clear of the chips").toBeLessThanOrEqual(
+      Math.min(first.left, second.left) + 0.5,
+    );
+    // Centred beside the name, as in the approved picture, never on a line of its own.
+    const centre = (open.top + open.bottom) / 2;
+    expect(centre, "› stands beside the name").toBeGreaterThanOrEqual(nameBox.top);
+    expect(centre, "› stands beside the name").toBeLessThanOrEqual(nameBox.bottom);
+    expect(second.top, "the chips stand one over the other").toBeGreaterThanOrEqual(first.bottom);
+    expect(Math.abs(first.right - second.right), "both at the row's right").toBeLessThan(1);
     expect(geometry.labelLines, "each chip's word is one line").toEqual([1, 1]);
     for (const chip of geometry.chips) {
       expect(chip?.bottom ?? Infinity, "the chips sit above the meta line").toBeLessThanOrEqual(
         geometry.metaTop + 1,
       );
     }
-    expect(geometry.due).toMatch(/^Due .*\d(?::\d\d)? [ap]m$/);
+    expect(geometry.due).toMatch(/^Due .*\d(?::\d\d)?\s[ap]m$/);
     expect(geometry.dueRight, `"${geometry.due}" is whole`).toBeLessThanOrEqual(
       geometry.metaRight + 0.5,
     );
@@ -965,11 +1083,12 @@ test.describe("the task lists, installed: back and large text", () => {
     await serviceUpdate(`task_assignees?task_id=eq.${id}`, {
       assigned_at: new Date(systemClock().getTime() - 30 * 3_600_000).toISOString(),
     });
-    for (const [email, paths] of [
-      [who.admin.email, ["/tasks", "/tasks/all", "/approvals"]],
-      [who.coord.email, ["/tasks", "/tasks/all"]],
+    for (const [email, password, paths] of [
+      [who.admin.email, PASSWORD, ["/tasks", "/tasks/all", "/approvals"]],
+      [who.coord.email, PASSWORD, ["/tasks", "/tasks/all"]],
+      [USERS.owner.email, USERS.owner.password, ["/tasks"]],
     ] as const) {
-      await signIn(page, email, PASSWORD);
+      await signIn(page, email, password);
       for (const path of paths) {
         await page.goto(path);
         await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);

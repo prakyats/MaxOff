@@ -19,7 +19,6 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import {
   ATTENTION_CHIPS,
-  FREE_LINE,
   PICKER_CHIP_LABELS,
   pickerCount,
   type PickerList,
@@ -35,7 +34,8 @@ export type PickerCheck = "idle" | "checking" | "ready" | "failed";
 
 /**
  * "Who's on it?" (v6.0 "Admin calendar", the owner-approved samples): the people, each with a
- * checkbox, their name and what their day holds at the task's time (`domain/people-picker.ts`).
+ * checkbox, their first name and what their day holds at the task's time
+ * (`domain/people-picker.ts`), each thing said once: "Free" is the heading's word.
  * An event's list is two groups, **Free then** and **Busy then** (a clash says the type, the
  * time and who booked it, with a "Clashes" chip; a full day of leave an "On leave" chip), and the
  * Owner, when not busy then, in a small **Owner** group after them (never "Free"); a deadline's
@@ -208,7 +208,7 @@ function PickerRowItem({
 }) {
   return (
     <li data-slot="picker-row" data-member={row.memberId} data-group={group}>
-      <label className="pressable-row has-aria-checked:bg-muted/60 flex min-h-14 cursor-pointer items-center gap-3 px-3 py-2">
+      <label className="pressable-row has-aria-checked:bg-muted/60 flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2">
         <Checkbox
           checked={checked}
           onCheckedChange={(value) => onToggle(row.memberId, value === true)}
@@ -217,7 +217,10 @@ function PickerRowItem({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm break-words">
             {/* The dot stays on the name's line, so a wrapped title never starts with "·". */}
-            <span className="font-medium">{row.name}</span>
+            <span aria-hidden className="font-medium" title={row.name} data-slot="picker-name">
+              {row.shown}
+            </span>
+            <span className="sr-only">{row.name}</span>
             {face?.meta ? (
               <>
                 <span className="text-muted-foreground">{"\u00a0·"} </span>
@@ -234,10 +237,7 @@ function PickerRowItem({
               <span
                 key={`${index}-${line}`}
                 data-slot="picker-line"
-                className={cn(
-                  "text-xs break-words",
-                  line === FREE_LINE ? "text-success" : "text-muted-foreground",
-                )}
+                className="text-muted-foreground text-xs break-words"
               >
                 {line}
               </span>

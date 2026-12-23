@@ -32,8 +32,10 @@ export type TaskListItem = FilterableTask & {
   id: string;
   title: string;
   stateLabel: string;
-  /** "Due Thu 1 Oct, 6:00 pm", or an event task's "Today · 2:00 pm – 4:00 pm · Studio" (S2). */
+  /** "Due Thu 1 Oct, 6 pm", or an event task's "Today · 2 – 4 pm · due 6 pm · Studio" (S2). */
   dueLabel: string;
+  /** An event whose deadline is not its end: the table's two lines ("Today · 2 – 4 pm", "due 6 pm"). */
+  ownDeadline: { event: string; due: string } | null;
   dueAt: string;
   /** "3 h late", "2 days late" when overdue, at render (PP-tasks-2); else null. */
   lateLabel: string | null;
@@ -166,9 +168,11 @@ export function TaskListTable({
       accessorKey: "dueAt",
       // v6.5 S2 (owner, 19 Dec 2026): it holds deadlines and event times ("Today · 2:00 pm – …").
       header: "When",
-      cell: ({ row }) => (
+      // A deadline of its own takes a second line, so the column stays as wide as the event's words.
+      cell: ({ row: { original: task } }) => (
         <span className="text-muted-foreground text-sm">
-          {row.original.dueLabel.replace(/^Due /, "")}
+          {task.ownDeadline?.event ?? task.dueLabel.replace(/^Due /, "")}
+          {task.ownDeadline ? <span className="block">{task.ownDeadline.due}</span> : null}
         </span>
       ),
       size: 170,

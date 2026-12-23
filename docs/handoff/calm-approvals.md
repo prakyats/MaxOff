@@ -14,7 +14,7 @@ Branch `calm-approvals`, on top of `calm-today`. **The calm Approvals** (owner-a
 
 ## The Crew's This week (its own commits; owner-approved as drawn, 23 Dec 2026)
 - **One kind of line** (`WhenAndName` in `modules/dashboards/components/day-blocks.tsx`): the Crew's full row is gone; theirs is Today's line with an optional second one (`detail`), and `whole` cuts nothing. `WeekVariant` says whose week it is (`full`, `agenda`): the "Calendar ›" beside the heading, the empty week's line and "See the week" depend on it, the line does not.
-- **The words are the data's** (`weekBlocks`): "4 – 5 pm" from `endAt`, "Due 6 pm", "Holiday", "On leave"; `agendaWords` is gone. Only the Crew's pages hand over `endAt` and `detail` (`tasks/own-week.ts`), so the Owner's and an Admin's Today keep the start alone. My Day and Tasks hand over the same.
+- **The words are the data's** (`weekBlocks`): "4 – 5 pm" from `endAt`, "Due 6 pm", "Holiday", "On leave"; `agendaWords` is gone. Only the Crew's pages hand over `endAt` and `detail` (`tasks/own-week.ts`), so the Owner's and an Admin's Today keep the start alone. My Day and Tasks hand over the same; since the calm Tasks (joined 23 Dec) Tasks' week leaves out what its list says (`said`), so there it is a holiday or their own leave.
 - **Their own leave keeps its sentence** ("All day · You're on leave · until Thu 24"; `weekBlocks`' `crew`). It was not in the picture, so the settled words stay (advisor, 23 Dec).
 - The loading picture (`ThisWeekSkeleton`) has the same line. No read added.
 

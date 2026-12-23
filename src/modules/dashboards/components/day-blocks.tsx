@@ -399,7 +399,7 @@ function WhenAndName({
   whole = false,
 }: {
   when: string;
-  title: string;
+  title: ReactNode;
   detail?: string | null | undefined;
   whole?: boolean;
 }) {
@@ -425,6 +425,83 @@ function WhenAndName({
         ) : null}
       </span>
     </>
+  );
+}
+
+/** One day of the Owner's open tasks (`AgendaTask`s in a `RowList`), headed as This week's days. */
+export function AgendaDay({
+  date,
+  label,
+  children,
+}: {
+  date: ISODate;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <li data-slot="task-day" data-date={date} className="@container/week flex flex-col">
+      <h3 className={WEEK_HEADING}>{label}</h3>
+      <ul className="flex flex-col pb-1.5">{children}</ul>
+    </li>
+  );
+}
+
+/**
+ * A task on an agenda (owner 22 Dec 2026, the Owner's Tasks): when, then the name, the same line as
+ * Today's This week. New comments and one word, "Urgent" or "High", only when it has them; `state`, a
+ * quiet word, only where the day would mislead (a task handed in, its day gone by: "Waiting for
+ * check"). Who is on it is read out and on hover, the rest is on the task's page.
+ */
+export function AgendaTask({
+  id,
+  when,
+  title,
+  who,
+  marker,
+  flag,
+  state,
+}: {
+  id: string;
+  /** "11 am" for a shoot, "Due 6 pm" for a deadline. */
+  when: string;
+  title: string;
+  who?: string | undefined;
+  marker?: ReactNode;
+  flag?: string | null;
+  state?: string | null;
+}) {
+  return (
+    <li data-slot="task-row" data-task={id}>
+      <DrillLink
+        href={`/tasks/${id}`}
+        {...(who ? { title: who } : {})}
+        className={cn(
+          "focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          AGENDA_ROW,
+        )}
+      >
+        <WhenAndName
+          when={when}
+          title={
+            <>
+              {title}
+              {who ? <span className="sr-only">, {who}</span> : null}
+            </>
+          }
+        />
+        {marker}
+        {flag || state ? (
+          <span className="flex shrink-0 flex-col items-end pt-0.5 text-xs">
+            {flag ? <span className="text-attention">{flag}</span> : null}
+            {state ? (
+              <span data-slot="agenda-state" className="text-muted-foreground">
+                {state}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+      </DrillLink>
+    </li>
   );
 }
 
@@ -540,11 +617,56 @@ export function CalendarHeaderLink() {
   );
 }
 
+/** One day of an agenda while it loads: its name, then its lines (`AGENDA_ROW`). */
+function AgendaDaySkeleton({ rows }: { rows: number }) {
+  return (
+    <li className="@container/week flex flex-col">
+      <div className={WEEK_HEADING}>
+        <Skeleton className="h-3 w-16" />
+      </div>
+      <div className="flex flex-col pb-1.5">
+        {Array.from({ length: rows }, (_, row) => (
+          <div key={row} className={AGENDA_ROW}>
+            <span className={cn("flex h-5 items-center", AGENDA_WHEN)}>
+              <Skeleton className="h-3 w-10" />
+            </span>
+            <span className="flex h-5 min-w-0 flex-1 items-center">
+              <Skeleton className="h-4 w-36 max-w-full" />
+            </span>
+          </div>
+        ))}
+      </div>
+    </li>
+  );
+}
+
+/** The Owner's open tasks while they load: a day after a day, `days` rows in each. */
+export function AgendaSkeleton({ days }: { days: readonly number[] }) {
+  return (
+    <ul
+      aria-hidden
+      data-slot="loading-agenda"
+      className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border"
+    >
+      {days.map((rows, day) => (
+        <AgendaDaySkeleton key={day} rows={rows} />
+      ))}
+    </ul>
+  );
+}
+
 /**
  * "This week" while the page loads, in the rows' own boxes: the Crew's heading with "Calendar ›" and
  * two days of one row; Today's agenda with no link beside its heading.
  */
-export function ThisWeekSkeleton({ variant = "full" }: { variant?: WeekVariant }) {
+export function ThisWeekSkeleton({
+  variant = "full",
+  nothing = false,
+}: {
+  variant?: WeekVariant;
+  /** One quiet line in place of the days: My tasks, whose list says most of the week. */
+  nothing?: boolean;
+}) {
   const agenda = variant === "agenda";
   return (
     <div aria-hidden className="flex min-w-0 flex-col gap-2" data-slot="loading-this-week">
@@ -552,27 +674,17 @@ export function ThisWeekSkeleton({ variant = "full" }: { variant?: WeekVariant }
         <Skeleton className="h-4 w-20" />
         {agenda ? null : <Skeleton className="h-4 w-20" />}
       </div>
-      <ul className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border">
-        {(agenda ? [3, 1] : [1, 1]).map((rows, day) => (
-          <li key={day} className="flex flex-col">
-            <div className={WEEK_HEADING}>
-              <Skeleton className="h-3 w-16" />
-            </div>
-            <div className="flex flex-col pb-1.5">
-              {Array.from({ length: rows }, (_, row) => (
-                <div key={row} className={AGENDA_ROW}>
-                  <span className={cn("flex h-5 items-center", AGENDA_WHEN)}>
-                    <Skeleton className="h-3 w-10" />
-                  </span>
-                  <span className="flex h-5 min-w-0 flex-1 items-center">
-                    <Skeleton className="h-4 w-36 max-w-full" />
-                  </span>
-                </div>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {nothing ? (
+        <div className="flex min-h-11 items-center">
+          <Skeleton className="h-4 w-40 max-w-full" />
+        </div>
+      ) : (
+        <ul className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border">
+          {(agenda ? [3, 1] : [1, 1]).map((rows, day) => (
+            <AgendaDaySkeleton key={day} rows={rows} />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -244,8 +244,8 @@ const FACT_ROW = "flex min-h-12 items-center gap-3 px-4 py-2";
 
 /**
  * A row of the Owner's Today that only opens (owner 22 Dec 2026): **a name, its one fact, ›**, the
- * same line as a Needs you row (`CompactLine`), with nothing to decide on it. Attention's rows and
- * the Owner's own tasks. `person` leads with the photo of whom it is about; when the title does not
+ * same line as a Needs you row (`CompactLine`), with nothing to decide on it. Attention's rows, the
+ * Owner's own tasks and the Owner's Tasks tab. `person` leads with the photo of whom it is about; when the title does not
  * name them, `personNamed` false says so to a screen reader and in the tooltip.
  */
 export function FactRow({
@@ -257,12 +257,16 @@ export function FactRow({
   personNamed = false,
   lead,
   title,
+  marker,
   fact,
   alert,
+  data,
 }: {
   slot: string;
   /** What the row is, for a screen's specs ("overdue", "not_noted"). */
   kind?: string;
+  /** More `data-*` attributes on the row, for a screen's specs (`{ "data-task": id }`). */
+  data?: { [key: `data-${string}`]: string | undefined };
   href: string;
   /** Its prefetch waits for this tab's (`tab-prefetch-gate.ts`; a task's row on Today). */
   waitForTab?: string | undefined;
@@ -271,6 +275,8 @@ export function FactRow({
   /** In the photo's place when the row is about no one person (`RowMark`). */
   lead?: ReactNode;
   title: string;
+  /** Beside the title: new comments. */
+  marker?: ReactNode;
   /** Plain words ("Today, 4:30 pm"). */
   fact?: string;
   /** A dot and words: what is wrong ("17 h late" red, "Not noted · 24 h" amber). */
@@ -278,7 +284,7 @@ export function FactRow({
 }) {
   const named = person && !personNamed ? person.name : null;
   return (
-    <li data-slot={slot} data-kind={kind} className="min-w-0">
+    <li {...data} data-slot={slot} data-kind={kind} className="min-w-0">
       <DrillLink
         href={href}
         {...(waitForTab ? { waitForTab } : {})}
@@ -297,12 +303,47 @@ export function FactRow({
               {named ? <span className="sr-only">, {named}</span> : null}
             </>
           }
+          marker={marker}
           detail={fact}
           waiting={alert}
         />
         <ChevronRightIcon className="text-faint size-4 shrink-0" aria-hidden />
       </DrillLink>
     </li>
+  );
+}
+
+/**
+ * `rows` skeleton rows of a `RowList` of `FactRow`s: the photo, the name and its fact, on one line
+ * from 26 rem and the fact under the name on a phone (`CompactLine`), then ›.
+ */
+export function FactRowsSkeleton({ rows }: { rows: number }) {
+  return (
+    <ul
+      aria-hidden
+      data-slot="loading-fact-rows"
+      className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border"
+    >
+      {Array.from({ length: rows }, (_, row) => (
+        <li key={row}>
+          {/* The row's box inside the divider, as the link's. */}
+          <div className={FACT_ROW}>
+            <span className="@container/line flex min-w-0 flex-1 items-center gap-3">
+              <Skeleton className="size-7 shrink-0 rounded-full" />
+              <span className="flex min-w-0 flex-1 flex-col @min-[26rem]/line:flex-row @min-[26rem]/line:justify-between">
+                <span className="flex h-5 min-w-0 items-center">
+                  <Skeleton className="h-3.5 w-44 max-w-full" />
+                </span>
+                <span className="flex h-5 min-w-0 items-center">
+                  <Skeleton className="h-3.5 w-36 max-w-full" />
+                </span>
+              </span>
+            </span>
+            <Skeleton className="size-4 shrink-0" />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
