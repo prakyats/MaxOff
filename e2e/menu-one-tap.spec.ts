@@ -236,6 +236,11 @@ test.describe("a phone's menu opens by one tap, and that tap chooses nothing", (
       await open(page, path);
       const opener = page.getByRole("button", { name }).first();
       await onlyOpens(page, opener, { clear: true });
+      // Greyed out, while something is saved: a finger's press still reaches the button, and opens nothing.
+      await opener.evaluate((button: HTMLButtonElement) => (button.disabled = true));
+      await finger(opener);
+      await page.waitForTimeout(800);
+      await expect(menu(page)).toHaveCount(0);
     }
     await rpcAs(owner.email, owner.password, "task_cancel", { task_id: task, reason: "A test's" });
   });
