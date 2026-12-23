@@ -53,8 +53,8 @@ export function useUploadLink({
   readAt: number;
   /** The link last made belongs to the version in view, not to one handed in before it. */
   inView: boolean;
-  /** Everyone who sent files for that version, on any of its links; null while the read doesn't say. */
-  senderIds: readonly string[] | null;
+  /** Everyone the read names for that version: something of theirs is in, on any of its links. */
+  senderIds: readonly string[];
   /** The versions before it: when each was handed in, and whoever sent files for it. */
   before: readonly { handedInAt: string | null; senders: readonly string[] }[];
   root: RefObject<HTMLElement | null>;

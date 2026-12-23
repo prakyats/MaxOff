@@ -11,6 +11,7 @@ import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time"
 import { E2E_DRIVE_TOKEN_KEY, FAKE_GOOGLE_URL } from "./fake-google-config";
 
 import {
+  animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
   hydrated,
@@ -611,6 +612,7 @@ test.describe("the approving Admin", () => {
     // ↗ and ✕ keep their own taps; the rest of the row opens the panel.
     await openRow(page, "C0071.MP4");
     await expect(panelRow(page, "C0071.MP4")).toContainText(/2\.2 GB · You · \d/);
+    await animationsSettled(page);
     await apart(
       panelRow(page, "C0071.MP4").getByRole("button", { name: /^Leave out/ }),
       panelRow(page, "C0071.MP4").getByRole("link", { name: /in Drive$/ }),

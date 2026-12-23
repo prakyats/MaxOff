@@ -22,7 +22,7 @@ Each line: **tap → you should see.**
 ## What differs from the pictures you approved
 - The empty chat box says "Message everyone on this task…" (your yes of 23 December; the pictures say "Message…").
 - On a laptop, opening a task counts its chat as read, because the chat is open beside the work (your yes of 23 December). What is new stands under a red "New" line.
-- Settings, Task types: "Has hand-in" is called "Takes files" (your yes of 23 December). What it does stays the same.
+- Settings, Task types: "Has hand-in" is called "Takes files" (your yes of 23 December). Turned off, nobody can add files or make an upload link on that type's tasks, so it stays on for "Shoot / Site Visit"; today a link can still be made there.
 - No "Paste a Drive link" yet: it comes in the next release. An empty card says "No files yet."
 - An Admin's files are one line each, as in the Uploads pictures you approved last.
 - What an older page said and the pictures left out is back, quietly: "in 2 days" after the deadline, who ticked a stage, and "Check before opening" beside a program or a web page.
@@ -34,7 +34,7 @@ Nothing is lost with these. Say so if you want one as it was.
 - **Remind** isn't shown when the only other person on the task is that Admin's own freelancer: the reminder only came back to them.
 - Files are listed **photo2 before photo10**, as on a computer.
 - The alert that the studio's **Drive is full** has new words, and comes also when Google itself says so. Still once a day at most.
-- While files are being sent, the browser asks **before closing MaxOff on any screen**, and the task's list reads itself again every 30 seconds at most.
+- While files are being sent, the browser asks **before closing MaxOff on any screen**, Sign out says that it stops them, and the task's list reads itself again every 30 seconds at most.
 - Four faults are mended: a file that couldn't start no longer holds Mark done and has **Try again**; a **seventh file at once** waits for its turn; **Try again** also comes when leaving out or putting back was cut off for 2 minutes; Drive's free space is read again before a file is refused.
 - **Who approves**, in Details: when the checking Admin also looks after a freelancer on the task, it says that you alone approve it. It already works that way; today the page promises a check that never comes.
 - **A shoot whose deadline is the moment it ends** says its day and time once. If it is late, the deadline shows.

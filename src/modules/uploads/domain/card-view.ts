@@ -73,7 +73,7 @@ export function senderWord(u: UploadCardUploader, now: Date, linkOpen: boolean):
 export function sendersInView(
   uploaders: readonly UploadCardUploader[],
   onLink: boolean,
-  named: readonly string[] | null,
+  named: readonly string[],
   before: readonly { handedInAt: string | null; senders: readonly string[] }[],
 ): UploadCardUploader[] {
   // A version not handed in, before the one in view: the task was cancelled, and they sent for that one.
@@ -81,7 +81,6 @@ export function sendersInView(
   const since = Math.max(0, ...before.map((version) => Date.parse(version.handedInAt ?? "") || 0));
   return uploaders.filter((sender) => {
     if (sender.currentLink && onLink) return true;
-    if (named === null) return false;
     if (named.includes(sender.id)) return true;
     return (
       !sender.currentLink &&

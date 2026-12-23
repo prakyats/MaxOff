@@ -548,8 +548,6 @@ describe("who sends for the version in view", () => {
     const uploaders = [old("sam", 5), old("jo", 90), old("kim", 30)];
     expect(ids(sendersInView(uploaders, true, [], before))).toEqual(["kim"]);
     expect(ids(sendersInView(uploaders, true, ["jo"], before))).toEqual(["jo", "kim"]);
-    // The read doesn't say: only those on the link.
-    expect(sendersInView(uploaders, true, null, before)).toEqual([]);
   });
 
   it("on a task cancelled with a version unfinished, they sent for that one", () => {

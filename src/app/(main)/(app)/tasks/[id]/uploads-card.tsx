@@ -84,8 +84,8 @@ export type UploadsCardProps = {
     readAt: number;
     /** The link last made belongs to the version in view. */
     inView: boolean;
-    /** Everyone who sent files for that version, on any of its links; null while the read doesn't say. */
-    senders: string[] | null;
+    /** Everyone the read names for that version: something of theirs is in, on any of its links. */
+    senders: string[];
     /** What of it was handed in with that version; null while the version is still open. */
     handedIn: { files: number; bytes: number } | null;
     /** Those of the version in view that came too late for it, or are to be done again. */
@@ -150,7 +150,7 @@ export function UploadsCard(props: UploadsCardProps) {
     initial: props.link?.card ?? null,
     readAt: props.link?.readAt ?? 0,
     inView: props.link?.inView ?? false,
-    senderIds: props.link?.senders ?? null,
+    senderIds: props.link?.senders ?? [],
     before: earlier.map((version) => ({
       handedInAt: version.handedInAt,
       senders: version.link?.senders.map((sender) => sender.id) ?? [],

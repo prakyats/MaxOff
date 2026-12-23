@@ -292,7 +292,7 @@ export async function UploadsSlot({
               readAt: now.getTime(),
               // Its senders are those on the link that works, and those the read names.
               inView: linkVersion === null,
-              senders: inView?.link?.senders.map((sender) => sender.id) ?? null,
+              senders: inView?.link?.senders.map((sender) => sender.id) ?? [],
               handedIn: read.taskOpen ? null : (inView?.link ?? NO_LINK_FILES),
               toSay: inView ? byLinkToSay(inView) : [],
             }
