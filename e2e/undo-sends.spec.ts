@@ -119,7 +119,11 @@ const LEAVING: { how: string; leave: (page: Page) => Promise<unknown> }[] = [
   { how: "the page is reloaded", leave: (page) => page.reload() },
 ];
 
-const LEAVE_ROWS = '[data-slot="approval-group"][data-group="leave"] [data-slot="approval-row"]';
+/** A person's leave rows: found by who they are, since a row says their first name alone. */
+const leaveRowsOf = (memberId: string) =>
+  `[data-slot="approval-group"][data-group="leave"] [data-slot="approval-row"][data-member="${memberId}"]`;
+/** Approvals with every leave in view: other specs' requests may wait before a test's own. */
+const APPROVALS = "/approvals?all=leave";
 
 test("Approve, tapped as the page starts: Undo takes it back; kept, it is sent however the page is left", async ({
   page,
@@ -145,18 +149,19 @@ test("Approve, tapped as the page starts: Undo takes it back; kept, it is sent h
           `leave_requests?member_id=eq.${id}&state=eq.approved&select=state`,
         )
       ).length;
-    const tapped = page.locator(`${LEAVE_ROWS}[data-state="approved"]`).filter({ hasText: name });
-    await tapAsItComesAlive(page, { rows: LEAVE_ROWS, text: name, button: "Approve" });
+    const tapped = page.locator(`${leaveRowsOf(id)}[data-state="approved"]`);
+    await tapAsItComesAlive(page, { rows: leaveRowsOf(id), text: "", button: "Approve" });
 
-    await page.goto("/approvals");
+    await page.goto(APPROVALS);
     await expect(tapped).toHaveCount(1);
-    await page.getByRole("button", { name: "Undo" }).click();
+    // The notice's own: a row is a button too, and says this person's first name.
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(tapped).toHaveCount(0);
     await expect(page.getByText("Already sent")).toHaveCount(0);
     expect(await approved(), "undone: nothing was recorded").toBe(0);
 
     for (const [n, { how, leave }] of LEAVING.entries()) {
-      await page.goto("/approvals");
+      await page.goto(APPROVALS);
       await expect(tapped).toHaveCount(1);
       await leave(page);
       await expect.poll(approved, `recorded when ${how}`).toBe(n + 1);
@@ -181,9 +186,9 @@ test("Approve, then a reload that reads the list first: the row goes by itself o
     end_date: addISTDays(from, 3),
   });
   const session = await ownSession(page, USERS.owner.email, USERS.owner.password);
-  await page.goto("/approvals");
+  await page.goto(APPROVALS);
   await hydrated(page);
-  const row = page.locator(LEAVE_ROWS).filter({ hasText: name });
+  const row = page.locator(leaveRowsOf(id));
   // The approval waits at the database, so the page that comes back is read before it is there.
   const approval = await holdReads("/rest/v1/rpc/leave_decide", session);
   try {
@@ -192,11 +197,8 @@ test("Approve, then a reload that reads the list first: the row goes by itself o
     await page.reload({ waitUntil: "commit" });
     // Seen in the frame that draws it: the approval must be recorded before the second reading.
     await page.waitForFunction(
-      ([rows, text]) =>
-        [...document.querySelectorAll(rows)].some(
-          (item) => item.textContent.includes(text) && item.matches('[data-state="waiting"]'),
-        ),
-      [LEAVE_ROWS, name] as const,
+      (waiting) => document.querySelector(waiting) !== null,
+      `${leaveRowsOf(id)}[data-state="waiting"]`,
     );
     await expect.poll(approval.caught, "the approval left with the page").toBe(true);
     approval.release();

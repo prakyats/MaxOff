@@ -42,3 +42,13 @@ export const APPROVAL_ROW_MIN_H = "min-h-14 md:min-h-12";
 export const APPROVAL_ROW_WRAP = "flex-wrap";
 export const APPROVAL_ROW_WORDS = "min-w-[min(100%,10rem)] flex-1";
 export const APPROVAL_ROW_BUTTON = "ms-auto my-1.5 shrink-0 md:my-1";
+
+/** A group on the Owner's Approvals: its heading's line, its card, and "Show all n" as its last row. */
+export const APPROVAL_LIST_HEADING =
+  "flex min-h-11 flex-wrap items-center justify-between gap-3 md:mb-1 md:min-h-9";
+/** Its quiet batch button's place, beside the heading ("Approve all…", "Approve 5 on time…"). */
+export const APPROVAL_LIST_ACTION = "ml-auto -me-1 shrink-0 text-sm";
+export const APPROVAL_LIST =
+  "border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border";
+export const APPROVAL_SHOW_ALL =
+  "text-muted-foreground flex min-h-11 w-full items-center justify-between gap-3 px-4 text-left text-sm";

@@ -1,31 +1,28 @@
-import { addISTDays, type ISODate, toISTDate } from "@/core/time";
+import { addISTDays, type ISODate, timeRange, toISTDate } from "@/core/time";
 
 import { clockWord, dayWord } from "./days";
 import type { LeaveDay } from "./today";
 
 /**
- * "This week" on the Owner's Today (the Today refresh, owner 2026-10-09; ROADMAP 6b.7), in the
- * **detailed layout** (the owner's final note, 2026-10-09): a block per day that has something
- * ("Today", "Tomorrow", "Wed 14 Oct"), its rows listed under it, each a time on the left ("All
- * day", "11:49 am") and words on the right:
+ * "This week" (the Today refresh, owner 2026-10-09; ROADMAP 6b.7): a block per day that has something
+ * ("Today", "Tomorrow", "Wed 14 Oct"), its rows listed under it. **Every row is one line, when and what
+ * it is called** (owner 22 Dec 2026: "a task name is enough"; the Crew's since 23 Dec 2026), and what it
+ * is stands in the time's place, so no row needs a label:
  *
- * - a holiday ("All day" · "Holiday: Diwali");
- * - a person's approved leave on consecutive days, **one row** in the block of its first day
- *   ("All day" · "Prakyat on leave", "Prakyat on leave · until Thu 15"; the block's heading
- *   already names the first day, PP-today-4; the Owner sees names, as on the calendar; the
- *   reader's own reads "You're on leave");
- * - each event task by its time and title (and its place), opening the task (the calendar's
- *   order: all-day first, then by time);
- * - each of the day's other deadlines **by name** ("6:00 pm" · "Test 4", a "Due" chip; PP-today-4),
- *   opening the task, by time.
+ * - a holiday ("Holiday" · "Diwali");
+ * - a person's approved leave on consecutive days, **one row** in the block of its first day ("On leave"
+ *   · "Prakyat until Thu 15"; the block's heading already names the first day, PP-today-4; the Owner
+ *   sees names, as on the calendar; an Admin's own reads "You", a Crew member's keeps its sentence, "You're
+ *   on leave · until Thu 15");
+ * - each event task by its time and title, opening the task (the calendar's order: all-day first, then
+ *   by time). **The Crew's** says until when ("4 – 5 pm") and, under the name, where and for whom: they
+ *   need it to turn up;
+ * - each of the day's other deadlines **by name** ("Due 6 pm" · "Test 4"; PP-today-4), opening the task,
+ *   by time.
  *
  * Days with nothing are left out. At most `WEEK_DAYS_SHOWN` days and `WEEK_ROWS_SHOWN` rows, then
  * "See the week" (the calendar's week). Pure, so it is unit-tested; the caller hands over the
- * calendar's own days (`buildCalendar`).
- *
- * **Two ways to draw it** (owner 22 Dec 2026, the calm Today): the Crew's rows in full (My Day, My
- * tasks), and the Owner's and an Admin's Today as a short **agenda**, when and the name alone
- * (`agendaWords`).
+ * calendar's own days (`buildCalendar`) and decides what an event says beside its name (`endAt`, `detail`).
  */
 
 /** At most this many day blocks show before "See the week". */
@@ -81,35 +78,49 @@ export type WeekDay = {
   /** The open tasks due that day that are not events (the calendar's "3 due"), each by name. */
   due: readonly { id: string; title: string; dueAt: string }[];
   /** The day's event tasks, in the calendar's order (all-day first, then by time). */
-  events: readonly { id: string; title: string; startAt: string | null; detail?: string | null }[];
+  events: readonly WeekEvent[];
 };
 
-/** A row: the time column, the words, where a tap goes, and what it is. */
+type WeekEvent = {
+  id: string;
+  title: string;
+  startAt: string | null;
+  /** Given for the Crew: the row then says from when until when. */
+  endAt?: string | null;
+  /** Given for the Crew: the line under the name (the place, the client, whose it is). */
+  detail?: string | null;
+};
+
+/** A row: what stands in the time's place, the words, where a tap goes, and what it is. */
 export type WeekRow = {
   kind: "holiday" | "leave" | "event" | "due";
-  /** "All day", "11:49 am", "6:00 pm". */
+  /** "4 pm", "4 – 5 pm", "All day", "Due 6 pm", "Holiday", "On leave". */
   when: string;
   title: string;
-  /** A second, muted line: an event's place, whose it is. */
+  /** A second, muted line. */
   detail?: string | null;
   href: string;
   key: string;
-  /** A leave row's parts, for the agenda: the name alone, the span's end, the kind of leave. */
-  leave?: { who: string; until: string | null; kind: "leave" | "half_day" | "comp_leave" };
-  /** A holiday row's own name ("Diwali"), for the agenda. */
-  holiday?: string;
 };
 
 /** A day's block: its word and its rows. */
 export type WeekBlock = { date: ISODate; label: string; rows: WeekRow[] };
 
-const LEAVE_PHRASE: Record<"leave" | "half_day" | "comp_leave", string> = {
-  leave: "on leave",
-  half_day: "on a half day",
-  comp_leave: "on comp leave",
+type LeaveKind = "leave" | "half_day" | "comp_leave";
+
+/** In the time's place, beside whose it is ("On leave" · "Meera until Fri 16"). */
+const LEAVE_WORDS: Record<LeaveKind, string> = {
+  leave: "On leave",
+  half_day: "Half day",
+  comp_leave: "On leave",
 };
 
-type LeaveKind = keyof typeof LEAVE_PHRASE;
+/** The Crew's own, in full ("All day" · "You're on leave · until Thu 24"). */
+const CREW_OWN_LEAVE: Record<LeaveKind, string> = {
+  leave: "You're on leave",
+  half_day: "You're on a half day",
+  comp_leave: "You're on comp leave",
+};
 
 function leaveKind(value: string | null): LeaveKind | null {
   return value === "leave" || value === "half_day" || value === "comp_leave" ? value : null;
@@ -164,15 +175,24 @@ export function leaveSpans(
   return spans;
 }
 
+/**
+ * An event's time: "4 pm", "4 – 5 pm" when its end is given. An hour and its am or pm stay together, so a
+ * long range ("11:30 am – 12:30 pm") breaks after its dash in the narrow column.
+ */
+function eventWhen({ startAt, endAt }: WeekEvent): string {
+  if (!startAt) return "All day";
+  if (!endAt) return clockWord(startAt);
+  return timeRange(startAt, endAt).replace(/(\d) ([ap]m)/g, "$1\u00a0$2");
+}
+
 /** A day's rows: the holiday, the leave starting that day (by name), the events, the deadlines. */
 function dayRows(day: WeekDay, leave: readonly WeekRow[], today: ISODate): WeekRow[] {
   const rows: WeekRow[] = [];
   if (day.holiday !== null) {
     rows.push({
       kind: "holiday",
-      when: "All day",
-      title: `Holiday: ${day.holiday}`,
-      holiday: day.holiday,
+      when: "Holiday",
+      title: day.holiday,
       href: dayHref(day.date, today),
       key: `holiday-${day.date}`,
     });
@@ -181,7 +201,7 @@ function dayRows(day: WeekDay, leave: readonly WeekRow[], today: ISODate): WeekR
   for (const event of day.events) {
     rows.push({
       kind: "event",
-      when: event.startAt ? clockWord(event.startAt) : "All day",
+      when: eventWhen(event),
       title: event.title,
       detail: event.detail ?? null,
       href: `/tasks/${event.id}`,
@@ -194,7 +214,7 @@ function dayRows(day: WeekDay, leave: readonly WeekRow[], today: ISODate): WeekR
   for (const task of due) {
     rows.push({
       kind: "due",
-      when: clockWord(task.dueAt),
+      when: `Due ${clockWord(task.dueAt)}`,
       title: task.title,
       href: `/tasks/${task.id}`,
       key: `due-${task.id}`,
@@ -214,8 +234,10 @@ export function weekBlocks(input: {
   leave: readonly LeaveDay[];
   nameOf: (memberId: string) => string;
   today: ISODate;
-  /** The reader: their own leave reads "You're on leave". */
+  /** The reader: their own leave reads "You". */
   selfId?: string;
+  /** My Day and Tasks: the reader's own leave in full, "You're on leave · until Thu 24". */
+  crew?: boolean;
   /** Rows before "See the week" (the Owner's Today: `OWNER_WEEK_ROWS`; else `WEEK_ROWS_SHOWN`). */
   rows?: number;
 }): { blocks: WeekBlock[]; hidden: number } {
@@ -242,22 +264,21 @@ export function weekBlocks(input: {
         ? null
         : `until ${shortDay(span.to, input.today)}${goesOn ? " or later" : ""}`;
     const rows = leaveByDay.get(span.from) ?? [];
+    const own = span.memberId === input.selfId;
     rows.push({
       kind: "leave",
-      when: "All day",
-      title: [
-        `${span.memberId === input.selfId ? "You're" : span.name} ${LEAVE_PHRASE[span.kind]}`,
-        until,
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      ...(own && input.crew
+        ? {
+            when: "All day",
+            title: [CREW_OWN_LEAVE[span.kind], until].filter(Boolean).join(" · "),
+          }
+        : {
+            // Their own comp leave says so; another person's reads as leave.
+            when: own && span.kind === "comp_leave" ? "Comp leave" : LEAVE_WORDS[span.kind],
+            title: [own ? "You" : span.name, until].filter(Boolean).join(" "),
+          }),
       href: dayHref(span.from, input.today),
       key: `leave-${span.memberId}-${span.from}`,
-      leave: {
-        who: span.memberId === input.selfId ? "You" : span.name,
-        until,
-        kind: span.kind,
-      },
     });
     leaveByDay.set(span.from, rows);
   }
@@ -296,6 +317,8 @@ export function ownWeekDays(input: {
     title: string;
     eventDate: ISODate;
     eventStartAt: string | null;
+    /** The Crew's (`WeekEvent`): until when, and the line under the name. */
+    endAt?: string | null;
     detail?: string | null;
   }[];
   due: readonly { id: string; title: string; dueAt: string }[];
@@ -314,6 +337,7 @@ export function ownWeekDays(input: {
         id: event.id,
         title: event.title,
         startAt: event.eventStartAt,
+        endAt: event.endAt ?? null,
         detail: event.detail ?? null,
       }));
     days.push({
@@ -341,21 +365,4 @@ export function ownLeaveDays(
     }
   }
   return days;
-}
-
-/**
- * One line of the agenda (the Owner's and an Admin's Today, owner 22 Dec 2026: "a task name is
- * enough"): when, then what it is called. A deadline says "Due 6 pm"; a holiday and someone's leave
- * say so in the time's place ("Holiday" · "Diwali", "On leave" · "Meera until Fri 16"), so no row
- * needs a chip. Everything else is one tap in.
- */
-export function agendaWords(row: WeekRow): { when: string; title: string } {
-  if (row.holiday !== undefined) return { when: "Holiday", title: row.holiday };
-  if (row.leave) {
-    return {
-      when: row.leave.kind === "half_day" ? "Half day" : "On leave",
-      title: [row.leave.who, row.leave.until].filter(Boolean).join(" "),
-    };
-  }
-  return { when: row.kind === "due" ? `Due ${row.when}` : row.when, title: row.title };
 }
