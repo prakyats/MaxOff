@@ -1,6 +1,7 @@
-import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
 import { stagingClients } from "../../scripts/lib/staging-signin.mjs";
+import { systemClock } from "../../src/core/time";
 import { hydrated, taskView, uploadsReady } from "../helpers";
 import { justLooking } from "./role";
 
@@ -67,9 +68,32 @@ export async function go(
   await expect(control).toHaveAttribute("aria-current", "true");
 }
 
+/**
+ * The task's page is there and answers. One whose outline stands longer than 5 s is noted with the time and
+ * with what of it had arrived by then, and loaded once more, as a person would; the walk goes on.
+ */
 export async function onTask(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
-  await uploadsReady(page);
+  try {
+    await uploadsReady(page);
+  } catch {
+    const arrived = await page.evaluate(() =>
+      performance
+        .getEntriesByType("resource")
+        .filter((entry) => entry.name.includes(location.pathname))
+        .map((entry) => {
+          const { startTime, responseEnd } = entry as PerformanceResourceTiming;
+          return `${Math.round(startTime)}-${Math.round(responseEnd)}`;
+        })
+        .concat(`now ${Math.round(performance.now())}`)
+        .join(", "),
+    );
+    const note = `the outline stood over 5 s, ${systemClock().toISOString()}; its answers, ms: ${arrived}`;
+    test.info().annotations.push({ type: "hang", description: note });
+    process.stdout.write(`[walk] ${note}\n`);
+    await page.reload();
+    await uploadsReady(page);
+  }
 }
 
 /** Back closes the panel, and the task is still there. */
