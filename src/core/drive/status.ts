@@ -177,6 +177,11 @@ export function outcomeLine(
           : `${say}, or disconnect first to use another one.`,
       };
     }
+    case "folder_not_seen":
+      return {
+        tone: "error",
+        text: "Nothing has changed, and files are saved as before. MaxOff's folder can't be seen through the studio's own Google app yet. Reconnect again in a few minutes.",
+      };
     case "disconnected":
       return {
         tone: "success",

@@ -78,6 +78,9 @@ describe("the Drive status in words", () => {
     expect(outcomeLine("another_account", { email: expected, own: false })?.text).toBe(
       "That was another Google account, so nothing has changed. Reconnect with studio@example.com, or disconnect first to use another one.",
     );
+    // The own app doesn't see MaxOff's folder: what is true now, and what to do.
+    expect(outcomeLine("folder_not_seen")?.tone).toBe("error");
+    expect(outcomeLine("folder_not_seen")?.text).toMatch(/^Nothing has changed.*Reconnect again/);
     expect(outcomeLine(null)).toBeNull();
   });
 });
