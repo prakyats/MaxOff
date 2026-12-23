@@ -330,21 +330,14 @@ describe("the Attendance group's rows", () => {
     expect(row({ workDate: "2026-09-30" })).toBe("Present · Wed 30 Sep");
   });
 
-  it("writes the Owner's Today row's one fact, what and when (22 Dec 2026)", () => {
+  it("writes the Owner's Today row's one fact, what and when, as he walked it (23 Dec 2026)", () => {
     // A proposed absence from the 23:59 job: which day.
     expect(
       pendingDetail(
         pending({ submittedChoice: null, finalStatus: "absent", workDate: "2026-10-08" }),
         "2026-10-09",
       ),
-    ).toBe("Absent · Thu 8");
-    // A late start says how late, and today when.
-    expect(
-      pendingDetail(
-        pending({ workDate: "2026-10-09", startedAt: "2026-10-09T04:54:00Z", lateMinutes: 24 }),
-        "2026-10-09",
-      ),
-    ).toBe("24 min late · started 10:24 am");
+    ).toBe("Absent (proposed) · Thu 8");
     // Today's day, started at 10:12 IST (04:42Z): the start is why it is not among the on-time ones.
     expect(
       pendingDetail(
@@ -368,7 +361,7 @@ describe("the Attendance group's rows", () => {
         pending({ workDate: "2026-10-09", submittedChoice: "half_day", startedAt: null }),
         "2026-10-09",
       ),
-    ).toBe("Half day · Today");
+    ).toBe("Half day · today");
   });
 
   it("orders oldest first: by date, then by when it was sent", () => {
@@ -686,7 +679,7 @@ describe("pendingDayRows (L8: one row per person on the Owner's Today)", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({
       kind: "person",
-      person: { memberName: "PShetty", label: "3 days absent" },
+      person: { memberName: "PShetty", label: "3 days proposed absent" },
     });
     expect(rows[0]?.kind === "person" && rows[0].person.days.map((d) => d.id)).toEqual([
       "1",
@@ -704,17 +697,6 @@ describe("pendingDayRows (L8: one row per person on the Owner's Today)", () => {
       pending({ id: "2", submittedChoice: null }),
     ]);
     expect(mixed[0]?.kind === "person" && mixed[0].person.label).toBe("2 days to review");
-  });
-
-  it("says how many of them started late: one late day alone says so too", () => {
-    const label = (...days: Parameters<typeof pending>[0][]) => {
-      const [row] = pendingDayRows(days.map((day, at) => pending({ id: String(at), ...day })));
-      return row?.kind === "person" ? row.person.label : null;
-    };
-    expect(label({ lateMinutes: 31 }, {})).toBe("2 days present, 1 late");
-    expect(label({ lateMinutes: 31 }, { lateMinutes: 12 }, { submittedChoice: null })).toBe(
-      "3 days to review, 2 late",
-    );
   });
 
   it("says a late start's own line in the panel: by how much, and why", () => {

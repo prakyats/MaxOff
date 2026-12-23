@@ -19,9 +19,8 @@ Admin's Approvals is exactly as it was.
 - **A leave can be approved in its panel too,** as attendance, expenses and tasks already could.
 - **Approve all is quieter:** "Approve all…" beside the heading. It opens the whole group before it asks, so nothing is
   approved unseen. On-time days are still "Approve 5 on time…", with Undo.
-- **Today's Needs you says the same words:** "Absent" (that MaxOff proposed it is in the panel), a late start as "31 min
-  late · started 10:31 am", and an expense without "No receipt" (it is in the panel too, before Approve). Extra work,
-  expenses and someone with several days end in ›; "3 days absent" opens Approvals with all three in view.
+- **Today's Needs you reads as it does.** A tap on a line opens the same panels as on Approvals (a leave can be approved
+  there, a task lists its files), and "3 days proposed absent" opens Approvals with all three in view.
 - **From Everyone today a line opens the person's attendance** (someone on leave: their leave). It always opened their leave.
   A person's month opens all their tasks.
 - **The Crew's "This week" is as calm as the Owner's** (approved as drawn, 23 Dec 2026), on My Day and, on a laptop, on Tasks:
@@ -29,7 +28,7 @@ Admin's Approvals is exactly as it was.
   Christmas". The amber "Due" label, "until 5 pm" and the arrows are gone; the whole line opens. On Tasks an event now
   says until when and for which client too.
 
-**What the Crew will notice:** "This week" is shorter and quieter, and says the same. Their own comp leave says so there.
+**What the Crew will notice:** "This week" is shorter and quieter, and says the same.
 
 **After the release, on its own:** nothing runs. No migration.
 

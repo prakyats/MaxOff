@@ -12,7 +12,7 @@ Each step: **do this → you should see this.**
 5. **Tap "Approve all…"** beside a heading → the whole group is open behind the question. Tap **Cancel**: nothing is approved.
 6. **Expenses or Extra work** → the line ends in ›, with no button. Tap it: you decide in the panel.
 7. **Tasks: tap one that was handed in with files** → the files are listed by name. **Tap a file** → it opens in Drive. Come back to MaxOff.
-8. **Open Today** → Needs you says the same words, and the same panels open.
+8. **Open Today** → Needs you reads as you know it. **Tap a line** → the same panel as on Approvals. Swipe back.
 
 ## As the test Admin, on the phone (30 seconds)
 9. **Open Approvals** → exactly as before: Review and Approve on each task.
@@ -27,7 +27,7 @@ Each step: **do this → you should see this.**
 ## Differences from the pictures you approved
 - "Waiting 1 day" starts with a capital, as on Today.
 - A group you opened with "Show all n" is folded again when you come back from a person's page, as "See all" on Today.
-- From Today, a line like "3 days absent" opens Approvals with every one of that person's days in view.
+- From Today, a line like "3 days proposed absent" opens Approvals with every one of that person's days in view.
 - "Approve all…" opens the whole group before it asks, so nothing is approved unseen. The pictures didn't show that moment.
 - A request to leave early keeps its reason in full and both buttons on the line; on a phone the buttons are under the words.
 - Lines the pictures didn't show, in the same style: a day off worked, comp leave, a change to a leave, someone who left early without an answer.

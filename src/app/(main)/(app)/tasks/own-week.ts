@@ -117,6 +117,7 @@ export function ownWeek(input: {
     nameOf: () => "You",
     today,
     selfId: viewerId,
+    crew: true,
   });
 }
 

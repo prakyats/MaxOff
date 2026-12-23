@@ -72,11 +72,11 @@ export function ApprovalListSkeleton({
   );
 }
 
-/** What a row will say and its button (none: it only opens), where the page already knows them. */
+/** What a row will say and its button, where the page already knows them. */
 export type ApprovalRowWords = Pick<
   ComponentProps<typeof CompactLine>,
   "kind" | "title" | "marker" | "detail" | "waiting" | "person"
-> & { button?: string };
+> & { button: string };
 
 /** `CompactLine`'s words as the skeleton's bars: hidden, each keeping its own place and lines. */
 const WORDS_AS_BARS = cn(
@@ -100,78 +100,69 @@ export function ApprovalRowSkeletons({
 }: {
   rows: number | readonly ApprovalRowWords[];
   avatars?: boolean;
-  /** A number of rows that only open: › in the button's place (known words say so themselves). */
+  /** The rows only open: › in the button's place. */
   opens?: boolean;
 }) {
   const each: readonly (ApprovalRowWords | null)[] =
     typeof rows === "number" ? Array.from({ length: rows }, () => null) : rows;
   const photo = avatars ? <Skeleton className="size-7 shrink-0 rounded-full" /> : null;
-  return each.map((words, i) => {
-    const onlyOpens = words ? words.button === undefined : opens;
-    return (
-      <li
-        key={i}
-        aria-hidden
-        data-slot="loading-approval-row"
-        className={cn(
-          "flex min-w-0 items-center gap-x-3",
-          !onlyOpens && "pr-4",
-          APPROVAL_ROW_MIN_H,
-          APPROVAL_ROW_WRAP,
-        )}
-      >
-        <div
-          className={cn(
-            "flex items-center gap-2 py-2 pl-4",
-            APPROVAL_ROW_WORDS,
-            onlyOpens && "pr-4",
-          )}
-        >
-          {words ? (
-            <span className={cn("flex min-w-0 flex-1", WORDS_AS_BARS)}>
-              <CompactLine
-                lead={photo}
-                kind={words.kind}
-                title={words.title}
-                marker={words.marker}
-                detail={words.detail}
-                waiting={words.waiting}
-                person={words.person ?? false}
-              />
-            </span>
-          ) : (
-            <span className="@container/line flex min-w-0 flex-1 items-center gap-3">
-              {photo}
-              <span className="flex min-w-0 flex-1 flex-col @min-[26rem]/line:flex-row @min-[26rem]/line:justify-between">
-                <span className="flex h-5 min-w-0 items-center">
-                  <Skeleton className="h-3.5 w-20 max-w-full" />
-                </span>
-                <span className="flex h-5 min-w-0 items-center">
-                  <Skeleton className="h-3.5 w-36 max-w-full" />
-                </span>
-              </span>
-            </span>
-          )}
-          {onlyOpens ? <ChevronRightIcon className="text-faint size-4 shrink-0" /> : null}
-        </div>
-        {onlyOpens ? null : words ? (
-          // The button's own width, so the words beside it wrap where they will.
-          <span
-            className={cn(
-              buttonVariants(),
-              "bg-muted text-transparent motion-safe:animate-pulse",
-              "h-11 border-transparent md:h-8",
-              APPROVAL_ROW_BUTTON,
-            )}
-          >
-            {words.button}
+  return each.map((words, i) => (
+    <li
+      key={i}
+      aria-hidden
+      data-slot="loading-approval-row"
+      className={cn(
+        "flex min-w-0 items-center gap-x-3",
+        !opens && "pr-4",
+        APPROVAL_ROW_MIN_H,
+        APPROVAL_ROW_WRAP,
+      )}
+    >
+      <div className={cn("flex items-center gap-2 py-2 pl-4", APPROVAL_ROW_WORDS, opens && "pr-4")}>
+        {words ? (
+          <span className={cn("flex min-w-0 flex-1", WORDS_AS_BARS)}>
+            <CompactLine
+              lead={photo}
+              kind={words.kind}
+              title={words.title}
+              marker={words.marker}
+              detail={words.detail}
+              waiting={words.waiting}
+              person={words.person ?? false}
+            />
           </span>
         ) : (
-          <Skeleton className={cn("h-11 w-21 rounded-lg md:h-8 md:w-18", APPROVAL_ROW_BUTTON)} />
+          <span className="@container/line flex min-w-0 flex-1 items-center gap-3">
+            {photo}
+            <span className="flex min-w-0 flex-1 flex-col @min-[26rem]/line:flex-row @min-[26rem]/line:justify-between">
+              <span className="flex h-5 min-w-0 items-center">
+                <Skeleton className="h-3.5 w-20 max-w-full" />
+              </span>
+              <span className="flex h-5 min-w-0 items-center">
+                <Skeleton className="h-3.5 w-36 max-w-full" />
+              </span>
+            </span>
+          </span>
         )}
-      </li>
-    );
-  });
+        {opens ? <ChevronRightIcon className="text-faint size-4 shrink-0" /> : null}
+      </div>
+      {opens ? null : words ? (
+        // The button's own width, so the words beside it wrap where they will.
+        <span
+          className={cn(
+            buttonVariants(),
+            "bg-muted text-transparent motion-safe:animate-pulse",
+            "h-11 border-transparent md:h-8",
+            APPROVAL_ROW_BUTTON,
+          )}
+        >
+          {words.button}
+        </span>
+      ) : (
+        <Skeleton className={cn("h-11 w-21 rounded-lg md:h-8 md:w-18", APPROVAL_ROW_BUTTON)} />
+      )}
+    </li>
+  ));
 }
 
 // Its own file, with no "use client" (6.0): a loading screen that draws it must not pull the

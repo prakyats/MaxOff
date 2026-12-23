@@ -212,7 +212,7 @@ test("a long group shows its oldest three; Show all n opens it in place, and App
   await hydrated(page);
   await expect(rows).toHaveCount(3);
 
-  // A link that names the group opens it in full (Today's "3 days absent" names Attendance).
+  // A link that names the group opens it in full (Today's "3 days proposed absent" names Attendance).
   await openToday(page, info, "/approvals?all=leave");
   await expect(rows).toHaveCount(6);
 

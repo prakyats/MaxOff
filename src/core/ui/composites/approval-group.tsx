@@ -73,11 +73,11 @@ export { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line"
  *   count, then **one line a row**, a name and its one fact (`CompactLine`). A tap on the line opens the
  *   review, where the rest is; the one outlined button is **Approve**. A group whose decisions all need
  *   thought (Extra work, Expenses) passes no `approve`, and its rows end in ›. More than four rows show
- *   the oldest three, then **Show all n**, in place and kept in the address, so Back finds it open.
- *   "Approve all…" is a quiet button beside the heading: nothing on the page is solid, the one solid
- *   Approve is in the panel.
- * - **`layout="rows"`, the Owner's Today** (owner 2026-10-09): the same rows as `<li>`s for a list the
- *   caller draws, so every group's rows share one list with no headings. No Approve all.
+ *   the oldest three, then **Show all n**, in place (Back folds them again). "Approve all…" is a quiet
+ *   button beside the heading: nothing on the page is solid, the one solid Approve is in the panel.
+ * - **`layout="rows"`, the Owner's Today** (owner 2026-10-09, walked 23 Dec 2026): the same line as `<li>`s
+ *   for a list the caller draws, so every group's rows share one list with no headings, each with **one**
+ *   outlined button: Approve, or Review where the decision needs the panel. No Approve all.
  * - **`layout="group"`, an Admin's Approvals**: every detail in the row and two actions, **Review** and
  *   **Approve** ("admins are supposed to approve only the tasks", owner 22 Dec 2026). The heading's
  *   **Approve all n** is the screen's one solid button (C2, ADR-0015); a single waiting row carries it.
@@ -163,7 +163,7 @@ export function ApprovalGroup<T>({
   // Approve all's question, for the rows that stood there when it was asked.
   const [asking, setAsking] = useState<{ open: boolean; ids: string[] }>({ open: false, ids: [] });
   // `list`: a long group opens folded, unless the link that led here names it (`?all=attendance`, from
-  // Today's "3 days absent"). One shown in full stays so while the screen is open: a request that arrives
+  // Today's "3 days proposed absent"). One shown in full stays so while the screen is open: a request that arrives
   // meanwhile never folds rows away under the thumb. The address is only read here, never written: one
   // changed by hand is unsafe beside a live refresh (docs/IDEAS.md, 23 Dec 2026, "Back can stay on…").
   const linked = useSearchParams().get("all") === id;
@@ -275,6 +275,7 @@ export function ApprovalGroup<T>({
       error={errors[row.id]}
       onReview={() => onReview(row.id)}
       onApprove={approve ? () => approveOne(row) : null}
+      review={layout === "rows" && !approve}
       onIntent={onIntent ? () => onIntent(row.id) : undefined}
     />
   );
@@ -500,11 +501,12 @@ export function ApprovalListHeading({
 
 /**
  * One waiting item as the Owner's row (`list`, `rows`): the row itself opens the review; the one button
- * beside it approves (with Undo). When the decision needs the review there is no button and the row
- * ends in ›. The words are `CompactLine`'s: the name or title, its one fact ("Absent · Thu 8 Oct"), and
- * from a day how long it has waited ("Waiting 1 day" amber, red from three). Approve is the neutral
- * outline in every row (§14.1: no solid button repeated down a list). At the default text size the row
- * is `APPROVAL_ROW_MIN_H` tall, so the loading screen traces it (`ApprovalRowsSkeleton`).
+ * beside it approves (with Undo). When the decision needs the review, a row of Approvals has no button
+ * and ends in ›, and Today's has the same outline saying Review. The words are `CompactLine`'s: the name
+ * or title, its one fact ("Absent · Thu 8 Oct"), and from a day how long it has waited ("Waiting 1 day"
+ * amber, red from three). The button is the neutral outline in every row (§14.1: no solid button
+ * repeated down a list). At the default text size the row is `APPROVAL_ROW_MIN_H` tall, so the loading
+ * screen traces it (`ApprovalRowsSkeleton`).
  */
 function CompactRow({
   row,
@@ -515,6 +517,7 @@ function CompactRow({
   error,
   onReview,
   onApprove,
+  review,
   onIntent,
 }: {
   row: ApprovalRow;
@@ -525,9 +528,12 @@ function CompactRow({
   error: string | undefined;
   onReview: () => void;
   onApprove: (() => void) | null;
+  /** With no Approve: a Review button (Today) instead of ›. */
+  review: boolean;
   onIntent: (() => void) | undefined;
 }) {
   const waiting = held ? { label: "Approved", tone: "muted" as const } : row.waiting;
+  const onlyOpens = !onApprove && !review;
   return (
     <li
       data-slot="approval-row"
@@ -537,7 +543,7 @@ function CompactRow({
       {...intentHandlers(onIntent)}
       className={cn(
         "flex min-w-0 items-center gap-x-3 transition-opacity duration-300",
-        onApprove && "pr-4",
+        !onlyOpens && "pr-4",
         APPROVAL_ROW_MIN_H,
         APPROVAL_ROW_WRAP,
         held && "opacity-50",
@@ -551,7 +557,7 @@ function CompactRow({
         className={cn(
           "pressable-row focus-visible:ring-ring flex items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
           APPROVAL_ROW_WORDS,
-          !onApprove && "pr-4",
+          onlyOpens && "pr-4",
         )}
       >
         <CompactLine
@@ -564,7 +570,7 @@ function CompactRow({
           waiting={waiting}
           person={byPerson}
         />
-        {onApprove ? null : <ChevronRightIcon aria-hidden className="text-faint size-4 shrink-0" />}
+        {onlyOpens ? <ChevronRightIcon aria-hidden className="text-faint size-4 shrink-0" /> : null}
       </button>
       {onApprove ? (
         <Button
@@ -575,6 +581,15 @@ function CompactRow({
           className={APPROVAL_ROW_BUTTON}
         >
           Approve
+        </Button>
+      ) : review ? (
+        <Button
+          variant="secondary"
+          onClick={onReview}
+          disabled={held}
+          className={APPROVAL_ROW_BUTTON}
+        >
+          Review
         </Button>
       ) : null}
     </li>

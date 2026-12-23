@@ -7,10 +7,14 @@ import { type ApprovalWaiting, CompactLine } from "@/core/ui/composites/compact-
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { type AvatarPerson } from "@/core/ui/composites/person-avatar";
 import {
+  APPROVAL_ROW_BUTTON,
   APPROVAL_ROW_MIN_H,
+  APPROVAL_ROW_WORDS,
+  APPROVAL_ROW_WRAP,
   CARD_ROW_TITLE,
   CARD_ROW_TRAILING,
 } from "@/core/ui/composites/row-metrics";
+import { buttonVariants } from "@/core/ui/primitives/button-variants";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 /**
@@ -189,9 +193,9 @@ export function MoreRow({
 
 /**
  * One person's several approvals folded into one row of the Owner's Today Needs you (L8): the name,
- * what is waiting ("5 days absent") and how long the oldest has waited. The row opens
- * Approvals, where each day is decided, and says so with ›, as every row with nothing to approve on
- * it. Shaped as the approval row beside it (`ApprovalGroup` layout "rows"), so the list reads as one.
+ * what is waiting ("5 days proposed absent") and how long the oldest has waited, with Review, the
+ * same outline as a single row's. The whole row opens Approvals, where each day is decided. Shaped as
+ * the compact approval row beside it (`ApprovalGroup` layout "rows"), so the list reads as one.
  */
 export function ApprovalPersonRow({
   href,
@@ -212,12 +216,24 @@ export function ApprovalPersonRow({
       <Link
         href={href}
         className={cn(
-          "pressable-row focus-visible:ring-ring flex min-w-0 items-center gap-2 px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-inset",
+          "pressable-row focus-visible:ring-ring flex min-w-0 items-center gap-x-3 pr-4 outline-none focus-visible:ring-2 focus-visible:ring-inset",
           APPROVAL_ROW_MIN_H,
+          APPROVAL_ROW_WRAP,
         )}
       >
-        <CompactLine avatar={person} title={name} detail={detail} waiting={waiting} person />
-        <ChevronRightIcon className="text-faint size-4 shrink-0" aria-hidden />
+        <span className={cn("flex items-center gap-2 py-2 pl-4", APPROVAL_ROW_WORDS)}>
+          <CompactLine avatar={person} title={name} detail={detail} waiting={waiting} person />
+        </span>
+        {/* Drawn as the rows' buttons beside it, 44 px on a phone too (the whole row is the link). */}
+        <span
+          className={cn(
+            buttonVariants({ variant: "secondary" }),
+            APPROVAL_ROW_BUTTON,
+            "h-11 md:h-8",
+          )}
+        >
+          Review
+        </span>
       </Link>
     </li>
   );

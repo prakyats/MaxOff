@@ -88,19 +88,23 @@ describe("ApprovalGroup, the Owner's list", () => {
     expect(html).not.toContain("(proposed)");
   });
 
-  it("ends a row that needs its panel in ›, with no button", () => {
-    const html = renderToStaticMarkup(
-      <ApprovalGroup
-        id="expenses"
-        heading="Expenses"
-        noun={{ one: "claim", other: "claims" }}
-        rows={rows(2)}
-        onReview={() => undefined}
-        layout="list"
-      />,
-    );
-    expect(html).not.toContain(">Approve<");
-    expect(times(html, "lucide-chevron-right")).toBe(2);
+  it("ends a row that needs its panel in ›, with no button; on Today it keeps its Review button", () => {
+    const claims = (layout: "list" | "rows") =>
+      renderToStaticMarkup(
+        <ApprovalGroup
+          id="expenses"
+          heading="Expenses"
+          noun={{ one: "claim", other: "claims" }}
+          rows={rows(2)}
+          onReview={() => undefined}
+          layout={layout}
+        />,
+      );
+    expect(claims("list")).not.toMatch(/>(Approve|Review)</);
+    expect(times(claims("list"), "lucide-chevron-right")).toBe(2);
+    expect(claims("rows")).not.toContain(">Approve<");
+    expect(times(claims("rows"), ">Review<")).toBe(2);
+    expect(claims("rows")).not.toContain("lucide-chevron-right");
   });
 
   it("says the kind once: in the heading here, in the row on Today, which has no heading", () => {

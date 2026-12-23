@@ -15,7 +15,13 @@ import { toastResult } from "@/core/ui/toast";
 import { displayName } from "@/core/lib/display-name";
 
 import { approveExpenseClaim, rejectExpenseClaim } from "../actions/claims";
-import { claimDate, claimDetail, type ExpenseClaim, formatRupees } from "../domain/claims";
+import {
+  claimDate,
+  claimDetail,
+  claimShort,
+  type ExpenseClaim,
+  formatRupees,
+} from "../domain/claims";
 
 export type PendingClaim = ExpenseClaim & {
   memberName: string;
@@ -76,7 +82,7 @@ export function PendingClaimsGroup({
             name: claim.memberName,
             avatarFileId: claim.memberAvatarFileId ?? null,
           },
-          subtitle: claimDetail(claim),
+          subtitle: preview ? claimDetail(claim) : claimShort(claim),
           approvedLabel: "",
           waiting: waiting[claim.id],
         }))}

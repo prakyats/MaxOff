@@ -280,7 +280,7 @@ describe("a reader's own week (My Day, an Admin's Today; FINAL 8)", () => {
     expect(days[2]?.due.map((task) => task.title)).toEqual(["Poster"]);
   });
 
-  it('reads the reader\'s own leave as "You", spans as one row, and says which leave it is', () => {
+  it('reads the reader\'s own leave as one row a span: "You" for an Admin, in full for the Crew', () => {
     const leave = ownLeaveDays(
       "me",
       [
@@ -296,17 +296,16 @@ describe("a reader's own week (My Day, an Admin's Today; FINAL 8)", () => {
       "2026-10-14",
       "2026-10-15",
     ]);
-    const { blocks } = weekBlocks({
-      days: week(),
-      leave,
-      nameOf: () => "You",
-      today: TODAY,
-      selfId: "me",
-    });
-    expect(text(blocks)).toEqual([
+    const input = { days: week(), leave, nameOf: () => "You", today: TODAY, selfId: "me" };
+    expect(text(weekBlocks(input).blocks)).toEqual([
       "Today: On leave You until Tomorrow",
       "Wed 14 Oct: Half day You",
-      "Thu 15 Oct: Comp leave You",
+      "Thu 15 Oct: On leave You",
+    ]);
+    expect(text(weekBlocks({ ...input, crew: true }).blocks)).toEqual([
+      "Today: All day You're on leave · until Tomorrow",
+      "Wed 14 Oct: All day You're on a half day",
+      "Thu 15 Oct: All day You're on comp leave",
     ]);
   });
 });

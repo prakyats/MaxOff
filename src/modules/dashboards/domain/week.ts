@@ -12,7 +12,8 @@ import type { LeaveDay } from "./today";
  * - a holiday ("Holiday" · "Diwali");
  * - a person's approved leave on consecutive days, **one row** in the block of its first day ("On leave"
  *   · "Prakyat until Thu 15"; the block's heading already names the first day, PP-today-4; the Owner
- *   sees names, as on the calendar; the reader's own reads "You");
+ *   sees names, as on the calendar; an Admin's own reads "You", a Crew member's keeps its sentence, "You're
+ *   on leave · until Thu 15");
  * - each event task by its time and title, opening the task (the calendar's order: all-day first, then
  *   by time). **The Crew's** says until when ("4 – 5 pm") and, under the name, where and for whom: they
  *   need it to turn up;
@@ -105,14 +106,21 @@ export type WeekRow = {
 /** A day's block: its word and its rows. */
 export type WeekBlock = { date: ISODate; label: string; rows: WeekRow[] };
 
-/** In the time's place. Someone else's comp leave is leave; the reader's own says which it is. */
-const LEAVE_WORDS: Record<"leave" | "half_day" | "comp_leave", { own: string; others: string }> = {
-  leave: { own: "On leave", others: "On leave" },
-  half_day: { own: "Half day", others: "Half day" },
-  comp_leave: { own: "Comp leave", others: "On leave" },
+type LeaveKind = "leave" | "half_day" | "comp_leave";
+
+/** In the time's place, beside whose it is ("On leave" · "Meera until Fri 16"). */
+const LEAVE_WORDS: Record<LeaveKind, string> = {
+  leave: "On leave",
+  half_day: "Half day",
+  comp_leave: "On leave",
 };
 
-type LeaveKind = keyof typeof LEAVE_WORDS;
+/** The Crew's own, in full ("All day" · "You're on leave · until Thu 24"). */
+const CREW_OWN_LEAVE: Record<LeaveKind, string> = {
+  leave: "You're on leave",
+  half_day: "You're on a half day",
+  comp_leave: "You're on comp leave",
+};
 
 function leaveKind(value: string | null): LeaveKind | null {
   return value === "leave" || value === "half_day" || value === "comp_leave" ? value : null;
@@ -228,6 +236,8 @@ export function weekBlocks(input: {
   today: ISODate;
   /** The reader: their own leave reads "You". */
   selfId?: string;
+  /** My Day and Tasks: the reader's own leave in full, "You're on leave · until Thu 24". */
+  crew?: boolean;
   /** Rows before "See the week" (the Owner's Today: `OWNER_WEEK_ROWS`; else `WEEK_ROWS_SHOWN`). */
   rows?: number;
 }): { blocks: WeekBlock[]; hidden: number } {
@@ -257,8 +267,15 @@ export function weekBlocks(input: {
     const own = span.memberId === input.selfId;
     rows.push({
       kind: "leave",
-      when: LEAVE_WORDS[span.kind][own ? "own" : "others"],
-      title: [own ? "You" : span.name, until].filter(Boolean).join(" "),
+      ...(own && input.crew
+        ? {
+            when: "All day",
+            title: [CREW_OWN_LEAVE[span.kind], until].filter(Boolean).join(" · "),
+          }
+        : {
+            when: LEAVE_WORDS[span.kind],
+            title: [own ? "You" : span.name, until].filter(Boolean).join(" "),
+          }),
       href: dayHref(span.from, input.today),
       key: `leave-${span.memberId}-${span.from}`,
     });

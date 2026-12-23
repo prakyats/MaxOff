@@ -690,21 +690,21 @@ test.describe("the Owner's Today (6.2)", () => {
       for (const row of measured) {
         // The kind's words. v1.9 W4 Q2: early-leave requests too ("Leaving early", "Left early"),
         // first. An attendance day, extra work and a task have none: their own words say it ("Absent
-        // · Mon 21", "Overtime 2 h · Sun 20", "Due Mon 21 Dec").
+        // (proposed) · Mon 21", "Overtime 2 h · Sun 20", "Due Mon 21 Dec").
         expect(["Leaving early", "Left early", "", "Leave", "Expense"]).toContain(row.kind);
-        // One button, Approve, outlined and neutral in every row: no solid button repeated down the
-        // list (owner 2026-10-09, ARCHITECTURE §14.1), and a 44px target on a phone. Where the
-        // decision needs the review there is none: the row opens it, and ends in › (owner 22 Dec 2026).
+        // One button: Approve, or Review where the decision needs the review. Outlined and neutral in
+        // every row, Approve and Review alike: no solid button repeated down the list (owner
+        // 2026-10-09, ARCHITECTURE §14.1), and a 44px target on a phone.
+        expect(row.buttons).toHaveLength(1);
         const [button] = row.buttons;
-        if (row.group === "extra-work" || row.group === "expenses") {
-          expect(row.buttons).toEqual([]);
-        } else {
-          expect(row.buttons).toHaveLength(1);
-          expect(button?.label).toBe("Approve");
-          expect(button?.variant).toBe("secondary");
-          if (isPhone(info)) {
-            expect(button?.height ?? 0, "Approve is a 44px target").toBeGreaterThanOrEqual(44);
-          }
+        expect(button?.label).toBe(
+          row.group === "extra-work" || row.group === "expenses" ? "Review" : "Approve",
+        );
+        expect(button?.variant).toBe("secondary");
+        if (isPhone(info)) {
+          expect(button?.height ?? 0, `${button?.label} is a 44px target`).toBeGreaterThanOrEqual(
+            44,
+          );
         }
         // The name and its one fact: side by side where the row is wide, the fact under the name on
         // a phone (owner 22 Dec 2026); the button beside both.
@@ -717,12 +717,10 @@ test.describe("the Owner's Today (6.2)", () => {
         } else {
           expect(drop, "the fact on the line under the name").toBeGreaterThanOrEqual(12);
         }
-        if (button) {
-          expect(
-            Math.abs((button.middle ?? Number.NaN) - (row.title ?? Number.NaN)),
-            "the button beside the words",
-          ).toBeLessThanOrEqual(24);
-        }
+        expect(
+          Math.abs((button?.middle ?? Number.NaN) - (row.title ?? Number.NaN)),
+          "the button beside the words",
+        ).toBeLessThanOrEqual(24);
         // How long it has waited: only from a day, amber from one, red from three, in words that
         // say it is a wait (a leave row's "1 day" read as its length).
         if (row.waited) {
@@ -840,12 +838,11 @@ test.describe("the Owner's Today (6.2)", () => {
       });
       await expect(folded).toHaveCount(1);
       await expect(folded.locator('[data-slot="approval-detail"]')).toHaveText(
-        `${days.length} days absent`,
+        `${days.length} days proposed absent`,
       );
-      // It opens Approvals with every day in view, and says so with › as every row with nothing to
-      // approve on it.
+      await expect(folded).toContainText("Review");
+      // It opens Approvals with every one of those days in view.
       await expect(folded.getByRole("link")).toHaveAttribute("href", "/approvals?all=attendance");
-      await expect(folded.locator("svg")).toHaveCount(1);
       // No single row for those days remains.
       await expect(
         needs.locator('[data-slot="approval-row"]', { hasText: crewName(info) }),

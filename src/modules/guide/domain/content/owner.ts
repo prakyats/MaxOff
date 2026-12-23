@@ -109,7 +109,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               {
-                text: 'Read "Needs you" (highlighted): who or what waits for you, and one fact: “Kiran · Leave · Mon 12 – Wed 14”, “Meera · Absent · Thu 8”, or a task and its deadline (“Due today, 6 pm”). When one tap can decide it, Approve is at the end of the line; › means you decide after opening it. The number beside "Needs you" is the same as the Approvals badge. At most 5 lines, then "+3 more" opens Approvals. Your own tasks due today come last; a meeting says when it starts, and its deadline when that is later (“Today, 10 am · due 6 pm”).',
+                text: 'Read "Needs you" (highlighted): who or what waits for you, and one fact: “Kiran · Leave · Mon 12 – Wed 14”, “Meera · Absent (proposed) · Thu 8”, or a task and its deadline (“Due today, 6 pm”). The button to decide is at the end of the line. The number beside "Needs you" is the same as the Approvals badge. At most 5 lines, then "+3 more" opens Approvals. Your own tasks due today come last, with › instead of a button; a meeting says when it starts, and its deadline when that is later (“Today, 10 am · due 6 pm”).',
                 shot: "owner/today",
               },
               'Read "Attention": only when something is wrong. Each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), tasks nobody has noted (amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached, and emails held back by the daily limit.',
@@ -140,11 +140,11 @@ export const OWNER_GUIDE: Guide = {
           summary: "Approve in one tap, approve the routine days together, or review first.",
           blocks: [
             text(
-              'Each line has the one fact you decide on: the dates of a leave, the day of an attendance (“31 min late · started 10:31 am”), the hours of extra work, the amount and kind of an expense (“₹385 · Food”), or a task\'s deadline. The reason, the note, the receipt and what was handed in are one tap in. How long it has waited shows only from a day: "Waiting 1 day" in amber, red from three.',
+              'Each line has the one fact you decide on: the dates of a leave, the day of an attendance (“Present · started 10:12 am”), the hours of extra work, the amount and kind of an expense (“₹385 · Food”), or a task\'s deadline. The reason, the note, the receipt and what was handed in are one tap in. How long it has waited shows only from a day: "Waiting 1 day" in amber, red from three.',
             ),
             steps(
               { text: 'Open Today and find "Needs you" (highlighted).', shot: "owner/today" },
-              "Tap Approve to decide at once. Extra work, an expense and someone with several days waiting have › instead: tap the line and decide there.",
+              "Tap Approve to decide at once. Extra work shows Review instead, because you choose how much comp leave to grant. Someone with several days waiting is one line, with Review.",
               'Routine days come together as one line, such as "3 days, all on time": everyone chose Present and started on time. Tap "Approve all…": a sheet lists each person and their start time. Tap "Approve 3 days" to approve them all, or Cancel.',
               "Tap anywhere else on a line to see everything about it, with the same Approve; on the routine days, the same sheet as Approve all… opens. A tap on a line never approves anything; only a button does.",
             ),

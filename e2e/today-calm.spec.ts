@@ -124,18 +124,18 @@ test.describe("the Owner", () => {
       },
     });
 
-    // Anika's late start: by how much, and when. The rest of the day is in its panel.
+    // Anika's late start: the time. The rest of the day is in its panel.
     const day = rows.filter({ hasText: "started" });
     await expect(day.locator('[data-slot="approval-title"]')).toHaveText("Anika");
     const started = await fact(day);
-    expect(started).toMatch(/^\d+ min late · started \d{1,2}(:\d{2})? (am|pm)$/);
+    expect(started).toMatch(/^Present · started \d{1,2}(:\d{2})? (am|pm)$/);
     await tapAndBack(page, day.locator('[data-slot="approval-row-open"]'), {
       sheet: reviewSheet(page),
       shows: async () => {
         // The whole name and day: what was chosen, when it started, the comp leave.
         for (const [label, value] of [
           [`${PEOPLE.anika} chose`, "Present"],
-          ["Started", started.replace(/^.* · started /, "")],
+          ["Started", started.replace("Present · started ", "")],
           ["Comp leave", "None"],
         ] as const) {
           const line = reviewSheet(page)
@@ -147,13 +147,14 @@ test.describe("the Owner", () => {
     });
 
     // A proposed absence: which day. Whole name, week and Correct are in its panel.
-    const absent = rows.filter({ hasText: "Absent" });
-    expect(await fact(absent)).toBe(`Absent · ${formatShortDay(addISTDays(today, -2), today)}`);
+    const absent = rows.filter({ hasText: "Absent (proposed)" });
+    expect(await fact(absent)).toBe(
+      `Absent (proposed) · ${formatShortDay(addISTDays(today, -2), today)}`,
+    );
     await tapAndBack(page, absent.locator('[data-slot="approval-row-open"]'), {
       sheet: reviewSheet(page),
       shows: async () => {
         await expect(reviewSheet(page)).toContainText(PEOPLE.bhavin);
-        await expect(reviewSheet(page)).toContainText("Absent (proposed)");
         await expect(reviewSheet(page).getByRole("button", { name: "Correct…" })).toBeVisible();
       },
     });

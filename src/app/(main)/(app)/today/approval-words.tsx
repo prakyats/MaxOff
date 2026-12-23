@@ -64,6 +64,7 @@ export function approvalWords(
       detail: noteDetail(note, today),
       waiting: waiting.notes[note.id],
       person: true,
+      button: "Review",
     })),
     claims: shown.claims.map((claim) => ({
       kind: "Expense",
@@ -71,6 +72,7 @@ export function approvalWords(
       detail: claimDetail(claim),
       waiting: waiting.claims[claim.id],
       person: true,
+      button: "Review",
     })),
     tasks: shown.tasks.map((task) => ({
       title: task.title,

@@ -139,7 +139,7 @@ export function pendingLabel(day: PendingDay): string {
 }
 
 /**
- * What a waiting day is, in the Owner's rows (owner 22 Dec 2026): "Absent", "31 min late", "Day off
+ * What a waiting day is, on the Owner's Approvals (owner 22 Dec 2026): "Absent", "31 min late", "Day off
  * worked", "Half day", "Present". Whether they chose it or MaxOff proposed it is in the review panel.
  */
 function pendingWhat(day: PendingDay): string {
@@ -156,13 +156,20 @@ export function pendingShort(day: PendingDay, today: string): string {
 }
 
 /**
- * The Owner's Today row's one fact (owner 2026-10-09; calmer since 22 Dec 2026): the same, but the
- * page is today's, so a day of today says when they started ("Present · started 10:12 am").
+ * The Owner's Today row's one fact (owner 2026-10-09; calmer since 22 Dec 2026): what, and when.
+ * Today's day says when they started ("Present · started 10:12 am": it is here because it is not on
+ * time), an earlier one which day ("Absent (proposed) · Thu 8", with the month when it is another).
+ * An earlier day's start is in the review panel, one tap in. The words are the ones the owner walked on
+ * 23 Dec 2026: an absence is only proposed until he approves it, and Today says so.
  */
 export function pendingDetail(day: PendingDay, today: string): string {
-  return day.workDate === today && day.startedAt
-    ? `${pendingWhat(day)} · started ${formatTime(day.startedAt)}`
-    : pendingShort(day, today);
+  const when =
+    day.workDate !== today
+      ? formatShortDay(day.workDate, today)
+      : day.startedAt
+        ? `started ${formatTime(day.startedAt)}`
+        : "today";
+  return `${pendingLabel(day)} · ${when}`;
 }
 
 /** "Approved Asha's present", for the Undo toast. */
@@ -442,7 +449,7 @@ export type PendingPersonDays = {
   memberId: string;
   memberName: string;
   days: PendingDay[];
-  /** "5 days absent", "2 days present, 1 late", "3 days to review" (mixed). */
+  /** "5 days proposed absent", "2 days present", "3 days to review" (mixed). */
   label: string;
 };
 
@@ -450,26 +457,21 @@ export type PendingPersonDays = {
 export type PendingDayRow =
   { kind: "day"; day: PendingDay } | { kind: "person"; person: PendingPersonDays };
 
-/**
- * What the folded row says the days are, as the single rows do: "Absent" however it came about, and how
- * many of them started late (what is late is never left out).
- */
+/** What the folded row says the days are, in the words of `pendingLabel`. */
 function personDaysLabel(days: readonly PendingDay[]): string {
   const labels = new Set(days.map(pendingLabel));
-  const late = days.filter((day) => day.lateMinutes).length;
-  const what =
-    labels.size > 1
-      ? "to review"
-      : days.every((day) => day.submittedChoice === null)
-        ? STATUS_LABELS.absent.toLowerCase()
-        : pendingLabel(days[0]!).toLowerCase();
-  return `${days.length} days ${what}${late > 0 ? `, ${late} late` : ""}`;
+  const count = `${days.length} days`;
+  if (labels.size > 1) return `${count} to review`;
+  if (days.every((day) => day.submittedChoice === null)) {
+    return `${count} proposed ${STATUS_LABELS.absent.toLowerCase()}`;
+  }
+  return `${count} ${pendingLabel(days[0]!).toLowerCase()}`;
 }
 
 /**
  * The Owner's Today folds a person's waiting days into one row (L8, UX review 2026-10-21: five
- * near-identical "PShetty · Absent (proposed)" rows become "PShetty · 5 days absent ›", which opens
- * them on Approvals). A person with one day keeps the ordinary row (Approve with Undo). Rows keep the
+ * near-identical "PShetty · Absent (proposed)" rows become "PShetty · 5 days proposed absent ·
+ * Review"). A person with one day keeps the ordinary row (Approve with Undo). Rows keep the
  * order of each person's oldest day (the input is oldest first, `sortPending`).
  */
 export function pendingDayRows(days: readonly PendingDay[]): PendingDayRow[] {
