@@ -4,6 +4,22 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## Speed, counted by MaxOff itself (`app-speed-data`)
+
+**Not released yet.** Ships on its own tag, or with the next one: nothing on any screen changes. One migration, which only adds.
+
+**What ships:**
+- **MaxOff counts how fast its own screens open** on the team's phones, for the App speed page you approved on 23 December
+  (Reports, the release after this one). The counting goes first, so the page has numbers from its first day.
+- **Timings only, as you decided.** The screen, the milliseconds, the day and the version. No name, no role, no clock time,
+  nothing that says whose phone it was; kept 30 days. A number needs 20 openings behind it before MaxOff will show it.
+- **Never in anyone's way.** A phone sends one tiny message as MaxOff is put away, never while it is in use. If that fails,
+  nothing is said and nothing is tried again.
+
+**What the Crew and Admins will notice:** nothing.
+
+**After the release, on its own:** phones start counting as they are used.
+
 ## The calm Tasks (`calm-tasks`), its version set at the release
 
 **Not released yet.** After the calm Today and the calm Approvals. Release candidate: `calm-tasks` at the head named in the

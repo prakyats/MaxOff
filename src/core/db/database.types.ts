@@ -78,6 +78,41 @@ export type Database = {
           },
         ];
       };
+      app_speed_times: {
+        Row: {
+          answer_ms: number;
+          day: string;
+          openings: number;
+          org_id: string;
+          screen: string;
+          version: string;
+        };
+        Insert: {
+          answer_ms: number;
+          day: string;
+          openings: number;
+          org_id: string;
+          screen: string;
+          version: string;
+        };
+        Update: {
+          answer_ms?: number;
+          day?: string;
+          openings?: number;
+          org_id?: string;
+          screen?: string;
+          version?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "app_speed_times_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       approval_reminder_sends: {
         Row: {
           created_at: string;
@@ -6311,6 +6346,20 @@ export type Database = {
       app_open_report: {
         Args: { is_standalone: boolean; platform: string };
         Returns: boolean;
+      };
+      app_speed: {
+        Args: never;
+        Returns: {
+          before_ms: number;
+          days: number[];
+          now_ms: number;
+          screen: string;
+          since: string;
+        }[];
+      };
+      app_speed_add: {
+        Args: { p_times: Json; p_version: string };
+        Returns: undefined;
       };
       attendance_ask_leave_early: { Args: { reason: string }; Returns: string };
       attendance_board_today: { Args: never; Returns: Json };

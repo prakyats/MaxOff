@@ -7,13 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { systemClock } from "@/core/time/clock";
 import { NAV_ARRIVED_EVENT, type NavArrival } from "@/core/ui/navigation/attributes";
 
+import { APP_SPEED_PATH, startAppSpeed, timesByScreen } from "./app-speed";
 import { sentryOptions } from "./options";
-import {
-  HELD_OPENS,
-  REMEMBERED_ANSWERS,
-  type SpeedSdk,
-  startScreenSpeed,
-} from "./screen-speed-sdk";
+import { APP_SPEED_AT_ONCE } from "./screen-speed";
+import { HELD_OPENS, type SpeedSdk, startScreenSpeed } from "./screen-speed-sdk";
+import { REMEMBERED_ANSWERS } from "./screen-speed-watch";
 
 const TASK = "/tasks/3f1c2a9e-1b2c-4d3e-8f90-123456789abc";
 const NOW = Date.parse("2026-12-22T10:00:00.000Z");
@@ -467,6 +465,179 @@ describe("startScreenSpeed", () => {
     open("/tasks");
     putAway();
     expect(sent).toEqual([]);
+  });
+});
+
+/** MaxOff's own count (`app-speed.ts`): the same listening, sent to MaxOff itself. */
+describe("startAppSpeed", () => {
+  const nav = { onLine: true };
+  /** MaxOff's server: what it was sent, and how it answers. */
+  const server = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() =>
+    Promise.resolve(Response.json({ ok: true, data: null })),
+  );
+  const bodies = () =>
+    server.mock.calls.map(([, init]) => JSON.parse(String(init.body)) as unknown);
+  beforeEach(() => {
+    nav.onLine = true;
+    server.mockClear();
+    vi.stubGlobal("navigator", nav);
+    vi.stubGlobal("fetch", server);
+  });
+
+  it("sends each screen's times once, as the app is put away, in a request that outlives it", () => {
+    const { open, putAway } = browser();
+    startAppSpeed("v4.13.0");
+    open("/tasks", { tappedAt: epoch() - 650 });
+    open(TASK);
+    open("/calendar");
+    open("/tasks");
+    // In use: not one request.
+    expect(server).not.toHaveBeenCalled();
+
+    putAway();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(server).toHaveBeenCalledTimes(1);
+    const [url, init] = server.mock.calls[0]!;
+    expect(url).toBe(APP_SPEED_PATH);
+    expect(init).toMatchObject({ method: "POST", keepalive: true, credentials: "same-origin" });
+    // By name and by size: which was opened first cannot be told, nor that the phone opened the app.
+    expect(init.body).toBe(
+      '{"version":"v4.13.0","times":{"/calendar":[170],"/tasks":[170,420],"/tasks/:id":[170]}}',
+    );
+  });
+
+  it("says the same whatever order the screens were opened in", () => {
+    const opened = [
+      { screen: "/tasks", ms: 210 },
+      { screen: "/approvals", ms: 95 },
+      { screen: "/tasks", ms: 1_180 },
+      { screen: "/tasks", ms: 90 },
+    ];
+    const said = JSON.stringify(timesByScreen(opened));
+    expect(said).toBe('{"/approvals":[95],"/tasks":[90,210,1180]}');
+    expect(JSON.stringify(timesByScreen([...opened].reverse()))).toBe(said);
+  });
+
+  it("counts what the 300 ms limit is about: a tap, a server that was up, a screen others open", () => {
+    const { open, putAway, bringBack } = browser();
+    startAppSpeed("v1");
+    open("/tasks", { n: 1 });
+    open("/reports/revenue");
+    open("/today", { history: true });
+    putAway();
+    expect(server).not.toHaveBeenCalled();
+    bringBack();
+    vi.advanceTimersByTime(1_000);
+    open("/reports");
+    putAway();
+    expect(bodies()).toEqual([{ version: "v1", times: { "/reports": [170] } }]);
+  });
+
+  it("sends nothing from a laptop, nor from a page outside the app", () => {
+    const laptop = browser("/today", { phone: false });
+    startAppSpeed("v1");
+    laptop.open("/tasks");
+    laptop.putAway();
+    const out = browser("/login");
+    out.signOut();
+    startAppSpeed("v1");
+    out.open("/forgot-password");
+    out.putAway();
+    expect(server).not.toHaveBeenCalled();
+  });
+
+  it("holds the newest forty of a long sitting, a few hundred bytes, and asks for nothing on the way", () => {
+    const { open, putAway } = browser();
+    startAppSpeed("v14.13.10");
+    const screens = [
+      "/tasks",
+      "/calendar",
+      "/clients/:id/projects/:id",
+      "/leave/attendance",
+      "/people",
+      "/approvals",
+      "/notifications",
+      "/today",
+    ];
+    for (let i = 0; i < 3 * APP_SPEED_AT_ONCE; i++) {
+      vi.advanceTimersByTime(60_000);
+      const id = "3f1c2a9e-1b2c-4d3e-8f90-123456789abc";
+      const to = screens[i % screens.length]!.replaceAll(":id", id);
+      open(to, { tappedAt: epoch() - 1_400 - i });
+    }
+    expect(server).not.toHaveBeenCalled();
+    putAway();
+    const [{ times }] = bodies() as [{ times: Record<string, number[]> }];
+    const all = Object.values(times).flat();
+    expect(all).toHaveLength(APP_SPEED_AT_ONCE);
+    // Each waited a millisecond more than the one before it.
+    expect(Math.min(...all)).toBe(1_170 + 2 * APP_SPEED_AT_ONCE);
+    expect(Object.keys(times).sort()).toEqual([...screens].sort());
+    expect(new Blob([String(server.mock.calls[0]![1].body)]).size).toBeLessThan(450);
+  });
+
+  it("offline, keeps them for the next time it is put away", () => {
+    const { open, putAway, bringBack } = browser();
+    startAppSpeed("v1");
+    open("/tasks");
+    nav.onLine = false;
+    putAway();
+    expect(server).not.toHaveBeenCalled();
+    nav.onLine = true;
+    bringBack();
+    expect(server).not.toHaveBeenCalled();
+    putAway();
+    expect(bodies()).toEqual([{ version: "v1", times: { "/tasks": [170] } }]);
+  });
+
+  it("never tries again, and never says so: a sending that fails is lost", async () => {
+    for (const answer of [
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      () => Promise.resolve(new Response("Bad gateway", { status: 502 })),
+      () => Promise.resolve(Response.json({ ok: false, error: { code: "UNAUTHENTICATED" } })),
+    ]) {
+      server.mockClear();
+      server.mockImplementationOnce(answer);
+      const { open, putAway, bringBack } = browser();
+      const stop = startAppSpeed("v1");
+      open("/tasks");
+      putAway();
+      // An error nobody caught would fail the run.
+      await vi.advanceTimersByTimeAsync(120_000);
+      bringBack();
+      putAway();
+      expect(server).toHaveBeenCalledTimes(1);
+      stop();
+    }
+  });
+
+  it("waits for no answer: on a line that has stalled the next times go by themselves", () => {
+    server.mockImplementationOnce(() => new Promise(() => undefined));
+    const { open, putAway, bringBack } = browser();
+    startAppSpeed("v1");
+    open("/tasks");
+    putAway();
+    bringBack();
+    vi.advanceTimersByTime(60_000);
+    open("/calendar");
+    putAway();
+    expect(bodies()).toEqual([
+      { version: "v1", times: { "/tasks": [170] } },
+      { version: "v1", times: { "/calendar": [170] } },
+    ]);
+  });
+
+  it("never troubles the app in a browser that keeps no such records, and stops when stopped", () => {
+    const { open, putAway } = browser();
+    vi.stubGlobal("PerformanceObserver", undefined);
+    expect(() => startAppSpeed("v1")()).not.toThrow();
+    open("/tasks");
+    putAway();
+    const other = browser();
+    startAppSpeed("v1")();
+    other.open("/tasks");
+    other.putAway();
+    expect(server).not.toHaveBeenCalled();
   });
 });
 

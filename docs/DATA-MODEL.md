@@ -2752,6 +2752,22 @@ The assignees of each task are read by a correlated subquery. A plain join scans
 ### 9.y v3.2 Today (migration `20261201164357_v32_today_behind`)
 - `public.deliverables_behind()` → (admin_id, name, overdue, status): the Owner's Today Attention, "Ravi's clients · n overdue". A thin read over v3.1's `app.deliverables_by_admin` (the By Admin rule; admin_id null = the Owner's own, "Yours"), rows with overdue > 0, the caller's organisation, `reports.all` only (anyone else: no row). security definer (`app.deliverables_by_admin` needs `app.org_owner_id`, which members cannot run). pgTAP 154 (renumbered from 152 on 2 Dec 2026: v3.3 holds 152). No table change.
 
+### 9.z App speed (owner 2, 3 and 23 Dec 2026; migration `app_speed`)
+How fast each screen opens on the team's phones, for the Owner's page (Reports → More reports → App speed). **It measures the app, never a person** (the owner's rule: timings only, no name, no role, kept 30 days). How a phone times and sends it: ARCHITECTURE §18.4.
+```
+app_speed_times      org_id → organizations, day date (IST), version text (the MaxOff version the phone ran),
+                     screen text (its pattern, `/tasks/:id`: never an id), answer_ms int (0 to 120000: the tap
+                     to the server's first answer, a warm server, what the 300 ms limit is about),
+                     openings int > 0; pk (org_id, day, version, screen, answer_ms)
+```
+- **No row is anybody's.** It counts the openings that took so many milliseconds on a day; no column says who, which phone, at what time of day, after what or with what else. So it has no id, no timestamp and **no audit trigger** (`activity_log` would name the member).
+- **RLS on, no policy, every privilege revoked** from `anon` and `authenticated`: no member reads or writes the table itself, the Owner included, so no request can ask how often a screen was opened.
+- **`app_speed_add(p_version, p_times)`** writes it: an active permanent member (else UNAUTHENTICATED), `p_times` an object of screens, each with its list of milliseconds, 1 to 40 times in all (else VALIDATION), today's IST date, nothing about the caller. In the same call it deletes what is older than 30 days (kept: today and the 29 days before). Security definer, `authenticated` only; answers nothing.
+- **`app_speed()`** reads it: `reports.all` only (the Owner; FORBIDDEN for anyone else), security definer, the caller's organization, stable. One row per screen and one with `screen` null, every screen together, **only once a release has 20 openings of it** in the last 30 days: `now_ms` (the median since the newest such release), `since` (that release's first day), `before_ms` (the same for the next older one; null: nothing to compare with) and `days` (the last 14 IST days, oldest first: each day's median, null under 20 openings). Never a count. **Twenty openings, for a release and for a day:** under that a median is noise (the runbook's rule), and one or two people's phones could be behind it; a screen with fewer is not even named, for its name would tell that somebody opened it.
+- **What the database itself could still tell** someone with its SQL console, which no role in the app has: rows first written by one sending carry the same hidden transaction number, and the nightly backups (encrypted, 30 days) hold the table as they hold every other.
+- A release is a `version`, and the newest has the highest number, whichever phone still runs an older one. A test copy's label (`staging · 36b4b95`) is no number: by the day it was first seen, and after every release.
+- pgTAP `233` (the table and `app_speed_add`, each role) and `234` (`app_speed`, each role and every figure).
+
 ## 10. Key indexes
 - Every FK column.
 - `tasks(state, due_at)`, `tasks(approving_admin_id, state)`, `tasks(client_id)`, `task_assignees(member_id) where removed_at is null`.
