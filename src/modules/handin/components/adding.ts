@@ -4,7 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 
 import type { Result } from "@/core/errors/result";
 import type { UploadEngine, UploadItem } from "@/core/upload";
-import { hiddenInFolder, pathOfFile } from "@/core/upload/folders";
+import { pathOfFile } from "@/core/upload/folders";
 import { setSending } from "@/core/upload/sending";
 
 import { cleanFileName, cleanRelativePath, sameFileKey } from "../domain/files";
@@ -167,34 +167,23 @@ function send(adding: Adding, items: readonly UploadItem[]): void {
   );
 }
 
-export type Picked = {
-  /** Files already in Drive, or already on their way from here. */
-  already: string[];
-  /** Hidden and system files a folder brought along (.DS_Store, Thumbs.db): left out. */
-  hidden: number;
-};
-
 /**
- * Adds chosen or dropped files, each with its row at once. `inDrive`: the keys of the files the version
+ * Adds chosen or dropped files, each with its row at once: all of them, a folder's hidden ones too (the
+ * team's own files are never left out without their word). `inDrive`: the keys of the files the version
  * already has; `out`: the ids of those that aren't in after all (left out, removed in Drive, or damaged on
- * the way), which may be added again.
+ * the way), which may be added again. Answers with the names of those already in Drive.
  */
 export function addFiles(
   adding: Adding,
   files: readonly File[],
   { inDrive, out }: { inDrive: ReadonlySet<string>; out: ReadonlySet<string> },
-): Picked {
-  const picked: Picked = { already: [], hidden: 0 };
+): string[] {
+  const already: string[] = [];
   const items: UploadItem[] = [];
   for (const file of files) {
-    const path = pathOfFile(file);
-    if (hiddenInFolder(path)) {
-      picked.hidden += 1;
-      continue;
-    }
     // As the server stores them, so this device's row and the server's are the same file.
     const name = cleanFileName(file.name) ?? file.name;
-    const folders = cleanRelativePath(path.split("/").slice(0, -1).join("/"));
+    const folders = cleanRelativePath(pathOfFile(file).split("/").slice(0, -1).join("/"));
     const relativePath = folders.ok ? folders.path : "";
     const key = sameFileKey({ relativePath, name, size: file.size });
     const before = adding.files.get(key);
@@ -202,7 +191,7 @@ export function addFiles(
     if (state === "waiting" || state === "uploading" || state === "paused") continue;
     const gone = before?.id ? adding.leaving.has(before.id) || out.has(before.id) : false;
     if (inDrive.has(key) || (state === "done" && !gone)) {
-      picked.already.push(name);
+      already.push(name);
       continue;
     }
     // Picked again after it ended: nothing of its last try is carried over.
@@ -223,7 +212,7 @@ export function addFiles(
     publish(adding);
     send(adding, items);
   }
-  return picked;
+  return already;
 }
 
 /**

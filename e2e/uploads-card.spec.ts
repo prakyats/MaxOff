@@ -258,7 +258,7 @@ const senderIn = (page: Page, name: string) =>
 const sheet = (page: Page) => page.locator('[data-slot="uploader-sheet"]');
 const stopQuestion = (page: Page) =>
   page.getByRole("alertdialog", { name: "Stop the upload link?" });
-const toastSaying = (page: Page, text: string) =>
+const toastSaying = (page: Page, text: string | RegExp) =>
   page.locator("[data-sonner-toast]", { hasText: text }).first();
 
 async function openTask(page: Page, taskId: string): Promise<void> {
@@ -365,7 +365,9 @@ test.describe("the task's Admin", () => {
     await asked(page).getByRole("button", { name: "Create an upload link" }).click();
     await expect(linkStep(page)).toHaveAttribute("data-ready", "");
     await expect(linkStep(page)).toContainText("Ready to send");
-    await expect(linkStep(page)).toContainText("Anyone with it can send files. No login.");
+    await expect(linkStep(page)).toContainText(
+      "Anyone with it can send files. No login. Works until the task is done or cancelled, or you stop it.",
+    );
     await expect(linkStep(page).locator('[data-slot="uploads-address"]')).toHaveCount(0);
     await linkStep(page).getByRole("button", { name: "Copy link" }).click();
     await expect(toastSaying(page, "Link copied")).toBeVisible();
@@ -520,9 +522,16 @@ test.describe("the task's Admin", () => {
     await openPanel(page, "Alex");
     // Alex's file removed in Drive is not received (v4.5.1 F2): 4 files, never 5.
     await expect(page.getByRole("dialog", { name: "Uploads" })).toContainText("4 files · 5.6 GB");
-    await expect(senderIn(page, "Sam")).toContainText("1 of 2 files");
+    // Everyone together, how long the link works, then each: what is in, on its way, stopped and failed.
+    const whole = panel(page).locator('[data-slot="uploads-link-details"]');
+    await expect(whole).toContainText(
+      "3 people · 4 of 7 files · 5.6 GB · 1 removed in DriveWorks until the task is done or cancelled, or you stop it.",
+    );
+    await expect(senderIn(page, "Sam")).toContainText(
+      /1 of 2 files · .+ · 1 in progress · just now/,
+    );
     const alex = senderIn(page, "Alex");
-    await expect(alex).toContainText("2 of 4 files");
+    await expect(alex).toContainText(/2 of 4 files · .+ · 1 not finished · 1 failed/);
     await expect(alex).toContainText("1 failed · 1 removed in Drive · stuck 18 min");
     await expect(senderIn(page, "Jordan")).toContainText(
       '1 file · 3 GB · said "I\'m done" 30 min ago',
@@ -566,7 +575,13 @@ test.describe("the task's Admin", () => {
     const stop = panel(page).locator('[data-slot="uploads-stop-link"]');
     await expect(stop).toHaveText(/^Stop link, tell \S+/);
     await stop.click();
-    await expect(stopQuestion(page)).toContainText("Nobody can send more files with it.");
+    await expect(stopQuestion(page)).toContainText(
+      "Nobody can send more files with it. Files already received stay in the folder.",
+    );
+    // Sam is in the middle of sending; what of Alex's stopped by itself is not.
+    await expect(stopQuestion(page).locator('[data-slot="uploads-still-coming"]')).toHaveText(
+      "1 file is still uploading from Sam. If it finishes, it's kept.",
+    );
     const tick = stopQuestion(page).getByRole("checkbox", { name: /^Tell .+ the files are in$/ });
     await expect(tick).toBeChecked();
     await tick.click();
@@ -609,6 +624,14 @@ test.describe("the task's Admin", () => {
     await linkRow(page).locator('[data-slot="uploads-copy-row"]').click();
     await expect(toastSaying(page, "This link was stopped and no longer works.")).toBeVisible();
     await expect(linkRow(page)).toHaveCount(0);
+    // Nobody had used it: that there was one, and who stopped it, is still there to read.
+    const stopped = place(page).locator('[data-slot="uploads-link-stopped"]');
+    await expect(stopped).toHaveText("Upload linkStopped");
+    await stopped.getByRole("button").click();
+    await expect(panel(page)).toContainText("Upload link, stoppedNo files receivedStopped by ");
+    await expect(panel(page)).toContainText("The link no longer works.");
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toBeHidden();
 
     // Stopped while the question is open, and the card already knows: the tap still has an answer.
     const second = await linkOn(taskId);
@@ -633,6 +656,7 @@ test.describe("the task's Admin", () => {
     await expect(toastSaying(page, "This link is already stopped.")).toBeVisible();
     await expect(stopQuestion(page)).toBeHidden();
     await expect(linkRow(page)).toHaveCount(0);
+    await expect(stopped).toBeVisible();
   });
 
   test("everyone has finished: the card's one solid button ends the link and tells whoever marks it done", async ({
@@ -649,10 +673,11 @@ test.describe("the task's Admin", () => {
     await expect(end).toHaveAttribute("data-variant", "strong");
     await expectNoHorizontalScroll(page);
     await end.click();
+    await expect(stopQuestion(page).locator('[data-slot="uploads-still-coming"]')).toHaveCount(0);
     await stopQuestion(page)
       .getByRole("button", { name: /^Stop link, tell / })
       .click();
-    await expect(toastSaying(page, "Link stopped")).toBeVisible();
+    await expect(toastSaying(page, /Link stopped\. .+ has been told\./)).toBeVisible();
     await expect(end).toHaveCount(0);
     await expect(sender(page, "Jordan")).toBeVisible();
     await expect(sender(page, "Kim")).toBeVisible();
@@ -718,12 +743,25 @@ test.describe("the task's Admin", () => {
     await animationsSettled(page);
     const version = panel(page).locator('[data-slot="uploads-earlier"]');
     await expect(version).toContainText("The drone clip is shaky");
-    await expect(version).toContainText("2 files received by link");
-    await expect(version).toContainText("Jordan, 1 file · Kim, 1 file");
+    await expect(version).toContainText(/Handed in by .+ · 2 files · 3 GB/);
+    await expect(version).toContainText("2 files received by link2 people · 3 GB");
+    // Marking it done stopped that link: said with the version it was for.
+    await expect(version).toContainText("Stopped when the task was marked done, ");
     const redo = version.locator('[data-slot="uploads-file-details"]');
     await expect(redo).toHaveCount(1);
     await expect(redo).toContainText(/drone\.mov.*Kim.*To redo/);
     await expectNoHorizontalScroll(page);
+    // Everyone who sent for it, and one tap further their files, each opening in Drive.
+    await expect(version.locator('[data-slot="uploads-sender-details"]')).toHaveCount(2);
+    await expect(senderIn(page, "Jordan")).toContainText('1 file · 1.5 GB · said "I\'m done"');
+    await senderIn(page, "Kim").click();
+    await expect(sheet(page).getByRole("heading", { name: "Kim · 1 file" })).toBeVisible();
+    await expect(
+      sheet(page).getByRole("link", { name: "Open drone.mov in Drive" }),
+    ).toHaveAttribute("href", /^https:\/\/drive\.google\.com\/file\/d\//);
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toBeHidden();
+    await expect(panel(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(panel(page)).toBeHidden();
 
@@ -733,7 +771,7 @@ test.describe("the task's Admin", () => {
     await expect(linkStep(page)).toContainText("Ask for the corrected files only.");
   });
 
-  test("a link nobody used, and a version handed in with no files: said in one line, with nothing to tap", async ({
+  test("a link nobody used, and a version handed in with no files: both are said, also once the task is complete", async ({
     page,
   }, info) => {
     const title = titleOf(info, "unused");
@@ -741,10 +779,15 @@ test.describe("the task's Admin", () => {
     const taskId = await adminTask(title);
     await linkOn(taskId);
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
-    await page.goto(`/tasks/${taskId}`);
-    await expect(place(page)).toHaveText("Handed in without files.");
-    await expect(place(page).getByRole("button")).toHaveCount(0);
-    // Completed: nothing left to say at all.
+    const said = async () => {
+      await openTask(page, taskId);
+      await expect(place(page)).toHaveText("Uploads Handed in without files.Upload linkStopped");
+      await place(page).getByRole("button", { name: "Upload link" }).click();
+      await expect(panel(page)).toContainText("Stopped when the task was marked done, ");
+      await page.keyboard.press("Escape");
+      await expect(panel(page)).toBeHidden();
+    };
+    await said();
     await rpcAs(admin.email, admin.password, "task_review", {
       task_id: taskId,
       decision: "approved",
@@ -753,9 +796,7 @@ test.describe("the task's Admin", () => {
       task_id: taskId,
       decision: "approved",
     });
-    await page.goto(`/tasks/${taskId}`);
-    await expect(page.locator('[data-slot="task-page"]')).toBeVisible();
-    await expect(place(page)).toHaveCount(0);
+    await said();
   });
 
   test("version 2 handed in without the link: whoever sent for version 1 is not part of it", async ({
@@ -1169,9 +1210,15 @@ test.describe("the Crew on the task", () => {
     const received = place(page).locator('[data-slot="uploads-received"]');
     await expect(received).toContainText("4 files received by link");
     await expect(received).toContainText("More are coming");
-    // No name, no address, nothing to copy or stop.
+    // No name, no address, nothing to copy, stop or make; one tap in there is no more to it.
     await expect(place(page)).not.toContainText(/Sam|Alex|Jordan/);
-    await expect(place(page).getByRole("button", { name: /link/i })).toHaveCount(0);
+    await expect(
+      place(page).getByRole("button", { name: /copy|stop|create|upload link/i }),
+    ).toHaveCount(0);
+    await received.getByRole("button").click();
+    await expect(panel(page)).toHaveText("4 files received by linkMore are coming");
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toBeHidden();
     await expect(place(page).getByRole("button", { name: "Add more" })).toBeVisible();
     await expectNoHorizontalScroll(page);
   });
@@ -1233,7 +1280,13 @@ test.describe("the place is there from the first paint and nothing moves", () =>
       await seedSenders(taskId, await linkOn(taskId));
       const page = await as(browser, role);
       await page.addInitScript(watch);
+      // The app's font comes well after the first paint, as on a slow line: nothing moves with it.
+      await page.route(/\.woff2(\?|$)/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      });
       await openTask(page, taskId);
+      await page.evaluate(() => document.fonts.ready);
       const { first, now, shifts } = await page.evaluate(() => {
         const store = window as unknown as {
           __shifts: { value: number; slots: string[] }[];

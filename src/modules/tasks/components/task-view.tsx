@@ -299,7 +299,8 @@ export function TaskStatus({
   const { answered } = useTaskView();
   const chip = answered ? after[answered] : undefined;
   return (
-    <span data-slot="task-status" data-answered={chip ? answered : undefined}>
+    // As tall as the chip itself: on a text line of its own it grew a pixel once the font was in.
+    <span data-slot="task-status" className="flex" data-answered={chip ? answered : undefined}>
       {chip ?? children}
     </span>
   );
@@ -348,17 +349,20 @@ export type TaskTabsContext = {
 /**
  * The views' bar (decisions 27, 32): **Work · Chat · Details** on a phone, sticky under
  * the title bar, **Work · Chat** on a laptop in one column (Details is under the work). Beside the
- * right side there is no bar at all: `TaskSideHead` switches Details and Chat there. Each is a
- * 44px target; the bar scrolls sideways at large text instead of squeezing its labels (§14.2 i),
- * and nothing swipes between views (a sideways swipe is the phone's back gesture). Chat carries
- * the unread count ("Chat · 2 new"); on a phone it opens the sheet.
+ * right side there are no views to choose (`TaskSideHead` switches Details and Chat there), only the
+ * thin line this bar becomes once the header has scrolled away. Each view is a 44px target; the bar
+ * scrolls sideways at large text instead of squeezing its labels (§14.2 i), and nothing swipes between
+ * views (a sideways swipe is the phone's back gesture). Chat carries the unread count ("Chat · 2 new");
+ * on a phone it opens the sheet.
  *
  * **On a laptop (task chat height, owner 23 Oct; the sample
  * `docs/design/v18-task-chat-height-sample.html`):** the bar sticks under the top bar as the page
  * scrolls (the header scrolls away), in the same place and look, and once stuck it names the task
- * beside the tabs ("Edit · overdue 4 days"). The bar holds only the views: ⤢ (enlarge the chat)
- * is the chat panel's own, at its head's right end (issue #89), so Work never shows it. Nothing
- * switches by itself. A phone's bar is unchanged: no name, its own sticky place under the title bar.
+ * beside the tabs ("Edit · overdue 4 days"); above the work of two columns that name is the whole
+ * bar, over the work as it scrolls, so it takes no room and moves nothing. The bar holds only the
+ * views: ⤢ (enlarge the chat) is the chat panel's own, at its head's right end (issue #89), so Work
+ * never shows it. Nothing switches by itself. A phone's bar is unchanged: no name, its own sticky
+ * place under the title bar.
  */
 export function TaskTabs({
   context,
@@ -403,8 +407,9 @@ export function TaskTabs({
       data-slot="task-tabs-band"
       data-stuck={stuck ? "true" : "false"}
       // A laptop's bar sticks under the top bar with the same left edge; once stuck, a hairline
-      // under it (transparent until then, so nothing moves when it sticks).
-      className="bg-background md:data-[stuck=true]:border-border sticky top-[var(--app-page-header-h,2.75rem)] z-10 -mx-4 border-b px-4 py-2 md:top-(--app-top-bar-h) md:z-20 md:mx-0 md:flex md:min-w-0 md:items-center md:gap-2 md:border-transparent md:px-0 md:py-2 @min-[50rem]:hidden"
+      // under it (transparent until then, so nothing moves when it sticks). In two columns it is as
+      // tall as nothing, and takes back the gap it adds.
+      className="bg-background md:data-[stuck=true]:border-border sticky top-[var(--app-page-header-h,2.75rem)] z-10 -mx-4 border-b px-4 py-2 md:top-(--app-top-bar-h) md:z-20 md:mx-0 md:flex md:min-w-0 md:items-center md:gap-2 md:border-transparent md:px-0 md:py-2 @min-[50rem]:-mb-4 @min-[50rem]:h-0 @min-[50rem]:border-0 @min-[50rem]:py-0"
     >
       <div
         ref={(element) => {
@@ -417,7 +422,7 @@ export function TaskTabs({
         data-slot="task-tabs"
         // A designed sideways scroller (decision 32): at large text the views scroll, not squeeze.
         data-scroll-x=""
-        className="bg-muted flex gap-1 overflow-x-auto rounded-lg p-1 md:inline-flex md:max-w-full md:shrink-0"
+        className="bg-muted flex gap-1 overflow-x-auto rounded-lg p-1 md:inline-flex md:max-w-full md:shrink-0 @min-[50rem]:hidden"
       >
         {tabs.map((tab) => {
           const current = tab.name === shown && !(tab.name === "chat" && desktop !== true);
@@ -452,15 +457,19 @@ export function TaskTabs({
         aria-hidden={stuck ? undefined : true}
         className={cn(
           "text-muted-foreground hidden min-w-0 truncate text-sm",
-          stuck && "md:ml-1.5 md:block",
+          stuck &&
+            "@min-[50rem]:bg-background @min-[50rem]:border-border md:ml-1.5 md:block @min-[50rem]:absolute @min-[50rem]:inset-x-0 @min-[50rem]:top-0 @min-[50rem]:ml-0 @min-[50rem]:flex @min-[50rem]:h-10 @min-[50rem]:items-center @min-[50rem]:border-b",
         )}
       >
-        {context.title}
+        {/* In two columns a long name is cut before the deadline is. */}
+        <span className="@min-[50rem]:text-foreground min-w-0 truncate @min-[50rem]:font-medium">
+          {context.title}
+        </span>
         {context.relative ? (
-          <>
+          <span className="shrink-0 whitespace-pre">
             {" · "}
             <span className={cn(context.overdue && "text-destructive")}>{context.relative}</span>
-          </>
+          </span>
         ) : null}
       </p>
     </div>

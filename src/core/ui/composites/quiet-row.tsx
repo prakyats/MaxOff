@@ -128,8 +128,8 @@ export function OpenElsewhere({
 }
 
 /**
- * Two lines for whoever works on it: the name whole, its facts under it, and what can be done. With `onOpen`
- * the name and its facts are a button to the rest of it, one tap in; what can be done stays beside it.
+ * Two lines for whoever works on it: the name whole, its facts under it, and what can be done. With
+ * `opens` the row itself opens what is behind it, as a `QuietRow` does, from under its own actions.
  */
 export function WorkingRow({
   mark,
@@ -137,57 +137,57 @@ export function WorkingRow({
   line = null,
   tone = "quiet",
   action = null,
+  opens = null,
   slot = "working-row",
   data,
-  onOpen,
-  label,
 }: {
   mark: ReactNode;
   name: ReactNode;
   line?: ReactNode;
   tone?: RowTone;
   action?: ReactNode;
+  /**
+   * The tap on the row, and what a screen reader calls it: the name and its facts. `arrow`: a › at its end
+   * says so, where nothing can be done.
+   */
+  opens?: { label: string; onOpen: () => void; arrow?: boolean } | null;
   slot?: string;
   data?: { [key: `data-${string}`]: string | undefined };
-  onOpen?: () => void;
-  /** The button's name for a screen reader, with `onOpen`. */
-  label?: string;
 }) {
-  const facts = (
-    <>
-      <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
-      {line ? (
-        <span
-          data-slot="row-state"
-          className={cn("text-xs [overflow-wrap:anywhere] tabular-nums", ROW_TONES[tone])}
-        >
-          {line}
-        </span>
-      ) : null}
-    </>
-  );
+  const under = opens ? "pointer-events-none relative" : null;
   return (
-    <li {...data} data-slot={slot} className="flex min-w-0 items-center gap-3 py-2 pr-2 pl-4">
-      <span aria-hidden className={cn(MARK, "self-start")}>
+    <li
+      {...data}
+      data-slot={slot}
+      className="relative flex min-w-0 items-center gap-3 py-2 pr-2 pl-4"
+    >
+      {opens ? (
+        <button
+          type="button"
+          data-slot="row-open"
+          aria-label={opens.label}
+          onClick={opens.onOpen}
+          className={cn("pressable-row absolute inset-y-0 right-2 left-4", FOCUS)}
+        />
+      ) : null}
+      <span aria-hidden className={cn(MARK, "self-start", under)}>
         {mark}
       </span>
-      <span className={ROW_BESIDE}>
-        {onOpen ? (
-          <button
-            type="button"
-            aria-label={label}
-            onClick={onOpen}
-            // The whole height of the row is the target, and the row is no taller for it.
-            className={cn(ROW_FACTS, "pressable-row -my-2 gap-0.5 py-2 text-left", FOCUS)}
-          >
-            {facts}
-          </button>
-        ) : (
-          <span className={cn(ROW_FACTS, "gap-0.5")}>{facts}</span>
-        )}
+      <span className={cn(ROW_BESIDE, under)}>
+        <span aria-hidden={opens ? true : undefined} className={cn(ROW_FACTS, "gap-0.5")}>
+          <span className="text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
+          {line ? (
+            <span
+              data-slot="row-state"
+              className={cn("text-xs [overflow-wrap:anywhere] tabular-nums", ROW_TONES[tone])}
+            >
+              {line}
+            </span>
+          ) : null}
+        </span>
         {action ? (
-          <span className="ml-auto flex shrink-0 items-center">{action}</span>
-        ) : onOpen ? (
+          <span className="pointer-events-auto ml-auto flex shrink-0 items-center">{action}</span>
+        ) : opens?.arrow ? (
           <span aria-hidden className="grid h-8 w-6 shrink-0 place-items-center md:w-8">
             <ChevronRightIcon className="text-faint size-4" />
           </span>

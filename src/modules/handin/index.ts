@@ -10,6 +10,7 @@ export {
   cleanRelativePath,
   openVersion,
   handinFolderPath,
+  isRiskyName,
   versionFolderName,
 } from "./domain/files";
 export type {
@@ -26,8 +27,9 @@ export { linkName } from "./domain/drive-rows";
 export { standing } from "./domain/page-follows";
 export type { FileState } from "./domain/summary";
 export { leftOutNote } from "./domain/left-out";
-export { handInTag, markDoneBlock } from "./domain/summary";
+export { formatSize, handInTag, markDoneBlock, versionSummary } from "./domain/summary";
 export type { ListedFile } from "./domain/rows";
+export { byFolderAndName } from "./domain/rows";
 export {
   checkHandinInDrive,
   failHandinFile,

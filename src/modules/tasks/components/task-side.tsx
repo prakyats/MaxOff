@@ -14,8 +14,9 @@ import { useTaskView } from "./task-view";
  * The head of a laptop's right side (the final task page, owner 22 Dec 2026, version B: "Option B,
  * but … reduce the width"): **Details | Chat** take turns, Chat first, and ⤢ enlarges the chat. The
  * choice is the page's own view (`?tab=details`, the one a phone has), so a refresh or a shared link
- * keeps it and it never adds a history step (ARCHITECTURE §14.2 d). ⤢ comes with the first message:
- * before it there is nothing to enlarge.
+ * keeps it and it never adds a history step (ARCHITECTURE §14.2 d). ⤢ stands there only while the chat
+ * does (issue #89; Details keeps its place empty, so the switch never moves under a tap), and comes with
+ * the first message: before it there is nothing to enlarge.
  */
 export function TaskSideHead({
   empty,
@@ -70,7 +71,11 @@ export function TaskSideHead({
         aria-label="Enlarge the chat"
         title="Enlarge the chat"
         aria-haspopup="dialog"
-        className={cn("text-muted-foreground size-11 shrink-0", empty && "hidden")}
+        className={cn(
+          "text-muted-foreground size-11 shrink-0",
+          details && "invisible",
+          empty && "hidden",
+        )}
         onClick={() => setEnlarged(true)}
       >
         <Maximize2Icon aria-hidden />

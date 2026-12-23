@@ -1,7 +1,7 @@
 /**
- * The upload link on a task's Uploads card, in words (v4.5, WORKFLOWS §5B.3; one Uploads place since v5.5). Pure: the
- * screens and their tests read the same lines. It is loaded with the task page, so what only the panel and a sender's
- * sheet say is in `panel-view.ts`.
+ * The upload link on a task's Uploads card, in words (v4.5, WORKFLOWS §5B.3; one Uploads place since
+ * v5.5). Pure: the screens and their tests read the same lines. It is loaded with the task page, so what
+ * only the panel and a sender's sheet say is in `panel-view.ts`.
  */
 import type { UploadCard, UploadCardUploader } from "./card";
 
@@ -99,6 +99,28 @@ export function firstSenders(
       wrong: wrong > 0,
     },
   };
+}
+
+/** "Alex", "Sam and Alex", "Sam, Alex and Jordan", "4 people". */
+function namesWords(names: readonly string[]): string {
+  if (names.length > 3) return `${names.length} people`;
+  return names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/**
+ * What the question before Stop link says of files on their way: "1 file is still uploading from Alex.
+ * If it finishes, it's kept." Null when nothing is.
+ */
+export function stillUploadingWords(senders: readonly UploadCardUploader[]): string | null {
+  const uploading = senders.filter((u) => u.currentLink && u.filesUploading > 0);
+  const files = uploading.reduce((sum, u) => sum + u.filesUploading, 0);
+  if (files === 0) return null;
+  const from = namesWords(uploading.map((u) => u.name));
+  return files === 1
+    ? `1 file is still uploading from ${from}. If it finishes, it's kept.`
+    : `${files} files are still uploading from ${from}. If they finish, they're kept.`;
 }
 
 /** Every sender on the open link has finished: said so, or gone quiet with everything in. */

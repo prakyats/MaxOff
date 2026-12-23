@@ -199,6 +199,7 @@ export {
   isOverdue,
   lateLabel,
   lateReasonNow,
+  lateReasonsByVersion,
   latestChangeRequest,
   notNotedLine,
   othersOn,

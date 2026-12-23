@@ -80,8 +80,11 @@ export function DriveLinkRows({
             name={<WholeName name={name} />}
             line={words.line}
             tone={linkTone(words)}
-            onOpen={waits ? () => onCopy(link) : onOpen}
-            label={`${name}, ${words.line}`}
+            opens={{
+              label: `${name}, ${words.line}`,
+              onOpen: waits ? () => onCopy(link) : onOpen,
+              arrow: true,
+            }}
             action={
               waits || link.canLeaveOut ? (
                 <span className="flex shrink-0 items-center">

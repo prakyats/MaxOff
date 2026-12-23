@@ -2,16 +2,22 @@
 
 import type { ReactNode } from "react";
 
-import { sizeWords } from "@/core/lib/size-words";
 import { DetailRow, RowTile } from "@/core/ui/composites/detail-row";
 import { OpenElsewhere, WholeName } from "@/core/ui/composites/quiet-row";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { Button } from "@/core/ui/primitives/button";
 
-import { isRiskyName, typeLabel } from "../domain/files";
-import { type ListedFile, rowWords, type UploadRow, uploadRows } from "../domain/rows";
+import { typeLabel } from "../domain/files";
+import {
+  byFolderAndName,
+  type ListedFile,
+  rowWords,
+  type UploadRow,
+  uploadRows,
+} from "../domain/rows";
+import { formatSize } from "../domain/summary";
 
-import { RowActions, toneOf } from "./file-rows";
+import { CAREFUL, RowActions, toneOf } from "./file-rows";
 import type { Files } from "./use-files";
 
 const LINE = "border-border flex min-w-0 border-t first:border-t-0";
@@ -73,7 +79,7 @@ export function EarlierFiles({ files }: { files: readonly ListedFile[] }) {
 function facts(row: UploadRow): string {
   return [
     row.relativePath,
-    sizeWords(row.size),
+    formatSize(row.size),
     row.mine ? "You" : row.by,
     row.status === "in" ? row.at : rowWords(row),
     row.why,
@@ -86,8 +92,7 @@ function facts(row: UploadRow): string {
 /** What a reviewer should know about a file, only when there is something. */
 function marksOf(row: UploadRow): ReactNode {
   const redo = row.redoneIn !== null ? `Redone in v${row.redoneIn}` : row.redo ? "To redo" : null;
-  const risky = isRiskyName(row.name);
-  if (!redo && !risky && !row.afterHandin) return null;
+  if (!redo && !row.careful && !row.afterHandin) return null;
   return (
     <span className="mt-0.5 flex flex-wrap gap-1">
       {redo ? (
@@ -96,7 +101,7 @@ function marksOf(row: UploadRow): ReactNode {
       {row.afterHandin ? (
         <StatusBadge status="after" tone="neutral" label="Arrived after Mark done" />
       ) : null}
-      {risky ? <StatusBadge status="risky" tone="neutral" label="Check before opening" /> : null}
+      {row.careful ? <StatusBadge status="risky" tone="neutral" label={CAREFUL} /> : null}
     </span>
   );
 }
@@ -109,7 +114,7 @@ export function LeftOutFiles({
   files: readonly ListedFile[];
   actions: Pick<Files, "putBack" | "finishCleanup" | "busy">;
 }) {
-  return files.map((file) => {
+  return [...files].sort(byFolderAndName).map((file) => {
     const name = file.driveName ?? file.name;
     const busy = actions.busy.has(file.id);
     return (
@@ -117,7 +122,14 @@ export function LeftOutFiles({
         <DetailRow
           mark={<RowTile>{typeLabel(file.name)}</RowTile>}
           title={<WholeName name={name} />}
-          line={[sizeWords(file.size), file.by].join(" · ")}
+          line={[
+            file.relativePath,
+            formatSize(file.size),
+            file.by,
+            file.leftOutBy ? `left out by ${file.leftOutBy}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           note={file.note}
           action={
             file.canRetry ? (

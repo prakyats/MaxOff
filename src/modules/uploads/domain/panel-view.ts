@@ -1,7 +1,7 @@
 /**
- * The upload link in the Uploads panel and on a sender's sheet, in words (v4.5, WORKFLOWS §5B.3, §5B.5). Pure: the
- * screens and their tests read the same lines. Names are text only (plan D2): nothing here builds markup. Apart from
- * `card-view.ts` because it is loaded after the page.
+ * The upload link in the Uploads panel and on a sender's sheet, in words (v4.5, WORKFLOWS §5B.3, §5B.5).
+ * Pure: the screens and their tests read the same lines. Names are text only (plan D2): nothing here
+ * builds markup. Apart from `card-view.ts` because it is loaded after the page.
  */
 import { splitName } from "@/core/lib/name-parts";
 import { sizeOfWords, sizeWords } from "@/core/lib/size-words";
@@ -15,7 +15,8 @@ import type {
   UploaderSheet,
   UploaderSheetFile,
 } from "./card";
-import { missingOf, notStartedOf, receivableOf, senderWord } from "./card-view";
+import { notStartedOf, receivableOf, senderWord } from "./card-view";
+import { nameKey } from "./names";
 
 /** The tones a chip may take (DESIGN §4): never red for anything but a real problem. */
 export type ChipTone = "info" | "success" | "attention" | "danger" | "neutral";
@@ -67,13 +68,13 @@ export function uploaderProgress(
 }
 
 /**
- * A sender in full, in one line of the panel: "6 of 9 files · 12.8 of 19.2 GB · 5 min ago", and
- * "24 files · 38.6 GB · said \"I'm done\" 4:49 pm" once everything is in. What is wrong, or left out,
- * comes before the time.
+ * A sender in full, in one line of the panel: "6 of 9 files · 12.8 of 19.2 GB · 2 in progress · 1 still
+ * to send · 5 min ago", and "24 files · 38.6 GB · said \"I'm done\" 4:49 pm" once everything is in. What
+ * is wrong, or left out, comes before the time. On a stopped link nothing is in progress or still to
+ * come: what never arrived is "not finished" or "not sent".
  */
 export function senderFacts(u: UploadCardUploader, now: Date, linkOpen: boolean): string {
   const total = receivableOf(u);
-  const missing = missingOf(u);
   const word = senderWord(u, now, linkOpen);
   const parts: string[] = [];
   if (total > 0 && u.filesDone >= total) {
@@ -81,7 +82,11 @@ export function senderFacts(u: UploadCardUploader, now: Date, linkOpen: boolean)
   } else if (total > 0) {
     parts.push(`${u.filesDone} of ${total} files`, uploaderProgress(u, linkOpen).line);
   }
-  if (!linkOpen && missing > 0) parts.push(`${missing} not sent`);
+  if (linkOpen && u.filesUploading > 0) parts.push(`${u.filesUploading} in progress`);
+  const notFinished = u.filesNotFinished + (linkOpen ? 0 : u.filesUploading);
+  if (notFinished > 0) parts.push(`${notFinished} not finished`);
+  const notStarted = notStartedOf(u);
+  if (notStarted > 0) parts.push(`${notStarted} ${linkOpen ? "still to send" : "not sent"}`);
   if (u.filesHeld > 0) parts.push(`${u.filesHeld} waiting for space`);
   if (u.filesFailed > 0) parts.push(`${u.filesFailed} failed`);
   const removed = removedWords(u.filesRemoved);
@@ -89,15 +94,84 @@ export function senderFacts(u: UploadCardUploader, now: Date, linkOpen: boolean)
   if (u.hiddenSkipped > 0) {
     parts.push(`${u.hiddenSkipped} hidden ${u.hiddenSkipped === 1 ? "file" : "files"} skipped`);
   }
-  if (word?.kind === "stuck") {
+  const stuck = word?.kind === "stuck";
+  if (stuck) {
     parts.push(`stuck ${spanWords(now.getTime() - Date.parse(u.stuckSince ?? u.lastActivityAt))}`);
-  } else if (u.saidDoneAt && missing === 0) {
-    parts.push(`said "I'm done" ${activityWords(u.saidDoneAt, now)}`);
-  } else {
-    parts.push(activityWords(u.lastActivityAt, now));
   }
+  if (u.saidDoneAt) parts.push(`said "I'm done" ${activityWords(u.saidDoneAt, now)}`);
+  else if (linkOpen && u.looksFinished) parts.push("looks finished");
+  if (!stuck && !u.saidDoneAt) parts.push(activityWords(u.lastActivityAt, now));
   return parts.join(" · ");
 }
+
+/**
+ * How many people these senders are (v4.5.1 F7): one person who used two links is one person. No device
+ * is known here, so people are told apart by the name they gave (case and accents ignored) across
+ * links, while two rows on one link stay two people (two devices may type the same name, review M19): a
+ * name counts as often as it appears on its busiest link.
+ */
+export function peopleIn(senders: readonly UploadCardUploader[]): number {
+  const names = new Map<string, Map<string, number>>();
+  for (const { name, linkId } of senders) {
+    const key = nameKey(name);
+    const links = names.get(key) ?? new Map<string, number>();
+    links.set(linkId, (links.get(linkId) ?? 0) + 1);
+    names.set(key, links);
+  }
+  return [...names.values()].reduce((sum, links) => sum + Math.max(...links.values()), 0);
+}
+
+/** "1 person", "2 people". */
+export function peopleWords(senders: readonly UploadCardUploader[]): string {
+  const people = peopleIn(senders);
+  return people === 1 ? "1 person" : `${people} people`;
+}
+
+/** Everything these senders sent: "2 people · 30 of 33 files · 51.4 GB · 3 removed in Drive". */
+export function sendersSummary(senders: readonly UploadCardUploader[]): string {
+  const sum = (of: (u: UploadCardUploader) => number) =>
+    senders.reduce((total, sender) => total + of(sender), 0);
+  const done = sum((u) => u.filesDone);
+  const total = sum(receivableOf);
+  return [
+    peopleWords(senders),
+    done >= total ? `${done} ${done === 1 ? "file" : "files"}` : `${done} of ${total} files`,
+    sizeWords(sum((u) => u.bytesDone)),
+    removedWords(sum((u) => u.filesRemoved)),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Everyone who is not with the version in view, by the version handed in before that they sent for. */
+export function sendersBefore(
+  uploaders: readonly UploadCardUploader[],
+  inView: readonly { id: string }[],
+  versions: readonly { version: number; submittedAt: string | null; senders: readonly string[] }[],
+): ReadonlyMap<number, UploadCardUploader[]> {
+  const shown = new Set(inView.map((sender) => sender.id));
+  const oldestFirst = [...versions].sort((a, b) => a.version - b.version);
+  const byVersion = new Map<number, UploadCardUploader[]>();
+  for (const sender of uploaders) {
+    if (shown.has(sender.id)) continue;
+    // Whoever sent nothing that arrived is named by no version: theirs is the first one handed in after
+    // they last sent.
+    const version =
+      oldestFirst.find((one) => one.senders.includes(sender.id)) ??
+      oldestFirst.find(
+        (one) =>
+          one.submittedAt !== null &&
+          Date.parse(one.submittedAt) >= Date.parse(sender.lastActivityAt),
+      ) ??
+      oldestFirst.at(-1);
+    if (version)
+      byVersion.set(version.version, [...(byVersion.get(version.version) ?? []), sender]);
+  }
+  return byVersion;
+}
+
+/** How long a link works, said while it does. */
+export const LINK_WORKS = "Works until the task is done or cancelled, or you stop it.";
 
 const STOP_WORDS: Record<StopReason, string> = {
   stopped: "Stopped",

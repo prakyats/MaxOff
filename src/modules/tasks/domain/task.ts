@@ -239,6 +239,31 @@ export function lateReasonNow(
   return latest === null || latest.late ? task.lateReason : null;
 }
 
+/**
+ * Why each version that came late did, from its own line of the history. A line keeps only what changed,
+ * so the same words given again are in the one before it.
+ */
+export function lateReasonsByVersion(
+  activity: readonly {
+    entity: string;
+    action: string;
+    at: string;
+    new: Record<string, unknown>;
+    meta: Record<string, unknown>;
+  }[],
+): Record<number, string> {
+  const byVersion: Record<number, string> = {};
+  let reason: string | null = null;
+  for (const entry of [...activity].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+    if (entry.entity !== "tasks" || typeof entry.meta.late !== "boolean") continue;
+    if (entry.action !== "submitted" && entry.action !== "completed") continue;
+    if (typeof entry.new.late_reason === "string") reason = entry.new.late_reason.trim() || null;
+    const { version, late } = entry.meta;
+    if (late && reason !== null && typeof version === "number") byVersion[version] = reason;
+  }
+  return byVersion;
+}
+
 /** A step that ends with the task somewhere else: handed in, approved or sent back. */
 export type AnsweredStep = "done" | "approved" | "rejected";
 

@@ -1658,7 +1658,9 @@ test.describe("the first screen, drawn for whoever reads it", () => {
       // Another deadline says itself.
       await page.goto(`/tasks/${later}`);
       await live(page);
-      await expect(page.locator('[data-slot="task-deadline"]')).toHaveText(/^Due .*8 pm$/);
+      await expect(page.locator('[data-slot="task-deadline"]')).toHaveText(
+        /^Due .*8 pm · in \d+ days$/,
+      );
 
       // The Owner has the client in Details, not on the first line.
       await page.context().clearCookies();
@@ -2032,6 +2034,14 @@ test.describe("drag to reorder a task's stages (6b.18, owner 2026-10-15: the edi
     await page.goto(`/tasks/${taskId}`);
     await hydrated(page);
     await live(page);
+    // They read who ticked what, and why the list isn't theirs to tick.
+    await expect(stageRow(page, "Stage 1")).toContainText(
+      `Ticked by ${person("helper", info).name}, `,
+    );
+    await expect(stageRow(page, "Stage 2")).not.toContainText("Ticked by");
+    await expect(page.locator('[data-slot="task-stages-locked"]')).toHaveText(
+      "The people on the task tick its stages.",
+    );
     // v5.0 layout: the editors' controls sit behind "Edit stages" (a view control).
     await page.getByRole("button", { name: "Edit stages" }).click();
     await expect(page.locator('[data-slot="reorder-handle"]')).toHaveCount(4);
@@ -2163,6 +2173,9 @@ test.describe("drag to reorder a task's stages (6b.18, owner 2026-10-15: the edi
     await expect(page.getByRole("button", { name: "Edit stages" })).toBeHidden();
     await fold.locator("summary").click();
     await expect.poll(() => stageOrder(page)).toEqual(["Stage 1", "Stage 2"]);
+    await expect(fold.locator('[data-slot="task-stages-locked"]')).toHaveText(
+      "Locked while it's with the reviewers. Chat stays open.",
+    );
     await page.getByRole("button", { name: "Edit stages" }).click();
     await expect(page.locator('[data-slot="reorder-handle"]')).toHaveCount(2);
     await expect(page.locator('[data-slot="task-stage-menu"]')).toHaveCount(2);
@@ -2327,19 +2340,41 @@ test.describe("the laptop's chat", () => {
       const composer = panel(page, "chat").getByRole("textbox", { name: "Message" });
       await expect(composer).toBeInViewport();
       await expect(panel(page, "chat").getByText("Cut note 30")).toBeInViewport();
+      const line = page.locator('[data-slot="task-tabs-context"]');
+      await expect(line).toBeHidden();
+      const work = await box(panel(page, "work"));
 
-      // The page scrolled as far as it goes: the header has gone, the right side hasn't moved.
+      // The page scrolled as far as it goes: the header has gone, the right side hasn't moved, and one
+      // thin line over the work says which task this is and when it is due.
       await page.locator('[data-slot="task-stages"] summary').click();
       await page.mouse.move(beside.x - 40, 200);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect(page.locator('[data-slot="page-header"] h1')).not.toBeInViewport();
       expect(await box(right)).toEqual(beside);
       await expect(composer).toBeInViewport();
-      // Details takes the chat's place without moving anything else.
+      await expect(line).toHaveText(new RegExp(`^${prefix}edit · in \\d+ days$`));
+      const lineBox = await box(line);
+      expect(Math.round(lineBox.y)).toBe(TOP_BAR);
+      expect(lineBox.height).toBeLessThanOrEqual(40);
+      expect([lineBox.x, lineBox.width].map(Math.round)).toEqual(
+        [work.x, work.width].map(Math.round),
+      );
+      await expect(page.locator('[data-slot="task-tabs"]')).toBeHidden();
+      // Details takes the chat's place without moving anything else; ⤢ goes with the chat.
+      const switchBox = await box(page.locator('[data-slot="task-side-switch"]'));
       await side(page, "details").click();
       await expect(panel(page, "details")).toBeInViewport();
+      await expect(enlarge).toHaveCount(0);
+      expect(await box(page.locator('[data-slot="task-side-switch"]'))).toEqual(switchBox);
       expect(await box(right)).toEqual(beside);
       await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+      await side(page, "chat").click();
+      await expect(enlarge).toHaveCount(1);
+
+      // Back at the top the header says it, and the line is gone.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(line).toBeHidden();
+      expect(await box(panel(page, "work"))).toMatchObject({ x: work.x, y: work.y });
     });
   }
 

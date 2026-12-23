@@ -581,7 +581,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "See what was handed in with a task and open it in the studio's Drive.",
           blocks: [
             text(
-              'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. Approvals says it too ("v2 · 14 files"). "Version 1 · Sent back" opens an earlier version and why it went back.',
+              'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. Approvals says how many ("v2 · 14 files"), what came by the upload link included. "Version 1 · Sent back" opens an earlier version: its files, who sent by the link, and why it went back.',
             ),
             steps(
               "Open the task.",
@@ -652,7 +652,7 @@ export const OWNER_GUIDE: Guide = {
               'Open the task. On a laptop the chat is on the right and stays there while you scroll; "Details" above it shows the people, the client and the approval in its place. On a phone, or in a narrow laptop window, tap "Chat" in the bar over the work; on a phone it opens full screen and ‹ takes you back to the task.',
               'Type in "Message everyone on this task…" at the bottom. The box grows as you write.',
               "Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.",
-              "On a laptop, ⤢ at the top right of the chat opens it large. It appears once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
+              "On a laptop, ⤢ at the top right of the chat opens it large. It is there while the chat shows, once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
             ),
             next(
               'Everyone on the task and its Admin see it. Yours sit on the right; others\' on the left with their photo and first name. On a phone, and on a laptop while Details is showing, "Chat · N new" counts what you have not read. On a laptop, opening a task shows you its chat, so its messages count as read.',
@@ -750,7 +750,7 @@ export const OWNER_GUIDE: Guide = {
                 shot: "owner/upload-card",
               },
               {
-                text: 'When everyone has finished, "Stop link, tell ‹name›" is on Uploads itself (before that it is under the link, one tap in). Keep the tick to tell whoever marks the task done that the files are in; untick it to only stop the link. On a task you mark done yourself it only stops the link.',
+                text: 'When everyone has finished, "Stop link, tell ‹name›" is on Uploads itself (before that it is under the link, one tap in). Keep the tick to tell whoever marks the task done that the files are in; untick it to only stop the link. If somebody is still sending, the question says so. On a task you mark done yourself it only stops the link.',
                 shot: "owner/upload-received",
               },
             ),

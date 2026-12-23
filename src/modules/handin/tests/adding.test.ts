@@ -42,6 +42,38 @@ beforeEach(() => {
   whose = { taskId: `task-${task}`, version: 1, viewerId: "rohan", onBehalfOf: null };
 });
 
+describe("what is chosen is what is sent", () => {
+  it("a folder's every file, the hidden ones too: nothing of the team's is left out by itself", () => {
+    const adding = addingFor(whose);
+    const inFolder = (path: string) =>
+      Object.defineProperty(file(path.split("/").at(-1)!), "webkitRelativePath", { value: path });
+    const said = addFiles(
+      adding,
+      ["Day 1/clip.mp4", "Day 1/.DS_Store", "Day 1/Thumbs.db", "Day 1/.git/HEAD"].map(inFolder),
+      NOTHING_KNOWN,
+    );
+    expect(said).toEqual([]);
+    expect([...adding.files.values()].map((one) => `${one.relativePath}/${one.name}`)).toEqual([
+      "Day 1/clip.mp4",
+      "Day 1/.DS_Store",
+      "Day 1/Thumbs.db",
+      "Day 1/.git/HEAD",
+    ]);
+  });
+
+  it("only what is in Drive already is not sent again, and named", () => {
+    const adding = addingFor(whose);
+    pick(adding, "reel.mp4");
+    const key = keyOf(adding, "reel.mp4");
+    expect(
+      addFiles(addingFor({ ...whose, version: 2 }), [file("reel.mp4"), file("b.mp4")], {
+        ...NOTHING_KNOWN,
+        inDrive: new Set([key]),
+      }),
+    ).toEqual(["reel.mp4"]);
+  });
+});
+
 describe("what this device remembers of a task's files", () => {
   it("stays with its version: the next one starts empty, so nothing of v1 shows, or counts, in v2", () => {
     const v1 = addingFor(whose);
@@ -54,7 +86,7 @@ describe("what this device remembers of a task's files", () => {
       uploadRows({ listed: [], sending: v2.files.values(), leaving: v2.leaving, open: true }),
     ).toEqual([]);
     // The same file again is a file of v2, not "already in".
-    expect(pick(v2, "reel.mp4").already).toEqual([]);
+    expect(pick(v2, "reel.mp4")).toEqual([]);
     expect(v2.files.size).toBe(1);
   });
 

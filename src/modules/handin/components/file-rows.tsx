@@ -2,9 +2,9 @@
 
 import { FileIcon, FilesIcon, XIcon } from "lucide-react";
 
-import { sizeWords } from "@/core/lib/size-words";
 import {
   CutName,
+  OpenElsewhere,
   QuietRow,
   type RowTone,
   WholeName,
@@ -12,7 +12,6 @@ import {
 } from "@/core/ui/composites/quiet-row";
 import { Button } from "@/core/ui/primitives/button";
 
-import { isRiskyName } from "../domain/files";
 import {
   firstRows,
   isComing,
@@ -21,12 +20,14 @@ import {
   rowWords,
   type UploadRow,
 } from "../domain/rows";
+import { formatSize } from "../domain/summary";
 
 /**
- * A task's files on its calm Uploads card (v5.5), at most a few by name; the rest are one tap in.
- * `full`: whoever does the work reads each file's size and where it is, with ✕ on what they may leave
- * out. Everyone else reads a name, and a quiet word only while it isn't in; `naming` adds whose it is (an Admin waits
- * for people, the Owner for files).
+ * A task's files on its calm Uploads card (v5.5), at most a few by name; the rest are one tap in, and so
+ * is everything about each (`onOpen`: the panel), whoever looks. `full`: whoever does the work reads each
+ * file's size and where it is, with ✕ on what they may leave out. Everyone else reads a name, and a quiet
+ * word only while it isn't in, or to be careful with it; `naming` adds whose it is (an Admin waits for
+ * people, the Owner for files). ↗ is there for whoever may open it in Drive.
  */
 export function FileRows({
   rows,
@@ -52,7 +53,7 @@ export function FileRows({
     <>
       {shown.map((row) =>
         full ? (
-          <FullRow key={row.key} row={row} onLeave={onLeave} onAgain={onAgain} />
+          <FullRow key={row.key} row={row} onOpen={onOpen} onLeave={onLeave} onAgain={onAgain} />
         ) : (
           <QuietRow
             key={row.key}
@@ -60,7 +61,7 @@ export function FileRows({
             mark={<FileIcon className="size-4" />}
             // A name to be careful with is never cut.
             name={
-              isRiskyName(row.name) ? (
+              row.careful ? (
                 <span className="py-1 font-medium [overflow-wrap:anywhere]">
                   <WholeName name={row.name} />
                 </span>
@@ -96,23 +97,36 @@ export function toneOf(row: UploadRow): RowTone {
   return needsViewer(row) ? "danger" : "quiet";
 }
 
-/** A word only while a file isn't in, or when it came too late to count. */
+/** Said on a file that can be opened from the row, when it is one to be careful with. */
+export const CAREFUL = "Check before opening";
+
+/** A word only while a file isn't in, when it came too late to count, or before it is opened. */
 function quietWord(row: UploadRow, naming: boolean): string | null {
-  if (row.status === "in") return row.afterHandin ? "Arrived after Mark done" : null;
+  if (row.status === "in") {
+    const said = [row.afterHandin ? rowWords(row) : null, row.careful ? CAREFUL : null];
+    return said.filter(Boolean).join(" · ") || null;
+  }
   if (row.status === "removed") return rowWords(row);
   return naming && !row.mine ? `${row.by} · ${rowWords(row)}` : rowWords(row);
 }
 
 function FullRow({
   row,
+  onOpen,
   onLeave,
   onAgain,
 }: {
   row: UploadRow;
+  onOpen: () => void;
   onLeave: (row: UploadRow) => void;
   onAgain: (row: UploadRow) => void;
 }) {
-  const line = [row.mine ? sizeWords(row.size) : row.by, rowWords(row), row.why]
+  const line = [
+    row.mine ? formatSize(row.size) : row.by,
+    rowWords(row),
+    row.why,
+    row.href !== null && row.careful ? CAREFUL : null,
+  ]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -123,7 +137,19 @@ function FullRow({
       name={<WholeName name={row.name} />}
       line={line}
       tone={toneOf(row)}
-      action={<RowActions row={row} onLeave={onLeave} onAgain={onAgain} />}
+      opens={{ label: `${row.name}, ${line}`, onOpen }}
+      action={
+        <>
+          <RowActions row={row} onLeave={onLeave} onAgain={onAgain} />
+          {row.href ? (
+            <OpenElsewhere
+              href={row.href}
+              label={`Open ${row.name} in Drive`}
+              className="-my-1.5 max-md:-mr-2.5 md:my-0 md:size-8"
+            />
+          ) : null}
+        </>
+      }
     />
   );
 }

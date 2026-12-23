@@ -48,6 +48,7 @@ import {
   isFinal,
   isLocked,
   lateReasonNow,
+  lateReasonsByVersion,
   latestChangeRequest,
   listUnreadCounts,
   LinkedText,
@@ -75,7 +76,7 @@ import {
 } from "@/modules/tasks";
 import { TaskActivityList } from "@/modules/tasks/components/task-activity-list";
 import { type BriefFold, TaskBriefText } from "@/modules/tasks/components/task-brief-text";
-import { linkName, moveRedoneFiles, readHandin } from "@/modules/handin";
+import { byFolderAndName, linkName, moveRedoneFiles, readHandin } from "@/modules/handin";
 import { everyoneSent, readUploadCardForPage } from "@/modules/uploads";
 import { TaskChat } from "@/modules/tasks/components/task-chat";
 import { TaskHoldLine } from "@/modules/tasks/components/task-hold";
@@ -293,6 +294,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       ? [
           ...latestHandedIn.files
             .filter((file) => file.handedIn && file.state === "done")
+            .sort(byFolderAndName)
             .map((file) => ({ id: file.id, name: file.driveName ?? file.name })),
           // v5.5: a pasted Drive link is one line, whatever is behind it; its folder moves whole.
           ...latestHandedIn.driveLinks
@@ -837,9 +839,10 @@ function DoneNotes({
   const latest = data.submissions[0] ?? null;
   const reopened = reopenAfterHandIn(latest, data.activity);
   const stands = isLocked(task.state) && !reopened ? latest : null;
-  const earlier = data.submissions.filter(
-    (submission) => submission !== stands && (reopened !== null || submission.note !== null),
-  );
+  const lateBy = lateReasonsByVersion(data.activity);
+  const before = data.submissions.filter((submission) => submission !== stands);
+  const said = before.some((one) => one.note !== null || lateBy[one.version] !== undefined);
+  const earlier = reopened !== null || said ? before : [];
   return (
     <>
       {stands ? (
@@ -871,6 +874,13 @@ function DoneNotes({
                   )}, {formatDateTime(submission.at)}
                 </span>
                 {submission.note ? <LinkedText text={submission.note} /> : null}
+                {lateBy[submission.version] ? (
+                  <LinkedText
+                    slot="task-late-reason"
+                    lead={<span className="text-muted-foreground">Late: </span>}
+                    text={lateBy[submission.version] ?? ""}
+                  />
+                ) : null}
               </li>
             ))}
           </ol>

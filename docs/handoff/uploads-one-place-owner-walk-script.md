@@ -25,6 +25,20 @@ Each line: **tap → you should see.**
 - Settings, Task types: "Has hand-in" is called "Takes files" (your yes of 23 December). What it does stays the same.
 - No "Paste a Drive link" yet: it comes in the next release. An empty card says "No files yet."
 - An Admin's files are one line each, as in the Uploads pictures you approved last.
+- What an older page said and the pictures left out is back, quietly: "in 2 days" after the deadline, who ticked a stage, and "Check before opening" beside a program or a web page.
+
+## Small things that differ from today
+Nothing is lost with these. Say so if you want one as it was.
+- A task without stages: **Add a stage** is under ⋯ (today it stands in the page).
+- **Remind** isn't shown when the only other person on the task is that Admin's own freelancer: the reminder only came back to them.
+- Files are listed **photo2 before photo10**, as on a computer.
+- The alert that the studio's **Drive is full** has new words, and comes also when Google itself says so. Still once a day at most.
+- While files are being sent, the browser asks **before closing MaxOff on any screen**, and the task's list reads itself again every 30 seconds at most.
+- Four faults are mended: a file that couldn't start no longer holds Mark done and has **Try again**; a **seventh file at once** waits for its turn; **Try again** also comes when leaving out or putting back was cut off for 2 minutes; Drive's free space is read again before a file is refused.
+- **Who approves**, in Details: when the checking Admin also looks after a freelancer on the task, it says that you alone approve it. It already works that way; today the page promises a check that never comes.
+- **A shoot whose deadline is the moment it ends** says its day and time once. If it is late, the deadline shows.
+- Once somebody has sent files, **copying the upload link is two taps**: Add more, then Copy the upload link.
+- A few lines that only explained the old cards are gone: "Files go straight to the studio's Drive", "Any file, any size", "or drop them anywhere on this page" (dropping works as before), and "Enter to send" shows once you type.
 
 ## Last check
 Everything above as described? **Yes / No** (and what differed). The task ends completed; nothing to tidy up.

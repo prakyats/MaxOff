@@ -14,13 +14,13 @@ import { leaveOutFile, putBackFile, retryFileCleanup } from "../actions/handin";
 import type { CleanupOutcome } from "../data/handin";
 import { sameFileKey } from "../domain/files";
 import { isSending, type ListedFile, sentSoFar, uploadRows } from "../domain/rows";
+import { sizeOf, versionSummary } from "../domain/summary";
 
 import {
   addFiles,
   addingFor,
   dropUnknown,
   leaveOutHere,
-  type Picked,
   readyEngine,
   sendAgain,
   setLeaving,
@@ -64,6 +64,7 @@ export function useFiles({
     [listed, files, leaving, open],
   );
   const sending = isSending(files.values());
+  const { bytesDone, bytesTotal, ...soFar } = sentSoFar(files.values());
   /** Files whose Put back or Try again is on its way. */
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
@@ -95,7 +96,7 @@ export function useFiles({
       if (name !== undefined) {
         // Someone else's got there first: this one's row goes, so it is said, in one line for them all.
         already = [...already, name];
-        toast(pickedWords({ already, hidden: 0 }), { id: `already-in-${whose.taskId}` });
+        toast(alreadyIn(already), { id: `already-in-${whose.taskId}` });
       }
       readSoon();
     };
@@ -113,7 +114,7 @@ export function useFiles({
 
   function add(chosen: readonly File[]) {
     const known = listed.filter((file) => file.state === "done" && !leaving.has(file.id));
-    const picked = addFiles(addingFor(whose), chosen, {
+    const already = addFiles(addingFor(whose), chosen, {
       inDrive: new Set(known.map((file) => sameFileKey(file))),
       out: new Set(
         listed
@@ -121,8 +122,7 @@ export function useFiles({
           .map((file) => file.id),
       ),
     });
-    const said = pickedWords(picked);
-    if (said) toast(said);
+    if (already.length > 0) toast(alreadyIn(already));
   }
 
   /**
@@ -196,7 +196,10 @@ export function useFiles({
     sending,
     /** One was left out by a tap, and the page hasn't read it as left out yet. */
     leaving: leaving.size > 0,
-    soFar: sentSoFar(files.values()),
+    /** This visit's own: how many are in, of how many, and how much once some of it is ("3.1 of 5.4 GB"). */
+    soFar: { ...soFar, amount: bytesDone > 0 ? sizeOf(bytesDone, bytesTotal) : null },
+    /** "14 files · 5.4 GB". */
+    totalOf: versionSummary,
     add,
     again: (keys: readonly string[]) => sendAgain(addingFor(whose), keys),
     leaveOut,
@@ -208,13 +211,11 @@ export function useFiles({
 
 export type Files = ReturnType<typeof useFiles>;
 
-/** What a pick says beyond its rows: files that were in already, and a folder's hidden ones. */
-function pickedWords({ already, hidden }: Picked): string | null {
-  const said: string[] = [];
-  if (already.length === 1) said.push(`${already[0]} is already in.`);
-  else if (already.length > 1) said.push(`${already.length} files were already in.`);
-  if (hidden > 0) said.push(`${hidden} hidden ${hidden === 1 ? "file" : "files"} skipped.`);
-  return said.length > 0 ? said.join(" ") : null;
+/** What a pick says beyond its rows: the files that were in already. */
+function alreadyIn(names: readonly string[]): string {
+  return names.length === 1
+    ? `${names[0]} is already in.`
+    : `${names.length} files were already in.`;
 }
 
 /** What Drive did (or refused) after Leave it out, Put back or Try again (owner 18 Dec 2026). */
