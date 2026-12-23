@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { LostPartBoundary } from "./lost-part-boundary";
 
 /** What the boundary draws once `error` was thrown inside it. */
-function drawnAfter(error: unknown) {
-  const boundary = new LostPartBoundary({ children: "the part" });
+function drawnAfter(error: unknown, instead?: string) {
+  const boundary = new LostPartBoundary({ children: "the part", instead });
   boundary.state = LostPartBoundary.getDerivedStateFromError(error);
   return boundary.render();
 }
@@ -19,6 +19,7 @@ describe("LostPartBoundary", () => {
     const lost = new Error("Failed to load chunk /_next/static/chunks/ab.js from module 12");
     lost.name = "ChunkLoadError";
     expect(renderToStaticMarkup(drawnAfter(lost))).toBe("");
+    expect(renderToStaticMarkup(drawnAfter(lost, "it didn't load"))).toBe("it didn&#x27;t load");
   });
 
   it("passes any other error on, a falsy one too", () => {

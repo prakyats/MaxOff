@@ -28,14 +28,13 @@ import {
   clientDueOf,
   clientWorkLine,
   dueByClient,
-  progressByClient,
   projectSummaries,
   readyToComplete,
 } from "../domain/projects";
 import { movedNames, nameRows } from "../domain/positions";
 import { activityPageSchema, createProjectSchema, updateBlueprintSchema } from "../domain/schemas";
 import type { Item, ItemStage, ItemState, Project } from "../domain/types";
-import { itemRowView, itemView } from "../domain/views";
+import { itemRowView, itemView, rowAction } from "../domain/views";
 
 const TODAY = "2026-10-08"; // a Thursday
 
@@ -403,24 +402,10 @@ describe("the Projects tab", () => {
     });
   });
 
-  it("adds up each client's current cycles (Today's My clients)", () => {
-    const sums = progressByClient([
-      {
-        id: "c1",
-        projectId: "p",
-        clientId: "k",
-        label: null,
-        states: ["done", "open", "cancelled"],
-      },
-      { id: "c2", projectId: "q", clientId: "k", label: null, states: ["approved", "carried"] },
-      { id: "c3", projectId: "r", clientId: "m", label: null, states: [] },
-    ]);
-    expect(sums.get("k")).toEqual({ total: 3, done: 2, closed: 1 });
-    expect(sums.get("m")).toEqual({ total: 0, done: 0, closed: 0 });
-    // N4: the Admin's Clients list says what is open and done, never money.
+  it("says what is open and done on a client's work (the Clients list), never money", () => {
     // One item is open (done, open and approved count; the cancelled one is closed): "1 open",
     // where total − done − closed said 0 (the Owner's audit, 19 Dec 2026).
-    expect(clientWorkLine(sums.get("k"))).toBe("1 open · 2/3 done");
+    expect(clientWorkLine({ total: 3, done: 2, closed: 1 })).toBe("1 open · 2/3 done");
     // total already leaves out the cancelled one: 12 − 9 = 3 open, never 2 (the Owner's audit).
     expect(clientWorkLine({ total: 12, done: 9, closed: 1 })).toBe("3 open · 9/12 done");
     // v4.7.2: open counts every cycle's open work (earlier periods too), done/total this cycle's.
@@ -429,7 +414,7 @@ describe("the Projects tab", () => {
     );
     expect(clientWorkLine({ total: 0, done: 0, closed: 0, openItems: 2 })).toBe("2 open");
     expect(clientWorkLine({ total: 0, done: 0, closed: 1, openItems: 0 })).toBeNull();
-    expect(clientWorkLine(sums.get("m"))).toBeNull();
+    expect(clientWorkLine({ total: 0, done: 0, closed: 0 })).toBeNull();
     expect(clientWorkLine(undefined)).toBeNull();
   });
 });
@@ -514,6 +499,16 @@ describe("an item's view (Q5 (b), decisions 7, 12, amendment D)", () => {
     expect(view.carriedFrom).toBe("Carried from September");
     expect(view.planned?.overdue).toBe(true);
     expect(view.rules).toMatchObject({ ticks: true, markDone: true, reopen: false, editAll: true });
+  });
+
+  it("offers one quick action: the next stage, Mark done once none is left, nothing when closed", () => {
+    expect(rowAction(itemView(item(), context))).toMatchObject({ id: "s2", name: "Edit" });
+    const ticked = itemView(item(), context);
+    expect(
+      rowAction({ ...ticked, stages: ticked.stages.map((stage) => ({ ...stage, done: true })) }),
+    ).toBe("done");
+    expect(rowAction({ ...ticked, stages: [] })).toBe("done");
+    expect(rowAction({ ...ticked, rules: { ...ticked.rules, ticks: false } })).toBeNull();
   });
 
   it("reads an Admin's reopen as Reopened", () => {

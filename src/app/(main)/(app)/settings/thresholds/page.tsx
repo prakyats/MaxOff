@@ -6,6 +6,7 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import { getSettings } from "@/modules/settings";
 import { ThresholdsForm } from "@/modules/settings/components/thresholds-form";
 
+import { FROM_TODAY } from "../../today/back";
 import { SETTINGS_HEADERS } from "../headers";
 
 export const metadata: Metadata = { title: "Thresholds" };
@@ -21,7 +22,7 @@ export default async function ThresholdsSettingsPage() {
   return (
     <>
       <PageHeader
-        back={{ href: "/settings", label: "Settings" }}
+        back={{ href: "/settings", label: "Settings", from: FROM_TODAY }}
         title="Thresholds"
         {...SETTINGS_HEADERS.thresholds}
       />

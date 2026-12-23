@@ -44,6 +44,8 @@ export function PendingLeaveGroup({
   requests,
   preview = false,
   waiting,
+  names,
+  today,
 }: {
   requests: PendingLeave[];
   /**
@@ -53,6 +55,10 @@ export function PendingLeaveGroup({
   preview?: boolean;
   /** Each request's waiting words on the Owner's Today, worked out on the server. */
   waiting?: Readonly<Record<string, ApprovalWaiting>>;
+  /** Each member as a Today row names them: the first name (`core/lib/short-name`). */
+  names?: Readonly<Record<string, string>>;
+  /** Today's IST date: this month's name is left out of a Today row's dates. */
+  today?: string;
 }) {
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [rejectId, setRejectId] = useState<string | null>(null);
@@ -70,13 +76,13 @@ export function PendingLeaveGroup({
             ? {
                 // A compact row leads with the person: what they ask for and when is the detail.
                 id: request.id,
-                title: request.memberName,
+                title: names?.[request.memberId] ?? request.memberName,
                 avatar: {
                   id: request.memberId,
                   name: request.memberName,
                   avatarFileId: request.memberAvatarFileId ?? null,
                 },
-                subtitle: pendingLeaveDetail(request),
+                subtitle: pendingLeaveDetail(request, today),
                 status: "submitted",
                 statusLabel: pendingLeaveStatus(request),
                 approvedLabel: approvedLeaveLabel(request, displayName(request.memberName)),

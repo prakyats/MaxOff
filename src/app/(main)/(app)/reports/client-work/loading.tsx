@@ -3,6 +3,7 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import { AdminWorkSkeleton } from "@/modules/reports";
 import { PendingClientWork } from "@/modules/reports/components/pending-client-work";
 
+import { FROM_TODAY } from "../../today/back";
 import { CLIENT_WORK_DESCRIPTION } from "../copy";
 import { ClientWorkSkeleton } from "./client-work-skeleton";
 
@@ -15,7 +16,7 @@ export default function Loading() {
   return (
     <>
       <PageHeader
-        back={{ href: "/reports", label: "Reports" }}
+        back={{ href: "/reports", label: "Reports", from: FROM_TODAY }}
         title="Client work"
         description={CLIENT_WORK_DESCRIPTION}
         help={CLIENT_WORK_DESCRIPTION}

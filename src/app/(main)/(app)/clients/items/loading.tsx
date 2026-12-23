@@ -2,6 +2,8 @@ import { getCurrentMember } from "@/core/auth/server";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
+import { FROM_TODAY } from "../../today/back";
+
 import { itemsDescription } from "./copy";
 
 /**
@@ -26,7 +28,11 @@ export default async function Loading() {
         title="Client deliverables"
         description={description}
         help={description}
-        back={{ href: owner ? "/today" : "/clients", label: owner ? "Today" : "Clients" }}
+        back={
+          owner
+            ? { href: "/today", label: "Today" }
+            : { href: "/clients", label: "Clients", from: FROM_TODAY }
+        }
       />
       <div aria-hidden className="flex flex-col gap-3">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 md:flex">

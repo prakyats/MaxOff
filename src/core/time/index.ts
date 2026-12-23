@@ -6,6 +6,7 @@ export {
   formatFileStamp,
   formatHour,
   formatIST,
+  formatShortDay,
   formatTime,
   formatTimeFull,
   formatWallTime,

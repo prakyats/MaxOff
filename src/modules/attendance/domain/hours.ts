@@ -274,16 +274,19 @@ export function earlyLeaveTitle(request: EarlyLeaveRequest): string {
 }
 
 /**
- * The Owner's Today row's what-and-when line (v1.9 W4 Q2; the waiting time is the row's own line):
- * "Leave at 4:30 pm · “Doctor's appointment”", or "Ended 4:40 pm, Mon 2 Nov · “Family function”".
+ * The Owner's Today row's one fact beside "Leaving early" or "Left early" (v1.9 W4 Q2; owner 22 Dec
+ * 2026): when ("4:30 pm"), with the day when it was not today ("Mon 2, 4:40 pm"). Their reason is one
+ * tap in, on Approvals' own row.
  */
 export function earlyLeavePreviewDetail(
   request: EarlyLeaveRequest,
+  today: string,
   dateLabel: (date: string) => string,
 ): string {
-  return request.state === "waiting"
-    ? `Leave at ${timeOf(request.requestedAt)} · “${request.reason}”`
-    : `Ended ${timeOf(request.leftAt ?? request.requestedAt)}, ${dateLabel(request.workDate)} · “${request.reason}”`;
+  const at = timeOf(
+    request.state === "waiting" ? request.requestedAt : (request.leftAt ?? request.requestedAt),
+  );
+  return request.workDate === today ? at : `${dateLabel(request.workDate)}, ${at}`;
 }
 
 /** "Doctor's appointment at 5 · waiting 12 min", "Asked at 3:30 pm · "Family function"". */
@@ -317,26 +320,9 @@ export type HoursToday = {
   endedAfterEnd: boolean;
 };
 
-/** The Owner's Today lines (sample §3): Late (amber, hidden at zero), ended after the end time. */
-export function hoursTodayCounts(rows: readonly HoursToday[]): { late: number; afterEnd: number } {
-  const on = rows.filter((row) => row.rulesOn);
-  return {
-    late: on.filter((row) => row.lateMinutes !== null).length,
-    afterEnd: on.filter((row) => row.endedAfterEnd).length,
-  };
-}
-
-/**
- * The attendance card's footer rows (v3.2.1, owner-approved sample): "1 started late", "2 stayed past
- * end time": null at zero (the row is hidden).
- */
-export function lateLineWords(late: number): string | null {
-  if (late <= 0) return null;
-  return `${late} started late`;
-}
-export function afterEndLineWords(count: number): string | null {
-  if (count <= 0) return null;
-  return `${count} stayed past end time`;
+/** How many started late today, for the Owner's Today line (sample §3; none with the rules off). */
+export function lateToday(rows: readonly HoursToday[]): number {
+  return rows.filter((row) => row.rulesOn && row.lateMinutes !== null).length;
 }
 
 /** A board row's working-hours words: "Late 22 min · “Traffic”", "Stay until 8:00 pm". */
@@ -351,6 +337,8 @@ export function boardHoursDetail(row: HoursToday | undefined): string | null {
     );
   }
   if (row.stayUntil) parts.push(`Stay until ${timeOf(row.stayUntil)}`);
+  // Today no longer counts these (owner 22 Dec 2026): the person's own row says it.
+  if (row.endedAfterEnd) parts.push("Stayed past end time");
   if (row.earlyLeaveState === "waiting") parts.push("Asked to leave early");
   else if (row.earlyLeaveState === "left_unanswered") parts.push("Left early, not answered");
   else if (row.earlyLeaveState === "approved") parts.push("Left early, approved");

@@ -8,34 +8,27 @@ import {
 import { Suspense } from "react";
 
 import type { CurrentMember } from "@/core/auth/server";
+import { nameShortener } from "@/core/lib/short-name";
 import { can } from "@/core/permissions";
 import { addISTDays, systemClock, todayIST } from "@/core/time";
 import { EmptyRow } from "@/core/ui/composites/empty-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { TodayAttendanceStrip } from "@/modules/attendance";
 import { CLIENT_STATE_LABELS } from "@/modules/clients";
-import {
-  clientProgressLine,
-  dueThisWeek,
-  itemMeter,
-  itemView,
-  lastChangeOf,
-  progressByClient,
-  undatedByClient,
-} from "@/modules/client-work";
+import { dueThisWeek, itemView, lastChangeOf, undatedByClient } from "@/modules/client-work";
 import { DatesCard } from "@/modules/client-work/components/dates-card";
 import {
   ADMIN_NEEDS_YOU_EMPTY,
   adminScope,
   clientCounts,
-  clientCountsLine,
   DashSection,
   dateLine,
   DayColumns,
-  dayContext,
   LinkRow,
   leaveRisks,
   leaveWindow,
+  MoreRow,
   ownLeaveDays,
   ownWeekDays,
   PhoneDateLine,
@@ -53,27 +46,26 @@ import { EndDayClaims } from "@/modules/expenses/components/end-day-claims";
 import {
   activeAssignees,
   countTasks,
+  eventDayTime,
   lateLabel,
   listUnreadCounts,
   MY_GROUP_TITLES,
   myTaskGroups,
   needsYou,
   needsYouSummary,
+  notNotedMeta,
   rowMeta,
-  stateLabel,
   TaskRow,
   TaskRowList,
   waitedLabel,
-  type NeedsYouItem,
   type TaskListRow,
 } from "@/modules/tasks";
 
 import { rowFlag } from "../my-day/words";
-import { readClientLabels, readDirectory, readOpenTasks } from "../tasks/reads";
+import { readDirectory, readOpenTasks } from "../tasks/reads";
 
 import {
   readAdminClientWork,
-  readClientProgress,
   readClients,
   readEscalation,
   readEventTasks,
@@ -103,17 +95,19 @@ const CLIENT_WORK_SHOWN = 5;
 const OWN_GROUPS = ["not_noted", "changes_requested", "overdue", "due_today"] as const;
 
 /**
- * The Admin's Today (6.3; Kickoff 6 decisions 9, 10, 12, 22): **the attendance strip → Needs you
- * (the Tasks tab's definition: tasks to approve, suggestions to decide, overdue and not noted past
- * the escalation on the tasks they manage; since kickoff 7 the client items sent back to them and
- * "N unfinished items to decide"; amendment D3 took "to approve" away) → **Client work** (7.3: items
- * overdue or due this week, oldest first, five then "See all N", each with Mark done and its Undo;
- * loaded after the page) → My tasks (their own assigned work, exception rows only) → My clients
- * (each assigned client's open and overdue labelled tasks and its current cycles' progress) → the
- * calendar strip → Issues** (an assignee on approved leave on an open task's deadline or
- * event day, or who can't be reached, on the tasks they created or approve; hidden when empty).
- * Never money, attendance decisions or anyone's leave beyond `member_availability()` (PERMISSIONS
- * §2); never a client record for Crew (this screen is the Admin's).
+ * The Admin's Today (6.3; Kickoff 6 decisions 9, 10, 12, 22; leaner since the owner's 22 Dec 2026: a
+ * row is **a name, when and who**, with one chip that says why it is there): **the attendance strip →
+ * Needs you**, one list (the Tasks tab's definition: tasks to check, unfinished deliverables and
+ * suggestions to decide, deliverables sent back to them, then the tasks they manage that are late or
+ * not noted past the escalation) → **Client work** (7.3: deliverables overdue or due this week, oldest
+ * first, five then "See all N", each with its next step and Undo; loaded after the page; the project
+ * and the stages are in its panel) → **My tasks** (their own assigned work, exception rows only) →
+ * **My clients** (each one's name and one fact: what is late, else how much is open) → **Issues** (an
+ * assignee on approved leave on an open task's deadline or event day, or who can't be reached, on the
+ * tasks they created or approve; hidden when empty). **Team today** and **This week** (when, and the
+ * name) are the right column on a laptop; on a phone Team today follows Needs you and This week is
+ * last. Never money, attendance decisions or anyone's leave beyond `member_availability()`
+ * (PERMISSIONS §2); never a client record for Crew (this screen is the Admin's).
  */
 export async function AdminToday({
   viewer,
@@ -130,7 +124,6 @@ export async function AdminToday({
   const [
     rows,
     directory,
-    labels,
     own,
     counts,
     requests,
@@ -140,12 +133,10 @@ export async function AdminToday({
     events,
     holidays,
     work,
-    progress,
     ownLeave,
   ] = await Promise.all([
     readOpenTasks(),
     readDirectory(),
-    readClientLabels(),
     readTodayFreelancers(today),
     countTasks(),
     readRequestsToDecide(today),
@@ -157,7 +148,6 @@ export async function AdminToday({
     readHolidays(today),
     // Client work (kickoff 7 decision 19, amendment C): only for whoever ticks items.
     can(viewer.role, "items.tick") ? readAdminClientWork(today, viewer.id) : Promise.resolve(null),
-    can(viewer.role, "items.tick") ? readClientProgress(today) : Promise.resolve(null),
     // This week's own leave (FINAL 8): the reader's approved requests in the next seven days.
     listApprovedLeaveBetween(viewer.id, today, addISTDays(today, STRIP_DAYS - 1)),
   ]);
@@ -170,12 +160,21 @@ export async function AdminToday({
       ? { id: member.id, name: member.fullName, avatarFileId: member.avatarFileId }
       : undefined;
   };
-  const clientNames = new Map(labels.map((label) => [label.id, label.name]));
+  // Name, when and who (owner 22 Dec 2026): first names, the last initial only when two of the team
+  // share one, and no client or place in a row: the Admin set both, and the task's page has them.
+  const short = nameShortener(
+    directory.filter((member) => member.status === "active").map((member) => member.fullName),
+  );
+  const nameOf = (id: string) => {
+    const member = names.get(id);
+    return member ? short(member.fullName) : "Someone";
+  };
+  const nameOrYou = (id: string) => (id === viewer.id ? "you" : nameOf(id));
   const context = {
     viewerId: viewer.id,
-    nameOf: (id: string) => (id === viewer.id ? "you" : (names.get(id)?.fullName ?? "Someone")),
+    nameOf: nameOrYou,
     engagementOf: (id: string) => names.get(id)?.engagement,
-    clientName: (id: string) => clientNames.get(id) ?? null,
+    clientName: () => null,
   };
   const listViewer = { id: viewer.id, role: viewer.role, coordinates: own };
 
@@ -208,7 +207,6 @@ export async function AdminToday({
     (client) => client.adminId === viewer.id && client.state !== "inactive",
   );
   const perClient = clientCounts(runs, rows, now);
-  const clientProgress = progress ? progressByClient(progress) : new Map();
 
   // Issues: on the open tasks they created or approve (5.4's Admin scope).
   const scoped = adminScope(rows.map(toRiskTask), viewer.id);
@@ -251,7 +249,8 @@ export async function AdminToday({
       cycleLabel: row.cycleLabel,
       recurrence: row.recurrence,
     }),
-    where: `${row.projectName} · ${row.clientName}`,
+    where: row.clientName,
+    project: row.projectName,
     href: `/clients/${row.clientId}/projects/${row.projectId}?cycle=${row.cycleId}`,
   }));
   const issues: Risk[] = sortRisks([
@@ -276,10 +275,11 @@ export async function AdminToday({
       from: today,
       to: last,
       holidays,
-      events: events.map((event) => ({ ...event, detail: event.location })),
+      events,
       due: ownDue,
     }),
-    leave: ownLeaveDays(viewer.id, ownLeave, { from: today, to: last }),
+    // One day past the week, so leave that goes on after it says so (`weekBlocks`).
+    leave: ownLeaveDays(viewer.id, ownLeave, { from: today, to: addISTDays(last, 1) }),
     nameOf: () => "You",
     today,
     selfId: viewer.id,
@@ -287,16 +287,21 @@ export async function AdminToday({
 
   return (
     <>
-      <PageHeader title="Today" description={dayContext(today, viewer.name)} />
+      <PageHeader title="Today" description={dateLine(today)} />
       <PhoneDateLine line={dateLine(today)} />
       <TodayAttendanceStrip endDayFollowUp={<EndDayClaims today={today} setup={claimSetup} />} />
       <DayColumns
         slot="admin-today"
         week={
           <>
-            {/* v6.5 S1: Team today above This week on a laptop (This week unchanged). */}
+            {/* v6.5 S1: Team today above This week on a laptop. */}
             <TeamTodayColumn viewerId={viewer.id} today={today} />
-            <ThisWeek blocks={week.blocks} hidden={week.hidden} waitForTab={TASKS_TAB} />
+            <ThisWeek
+              blocks={week.blocks}
+              hidden={week.hidden}
+              variant="agenda"
+              waitForTab={TASKS_TAB}
+            />
           </>
         }
         main={
@@ -308,86 +313,84 @@ export async function AdminToday({
               <EmptyRow slot="today-needs-you-empty">{ADMIN_NEEDS_YOU_EMPTY}</EmptyRow>
             ) : (
               <DashSection title="Needs you" slot="today-needs-you" count={summary.count}>
-                <div className="flex min-w-0 flex-col gap-2">
-                  {counts.toDecide > 0 || requests > 0 || itemsToDecide > 0 ? (
-                    <RowList label="Waiting for you" slot="today-waiting">
-                      {counts.toDecide > 0 ? (
-                        <LinkRow
-                          href="/approvals"
-                          slot="today-to-approve"
-                          icon={<ClipboardCheckIcon className="size-4" aria-hidden />}
-                          title={
-                            counts.toDecide === 1
-                              ? "1 task waiting for your check"
-                              : `${counts.toDecide} tasks waiting for your check`
-                          }
-                          tab
-                        />
-                      ) : null}
-                      {itemsToDecide > 0 ? (
-                        <LinkRow
-                          href="/clients/items/decide"
-                          slot="today-items-to-decide"
-                          icon={<FolderClockIcon className="size-4" aria-hidden />}
-                          title={
-                            itemsToDecide === 1
-                              ? "1 unfinished deliverable to decide"
-                              : `${itemsToDecide} unfinished deliverables to decide`
-                          }
-                        />
-                      ) : null}
-                      {requests > 0 ? (
-                        <LinkRow
-                          href="/tasks/requests"
-                          slot="today-requests"
-                          icon={<InboxIcon className="size-4" aria-hidden />}
-                          title={
-                            requests === 1
-                              ? "1 suggested task to decide"
-                              : `${requests} suggested tasks to decide`
-                          }
-                        />
-                      ) : null}
-                    </RowList>
+                <TaskRowList label="Needs you" slot="today-needs-rows">
+                  {counts.toDecide > 0 ? (
+                    <LinkRow
+                      href="/approvals"
+                      slot="today-to-approve"
+                      icon={<ClipboardCheckIcon className="size-4" aria-hidden />}
+                      title={
+                        counts.toDecide === 1
+                          ? "1 task waiting for your check"
+                          : `${counts.toDecide} tasks waiting for your check`
+                      }
+                      tab
+                    />
                   ) : null}
-                  {sentBack.length > 0 ? (
-                    <RowList label="Deliverables sent back" slot="today-sent-back">
-                      {sentBack.map((row) => (
-                        <LinkRow
-                          key={row.id}
-                          href={`/clients/${row.clientId}/projects/${row.projectId}?cycle=${row.cycleId}`}
-                          slot="today-sent-back-row"
-                          icon={<Undo2Icon className="size-4" aria-hidden />}
-                          title={row.title}
-                          detail={`Sent back by ${names.get(row.reviewerId)?.fullName ?? "Someone"}: ${row.reason ?? ""} · ${row.projectName}`}
-                        />
-                      ))}
-                    </RowList>
+                  {itemsToDecide > 0 ? (
+                    <LinkRow
+                      href="/clients/items/decide"
+                      slot="today-items-to-decide"
+                      icon={<FolderClockIcon className="size-4" aria-hidden />}
+                      title={
+                        itemsToDecide === 1
+                          ? "1 unfinished deliverable to decide"
+                          : `${itemsToDecide} unfinished deliverables to decide`
+                      }
+                    />
                   ) : null}
-                  {needs.length > 0 ? (
-                    <TaskRowList label="Needs you" slot="today-needs-rows">
-                      {needs.map((item) => (
-                        <TaskRow
-                          key={item.row.id}
-                          id={item.row.id}
-                          title={item.row.title}
-                          meta={rowMeta(item.row, context)}
-                          status={item.row.state}
-                          statusLabel={stateLabel(item.row)}
-                          flag={
-                            item.reason === "overdue"
-                              ? { label: lateLabel(item.row, now) ?? "Overdue", tone: "danger" }
-                              : { label: "Not noted", tone: "attention" }
-                          }
-                          note={needsNote(item, context.nameOf)}
-                          unread={unread[item.row.id] ?? 0}
-                          person={faceOf(item.row.primaryOwnerId)}
-                          waitForTab={TASKS_TAB}
-                        />
-                      ))}
-                    </TaskRowList>
+                  {requests > 0 ? (
+                    <LinkRow
+                      href="/tasks/requests"
+                      slot="today-requests"
+                      icon={<InboxIcon className="size-4" aria-hidden />}
+                      title={
+                        requests === 1
+                          ? "1 suggested task to decide"
+                          : `${requests} suggested tasks to decide`
+                      }
+                    />
                   ) : null}
-                </div>
+                  {sentBack.map((row) => (
+                    <LinkRow
+                      key={row.id}
+                      href={`/clients/${row.clientId}/projects/${row.projectId}?cycle=${row.cycleId}`}
+                      slot="today-sent-back-row"
+                      icon={<Undo2Icon className="size-4" aria-hidden />}
+                      title={row.title}
+                      // The client too, as on Client work's rows: two clients can each have a "Reel 1".
+                      detail={`${row.clientName} · Sent back by ${nameOrYou(row.reviewerId)}${row.reason ? `: ${row.reason}` : ""}`}
+                    />
+                  ))}
+                  {needs.map((item) => {
+                    // Not noted: whoever still has to note it leads the row, not its primary owner.
+                    const waiting = item.reason === "not_noted" ? item.waitingOn[0] : undefined;
+                    const lead = eventDayTime(item.row, today);
+                    return (
+                      <TaskRow
+                        key={item.row.id}
+                        id={item.row.id}
+                        title={item.row.title}
+                        meta={
+                          waiting
+                            ? notNotedMeta(item.row, item.waitingOn, context, lead)
+                            : rowMeta(item.row, context, lead)
+                        }
+                        flag={
+                          waiting
+                            ? {
+                                label: `Not noted · ${waitedLabel(waiting.hours)}`,
+                                tone: "attention",
+                              }
+                            : { label: lateLabel(item.row, now) ?? "Overdue", tone: "danger" }
+                        }
+                        unread={unread[item.row.id] ?? 0}
+                        person={faceOf(waiting?.memberId ?? item.row.primaryOwnerId)}
+                        waitForTab={TASKS_TAB}
+                      />
+                    );
+                  })}
+                </TaskRowList>
               </DashSection>
             )}
 
@@ -397,35 +400,33 @@ export async function AdminToday({
             {/* PP-admin-4: an empty Client work collapses into one muted line under My clients. */}
             {work !== null && due.length > 0 ? (
               <DashSection title="Client work" slot="today-client-work" count={due.length}>
-                <div className="flex min-w-0 flex-col gap-2">
-                  {/* Its own chunk, in its own boundary whose fallback traces the rows (X5). */}
-                  <Suspense
-                    fallback={
-                      <ClientWorkRowsSkeleton
-                        rows={clientWork.map((item) => ({ meter: itemMeter(item.view).total > 0 }))}
-                      />
-                    }
-                  >
-                    <TodayClientWorkLazy
-                      items={clientWork}
-                      permissions={{
-                        manage: can(viewer.role, "projects.manage"),
-                        tick: can(viewer.role, "items.tick"),
-                        reopen: can(viewer.role, "items.approve"),
-                        owner: false,
-                      }}
+                {/* Its own chunk, in its own boundary whose fallback traces the rows (X5). */}
+                <Suspense
+                  fallback={
+                    <ClientWorkRowsSkeleton
+                      rows={clientWork}
+                      more={due.length > CLIENT_WORK_SHOWN}
                     />
-                  </Suspense>
-                  {due.length > CLIENT_WORK_SHOWN ? (
-                    <RowList label="All client deliverables" slot="today-client-work-all">
-                      <LinkRow
-                        href="/clients/items"
-                        slot="today-see-all-items"
-                        title={`See all ${due.length}`}
-                      />
-                    </RowList>
-                  ) : null}
-                </div>
+                  }
+                >
+                  <TodayClientWorkLazy
+                    missing="your client work"
+                    items={clientWork}
+                    permissions={{
+                      manage: can(viewer.role, "projects.manage"),
+                      tick: can(viewer.role, "items.tick"),
+                      reopen: can(viewer.role, "items.approve"),
+                      owner: false,
+                    }}
+                    more={
+                      due.length > CLIENT_WORK_SHOWN ? (
+                        <MoreRow href="/clients/items" slot="today-see-all-items">
+                          See all {due.length}
+                        </MoreRow>
+                      ) : null
+                    }
+                  />
+                </Suspense>
               </DashSection>
             ) : null}
 
@@ -437,9 +438,7 @@ export async function AdminToday({
                       key={row.id}
                       id={row.id}
                       title={row.title}
-                      meta={rowMeta(row, context)}
-                      status={row.state}
-                      statusLabel={stateLabel(row)}
+                      meta={rowMeta(row, context, eventDayTime(row, today))}
                       flag={
                         group === "not_noted"
                           ? // PP-admin-13: their own note to give, the same chip as every row state.
@@ -482,12 +481,21 @@ export async function AdminToday({
                           </>
                         )
                       }
-                      detail={[
-                        clientCountsLine({ open, overdue }),
-                        clientProgressLine(clientProgress.get(client.id)),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                      // One fact: what is late, else how much is open; the client's page has both.
+                      trailing={
+                        overdue > 0 ? (
+                          <StatusBadge
+                            status="overdue"
+                            tone="danger"
+                            label={`${overdue} overdue`}
+                          />
+                        ) : (
+                          <span className="text-muted-foreground text-xs">
+                            {open} open
+                            <span className="sr-only"> {open === 1 ? "task" : "tasks"}</span>
+                          </span>
+                        )
+                      }
                     />
                   ))}
                 </RowList>
@@ -501,11 +509,9 @@ export async function AdminToday({
               <DashSection title="Issues" slot="today-issues" count={issues.length}>
                 <RiskRows
                   risks={issues}
-                  held={null}
-                  empty={null}
                   label="Issues"
                   slot="today-issue-rows"
-                  nameOf={(id) => names.get(id)?.fullName ?? "Someone"}
+                  nameOf={nameOf}
                   faceOf={faceOf}
                   today={today}
                   now={now}
@@ -533,14 +539,4 @@ function toRiskTask(row: TaskListRow) {
     // v1.9 W7: a held task is never an overdue risk.
     heldAt: row.heldAt ?? null,
   };
-}
-
-function needsNote(item: NeedsYouItem, nameOf: (id: string) => string): string | null {
-  // W5: the row's Overdue chip says it; no second line repeating it.
-  if (item.reason === "overdue") return null;
-  const first = item.waitingOn[0];
-  if (!first) return null;
-  const who = nameOf(first.memberId);
-  const more = item.waitingOn.length > 1 ? ` and ${item.waitingOn.length - 1} more` : "";
-  return `${who.charAt(0).toUpperCase()}${who.slice(1)}${more} hasn't noted it · ${waitedLabel(first.hours)}`;
 }

@@ -150,6 +150,15 @@ export function formatTimeFull(instant: Instant): string {
   return formatIST(instant, TIME_PATTERN);
 }
 
+/**
+ * A day in a short list (the Owner's Today, 22 Dec 2026): `Mon 21`, and `Mon 30 Nov` when it is not in
+ * `today`'s month.
+ */
+export function formatShortDay(date: ISODate, today: ISODate): string {
+  const sameMonth = date.slice(0, 7) === today.slice(0, 7);
+  return formatIST(istDayStart(date), sameMonth ? "EEE d" : "EEE d MMM");
+}
+
 /** An instant's IST date and time: `19 Oct, 6 pm` (the date part is any date-only pattern). */
 export function formatDateTime(instant: Instant, datePattern = "d MMM"): string {
   return `${formatIST(instant, datePattern)}, ${formatTime(instant)}`;
