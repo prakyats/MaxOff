@@ -2,28 +2,27 @@
 // sent back to be redone, left out, damaged, removed in Drive. The studio's Drive is "connected" with a
 // placeholder and every file was "looked for in Drive" a moment ago, so nothing asks Google anything.
 // **Local stack only.**
-import { clockOf, istDay, PEOPLE } from "./stack.mjs";
+import { clockOf, istDay } from "./stack.mjs";
 
-/** @typedef {ReturnType<typeof import("./stack.mjs").api>} Api */
 /** @typedef {import("./stack.mjs").Row} Row */
 /** @typedef {import("./stack.mjs").Person} Person */
+/** @typedef {import("./studio.mjs").Studio} Studio */
 
 const ACCOUNT = "inventory-account";
 
 /**
- * @param {Api} db
- * @param {Record<string, string>} ids
+ * @param {Studio} studio
  * @param {{
  *   task: (key: string, title: string, options: { by?: Person, day?: number, people?: (string | undefined)[], approver?: string | null | undefined, more?: Row }) => Promise<string | undefined>,
  *   note: (id: string | undefined, who?: Person) => Promise<unknown>,
  *   missed: (what: string) => (error: Error) => null,
  * }} makers
  */
-export async function makeFiles(db, ids, { task, note, missed }) {
-  const { owner, admin, staff } = PEOPLE;
+export async function makeFiles(studio, { task, note, missed }) {
+  const { db, orgId, ids } = studio;
+  const { owner, admin, staff } = studio.people;
   const { iso } = clockOf(istDay());
   const later = new Date(Date.parse(iso(0)) + 86_400_000).toISOString();
-  const orgId = String((await db.select("organizations?select=id&limit=1"))[0].id);
   await db.insert("drive_account", {
     org_id: orgId,
     google_email: "studio-drive@example.com",
@@ -61,7 +60,7 @@ export async function makeFiles(db, ids, { task, note, missed }) {
       size_bytes: size,
       state: "done",
       drive_parent_id: "inventory-folder",
-      drive_file_id: `inventory-${drive}`,
+      drive_file_id: `inventory-${orgId.slice(0, 8)}-${drive}`,
       done_at: iso(-35),
       check_kind: "md5",
       ...more,
@@ -155,13 +154,13 @@ export async function makeFiles(db, ids, { task, note, missed }) {
 
   // Work going on: every state a file can have, and an upload link in use.
   await task("taskFiles", "Collect the lamp footage", {
-    people: [ids.staff, ids.mate8],
+    people: [ids.staff, ids.helper],
     more: { client_id: ids.client },
   });
   await begin(ids.taskFiles);
   await folder(ids.taskFiles);
   await file(ids.taskFiles, inDrive("C0041.MP4", 1_900_000_000));
-  await file(ids.taskFiles, inDrive("C0042.MP4", 1_100_000_000, { added_by: ids.mate8 }));
+  await file(ids.taskFiles, inDrive("C0042.MP4", 1_100_000_000, { added_by: ids.helper }));
   await file(ids.taskFiles, inDrive("photo2.jpg", 3_200_000, { relative_path: "Stills" }));
   await file(ids.taskFiles, inDrive("photo10.jpg", 3_100_000, { relative_path: "Stills" }));
   await file(ids.taskFiles, inDrive("setup.zip", 9_100_000));
@@ -192,7 +191,7 @@ export async function makeFiles(db, ids, { task, note, missed }) {
     left_out_at: iso(-25),
     left_out_by: ids.staff,
     trashed_at: iso(-25),
-    drive_file_id: "inventory-left-out",
+    drive_file_id: `inventory-${orgId.slice(0, 8)}-left-out`,
   });
   await senders(ids.taskFiles, await link(ids.taskFiles));
 
@@ -267,10 +266,10 @@ export async function makeFiles(db, ids, { task, note, missed }) {
   // The Crew member helps, somebody else marks it done; the Admin may only look.
   await task("taskLook", "Plan the lamp exhibition", {
     by: owner,
-    people: [ids.mate8, ids.staff],
-    approver: ids.mate1,
+    people: [ids.helper, ids.staff],
+    approver: ids.adminTwo,
     more: { client_id: ids.client },
   });
   await note(ids.taskLook);
-  await file(ids.taskLook, inDrive("floor plan.pdf", 1_400_000, { added_by: ids.mate8 }));
+  await file(ids.taskLook, inDrive("floor plan.pdf", 1_400_000, { added_by: ids.helper }));
 }

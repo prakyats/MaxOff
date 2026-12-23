@@ -1,61 +1,49 @@
-// Page inventory: the rows both builds are read with, on top of supabase/seed.sql and the two measure
-// seeds. Every state a page has something to say about, made through the app's own functions as the
-// seeded Owner, Admin and Crew member (so alerts, history and rules are the real ones), and a few
-// times and dates written afterwards as the service role, as time passing would. **Local stack only.**
+// Page inventory: the rows both builds are read with, in a studio of its own (`studio.mjs`). Every
+// state a page has something to say about, made through the app's own functions as that studio's Owner,
+// Admin and Crew member (so alerts, history and rules are the real ones), and a few times and dates
+// written afterwards as the service role, as time passing would. **Local stack only.**
 
 import { makeDays } from "./days.mjs";
 import { makeFiles } from "./files.mjs";
-import { api, clockOf, istAt, istDay, PEOPLE } from "./stack.mjs";
+import { clockOf, istAt, istDay } from "./stack.mjs";
+import { makePast } from "./studio.mjs";
 
-/** @typedef {import("./stack.mjs").Stack} Stack */
 /** @typedef {import("./stack.mjs").Person} Person */
 /** @typedef {import("./stack.mjs").Row} Row */
+/** @typedef {import("./studio.mjs").Studio} Studio */
 
 const DAY_MS = 86_400_000;
 
 /**
- * Makes the rows and says which record is which, for the route list (`routes.mjs`).
- * @param {Stack} stack
+ * Makes the rows and adds to the studio's `ids` which record is which, for the route list
+ * (`routes.mjs`).
+ * @param {Studio} studio
  * @param {{ log?: (line: string) => void }} [options]
- * @returns {Promise<Record<string, string>>}
  */
-export async function makeRows(stack, { log = () => {} } = {}) {
-  const db = api(stack);
-  const { owner, admin, staff } = PEOPLE;
+export async function makeRows(studio, { log = () => {} } = {}) {
+  const { db, orgId, ids } = studio;
+  const { owner, admin, staff } = studio.people;
   const today = istDay();
   const { iso, clock } = clockOf(today);
-  /** @type {Record<string, string>} */
-  const ids = {};
-  const idOf = async (/** @type {string} */ path) => {
-    const [row] = await db.select(`${path}&select=id&limit=1`);
-    if (!row) throw new Error(`page inventory: no row for ${path}`);
-    return String(row.id);
-  };
-  const [org] = await db.select("organizations?select=id&limit=1");
-  const orgId = String(org.id);
-  ids.owner = await idOf(`members?email=eq.${owner.email}`);
-  ids.admin = await idOf(`members?email=eq.${admin.email}`);
-  ids.staff = await idOf(`members?email=eq.${staff.email}`);
-  const mate = async (/** @type {number} */ n) =>
-    idOf(`members?email=eq.measure-${String(n).padStart(2, "0")}@maxoff.local`);
   /** A state this build has no way to: said, and the rows go on without it. */
   const missed = (/** @type {string} */ what) => (/** @type {Error} */ error) => {
     log(`no ${what}: ${error.message.slice(0, 160)}`);
     return null;
   };
-  const typeId = (/** @type {string} */ name) =>
-    idOf(`task_types?name=eq.${encodeURIComponent(name)}`);
+  const typeId = async (/** @type {string} */ name) => {
+    const [row] = await db.select(
+      `task_types?org_id=eq.${orgId}&name=eq.${encodeURIComponent(name)}&select=id`,
+    );
+    return String(row?.id);
+  };
   const normal = await typeId("Normal");
   const shoot = await typeId("Shoot / Site Visit");
   const meeting = await typeId("Meeting");
-  for (const n of [8, 9, 10, 11, 12, 13, 14, 15, 18, 19, 20, 21, 22])
-    ids[`mate${n}`] = await mate(n);
-  const { mate8: asha, mate9: bharat, mate10: chandra } = ids;
-
+  await makePast(studio);
   // The working hours are on, so late starts, early leaving and "free now" have something to say.
   // They began five hours ago and end in three, whenever the rows are made: both builds are read
   // well inside them.
-  await db.update("org_settings?org_id=not.is.null", {
+  await db.update(`org_settings?org_id=eq.${orgId}`, {
     working_hours_on: true,
     work_start_time: clock(-300),
     work_end_time: clock(180),
@@ -399,7 +387,7 @@ export async function makeRows(stack, { log = () => {} } = {}) {
   await task("taskHeld", "Record the lamp voice", { day: 2 });
   await note(ids.taskHeld);
   await db.rpc(admin, "task_hold", { task_id: ids.taskHeld, reason: "Waiting for the script" });
-  await task("taskTwoPeople", "Pack the lamp props", { day: 2, people: [ids.staff, asha] });
+  await task("taskTwoPeople", "Pack the lamp props", { day: 2, people: [ids.staff, ids.helper] });
   await note(ids.taskTwoPeople);
   // Events: one that runs, some later today, one tomorrow. A shoot's deadline is a day after it.
   const event = (
@@ -417,13 +405,13 @@ export async function makeRows(stack, { log = () => {} } = {}) {
   const running = /** @type {const} */ ([iso(-40), iso(150)]);
   const later = /** @type {const} */ ([iso(160, "23:20"), iso(220)]);
   await task("taskShoot", "Lamp product shoot", {
-    people: [ids.staff, bharat],
+    people: [ids.staff, ids.unreachable],
     stages: [],
     more: { task_type_id: shoot, ...forClient, ...event(0, ...later, "Studio B") },
   });
   await note(ids.taskShoot);
   await task("taskMeeting", "Lamp client meeting", {
-    people: [chandra],
+    people: [ids.halfDay],
     stages: [],
     more: { task_type_id: meeting, ...event(0, ...running, "Lantern office") },
   });
@@ -438,8 +426,8 @@ export async function makeRows(stack, { log = () => {} } = {}) {
   // A full day for the team: more people booked than a first screen lists, the Owner among them.
   for (const [key, title, by, person, hours] of /** @type {const} */ ([
     ["taskOwnerBooked", "Lamp budget meeting", admin, ids.owner, later],
-    ["taskCrewBooked", "Lamp window shoot", owner, ids.mate14, running],
-    ["taskCrewLater", "Lamp rehearsal", admin, ids.mate15, later],
+    ["taskCrewBooked", "Lamp window shoot", owner, ids.busyNow, running],
+    ["taskCrewLater", "Lamp rehearsal", admin, ids.busyLater, later],
   ])) {
     await task(key, title, {
       by,
@@ -452,14 +440,14 @@ export async function makeRows(stack, { log = () => {} } = {}) {
   // Given more than a day ago and noted by nobody, and one for somebody who is away that day.
   await task("taskNotNoted", "Sort the lamp footage", {
     day: 1,
-    people: [asha, bharat, ids.mate14],
+    people: [ids.helper, ids.unreachable, ids.busyNow],
     stages: [],
     more: forClient,
   });
   const given = new Date(Date.parse(iso(0)) - 30 * 3_600_000).toISOString();
   await db.update(`task_assignees?task_id=eq.${ids.taskNotNoted}`, { assigned_at: given });
   await db.update(`task_reminder_arms?task_id=eq.${ids.taskNotNoted}`, { armed_at: given });
-  await task("taskAway", "Frame the lamp stills", { day: 1, people: [ids.mate11], stages: [] });
+  await task("taskAway", "Frame the lamp stills", { day: 1, people: [ids.away], stages: [] });
   // The Admin's own work, given by the Owner: not noted, late, due today, sent back.
   await task("adminNew", "Plan the lamp quarter", {
     by: owner,
@@ -520,7 +508,7 @@ export async function makeRows(stack, { log = () => {} } = {}) {
     await task(`more${n}`, `Lamp errand ${n}`, {
       by: n % 3 === 0 ? owner : admin,
       day,
-      people: [[ids.staff, asha, bharat, ids.admin][n % 4]],
+      people: [[ids.staff, ids.helper, ids.unreachable, ids.admin][n % 4]],
       approver: n % 3 === 0 ? null : ids.admin,
       stages: [],
       more: n % 5 === 0 ? forClient : {},
@@ -532,9 +520,8 @@ export async function makeRows(stack, { log = () => {} } = {}) {
   }
   log("tasks");
 
-  await makeFiles(db, ids, { task, note, missed });
+  await makeFiles(studio, { task, note, missed });
   log("files and upload links");
-  await makeDays(db, ids, { missed });
+  await makeDays(studio, { missed });
   log("days, leave, claims, alerts");
-  return ids;
 }

@@ -102,18 +102,52 @@ export const PAGES = [
 ];
 
 /**
+ * The pages the permanent test keeps an eye on (`e2e/nothing-lost.spec.ts`): every address once for
+ * every role that opens it, and of a task, a client and a project the states whose buttons differ most.
+ */
+const NOT_KEPT = new Set([
+  "/tasks/:taskNew",
+  "/tasks/:taskLate",
+  "/tasks/:taskChecked",
+  "/tasks/:taskOwnerOnly",
+  "/tasks/:taskSentBack",
+  "/tasks/:taskCancelled",
+  "/tasks/:taskHeld",
+  "/tasks/:taskTwoPeople",
+  "/tasks/:adminNew",
+  "/tasks/:taskFilesIn",
+  "/tasks/:taskLinkStopped",
+  "/tasks/:taskLook",
+  "/calendar?view=day",
+  "/calendar?view=week",
+  "/clients/:clientQuiet",
+  "/clients/:clientQuiet/projects",
+  "/clients/:clientDraft",
+  "/clients/:clientPaused",
+  "/clients/:clientClosed",
+  "/clients/:client/projects/:projectOnce",
+  "/clients/:client/projects/:projectHeld",
+  "/clients/:client/projects/:projectCancelled",
+  "/people/:admin",
+  "/reports/revenue?month=:lastMonth",
+]);
+export const KEPT = PAGES.filter(([page]) => !NOT_KEPT.has(page));
+
+/**
  * @param {Role} role
  * @param {Record<string, string>} ids
- * @param {(page: string) => boolean} [wanted]
+ * @param {typeof PAGES} [pages]
  * @returns {{ path: string, page: string }[]}
  */
-export function pagesFor(role, ids, wanted = () => true) {
-  return PAGES.filter(([page, roles]) => roles.includes(role) && wanted(page)).map(([page]) => ({
-    page,
-    path: page.replace(/:([A-Za-z]+)/g, (_, key) => {
-      const id = ids[key];
-      if (!id) throw new Error(`page inventory: ${page} needs ${key}, which no row was made for`);
-      return id;
-    }),
-  }));
+export function pagesFor(role, ids, pages = PAGES) {
+  return pages
+    .filter(([, roles]) => roles.includes(role))
+    .map(([page]) => ({
+      page,
+      path: page.replace(/:([A-Za-z]+)/g, (_, key) => {
+        const id = ids[key];
+        if (!id) throw new Error(`page inventory: ${page} needs ${key}, which no row was made for`);
+        return id;
+      }),
+    }));
 }

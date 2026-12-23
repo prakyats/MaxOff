@@ -3,9 +3,11 @@
 // every page, for each role at laptop and phone width, and compares two builds, so a redesign can't
 // drop anything without the owner's yes. How it works and how to run it: docs/runbooks/page-inventory.md.
 //
-//   node scripts/page-inventory.mjs rows [--scene <name>]         # make the rows (local database)
-//   node scripts/page-inventory.mjs read --base http://localhost:3201 --source <checkout> --out <folder>
-//        [--scene <name>] [--role owner,admin,staff] [--width 1280,375] [--only <regex>] [--tabs 2]
+//   node scripts/page-inventory.mjs studio --studio studio.json   # an organisation of its own (local)
+//   node scripts/page-inventory.mjs rows --studio studio.json [--scene <name>]             # its rows
+//   node scripts/page-inventory.mjs read --studio studio.json --base http://localhost:3201 \
+//        --source <checkout> --out <folder> [--scene <name>] [--role owner,admin,staff]
+//        [--width 1280,375] [--only <regex>] [--tabs 2]
 //   node scripts/page-inventory.mjs compare --live <folder> --new <folder> [--out table.md]
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -14,11 +16,13 @@ import { chromium } from "@playwright/test";
 
 import { compare, table } from "./lib/page-inventory/compare.mjs";
 import { startLock } from "./lib/page-inventory/lock.mjs";
+import { namesOf } from "./lib/page-inventory/names.mjs";
 import { openerCheck, provedOpeners, routesOf } from "./lib/page-inventory/openers.mjs";
 import { pagesFor, PAGES, ROLES, WIDTHS } from "./lib/page-inventory/routes.mjs";
 import { makeRows } from "./lib/page-inventory/rows.mjs";
 import { SCENES } from "./lib/page-inventory/scenes.mjs";
-import { api, istDay, PEOPLE } from "./lib/page-inventory/stack.mjs";
+import { istDay } from "./lib/page-inventory/stack.mjs";
+import { makeStudio, studioApi } from "./lib/page-inventory/studio.mjs";
 import { walk } from "./lib/page-inventory/walk.mjs";
 import { wordsReader } from "./lib/page-inventory/words.mjs";
 
@@ -40,33 +44,42 @@ const stack = {
   publishable:
     process.env.PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
   secret: process.env.SECRET_KEY ?? process.env.SUPABASE_SECRET_KEY ?? "",
+  jwt: process.env.JWT_SECRET ?? "",
 };
 
-const idsFile = args.ids ?? "page-inventory-ids.json";
+const file = args.studio ?? "page-inventory-studio.json";
 const scene = args.scene === undefined ? null : SCENES[args.scene];
 if (scene === undefined) {
   throw new Error(`no scene ${args.scene}: ${Object.keys(SCENES).join(" | ")}`);
 }
+/** The studio as it was saved. @returns {import("./lib/page-inventory/studio.mjs").Studio} */
+const savedStudio = () => {
+  const saved = JSON.parse(readFileSync(file, "utf8"));
+  return { ...saved, db: studioApi(stack, saved.ids) };
+};
+const save = (/** @type {import("./lib/page-inventory/studio.mjs").Studio} */ studio) =>
+  writeFileSync(file, `${JSON.stringify({ ...studio, db: undefined }, null, 2)}\n`);
 
-if (mode === "rows") {
-  if (scene) {
-    await scene.change?.(api(stack), scene.before ? {} : JSON.parse(readFileSync(idsFile, "utf8")));
-  } else {
-    const ids = await makeRows(stack, { log: (line) => say(`  ${line}`) });
-    writeFileSync(args.out ?? idsFile, `${JSON.stringify(ids, null, 2)}\n`);
-  }
+if (mode === "studio") {
+  save(await makeStudio(stack));
+} else if (mode === "rows") {
+  const studio = savedStudio();
+  if (scene) await scene.change?.(studio);
+  else await makeRows(studio, { log: (line) => say(`  ${line}`) });
+  save(studio);
 } else if (mode === "read") {
   const { base, source, out } = args;
   if (!base || !source || !out) throw new Error("read needs --base, --source and --out");
+  const studio = savedStudio();
   const lastMonth = `${istDay().slice(0, 8)}01`;
   const ids = {
-    ...(scene?.before ? {} : JSON.parse(readFileSync(idsFile, "utf8"))),
+    ...studio.ids,
     yesterday: istDay(-1),
     lastMonth: new Date(Date.parse(lastMonth) - 86_400_000).toISOString().slice(0, 7),
   };
   const started = performance.now();
   const canOpen = openerCheck(provedOpeners(source));
-  const words = wordsReader(await namesOf());
+  const words = wordsReader(await namesOf(studio));
   const roles = (args.role ?? ROLES.join(","))
     .split(",")
     .filter((role) => !scene || scene.roles.includes(role));
@@ -92,9 +105,13 @@ if (mode === "rows") {
             base: lock.base,
             role,
             width,
-            person: PEOPLE[known],
+            person: studio.people[known],
             pages: scene
-              ? pagesFor(known, ids, (page) => scene.pages.test(page))
+              ? pagesFor(
+                  known,
+                  ids,
+                  PAGES.filter(([page]) => scene.pages.test(page)),
+                )
               : pagesFor(known, ids),
             words,
             canOpen,
@@ -178,41 +195,4 @@ if (mode === "rows") {
   say(`${parts.length} readings compared, ${gone} gone`);
 } else {
   throw new Error("usage: page-inventory.mjs rows | read | compare …");
-}
-
-/** Every name in the database that a page may print, with the word that stands for it. */
-async function namesOf() {
-  const db = api(stack);
-  /** @type {[string, string][]} */
-  const names = [];
-  const add = (
-    /** @type {any[]} */ rows,
-    /** @type {string} */ column,
-    /** @type {string} */ placeholder,
-  ) => {
-    for (const row of rows)
-      if (typeof row[column] === "string") names.push([row[column], placeholder]);
-  };
-  const all = async (/** @type {string} */ path) => {
-    /** @type {any[]} */
-    const rows = [];
-    for (let from = 0; ; from += 1000) {
-      const page = await db.select(`${path}&limit=1000&offset=${from}`);
-      rows.push(...page);
-      if (page.length < 1000) return rows;
-    }
-  };
-  add(await all("members?select=full_name"), "full_name", "{person}");
-  add(await all("clients?select=name"), "name", "{client}");
-  add(await all("clients?select=legal_name"), "legal_name", "{client}");
-  add(await all("client_contacts?select=name"), "name", "{contact}");
-  add(await all("projects?select=name"), "name", "{project}");
-  add(await all("project_items?select=title&title=not.like.Reel*"), "title", "{deliverable}");
-  add(await all("tasks?select=title&title=not.like.Measure*"), "title", "{task}");
-  add(await all("task_requests?select=title"), "title", "{task}");
-  add(await all("project_templates?select=name"), "name", "{template}");
-  add(await all("tasks?select=location&location=not.is.null"), "location", "{place}");
-  add(await all("task_stages?select=name"), "name", "{stage}");
-  add(await all("project_item_stage_list?select=name"), "name", "{stage}");
-  return names;
 }

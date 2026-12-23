@@ -1,33 +1,31 @@
 // Page inventory: the rows of days, leave, extra work, expense claims and alerts (`rows.mjs` makes
 // clients, client work and tasks first). **Local stack only.**
-import { clockOf, istAt, istDay, PEOPLE } from "./stack.mjs";
+import { clockOf, isOff, istAt, istDay } from "./stack.mjs";
 
-/** @typedef {ReturnType<typeof import("./stack.mjs").api>} Api */
+/** @typedef {import("./stack.mjs").Person} Person */
 /** @typedef {import("./stack.mjs").Row} Row */
+/** @typedef {import("./studio.mjs").Studio} Studio */
 
 const HOUR_MS = 3_600_000;
-const isSunday = (/** @type {number} */ days) =>
-  new Date(`${istDay(days)}T00:00:00Z`).getUTCDay() === 0;
 
 /**
- * @param {Api} db
- * @param {Record<string, string>} ids
+ * @param {Studio} studio
  * @param {{ missed: (what: string) => (error: Error) => null }} tell
  */
-export async function makeDays(db, ids, { missed }) {
-  const { owner, admin, staff } = PEOPLE;
+export async function makeDays(studio, { missed }) {
+  const { db, orgId, ids, everyone } = studio;
+  const { owner, admin, staff } = studio.people;
   const today = istDay();
   const { iso } = clockOf(today);
-  const orgId = String((await db.select("organizations?select=id&limit=1"))[0].id);
   const decided = { decided_by: ids.owner, decided_at: iso(-60) };
 
-  // A holiday within the week, never on a Sunday (off anyway), and the working days round it.
-  const holiday = isSunday(3) ? 4 : 3;
+  // A holiday within the week, and the working days round it and the weekly day off.
+  const holiday = 2;
   await db.insert("holidays", { org_id: orgId, date: istDay(holiday), name: "Festival of Lamps" });
   /** The first working day from `days` on. */
   const working = (/** @type {number} */ days) => {
     let day = days;
-    while (isSunday(day) || day === holiday) day += 1;
+    while (isOff(day) || day === holiday) day += 1;
     return day;
   };
 
@@ -76,10 +74,14 @@ export async function makeDays(db, ids, { missed }) {
     decided_by: null,
   };
   // Left before the end and nobody answered; stayed past it; absent, decided and proposed; overtime.
-  const left = await day(ids.mate20, 0, { ...waiting, started_at: iso(-290), ended_at: iso(-60) });
+  const left = await day(ids.leftEarly, 0, {
+    ...waiting,
+    started_at: iso(-290),
+    ended_at: iso(-60),
+  });
   await db.insert("early_leave_requests", {
     org_id: orgId,
-    member_id: ids.mate20,
+    member_id: ids.leftEarly,
     day_id: left.id,
     requested_at: iso(-120),
     reason: "Family function",
@@ -87,12 +89,12 @@ export async function makeDays(db, ids, { missed }) {
     state: "left_unanswered",
     left_at: iso(-60),
   });
-  await day(ids.mate22, 0, { ...waiting, started_at: iso(-310), ended_at: iso(195, "23:55") });
-  await day(ids.mate19, 0, { ...proposed, state: "approved", final_status: "absent", ...decided });
-  await day(ids.mate21, 0, proposed);
-  await day(ids.mate18, 0, { ...waiting, overtime_flag: true, overtime_reason: "Backups" });
+  await day(ids.stayed, 0, { ...waiting, started_at: iso(-310), ended_at: iso(195, "23:55") });
+  await day(ids.absent, 0, { ...proposed, state: "approved", final_status: "absent", ...decided });
+  await day(ids.proposed, 0, proposed);
+  await day(ids.overtime, 0, { ...waiting, overtime_flag: true, overtime_reason: "Backups" });
   // One person with several days proposed absent: one line on the Owner's Today.
-  for (const back of [1, 2, 3]) if (!isSunday(-back)) await day(ids.mate21, -back, proposed);
+  for (const back of [1, 2, 3]) if (!isOff(-back)) await day(ids.proposed, -back, proposed);
 
   // ── The Crew member's and the Admin's days before today: one of each kind ──────────────────────
   const at = (/** @type {number} */ days, /** @type {string} */ clock) =>
@@ -128,7 +130,7 @@ export async function makeDays(db, ids, { missed }) {
   for (const who of [ids.staff, ids.admin]) {
     let next = 0;
     for (let back = 1; back <= 10; back += 1) {
-      if (isSunday(-back)) {
+      if (isOff(-back)) {
         await day(who, -back, {
           ...waiting,
           is_day_off: true,
@@ -158,7 +160,7 @@ export async function makeDays(db, ids, { missed }) {
   const approve = (/** @type {unknown} */ id) =>
     db.rpc(owner, "leave_decide", { request_id: id, decision: "approve" });
   const ask = (
-    /** @type {typeof staff | typeof admin} */ who,
+    /** @type {Person} */ who,
     /** @type {string} */ type,
     /** @type {number} */ from,
     /** @type {number} */ to,
@@ -189,7 +191,7 @@ export async function makeDays(db, ids, { missed }) {
   });
   await db.rpc(owner, "comp_leave_grant", { member_id: ids.admin, days: 1, note: "The launch" });
   // Good for the dates below whatever day of the month it is.
-  await db.update("comp_leave_credits?revoked_at=is.null", { expires_on: istDay(45) });
+  await db.update(`comp_leave_credits?member_id=${everyone}`, { expires_on: istDay(45) });
   await db
     .rpc(staff, "leave_submit_split", {
       work_date: istDay(working(8)),
@@ -247,8 +249,8 @@ export async function makeDays(db, ids, { missed }) {
   await booked({
     member_id: ids.staff,
     type: "leave",
-    start_date: istDay(38),
-    end_date: istDay(38),
+    start_date: istDay(37),
+    end_date: istDay(37),
     source: "owner",
     reason: "The studio is painted",
   });
@@ -261,25 +263,21 @@ export async function makeDays(db, ids, { missed }) {
   });
   // Away today, until later; half a day and still booked; and asked for this morning.
   const away = { type: "leave", start_date: today, end_date: today, reason: "Personal work" };
-  await booked({ ...away, member_id: ids.mate11, end_date: istDay(2) }).catch(
-    missed("leave today"),
-  );
-  await booked({ ...away, member_id: ids.mate12 }).catch(missed("leave today"));
-  await booked({ ...away, member_id: ids.mate10, type: "half_day", half: "afternoon" }).catch(
+  await booked({ ...away, member_id: ids.away, end_date: istDay(2) }).catch(missed("leave today"));
+  await booked({ ...away, member_id: ids.awayToday }).catch(missed("leave today"));
+  await booked({ ...away, member_id: ids.halfDay, type: "half_day", half: "afternoon" }).catch(
     missed("half day today"),
   );
   await db
     .insert("leave_requests", {
       ...away,
-      member_id: ids.mate13,
+      member_id: ids.askedLeave,
       source: "form",
       state: "submitted",
     })
     .catch(missed("leave asked for today"));
 
   // ── Extra work and claims ────────────────────────────────────────────────────────────────────────
-  const sunday = [1, 2, 3, 4, 5, 6, 7].find((back) => isSunday(-back)) ?? 7;
-  const lastDays = [1, 2, 3, 4, 5, 6].filter((back) => !isSunday(-back));
   const extra = (
     /** @type {string} */ kind,
     /** @type {number} */ back,
@@ -292,15 +290,11 @@ export async function makeDays(db, ids, { missed }) {
       note: words,
       ...(minutes ? { duration_minutes: minutes } : {}),
     });
-  await extra("overtime", lastDays[0] ?? 1, "The hotel night shoot ran late.", 120).catch(
-    missed("overtime"),
-  );
-  await extra("day_off", sunday, "Edited the lamp teaser at home.", null).catch(
+  await extra("overtime", 1, "The hotel night shoot ran late.", 120).catch(missed("overtime"));
+  await extra("day_off", 4, "Edited the lamp teaser at home.", null).catch(
     missed("day off worked"),
   );
-  const settled = await extra("overtime", lastDays[2] ?? 3, "Backed up the drives.", 60).catch(
-    missed("overtime"),
-  );
+  const settled = await extra("overtime", 3, "Backed up the drives.", 60).catch(missed("overtime"));
   if (settled) {
     await db
       .rpc(owner, "extra_work_note_decide", {
@@ -311,10 +305,10 @@ export async function makeDays(db, ids, { missed }) {
       .catch(missed("decided extra work"));
   }
   const [travel] = await db.select(
-    "list_items?list_key=eq.expense_category&name=eq.Travel&archived_at=is.null&select=id",
+    `list_items?org_id=eq.${orgId}&list_key=eq.expense_category&name=eq.Travel&select=id`,
   );
   const claim = (
-    /** @type {typeof staff | typeof admin} */ who,
+    /** @type {Person} */ who,
     /** @type {number} */ days,
     /** @type {number} */ amount,
     /** @type {string} */ words,
@@ -347,15 +341,16 @@ export async function makeDays(db, ids, { missed }) {
   await claim(admin, 0, 120, "Courier to the client");
 
   // ── Alerts: somebody nobody can reach since days, and emails today's limits held back ──────────
-  await db.update("org_settings?org_id=not.is.null", {
+  await db.update(`org_settings?org_id=eq.${orgId}`, {
     reachability_clock_from: new Date(Date.parse(iso(0)) - 120 * HOUR_MS).toISOString(),
   });
-  await db.update(`member_reachability?member_id=not.eq.${ids.mate9}`, { state: "ok" });
-  await db.update(`member_reachability?member_id=eq.${ids.mate9}`, {
+  await db.update(`member_reachability?member_id=eq.${ids.unreachable}`, {
     state: "permission_revoked",
     since: new Date(Date.parse(iso(0)) - 72 * HOUR_MS).toISOString(),
   });
-  const alerts = await db.select("notifications?select=id&order=created_at&limit=3");
+  const alerts = await db.select(
+    `notifications?org_id=eq.${orgId}&select=id&order=created_at&limit=3`,
+  );
   for (const [index, alert] of alerts.entries()) {
     await db.insert("notification_deliveries", {
       notification_id: alert.id,

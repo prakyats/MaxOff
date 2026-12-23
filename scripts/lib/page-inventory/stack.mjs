@@ -1,7 +1,9 @@
 // Page inventory: the local stack's API, the seeded people and the dates the rows are made with.
 // **Local stack only:** anything else is refused.
 
-/** @typedef {{ url: string, publishable: string, secret: string }} Stack */
+import { createHmac } from "node:crypto";
+
+/** @typedef {{ url: string, publishable: string, secret: string, jwt: string }} Stack `jwt`: what the local stack signs its tokens with */
 /** @typedef {{ email: string, password: string }} Person */
 /** @typedef {Record<string, unknown>} Row */
 
@@ -22,13 +24,38 @@ export const now = () => new Date();
 export function istDay(days = 0, at = now()) {
   return new Date(at.getTime() + IST_MINUTES * 60_000 + days * DAY_MS).toISOString().slice(0, 10);
 }
+/**
+ * The studio's weekly day off is always three days from now, so its week looks the same whichever day
+ * the rows are made on: +3, +10, and -4, -11.
+ */
+export const isOff = (/** @type {number} */ days) => (((days - 3) % 7) + 7) % 7 === 0;
+export const weeklyOff = () => (new Date(`${istDay()}T00:00:00Z`).getUTCDay() + 3) % 7;
+
 /** An instant from an Indian day and clock ("18:00"). */
 export function istAt(/** @type {string} */ day, /** @type {string} */ clock) {
   return new Date(`${day}T${clock}:00+05:30`).toISOString();
 }
 
-/** The local stack's API: as a person (their own rules) or as the service role. */
-export function api(/** @type {Stack} */ stack) {
+/** The service role with a member's name on it: the history then knows whose studio a row is in. */
+function signed(/** @type {string} */ secret, /** @type {string} */ memberId) {
+  const part = (/** @type {object} */ value) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url");
+  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({
+    role: "service_role",
+    sub: memberId,
+    aud: "authenticated",
+    exp: Math.floor(now().getTime() / 1000) + 6 * 3600,
+  })}`;
+  return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
+}
+
+/**
+ * The local stack's API: as a person (their own rules) or as the service role, in the name of
+ * `memberId` when it is given.
+ * @param {Stack} stack
+ * @param {string} [memberId]
+ */
+export function api(stack, memberId) {
   if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(stack.url)) {
     throw new Error(
       `page inventory: the rows are made on the local stack only, not on ${stack.url}`,
@@ -64,9 +91,11 @@ export function api(/** @type {Stack} */ stack) {
     if (!answer.ok) throw new Error(`${init.method ?? "GET"} ${path}: ${answer.status} ${text}`);
     return text ? JSON.parse(text) : null;
   };
-  const service = stack.secret.startsWith("eyJ")
-    ? { apikey: stack.secret, authorization: `Bearer ${stack.secret}` }
-    : { apikey: stack.secret };
+  /** @type {Record<string, string>} */
+  const service = {
+    apikey: stack.secret,
+    ...(memberId ? { authorization: `Bearer ${signed(stack.jwt, memberId)}` } : {}),
+  };
   return {
     /** A database function, as this person. @returns {Promise<any>} */
     rpc: async (/** @type {Person} */ person, /** @type {string} */ fn, /** @type {Row} */ args) =>
@@ -93,6 +122,20 @@ export function api(/** @type {Stack} */ stack) {
     /** @returns {Promise<any>} */
     insert: async (/** @type {string} */ table, /** @type {Row} */ row) =>
       (await call(service, table, { method: "POST", body: JSON.stringify(row) }))[0],
+    /** Every row in one request, each with the same columns. @returns {Promise<any[]>} */
+    insertAll: (/** @type {string} */ table, /** @type {Row[]} */ rows) =>
+      call(service, table, { method: "POST", body: JSON.stringify(rows) }),
+    /** A sign-in of its own for a made-up person; its id is the member's. @returns {Promise<string>} */
+    signUp: async (/** @type {Person} */ person) => {
+      const answer = await fetch(`${stack.url}/auth/v1/admin/users`, {
+        method: "POST",
+        headers: { ...service, "content-type": "application/json" },
+        body: JSON.stringify({ ...person, email_confirm: true }),
+      });
+      const body = await answer.json();
+      if (!answer.ok) throw new Error(`a sign-in for ${person.email}: ${JSON.stringify(body)}`);
+      return String(body.id);
+    },
     update: (/** @type {string} */ path, /** @type {Row} */ patch) =>
       call(service, path, { method: "PATCH", body: JSON.stringify(patch) }),
   };

@@ -6,8 +6,9 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { compare, likeness, table } from "../scripts/lib/page-inventory/compare.mjs";
 import { openerCheck, provedOpeners, routesOf } from "../scripts/lib/page-inventory/openers.mjs";
-import { PAGES, pagesFor } from "../scripts/lib/page-inventory/routes.mjs";
+import { KEPT, PAGES, pagesFor } from "../scripts/lib/page-inventory/routes.mjs";
 import { SCENES } from "../scripts/lib/page-inventory/scenes.mjs";
+import { approvedRemovals, fromText, toText } from "../scripts/lib/page-inventory/text.mjs";
 import {
   type Inventory,
   type Item,
@@ -429,6 +430,58 @@ export function Screen({ id }: { id: string }) {
   });
 });
 
+describe("the saved inventory", () => {
+  it("reads back all it wrote", () => {
+    const saved = inventory([
+      {
+        page: "/today",
+        items: [
+          { kind: "heading", name: "Today" },
+          { kind: "link", name: "Open “Asha’s” list → all", to: "/tasks?x=:id", part: "Needs you" },
+          { name: "# overdue", part: "My clients", slot: "row", of: "/clients/:id", row: true },
+        ],
+        rows: [
+          { part: "My clients", to: "/clients/:id", slot: "row", says: ["# overdue", "{client}"] },
+          { part: "", to: "", slot: "", says: ["a + b", "c"] },
+        ],
+      },
+      {
+        page: "/tasks/:done",
+        address: "/tasks/:id",
+        opened: ["Task actions", "Edit “it” › now"],
+        title: "Edit task",
+        items: [{ kind: "field", name: "", slot: "task-title" }],
+      },
+    ]);
+    const read = fromText(toText(saved, "note"));
+    expect(read.role).toBe("admin");
+    expect(read.width).toBe(1280);
+    const sorted = (places: Inventory["places"]) =>
+      places.map((place) => ({
+        ...place,
+        items: [...place.items].sort((a, b) => a.name.localeCompare(b.name)),
+        rows: [...place.rows].sort((a, b) => a.part.localeCompare(b.part)),
+      }));
+    expect(sorted(read.places)).toEqual(sorted(saved.places));
+    expect(compare({ ...saved, ...read }, saved).findings).toEqual([]);
+  });
+
+  it("takes only removals with a date and the owner's words", () => {
+    const list =
+      "# Removed with approval\n2026-12-22 | owner | /today | Hello, {person} | “gone”\n";
+    expect(approvedRemovals(list)).toEqual([
+      {
+        date: "2026-12-22",
+        who: "owner",
+        page: "/today",
+        what: "Hello, {person}",
+        words: "“gone”",
+      },
+    ]);
+    expect(() => approvedRemovals("2026-12-22 | owner | /today | Hello")).toThrow(/line 1/);
+  });
+});
+
 describe("the list of pages", () => {
   /** Pages with nothing of a role's own: signing in, the offline page, the client's upload page, a refusal. */
   const NOT_LISTED =
@@ -442,11 +495,25 @@ describe("the list of pages", () => {
     expect(missing).toEqual([]);
   });
 
+  it("keeps every address for every role that opens it", () => {
+    const patterns = (pages: typeof PAGES) =>
+      new Set(
+        pages.flatMap(([page, roles]) =>
+          roles.map((role) => `${role} ${page.replace(/\?.*/, "").replace(/:\w+/g, "[]")}`),
+        ),
+      );
+    expect([...patterns(PAGES)].filter((each) => !patterns(KEPT).has(each))).toEqual([]);
+  });
+
   it("reads each scene on pages of its roles, and none with a record before a row is made", () => {
     const ids = { lastMonth: "2026-11", yesterday: "2026-12-22" };
     for (const [name, scene] of Object.entries(SCENES)) {
       for (const role of scene.roles) {
-        const pages = pagesFor(role as "owner", ids, (page) => scene.pages.test(page));
+        const pages = pagesFor(
+          role as "owner",
+          ids,
+          PAGES.filter(([page]) => scene.pages.test(page)),
+        );
         expect(pages.length, `${name}, ${role}`).toBeGreaterThan(0);
       }
     }

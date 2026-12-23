@@ -122,7 +122,7 @@ function inOrder(/** @type {unknown} */ a, /** @type {unknown} */ b) {
 /** The numbers controls are marked with never start over: a page opened again has none of the old ones. */
 let nextRef = 1;
 /** @returns {Promise<ReturnType<typeof readPage>>} */
-async function read(/** @type {Page} */ page, /** @type {boolean} */ inLayer) {
+async function look(/** @type {Page} */ page, /** @type {boolean} */ inLayer) {
   const found = await page.evaluate(readPage, { inLayer, from: nextRef });
   nextRef = Math.max(nextRef, found.next);
   return found;
@@ -150,28 +150,50 @@ function partOf(/** @type {string[]} */ at, /** @type {{ read(text: string): str
 }
 
 /**
- * @param {{
+ * @typedef {{
  *   browser: Browser, app: string, base: string, role: string, width: number, person: { email: string, password: string },
- *   pages: { path: string, page: string }[], words: Words,
+ *   words: Words,
  *   canOpen: (control: { own?: string | undefined, slot: string, name: string }) => boolean,
  *   tabs?: number, only?: RegExp | null, follow?: boolean, log?: (line: string) => void,
- * }} options
- * @returns {Promise<Inventory>}
+ *   most?: number, deepest?: number, sure?: number,
+ * }} WalkOptions `follow`: open what the pages link to as well; `most`, `deepest`: presses a page may
+ *   take and how deep; `sure`: on how many pages a sheet must say the same before it is taken to say it
+ *   on the rest
+ * @typedef {{ path: string, page: string }} Listed
  */
-export async function walk({
+
+/** Every page in the list, as one person at one width. @returns {Promise<Inventory>} */
+export async function walk(/** @type {WalkOptions & { pages: Listed[] }} */ { pages, ...options }) {
+  const going = await startWalk(options);
+  try {
+    await going.read(pages);
+    return going.found();
+  } finally {
+    await going.close();
+  }
+}
+
+/**
+ * Signs in, and reads the pages it is asked for: `read` may be called again with others.
+ * @param {WalkOptions} options
+ * @returns {Promise<{ read: (pages: Listed[]) => Promise<void>, found: () => Inventory, close: () => Promise<void> }>}
+ */
+export async function startWalk({
   browser,
   app,
   base,
   role,
   width,
   person,
-  pages,
   words,
   canOpen,
   tabs = 2,
   only = null,
   follow = true,
   log = () => {},
+  most = MOST_PRESSES,
+  deepest = DEEPEST,
+  sure = 3,
 }) {
   const phone = width < 768;
   const context = await browser.newContext({
@@ -238,10 +260,6 @@ export async function walk({
     const seen = new Set();
     /** @type {Map<string, string[]>} */
     const states = new Map();
-    for (const { path, page } of pages) {
-      const address = addressOf(path, base);
-      states.set(address, [...(states.get(address) ?? []), page]);
-    }
     const queueUp = (/** @type {string} */ path, /** @type {string} */ asked = "") => {
       const address = addressOf(path, base);
       if (!asked) {
@@ -262,8 +280,8 @@ export async function walk({
       if (only && !only.test(path)) return;
       queue.push({ path, page: asked || pattern });
     };
-    const listed = new Set(pages.map(({ page }) => page));
-    for (const { path, page } of pages) queueUp(path, page);
+    /** @type {Set<string>} */
+    const listed = new Set();
 
     const worker = async () => {
       const page = await context.newPage();
@@ -437,7 +455,7 @@ export async function walk({
         window.scrollTo(0, 0);
       });
       await tool.settled(100);
-      const view = await read(page, false);
+      const view = await look(page, false);
       const shell = view.things.filter((thing) => thing.shell);
       const own = view.things.filter((thing) => !thing.shell);
       keep(where, [], view.title, own);
@@ -445,7 +463,7 @@ export async function walk({
       shellDone = true;
       if (lookRound) keep("every page", [], "", shell);
       if (follow) for (const thing of view.things) if (thing.to !== undefined) queueUp(thing.to);
-      const budget = { left: MOST_PRESSES };
+      const budget = { left: most };
       const home = {
         url: base + path,
         mark: await page.evaluate(pageMark),
@@ -455,9 +473,9 @@ export async function walk({
       if (lookRound) await explore(tool, home, "every page", [], shell, [], budget);
       // A view found on the way is read; its buttons are the ones of the page it is a view of.
       if (listed.has(where)) await explore(tool, home, where, [], own, [], budget);
-      if (budget.left <= 0) warnings.push(`${where}: stopped after ${MOST_PRESSES} presses`);
+      if (budget.left <= 0) warnings.push(`${where}: stopped after ${most} presses`);
       log(
-        `${role} ${width} ${where} ${MOST_PRESSES - budget.left} presses, ${Math.round(performance.now() - started)} ms`,
+        `${role} ${width} ${where} ${most - budget.left} presses, ${Math.round(performance.now() - started)} ms`,
       );
     };
 
@@ -506,7 +524,7 @@ export async function walk({
         const state = states.get(addresses.get(where) ?? "")?.indexOf(where) ?? 0;
         if (opened.length === 0 && state >= 3 && ITS_PAST.test(name)) continue;
         const usual = opened.length === 0 ? constant.get(keyOf(thing)) : undefined;
-        if (usual && usual.times >= 3) {
+        if (usual && usual.times >= sure) {
           keep(where, [name], usual.title, usual.things);
           alike.push({ page: where, opened: [name], face: usual.face });
           continue;
@@ -563,7 +581,7 @@ export async function walk({
           after.layers > before.layers ||
           (inLayer && after.layers > 0 && !(await sameLayer(page, target)))
         ) {
-          const view = await read(page, true);
+          const view = await look(page, true);
           if (follow)
             for (const inside of view.things) if (inside.to !== undefined) queueUp(inside.to);
           const face = JSON.stringify([
@@ -579,9 +597,9 @@ export async function walk({
               things: view.things,
             });
           }
-          if (thing.kind === "select" || trail.length + 1 >= DEEPEST) {
+          if (thing.kind === "select" || trail.length + 1 >= deepest) {
             note(path, view.title, view.things);
-          } else if ((lookedInto.get(face)?.depth ?? DEEPEST) <= path.length) {
+          } else if ((lookedInto.get(face)?.depth ?? deepest) <= path.length) {
             note(path, view.title, view.things, face);
             alike.push({ page: where, opened: path, face });
           } else {
@@ -595,7 +613,7 @@ export async function walk({
           }
         } else if (standing(after) !== standing(before)) {
           // The page itself changed: a tab, a view, a list opened out. Only what was not there is listed.
-          const view = await read(page, inLayer);
+          const view = await look(page, inLayer);
           // Listed against the page as it opens, so the list is the same whatever was opened before it.
           const own = inLayer ? new Set(things.map(keyOf)) : home.own;
           const fresh = view.things.filter((inside) => !inside.shell && !own.has(keyOf(inside)));
@@ -604,7 +622,7 @@ export async function walk({
             if (follow) for (const inside of fresh) if (inside.to !== undefined) queueUp(inside.to);
             const unseen = inLayer ? fresh : fresh.filter((inside) => !home.had.has(keyOf(inside)));
             for (const inside of unseen) home.had.add(keyOf(inside));
-            if (trail.length + 1 < DEEPEST)
+            if (trail.length + 1 < deepest)
               await explore(tool, home, where, path, unseen, [...trail, key], budget, within);
           }
         }
@@ -732,13 +750,21 @@ export async function walk({
       /** @type {string} */ key,
       /** @type {boolean} */ inLayer,
     ) => {
-      const view = await read(page, inLayer);
+      const view = await look(page, inLayer);
       const at = key.lastIndexOf("#");
       const likes = view.things.filter((thing) => keyOf(thing) === key.slice(0, at));
       return likes[Number(key.slice(at + 1))]?.ref ?? likes[0]?.ref ?? null;
     };
 
-    await Promise.all(Array.from({ length: tabs }, worker));
+    const read = async (/** @type {Listed[]} */ pages) => {
+      for (const { path, page } of pages) {
+        const address = addressOf(path, base);
+        states.set(address, [...(states.get(address) ?? []), page]);
+        listed.add(page);
+      }
+      for (const { path, page } of pages) queueUp(path, page);
+      await Promise.all(Array.from({ length: tabs }, worker));
+    };
 
     // The same sheet on another page: what is a press or two further in it is there too.
     const copy = (
@@ -748,25 +774,29 @@ export async function walk({
     ) => {
       for (const { deeper, title, things, face: again } of lookedInto.get(face)?.found ?? []) {
         const path = [...opened, ...deeper];
-        if (path.length > DEEPEST) continue;
+        if (path.length > deepest) continue;
         keep(page, path, title, things);
         if (again) copy(page, path, again);
       }
     };
-    for (const { page, opened, face } of alike) copy(page, opened, face);
-  } finally {
+    const found = () => {
+      for (const { page, opened, face } of alike.splice(0)) copy(page, opened, face);
+      return {
+        role,
+        width,
+        places: [...places.values()].sort((a, b) =>
+          JSON.stringify([a.page, a.opened]) < JSON.stringify([b.page, b.opened]) ? -1 : 1,
+        ),
+        notOpened: [...notOpened].sort(),
+        stopped: [...stopped].sort(),
+        warnings: [...warnings].sort(),
+        presses,
+        reloads,
+      };
+    };
+    return { read, found, close: () => context.close() };
+  } catch (error) {
     await context.close();
+    throw error;
   }
-  return {
-    role,
-    width,
-    places: [...places.values()].sort((a, b) =>
-      JSON.stringify([a.page, a.opened]) < JSON.stringify([b.page, b.opened]) ? -1 : 1,
-    ),
-    notOpened: [...notOpened].sort(),
-    stopped: [...stopped].sort(),
-    warnings: warnings.sort(),
-    presses,
-    reloads,
-  };
 }
