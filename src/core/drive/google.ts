@@ -269,11 +269,7 @@ export async function filesNamed(
   });
   const answer = await driveCall<{
     files?: { id?: string; size?: string; description?: string }[];
-  }>(
-    fetchImpl,
-    accessToken,
-    `/files?${query.toString()}`,
-  );
+  }>(fetchImpl, accessToken, `/files?${query.toString()}`);
   return (answer.files ?? [])
     .filter(
       (file): file is { id: string; size?: string } =>
