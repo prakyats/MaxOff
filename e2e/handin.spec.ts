@@ -1536,7 +1536,7 @@ test.describe("adding files (fake Google)", () => {
     // Nothing of the team's own is left out by itself: whoever sees it is not to go takes it out.
     for (const name of [".DS_Store", "a-roll.mov", "b-roll.mov"]) await inDrive(page, name);
     await expect(
-      toastSaying(page, "Couldn't read Cam B/locked.mov. Pick it with Upload files."),
+      toastSaying(page, "Couldn't read Cam B/locked.mov. Add it on its own."),
     ).toBeVisible();
     const rows = await serviceSelect<{ name: string; relative_path: string }>(
       `handin_files?task_id=eq.${taskId}&select=name,relative_path&order=name`,
