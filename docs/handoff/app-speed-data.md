@@ -1,6 +1,6 @@
 # app-speed-data: handoff
 
-Branch `app-speed-data`, on `main` 4d2bd7ec. **Behind the scenes only: nothing on any screen changes.** One migration (expand-only: one new table, two functions). The Owner's page that shows it, Reports → App speed, is the next release (`calm-reports`), so the numbers have gathered when it arrives.
+Branch `app-speed-data`, on `main` 4d2bd7ec with the calm Tasks (`fe82abcd`, PR #252) joined ahead of its merge. **Behind the scenes only: nothing on any screen changes.** One migration (expand-only: one new table, two functions). The Owner's page that shows it, Reports → App speed, is the next release (`calm-reports`), so the numbers have gathered when it arrives.
 
 **Why:** the owner approved the App speed page on 23 December 2026 ("the answer first"), after "real-phone timing" on 2 and 3 December: timings only, no name, no role, kept 30 days. Until now the phones told Sentry alone, and reading Sentry needs a key nobody has made yet.
 
@@ -25,10 +25,10 @@ Branch `app-speed-data`, on `main` 4d2bd7ec. **Behind the scenes only: nothing o
 None added to any page, so the pull request needs no `speed-ab-reads` block. One request when a phone puts the app away.
 
 ## Checks run (23 December, local)
-- Typecheck, lint, formatting, 4,265 unit tests, build and the size budgets: green. The whole database suite ran once (9,605 tests) with one red: the list of dates the server alone works out (202) did not know `app_speed_times.day`; it is named there now. After the review's fixes 00, 202, 233 and 234 were run again, not the whole suite: the pull request's run does that.
-- Browser: `phone-speed.spec.ts` (laptop and 375 px) with warm-up, reachability, session-expiry and owner-review: 59 passed, one red, "a screen opened again…", an older test in which the tap asked the server again while `owner-review` was changing the same Owner's data. Alone it passed 12 of 12.
+- **On the head joined with the calm Tasks:** typecheck, lint, formatting, 4,288 unit tests, the whole database suite on a fresh database (9,606 tests), build and the size budgets, all green.
+- Before the join, browser: `phone-speed.spec.ts` (laptop and 375 px) with warm-up, reachability, session-expiry and owner-review: 59 passed, one red, "a screen opened again…", an older test in which the tap asked the server again while `owner-review` was changing the same Owner's data. Alone it passed 12 of 12.
 - By hand on a production build with the service worker in charge: switching apps, closing the tab and the page killed 50 ms after being hidden, 8 of 8 each; a full page load that replaces the page, 5 of 8 (accepted: a few lost timings).
 - One independent review. Fixed: a screen was named after a single opening. Written down, not changed: the SQL console and the backups (DATA-MODEL §9.z), and a rollback (runbook).
 
 ## Before the push
-Give the migration a fresh date if `main` has a newer one, and merge `main`.
+The calm Tasks (PR #252) is merged, then `main` is merged here: the difference must be empty.

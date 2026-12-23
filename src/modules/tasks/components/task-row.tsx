@@ -1,27 +1,30 @@
 import type { ReactNode } from "react";
 
+import { cn } from "@/core/lib/utils";
 import { KeepTogether } from "@/core/ui/composites/keep-together";
-import { ListRow, ListRowSkeleton } from "@/core/ui/composites/list-row";
+import {
+  ListRow,
+  ListRowSkeleton,
+  rowTextClass,
+  type RowWhole,
+} from "@/core/ui/composites/list-row";
 import { type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { OnHoldBadge, type StatusTone, StatusBadge } from "@/core/ui/composites/status-badge";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { UnreadMarker } from "./unread-marker";
 
-/** Takes the lines it needs, inside the row's own cut parts. */
-const WRAPPED = "block break-words whitespace-normal";
-
 /**
  * One task in a list (4.5): the Tasks tab's groups, "Needs you" and the open tasks, Today and My
  * Day. **The one row anatomy** (`ListRow`, DESIGN §Decisions FINAL 5; V5b major change 9): the
- * title on one line (the task's page shows it in full; on the Crew's My Day it is always whole,
- * `whole`) with the unread comments as a small muted
+ * title on one line (the task's page shows it in full) with the unread comments as a small muted
  * badge beside it (PP-admin-6, PP-crew-6), the deadline and whose it is on the muted meta line,
  * at most one line that says why it is here ("for Asha", "Asha hasn't noted it · 9 h"), then on
  * the right the chips (the reason, "Overdue" red or "Note it" amber, then the state; PP-tasks-2,
  * PP-admin-13) and ›. A drill-down to the task's page (ARCHITECTURE §14.2 b). A server component:
  * it draws nothing a phone has to hydrate. On the Admin's Today a row has the reason's chip alone
- * (owner 22 Dec 2026): no `status`, the state is on the task's page.
+ * (owner 22 Dec 2026): no `status`, the state is on the task's page. The Crew's rows are `whole` on My
+ * Day and on Tasks (name and line wrap, never cut), and an Admin's on Tasks on a phone (the same day).
  */
 export function TaskRow({
   id,
@@ -57,37 +60,40 @@ export function TaskRow({
   /** On hold (v1.9 W8): the amber "On hold" chip stands for the state, and no flag shows. */
   onHold?: boolean;
   /**
-   * The Crew's My Day (owner 22 Dec 2026: "for the crew, everything should be visible"): the name and
-   * the meta line take the lines they need, never cut by the chips; the note at most two.
+   * The name and the meta line take the lines they need, never cut by the chips: `true` for the Crew,
+   * whose rows also keep to two lines of note (owner 22 Dec 2026: "for the crew, everything should be
+   * visible"), `"phone"` for an Admin's on a phone ("let the admin see the full … task name").
    */
-  whole?: boolean;
+  whole?: RowWhole;
   /** Its prefetch waits for this tab's (Today's rows: "/tasks", `ListRow`'s `waitForTab`). */
   waitForTab?: string;
 }) {
   const reason = flag && !onHold ? flag : null;
+  const cut = cn("block", rowTextClass(true, whole));
   return (
     <ListRow
       slot="task-row"
       data={{ "data-task": id }}
       href={`/tasks/${id}`}
       {...(waitForTab ? { waitForTab } : {})}
+      whole={whole}
       // Block and cut themselves: an inline span would run on past its cut parent's box, reaching
       // past the screen's edge at large text (the `expectNoHorizontalScroll` sweep).
       title={
-        <span data-slot="task-row-title" className={whole ? WRAPPED : "block truncate"}>
+        <span data-slot="task-row-title" className={cut}>
           {title}
         </span>
       }
       titleBadge={<UnreadMarker count={unread} />}
       lead={person ? <PersonAvatar person={person} size={20} /> : undefined}
       meta={
-        <span data-slot="task-row-meta" className={whole ? WRAPPED : "block truncate"}>
+        <span data-slot="task-row-meta" className={cut}>
           {whole ? <KeepTogether text={meta} /> : meta}
         </span>
       }
       note={
         note ? (
-          <span data-slot="task-row-note" className={whole ? "line-clamp-2" : undefined}>
+          <span data-slot="task-row-note" className={whole === true ? "line-clamp-2" : undefined}>
             {note}
           </span>
         ) : undefined
@@ -145,6 +151,7 @@ export function TaskRowsSkeleton({
   label,
   notes = 0,
   avatars = false,
+  wrapped = false,
 }: {
   rows: number;
   label: string;
@@ -152,6 +159,8 @@ export function TaskRowsSkeleton({
   notes?: number;
   /** Rows led by the primary owner's photo (`TaskRow`'s `person`). */
   avatars?: boolean;
+  /** An Admin's rows on the Tasks tab (`whole="phone"`): names of two lines on a phone. */
+  wrapped?: boolean;
 }) {
   return (
     <ul
@@ -161,7 +170,7 @@ export function TaskRowsSkeleton({
       className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border"
     >
       {Array.from({ length: rows }, (_, index) => (
-        <ListRowSkeleton key={index} note={index < notes} lead={avatars} />
+        <ListRowSkeleton key={index} note={index < notes} lead={avatars} wrapped={wrapped} />
       ))}
     </ul>
   );

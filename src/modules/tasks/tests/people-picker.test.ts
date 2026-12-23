@@ -80,14 +80,23 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
     expect(list.free[0]).toEqual({
       memberId: "arjun",
       name: "Arjun Mehta",
-      lines: ["Free"],
+      shown: "Arjun",
+      // "Free then" is the heading's word: said once (owner, 22 Dec 2026).
+      lines: [],
       chips: [],
       short: "Free",
     });
     // The Owner may be on a task (6b.2), so the Owner is offered, but is never listed as Free
     // (PERMISSIONS §2, v6.0): in their own group after Busy then, with no line and no word.
     expect(list.owner).toEqual([
-      { memberId: OWNER, name: "Prishit Shetty", lines: [], chips: [], short: "" },
+      {
+        memberId: OWNER,
+        name: "Prishit Shetty",
+        shown: "Prishit",
+        lines: [],
+        chips: [],
+        short: "",
+      },
     ]);
   });
 
@@ -116,10 +125,8 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
       {
         memberId: OWNER,
         name: "Prishit Shetty",
-        lines: [
-          "Earlier: Site visit 11 am – 1 pm · booked by Owner",
-          "Later: Meeting 6 – 7 pm · booked by Sana Khan",
-        ],
+        shown: "Prishit",
+        lines: ["Site visit 11 am – 1 pm · booked by Owner", "Meeting 6 – 7 pm · booked by Sana"],
         chips: [],
         short: "",
       },
@@ -128,6 +135,8 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
     const partial = event([day("asha")]);
     expect(partial.owner.map((row) => row.memberId)).toEqual([OWNER]);
     expect(partial.free.some((row) => row.memberId === OWNER)).toBe(false);
+    // Nor is anyone else left to read as free by the heading over them.
+    expect(pickerRowOf(partial, "arjun")?.lines).toEqual(["Their day could not be checked"]);
     // Find a person keeps the Owner's group.
     expect(searchPicker(around, "prishit")).toMatchObject({
       free: [],
@@ -137,7 +146,7 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
     expect(pickerCount(around)).toBe(PEOPLE.length);
   });
 
-  it("free with an earlier or a later booking: said, with its type, time and who booked it", () => {
+  it("free with an earlier or a later booking: said as it is, its time says which (owner, 22 Dec)", () => {
     const list = event(
       everyone({
         asha: {
@@ -151,22 +160,18 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
     expect(pickerRowOf(list, "asha")).toEqual({
       memberId: "asha",
       name: "Asha Rao",
-      lines: [
-        "Free · earlier: Site visit 11 am – 1 pm · booked by Owner",
-        "Later: Meeting 6 – 7 pm · booked by you",
-      ],
+      shown: "Asha",
+      lines: ["Site visit 11 am – 1 pm · booked by Owner", "Meeting 6 – 7 pm · booked by you"],
       chips: [],
       short: "Free",
     });
     expect(list.free.some((row) => row.memberId === "asha")).toBe(true);
     // A booking that ends as this one starts does not clash.
     const edge = event(everyone({ asha: { eventBlocks: [block("14:00", "15:00")] } }));
-    expect(pickerRowOf(edge, "asha")?.lines).toEqual([
-      "Free · earlier: Shoot 2 – 3 pm · booked by Sana Khan",
-    ]);
+    expect(pickerRowOf(edge, "asha")?.lines).toEqual(["Shoot 2 – 3 pm · booked by Sana"]);
   });
 
-  it("a timed clash: under Busy then, with the Clashes chip, naming who booked it in full", () => {
+  it("a timed clash: under Busy then, with the Clashes chip, naming who booked it", () => {
     const list = event(
       everyone({
         asha: {
@@ -179,7 +184,7 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
     );
     expect(list.busy.map((row) => row.memberId)).toEqual(["asha", "kiran"]);
     expect(pickerRowOf(list, "asha")).toMatchObject({
-      lines: ["Shoot 2 – 4 pm · booked by Nikhil Rao"],
+      lines: ["Shoot 2 – 4 pm · booked by Nikhil"],
       chips: ["clashes"],
       short: "Clashes",
     });
@@ -202,7 +207,7 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
       when: { kind: "event", date: DAY, window: null },
     });
     expect(pickerRowOf(dateOnly, "asha")).toMatchObject({
-      lines: ["Shoot 9 – 10 am · booked by Sana Khan"],
+      lines: ["Shoot 9 – 10 am · booked by Sana"],
       chips: ["clashes"],
     });
     expect(dateOnly.free.some((row) => row.memberId === "asha")).toBe(false);
@@ -234,6 +239,7 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
       expect(pickerRowOf(list, id)).toEqual({
         memberId: id,
         name: PEOPLE.find((person) => person.id === id)?.name,
+        shown: id === "asha" ? "Asha" : "Meera",
         lines: ["On leave that day"],
         chips: ["on_leave"],
         short: "On leave",
@@ -244,7 +250,7 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
       everyone({ asha: { leave: "leave", eventBlocks: [block("15:30", "16:00")] } }),
     );
     expect(pickerRowOf(both, "asha")).toMatchObject({
-      lines: ["Shoot 3:30 – 4 pm · booked by Sana Khan"],
+      lines: ["Shoot 3:30 – 4 pm · booked by Sana"],
       chips: ["clashes", "on_leave"],
       short: "Clashes · On leave",
     });
@@ -253,7 +259,7 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
       everyone({ arjun: { leave: "half_day", eventBlocks: [block("10:00", "11:00")] } }),
     );
     expect(pickerRowOf(half, "arjun")?.lines).toEqual([
-      "Half day that day · earlier: Shoot 10 – 11 am · booked by Sana Khan",
+      "Half day · Shoot 10 – 11 am · booked by Sana",
     ]);
   });
 
@@ -271,7 +277,7 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
       chips: ["clashes"],
     });
     const free = event(everyone());
-    expect(pickerRowOf(free, "zed")).toMatchObject({ lines: ["Free"], chips: [] });
+    expect(pickerRowOf(free, "zed")).toMatchObject({ lines: [], chips: [], short: "Free" });
   });
 
   it("editing: the task's own booking is no clash against itself", () => {
@@ -289,21 +295,21 @@ describe("Who's on it? for an event (v6.0): Free then and Busy then", () => {
       kiran: { eventBlocks: [own] },
     });
     const list = event(rows, { current });
-    expect(pickerRowOf(list, "asha")).toMatchObject({ lines: ["Free"], chips: [] });
+    expect(pickerRowOf(list, "asha")).toMatchObject({ lines: [], chips: [], short: "Free" });
     expect(pickerRowOf(list, "kiran")).toMatchObject({ chips: ["clashes"] });
     // The event moved to hours that overlap its old ones: its own block is still not a clash.
     const moved = event(rows, {
       current,
       when: { kind: "event", date: DAY, window: eventWindow(at("16:00"), at("18:00")) },
     });
-    expect(pickerRowOf(moved, "asha")).toMatchObject({ lines: ["Free"], chips: [] });
+    expect(pickerRowOf(moved, "asha")).toMatchObject({ lines: [], chips: [], short: "Free" });
     // Its own date-only booking, and a second booking of theirs that does clash.
     const dated = event(
       everyone({ asha: { eventBlocks: [block(null, null), block("15:30", "16:00")] } }),
       { current: { ...current, eventWindow: null } },
     );
     expect(pickerRowOf(dated, "asha")).toMatchObject({
-      lines: ["Shoot 3:30 – 4 pm · booked by Sana Khan"],
+      lines: ["Shoot 3:30 – 4 pm · booked by Sana"],
       chips: ["clashes"],
     });
     // A completed or cancelled task holds no booking of its own.
@@ -354,19 +360,21 @@ describe("Who's on it? for a deadline only (v6.0): one list, no groups, a status
     expect(pickerRowOf(list, "arjun")).toEqual({
       memberId: "arjun",
       name: "Arjun Mehta",
+      shown: "Arjun",
       lines: ["4 tasks already due"],
       // Tasks due at 6 pm are no booking: still Free.
       chips: ["free"],
       short: "Free",
     });
     expect(pickerRowOf(list, "asha")?.lines).toEqual([
-      "Shoot 2 – 4 pm · booked by Sana Khan",
+      "Shoot 2 – 4 pm · booked by Sana",
       "Half day that day",
       "1 task already due",
     ]);
     expect(pickerRowOf(list, "kiran")?.lines).toEqual(["On leave that day"]);
     expect(pickerRowOf(list, "meera")?.lines).toEqual(["Leave requested that day"]);
-    expect(pickerRowOf(list, "zed")?.lines).toEqual(["Nothing that day"]);
+    // Nothing that day: the "Free" chip says it, once (owner, 22 Dec 2026).
+    expect(pickerRowOf(list, "zed")?.lines).toEqual([]);
     // The status beside each name: a booking is Busy (it wins over a half day); leave, a request.
     const chips = (id: string) => pickerRowOf(list, id)?.chips;
     expect(chips("asha")).toEqual(["busy"]);
@@ -402,14 +410,14 @@ describe("Who's on it? for a deadline only (v6.0): one list, no groups, a status
       kiran: { openTasksDue: 1 },
     });
     const list = deadline(rows, { current });
-    expect(pickerRowOf(list, "asha")?.lines).toEqual(["Nothing that day"]);
+    expect(pickerRowOf(list, "asha")).toMatchObject({ lines: [], chips: ["free"] });
     expect(pickerRowOf(list, "kiran")?.lines).toEqual(["1 task already due"]);
     // The deadline moved to another day: that day's count is all other tasks.
     const other = deadline(rows, {
       current: { ...current, dueDate: "2026-11-20", eventDate: null },
     });
     expect(pickerRowOf(other, "asha")?.lines).toEqual([
-      "Shoot 3 – 5 pm · booked by Sana Khan",
+      "Shoot 3 – 5 pm · booked by Sana",
       "1 task already due",
     ]);
   });
@@ -427,18 +435,48 @@ describe("Who's on it? before its day is known, and Find a person", () => {
       expect(pickerRowOf(list, "asha")).toEqual({
         memberId: "asha",
         name: "Asha Rao",
+        shown: "Asha",
         lines: [],
         chips: [],
         short: "",
       });
     }
-    // A person the answer does not hold is offered, with nothing claimed about their day.
+    // A person the answer does not hold is offered, and "Free then" over them claims nothing.
     const partial = event([day("asha")]);
-    expect(pickerRowOf(partial, "kiran")).toMatchObject({ lines: [], short: "" });
+    expect(pickerRowOf(partial, "kiran")).toMatchObject({
+      lines: ["Their day could not be checked"],
+      short: "",
+    });
     expect(partial.free).toHaveLength(PEOPLE.length - 1);
     // Another day's rows say nothing about this one.
     const stale = event(everyone().map((row) => ({ ...row, day: "2026-11-15", leave: "leave" })));
     expect(stale.busy).toEqual([]);
+  });
+
+  it("first names, the last initial only when two share one; the search still finds the full name", () => {
+    const people = [
+      { id: "rk", name: "Ravi Kumar" },
+      { id: "rs", name: "Ravi Subramaniam" },
+      { id: "sana", name: "Sana Khan" },
+    ];
+    const list = pickerList({
+      people,
+      when: { kind: "event", date: DAY, window: WINDOW },
+      availability: people.map(({ id }) =>
+        day(id, {
+          eventBlocks:
+            id === "sana"
+              ? [block("15:00", "16:00", { bookedById: "rs", bookedByName: "Ravi Subramaniam" })]
+              : [],
+        }),
+      ),
+      viewerId: VIEWER,
+      ownerId: OWNER,
+    });
+    const shown = (id: string) => pickerRowOf(list, id)?.shown;
+    expect([shown("rk"), shown("rs"), shown("sana")]).toEqual(["Ravi K", "Ravi S", "Sana"]);
+    expect(pickerRowOf(list, "sana")?.lines).toEqual(["Shoot 3 – 4 pm · booked by Ravi S"]);
+    expect(pickerCount(searchPicker(list, "subramaniam"))).toBe(1);
   });
 
   it("search: by any part of the name, whatever its case, accents or spacing, in both groups", () => {
@@ -519,7 +557,7 @@ describe("Freelancers (owner, 20 Dec 2026: never part of availability)", () => {
       "zed",
     );
     expect(list.freelancers).toEqual([
-      { memberId: "zed", name: "Zed Freelance", lines: [], chips: [], short: "" },
+      { memberId: "zed", name: "Zed Freelance", shown: "Zed", lines: [], chips: [], short: "" },
     ]);
   });
 

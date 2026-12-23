@@ -56,6 +56,9 @@ export type AssignmentWarning = {
   text: string;
 };
 
+/** What the form's line draws of a warning. */
+export type WarningLine = Pick<AssignmentWarning, "kind" | "text">;
+
 /** The task as it stands, when editing: its own count and block are no warning against itself. */
 export type CurrentAssignment = {
   memberIds: readonly string[];
@@ -148,16 +151,23 @@ function dayLabel(date: ISODate): string {
 
 /**
  * A booking as the picker and the calendar say it (v6.0): "Shoot 2:00 pm – 4:00 pm · booked by
- * Nikhil Rao"; "Shoot all day · booked by you"; "booked by Owner" for the Owner's.
+ * Nikhil Rao"; "Shoot all day · booked by you"; "booked by Owner" for the Owner's. `shown`: how a
+ * list names whoever booked it (the picker's first names); the full name without it.
  */
-export function bookingLine(block: EventBlock, viewerId: string, ownerId: string | null): string {
+export function bookingLine(
+  block: EventBlock,
+  viewerId: string,
+  ownerId: string | null,
+  shown: (name: string) => string = (name) => name,
+): string {
   const time = block.startAt ? bookingTime(block) : "all day";
   const by = bookedByWord(
     { id: block.bookedById ?? null, name: block.bookedByName ?? null },
     viewerId,
     ownerId,
   );
-  return `${block.typeName?.trim() || "Event"} ${time}${by ? ` · booked by ${by}` : ""}`;
+  const booker = by === null || by === "you" || by === "Owner" ? by : shown(by);
+  return `${block.typeName?.trim() || "Event"} ${time}${booker ? ` · booked by ${booker}` : ""}`;
 }
 
 const LEAVE_TEXT: Record<LeaveMark, string> = {
@@ -238,6 +248,67 @@ export function assignmentWarnings(input: WarningInput): AssignmentWarning[] {
     }
   }
   return warnings;
+}
+
+/**
+ * What the form says under the people once their day is known. On a **late** answer their chips say nothing (a
+ * word there would move the form), so whoever is Busy on the deadline's day, booked at some hour and nothing
+ * more to warn about, is said here: together on one line, "Ravi Kumar, Kiran Rao: Busy on 31 Dec" (`together`,
+ * `busyOn`), or first on that person's own warning, "Busy · 5 tasks already due on 31 Dec", so that nobody takes
+ * a second line. `busy` is only read: it is never a warning, never counted and never recorded.
+ */
+export function dayNotes(
+  warnings: readonly AssignmentWarning[],
+  busy: readonly string[],
+): { lines: (WarningLine & { memberId: string })[]; together: string[] } {
+  const said = new Set<string>();
+  const lines = warnings.map(({ memberId, kind, text }) => {
+    const first = busy.includes(memberId) && !said.has(memberId);
+    said.add(memberId);
+    return { memberId, kind, text: first ? `Busy · ${text}` : text };
+  });
+  return { lines, together: busy.filter((memberId) => !said.has(memberId)) };
+}
+
+/** "Busy on 31 Dec". */
+export function busyOn(date: ISODate): string {
+  return `Busy on ${dayLabel(date)}`;
+}
+
+/**
+ * The most a check can say about one person on these days: the room the form keeps while an answer is on its
+ * way, so what lands moves nothing under it. The lines are one a kind (a count of two digits, the longest
+ * leave there is); a clash is its own, longer one: the longest type, the widest time and the longest name.
+ * With no event, the first says Busy too (`dayNotes`).
+ */
+export function widestWarnings(input: {
+  dueDate: ISODate | null;
+  eventDate: ISODate | null;
+  typeNames: readonly string[];
+  names: readonly string[];
+}): { lines: WarningLine[]; clash: WarningLine | null } {
+  const day = input.dueDate ?? input.eventDate;
+  if (!day) return { lines: [], clash: null };
+  const longest = (words: readonly string[]) =>
+    words.reduce((a, b) => (b.length > a.length ? b : a), "");
+  const booking: EventBlock = {
+    startAt: `${day}T10:30:00+05:30`,
+    endAt: `${day}T12:45:00+05:30`,
+    typeName: longest(input.typeNames),
+    bookedByName: longest(input.names),
+  };
+  return {
+    lines: [
+      {
+        kind: "workload",
+        text: `${input.eventDate ? "" : "Busy · "}10 tasks already due on ${dayLabel(day)}`,
+      },
+      { kind: "on_leave", text: `${LEAVE_TEXT.requested} on ${dayLabel(day)}` },
+    ],
+    clash: input.eventDate
+      ? { kind: "overlap", text: `clashes with ${bookingLine(booking, "", null)}` }
+      : null,
+  };
 }
 
 /** The IST days a check needs availability for: the deadline's and the event's. */

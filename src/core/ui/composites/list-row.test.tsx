@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ChatCount, chatCountLabel, ListRow, rowParts } from "./list-row";
+import { ChatCount, chatCountLabel, ListRow, rowParts, rowTextClass } from "./list-row";
 import { PersonAvatar } from "./person-avatar";
 
 /** The one row anatomy (FINAL 5) and the truncation rule (owner, comment 6322342277). */
@@ -22,6 +22,18 @@ describe("rowParts", () => {
   it("draws ⋯ when the row has actions, opening or not", () => {
     expect(rowParts({ opens: true, actions: true }).menu).toBe(true);
     expect(rowParts({ opens: false, actions: true }).menu).toBe(true);
+  });
+});
+
+describe("rowTextClass: a row whose words are read here wraps them (owner, 22 Dec 2026)", () => {
+  it("cuts an opening row to one line; `whole` wraps it, everywhere or on a phone only", () => {
+    expect(rowTextClass(true)).toBe("truncate");
+    expect(rowTextClass(true, true)).toBe("break-words");
+    // A laptop's row keeps its one line.
+    expect(rowTextClass(true, "phone")).toBe("break-words md:truncate");
+    // A row that opens nothing always wraps.
+    expect(rowTextClass(false)).toBe("break-words");
+    expect(rowTextClass(false, "phone")).toBe("break-words");
   });
 });
 
