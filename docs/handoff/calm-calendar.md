@@ -39,12 +39,14 @@ No read added, no migration, no permission change, no money. An Admin's page hol
 - The Owner's walk on staging: `calm-calendar-items` makes its three "WALK calendar" things (as `admin`, `owner`, `staff`; the two bookings stand on the next working day, which the run prints), `calm-calendar-steps` walks the Owner's own steps on them (each role, laptop and 375 px, saves nothing), `calm-calendar-clear` takes them away.
 
 ## Checked (22 and 23 Dec 2026, on the local build with made-up data)
-- The whole `pnpm check`; `e2e/calendar.spec.ts` on a fresh database, one worker: 1280 44 passed, 375 36 passed, 430 36 passed.
+- The whole `pnpm check`; `e2e/calendar.spec.ts` and `e2e/team-today.spec.ts` on a fresh database, one worker, joined with the calm Tasks and Approvals: 1280 48 passed, 375 41 passed, 430 41 passed.
+- **The first pull request run had one red** (`tasks.spec.ts`, "Edit opens still"): the test's hold on a request missed it as the service worker took the page over. Shown on purpose: 9 red of 45 with the worker, 0 of 45 without. Those tests run without the worker, as five other specs do; the app was right.
+- The Owner's own steps on the branch preview, on the walk's data, as Owner, Admin and Crew, at the laptop width and at 375 px.
 - An independent review of the whole diff found four faults (the waiting half day, the booking at the same hour, "Client work" in the Week, a test that depended on the date) and some words; all fixed, each with a test.
 - Beside the approved pictures, dark, both roles, a usual week and a very full one: the Week and the Day at 1024, 1280 and 1440, the phone's day at 360, 375 and 430, all the same to the pixel. The pop-up, the phone's sheet, the phone's months and the Crew's calendar: the same as the live app to the pixel, but for the now line.
 - Not in the pictures, found by looking: from 768 to 880 px a Week line ran into On leave and the Day's list was squeezed beside its card; at very large text a long time ran under the arrow. Both fixed; the approved widths did not change.
 - Light, 150 and 200 % text, 320 px: nothing sideways, nothing cut.
-- The Owner's walk script, every step, as Owner, Admin and Crew, at the laptop width and at 375 px with real taps, and the read-only walk as each role, also with nobody's day started, as on staging; the branch preview's own walk comes after the push.
+- The Owner's walk script, every step, as Owner, Admin and Crew, at the laptop width and at 375 px with real taps, and the read-only walk as each role, also with nobody's day started, as on staging.
 
 ## Next
 See PROGRESS for the one-line state.
