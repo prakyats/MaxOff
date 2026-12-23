@@ -15,6 +15,7 @@ import {
 import { AppError, fail, ok, type Result, toAppError } from "@/core/errors";
 import { sameOrigin } from "@/core/http/origin";
 import { SECURITY_HEADERS, UPLOAD_API_ROUTE_HEADERS } from "@/core/http/response-headers";
+import { canBeSaved } from "@/core/lib/savable-text";
 import { dispatchPushSoon } from "@/core/notifications/push/dispatch";
 import { captureException } from "@/core/observability/capture";
 import { type Clock, systemClock, todayIST } from "@/core/time";
@@ -191,6 +192,7 @@ async function register(
   deps: PublicDeps,
 ): Promise<RegisterAnswer> {
   const data = registerBodySchema.parse(body);
+  if (!canBeSaved(data.name)) throw new AppError("VALIDATION", NUL_MESSAGE);
   const row = await deps.svc.register({
     token: call.token,
     device: await device(data.deviceKey),
@@ -208,6 +210,11 @@ async function start(body: unknown, call: PublicCall, deps: PublicDeps): Promise
   const data = startBodySchema.parse(body);
   // Google opens no session for an empty file (`checkPolicy`); asked before a row is made.
   if (data.sizeBytes === 0) return { kind: "refused", refused: "empty" };
+  // Half of a character in a name can't be saved (v7.5): this file's own answer, so the page says
+  // so on its row and the files after it go on.
+  if (!canBeSaved(data.name) || !canBeSaved(data.relativePath)) {
+    return { kind: "refused", refused: "bad_name" };
+  }
   // C8 (WORKFLOWS §5B.6; review pass 2): the space guard's quota is read again from Google when
   // the reading is older than 5 minutes. A failed read leaves the last one (the guard still
   // counts what Google took since).

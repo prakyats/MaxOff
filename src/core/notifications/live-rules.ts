@@ -27,16 +27,18 @@ export const OWN_READ_QUIET_MS = 3_000;
 
 /**
  * Whether a refresh waits for now, as refresh on return does: never while an approval is inside
- * its Undo window or an editor holds unsaved changes, and not in the middle of a navigation (the
- * deep-link entry's two steps): the router would queue it behind the move and re-read a screen
- * that is about to go.
+ * its Undo window or an editor holds unsaved changes, not while "You're signed out" shows (v7.5:
+ * the answer would be the sign-in page), and not in the middle of a navigation (the deep-link
+ * entry's two steps): the router would queue it behind the move and re-read a screen that is about
+ * to go.
  */
 export function liveRefreshWaits(state: {
   sendWaiting: boolean;
   editing: boolean;
+  signedOut: boolean;
   navigating: boolean;
 }): boolean {
-  return state.sendWaiting || state.editing || state.navigating;
+  return state.sendWaiting || state.editing || state.signedOut || state.navigating;
 }
 
 /**

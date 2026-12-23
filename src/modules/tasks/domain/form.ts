@@ -6,6 +6,7 @@ import {
   sameReminders,
 } from "@/core/lib/reminder-rules";
 import { type ISODate, istInstant, isISODate, isISTTime, toISTDate, toISTTime } from "@/core/time";
+import { businessDateProblem } from "@/core/time/business-date";
 
 import {
   DEFAULT_DUE_TIME,
@@ -301,7 +302,8 @@ export function validateDraft(
   const awaitsEvent =
     type?.kind === "event" && draft.dueFollowsEvent && !isISODate(draft.eventDate);
   if (!awaitsEvent) {
-    if (!isISODate(draft.dueDate)) errors.dueDate = "Pick the deadline's date.";
+    const dueDate = businessDateProblem(draft.dueDate, "Pick the deadline's date.");
+    if (dueDate) errors.dueDate = dueDate;
     else if (!isISTTime(draft.dueTime)) errors.dueTime = "Pick the deadline's time.";
     else {
       const deadline = deadlineError(draft, options);
@@ -310,7 +312,8 @@ export function validateDraft(
   }
 
   if (type?.kind === "event") {
-    if (!isISODate(draft.eventDate)) errors.eventDate = "Pick the event's date.";
+    const eventDate = businessDateProblem(draft.eventDate, "Pick the event's date.");
+    if (eventDate) errors.eventDate = eventDate;
     if (draft.eventEnd && !draft.eventStart) errors.eventStart = "An end time needs a start time.";
     if (draft.eventStart && !isISTTime(draft.eventStart)) errors.eventStart = "Pick a start time.";
     if (draft.eventEnd && !isISTTime(draft.eventEnd)) errors.eventEnd = "Pick an end time.";

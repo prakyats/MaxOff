@@ -1,6 +1,6 @@
 # calm-today: handoff
 
-Branch `calm-today`, from `main` 3fce092, with `main` f2212d4 and v4.10.2 (`fix-taps-text` 13b1811) merged: it goes in after v4.10.2. **v4.11.0, the calm Today** (owner-approved 22 Dec 2026, version A of the real-screen sample): the Owner's Today, the Admin's Today and the Crew's My Day. Its own release, after the crash fix and the small fixes. PRODUCT §4.7 "The calm Today" is the rule; this file is the build.
+Branch `calm-today`, from `main` 3fce092, with `main` 1d6b7c7 (v4.10.2 and v4.10.3) merged. **The Owner walked it on 23 December 2026 (on 4d28fd1) and approved it.** **v4.11.0, the calm Today** (owner-approved 22 Dec 2026, version A of the real-screen sample): the Owner's Today, the Admin's Today and the Crew's My Day. Its own release, after the crash fix and the small fixes. PRODUCT §4.7 "The calm Today" is the rule; this file is the build.
 
 **The Owner's direction:** the Owner's row is a name and the one fact that drives the decision; an Admin's is a name, when and who; the Crew see everything they need to turn up and deliver. Nothing twice; what a row leaves off is one tap in; what waits, is late or is money is never hidden. First names in lists, full names one tap in.
 

@@ -35,8 +35,8 @@ Admin's Approvals is exactly as it was.
 
 ## v4.11.0: The calm Today (`calm-today`)
 
-**Not released yet.** Release candidate: `calm-today` at the head named in the READY FOR OWNER post. The Owner tags it after
-the phone walk (`docs/handoff/calm-today-owner-walk-script.md`).
+**Not released yet.** The Owner walked it on 23 Dec 2026 and approved it (`docs/handoff/calm-today-owner-walk-script.md`). It goes
+out on its own tag once its pull request's full run is green and it is on `main`.
 
 **What ships (the Owner's approved sample, 22 Dec 2026):** three calmer first screens. Nothing is said twice, and whatever
 a line leaves off is one tap in, with Back to the same place.
@@ -68,9 +68,33 @@ its own line in Leave.
 
 **After the release, on its own:** nothing runs. No migration.
 
+## v4.10.3: Text and date limits, and the Owner's own tasks (`v75-protections`)
+
+**Not released yet.** Ships on its own tag, after v4.10.2. No screen moves or looks different. Four expand-only migrations.
+
+### What anyone might notice
+- **"Check the year."** beside a date outside 2000 to 2100. What you typed stays there.
+- **Text limits.** Spaces at the two ends are taken off. A text with no limit of its own takes up to 5,000 characters, a
+  name in a list up to 200.
+- **Chat:** up to 60 messages in five minutes from one person on a task. The next waits in the box.
+- **A task only the Owner is on is the Owner's own.** An Admin sees it when they made it or check it; the Calendar and
+  People show that the Owner is busy.
+- **Alerts about a task go to the people who can open it.**
+- **When your session has ended,** a tap says "You're signed out" and keeps what you typed. Sign in brings you back to the
+  page.
+
+### What happens on its own
+- An upload link takes 120 files on their way at once; the next starts when one is done, or has stopped moving for 15
+  minutes. A handed-in file that has not finished in 8 days is let go, as a link's already was.
+- Error reports say what broke and where, without people's names, file names or amounts.
+- A rare "Couldn't reach MaxOff" on a good connection is gone: a tap that MaxOff passes on inside, right after one of its
+  timed jobs.
+
+**What the Crew will notice:** nothing, unless their session has ended while a page was open.
+
 ## v4.10.2: Every tap counts (`fix-taps-text`)
 
-**Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's short walk
+**Live since 23 Dec 2026, 07:52 IST** (tag `v4.10.2`, main `b2f3cd46`), after the Owner's walk the same morning
 (`docs/handoff/fix-taps-text-walk.md`). Bug fixes only: no screen is redesigned.
 
 ### What everyone will notice (Owner, Admins, Crew)

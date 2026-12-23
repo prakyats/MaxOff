@@ -9,17 +9,20 @@ import { Button } from "@/core/ui/primitives/button";
 
 import { setPassword } from "../actions";
 import { PASSWORD_MIN_LENGTH } from "../password-rules";
+import { unlessSignedOut } from "../signed-out";
 
 import { FormAlert } from "./form-alert";
 
 /** New password + confirmation for the session a recovery or invite link opened. */
 export function SetPasswordForm() {
   const [state, formAction, pending] = useActionState(
-    async (_previous: Result<never> | null, formData: FormData) =>
-      setPassword({
-        password: String(formData.get("password") ?? ""),
-        confirm: String(formData.get("confirm") ?? ""),
-      }),
+    async (previous: Result<never> | null, formData: FormData) =>
+      (await unlessSignedOut(
+        setPassword({
+          password: String(formData.get("password") ?? ""),
+          confirm: String(formData.get("confirm") ?? ""),
+        }),
+      )) ?? previous,
     null,
   );
   const error = state && !state.ok ? state.error : null;
