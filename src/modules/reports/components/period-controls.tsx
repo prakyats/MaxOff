@@ -65,7 +65,7 @@ export function PeriodControls({
   ) : null;
   return (
     <div
-      className="mb-4 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+      className="mb-4 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 md:gap-x-2"
       data-slot="report-period"
     >
       <nav
@@ -79,7 +79,7 @@ export function PeriodControls({
             scroll={false}
             aria-current={period?.kind === kind ? "page" : undefined}
             className={cn(
-              "focus-visible:ring-ring flex min-h-11 min-w-0 flex-auto items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 min-[390px]:px-2.5 md:min-h-9 md:px-[22px]",
+              "focus-visible:ring-ring flex min-h-11 min-w-0 flex-auto items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 max-[23rem]:px-1.5 min-[390px]:px-2.5 md:min-h-9 md:px-[22px]",
               period?.kind === kind
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground active:bg-background/60",

@@ -544,6 +544,27 @@ test("leaving early: when, why in full, and both decisions on the row, at very l
         .map((el) => el.textContent);
     });
     expect(outside).toEqual([]);
+    // Her day's own panel: an answer beside a long "… chose" is never a letter a line (24 Dec 2026).
+    await serviceUpdate(`members?id=eq.${ids.anika}`, { full_name: "Anika Venkataraghavan" });
+    await page.goto("/approvals?all=attendance");
+    await hydrated(page);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    const sheet = await openReview(approvalRowOf(page, "attendance", ids.anika));
+    await expect(sheet).toContainText("chose");
+    const broken = await sheet.locator("dl dd").evaluateAll((all) =>
+      all
+        .filter((one) => {
+          const words = document.createRange();
+          words.selectNodeContents(one);
+          const lines = new Set([...words.getClientRects()].map((box) => Math.round(box.top)));
+          return lines.size > (one.textContent ?? "").trim().split(/\s+/).length;
+        })
+        .map((one) => one.textContent),
+    );
+    expect(broken, "answers broken inside a word").toEqual([]);
+    await serviceUpdate(`members?id=eq.${ids.anika}`, { full_name: PEOPLE.anika });
   }
   await rpcAs(owner.email, owner.password, "early_leave_decide", {
     request_id: (

@@ -1,4 +1,6 @@
+import { getCurrentMember } from "@/core/auth/server";
 import { ReachabilityListSkeleton } from "@/core/notifications/components/reachability-list";
+import { FoldCardSkeleton } from "@/core/ui/composites/fold-card";
 import { PageLoading } from "@/core/ui/composites/loading-state";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
@@ -7,10 +9,12 @@ import { SETTINGS_HEADERS } from "../headers";
 
 /**
  * Traces `page.tsx` (ARCHITECTURE §14.1): the "Can't be reached" heading, then its cards (the
- * name over the reason, 64px each). The Owner's server warning and "Everyone" list come after it,
- * so nothing above the first card depends on the role.
+ * name over the reason, 64px each). The Owner's: the few who can't be reached, then "Can be reached"
+ * as its one closed line. The emails held back and the server warning stand between the two only when
+ * there are any, so nothing above the first card depends on them.
  */
-export default function Loading() {
+export default async function Loading() {
+  const owner = (await getCurrentMember())?.role === "owner";
   return (
     <PageLoading
       title="Notifications"
@@ -29,8 +33,9 @@ export default function Loading() {
           <span className="flex h-5 items-center">
             <Skeleton className="h-3.5 w-28" />
           </span>
-          <ReachabilityListSkeleton rows={4} />
+          <ReachabilityListSkeleton rows={owner ? 2 : 4} />
         </div>
+        {owner ? <FoldCardSkeleton /> : null}
         <span className="sr-only">Loading Notifications</span>
       </div>
     </PageLoading>

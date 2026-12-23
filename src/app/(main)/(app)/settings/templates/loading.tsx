@@ -9,7 +9,7 @@ import { TEMPLATE_SECTIONS, TEMPLATE_TAB_ITEM_CLASS, TEMPLATE_TABS_CLASS } from 
 
 /** Each section's heading and Add widths, and whether its rows have Preview. */
 const SHAPES = {
-  presets: { title: "w-24", add: "w-32", preview: false },
+  presets: { title: "w-24", add: "w-32", preview: true },
   deliverables: { title: "w-40", add: "w-52", preview: true },
   projects: { title: "w-32", add: "w-48", preview: true },
   tasks: { title: "w-28", add: "w-44", preview: false },

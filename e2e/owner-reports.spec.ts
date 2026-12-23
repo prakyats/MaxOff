@@ -46,7 +46,7 @@ test.describe("the Owner's reports", () => {
     page,
   }) => {
     const full = page.viewportSize()!;
-    const widths = full.width < 768 ? [full.width, 360] : [full.width];
+    const widths = full.width < 768 ? [full.width, 390, 360] : [full.width];
     for (const path of ["/reports/client-work", "/reports/stages", "/reports/people"]) {
       await page.goto(path);
       await hydrated(page);

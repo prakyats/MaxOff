@@ -6,8 +6,7 @@ import { SETTINGS_HEADERS } from "../headers";
 /**
  * Traces `page.tsx` (ARCHITECTURE §14.1): the list's heading with "Add task type" (C4), then one
  * bordered list of the seven launch types, each a 56px row with the name over its kind line on the
- * left and its actions on the right (the ⋯ on a phone; Move up, Move down, Edit and Archive from
- * `md` up).
+ * left and its ⋯ on the right (its icons, from `md` up, where there is no pointer).
  */
 export default function Loading() {
   return (

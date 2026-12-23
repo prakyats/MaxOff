@@ -31,7 +31,8 @@ import {
   PartCounts,
   PartsBar,
   partsLabel,
-  teamLine,
+  TEAM_LINE,
+  teamStrip,
   TONE_TEXT,
 } from "./glance";
 import { ScrollToCard } from "./scroll-to-card";
@@ -91,8 +92,8 @@ export function TeamStrip({
   const prevOnTime = percentOf(totals.prevDoneOnTime, totals.prevDone);
   const open = openCount(totals);
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <FactLine slot="team-strip" className={teamLine(prior)}>
+    <div className={teamStrip(prior)}>
+      <FactLine slot="team-strip" className={TEAM_LINE}>
         <Fact strong slot="team-not-done" figure={`${open} not done`}>
           , <TrendWords trend={countTrend(open, totals.prevOpen, prior)} />
         </Fact>

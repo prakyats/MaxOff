@@ -11,11 +11,11 @@ Each step: **do this → you should see this.**
 2. **Phone, Reports** → the small boxes are quiet lines; both names under Most open are whole.
 3. **App speed** → "Calendar is slow", then every screen, the slowest first. **Tap Calendar** → its release, the one before and the last 14 days. **Back, Back** → Reports.
 4. **Laptop, Client work** → all buttons in one row, one line of figures, the clients as before. **By Admin** → the same line, then a card an Admin. **Back** → Reports.
-5. **Phone, Client work** → the figures a line each. **Tap ‹** → November; the arrows stay where they are, Week · Month · Custom goes under them.
+5. **Phone, Client work** → the figures a line each. **Tap ‹** → November; ‹ stays where it is, › goes to the edge, Week · Month · Custom goes under them.
 6. **Where work is stuck** → Stuck now as before, then a line a card with its answer. **Tap each** → it opens in place. **Back** → Reports.
 7. **Laptop, Tasks by person** → the table as before; the two late charts open from one line under it.
 8. **Phone, Tasks by person** → a line a person. **All numbers** → every number; change Sort, they stay. **Fewer numbers.**
-9. **Month** → late starts, left early, overtime and comp leave in one line; the rest as before.
+9. **Month** → late starts, left early, overtime and comp leave as quiet lines under the bar (two at this width); the rest as before.
 
 ## As the test Admin
 10. **Reports, laptop and phone** → "Sent back for changes" and "Task Noted after"; no App speed.

@@ -47,6 +47,8 @@ export type EarlierVersion = {
   late: ReactNode;
   files: ListedFile[];
   link: LinkFiles | null;
+  /** How many came by the upload link, for the Crew: the number and nothing else. */
+  received: number | null;
   /** The upload link last made stopped with it. */
   linkEnded: boolean;
   /** Those that came by link and are to be done again, or came too late. */

@@ -25,13 +25,14 @@ export const TONE_TEXT: Record<Tone, string> = {
 export { RING_SIZE };
 
 /** Client work's line over both views (`TeamStrip`) and its skeleton: a phone gives each fact a line. */
-const TEAM_LINE = "gap-x-6 text-sm max-md:flex-col";
+export const TEAM_LINE = "gap-x-6 text-sm max-md:flex-col";
 /**
- * With a long name for the period before ("the week of 7 Dec") the line takes one or two lines on a
- * laptop, as its figures fall: there it keeps the place of two, loading or not.
+ * The line and the words under it. With a long name for the period before ("the week of 7 Dec") the
+ * line takes one or two lines on a laptop, as its figures fall: there the two together keep the place
+ * of three, loading or not, and what is spare stays under the words, never between them.
  */
-export const teamLine = (prior: string): string =>
-  cn(TEAM_LINE, prior.length > 10 && "content-start md:max-[85rem]:min-h-[2.625rem]");
+export const teamStrip = (prior: string): string =>
+  cn("flex min-w-0 flex-col gap-1.5", prior.length > 10 && "md:max-[85rem]:min-h-16");
 
 /** The deliverables' ring: the done count big inside it and "of 16" small under it. */
 export function DoneRing({

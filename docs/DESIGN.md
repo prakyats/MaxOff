@@ -384,8 +384,13 @@ Approve / Mark done / Grant → `approve`, a red "Cancel …" never dismissed by
   screen, never an inline add form; an empty list's empty state names the same button and adds no
   second one. Outside Settings a screen's main creation stays the page action (`strong`, the FAB
   on a phone: New task, Add person, New project).
-- **Settings rows** (`ListRowActions`, C3/P2): from `md` up, grey icon buttons (Move up / Move down
-  when the list has an order, Edit or Rename, Archive); on a phone one 44 px ⋯ opening a bottom
+- **Settings rows** (`ListRowActions` in a `SETTINGS_ROW`, C3/P2; the calm rows, owner 23 Dec 2026): **a tap
+  anywhere on the row opens its form** (Edit or Rename), at every width, only for whoever may change it. From
+  `md` up, grey icon buttons (Move up / Move down when the list has an order, Edit or Rename, Archive), **in view
+  on the row under the pointer or the keyboard**; every other row shows a quiet ⋯ in their place, a sign and not a
+  button. That is for a laptop only (the `pointing` variant, `globals.css`: a fine pointer that hovers and no touch
+  anywhere, ARCHITECTURE §14.3); on a touch-screen laptop or a tablet the icons stay on every row, so nothing is
+  hover-only. The keyboard has the row once (the pencil is the pointer's twin). On a phone one 44 px ⋯ opens a bottom
   sheet with the same actions as full-width rows (Move up / Move down keep it open). **The Owner's
   Delete** (templates and stage presets, V5a 6b, owner 2026-10-22) is last: permanent, so red before
   its confirmation too (`destructive`: a red outline bin on a laptop, a red outline "Delete" row in
@@ -522,8 +527,11 @@ No `rounded-xs`, `rounded-2xl` and above, no `rounded-[…]` (lint).
 
 - **Settings (V4).** **N3:** the Settings page is four groups (Company and working days, Lists and
   fields, Templates, Integrations), each a quiet heading over one bordered list; every row is the
-  section's name over one line saying what it holds, on a phone and a laptop alike (two groups to a
-  row from `lg`). **D6, one list pattern:** "Add ‹thing›" on the list's heading (C4); each row's
+  section's name over one line, on a phone and a laptop alike (two groups to a row from `lg`). **The line says
+  what is set now** (owner 23 Dec 2026, in place of what the section holds), `text-attention` when somebody must act;
+  it streams in after the names, in its own 20 px, so nothing moves. Help is the last group of the grid: beside
+  the Owner's lists from `lg`, under an Admin's two groups, at the foot on a phone. **A long "all is well" list folds** (`FoldCard`, `core/ui/composites/fold-card.tsx`):
+  a card of one line, its name and its count, opening in place (a view control, no history). **D6, one list pattern:** "Add ‹thing›" on the list's heading (C4); each row's
   actions are Edit · Archive (`ListRowActions`: grey icons from `md`, one ⋯ sheet on a phone), plus a
   labelled **Preview** at every width where there is something to look at (templates). **Archive**
   (V4 named it "Delete"; named Archive again with the archive box, owner 2026-10-21, PP-templates-2):

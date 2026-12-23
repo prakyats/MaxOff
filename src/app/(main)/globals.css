@@ -4,6 +4,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* A laptop as ARCHITECTURE §14.3 means it (`finePointer()`): a pointer that can rest on a thing, and no touch
+   anywhere, at a laptop's width. For what shows only on the row it points at; on a touch-screen laptop, a tablet
+   and a phone everything stays shown, since a finger can't point. */
+@custom-variant pointing {
+  @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) and (min-width: 48rem) {
+    @slot;
+  }
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);

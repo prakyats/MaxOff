@@ -31,7 +31,7 @@ export const SETTINGS_HEADERS = {
     "What people do, shown next to their name. A job title carries no permissions: roles do that.",
   ),
   taskTypes: same(
-    "The kinds of task offered when one is created. An archived type stays on the tasks that have it.",
+    "The kinds of task offered when one is created, in this order, and what each asks for. An archived type stays on the tasks that have it.",
   ),
   templates: same(
     "Starting points for work that repeats: stage presets, deliverable and project templates for client work, and task templates. A project or task copies what it starts from: changing a template never touches one.",

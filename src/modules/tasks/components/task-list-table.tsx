@@ -8,6 +8,7 @@ import { DataTable, type MobileCard } from "@/core/ui/composites/data-table";
 import type { DataTableFilter, DataTableFilterOption } from "@/core/ui/composites/data-table-view";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
+import { KeepTogether } from "@/core/ui/composites/keep-together";
 import { ON_HOLD_CHIP, StatusDot } from "@/core/ui/composites/status-badge";
 
 import {
@@ -54,6 +55,13 @@ export type TaskListOptions = {
   /** The Owner and Admins filter by person and engagement; Staff see their own tasks only. */
   team: boolean;
 };
+
+/**
+ * A name takes a second line rather than push the columns after it off the page. Its longest word holds
+ * the column's width, so no word breaks but one that alone is wider than a name may be.
+ */
+const WRAPS = { cellClassName: "min-w-20 whitespace-normal" };
+const NAME = "block max-w-44 break-words";
 
 /**
  * The full task list (4.5; Kickoff 4 decisions 17, 18), one tap deeper than the Tasks tab: a table
@@ -145,12 +153,12 @@ export function TaskListTable({
       header: "Task",
       // A long title wraps, so the table fits its card and the last column (Type) is never cut
       // at 1280 px (the Owner's audit, 19 Dec 2026).
-      meta: { cellClassName: "min-w-56 whitespace-normal" },
+      meta: { cellClassName: "min-w-40 whitespace-normal" },
       cell: ({ row }) => (
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <DrillLink
             href={`/tasks/${row.original.id}`}
-            className="min-w-0 font-medium break-words underline-offset-4 hover:underline"
+            className="min-w-0 font-medium wrap-anywhere underline-offset-4 hover:underline"
           >
             {row.original.title}
           </DrillLink>
@@ -161,31 +169,48 @@ export function TaskListTable({
     {
       accessorKey: "stateLabel",
       header: "State",
+      // How late stands over the state where there is no room for both side by side.
+      meta: { cellClassName: "whitespace-normal" },
       cell: ({ row }) => <TaskState task={row.original} />,
-      size: 160,
     },
     {
       accessorKey: "dueAt",
       // v6.5 S2 (owner, 19 Dec 2026): it holds deadlines and event times ("Today · 2:00 pm – …").
       header: "When",
-      // A deadline of its own takes a second line, so the column stays as wide as the event's words.
+      // As wide as a day, a time and a short place; a longer one goes on under it, a long address broken
+      // where it must be, so the whole of it is read and the columns after it stay on the page (the
+      // Owner's walk, 23 Dec 2026). A deadline of its own takes a line of its own.
+      meta: { cellClassName: "min-w-36 whitespace-normal" },
       cell: ({ row: { original: task } }) => (
-        <span className="text-muted-foreground text-sm">
-          {task.ownDeadline?.event ?? task.dueLabel.replace(/^Due /, "")}
+        <span className="text-muted-foreground block max-w-72 text-sm wrap-anywhere">
+          <KeepTogether text={task.ownDeadline?.event ?? task.dueLabel.replace(/^Due /, "")} />
           {task.ownDeadline ? <span className="block">{task.ownDeadline.due}</span> : null}
         </span>
       ),
-      size: 170,
     },
-    { accessorKey: "owner", header: "Primary owner", size: 170 },
+    {
+      accessorKey: "owner",
+      header: "Primary owner",
+      meta: WRAPS,
+      cell: ({ row }) => <span className={NAME}>{row.original.owner}</span>,
+    },
     {
       accessorKey: "clientName",
       header: "Client",
+      meta: WRAPS,
       cell: ({ row }) =>
-        row.original.clientName ?? <span className="text-muted-foreground">—</span>,
-      size: 150,
+        row.original.clientName ? (
+          <span className={NAME}>{row.original.clientName}</span>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     },
-    { accessorKey: "typeName", header: "Type", size: 130 },
+    {
+      accessorKey: "typeName",
+      header: "Type",
+      meta: WRAPS,
+      cell: ({ row }) => <span className={NAME}>{row.original.typeName}</span>,
+    },
   ];
 
   // A card's trailing part is one marker (it never wraps beside the title): an overdue task shows

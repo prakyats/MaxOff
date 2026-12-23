@@ -168,20 +168,27 @@ export const sinceWords = (since: ISODate, today: ISODate): string =>
 export const beforeWords = (since: ISODate, today: ISODate): string =>
   dayUnknown(since, today) ? "The release before" : "Before that release";
 
-/** "287 to 344 ms", "340 ms"; null when no day has enough openings. */
-export function speedRange(days: readonly (number | null)[]): string | null {
+/**
+ * "287 to 344 ms"; one day alone is named ("340 ms today", "340 ms on 21 Dec"), or it would read as
+ * the first day's, which stands above it. Null when no day has enough openings.
+ */
+export function speedRange(days: readonly (number | null)[], today: ISODate): string | null {
   const known = days.filter((ms) => ms !== null);
   if (known.length === 0) return null;
+  if (known.length === 1) {
+    const day = addISTDays(today, days.findIndex((ms) => ms !== null) + 1 - days.length);
+    return `${msWords(known[0]!)} ${day === today ? "today" : `on ${dayWords(day)}`}`;
+  }
   const [least, most] = [Math.min(...known), Math.max(...known)];
   return least === most ? msWords(most) : `${least.toLocaleString("en-IN")} to ${msWords(most)}`;
 }
 
 /** The drawn days for a screen reader: the range, and how many days went over the limit. */
-export function daysLabel(days: readonly (number | null)[]): string {
+export function daysLabel(days: readonly (number | null)[], today: ISODate): string {
   const over = days.filter((ms) => ms !== null && isSlow(ms)).length;
   const above =
     over === 0
       ? "no day over the limit"
       : `over the limit on ${over} ${over === 1 ? "day" : "days"}`;
-  return `The last ${SPEED_DAYS} days: ${speedRange(days) ?? "too few openings"}, ${above}`;
+  return `The last ${SPEED_DAYS} days: ${speedRange(days, today) ?? "too few openings"}, ${above}`;
 }

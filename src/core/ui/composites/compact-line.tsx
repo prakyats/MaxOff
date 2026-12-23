@@ -179,8 +179,8 @@ export function CompactLine({
 }
 
 /**
- * What stands in the photo's place when a row is not about one person (several people's days, the
- * emails held back): a quiet mark of the photo's size (28 px), so every name starts on one edge.
+ * What stands in the photo's place when a row is not about one person (several people's days): a quiet
+ * mark of the photo's size (28 px), so every name starts on one edge.
  */
 export function RowMark({ children }: { children: ReactNode }) {
   return (

@@ -7,7 +7,6 @@
  * 6.0): nothing here hydrates, so the barrel exports no client component.
  */
 export {
-  countHeldEmails,
   listDeliverablesBehind,
   listLeaveDays,
   listNotNoted,
@@ -35,7 +34,6 @@ export {
   clientCounts,
   openTaskWords,
   eventsStrip,
-  heldEmailsLine,
   leaveRisks,
   leaveWindow,
   notNotedRisks,
@@ -55,7 +53,6 @@ export {
   STRIP_DAYS,
   todaysTasks,
   todaysTasksLine,
-  type HeldEmails,
   type LeaveDay,
   type PeopleGroup,
   type Risk,

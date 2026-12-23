@@ -1,6 +1,6 @@
 import type { MouseEvent, PointerEvent } from "react";
 
-import { menuIsSheet, openOnLift } from "./press-on-lift";
+import { isOff, menuIsSheet, openOnLift } from "./press-on-lift";
 
 /**
  * The press handlers of a lazily loaded menu's stand-in button (6.0: `ThemeToggle`; the account menu until v3.4),
@@ -13,7 +13,8 @@ import { menuIsSheet, openOnLift } from "./press-on-lift";
  *   arrives in between, the click lands on the real trigger, which opens;
  * - **its default is prevented**, as Radix does when it opens, so the press does not move focus
  *   away from the menu it is opening;
- * - **a click opens too**, for the keyboard (Enter and Space click a button).
+ * - **a click opens too**, for the keyboard (Enter and Space click a button);
+ * - **greyed out, it opens nothing** (a finger's press reaches a disabled button).
  */
 export function menuStandInPress(open: () => void): {
   onPointerDown: (event: PointerEvent<HTMLElement>) => void;
@@ -22,7 +23,7 @@ export function menuStandInPress(open: () => void): {
 } {
   return {
     onPointerDown: (event) => {
-      if (event.button !== 0 || event.ctrlKey) return;
+      if (event.button !== 0 || event.ctrlKey || isOff(event.currentTarget)) return;
       event.preventDefault();
       if (event.pointerType === "mouse" || !menuIsSheet()) open();
     },

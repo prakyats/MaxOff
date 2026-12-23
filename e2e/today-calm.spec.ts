@@ -363,7 +363,7 @@ test.describe("the Owner", () => {
       state: "no_subscription",
       since: hoursAgo(72),
     });
-    // An Admin behind on a deliverable, and emails held back by the per-person limit.
+    // An Admin behind on a deliverable, and an email held back by the per-person limit.
     const project = await rpcAs<string>(admin.email, admin.password, "project_create", {
       client_id: ids.client,
       name: "Calm café reels",
@@ -467,23 +467,8 @@ test.describe("the Owner", () => {
         },
       });
 
-      // The emails held back stand under "See all", never behind it, with what can be done about them.
-      const emails = attention.locator('[data-slot="risk-emails-held"]');
-      await expect(all.locator("span:visible")).toHaveText(/^See all \d+$/);
-      await expect(emails).toBeVisible();
-      await expect(emails).toContainText(/per-person limit \(change it in Thresholds\)/);
-      // The limit itself is there.
-      const [limit] = await serviceSelect<{ email_daily_cap_per_member: number }>(
-        "org_settings?select=email_daily_cap_per_member",
-      );
-      await tapAndBack(page, emails.getByRole("link"), {
-        opens: /\/settings\/thresholds$/,
-        shows: async () => {
-          await expect(page.locator("main")).toContainText(
-            `up to ${limit!.email_daily_cap_per_member} emails a day`,
-          );
-        },
-      });
+      // The emails held back are in Settings › Notifications (owner 23 Dec 2026), never here.
+      await expect(attention).not.toContainText(/held back/);
     } finally {
       await serviceDelete(`notification_deliveries?notification_id=eq.${notice.id}`);
       await serviceDelete(`notifications?id=eq.${notice.id}`);

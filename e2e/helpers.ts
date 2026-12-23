@@ -1695,8 +1695,20 @@ export async function holdNextRefresh(page: Page, path: string) {
 }
 
 /**
- * A Settings row's action (`ListRowActions`, C4/P2): an icon on the row from `md` up ("Edit
- * Brief"), the same action in the row's ⋯ sheet on a phone ("Actions for Brief", then "Edit").
+ * Presses an icon of a Settings row on a laptop: they show on the row under the pointer (owner 23 Dec
+ * 2026), so the pointer goes to the row first, as a person's does.
+ */
+export async function pressRowIcon(icon: Locator): Promise<void> {
+  const row = icon.locator("xpath=ancestor::li[1]");
+  // In the middle first: a row at the foot, under a band, would be scrolled between the two and lose the pointer.
+  await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await row.hover({ position: { x: 24, y: 12 } });
+  await icon.click();
+}
+
+/**
+ * A Settings row's action (`ListRowActions`, C4/P2): from `md` up the row itself ("Edit Brief") or an
+ * icon on it, the same action in the row's ⋯ sheet on a phone ("Actions for Brief", then "Edit").
  */
 export async function rowAction(
   page: Page,
@@ -1716,7 +1728,7 @@ export async function rowAction(
   const label = action.startsWith("Move ")
     ? `Move ${name} ${action.slice(5)}`
     : `${action} ${name}`;
-  await row.getByRole("button", { name: label, exact: true }).click();
+  await pressRowIcon(row.getByRole("button", { name: label, exact: true }));
 }
 
 /** Opens Thresholds groups (6b.6: closed rows with a summary at first glance). */

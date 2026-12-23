@@ -14,7 +14,7 @@ import {
   ListRowActions,
 } from "@/core/ui/composites/list-rows";
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
-import { CARD_ROW_TITLE } from "@/core/ui/composites/row-metrics";
+import { CARD_ROW_TITLE, SETTINGS_ROW } from "@/core/ui/composites/row-metrics";
 import { TemplateDeleteDialog } from "@/core/ui/composites/template-delete-dialog";
 import { type StagePresetOption, groupsSummary } from "@/core/ui/stage-groups/editing";
 import { TemplatePreviewDialog } from "@/core/ui/stage-groups/template-preview-dialog";
@@ -121,11 +121,7 @@ export function DeliverableTemplateManager({
           {active.map((template) => {
             const allowed = templateRowActions(template, viewer);
             return (
-              <li
-                key={template.id}
-                data-slot="deliverable-template"
-                className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4"
-              >
+              <li key={template.id} data-slot="deliverable-template" className={SETTINGS_ROW}>
                 <div className={cn("flex min-w-0 flex-col gap-0.5", CARD_ROW_TITLE)}>
                   <span className="text-sm font-medium break-words">{template.name}</span>
                   <span className="text-muted-foreground text-xs break-words">
