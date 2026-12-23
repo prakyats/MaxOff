@@ -304,3 +304,5 @@ export {
   sortLate,
   splitLate,
 } from "./domain/late-tasks";
+/** App speed (owner 23 Dec 2026): a phone's times, counted without a name (`POST /api/app-speed`). */
+export { countAppSpeed } from "./actions/background";
