@@ -25,6 +25,20 @@ export function stepsOf(job: string): string {
   return steps.replace(/(\n( {2}#.*)?)+$/, "");
 }
 
+/** What each step of ci.yml's `check` and `pgTAP` waits for: main's skip of what its pull request ran. */
+export const NOT_TESTED = "needs.changes.outputs.tested != 'true'";
+
+/** The steps of one of those two jobs as they run when nothing was tested before (`tested`). */
+export function whenNotTested(steps: string): string {
+  return steps
+    .replace(
+      /(\n {6}#.*)*\n {6}- name: Passed on the pull request's head\n {8}if: .*\n {8}run: .*/,
+      "",
+    )
+    .replaceAll(`\n        if: ${NOT_TESTED}`, "")
+    .replaceAll(` && ${NOT_TESTED}`, "");
+}
+
 /** One named step of a job, as written. */
 export function step(job: string, name: string): string {
   const start = job.indexOf(`\n      - name: ${name}\n`);
@@ -54,6 +68,7 @@ export function runScript(
   bash: string,
   env: Record<string, string>,
   commands: Record<string, string> = {},
+  cwd?: string,
 ) {
   const dir = mkdtempSync(join(tmpdir(), "workflow-step-"));
   try {
@@ -65,6 +80,7 @@ export function runScript(
     writeFileSync(output, "");
     const run = spawnSync("bash", ["-e", "-c", bash], {
       encoding: "utf8",
+      cwd,
       env: {
         ...env,
         NODE_ENV: "test",
@@ -80,4 +96,47 @@ export function runScript(
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+export type Run = { id: number; event: string };
+export type Check = { name: string; suite: number; conclusion: string | null; app?: string };
+
+/**
+ * `gh` answering what `changes` asks about a pull request's head `sha`: ci.yml's runs on it, and its
+ * check runs by name. The step's own `--jq` is applied to the answers. "down": GitHub does not answer.
+ */
+export function github(sha: string, runs: Run[] | "down", checks: Check[] | "down"): string {
+  const answer = (body: unknown) => `<<'JSON'\n${JSON.stringify(body)}\nJSON\n`;
+  const workflow_runs =
+    runs === "down" ? [] : runs.map(({ id, event }) => ({ check_suite_id: id, event }));
+  const check_runs =
+    checks === "down"
+      ? []
+      : checks.map(({ name, suite, conclusion, app = "github-actions" }) => ({
+          name,
+          app: { slug: app },
+          check_suite: { id: suite },
+          conclusion,
+        }));
+  return `
+filter=""; previous=""; name=""
+for word in "$@"; do
+  [ "$previous" = "--jq" ] && filter="$word"
+  case "$word" in check_name=*) name="\${word#check_name=}" ;; esac
+  previous="$word"
+done
+case "$*" in
+*"actions/workflows/ci.yml/runs -f head_sha=${sha} "*)
+  ${runs === "down" ? "exit 1" : `jq -r "$filter" ${answer({ workflow_runs })}`}
+  ;;
+*"commits/${sha}/check-runs "*)
+  ${
+    checks === "down"
+      ? "exit 1"
+      : `jq --arg name "$name" '{check_runs: [.check_runs[] | select(.name == $name)]}' > "$GITHUB_OUTPUT.checks" ${answer({ check_runs })}
+  jq -r "$filter" "$GITHUB_OUTPUT.checks"`
+  }
+  ;;
+*) echo "unexpected: $*" >&2; exit 9 ;;
+esac`;
 }

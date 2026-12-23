@@ -130,8 +130,6 @@ let slowMs = 0;
 /** The uploader's line, shared by every PUT (`rate/:bytesPerSecond`; 0 = unlimited). */
 let lineRate = 0;
 let lineFreeAt = 0;
-/** How often `reset` was called: a PUT still crossing the line then belongs to the test before. */
-let resets = 0;
 
 /** Waits as long as `bytes` take on the shared line after what is already on it. */
 async function throughLine(bytes: number): Promise<void> {
@@ -277,7 +275,6 @@ const server = createServer(async (req, res) => {
   // --- the spec's controls ------------------------------------------------------------------
   if (path === "/__fake/health") return json(res, 200, { ok: true });
   if (path === "/__fake/reset") {
-    resets += 1;
     sessions = new Map();
     files = new Map();
     removed = new Set();
@@ -645,14 +642,15 @@ const server = createServer(async (req, res) => {
     return void res.writeHead(499).end();
   }
   if (path === "/upload/drive/v3/files" && req.method === "PUT") {
-    const session = sessions.get(url.searchParams.get("upload_id") ?? "");
-    if (!session) return json(res, 404, { error: { code: 404, message: "Session gone" } });
+    const uploadId = url.searchParams.get("upload_id") ?? "";
+    const session = sessions.get(uploadId);
+    const gone = () => json(res, 404, { error: { code: 404, message: "Session gone" } });
+    if (!session) return gone();
     const range = String(req.headers["content-range"] ?? "");
-    const born = resets;
     const answerStatus = () => {
-      if (born !== resets) {
-        return json(res, 404, { error: { code: 404, message: "Session gone" } });
-      }
+      // Read after a wait: cancelled meanwhile, or `reset` by the next test, whose files and
+      // sessions a request left over from the one before never touches.
+      if (!sessions.has(uploadId)) return gone();
       if (session.fileId && statusIncomplete.has(session.name)) {
         res.writeHead(308, { Range: `bytes=0-${session.size - 2}` });
         return void res.end();
@@ -725,10 +723,8 @@ const server = createServer(async (req, res) => {
       return json(res, 400, { error: { code: 400, message: "Body length does not match" } });
     }
     // Cancelled while its last bytes were on the line (or already in this server's buffer, the page
-    // long gone): as at Google, a cancelled session never becomes a file. Nor does one from before a
-    // `reset`.
-    if (!sessions.has(url.searchParams.get("upload_id") ?? ""))
-      return json(res, 404, { error: { code: 404, message: "Session gone" } });
+    // long gone): as at Google, a cancelled session never becomes a file.
+    if (!sessions.has(uploadId)) return gone();
     if (session.received >= session.size && !session.fileId) finish(session);
     return answerStatus();
   }

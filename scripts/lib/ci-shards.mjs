@@ -20,6 +20,9 @@
 /** Runs first in every shard, as the dependency of the projects that need the sign-ins. */
 export const SETUP_PROJECT = "setup";
 
+/** `phone-inp.spec`'s limit for a tap (its `MAX_INP_MS`), for the summary's words only. */
+export const MAX_TAP_MS = 200;
+
 /** Never sharded: each runs alone, in its own step or shard of ci.yml (tests/ci-shards.test.ts). */
 export const SERIAL_PROJECTS = [
   "owner-bulk",
@@ -31,16 +34,6 @@ export const SERIAL_PROJECTS = [
 
 /** What the last regular shard runs after its share: owner-bulk (8 s), then push-cron (13 s). */
 export const AFTER_LAST_SECONDS = 21;
-
-/**
- * No shard runs the first file before the second: the people and work `dashboards.spec.ts` leaves
- * behind overflow Today at 200 % text, which `mobile.spec.ts` and `launch.spec.ts` measure
- * (docs/IDEAS.md). Remove a pair once its leftover is fixed.
- */
-export const NEVER_BEFORE = [
-  ["dashboards.spec.ts", "mobile.spec.ts"],
-  ["dashboards.spec.ts", "launch.spec.ts"],
-];
 
 /**
  * @typedef {{ project: string, file: string, tests: number }} Unit One spec file in one project.
@@ -115,23 +108,6 @@ export function secondsOf(units, timings) {
 }
 
 /**
- * The first unit a shard ending before `to` may start at, for every `to` (NEVER_BEFORE).
- * @param {Unit[]} units
- */
-function earliestStarts(units) {
-  const earliest = [0];
-  units.forEach((unit, at) => {
-    let start = earliest[at] ?? 0;
-    for (const [first, second] of NEVER_BEFORE) {
-      if (unit.file !== second) continue;
-      start = Math.max(start, units.findLastIndex((u, i) => i < at && u.file === first) + 1);
-    }
-    earliest.push(start);
-  });
-  return earliest;
-}
-
-/**
  * Cuts the units into `shards` unbroken stretches with the least sum of squared seconds: the
  * evenest split the order allows, the last shard's own steps counted in.
  * @param {Unit[]} units
@@ -142,7 +118,6 @@ function earliestStarts(units) {
 export function splitUnits(units, timings, shards) {
   const upTo = [0];
   for (const seconds of secondsOf(units, timings)) upTo.push((upTo.at(-1) ?? 0) + seconds);
-  const earliest = earliestStarts(units);
   /** @param {number} from @param {number} to @param {number} shard */
   const load = (from, to, shard) =>
     (upTo[to] ?? 0) - (upTo[from] ?? 0) + (shard === shards ? AFTER_LAST_SECONDS : 0);
@@ -155,7 +130,7 @@ export function splitUnits(units, timings, shards) {
     const next = best.map(() => Infinity);
     const cut = best.map(() => -1);
     for (let to = shard; to <= units.length; to += 1) {
-      for (let from = Math.max(shard - 1, earliest[to] ?? 0); from < to; from += 1) {
+      for (let from = shard - 1; from < to; from += 1) {
         const cost = (best[from] ?? Infinity) + load(from, to, shard) ** 2;
         if (cost < (next[to] ?? Infinity)) {
           next[to] = cost;
@@ -168,7 +143,7 @@ export function splitUnits(units, timings, shards) {
   }
   if (!Number.isFinite(best[units.length])) {
     throw new Error(
-      `${units.length} spec files cannot be split into ${shards} shards that each hold one and keep the NEVER_BEFORE pairs apart.`,
+      `${units.length} spec files cannot be split into ${shards} shards that each hold one.`,
     );
   }
 
@@ -277,6 +252,49 @@ export function drift(planned, report) {
     real: sum((file) => file.real),
     slower: files.filter(({ planned: p, real }) => real > p * 1.5 && real > p + 15),
   };
+}
+
+/**
+ * How fast a run's taps were, from the annotations `phone-inp.spec` writes ("… tap → /people: More
+ * 64 ms, the row 128 ms (CPU ×4)"): the first tap after a page loads (a bar tab, More) apart from the
+ * one after it (a row in More), because late work lands on the first (v4.10.2's first head, 22 Dec
+ * 2026: 264 ms on More while the row got faster). Empty in a shard without that spec.
+ * @param {Report} report
+ * @returns {string[]}
+ */
+export function tapLines(report) {
+  /** @type {{ first: number[], next: number[] }} */
+  const taps = { first: [], next: [] };
+  /** @param {Suite} suite */
+  const visit = (suite) => {
+    for (const spec of suite.specs ?? []) {
+      for (const test of spec.tests) {
+        for (const result of /** @type {{ annotations?: { type: string, description?: string }[] }[]} */ (
+          test.results ?? []
+        )) {
+          for (const { type, description = "" } of result.annotations ?? []) {
+            if (type !== "phone-inp") continue;
+            const [, tapped = ""] = description.split("; tap → ");
+            for (const [, which, ms] of tapped.matchAll(/(the tab|More|the row) (\d+) ms/g)) {
+              taps[which === "the row" ? "next" : "first"].push(Number(ms));
+            }
+          }
+        }
+      }
+    }
+    for (const inner of suite.suites ?? []) visit(inner);
+  };
+  for (const suite of report.suites) visit(suite);
+  /** @param {string} name @param {number[]} times */
+  const line = (name, times) => {
+    const sorted = [...times].sort((a, b) => a - b);
+    const over = sorted.filter((ms) => ms > MAX_TAP_MS).length;
+    return `${name}: ${sorted.length} taps, middle ${sorted[Math.floor(sorted.length / 2)]} ms, slowest ${sorted.at(-1)} ms, ${over} over ${MAX_TAP_MS}.`;
+  };
+  return [
+    ...(taps.first.length > 0 ? [line("First tap after a page loads", taps.first)] : []),
+    ...(taps.next.length > 0 ? [line("The tap after it (a row in More)", taps.next)] : []),
+  ];
 }
 
 /**
