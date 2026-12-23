@@ -6,8 +6,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ## v4.11.0: The calm Today (`calm-today`)
 
-**Not released yet.** Release candidate: `calm-today` at the head named in the READY FOR OWNER post. The Owner tags it after
-the phone walk (`docs/handoff/calm-today-owner-walk-script.md`).
+**Not released yet.** The Owner walked it on 23 Dec 2026 and approved it (`docs/handoff/calm-today-owner-walk-script.md`). It goes
+out on its own tag once its pull request's full run is green and it is on `main`.
 
 **What ships (the Owner's approved sample, 22 Dec 2026):** three calmer first screens. Nothing is said twice, and whatever
 a line leaves off is one tap in, with Back to the same place.
@@ -65,7 +65,7 @@ its own line in Leave.
 
 ## v4.10.2: Every tap counts (`fix-taps-text`)
 
-**Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's short walk
+**Live since 23 Dec 2026, 07:52 IST** (tag `v4.10.2`, main `b2f3cd46`), after the Owner's walk the same morning
 (`docs/handoff/fix-taps-text-walk.md`). Bug fixes only: no screen is redesigned.
 
 ### What everyone will notice (Owner, Admins, Crew)
