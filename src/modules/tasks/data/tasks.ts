@@ -28,6 +28,7 @@ import type {
   TaskType,
 } from "../domain/types";
 import type { AvailabilityDay, EventBlock, LeaveMark } from "../domain/warnings";
+import { onlyFinished, onlyOpen } from "./open-tasks";
 
 /**
  * The tasks repository (CLAUDE.md rule 3; ARCHITECTURE §4). Reads run under RLS as the signed-in
@@ -498,11 +499,10 @@ function toListRow(row: ListRowData): TaskListRow {
  */
 export async function listOpenTaskRows(): Promise<TaskListRow[]> {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase
-    .from("tasks")
-    .select(LIST_COLUMNS)
-    .not("state", "in", "(completed,cancelled)")
-    .order("due_at", { ascending: true });
+  const { data, error } = await onlyOpen(supabase.from("tasks").select(LIST_COLUMNS)).order(
+    "due_at",
+    { ascending: true },
+  );
   if (error) throw error;
   return (data as ListRowData[]).map(toListRow);
 }
@@ -516,16 +516,36 @@ export async function listOpenTaskRowsWithBriefs(): Promise<
   (TaskListRow & { brief: string | null })[]
 > {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase
-    .from("tasks")
-    .select(`${LIST_COLUMNS}, description`)
-    .not("state", "in", "(completed,cancelled)")
-    .order("due_at", { ascending: true });
+  const { data, error } = await onlyOpen(
+    supabase.from("tasks").select(`${LIST_COLUMNS}, description`),
+  ).order("due_at", { ascending: true });
   if (error) throw error;
   return (data as (ListRowData & Pick<Tables<"tasks">, "description">)[]).map((row) => ({
     ...toListRow(row),
     brief: rowBrief(row.description),
   }));
+}
+
+/**
+ * What to hand in on these tasks, cut for a row (`rowBrief`), by task; a task with no brief has none.
+ * The Crew's Tasks tab, whose rows say it as My Day's do: its list read is every role's, so the briefs
+ * are not a column of it.
+ */
+export async function listTaskBriefs(ids: readonly string[]): Promise<Record<string, string>> {
+  if (ids.length === 0) return {};
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("tasks")
+    .select("id, description")
+    .in("id", [...ids])
+    .not("description", "is", null);
+  if (error) throw error;
+  return Object.fromEntries(
+    data.flatMap((row) => {
+      const brief = rowBrief(row.description);
+      return brief ? [[row.id, brief]] : [];
+    }),
+  );
 }
 
 /**
@@ -538,10 +558,7 @@ export async function listOpenTaskRowsDueBetween(from: string, to: string): Prom
   const rows: TaskListRow[] = [];
   const page = 1000;
   for (let first = 0; ; first += page) {
-    const { data, error } = await supabase
-      .from("tasks")
-      .select(LIST_COLUMNS)
-      .not("state", "in", "(completed,cancelled)")
+    const { data, error } = await onlyOpen(supabase.from("tasks").select(LIST_COLUMNS))
       .gte("due_at", from)
       .lt("due_at", to)
       .order("due_at", { ascending: true })
@@ -559,12 +576,13 @@ export async function listOpenTaskRowsDueBetween(from: string, to: string): Prom
  */
 export async function countOpenAssignments(memberId: string): Promise<number> {
   const supabase = await createServerSupabase();
-  const { count, error } = await supabase
-    .from("tasks")
-    .select("id, task_assignees!inner(member_id)", { count: "exact", head: true })
+  const { count, error } = await onlyOpen(
+    supabase
+      .from("tasks")
+      .select("id, task_assignees!inner(member_id)", { count: "exact", head: true }),
+  )
     .eq("task_assignees.member_id", memberId)
-    .is("task_assignees.removed_at", null)
-    .not("state", "in", "(completed,cancelled)");
+    .is("task_assignees.removed_at", null);
   if (error) throw error;
   return count ?? 0;
 }
@@ -576,12 +594,11 @@ export async function countOpenAssignments(memberId: string): Promise<number> {
  */
 export async function countOpenTasksForClient(clientId: string): Promise<number> {
   const supabase = await createServerSupabase();
-  const { count, error } = await supabase
-    .from("tasks")
-    .select("id", { count: "exact", head: true })
+  const { count, error } = await onlyOpen(
+    supabase.from("tasks").select("id", { count: "exact", head: true }),
+  )
     .eq("client_id", clientId)
-    .is("archived_at", null)
-    .not("state", "in", "(completed,cancelled)");
+    .is("archived_at", null);
   if (error) throw error;
   return count ?? 0;
 }
@@ -589,10 +606,7 @@ export async function countOpenTasksForClient(clientId: string): Promise<number>
 /** The finished tasks, the latest first, at most `limit` (the full list's window). */
 export async function listFinishedTaskRows(limit: number): Promise<TaskListRow[]> {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase
-    .from("tasks")
-    .select(LIST_COLUMNS)
-    .in("state", ["completed", "cancelled"])
+  const { data, error } = await onlyFinished(supabase.from("tasks").select(LIST_COLUMNS))
     .order("updated_at", { ascending: false })
     .limit(limit);
   if (error) throw error;
@@ -715,11 +729,14 @@ async function readTasksToDecide(
 
 function tasksToDecideQuery(supabase: Awaited<ReturnType<typeof createServerSupabase>>) {
   return (
-    supabase
-      .from("tasks")
-      .select(
-        `${LIST_COLUMNS}, late_reason, task_submissions(id, version, note, submitted_by, on_behalf_of, at), task_reviews(at)`,
-      )
+    // A task that waits for a decision is an open one.
+    onlyOpen(
+      supabase
+        .from("tasks")
+        .select(
+          `${LIST_COLUMNS}, late_reason, task_submissions(id, version, note, submitted_by, on_behalf_of, at), task_reviews(at)`,
+        ),
+    )
       .order("submitted_at", { ascending: true })
       .order("version", { referencedTable: "task_submissions", ascending: false })
       .limit(1, { referencedTable: "task_submissions" })

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import type { ResultError } from "@/core/errors";
+import { todayIST } from "@/core/time";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
@@ -22,7 +23,12 @@ import { describeError } from "@/core/ui/toast";
 
 import { closeMonth, correctMonth } from "../actions/month-close";
 import { CORRECTION_NOTE_MAX_LENGTH, CORRECTION_NOTE_MIN_LENGTH } from "../domain/month-close";
-import { type ChangeRow, noteProblem } from "../domain/month-close-view";
+import {
+  type ChangeRow,
+  laterWorkLine,
+  noteProblem,
+  type ReportRow,
+} from "../domain/month-close-view";
 
 import { ChangeList } from "./month-close-changes";
 
@@ -36,9 +42,10 @@ function alertOf(error: ResultError | null): string | null {
 /**
  * Close a month (v3.5 U4; WORKFLOWS §7.4 `month_close`): the confirmation the close screen's
  * button opens. A bottom sheet on a phone, a dialog on a laptop; one neutral solid commit, named
- * for what it does ("Close September"), and Cancel beside it (ADR-0015). What is still waiting is
- * said once more, and that it does not stop the close. The function's refusal ("… is already
- * closed.", from another tab) is said here and the sheet stays.
+ * for what it does ("Close September"), and Cancel beside it (ADR-0015). Where later work stays is
+ * said (its figures leave the closed month's pages), and what is still waiting once more, with that
+ * it does not stop the close. The function's refusal ("… is already closed.", from another tab) is
+ * said here and the sheet stays.
  */
 export function CloseMonthDialog({
   month,
@@ -79,11 +86,14 @@ export function CloseMonthDialog({
           <DialogHeader>
             <DialogTitle>Close {monthName}?</DialogTitle>
             <DialogDescription>
-              {monthName}&apos;s revenue report is saved as it is now, as version 1, and stays as
-              saved. Work and amounts stay editable; what moves later shows under Changed since
-              close.
+              {monthName}&apos;s reports (Revenue, Month, Tasks by person and Client work) are saved
+              as they are now, as version 1, and stay as saved. Work and amounts stay editable; what
+              moves later shows under Changed since close.
             </DialogDescription>
           </DialogHeader>
+          <p className="text-sm" data-slot="month-close-dialog-later">
+            {laterWorkLine(month, todayIST())}
+          </p>
           {waiting > 0 ? (
             <p className="text-sm" data-slot="month-close-dialog-waiting">
               {waiting === 1 ? "1 thing is" : `${waiting} things are`} still waiting. Closing
@@ -128,6 +138,7 @@ export function CorrectMonthDialog({
   month,
   monthName,
   nextVersion,
+  reports,
   changes,
   totals,
   onClose,
@@ -135,6 +146,7 @@ export function CorrectMonthDialog({
   month: string;
   monthName: string;
   nextVersion: number;
+  reports: readonly ReportRow[];
   changes: readonly ChangeRow[];
   totals: readonly { key: string; text: string }[];
   onClose: () => void;
@@ -161,7 +173,7 @@ export function CorrectMonthDialog({
     onClose();
   });
   const alert = alertOf(error);
-  const unchanged = changes.length === 0 && totals.length === 0;
+  const unchanged = reports.length === 0 && changes.length === 0 && totals.length === 0;
   return (
     <Dialog open onOpenChange={(open) => (open || action.pending ? undefined : onClose())}>
       <DialogContent data-slot="month-correct-dialog">
@@ -184,15 +196,15 @@ export function CorrectMonthDialog({
           </DialogHeader>
           <div className="flex flex-col gap-2" data-slot="month-correct-differences">
             <p className="text-sm font-medium">
-              {unchanged ? "No revenue line has moved" : "What moved since the close"}
+              {unchanged ? "Nothing in the reports has moved" : "What moved since the close"}
             </p>
             {unchanged ? (
               <p className="text-muted-foreground text-sm">
-                Expense totals and the month summary are compared too; if nothing differs at all,
+                Details like billing and expense totals are compared too; if nothing differs at all,
                 nothing is saved.
               </p>
             ) : (
-              <ChangeList changes={changes} totals={totals} />
+              <ChangeList reports={reports} changes={changes} totals={totals} />
             )}
           </div>
           <FormField

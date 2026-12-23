@@ -415,16 +415,19 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-tasks-screen",
           title: "Read the Tasks screen",
-          summary: "What needs you first, then every open task by deadline.",
+          summary: "What needs you first, then the open tasks day by day.",
           blocks: [
             text(
-              'Tasks opens on "Needs you": tasks waiting for your approval, suggested tasks to decide, and tasks that are overdue (a red chip saying how late, such as "2 days late" or "3 h late"), have changes requested, or have not been noted (your own note to give is the amber "Note it" chip). Below it, "Open tasks" are listed by deadline. A section with nothing in it is not shown. Each row is one line with who and when under it, new comments as a small bubble beside the title, and chips on the right of the title: the reason, then the state, then › (a task waiting for your approval shows only its state, "Admin approved · needs you"). On a small phone a long chip is shortened with “…”; the task’s page shows it in full. Tap anywhere on a row, its chips included, to open the task.',
+              'Tasks has two parts: "Needs you", then "Open tasks" (beside it on a laptop, under it on a phone). A part with nothing in it is not shown. Each line is a name and one fact. Tap it to open the task: who is on it, the place, the client and what was handed in are there.',
             ),
             text(
-              'A shoot, visit or meeting shows its day, time and place instead of the deadline ("Today · 2 – 4 pm · Riverside Cafe"), on Tasks and in All tasks, whose column is called "When"; a place that was not entered is left out.',
+              '"Needs you" says why each task is there: "To approve", with its deadline; how late it is, in red ("2 days late" or "3 h late"); "Not noted · 26 h", for how long; "Note it" for one you still have to note yourself; or "Back with you" for changes asked of you. A shoot, visit or meeting today or still to come says when it is ("Tomorrow, 2 pm"), and its deadline too when that is another day. Ideas from your team are one line, "2 suggested tasks", with "To decide". The photo is the person whose task it is; on "Not noted" it is whoever has waited longest to note it.',
             ),
             text(
-              'Use "All tasks, with filters" for the full list, and "Suggested tasks" for ideas from your team.',
+              '"Open tasks" goes day by day: the time, then the name. A shoot, visit or meeting stands on its day, at its start ("11 am", or "All day"). Every other task stands on its deadline ("Due 6 pm"). "Urgent" or "High" is at the end of the line, and a small bubble counts new comments. A task already handed in whose day has gone by says "Waiting for check" there: it is not late. The 15 soonest are listed.',
+            ),
+            text(
+              'The last lines lead further: "All tasks" is the full list with every filter, "Suggested tasks" is the ideas from your team, and "On hold · 2" is what you or an Admin put on hold. In All tasks a shoot, visit or meeting shows its day, time and place under "When" ("Today · 2 – 4 pm · Riverside Cafe"); a place that was not entered is left out.',
             ),
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -452,13 +455,13 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             text(
-              "“Who’s on it?” shows each person’s day at the task’s time, so you can see who to pick. For an event the list has two parts. “Free then”: people with nothing at that time. A booking earlier or later that day is still mentioned, and a half day reads “Half day that day”. “Busy then”: people with a booking that overlaps, shown as its type, its time and who booked it, such as “Shoot 2 – 4 pm · booked by Asha Rao”, with a “Clashes” chip. A booking with no time reads “all day”. A person on leave for the whole day reads “On leave that day”, with an “On leave” chip. A leave request you have not answered is not free: it is under “Busy then” too, “Leave requested that day”, with a “Leave requested” chip. You are listed too, never as free: under “Busy then” when one of your bookings clashes, otherwise in a small “Owner” part at the end. Change the date or the time and the list changes with it. For a task with only a deadline it is one list: each person with what they have that day and how many tasks are already due, and beside the name “Free”, “Busy” (a booking that day; tasks due never make anyone busy), “On leave”, “Half day” or “Leave requested”. On a weekly off or a holiday a note says so above the list (“Sunday is a weekly off”). Freelancers are last, under “Freelancers”, by name only: their availability is never tracked, so they have no status.",
+              "“Who’s on it?” shows each person’s day at the task’s time, so you can see who to pick. People are shown by first name, with the last name’s initial when two share it; the full name is on hover, and the search finds it. For an event the list has two parts. “Free then”: people with nothing at that time, by name alone. A booking earlier or later that day is under the name, with its time, and a half day reads “Half day that day”. “Busy then”: people with a booking that overlaps, shown as its type, its time and who booked it, such as “Shoot 2 – 4 pm · booked by Asha”, with a “Clashes” chip. A booking with no time reads “all day”. A person on leave for the whole day reads “On leave that day”, with an “On leave” chip. A leave request you have not answered is not free: it is under “Busy then” too, “Leave requested that day”, with a “Leave requested” chip. You are listed too, never as free: under “Busy then” when one of your bookings clashes, otherwise in a small “Owner” part at the end. Change the date or the time and the list changes with it. For a task with only a deadline it is one list: each person with what they have that day and how many tasks are already due, and beside the name “Free”, “Busy” (a booking that day; tasks due never make anyone busy), “On leave”, “Half day” or “Leave requested”. On a weekly off or a holiday a note says so above the list (“Sunday is a weekly off”). Freelancers are last, under “Freelancers”, by name only: their availability is never tracked, so they have no status.",
             ),
             next(
               'The task page opens. Each person you assigned taps "Task Noted" to say they have seen it.',
             ),
             note(
-              "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2 – 4 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. A client label is only a label: it does not link the task to client work.",
+              "You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot 2 – 4 pm · booked by Asha Rao”, and saving records that you saw it. The list never shows the title, client or place of someone else’s task. Edit task, in a task’s ⋯ menu, opens the same form. There, and when you change the day after picking people, whoever is busy that day is named under the names (“Ravi Kumar: Busy on 31 Dec”). A client label is only a label: it does not link the task to client work.",
             ),
           ],
           link: { href: "/tasks", label: "Open Tasks" },
@@ -1033,10 +1036,10 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-report-month",
           title: "Read the Month report",
-          summary: "Each person's month in IST, live.",
+          summary: "Each person's month in IST.",
           blocks: [
             text(
-              "Month shows the team's IST month, live: days worked, leave, absences, days you have not decided yet, and each person's month day by day.",
+              "Month shows the team's IST month: days worked, leave, absences, days you have not decided yet, and each person's month day by day.",
             ),
             steps(
               "Open Reports.",
@@ -1058,6 +1061,9 @@ export const OWNER_GUIDE: Guide = {
             ),
             text(
               'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month\'s name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" says how many tasks they have open now and how many are overdue (red), and opens Tasks by person at their row.',
+            ),
+            note(
+              'A month you have closed keeps the figures it had: "Closed 2 Dec · saved figures" is with its name, and a tap opens Month close. Days you had not decided then read "2 days not decided at close". Expenses to pay and "To pay" are always what is still to pay today, and a person\'s own month is always today\'s.',
             ),
             note("The Month report does not show salary."),
           ],
@@ -1142,15 +1148,17 @@ export const OWNER_GUIDE: Guide = {
           summary: "One message a morning: what waits, who is behind, yesterday.",
           blocks: [
             text(
-              'Every morning at 08:00 MaxOff sends you one message, by notification and email: how many decisions wait for you (the same number as Approvals), who is behind on deliverables ("Ravi: 5 overdue"), how many tasks are overdue, and one line on yesterday ("5 in, 1 absent, 12 deliverables done").',
+              'Every morning at 08:00 MaxOff sends you one notification: how many decisions wait for you (the same number as Approvals), who is behind on deliverables ("Ravi: 5 overdue"), how many tasks are overdue, and one line on yesterday ("5 in, 1 absent, 12 deliverables done"). Tap it to open Today.',
             ),
-            text("Tap it to open Today. Each line in the email opens its own screen."),
+            text(
+              'To get it, turn on notifications on your phone or laptop: Me, "Notifications". It is not sent by email, and Alerts does not list it. What waits, who is behind and what is overdue are always on Today; yesterday is in Reports, End of day. Your weekly summary still comes by email.',
+            ),
             note(
               "You are told once. An Admin's overdue deliverables reach you in this message, not as a separate alert. Urgent task escalations still come at once.",
             ),
           ],
           link: { href: "/today", label: "Open Today" },
-          keywords: ["morning", "digest", "summary", "08:00", "behind"],
+          keywords: ["morning", "digest", "summary", "08:00", "behind", "notification"],
         },
         {
           id: "owner-report-people",
@@ -1171,6 +1179,9 @@ export const OWNER_GUIDE: Guide = {
             ),
             note(
               "Completed counts tasks you approved, once, for the task's primary owner. Everyone is listed, even with no tasks in the period.",
+            ),
+            note(
+              'A month you have closed keeps the figures it had, with "Closed 2 Dec · saved figures" by its name. Open and Overdue are what was left that day of the tasks due by the end of that month ("2 overdue at close"); later tasks are on this month. A week and a Custom range always show today\'s figures.',
             ),
             note(
               "A Custom range can be up to a year, in every Owner report. A longer one shows its latest year, ending on the To date, and the line under the dates says which days are shown.",
@@ -1252,6 +1263,9 @@ export const OWNER_GUIDE: Guide = {
               text: 'At the top, four tiles for the whole team: Not done, Overdue (red), Done % and On time, each against the period before in words ("4 fewer than Oct", "2 pts better"). Then one line per Admin (tap it to scroll to their card), and one card per Admin, in name order, with "Your clients" last (two cards side by side on a laptop). Each card (highlighted) shows the Admin\'s clients and deliverables, a status (Behind with a red edge: anything overdue; At risk with an amber edge: due in the next 3 days or with no date; or On track), a ring "14 of 28 done" and four numbers: Overdue (red, with "· 16 from earlier" when deliverables from earlier periods are still overdue), No date (amber), On track and On hold. The bar splits the deliverables into done, overdue, no date, on track and on hold, and they always add up. Over the clock, how much of the working days is gone and how much is done ("56% of working days gone · 48% done"). Under it, "14 not done this month" and the next thing to do: "Oldest overdue: ‹deliverable› (‹client›), 16 days" in red when anything is overdue; otherwise "Due this week: 3 · next ‹deliverable› (‹client›), Friday"; or, when every open deliverable has no date, "Add dates to track deadlines". Tap it to open that deliverable. Then on time against the month before, how long approvals take, how many were sent back, and any escalations still open. Each client is one row, worst first, with its own bar and one number. A deliverable with no date is overdue once its period has ended. Clients you run yourself and clients with no Admin share "Your clients".',
               shot: "owner/report-client-work-admin",
             }),
+            note(
+              'A month you have closed keeps the figures it had, By client and By Admin, with "Closed 2 Dec · saved figures" by its name. An Admin\'s card then leaves out what to do next, open escalations and work dated after that month: those are on this month.',
+            ),
             note("This report counts deliverables only. It shows no amounts."),
             note(
               'Every deliverable is given a planned date when it is added (its Admin may tick "Not sure yet"). While an Admin\'s clients have undated ones, the Admin is reminded every working morning at 8 am. If one goes 2 working days without a date, you get one notice for that Admin at 8 am ("Lata: 3 deliverables with no date for 2 working days", naming the oldest), which opens Reports. Clients you run yourself are never chased.',
@@ -2154,7 +2168,7 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-month-close",
           title: "Close a month",
-          summary: "Save an ended month's revenue report as it is. Only you see it.",
+          summary: "Save an ended month's reports as they are. Only you see it.",
           blocks: [
             steps(
               "Open More, then Reports, then Revenue.",
@@ -2168,17 +2182,23 @@ export const OWNER_GUIDE: Guide = {
               'Nothing on the list stops the close. The button says how many things are still waiting, for example "Close September with 4 things still waiting" (highlighted).',
             ),
             steps('Tap the button, read the sheet, and tap "Close September".'),
+            note(
+              'A closed month keeps its own work only: "Work due after 30 Sep stays in October." So Open and Overdue on Tasks by person can drop at that tap; those tasks are on this month.',
+            ),
             next(
-              "The month's revenue report is saved as version 1 and the screen says \"Closed 3 Oct · v1\". On the Revenue page the month's name says the same.",
+              "The month's reports are saved as version 1: Revenue, Month, Tasks by person and Client work. The screen says \"Closed 3 Oct · v1\", and on the Revenue page the month's name says the same.",
             ),
             note(
               'Until the 5th of the next month the screen also says "Expense claims for September can still be added until 5 Oct."',
             ),
             note(
-              "Work goes on after a close: amounts, advances and deliverables stay editable, and an Admin can still reopen a deliverable. The saved report does not move; what moved shows under Changed since close.",
+              "Work goes on after a close: amounts, advances and deliverables stay editable, and an Admin can still reopen a deliverable. The saved reports do not move; what moved shows under Changed since close.",
             ),
             text(
               "A closed month's Revenue page shows the saved figures, not today's. When today's figures differ, a line under the month's name says \"Changed since close · See Month close\"; tap it to see what moved.",
+            ),
+            text(
+              "Month, Tasks by person and Client work show a closed month's saved figures too, with \"Closed 3 Oct · saved figures\" by its name. Tap it to open this screen; back returns to the report. This month, a week and a Custom range always show today's figures, and so do a person's own month, a client's page and Where work is stuck.",
             ),
             text(
               'Each line of a closed month says "Billed 3 Dec" or "Not billed" as it is today, as on any month. If that changed since the close, the line also says how it was then, for example "Billed 3 Dec · Not billed at close".',
@@ -2208,6 +2228,7 @@ export const OWNER_GUIDE: Guide = {
             "closed",
             "version",
             "report",
+            "saved figures",
             "revenue",
             "billed",
             "changed since close",
@@ -2222,18 +2243,18 @@ export const OWNER_GUIDE: Guide = {
             "Save a closed month again from today's data, with a note. Earlier versions stay.",
           blocks: [
             text(
-              'A closed month\'s screen lists "Changed since close": each revenue line that moved since it was saved, before → after, and who changed a deliverable when MaxOff knows, for example "Reopened by Ravi". A line whose amount, price or advance changed says "Amount changed"; a line where only its figures moved, such as Achieved after a reopened deliverable, says "Figures changed". Last, one "Month total" row lists each of the month\'s totals that moved. On a computer it sits beside the versions, with how many lines moved beside its name.',
+              'A closed month\'s screen lists "Changed since close": first who moved in Month, Tasks by person and Client work, by name (someone whose day you decided since, a client whose deliverable was reopened); then each revenue line that moved since it was saved, before → after, and who changed a deliverable when MaxOff knows, for example "Reopened by Ravi". A line whose amount, price or advance changed says "Amount changed"; a line where only its figures moved, such as Achieved after a reopened deliverable, says "Figures changed". Last, one "Month total" row lists each of the month\'s totals that moved. On a computer it sits beside the versions, with how many reports and lines moved beside its name.',
             ),
             steps(
-              "Open the month's close screen: on the Revenue page, tap \"Closed 3 Oct · v1\" beside the month's name.",
+              "Open the month's close screen: tap \"Closed 3 Oct\" by the month's name on Revenue, Month, Tasks by person or Client work.",
               'Tap "Correct September". The sheet shows what moved.',
               'Write why you are correcting it, 10 to 500 characters, and tap "Save version 2".',
             ),
             next(
-              'Today\'s data is saved as version 2 with your note, shown as "Corrected: …". Version 1 stays exactly as it was.',
+              'Today\'s data is saved as version 2 with your note, shown as "Corrected: …". Version 1 stays exactly as it was. Month, Tasks by person and Client work then say the new day, "Corrected 8 Oct · saved figures".',
             ),
             note(
-              'If nothing differs at all, the sheet says "Nothing changed." and nothing is saved. Expense totals and the month summary are compared too, not only revenue.',
+              'If nothing differs at all, the sheet says "Nothing changed." and nothing is saved. Every report is compared, with details like billing and each person\'s expense totals. A new name, or a task opened since, is not a difference.',
             ),
             note(
               "A saved figure is never edited by hand: a correction always rebuilds the whole month.",

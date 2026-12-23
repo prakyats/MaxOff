@@ -40,9 +40,10 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
  */
 // v3.2: the Owner's routine days fold only against set hours (today-routine.spec.ts). The calm Today
 // (today-calm.spec.ts, owner 22 Dec 2026) taps every row the three roles have, so it needs the shared
-// Owner's Today to itself, and the hours on for a late start.
+// Owner's Today to itself, and the hours on for a late start; the calm Tasks (tasks-calm.spec.ts) does
+// the same on Tasks, whose first screen lists the Owner's fifteen soonest.
 const WORKING_HOURS_SPECS =
-  /(working-hours|today-routine|today-calm|drive-settings|uploads-card|upload-page|upload-flows|handin)\.spec\.ts$/;
+  /(working-hours|today-routine|today-calm|tasks-calm|drive-settings|uploads-card|upload-page|upload-flows|handin)\.spec\.ts$/;
 // Nothing lost (owner, 23 Dec 2026): what each role finds on every page, against `e2e/inventory/`. Its
 // rows are a second organisation, after which other specs' service writes no longer know whose they
 // are: the last file (its name) of the last project, `working-hours-430`, for both its widths.

@@ -296,12 +296,12 @@ select is(pg_temp.err(format('select public.month_close_read(%L)', pg_temp.mo('m
 select pg_temp.as_member('owner');
 select is(pg_temp.err('select public.month_close_read(null)'), 'VALIDATION: Pick a month.', 'no month is refused');
 select is(pg_temp.keys(pg_temp.rd('m1')),
-  array['can_close', 'cannot_close', 'changed_since_close', 'closed', 'latest', 'month', 'month_name', 'versions', 'waiting'],
+  array['can_close', 'cannot_close', 'changed_reports', 'changed_since_close', 'closed', 'latest', 'month', 'month_name', 'versions', 'waiting'],
   'the read''s keys');
 select is(pg_temp.rd('m2'),
   jsonb_build_object('month', pg_temp.mo('m2'), 'month_name', pg_temp.name('m2'), 'closed', false, 'can_close', false,
     'cannot_close', jsonb_build_object('reason', 'nothing_to_close', 'message', 'Nothing to close.'),
-    'waiting', null, 'latest', null, 'versions', '[]'::jsonb, 'changed_since_close', null),
+    'waiting', null, 'latest', null, 'versions', '[]'::jsonb, 'changed_since_close', null, 'changed_reports', null),
   'before the first priced month: "Nothing to close." and no figures');
 select is(pg_temp.rd('m0') -> 'cannot_close',
   jsonb_build_object('reason', 'not_ended', 'message', pg_temp.name('m0') || ' hasn''t ended yet.'),
@@ -338,8 +338,9 @@ select ok((pg_temp.rd('m1') ->> 'closed')::boolean and not (pg_temp.rd('m1') ->>
   'closed: it cannot be closed again, and no waiting list');
 select is(pg_temp.rd('m1') -> 'latest',
   jsonb_build_object('id', (select id from kept), 'version', 1, 'closed_at', (select closed_at from kept),
-    'closed_by_id', pg_temp.fx('owner'), 'closed_by_name', 'Test Owner', 'data', (select data from kept)),
-  'the latest version: v1, when, who, and the stored document');
+    'closed_by_id', pg_temp.fx('owner'), 'closed_by_name', 'Test Owner',
+    'data', (select data - array['team', 'people', 'client_work'] from kept)),
+  'the latest version: v1, when, who, and the stored document without the three reports (their own pages read them)');
 select is(pg_temp.rd('m1') -> 'versions',
   jsonb_build_array(jsonb_build_object('id', (select id from kept), 'version', 1, 'closed_at', (select closed_at from kept),
     'closed_by_id', pg_temp.fx('owner'), 'closed_by_name', 'Test Owner', 'corrects_id', null, 'note', null)),

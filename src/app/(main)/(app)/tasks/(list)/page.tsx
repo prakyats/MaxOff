@@ -7,28 +7,33 @@ import type { ReactNode } from "react";
 import { checkThenRead, startEarly } from "@/core/lib/start-early";
 import { cn } from "@/core/lib/utils";
 import { can } from "@/core/permissions";
+import { getCurrentMember } from "@/core/auth/server";
 import { requirePermission } from "@/core/permissions/server";
 import { systemClock, todayIST } from "@/core/time";
 import { DrillLink } from "@/core/ui/composites/drill-link";
+import type { RowWhole } from "@/core/ui/composites/list-row";
 import { EmptyRow, EmptyState } from "@/core/ui/composites/empty-state";
 import type { AvatarPerson } from "@/core/ui/composites/person-avatar";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { DayColumns, ThisWeek } from "@/modules/dashboards";
 import {
   countTasks,
-  eventLead,
-  forLabel,
+  eventDayTime,
+  eventOf,
   heldOpen,
   lateLabel,
+  listTaskBriefs,
   listUnreadCounts,
   MY_GROUP_TITLES,
   MY_LIST_GROUPS,
   myTaskGroups,
+  namedPerson,
   needsYou,
   needsYouSummary,
   type NeedsYouItem,
   onHoldLine,
   openByDeadline,
+  ownPart,
   PRIORITY_LABELS,
   rowMeta,
   stateLabel,
@@ -36,9 +41,11 @@ import {
   TaskRow,
   TaskRowList,
   type UpcomingEvent,
+  upcomingBesides,
   upcomingFromRows,
   upcomingIds,
   upcomingLine,
+  upcomingPeople,
   waitedLabel,
   withoutUpcoming,
 } from "@/modules/tasks";
@@ -47,6 +54,7 @@ import { SuggestTaskButton } from "@/modules/tasks/components/suggest-task-butto
 import { TasksFreshOnReturn } from "@/modules/tasks/components/tasks-fresh-on-return";
 import { TaskTapSkeletonLazy } from "@/modules/tasks/components/task-tap-skeleton-lazy";
 
+import { forNote, rowNote } from "../../my-day/words";
 import {
   ownWeek,
   readOwnWeek,
@@ -56,6 +64,9 @@ import {
 } from "../own-week";
 import { loadTaskFormSetup } from "../task-form-setup";
 import { readClientLabels, readDirectory, readOpenTasks } from "../reads";
+import { OwnerTasks } from "./owner-tasks";
+import { Section } from "./section";
+import { toApproveLine } from "./words";
 
 export const metadata: Metadata = { title: "Tasks" };
 
@@ -66,16 +77,19 @@ const ON_HOLD_HREF = "/tasks/all?state=on_hold";
 const OPEN_ON_FIRST_SCREEN = 15;
 
 /**
- * The Tasks tab (4.5; PRODUCT §4.6 "Tasks tab, first glance", Kickoff 4 decision 17). **The
- * Owner and Admins:** "Needs you" first (their own "Task Noted" and change requests, overdue work
- * on the tasks they run, anyone who has not noted past the escalation time, the tasks waiting for
- * their approval as one row into Approvals, the suggested tasks to decide), then the open tasks by
- * deadline, the full filtered list one tap deeper (`/tasks/all`). **Staff, "My tasks":** Not noted ·
- * Changes requested · Due today · Upcoming · Overdue, a coordinator's freelancers mixed in "for
- * Asha" (ADR-0013), the tasks with the reviewers as one count. **Admins and the Crew** (never the
- * Owner, the approved sample S2, 19 Dec 2026) also get "Upcoming shoots and visits": an Admin's
- * between Needs you and Open tasks, the Crew's first in My tasks. An event task's row leads with
- * its day, time and place instead of "Due …" for every role. Every row opens the task (a
+ * The Tasks tab (4.5; PRODUCT §4.6 "Tasks tab, first glance", Kickoff 4 decision 17; one design a
+ * role since the owner's approval of 22 Dec 2026). **The Owner and Admins:** "Needs you" first (their
+ * own "Task Noted" and change requests, overdue work on the tasks they run, anyone who has not noted
+ * past the escalation time, the tasks waiting for their approval or check, the suggested tasks to
+ * decide), then the open tasks, the full filtered list one tap deeper (`/tasks/all`). The Owner's
+ * rows are a name and its one fact, the open tasks by day (`OwnerTasks`); an Admin's keep every
+ * detail they work with, each task listed once, and on a phone the names in full. **Staff, "My
+ * tasks":** Not noted · Changes requested · Due today · Upcoming · Overdue, a coordinator's
+ * freelancers mixed in "for Asha" (ADR-0013), the tasks with the reviewers as one count; a row says
+ * who is with them and what to hand in, nothing cut, and This week leaves out what the list says.
+ * **Admins and the Crew** (never the Owner, the approved sample S2, 19 Dec 2026) also get "Upcoming
+ * shoots and visits": an Admin's between Needs you and Open tasks, the Crew's first in My tasks. An
+ * event task's row leads with its day, time and place instead of "Due …". Every row opens the task (a
  * drill-down); a tab root, so pull-to-refresh fetches it again (§14.2 i). In the `(list)` group so
  * its skeleton never wraps a task (the 2.9 rule).
  */
@@ -86,7 +100,13 @@ export default async function TasksPage() {
   // it, so the Owner's and Admins' page never waits on it.
   const today = todayIST();
   const weekRead = readOwnWeek(today);
-  startEarly(weekRead);
+  // What to hand in, on the Crew's rows only: read beside the unread counts, once the rows and the
+  // role are known, so nobody's first wave holds a seventh read and a manager's page reads none.
+  const briefsRead = Promise.all([readOpenTasks(), getCurrentMember()]).then(
+    ([open, member]): Promise<Readonly<Record<string, string>>> | Record<string, string> =>
+      member && !can(member.role, "tasks.create") ? listTaskBriefs(open.map((row) => row.id)) : {},
+  );
+  startEarly(weekRead, briefsRead);
   const [viewer, [rows, directory, labels, own, counts, requests, settings, unread]] =
     await checkThenRead(
       requirePermission("tasks.work"),
@@ -130,9 +150,9 @@ export default async function TasksPage() {
   const now = systemClock();
   // The Owner reads a task waiting for them as what it asks of them (owner 2026-10-09).
   const labelViewer = { finalApprover: can(viewer.role, "tasks.approve_final") };
-  // v6.5 S2: an event task's rows lead with its day, time and place (every role); the event
-  // columns ride in the list read, so no read more.
-  const lead = (row: TaskListRow) => eventLead(row, today);
+  // v6.5 S2: an event task's rows lead with its day, time and place (every role), and its deadline
+  // when that is not the event's end; the event columns ride in the list read, so no read more.
+  const lead = (row: TaskListRow) => eventDayTime(row, today, { place: true });
   // Upcoming shoots and visits (Admins and the Crew; the Owner gets none, S2): the open event
   // tasks the viewer sees (RLS) from today to six days ahead, from the same rows.
   const upcoming = viewer.role === "owner" ? [] : upcomingFromRows(rows, today);
@@ -145,6 +165,10 @@ export default async function TasksPage() {
       .map((label) => ({ id: label.id, name: label.name }));
     // Listed once: Upcoming's shoots leave the other groups, but stay under "Not noted" (S2).
     const groups = withoutUpcoming(myTaskGroups(rows, listViewer, now, today), onUpcoming);
+    const listed = [
+      ...upcoming.map((item) => item.row),
+      ...MY_LIST_GROUPS.flatMap((group) => groups[group].map((item) => item.row)),
+    ];
     const week = ownWeek({
       read: await weekRead,
       viewerId: viewer.id,
@@ -152,7 +176,39 @@ export default async function TasksPage() {
       groups,
       nameOf: context.nameOf,
       today,
+      clientName: context.clientName,
+      // Said once (owner, 22 Dec 2026, as My Day): what the list says leaves This week.
+      said: new Set(listed.map((row) => row.id)),
     });
+    // What they need to turn up and deliver (owner, 22 Dec 2026): who is with them, what to hand in.
+    // The list stands without the briefs if they could not be read.
+    const briefs: Readonly<Record<string, string>> = await briefsRead.catch(() => ({}));
+    // A freelancer reads "Asha (freelancer)" wherever a person is named (ADR-0013).
+    const withName = (id: string) => {
+      const member = names.get(id);
+      if (!member) return null;
+      const name = shortName(member.fullName);
+      return member.engagement === "freelance" ? `${name} (freelancer)` : name;
+    };
+    // A row's two lines, the same in every list here and on My Day (`rowNote`): when, where and for
+    // whom; then whose work it is, who is with them, and what to hand in.
+    const words = (
+      row: TaskListRow,
+      { notNoted = false, everyone = false }: { notNoted?: boolean; everyone?: boolean } = {},
+    ): RowWords => {
+      const { note, peopleSaid } = rowNote(
+        { row, part: ownPart(row, listViewer) },
+        {
+          notNoted,
+          everyone,
+          viewerId: viewer.id,
+          nameOf: context.nameOf,
+          withName,
+          brief: briefs[row.id],
+        },
+      );
+      return { meta: rowMeta(row, { ...context, peopleSaid }, lead(row)), note };
+    };
     return (
       <>
         <TaskTapSkeletonLazy manages={can(viewer.role, "tasks.create")} />
@@ -161,16 +217,17 @@ export default async function TasksPage() {
           groups={groups}
           held={heldOpen(rows, listViewer).length}
           week={week}
-          viewer={listViewer}
-          context={context}
+          words={words}
           now={now}
           clients={choices}
           unread={unread}
-          lead={lead}
           upcoming={
             <Upcoming
               upcoming={upcoming}
-              line={(item) => upcomingLine(item, today, upcomingNameOf)}
+              // Everyone on the shoot, also on one that is only their freelancer's.
+              line={(item) => words(item.row, { everyone: true }).meta}
+              note={(item) => words(item.row, { everyone: true }).note}
+              whole
               labelOf={(row) => stateLabel(row)}
               unread={unread}
             />
@@ -181,20 +238,53 @@ export default async function TasksPage() {
     );
   }
 
-  const needs = needsYou(rows, listViewer, now, settings);
+  // An Admin's tasks to check are rows here, with every detail, and nowhere else (22 Dec 2026).
+  const needs = needsYou(rows, listViewer, now, settings, { toCheck: true });
   const shown = new Set(needs.map((item) => item.row.id));
-  // Listed once (S2): a shoot under Upcoming leaves Open tasks; one that needs the Admin stays
-  // under Needs you too.
+  // Each task stands once (owner, 22 Dec 2026): what needs the Admin is under Needs you, the other
+  // shoots under Upcoming, the rest under Open tasks.
+  const ahead = upcomingBesides(upcoming, shown);
   const open = openByDeadline(rows, new Set([...shown, ...onUpcoming]));
-  // The open tasks only Upcoming lists (held ones are on their own line), for "See all N".
-  const upcomingOnly = upcoming.filter(
-    (item) => !shown.has(item.row.id) && !item.row.heldAt,
-  ).length;
+  // Upcoming's open tasks (held ones are on their own line), for "See all N".
+  const aheadOpen = ahead.filter((item) => !item.row.heldAt).length;
   // B2: the heading counts the rows shown; the approvals link only for tasks not already rows (B3).
   const summary = needsYouSummary({ needs, toDecide: counts.toDecide, links: [requests] });
   const nothingNeeded = summary.count === 0;
   // v1.9 W8: held tasks leave Needs you and Open tasks; one line opens them (the sample §1).
   const held = onHoldLine(heldOpen(rows).length);
+  const newTask = <NewTaskButton setup={loadTaskFormSetup(viewer).catch(() => null)} />;
+  // A shoot under an Admin's Needs you stands there alone, so it names everyone on it, as Upcoming does.
+  const needsMeta = (row: TaskListRow) => {
+    const event = eventOf(row);
+    const people = event
+      ? upcomingPeople(event, (id) =>
+          namedPerson(id, { nameOf: upcomingNameOf, engagementOf: context.engagementOf }),
+        )
+      : null;
+    return rowMeta(row, { ...context, people }, lead(row));
+  };
+
+  if (viewer.role === "owner") {
+    return (
+      <>
+        <TaskTapSkeletonLazy manages />
+        <TasksFreshOnReturn renderId={crypto.randomUUID()} />
+        <PageHeader title="Tasks" actions={newTask} />
+        <OwnerTasks
+          needs={needs}
+          summary={summary}
+          requests={requests}
+          open={open}
+          shown={OPEN_ON_FIRST_SCREEN}
+          held={held}
+          today={today}
+          now={now}
+          unread={unread}
+          faceOf={faceOf}
+        />
+      </>
+    );
+  }
 
   return (
     <>
@@ -203,7 +293,7 @@ export default async function TasksPage() {
       <PageHeader
         title="Tasks"
         description="What needs you, then every open task by deadline."
-        actions={<NewTaskButton setup={loadTaskFormSetup(viewer).catch(() => null)} />}
+        actions={newTask}
       />
       <div className="flex min-w-0 flex-col gap-6" data-slot="tasks-team">
         {/* FINAL 1, PP-tasks-1: an empty section takes no heading, only one quiet line. */}
@@ -219,11 +309,7 @@ export default async function TasksPage() {
                       href="/approvals"
                       slot="tasks-to-approve"
                       icon={<ClipboardCheckIcon aria-hidden className="size-4" />}
-                      label={
-                        summary.approvalsLink === 1
-                          ? "1 task waiting for your approval"
-                          : `${summary.approvalsLink} tasks waiting for your approval`
-                      }
+                      label={toApproveLine(summary.approvalsLink)}
                       tab
                     />
                   ) : null}
@@ -248,13 +334,14 @@ export default async function TasksPage() {
                       key={item.row.id}
                       id={item.row.id}
                       title={item.row.title}
-                      meta={rowMeta(item.row, context, lead(item.row))}
+                      meta={needsMeta(item.row)}
                       status={item.row.state}
                       statusLabel={stateLabel(item.row, labelViewer)}
                       flag={reasonFlag(item, now)}
                       note={needsNote(item, viewer.id, context.nameOf)}
                       unread={unread[item.row.id] ?? 0}
                       person={faceOf(item.row.primaryOwnerId)}
+                      whole="phone"
                     />
                   ))}
                 </TaskRowList>
@@ -264,15 +351,16 @@ export default async function TasksPage() {
         )}
 
         <Upcoming
-          upcoming={upcoming}
+          upcoming={ahead}
           line={(item) => upcomingLine(item, today, upcomingNameOf)}
           labelOf={(row) => stateLabel(row, labelViewer)}
           unread={unread}
           faceOf={faceOf}
+          whole="phone"
         />
 
         {/* PP-tasks-1: with every open task under Needs you, Open tasks is not drawn at all. */}
-        {open.length === 0 && needs.length === 0 && upcoming.length === 0 ? (
+        {open.length === 0 && needs.length === 0 && ahead.length === 0 ? (
           <EmptyState
             title="No open tasks"
             description="Give out work with New task. Each one opens on its own page, where people note it and you approve it."
@@ -292,6 +380,7 @@ export default async function TasksPage() {
                   flag={rowFlag(row, now)}
                   unread={unread[row.id] ?? 0}
                   person={faceOf(row.primaryOwnerId)}
+                  whole="phone"
                 />
               ))}
             </TaskRowList>
@@ -306,7 +395,7 @@ export default async function TasksPage() {
           ) : null}
           <MoreLink href="/tasks/all" slot="tasks-see-all">
             {open.length > OPEN_ON_FIRST_SCREEN
-              ? `See all ${open.length + needs.length + upcomingOnly} open tasks, and finished ones`
+              ? `See all ${open.length + needs.length + aheadOpen} open tasks, and finished ones`
               : "All tasks, with filters"}
           </MoreLink>
           <MoreLink href="/tasks/requests" slot="tasks-requests">
@@ -318,17 +407,18 @@ export default async function TasksPage() {
   );
 }
 
+/** A Crew row's second line and its third (null: nothing more to say). */
+type RowWords = { meta: string; note: string | null };
+
 /** Staff "My tasks" (decision 17), a coordinator's freelancers mixed in "for Asha". */
 function MyTasks({
   groups,
   held,
   week,
-  viewer,
-  context,
+  words,
   now,
   clients,
   unread,
-  lead,
   upcoming,
   hasUpcoming,
 }: {
@@ -336,13 +426,11 @@ function MyTasks({
   /** The viewer's own held tasks (v1.9 W8): left out of the groups, one line opens them. */
   held: number;
   week: ReturnType<typeof ownWeek>;
-  viewer: { id: string; role: "owner" | "admin" | "staff"; coordinates: string[] };
-  context: Parameters<typeof rowMeta>[1];
+  /** A row's two lines; `notNoted` under "Not noted", where it says who still has to note it. */
+  words: (row: TaskListRow, options?: { notNoted?: boolean }) => RowWords;
   now: Date;
   clients: { id: string; name: string }[];
   unread: Readonly<Record<string, number>>;
-  /** An event task's day, time and place, in place of "Due …" (S2). */
-  lead: (row: TaskListRow) => string | undefined;
   /** Their shoots and visits ahead (S2), first in the main column. */
   upcoming: ReactNode;
   hasUpcoming: boolean;
@@ -358,7 +446,9 @@ function MyTasks({
         actions={<SuggestTaskButton clients={clients} />}
       />
       {/* PP-crew-7 (FINAL 8): "This week" beside the list on a laptop, under it below an 896 px
-          content width; the phone keeps its one list (laptopOnly). */}
+          content width; the phone keeps its one list (laptopOnly). It says only what the list
+          doesn't (a holiday, their leave); most weeks have neither, and beside the list it says so
+          in one quiet line ("Nothing else this week."), never under it. */}
       <DayColumns
         slot="tasks-mine"
         laptopOnly
@@ -385,25 +475,21 @@ function MyTasks({
                     count={groups[group].length}
                   >
                     <TaskRowList label={MY_GROUP_TITLES[group]}>
-                      {groups[group].map(({ row, part }) => {
-                        const note =
-                          group === "not_noted"
-                            ? forNote(part.notNoted, viewer.id, context.nameOf)
-                            : forNote(
-                                [...(part.self ? [viewer.id] : []), ...part.forIds],
-                                viewer.id,
-                                context.nameOf,
-                              );
+                      {groups[group].map(({ row }) => {
+                        const { meta, note } = words(row, { notNoted: group === "not_noted" });
                         return (
                           <TaskRow
                             key={row.id}
                             id={row.id}
                             title={row.title}
-                            meta={rowMeta(row, context, lead(row))}
-                            status={row.state}
-                            statusLabel={stateLabel(row)}
+                            meta={meta}
+                            // The heading over it already says "Changes requested".
+                            {...(group === "changes_requested"
+                              ? {}
+                              : { status: row.state, statusLabel: stateLabel(row) })}
                             flag={rowFlag(row, now)}
                             note={note}
+                            whole
                             unread={unread[row.id] ?? 0}
                           />
                         );
@@ -449,12 +535,17 @@ function MyTasks({
 function Upcoming({
   upcoming,
   line,
+  note,
+  whole = false,
   labelOf,
   unread,
   faceOf,
 }: {
   upcoming: readonly UpcomingEvent[];
   line: (item: UpcomingEvent) => string;
+  /** The Crew's third line: who is with them, and what to hand in. */
+  note?: (item: UpcomingEvent) => string | null;
+  whole?: RowWhole;
   labelOf: (row: TaskListRow) => string;
   unread: Readonly<Record<string, number>>;
   faceOf?: (id: string) => AvatarPerson | undefined;
@@ -469,6 +560,8 @@ function Upcoming({
             id={item.row.id}
             title={item.row.title}
             meta={line(item)}
+            note={note?.(item) ?? null}
+            whole={whole}
             status={item.row.state}
             statusLabel={labelOf(item.row)}
             onHold={Boolean(item.row.heldAt)}
@@ -483,22 +576,6 @@ function Upcoming({
 
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/**
- * Whose work a row is, when it is not only the viewer's (ADR-0013): "For Asha", or "You, and for
- * Asha" when both are on it. `ids` are the people concerned (for "Not noted": whose note is
- * missing).
- */
-function forNote(
-  ids: readonly string[],
-  viewerId: string,
-  nameOf: (id: string) => string,
-): string | null {
-  const others = ids.filter((id) => id !== viewerId);
-  if (others.length === 0) return null;
-  const forWho = forLabel(others, nameOf);
-  return ids.includes(viewerId) ? `You, and ${forWho}` : capitalise(forWho);
 }
 
 function rowFlag(
@@ -526,9 +603,9 @@ function reasonFlag(
     case "changes_requested":
       return { label: "Changes requested", tone: "attention" };
     case "to_approve":
-      // Item 9 (i), v4.7.2: the state chip already says it waits for you ("Admin approved ·
-      // needs you", "Waiting for your check"); a second chip and a note only repeated it.
-      return null;
+      // Item 9 (i), v4.7.2: the state chip already says it waits for you, so no second one does. Which
+      // of them is Urgent, High or was due first stays on the row, as on every other row.
+      return rowFlag(item.row, now);
     case "your_note":
       // PP-admin-13: their own note to give is the same chip as every row state.
       return { label: "Note it", tone: "attention" };
@@ -548,11 +625,11 @@ function needsNote(
       return forNote(item.part.notNoted, viewerId, nameOf);
     case "changes_requested":
       return "Back with you to fix";
-    case "to_approve":
-      return null;
     case "overdue":
       // W5: the row's Overdue chip says it; no second line repeating it.
       return null;
+    case "to_approve":
+    // A task to check can still miss someone's note: Done never waits for it (WORKFLOWS §3.2).
     case "not_noted": {
       const first = item.waitingOn[0];
       if (!first) return null;
@@ -561,29 +638,6 @@ function needsNote(
       return `${capitalise(who)}${more} hasn't noted it · ${waitedLabel(first.hours)}`;
     }
   }
-}
-
-function Section({
-  title,
-  slot,
-  count,
-  children,
-}: {
-  title: string;
-  slot: string;
-  count: number;
-  children: ReactNode;
-}) {
-  const id = `${slot}-title`;
-  return (
-    <section aria-labelledby={id} data-slot={slot} className="flex min-w-0 flex-col gap-2">
-      <h2 id={id} className="text-sm font-semibold">
-        {title}
-        {count > 0 ? <span className="text-muted-foreground font-normal"> · {count}</span> : null}
-      </h2>
-      {children}
-    </section>
-  );
 }
 
 /** A row that stands for a count and opens what it counts (PRODUCT §2: every count is tappable). */

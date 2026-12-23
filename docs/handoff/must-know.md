@@ -12,6 +12,8 @@ Distilled on 30 Nov 2026 from the archived PROGRESS ("Things the next session mu
 - A local stack left running fires the pg_cron jobs at 18:29/18:30 UTC (23:59/00:00 IST) and adds proposed absences (can exceed the Approvals `PENDING_LIMIT` of 200): `pnpm db:reset` before a targeted e2e run after an overnight stack.
 - Storage in dev and e2e is MinIO: `pnpm storage:start` (`docker-compose.storage.yml`, bucket `maxoff`, console :9001). Deployed staging and production use R2 through the same five `S3_*` names.
 - `pnpm db:types` after every migration; `database.types.ts` is generated, never hand-edited (hand edits made in a no-Docker session must be regenerated and any drift committed).
+- `pnpm db:new <name>` reads the migration's text from the terminal: with none (a cloud session) it waits for ever. Give it `< /dev/null` and write the file it made.
+- A new function in schema `app` that no signed-in person may run is named in two lists in the same commit: `app_internal` with its count in pgTAP `00_core_base`, and, when it reads money, `MONEY_NAMES` in `eslint.config.mjs` with the lint fixture's count. Only the whole `pnpm check` shows a missing one.
 - Cloud containers may have no usable Docker: then pgTAP and the local e2e cannot run and CI is the authority (push run for pgTAP, dispatched full run for Playwright).
 - eslint and prettier walk into `.claude/worktrees/`: exclude `.claude/**` or remove the worktree first.
 - `agentRules: false` in `next.config.ts` is deliberate (`next dev` would otherwise append a block to CLAUDE.md). Next 16 docs are in `node_modules/next/dist/docs/`.

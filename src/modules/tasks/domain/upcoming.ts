@@ -17,7 +17,8 @@ import { eventWindow } from "./warnings";
  * The Tasks tab's "Upcoming shoots and visits" (v6.5; plan unit 11; the approved sample S2, 19 Dec
  * 2026), for Admins and the Crew only (the Owner's Tasks get no section): the open event tasks the
  * viewer sees whose event is from today to six days ahead, soonest first, each once ("Open tasks"
- * and the Crew's lists leave them out); today's stay until done; no deadline on its rows. RLS
+ * and the Crew's lists leave them out, and an Admin's leaves out what is under Needs you,
+ * `upcomingBesides`); today's stay until done; no deadline on its rows. RLS
  * decides which tasks a viewer gets at all: the Crew only their own. Pure (ADR-0011).
  */
 
@@ -98,15 +99,6 @@ export function upcomingFromRows(rows: readonly TaskListRow[], today: ISODate): 
 }
 
 /**
- * What leads a normal task row (every role, every list: the approved sample S2): an event task's
- * day, time and place in place of "Due …"; undefined for any other task (the deadline leads).
- */
-export function eventLead(row: TaskListRow, today: ISODate): string | undefined {
-  const event = eventOf(row);
-  return event ? upcomingWhen(event, today) : undefined;
-}
-
-/**
  * An event task's deadline **when it is not the event's end** (set by hand: the shoot is over at 4, the
  * footage is due at 6), said after the event's time: "due 6 pm" on the event's own day, else "due
  * today, 6 pm", "due tomorrow, 6 pm", "due Thu 24 Dec, 6 pm". Null when the event says it (an all-day
@@ -126,9 +118,10 @@ export function dueBesideEvent(
 }
 
 /**
- * What leads an event task's row on Today and My Day: its day and time, and its deadline when that is
- * another moment (`dueBesideEvent`), "Mon 21 Dec · 2 – 4 pm · due today, 6 pm"; undefined for any other
- * task. `place`: the Crew's rows say where too; an Admin set it.
+ * What leads an event task's row in place of "Due …" (S2), on Today, My Day and Tasks: its day and time,
+ * and its deadline when that is another moment (`dueBesideEvent`), "Mon 21 Dec · 2 – 4 pm · due today,
+ * 6 pm"; undefined for any other task. `place`: My Day's and Tasks' rows say where too; an Admin's Today
+ * leaves it out (they set it).
  */
 export function eventDayTime(
   row: TaskListRow,
@@ -147,17 +140,29 @@ export function eventDayTime(
 }
 
 /**
- * An Upcoming row's one line: "Today · 2:00 pm – 4:00 pm · Riverside Cafe · Ravi Kumar" (day,
- * time, place, people; an empty part left out), no deadline.
+ * An Upcoming row's one line: "Today · 2 – 4 pm · Riverside Cafe · Ravi Kumar" (day, time, place,
+ * people; an empty part left out), the deadline only when it is not the event's end.
  */
 export function upcomingLine(
   item: UpcomingEvent,
   today: ISODate,
   nameOf: (id: string) => string,
 ): string {
-  return [upcomingWhen(item.event, today), upcomingPeople(item.event, nameOf)]
-    .filter(Boolean)
-    .join(" · ");
+  const when = eventDayTime(item.row, today, { place: true }) ?? upcomingWhen(item.event, today);
+  return [when, upcomingPeople(item.event, nameOf)].filter(Boolean).join(" · ");
+}
+
+/**
+ * An Admin's section without the shoots and visits that need them, late or not noted (`needs`: the ids
+ * under Needs you). A task stands once (owner, 22 Dec 2026, in place of v6.5's "under Needs you too");
+ * once it needs nobody it is here again. The Crew's keep theirs: they note a shoot under "Not noted"
+ * (`withoutUpcoming`).
+ */
+export function upcomingBesides(
+  upcoming: readonly UpcomingEvent[],
+  needs: ReadonlySet<string>,
+): UpcomingEvent[] {
+  return upcoming.filter((item) => !needs.has(item.row.id));
 }
 
 /**
@@ -189,7 +194,7 @@ export function upcomingIds(upcoming: readonly UpcomingEvent[]): Set<string> {
 }
 
 /** A day's words: "Today", "Tomorrow" or "Thu 24 Dec", and the same inside a sentence. */
-function dayWords(date: ISODate, today: ISODate): { alone: string; inline: string } {
+export function dayWords(date: ISODate, today: ISODate): { alone: string; inline: string } {
   if (date === today) return { alone: "Today", inline: "today" };
   if (date === addISTDays(today, 1)) return { alone: "Tomorrow", inline: "tomorrow" };
   const words = formatIST(istDayStart(date), "EEE d MMM");

@@ -14,7 +14,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
  *
  * - **The title** is one line with an ellipsis **only when the row opens** (the opened view shows
  *   the full text: the owner's truncation rule); a row that opens nothing wraps its title in full.
- *   The meta line follows the same rule.
+ *   The meta line follows the same rule. `whole` rows wrap too: their words are read here.
  * - **The chat count** (`ChatCount`) is a small muted badge **beside the title**, never among the
  *   chips.
  * - **On the right:** the chips (`StatusBadge`s: overdue and due are chips too), then ⋯ when the
@@ -49,6 +49,12 @@ export type ListRowProps = {
   waitForTab?: string;
   /** Opens a sheet or dialog instead (a client caller). */
   onOpen?: () => void;
+  /**
+   * The row opens, yet its words are read here, so they wrap and are never cut (owner, 22 Dec
+   * 2026): the Crew's task rows everywhere (`true`), an Admin's on a phone (`"phone"`). On a phone
+   * two chips stand one over the other, so the name keeps its room.
+   */
+  whole?: RowWhole | undefined;
   /** The opener's accessible name when the title alone is not enough. */
   openLabel?: string;
   className?: string;
@@ -57,6 +63,15 @@ export type ListRowProps = {
   /** More `data-*` attributes on the `<li>` (`{ "data-task": id }`), for a screen's specs. */
   data?: { [key: `data-${string}`]: string | undefined };
 };
+
+/** Where a row that opens wraps its words instead of cutting them: everywhere, or on a phone. */
+export type RowWhole = boolean | "phone";
+
+/** One line with an ellipsis, or wrapped in full (pure; `list-row.test.tsx`). */
+export function rowTextClass(cut: boolean, whole: RowWhole = false): string {
+  if (!cut || whole === true) return "break-words";
+  return whole === "phone" ? "break-words md:truncate" : "truncate";
+}
 
 /** What a row draws on its right and whether its text is cut (pure; `list-row.test.tsx`). */
 export function rowParts({ opens, actions }: { opens: boolean; actions: boolean }): {
@@ -98,13 +113,14 @@ export function ListRow({
   waitForTab,
   onOpen,
   openLabel,
+  whole = false,
   className,
   slot = "list-row",
   data,
 }: ListRowProps) {
   const opens = href !== undefined || onOpen !== undefined;
   const parts = rowParts({ opens, actions: actions !== undefined && actions !== null });
-  const cut = parts.truncate ? "truncate" : "break-words";
+  const cut = rowTextClass(parts.truncate, whole);
   // The stretched opener: its ::after covers the row, so the whole row is one target. It spans
   // the title and meta lines as a subgrid, so the meta line runs on under the chips. Its ::after
   // is lifted (`z-[1]`) over the chips, which a placed part (a status chip's dot) would otherwise
@@ -177,6 +193,7 @@ export function ListRow({
                 className={cn(
                   "flex items-center gap-1.5",
                   parts.truncate ? CUT_CHIPS : "flex-wrap justify-end",
+                  whole && "max-md:flex-col max-md:items-end max-md:gap-1",
                   NARROW_CHIPS,
                 )}
               >
@@ -290,19 +307,31 @@ export function ListRowSkeleton({
   chevron = true,
   note = false,
   lead = false,
+  wrapped = false,
 }: {
   chips?: boolean;
   chevron?: boolean;
   note?: boolean;
   /** The row's `lead`: a 20 px photo before the title. */
   lead?: boolean;
+  /** A `whole="phone"` row: beside a photo and a chip most names take two lines on a phone. */
+  wrapped?: boolean;
 }) {
   return (
     <li className="@container/row relative flex min-h-16 min-w-0 flex-col px-4 py-3">
       <div className={cn(ROW_GRID, "flex-1")}>
-        <span className="col-start-1 row-start-1 flex h-5 min-w-0 items-center gap-1.5">
+        <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5">
           {lead ? <Skeleton className="size-5 shrink-0 rounded-full" /> : null}
-          <Skeleton className="h-4 w-44 max-w-full" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex h-5 min-w-0 items-center">
+              <Skeleton className="h-4 w-44 max-w-full" />
+            </span>
+            {wrapped ? (
+              <span className="flex h-5 min-w-0 items-center md:hidden">
+                <Skeleton className="h-4 w-20 max-w-full" />
+              </span>
+            ) : null}
+          </span>
         </span>
         {chips || chevron ? (
           <span

@@ -49,8 +49,10 @@ export {
 } from "./domain/progress";
 export {
   clientDueOf,
+  clientProgressLine,
   clientWorkLine,
   dueByClient,
+  progressByClient,
   projectSummaries,
   isLastOpenOfOneTime,
   readyProjects,

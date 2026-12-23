@@ -1,3 +1,5 @@
+import { addISTDays, type ISODate } from "@/core/time";
+
 /**
  * The day strips (v3.6 "Reports at a glance" part 2; the locked Reports design, 3 Dec 2026, put them
  * on Month, each person's row): one cell per IST day, in one word from `report_people_days`. Pure.
@@ -24,10 +26,21 @@ export function isDayStatus(value: unknown): value is DayStatus {
 
 export type PersonDays = { memberId: string; days: { date: string; status: DayStatus }[] };
 
+/** One person's IST day, in the read's own word. */
+export type PersonDay = { memberId: string; date: string; status: string };
+
+/** Each person's day words from `first` on, spread into a row a day (the read's and a closed month's). */
+export function daysFrom(
+  first: ISODate,
+  people: readonly { memberId: string; statuses: readonly string[] }[],
+): PersonDay[] {
+  return people.flatMap(({ memberId, statuses }) =>
+    statuses.map((status, index) => ({ memberId, date: addISTDays(first, index), status })),
+  );
+}
+
 /** The read's rows as one strip per person, days in order; an unknown word reads "none". */
-export function stripsOf(
-  rows: readonly { memberId: string; date: string; status: string }[],
-): PersonDays[] {
+export function stripsOf(rows: readonly PersonDay[]): PersonDays[] {
   const byPerson = new Map<string, { date: string; status: DayStatus }[]>();
   for (const row of rows) {
     const days = byPerson.get(row.memberId) ?? [];

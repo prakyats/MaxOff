@@ -16,7 +16,7 @@ vi.mock("@/core/db/server", () => ({
       const builder: Record<string, unknown> = {
         then: (resolve: (value: unknown) => void) => resolve({ data: fake.rows, error: null }),
       };
-      for (const method of ["select", "order", "limit", "eq", "or"]) {
+      for (const method of ["select", "order", "limit", "eq", "or", "not", "is"]) {
         builder[method] = (...args: unknown[]) => {
           fake.steps.push([method, ...args]);
           return builder;

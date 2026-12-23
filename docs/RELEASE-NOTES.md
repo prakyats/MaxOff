@@ -4,6 +4,90 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## The task lists stay quick (`task-list-plan`), its version set at the release
+
+**Not released yet.** Nothing looks or works differently, and nobody sees one task more or less.
+- **What ships:** Tasks, My Day, Today, Approvals and Calendar read the open tasks only, instead of every task ever made. So they stay as
+  quick as tasks add up over the years.
+- **On its own at the release:** two small indexes are added to the tasks table, in a few milliseconds.
+
+## Speed, counted by MaxOff itself (`app-speed-data`)
+
+**Not released yet.** Ships on its own tag, or with the next one: nothing on any screen changes. One migration, which only adds.
+
+**What ships:**
+- **MaxOff counts how fast its own screens open** on the team's phones, for the App speed page you approved on 23 December
+  (Reports, the release after this one). The counting goes first, so the page has numbers from its first day.
+- **Timings only, as you decided.** The screen, the milliseconds, the day and the version. No name, no role, no clock time,
+  nothing that says whose phone it was; kept 30 days. A number needs 20 openings behind it before MaxOff will show it.
+- **Never in anyone's way.** A phone sends one tiny message as MaxOff is put away, never while it is in use. If that fails,
+  nothing is said and nothing is tried again.
+
+**What the Crew and Admins will notice:** nothing.
+
+**After the release, on its own:** phones start counting as they are used.
+
+## The calm Tasks (`calm-tasks`), its version set at the release
+
+**Not released yet.** After the calm Today and the calm Approvals. Release candidate: `calm-tasks` at the head named in the
+READY FOR OWNER post. The Owner tags it after the phone walk (`docs/handoff/calm-tasks-owner-walk-script.md`).
+
+**What ships (the Owner's approved sample, 22 Dec 2026):** one Tasks page a role. A task is listed once, and whatever a line
+leaves off is one tap in, with Back to the same place.
+- **The Owner's Tasks:** "Needs you" is a name and why it needs you ("To approve" and its deadline, "2 days late", or
+  "Not noted · 26 h" beside the photo of who hasn't). A shoot still to come says when it is ("Tomorrow, 2 pm").
+  "Open tasks" goes day by day, the time and then the name, beside it on a laptop. A task handed in whose day has gone by
+  says "Waiting for check".
+- **The Admin's Tasks:** every detail stays. A task waiting for their check is a row under "Needs you", so no line counts it
+  a second time and "Open tasks" no longer repeats it; "Urgent" and "High" and who still hasn't noted it stand on it. A shoot
+  that is late or not noted is under "Needs you" only, with everyone on it, and back under "Upcoming shoots and visits" once
+  it needs nobody. On a phone a task's name is never cut.
+- **The Crew's My tasks:** each task says who is with them and what to hand in, and nothing is cut. "This week" beside the
+  list (laptop) says only what the list doesn't: a holiday, their own leave.
+- **A shoot whose deadline is not its end** says both, on the Admin's and the Crew's rows and in All tasks ("Today · 2 – 4 pm ·
+  due 6 pm · Riverside Cafe"), as Today and My Day do.
+- **New task, "Who's on it?":** "Free" is said once, by the heading, and people go by first name, so more of them are in view.
+  Who is booked, by whom and when is still said.
+- **New task and Edit stay still while MaxOff checks someone's day** (Owner and Admins). The answer used to push the form
+  down, so a tap could land on the wrong field. In Edit, what is wrong with someone's day, and who is busy that day, is said
+  once, under the names.
+
+**What the Crew will notice:** My tasks tells them more on each task, as My Day does.
+
+**After the release, on its own:** nothing runs. No migration.
+
+## A closed month stays as you closed it (`month-close-saves-reports`, its number comes with its slot)
+
+**Not released yet.** Ships on its own tag before 6 January 2027, after its PR run, speed gate and the Owner's short walk
+(`docs/handoff/month-close-saves-reports.md`). Two migrations: one only adds, one switches off the email of the 08:00 message.
+
+### What the Owner will notice
+- **Closing a month keeps every report of it.** Month, Tasks by person and Client work stay as they were at the close, as
+  Revenue does. By the month's name they say "Closed 2 Jan · saved figures".
+- **Tap that line to see what has moved since:** Month close lists who, report by report, before the amounts. Correct saves
+  today's figures as a new version, and the pages then say "Corrected 8 Jan · saved figures".
+- **A closed month holds its own work only.** Open and Overdue on Tasks by person can drop at the tap on Close: a task due
+  after that month is on this month. The sheet says so.
+- **Revenue, Last 6 months:** a closed month shows its saved figure, as its page does.
+- **Always today's figures:** Expenses to pay and "To pay", a person's own month, a client's page, Where work is stuck.
+- **Your 08:00 morning message comes as a notification only,** no longer by email too, as you asked on 23 Dec. The words are the
+  same, and tapping it opens Today. Without a phone with notifications on, no email replaces it. Your weekly summary still
+  comes by email.
+
+### What Admins will notice
+- **Today, My clients: both numbers are back.** Each client says what is overdue first, then its open tasks and the deliverables
+  done ("1 overdue · 3 open tasks · Deliverables 4/6 done"), in one line under the name. The Owner asked for this summary on
+  17 Dec; the calm Today had left one of the two out (`docs/handoff/today-client-counts.md`).
+
+### What Admins and the Crew will notice
+- **Extra work fits the phone.** A note answered with "Counted as a day worked" made the whole page wider than the screen. The
+  answer wraps now, and the bottom menu and the Add note form stay whole.
+- Nothing about closing a month: only the Owner sees that a month is closed.
+
+### What happens on its own
+- The emails of the 08:00 message stop with the release.
+- A month is closed only when the Owner closes it, from the first month that has an amount.
+
 ## Google Drive: ready for the studio's own Google app (`phase-v55`)
 
 **Not released yet.** Ships on its own tag after its PR run and the proof on staging (`docs/handoff/phase-v55.md`). It
@@ -103,7 +187,7 @@ release that follows. The day-after look: `docs/runbooks/phone-speed.md`. No mig
 ## v4.10.2: Every tap counts (`fix-taps-text`)
 
 **Live since 23 Dec 2026, 07:52 IST** (tag `v4.10.2`, main `b2f3cd46`), after the Owner's walk the same morning
-(`docs/handoff/fix-taps-text-walk.md`). Bug fixes only: no screen is redesigned.
+(`docs/handoff/fix-taps-text-walk.md`). The Owner's first morning message came at 08:00 that day. Bug fixes only: no screen is redesigned.
 
 ### What everyone will notice (Owner, Admins, Crew)
 - **A quick tap never shows an empty page.** Tapped while a page was still opening, the next one could stay blank until

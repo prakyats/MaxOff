@@ -992,6 +992,32 @@ export async function scrollByHand(page: Page, target: Locator): Promise<number>
 }
 
 /**
+ * One tap from a list and back: `target` is tapped where it is, `opens` is where it leads, `shows`
+ * checks the fact the row does not say, and Back lands on the same screen at the same place.
+ */
+export async function tapAndBack(
+  page: Page,
+  target: Locator,
+  { opens, shows }: { opens: RegExp; shows: () => Promise<void> },
+): Promise<void> {
+  const home = new URL(page.url()).pathname;
+  await expect(target).toHaveCount(1);
+  const tapped = await scrollByHand(page, target);
+  await target.click();
+  await expect(page).toHaveURL(opens);
+  await shows();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`${home}$`));
+  await hydrated(page);
+  await expect(target).toBeVisible();
+  await expect
+    .poll(async () => Math.abs((await scrollPlace(page)) - tapped), {
+      message: "Back returns to the same place on the screen",
+    })
+    .toBeLessThanOrEqual(2);
+}
+
+/**
  * Fails if the page can be scrolled sideways at all: no clipped columns, no wide table. One
  * designed exception (Kickoff 4 decision 32, owner 2026-09-30): a bar marked `data-scroll-x` (the
  * task page's views) scrolls sideways at large text instead of squeezing its labels, so what it

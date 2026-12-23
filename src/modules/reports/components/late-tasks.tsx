@@ -128,22 +128,27 @@ export function LateTasks({
   split,
   nameOf,
   now,
+  saved = false,
 }: {
   split: LateSplit;
   nameOf: (memberId: string) => string;
+  /** What an overdue task's days count to: now, or the moment a closed month was saved. */
   now: Date;
+  /** A closed month's saved figures (owner 22 Dec 2026): "overdue at close", not "now". */
+  saved?: boolean;
 }) {
   const employees = sortLate(split.employees, now);
   const freelancers = sortLate(split.freelancers, now);
   const counts = lateCounts(employees);
   const apart = lateCounts(freelancers);
+  const words = lateHeadingWords(counts, saved);
   const charts = lateCharts(employees);
   const first = employees.slice(0, LATE_LIST_FIRST);
   const rest = employees.slice(LATE_LIST_FIRST);
   if (employees.length === 0 && freelancers.length === 0) {
     return (
       <div className="flex min-w-0 flex-col gap-2">
-        <Heading words={lateHeadingWords(counts)} />
+        <Heading words={words} />
         <p className="text-muted-foreground text-sm" data-slot="delays-empty">
           No task due in this period ran late.
         </p>
@@ -152,7 +157,7 @@ export function LateTasks({
   }
   return (
     <div className="flex min-w-0 flex-col gap-3" data-slot="delay-report">
-      <Heading words={lateHeadingWords(counts)} />
+      <Heading words={words} />
       {/* v3.15 T2: under 3 late tasks the charts say nothing the list does not: list only. */}
       {employees.length >= LATE_CHARTS_FROM ? (
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2">

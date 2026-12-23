@@ -6,6 +6,7 @@ import {
   type SnapshotData,
   snapshotDataSchema,
   toMonthCloseRead,
+  toSavedReport,
 } from "../domain/month-close";
 
 const CL = "00000000-0000-4000-8000-0000000000c1";
@@ -285,6 +286,7 @@ describe("toMonthCloseRead", () => {
     latest: null,
     versions: [],
     changed_since_close: null,
+    changed_reports: null,
   };
 
   it("reads a month not closed: can it be closed, and the waiting list", () => {
@@ -359,8 +361,18 @@ describe("toMonthCloseRead", () => {
         ],
         totals: [{ key: "achieved", before: 3000, after: 0 }],
       },
+      changed_reports: {
+        team: [{ id: OWNER, name: "Ravi Kumar" }],
+        people: [],
+        client_work: [],
+      },
     });
     expect(read.latest?.version).toBe(2);
+    expect(read.changedReports).toEqual({
+      team: [{ id: OWNER, name: "Ravi Kumar" }],
+      people: [],
+      client_work: [],
+    });
     expect(read.versions.map((v) => [v.version, v.correctsId, v.note])).toEqual([
       [1, null, null],
       [2, CY2, "A reopened after the close"],
@@ -387,6 +399,27 @@ describe("toMonthCloseRead", () => {
         },
       }),
     ).toThrow("The month close read is not in a shape MaxOff knows.");
+  });
+});
+
+describe("toSavedReport (month_saved_report, 22 Dec 2026)", () => {
+  it("is null for a month not closed, and says the version and when it was saved", () => {
+    expect(toSavedReport(null)).toBeNull();
+    expect(
+      toSavedReport({ version: 2, saved_at: "2026-12-08T04:30:00+00:00", report: [{ id: "a" }] }),
+    ).toEqual({ version: 2, savedAt: "2026-12-08T04:30:00+00:00", report: [{ id: "a" }] });
+  });
+
+  it("keeps a report that was not saved apart from an empty one", () => {
+    const row = { version: 1, saved_at: "2026-12-02T04:30:00+00:00" };
+    expect(toSavedReport({ ...row, report: null })?.report).toBeNull();
+    expect(toSavedReport({ ...row, report: [] })?.report).toEqual([]);
+  });
+
+  it("refuses an answer it does not read, without repeating it", () => {
+    expect(() => toSavedReport({ version: "one" })).toThrow(
+      "A closed month's saved report couldn't be read.",
+    );
   });
 });
 
