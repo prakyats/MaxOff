@@ -5,7 +5,7 @@ Use the **app on your phone**, on the **preview** of this release (address in th
 Each step: **do this → you should see this.**
 
 ## As Owner, on the phone (3 minutes)
-1. **Open Approvals** → each kind has its heading and how many wait. Every line is a name and one fact; a reason someone gave with a day stands under it.
+1. **Open Approvals** → each kind has its heading and how many wait. Every line is a name and one fact. If someone gave a reason with a day, it stands under their line.
 2. **Tap a line** (not its button) → everything else is there, with a green Approve. **Swipe back** → you are where you were.
 3. **Leave: tap a line** → the full dates and the reason. Tap **Approve** there, then **Undo** within 6 seconds → the line is back.
 4. **A group with more than four: tap "Show all n"** → the rest opens in place. **Tap a lower line, open the person's page from it, swipe back** → the group is still open and you are on that line.

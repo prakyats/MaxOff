@@ -165,6 +165,20 @@ test("the Owner's steps on the walk's own items: a panel's Approve taken back, A
   await press(info, leave.locator('[data-slot="approval-show-all"]'));
   await expect(rows).toHaveCount(count);
 
+  // …and stays open: from a lower line to the person's page and back, he is on that line again.
+  const lower = rows.last();
+  await scrollByHand(page, opener(lower));
+  await press(info, opener(lower));
+  await press(info, sheet(page).getByRole("link", { name: /'s leave$/ }));
+  await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
+  await hydrated(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/approvals$/);
+  await hydrated(page);
+  if (await sheet(page).isVisible()) await page.goBack();
+  await expect(rows).toHaveCount(count);
+  await expect(lower).toBeInViewport();
+
   // 3. The dates on the line, the reason in its panel; Approve there, then Undo: it waits again.
   const long = leaves.find((one) => one.start_date !== one.end_date)!;
   const row = rows.filter({ hasText: formatShortDay(long.end_date, todayIST()) }).first();
@@ -240,7 +254,7 @@ test("the Owner's steps on the walk's own items: a panel's Approve taken back, A
   if (phone(info)) expect(work.x).toBe(people.x);
   else expect(work.x).toBeGreaterThan(people.x + people.width);
 
-  // 8. Today: a line of Needs you opens the same panel.
+  // 8. Today: a line of Needs you opens the same panel; "+n more" opens Approvals with every line open.
   await open(page, "/today");
   await openAndBack(
     page,
@@ -250,6 +264,13 @@ test("the Owner's steps on the walk's own items: a panel's Approve taken back, A
       await expect(sheet(page)).toBeVisible();
     },
   );
+  await press(info, page.locator('main [data-slot="today-see-all-approvals"] a:visible'));
+  await expect(page).toHaveURL(/\/approvals\?all=all$/);
+  await hydrated(page);
+  await expect(rows).toHaveCount(count);
+  await expect(page.locator('main [data-slot="approval-show-all"]')).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/today$/);
   expect((await waiting()).length, "nothing was decided").toBe(leaves.length);
 });
 
