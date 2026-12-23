@@ -4,8 +4,8 @@
 - **Date:** 2026-12-01. This records decisions already made: the owner's option (b) of 3 Nov 2026
   (v1.9), and options A and A2 of 1 Dec 2026 (v3.1.1; the owner approved A with "needs an ADR
   note", and the advisor approved A2 within that scope the same day).
-- **Amended:** 2026-12-22, "a missing prefetch is not an empty page" (at the end; the owner: "Yes,
-  correct it").
+- **Amended:** 2026-12-22, "a missing prefetch is not an empty page", and 2026-12-23, "a page that has come
+  is not held back by its prefetch" (both at the end; the owner, each time: "Yes, correct it").
 
 ## Context
 
@@ -129,9 +129,62 @@ control), and it is on `main` at every width.
 - **One line in the patch (chosen):** a segment missing from the answer never resolves, so React keeps the
   loading screen and takes the real page the moment it is there. That is what upstream does when
   nothing was prefetched. No fetch is added and nothing can loop. The head's own prefetch (title,
-  viewport) is left as upstream, because it would hold the whole page back.
+  viewport) is left as upstream, because it would hold the whole page back (its own line came the next
+  day, below).
 
 **The guards.** `tests/next-patch.test.ts` runs the installed line in both builds, with the page there, left
 out and empty; it fails by name if Next's file moves or changes. `e2e/quick-tap.spec.ts` forces both orders at
 1280, 375 and 430: the loading screen shows, the page fills in, and Back during the wait works. On every Next
 upgrade, run it beside `e2e/view-scroll.spec.ts`; the patch's header has the upstream issue to file.
+
+## Amendment (2026-12-23): a page that has come is not held back by its prefetch
+
+**Decided by the owner**, 23 Dec 2026, through the advisor. Asked "May we correct one more line in the
+framework, so that a page that has already arrived is never held back by its loading picture?", the owner
+answered: "Yes, correct it". That one line is the whole change; nothing else in the patch moves.
+
+**What people saw.** On a weak signal, tap a task, a client or a person: its page arrives and is not shown. A task
+keeps its grey outline, and after 25 seconds the list is back with no word. A client or a person keeps the list,
+with "Still loading" for as long as one waits. It was found as an unsteady test (`instant-skeleton.spec.ts`, "a
+tapped task that is gone"), and it is live at every width.
+
+**Why.**
+- The router knows the shape of a task's page from another task's, and after a `router.refresh()` of every page
+  it had already seen. For a row that has just come into view it then sends one request, which brings the
+  loading screen and the page's head (title, viewport).
+- Next marks that head complete while it is still on its way. A tap in that moment takes it as the page's only
+  head (`createCacheNodeForSegment`, `EntryStatus.Pending`) and leaves out the one the page's own answer brings.
+- The head is drawn above every loading screen, so nothing at all is drawn before it is there. A request that
+  is slow or lost holds back a page that has long arrived; one that fails leaves it without its title.
+
+**How often.** Left to luck, 4 of 60 on `main`, and 8 and 9 of 60 on the two weak signal branches. With that one
+request held on purpose, every time: a task, a client, a person who may not be seen any more, a second quick tap.
+
+**Options.**
+- **End that request in the app once the page is there:** rejected. It also carries what other rows and the list
+  itself wait for, and they missed it for ten seconds.
+- **Never use a head that is still on its way:** rejected. The loading screen would come with no title and no
+  viewport at all until the page is there.
+- **The prefetched head first, then the page's own in its place:** built first, and rejected after the independent
+  reader's proof. The exchange mounts the title's Suspense boundary again, and React then holds the page's
+  content back for up to 300 ms.
+- **One line in the patch (chosen):** one head, settled by the prefetch or by the page's own answer, whichever comes
+  first, and it stays. No fetch is added, none is ended, there is no timer, and nothing can loop.
+
+**What it does not change.** A loading screen that had arrived before the tap (the ordinary case) is used as before.
+So is a title: one that was fetched ahead stays, even if the record was renamed since (a task's page sets its own).
+
+**What it costs, knowingly.**
+- A tap within about a tenth of a second of the row coming into view: the page's own answer can begin before its
+  loading screen's request is in. The loading screen then shows sooner and the content can come later, 0.3 s at
+  most (React's 300 ms rule again, now after the page's own title). Measured with nothing held, the database
+  150 ms away: a client's project 604 before and 740 ms with the line, a client 495 and 736, a task 463 and 412.
+  Tapped 150 ms after the request left: 597 and 606, 478 and 473, 415 and 419. The advisor took this on 23 Dec
+  2026: a moment, against a page that never appears.
+- When the page comes before its loading screen and nothing else on the way to it is there yet, the nearest loading
+  screen above it can show for a moment. Until now nothing was shown at all.
+
+**The guards.** `tests/next-patch.test.ts` runs the installed line in both builds: the page first, the prefetch first or
+failed, a head already at hand, and a page that is not asked for. `e2e/quick-tap.spec.ts` holds that one request at 1280, 375
+and 430 (lost, late, failed, first, renamed on the way, gone, no access, two quick taps, Back and the same tap
+again). On every Next upgrade it runs with the rest; the patch's header has the upstream issue to file.

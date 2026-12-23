@@ -462,6 +462,9 @@ No `rounded-xs`, `rounded-2xl` and above, no `rounded-[…]` (lint).
   the record's name as its title when the menu passes `title`, 44 px rows at 16 px, clear of the
   home indicator). From `md` up it is a floating menu (surface step 2). Pure CSS (`globals.css`), so
   the lazily loaded menus cost nothing more; back closes it first like any layer (§14.2 a).
+  **They open as the finger lifts** (`openOnLift`, 24 Dec 2026), never as it goes down: the sheet comes up over the low part of the
+  screen, and a press that opened it there also chose the line under the finger. Anything new that opens a layer from the bottom
+  edge opens on the click too.
 - **Tables scroll with the page (L2):** no inner scroll box; from `lg` the header row sticks under
   the top bar (`DataTable`). A phone shows cards instead of a table.
 - **One page grid (L1, V3).** Every page's content takes the main column's full width (the shell's

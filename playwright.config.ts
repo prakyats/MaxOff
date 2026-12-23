@@ -73,6 +73,7 @@ const AUTH_LINK_SPECS = /auth-link\.spec\.ts$/;
 // `tasks.spec.ts` and `type-first-tasks.spec.ts` (v6.0: New task, type first).
 const TASKS_SPECS = /tasks\.spec\.ts$/;
 const TASK_LISTS_SPECS = /task-lists\.spec\.ts$/;
+const MENU_ONE_TAP_SPECS = /menu-one-tap\.spec\.ts$/;
 const FREELANCERS_SPECS = /freelancers\.spec\.ts$/;
 const TASK_SETTINGS_SPECS = /task-settings\.spec\.ts$/;
 const TASK_REQUESTS_SPECS = /task-requests\.spec\.ts$/;
@@ -293,6 +294,7 @@ export default defineConfig({
         PULL_TO_REFRESH_SPECS,
         AUTH_LINK_SPECS,
         TASKS_SPECS,
+        MENU_ONE_TAP_SPECS,
         TASK_LISTS_SPECS,
         FREELANCERS_SPECS,
         TASK_SETTINGS_SPECS,
