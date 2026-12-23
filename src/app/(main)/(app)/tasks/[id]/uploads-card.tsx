@@ -165,6 +165,7 @@ export function UploadsCard(props: UploadsCardProps) {
     listed: props.pasted,
     says: props.says,
     connected: props.connected,
+    mayPaste: ways.drive,
     root,
   });
   const [panel, setPanel] = useState(false);

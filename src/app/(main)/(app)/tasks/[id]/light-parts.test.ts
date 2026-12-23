@@ -15,6 +15,7 @@ const PARTS = [
   "app/(main)/(app)/tasks/[id]/uploads-questions.tsx",
   "app/(main)/(app)/tasks/[id]/uploads-window.tsx",
   "modules/handin/components/adding-engine.ts",
+  "modules/handin/components/drive-link-taps.ts",
   "modules/tasks/components/task-chat.tsx",
   "modules/tasks/components/task-chat-composer.tsx",
   "modules/tasks/components/task-done-dialog.tsx",
