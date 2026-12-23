@@ -9,7 +9,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(58);
 
--- The reference copies: the SQL bodies exactly as before the migration.
+-- The reference copies: the SQL bodies exactly as before the migration. v7.5 (v75_owner_own_task) added
+-- one condition to task_visible and directory_visible_ids, so to their copies too: a client's Admin is not
+-- shown a task only the Owner is on (pgTAP 200 has the rule for each role; 'Guard 141 e' below is one).
 create function pg_temp.ref_current_member() returns setof public.members language sql stable security definer rows 1 set search_path = '' as $ref$
 select m.* from public.members m
   where m.id = auth.uid() and m.status = 'active' and m.engagement = 'permanent';
@@ -43,7 +45,10 @@ select exists (
                         and app.coordinator_of(f.id) = auth.uid())
            or (t.client_id is not null
                and (select app.has_permission('clients.edit_assigned'))
-               and t.client_id in (select app.admin_client_ids()))));
+               and t.client_id in (select app.admin_client_ids())
+               and not coalesce((select bool_and(om.role = 'owner') from public.task_assignees o
+                                 join public.members om on om.id = o.member_id
+                                 where o.task_id = t.id and o.removed_at is null), false))));
 $ref$;
 create function pg_temp.ref_client_visible(p_client_id uuid) returns boolean language sql stable security definer set search_path = '' as $ref$
 select exists (
@@ -101,7 +106,10 @@ with me as (
                          or a.member_id in (select ca.member_id from coordinated_active ca)))
        or (t.client_id is not null
            and (select app.has_permission('clients.edit_assigned'))
-           and t.client_id in (select app.admin_client_ids()))
+           and t.client_id in (select app.admin_client_ids())
+           and not coalesce((select bool_and(om.role = 'owner') from public.task_assignees o
+                             join public.members om on om.id = o.member_id
+                             where o.task_id = t.id and o.removed_at is null), false))
   ),
   named (id) as (
     select me.id from me

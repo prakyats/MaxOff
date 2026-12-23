@@ -749,7 +749,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "All tasks shows every open task and the latest finished ones.",
+              text: "All tasks shows every open task you can see, and the latest finished ones: the tasks you are on, the ones you made or check, and those on your clients. A task only the Owner is on is not listed, even on your client, unless you made it or check it. The Calendar shows when the Owner is busy.",
             },
             {
               kind: "steps",

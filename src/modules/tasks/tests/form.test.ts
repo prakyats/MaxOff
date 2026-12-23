@@ -113,6 +113,16 @@ describe("the task dialog's draft (4.3)", () => {
     expect(validateDraft(filled(), NORMAL, { creating: true, now: NOW })).toEqual({});
   });
 
+  it("says to check the year beside the date it is about (v7.5)", () => {
+    const at = { creating: true, now: NOW };
+    for (const dueDate of ["0026-10-02", "20266-10-02", "2100-01-02"]) {
+      const errors = validateDraft({ ...filled(), dueDate }, NORMAL, at);
+      expect(errors, dueDate).toEqual({ dueDate: "Check the year." });
+    }
+    const event = { ...filled(), taskTypeId: "shoot", eventDate: "20266-10-02" };
+    expect(validateDraft(event, SHOOT, at).eventDate).toBe("Check the year.");
+  });
+
   it("asks an event for its date and a sane window", () => {
     const event = { ...filled(), taskTypeId: "shoot" };
     expect(validateDraft(event, SHOOT, { creating: true, now: NOW }).eventDate).toBe(

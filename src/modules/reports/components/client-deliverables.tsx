@@ -3,6 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import { useState, useTransition } from "react";
 
+import { unlessSignedOut } from "@/core/auth/signed-out";
 import { cn } from "@/core/lib/utils";
 import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 import { DrillLink } from "@/core/ui/composites/drill-link";
@@ -98,14 +99,16 @@ export function ClientDeliverablesSummary({
     setPeriod(next);
     startTransition(async () => {
       const prior = previousPeriod(next);
-      const result = await readClientDeliverables({
-        clientId,
-        from: next.from,
-        to: next.to,
-        prevFrom: prior.from,
-        prevTo: prior.to,
-      });
-      if (result.ok && result.data) {
+      const result = await unlessSignedOut(
+        readClientDeliverables({
+          clientId,
+          from: next.from,
+          to: next.to,
+          prevFrom: prior.from,
+          prevTo: prior.to,
+        }),
+      );
+      if (result?.ok && result.data) {
         setSummary(result.data);
         setFailed(false);
       } else {

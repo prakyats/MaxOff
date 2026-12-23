@@ -6,6 +6,8 @@
 export const LOGIN_PATH = "/login";
 export const FORGOT_PASSWORD_PATH = "/forgot-password";
 export const SET_PASSWORD_PATH = "/set-password";
+/** Where a one-time link lands: a page with one button (3cB review). */
+export const CONFIRM_LINK_PATH = "/auth/confirm";
 /** Where an accepted invite lands: the profile, with a welcome (WORKFLOWS §1a). */
 export const WELCOME_PATH = "/me?welcome=1";
 
@@ -44,6 +46,18 @@ export function isUploadPagePath(pathname: string): boolean {
   // Any case: Next's header matcher is case-insensitive, so `/Upload` also skips the global CSP
   // rule (`EVERY_PATH_BUT_UPLOAD_PAGE`) and must get the proxy's strict one (review, 26 Nov).
   return pathname.toLowerCase() === UPLOAD_PAGE_PATH;
+}
+
+/**
+ * A file's address, never a page: Next's own assets, the PWA's files and images. The proxy leaves
+ * a request for one alone; its first matcher (`src/proxy.ts`) is this same expression, which Next
+ * needs written out there (`tests/proxy-paths.test.ts` holds the two together).
+ */
+const NOT_A_FILE =
+  /^\/((?!_next\/static|_next\/image|icons\/|favicon.ico|manifest.webmanifest|sw.js|.*\.(?:png|svg|ico|webp|txt)$).*)$/;
+
+export function isFilePath(pathname: string): boolean {
+  return !NOT_A_FILE.test(pathname);
 }
 
 export function isPublicPath(pathname: string): boolean {

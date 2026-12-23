@@ -44,12 +44,25 @@ const CODE_MAP: Readonly<Record<string, ErrorCode>> = {
   "22003": "VALIDATION", // numeric_value_out_of_range
   "22007": "VALIDATION", // invalid_datetime_format
   "22008": "VALIDATION", // datetime_field_overflow
+  "22P05": "VALIDATION", // untranslatable_character (a zero character)
 };
+
+/** Text no database column can hold (`core/lib/savable-text`), in any field that has no own check. */
+const CANT_BE_SAVED = "There's a character here that can't be saved. Remove it and try again.";
+
+/**
+ * PostgREST can't read the body: what we send is always JSON, so it holds half of a character. Any
+ * other request it can't take has the same code and other words, and is a bug of ours.
+ */
+function isUnreadableText(error: PostgresLikeError): boolean {
+  return error.code === "PGRST102" && /invalid json/i.test(error.message);
+}
 
 const CODE_MESSAGES: Readonly<Partial<Record<string, string>>> = {
   "23505": "This already exists.",
   "23503": "This is linked to another record, so the change isn't possible.",
   "22P02": "One of the values has the wrong format.",
+  "22P05": CANT_BE_SAVED,
 };
 
 /** An expired access token is not "sign in": the session is fine and the proxy renews it (6.6). */
@@ -74,6 +87,10 @@ export function mapPostgresError(error: PostgresLikeError): AppError {
 
   if (isJwtExpiredError(error)) {
     return new AppError("UNAUTHENTICATED", JWT_EXPIRED_MESSAGE, { cause: error });
+  }
+
+  if (isUnreadableText(error)) {
+    return new AppError("VALIDATION", CANT_BE_SAVED, { cause: error });
   }
 
   const code = CODE_MAP[error.code] ?? "INTERNAL";

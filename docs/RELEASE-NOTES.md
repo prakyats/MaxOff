@@ -4,6 +4,30 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.10.3: Text and date limits, and the Owner's own tasks (`v75-protections`)
+
+**Not released yet.** Ships on its own tag, after v4.10.2. No screen moves or looks different. Four expand-only migrations.
+
+### What anyone might notice
+- **"Check the year."** beside a date outside 2000 to 2100. What you typed stays there.
+- **Text limits.** Spaces at the two ends are taken off. A text with no limit of its own takes up to 5,000 characters, a
+  name in a list up to 200.
+- **Chat:** up to 60 messages in five minutes from one person on a task. The next waits in the box.
+- **A task only the Owner is on is the Owner's own.** An Admin sees it when they made it or check it; the Calendar and
+  People show that the Owner is busy.
+- **Alerts about a task go to the people who can open it.**
+- **When your session has ended,** a tap says "You're signed out" and keeps what you typed. Sign in brings you back to the
+  page.
+
+### What happens on its own
+- An upload link takes 120 files on their way at once; the next starts when one is done, or has stopped moving for 15
+  minutes. A handed-in file that has not finished in 8 days is let go, as a link's already was.
+- Error reports say what broke and where, without people's names, file names or amounts.
+- A rare "Couldn't reach MaxOff" on a good connection is gone: a tap that MaxOff passes on inside, right after one of its
+  timed jobs.
+
+**What the Crew will notice:** nothing, unless their session has ended while a page was open.
+
 ## v4.10.2: Every tap counts (`fix-taps-text`)
 
 **Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's short walk

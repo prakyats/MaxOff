@@ -286,7 +286,10 @@ describe("the server's start answer, for the engine", () => {
     expect(bannerOf([file({ waiting: "no_space" }), file({ waiting: "daily_limit" })], false)).toBe(
       "daily_limit",
     );
-    expect(bannerOf([file({ waiting: "busy" })], false)).toBe("too_many");
+    expect(bannerOf([file({ waiting: "too_many" })], false)).toBe("too_many");
+    // Waiting its turn is said in the file's own row (v7.5): nobody has to slow down.
+    expect(bannerOf([file({ waiting: "busy" })], false)).toBeNull();
+    expect(rowOf(file({ waiting: "busy" })).line).toContain("waiting its turn, starts by itself");
     expect(bannerOf([file({ waiting: "drive_unavailable" })], true)).toBe("stopped");
     expect(bannerOf([file()], false)).toBeNull();
   });
