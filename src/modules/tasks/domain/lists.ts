@@ -177,7 +177,10 @@ export type NeedsYouReason =
 export type NeedsYouItem = {
   row: TaskListRow;
   reason: NeedsYouReason;
-  /** Who has not noted it past the escalation time (for `not_noted`), longest first. */
+  /**
+   * Who has not noted it past the escalation time, longest first: for `not_noted`, and on a task that
+   * waits for this Admin's check (Done never waits for a note, WORKFLOWS §3.2, so both can be true).
+   */
   waitingOn: { memberId: string; hours: number }[];
   part: OwnPart;
 };
@@ -196,6 +199,19 @@ export function managesTask(row: TaskListRow, viewer: ListViewer): boolean {
     : row.createdBy === viewer.id;
 }
 
+/**
+ * A task handed in that waits for this Admin's check: theirs to approve, and never one they are on
+ * themselves (it goes to the Owner; the same rule as `task_counts().to_decide`).
+ */
+function isToCheck(row: TaskListRow, viewer: ListViewer, part: OwnPart): boolean {
+  return (
+    viewer.role === "admin" &&
+    row.state === "submitted" &&
+    row.approvingAdminId === viewer.id &&
+    !part.self
+  );
+}
+
 const HOUR = 3_600_000;
 
 export function needsYou(
@@ -203,10 +219,29 @@ export function needsYou(
   viewer: ListViewer,
   now: Date,
   escalation: Escalation,
+  {
+    toCheck = false,
+  }: {
+    /**
+     * The Tasks tab (owner, 22 Dec 2026: listed once): the tasks waiting for this Admin's check are
+     * rows here, with every detail, instead of a count here and the same tasks under Open tasks.
+     * Today keeps the count: its Approvals block has the rows.
+     */
+    toCheck?: boolean;
+  } = {},
 ): NeedsYouItem[] {
   const hours =
     viewer.role === "owner" ? escalation.ackEscalateOwnerHours : escalation.ackEscalateHours;
   const items: NeedsYouItem[] = [];
+  const notNotedPast = (row: TaskListRow) =>
+    activeAssignees(row.assignees)
+      .filter((a) => a.acknowledgedAt === null)
+      .map((a) => ({
+        memberId: a.memberId,
+        hours: Math.floor((now.getTime() - Date.parse(a.assignedAt)) / HOUR),
+      }))
+      .filter((a) => a.hours >= hours)
+      .sort((a, b) => b.hours - a.hours);
   for (const row of byDeadline(rows)) {
     // v1.9 W7: a held task leaves Needs you (its clocks stopped; the On hold line opens it).
     if (isFinal(row.state) || row.heldAt) continue;
@@ -223,20 +258,17 @@ export function needsYou(
       items.push({ row, reason: "to_approve", waitingOn: [], part });
       continue;
     }
+    if (toCheck && isToCheck(row, viewer, part)) {
+      items.push({ row, reason: "to_approve", waitingOn: notNotedPast(row), part });
+      continue;
+    }
     if (!managesTask(row, viewer)) continue;
     // Late work, still with its people; a task handed in waits in Approvals instead.
     if (!REVIEW_STATES.includes(row.state) && isOverdue(row, now)) {
       items.push({ row, reason: "overdue", waitingOn: [], part });
       continue;
     }
-    const waitingOn = activeAssignees(row.assignees)
-      .filter((a) => a.acknowledgedAt === null)
-      .map((a) => ({
-        memberId: a.memberId,
-        hours: Math.floor((now.getTime() - Date.parse(a.assignedAt)) / HOUR),
-      }))
-      .filter((a) => a.hours >= hours)
-      .sort((a, b) => b.hours - a.hours);
+    const waitingOn = notNotedPast(row);
     if (waitingOn.length > 0) items.push({ row, reason: "not_noted", waitingOn, part });
   }
   return items;
@@ -324,7 +356,8 @@ export function namedPerson(memberId: string, names: PersonNames): string {
  * A row's second line: the deadline, whose it is and the client label ("Due Thu 1 Oct, 6:00 pm ·
  * Asha · Sharma Weddings"). The viewer's own task leaves their name out, as does a row that names
  * its people on another line (`peopleSaid`, My Day's "With Meera"); a freelancer reads "Asha
- * (freelancer)" (ADR-0013: the mark wherever a person is named).
+ * (freelancer)" (ADR-0013: the mark wherever a person is named). `people`: everyone on it in place of
+ * the one name (an Admin's shoot under Needs you, `upcomingPeople`: it stands there alone).
  */
 export function rowMeta(
   row: Pick<TaskListRow, "dueAt" | "primaryOwnerId" | "clientId">,
@@ -332,12 +365,14 @@ export function rowMeta(
     viewerId: string;
     clientName: (clientId: string) => string | null;
     peopleSaid?: boolean;
+    people?: string | null;
   },
   /** What leads in place of the deadline: an event's "Today · 2:00 pm – 4:00 pm · Studio" (v6.5 S2). */
   lead?: string,
 ): string {
   const parts = [lead ?? deadlineLabel(row.dueAt)];
-  if (row.primaryOwnerId !== context.viewerId && !context.peopleSaid) {
+  if (context.people) parts.push(context.people);
+  else if (row.primaryOwnerId !== context.viewerId && !context.peopleSaid) {
     parts.push(namedPerson(row.primaryOwnerId, context));
   }
   const client = row.clientId ? context.clientName(row.clientId) : null;

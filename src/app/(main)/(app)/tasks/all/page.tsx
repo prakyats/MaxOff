@@ -8,13 +8,16 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import {
   activeAssignees,
   deadlineLabel,
-  eventLead,
+  dueBesideEvent,
+  eventDayTime,
+  eventOf,
   isOverdue,
   lateLabel,
   listFinishedTaskRows,
   listUnreadCounts,
   stateLabel,
   type TaskListRow,
+  upcomingWhen,
 } from "@/modules/tasks";
 import { type TaskListItem, TaskListTable } from "@/modules/tasks/components/task-list-table";
 import { TasksFreshOnReturn } from "@/modules/tasks/components/tasks-fresh-on-return";
@@ -33,7 +36,8 @@ const DESCRIPTION = `Every open task, and the latest ${FINISHED_LIMIT} finished 
  * drill-down: back returns to Tasks, §14.2 b, k). Every open task the viewer may see and the
  * latest finished ones, filtered by state (Open first), overdue, and for the Owner and Admins by
  * person, client, type and engagement. Staff see their own (RLS), a coordinator their freelancers'
- * too. Its "When" column holds a deadline, or an event task's day, time and place (v6.5 S2).
+ * too. Its "When" column holds a deadline, or an event task's day, time and place (v6.5 S2), with its
+ * deadline under them when that is not the event's end.
  */
 export default async function AllTasksPage() {
   const openRows = readOpenTasks();
@@ -62,6 +66,8 @@ export default async function AllTasksPage() {
   const item = (row: TaskListRow): TaskListItem => {
     const active = activeAssignees(row.assignees).map((a) => a.memberId);
     const owner = people.get(row.primaryOwnerId);
+    const event = eventOf(row);
+    const ownDue = dueBesideEvent(row, today);
     return {
       id: row.id,
       title: row.title,
@@ -69,8 +75,9 @@ export default async function AllTasksPage() {
       // The Owner reads a task waiting for them as what it asks of them (owner 2026-10-09).
       stateLabel: stateLabel(row, { finalApprover: can(viewer.role, "tasks.approve_final") }),
       dueAt: row.dueAt,
-      // v6.5 S2: an event task's "When" is its day, time and place, not its deadline.
-      dueLabel: eventLead(row, today) ?? deadlineLabel(row.dueAt),
+      // v6.5 S2: an event task's "When" is its day, time and place; its deadline when it is another time.
+      dueLabel: eventDayTime(row, today, { place: true }) ?? deadlineLabel(row.dueAt),
+      ownDeadline: event && ownDue ? { event: upcomingWhen(event, today), due: ownDue } : null,
       overdue: isOverdue(row, now),
       lateLabel: lateLabel(row, now),
       dueToday: toISTDate(row.dueAt) === today,

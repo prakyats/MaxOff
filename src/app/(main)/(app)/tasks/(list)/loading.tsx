@@ -5,89 +5,97 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { DayColumns, ThisWeekSkeleton } from "@/modules/dashboards";
 import { TaskRowsSkeleton, TaskSectionHeadingSkeleton } from "@/modules/tasks";
 
+import { OwnerTasksSkeleton } from "./owner-tasks";
+
 /**
- * The Tasks tab as it renders (4.5), traced per role (ARCHITECTURE §14.1). The Owner and Admins:
- * the header with "New task" (the FAB on a phone), "Needs you" with two rows that carry their
- * reason line, for Admins only "Upcoming shoots and visits" (v6.5 S2: two rows of one line each,
- * the Owner gets no section), the open tasks, then the two links deeper. Staff, "My tasks" with
- * "Suggest a task" (the FAB on a phone, 4.6): their own shoots and visits first (one row), two groups of rows (Not noted first, then a later one: the groups go
- * Not noted · Changes requested · Overdue · Due today · Upcoming, Kickoff 4 decision 25) and the
- * links, with "This week" (`ThisWeekSkeleton`) beside them from an 896 px content width and under
- * them below it, from `md` only (`DayColumns`' `laptopOnly`, PP-crew-7): the phone is unchanged. Every row is a `TaskRow`'s height and lines (`TaskRowsSkeleton`). In the `(list)`
- * group so it never wraps a task's page (the 2.9 rule). The `(app)` layout already read the member
- * for this request (`cache()`), so asking costs no query.
+ * The Tasks tab as it renders (4.5), traced per role (ARCHITECTURE §14.1; one design a role since the
+ * owner's approval of 22 Dec 2026). **The Owner:** Needs you's one-fact rows and the open tasks by
+ * day, in the page's own two columns (`OwnerTasksSkeleton`). **An Admin:** the header with "New
+ * task" (the FAB on a phone), "Needs you", "Upcoming shoots and visits", the open tasks, then the
+ * two links deeper; on a phone a name takes two lines (`wrapped`). **Staff, "My tasks"** with
+ * "Suggest a task" (the FAB on a phone, 4.6): their own shoots and visits first, then two groups of
+ * rows, each row with its third line (who is with them, what to hand in), and the links, in the
+ * page's own two columns from an 896 px content width; "This week" beside them is its heading and one
+ * quiet line, as most weeks have neither a holiday nor their leave. In the `(list)` group so it never
+ * wraps a task's page (the 2.9 rule). The `(app)` layout already read the member for this request
+ * (`cache()`), so asking costs no query.
  */
 export default async function Loading() {
   const member = await getCurrentMember();
-  const team = member !== null && can(member.role, "tasks.create");
-  // v6.5 S2: the Owner's Tasks get no "Upcoming shoots and visits"; Admins' and the Crew's do.
-  const upcoming = member !== null && member.role !== "owner";
+  if (member === null || !can(member.role, "tasks.create")) return <MyTasksLoading />;
+  const owner = member.role === "owner";
   return (
     <>
-      {team ? (
-        <PageHeader
-          title="Tasks"
-          description="What needs you, then every open task by deadline."
-          actions={<Skeleton aria-hidden data-slot="loading-fab" className="w-32" />}
-        />
-      ) : (
-        <PageHeader
-          title="My tasks"
-          description="The work given to you, and what's due next."
-          actions={<Skeleton aria-hidden data-slot="loading-fab" className="w-40" />}
-        />
-      )}
-      {team ? (
-        <div
-          role="status"
-          aria-busy="true"
-          aria-label="Loading tasks"
-          data-slot="loading-tasks"
-          className="flex min-w-0 flex-col gap-6"
-        >
-          <section className="flex min-w-0 flex-col gap-2">
-            <TaskSectionHeadingSkeleton />
-            <TaskRowsSkeleton rows={2} notes={2} label="Needs you" avatars />
-          </section>
-          {upcoming ? (
+      <PageHeader
+        title="Tasks"
+        description={owner ? undefined : "What needs you, then every open task by deadline."}
+        actions={<Skeleton aria-hidden data-slot="loading-fab" className="w-32" />}
+      />
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label="Loading tasks"
+        data-slot="loading-tasks"
+        className="flex min-w-0 flex-col gap-6"
+      >
+        {owner ? (
+          <OwnerTasksSkeleton />
+        ) : (
+          <>
             <section className="flex min-w-0 flex-col gap-2">
               <TaskSectionHeadingSkeleton />
-              <TaskRowsSkeleton rows={2} label="Upcoming shoots and visits" avatars />
+              <TaskRowsSkeleton rows={2} label="Needs you" avatars wrapped />
             </section>
-          ) : null}
-          <section className="flex min-w-0 flex-col gap-2">
-            <TaskSectionHeadingSkeleton />
-            <TaskRowsSkeleton rows={upcoming ? 3 : 4} label="Open tasks" avatars />
-          </section>
-          <LinksSkeleton />
-          <span className="sr-only">Loading tasks</span>
-        </div>
-      ) : (
-        <DayColumns
-          slot="loading-tasks"
-          loading="Loading tasks"
-          laptopOnly
-          week={<ThisWeekSkeleton />}
-          main={
-            <>
-              <section className="flex min-w-0 flex-col gap-2">
-                <TaskSectionHeadingSkeleton />
-                <TaskRowsSkeleton rows={1} label="Upcoming shoots and visits" />
-              </section>
-              <section className="flex min-w-0 flex-col gap-2">
-                <TaskSectionHeadingSkeleton />
-                <TaskRowsSkeleton rows={2} label="Not noted" />
-              </section>
-              <section className="flex min-w-0 flex-col gap-2">
-                <TaskSectionHeadingSkeleton />
-                <TaskRowsSkeleton rows={3} label="Due today" />
-              </section>
-              <LinksSkeleton />
-              <span className="sr-only">Loading tasks</span>
-            </>
-          }
-        />
-      )}
+            <section className="flex min-w-0 flex-col gap-2">
+              <TaskSectionHeadingSkeleton />
+              <TaskRowsSkeleton rows={2} label="Upcoming shoots and visits" avatars wrapped />
+            </section>
+            <section className="flex min-w-0 flex-col gap-2">
+              <TaskSectionHeadingSkeleton />
+              <TaskRowsSkeleton rows={3} label="Open tasks" avatars wrapped />
+            </section>
+            <LinksSkeleton />
+          </>
+        )}
+        <span className="sr-only">Loading tasks</span>
+      </div>
+    </>
+  );
+}
+
+function MyTasksLoading() {
+  return (
+    <>
+      <PageHeader
+        title="My tasks"
+        description="The work given to you, and what's due next."
+        actions={<Skeleton aria-hidden data-slot="loading-fab" className="w-40" />}
+      />
+      <DayColumns
+        slot="loading-tasks"
+        loading="Loading tasks"
+        laptopOnly
+        week={<ThisWeekSkeleton nothing />}
+        besideOnly
+        main={
+          <>
+            <section className="flex min-w-0 flex-col gap-2">
+              <TaskSectionHeadingSkeleton />
+              <TaskRowsSkeleton rows={1} notes={1} label="Upcoming shoots and visits" />
+            </section>
+            <section className="flex min-w-0 flex-col gap-2">
+              <TaskSectionHeadingSkeleton />
+              <TaskRowsSkeleton rows={2} notes={2} label="Not noted" />
+            </section>
+            <section className="flex min-w-0 flex-col gap-2">
+              <TaskSectionHeadingSkeleton />
+              <TaskRowsSkeleton rows={3} notes={3} label="Due today" />
+            </section>
+            <LinksSkeleton />
+            <span className="sr-only">Loading tasks</span>
+          </>
+        }
+      />
     </>
   );
 }
