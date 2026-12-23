@@ -62,6 +62,7 @@ create table public.drive_links (
   files_refused integer not null default 0,
   files_owned integer not null default 0,
   not_open integer not null default 0,
+  said_missing integer not null default 0,
   files_handed_in integer null,
   bytes_handed_in bigint null,
   next_at timestamptz null default now(),
@@ -102,6 +103,7 @@ revoke all on table public.drive_links from public, anon, authenticated;
 grant all on table public.drive_links to service_role;
 comment on table public.drive_links is
   'v5.5: one pasted Google Drive link of a task: what it is, how far its copy is, and what Drive holds of it. '
+  'said_missing: how many that can''t be copied somebody has read of, at the tap that started the copy or in the last notice. '
   'No API access: members read it through handin_versions, and every change is a function.';
 
 create table public.drive_link_items (
@@ -459,6 +461,8 @@ begin
     update public.drive_links
     set started_at = now(), started_by = r.actor, moved_at = now(), next_at = now(), stuck_at = null,
         state = case when state in ('counting', 'ready') then 'checking' else state end,
+        -- Counted: whoever says it has read how many can't be copied.
+        said_missing = case when state = 'ready' then files_refused + not_open else 0 end,
         -- Said while it was being counted: the folders listed already are listed again, too.
         round = case when rounds_done < round then round + 1 else round end
     where id = v.id returning * into v;
@@ -783,6 +787,14 @@ begin
     set state = 'failed', problem = case p_problem when 'private' then 'still_private' else 'copy_off' end, next_at = null, moved_at = now(),
         stuck_at = null
     where id = v.id;
+    -- MaxOff stops looking, and the task's Admins are told so (owner, 22 Dec 2026).
+    if v_task.state in ('todo', 'in_progress', 'changes_requested')
+       and app.drive_link_told(v, 'drive_link_needs_you', 'stopped ' || p_problem || ':' || app.today_ist()::text) then
+      perform app.drive_link_notice(v, app.upload_recipients(v.task_id), 'drive_link_needs_you', 'Drive link: ' || v_task.title,
+        case p_problem
+          when 'private' then 'The link stayed private for 7 days, so MaxOff stopped looking. Once it is open, tap Try again on the link.'
+          else 'Its owner kept copying off for 7 days, so MaxOff stopped looking. Once it is allowed, tap Try again on the link.' end);
+    end if;
     return;
   end if;
   update public.drive_links
@@ -1043,6 +1055,8 @@ set search_path = ''
 as $$
 declare
   v public.drive_links;
+  v_title text;
+  v_more integer;
 begin
   update public.drive_links l
   set files_refused = c.refused, files_copied = c.copied, bytes_copied = c.copied_bytes,
@@ -1070,6 +1084,16 @@ begin
       jsonb_build_object('files', v.files_copied, 'of', v.files_total, 'bytes', v.bytes_copied, 'not_copied', v.files_refused + v.not_open));
   end if;
   perform app.drive_link_late(v.id);
+  -- More is missing than was said before the copy, or told since: whoever pasted it is told, once (owner, 22 Dec 2026).
+  v_more := v.files_refused + v.not_open - v.said_missing;
+  select t.title into v_title from public.tasks t
+  where t.id = v.task_id and v.submission_id is null and t.state in ('todo', 'in_progress', 'changes_requested');
+  if v_more > 0 and v_title is not null then
+    update public.drive_links set said_missing = files_refused + not_open where id = v.id;
+    perform app.drive_link_notice(v, array[app.drive_link_person(v)], 'drive_link_needs_you', 'Drive link: ' || v_title,
+      format('%s %sfile%s couldn''t be copied. Tap the link to see which, then Try again.',
+             v_more, case when v.said_missing > 0 then 'more ' else '' end, case when v_more = 1 then '' else 's' end));
+  end if;
 end;
 $$;
 revoke all on function app.drive_link_finished(uuid) from public, anon, authenticated;

@@ -1509,6 +1509,7 @@ export type Database = {
           relists: number;
           round: number;
           rounds_done: number;
+          said_missing: number;
           source_id: string;
           source_key_sealed: string | null;
           started_at: string | null;
@@ -1568,6 +1569,7 @@ export type Database = {
           relists?: number;
           round?: number;
           rounds_done?: number;
+          said_missing?: number;
           source_id: string;
           source_key_sealed?: string | null;
           started_at?: string | null;
@@ -1627,6 +1629,7 @@ export type Database = {
           relists?: number;
           round?: number;
           rounds_done?: number;
+          said_missing?: number;
           source_id?: string;
           source_key_sealed?: string | null;
           started_at?: string | null;

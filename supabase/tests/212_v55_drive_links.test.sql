@@ -7,7 +7,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(395);
+select plan(407);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -465,7 +465,16 @@ select is(pg_temp.next('shut') ->> 'do', 'look', 'the next day');
 select pg_temp.reports('shut', 'looked', $$'{"problem": "private"}'$$);
 select is(pg_temp.told('crew2', 'drive_link_needs_you'), 1::bigint, 'still closed: nothing more is said');
 update public.drive_links set waiting_since = now() - interval '7 days' where id = pg_temp.fx('shut');
+savepoint seventh_day;
+update public.tasks set state = 'submitted' where id = pg_temp.fx('trouble');
+select is(pg_temp.reports('shut', 'looked', $$'{"problem": "private"}'$$) || ' ' || pg_temp.told('adm_c', 'drive_link_needs_you'), 'failed 0',
+  'seven days, and the task was marked done meanwhile: it stops, and nobody is told');
+rollback to savepoint seventh_day;
 select is(pg_temp.reports('shut', 'looked', $$'{"problem": "private"}'$$), 'failed', 'after seven days it stops looking');
+select is(pg_temp.told('adm_c', 'drive_link_needs_you') * 10 + pg_temp.told('crew2', 'drive_link_needs_you'), 11::bigint,
+  'the task''s Admin is told so once, and whoever pasted it isn''t asked again');
+select is(pg_temp.words('adm_c', 'drive_link_needs_you'),
+  'Drive link: Links 212 trouble / The link stayed private for 7 days, so MaxOff stopped looking. Once it is open, tap Try again on the link.', 'in these words');
 select is(pg_temp.does('crew2', 'retry', 'shut'), 'yes', 'Try again looks once more');
 select is(pg_temp.reports('shut', 'looked', $$'{"kind": "folder", "name": "Now open"}'$$), 'counting', 'open now: counted');
 select is(pg_temp.lists('shut', 'shut', array[]::text[]), '0', 'and empty');
@@ -1409,6 +1418,11 @@ create function pg_temp.days_pass(k text, days integer) returns void language sq
   set answers = split_part(answers, ':', 1) || ':' || (split_part(answers, ':', 2)::date - days), sent_at = sent_at - days * interval '1 day'
   where link_id = pg_temp.fx(k) and kind = 'drive_link_needs_you';
 $$;
+-- What somebody's notices about one task say, the newest wording rules aside: the words alone, in order.
+create function pg_temp.said(who text, task text) returns text[] language sql stable security definer as $$
+  select coalesce(array_agg(n.body order by n.body), '{}') from public.notifications n
+  where n.recipient_id = pg_temp.fx(who) and n.kind = 'drive_link_needs_you' and n.entity_id = pg_temp.fx(task);
+$$;
 -- A task of its own with one file being copied.
 create function pg_temp.copying(k text, size bigint) returns void language plpgsql as $$
 begin
@@ -1447,6 +1461,9 @@ select pg_temp.next('shut');
 select pg_temp.lists('shut', 'shut', array['a.mp4:file:10', 'b.mp4:file:10'], '{"a.mp4": {"can_copy": false}, "b.mp4": {"can_copy": false}}');
 select pg_temp.next('shut');
 select is((select row(state, problem, next_at)::text from pg_temp.l('shut')), row('failed', 'copy_off', null::timestamptz)::text, 'after seven days only Try again looks');
+select is(pg_temp.said('adm_c', 't'),
+  array['Its owner kept copying off for 7 days, so MaxOff stopped looking. Once it is allowed, tap Try again on the link.'],
+  'and the task''s Admin is told that MaxOff stopped');
 rollback to savepoint sixth_day;
 -- Try again while its owner still has copying off
 select is(pg_temp.does('crew', 'retry', 'shut'), 'yes', 'Try again');
@@ -1625,6 +1642,57 @@ end;
 $$;
 select is((select count(*) from public.drive_link_items where link_id = pg_temp.fx('deep') and length(name) = 500), 7::bigint, 'seven folders deep, each with a name of 500 letters');
 rollback to savepoint long_names;
+
+-- Not all of it could be copied: told only when more is missing than was said before the copy ------------------------------------------------
+create function pg_temp.copied_with(k text, item text) returns void language plpgsql as $$
+begin
+  perform pg_temp.holds(k);
+  perform pg_temp.reports(k, 'looked', format('%L', '{"kind": "folder", "name": "Some"}'));
+  perform pg_temp.lists(k, k, array['a.mp4:file:10', 'b.mp4:file:20', 'shut.mp4:file:30'], '{"shut.mp4": {"can_copy": false}}');
+  perform pg_temp.next(k);
+  perform pg_temp.reports(k, 'placed', '''task-folder'', ''sub-a''');
+  perform pg_temp.next(k);
+  perform pg_temp.reports(k, 'made', format('array[%L]::uuid[]', (pg_temp.i(k, k)).id));
+  perform pg_temp.next(k);
+  perform pg_temp.copies(k, 'a.mp4');
+  if item = 'b.mp4' then perform pg_temp.copies(k, 'b.mp4');
+  else perform pg_temp.reports(k, 'missed', format('%L, ''gone''', (pg_temp.i(k, 'b.mp4')).id)); end if;
+  perform pg_temp.next(k);
+  perform pg_temp.lets_go(k);
+end;
+$$;
+select pg_temp.make('part', 'crew', array['crew', 'crew2']);
+savepoint not_all;
+select pg_temp.pastes('some', 'crew2', 'part');
+select pg_temp.holds('some');
+select pg_temp.reports('some', 'looked', $$'{"kind": "folder", "name": "Some"}'$$);
+select pg_temp.lists('some', 'some', array['a.mp4:file:10', 'b.mp4:file:20', 'shut.mp4:file:30'], '{"shut.mp4": {"can_copy": false}}');
+select pg_temp.next('some');
+select pg_temp.lets_go('some');
+select is((select state || ' ' || files_refused from pg_temp.l('some')), 'ready 1', 'counted: one can''t be copied, and it says so before anybody says "copy it"');
+select pg_temp.does('crew2', 'start', 'some');
+savepoint counted;
+select pg_temp.copied_with('some', 'b.mp4');
+select is((select state || ' ' || files_refused from pg_temp.l('some')) || ' ' || pg_temp.said('crew2', 'part')::text, 'partly 1 {}', 'the one that was said is the one that is missing: no message');
+rollback to savepoint counted;
+select pg_temp.copied_with('some', 'nothing more');
+select is((select state || ' ' || files_refused from pg_temp.l('some')), 'partly 2', 'a clip was deleted at its source while it was being copied');
+select is(pg_temp.said('crew2', 'part'), array['1 more file couldn''t be copied. Tap the link to see which, then Try again.'], 'whoever pasted it is told of that one');
+select is(pg_temp.said('crew', 'part') || pg_temp.said('adm_c', 'part'), '{}'::text[], 'and only they');
+select pg_temp.does('crew2', 'retry', 'some');
+select pg_temp.copied_with('some', 'nothing more');
+select is(array_length(pg_temp.said('crew2', 'part'), 1), 1, 'tried again with the same end: not said twice');
+rollback to savepoint counted;
+update public.tasks set state = 'submitted' where id = pg_temp.fx('part');
+select pg_temp.copied_with('some', 'nothing more');
+select is((select state || ' ' || files_refused from pg_temp.l('some')) || ' ' || pg_temp.said('crew2', 'part')::text, 'partly 2 {}', 'after Mark done nobody is asked for anything');
+rollback to savepoint not_all;
+-- "Copy it" said at once: nothing had been said before the copy.
+select pg_temp.pastes('some', 'crew2', 'part');
+select pg_temp.does('crew2', 'start', 'some');
+select pg_temp.copied_with('some', 'nothing more');
+select is(pg_temp.said('crew2', 'part'), array['2 files couldn''t be copied. Tap the link to see which, then Try again.'], 'started before it was counted: all that is missing is said');
+rollback to savepoint not_all;
 
 -- Nothing about a link in what people read ---------------------------------------------------------------------------------------------------
 select is((select count(*) from public.activity_log where (meta::text || diff::text) ~ '(src-|made-|task-folder|sub-a)')
