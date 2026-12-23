@@ -18,6 +18,7 @@ import {
   loadThisWeek,
   LoadThisWeek,
   lowerIsBetterWords,
+  tileNote,
   MyClientsCard,
   onTimeTrendWords,
   oldestStuckClient,
@@ -196,17 +197,24 @@ export async function AdminReport({ period }: { viewer: CurrentMember; period: P
             tiles={[
               {
                 slot: "admin-tile-rework",
-                label: "Rework",
+                label: "Sent back for changes",
                 value: percentWords(reworkNow),
-                note:
-                  lowerIsBetterWords(reworkNow, reworkBefore, pct) ??
-                  (reworkNow === null ? "Nothing handed in" : "Sent back, of hand-ins"),
+                note: tileNote(
+                  lowerIsBetterWords(reworkNow, reworkBefore, pct),
+                  reworkNow,
+                  "Nothing handed in",
+                  "of what was handed in",
+                ),
               },
               {
                 slot: "admin-tile-ack",
-                label: "Acknowledgement lag",
+                label: "Task Noted after",
                 value: ackNow === null ? "—" : hoursWords(ackNow),
-                note: lowerIsBetterWords(ackNow, ackBefore, hoursWords) ?? "No tasks noted",
+                note: tileNote(
+                  lowerIsBetterWords(ackNow, ackBefore, hoursWords),
+                  ackNow,
+                  "No tasks noted",
+                ),
               },
               {
                 slot: "admin-tile-overdue",
@@ -220,7 +228,11 @@ export async function AdminReport({ period }: { viewer: CurrentMember; period: P
                 slot: "admin-tile-on-time",
                 label: "Handed in on time",
                 value: percentWords(onTimeNow),
-                note: higherIsBetterWords(onTimeNow, onTimeBefore, pct) ?? "Nothing handed in",
+                note: tileNote(
+                  higherIsBetterWords(onTimeNow, onTimeBefore, pct),
+                  onTimeNow,
+                  "Nothing handed in",
+                ),
               },
             ]}
           />

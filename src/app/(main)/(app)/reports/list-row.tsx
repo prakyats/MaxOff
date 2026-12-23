@@ -38,6 +38,14 @@ export const MORE_REPORTS: readonly OwnerReport[] = Object.freeze([
     description: "Everything, for your AI assistant",
     permission: "reports.all",
   },
+  {
+    key: "speed",
+    label: "App speed",
+    href: "/reports/speed",
+    // Approved with the page (owner 23 Dec 2026).
+    description: "How fast screens open on the team’s phones",
+    permission: "reports.all",
+  },
 ]);
 
 /** The landing's cards: one column on a phone (Work, Tasks, Team, Money), 2 × 2 on a laptop. */

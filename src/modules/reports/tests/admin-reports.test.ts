@@ -16,6 +16,7 @@ import {
   overdueNamesWords,
   reworkShare,
   shortHours,
+  tileNote,
 } from "../domain/admin-reports";
 import { EMPTY_BOARD, sumBoard } from "../domain/owner-reports";
 import { monthOf } from "../domain/work-report";
@@ -94,6 +95,14 @@ describe("the Admin's clients card", () => {
     expect(lowerIsBetterWords(12, 9, shortHours)).toBe("worse, was 9 h");
     expect(lowerIsBetterWords(9, 9.2, shortHours)).toBe("same as before");
     expect(lowerIsBetterWords(null, 9, shortHours)).toBeNull();
+    // A tile's words: never "Nothing handed in" under a figure (live until 23 Dec 2026).
+    expect(tileNote("better, was 60%", 77, "Nothing handed in")).toBe("better, was 60%");
+    expect(tileNote(null, 77, "Nothing handed in")).toBe("nothing to compare with yet");
+    expect(tileNote(null, 0, "Nothing handed in")).toBe("nothing to compare with yet");
+    expect(tileNote(null, null, "Nothing handed in")).toBe("Nothing handed in");
+    expect(tileNote(null, 12, "Nothing handed in", "of what was handed in")).toBe(
+      "of what was handed in",
+    );
     expect(higherIsBetterWords(86, 81, (v) => `${v}%`)).toBe("better, was 81%");
     expect(higherIsBetterWords(70, 81, (v) => `${v}%`)).toBe("worse, was 81%");
   });

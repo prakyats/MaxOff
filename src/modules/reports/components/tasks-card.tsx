@@ -1,5 +1,7 @@
+import { Fact, FactLine, FactLineSkeleton } from "@/core/ui/composites/fact-line";
 import {
   LANDING_CELLS,
+  LANDING_LINE,
   LandingBar,
   LandingBarSkeleton,
   LandingCard,
@@ -52,6 +54,8 @@ export function TasksCard({
           slot="tasks-most-open"
           quiet={month.openTop.length === 0}
           page="Tasks by person"
+          lines={2}
+          label={`${mostOpenWords(month.openTop)}, Tasks by person`}
         >
           {mostOpenWords(month.openTop)}
         </LandingRow>
@@ -67,8 +71,15 @@ export function TasksCard({
           label={`${month.dueDone} of ${month.due} due this month done`}
         />
         <p className="text-muted-foreground text-xs" data-slot="tasks-late">
-          {lateWords(month.completedLate)}
+          <LateLine late={month.completedLate} />
         </p>
+        <FactLine slot="tasks-line" className={LANDING_LINE}>
+          <Fact figure={onTime === null ? "—" : `${onTime}%`}>
+            {" "}
+            on time · {onTimeWords(month, lastMonthShort)}
+          </Fact>
+          <Fact figure={month.revisionLoops}> sent back for changes</Fact>
+        </FactLine>
       </div>
       <div className={LANDING_CELLS}>
         <LandingCell
@@ -87,6 +98,21 @@ export function TasksCard({
   );
 }
 
+/**
+ * "6 completed late this month · employees, by primary owner". On a phone the second half always takes
+ * a line of its own: whether it fitted beside the first hung on the figure, and the page moved.
+ */
+function LateLine({ late }: { late: number }) {
+  const [count, who] = lateWords(late).split(" · ");
+  return (
+    <>
+      {count}
+      <span className="max-md:sr-only"> · </span>
+      <span className="max-md:block">{who}</span>
+    </>
+  );
+}
+
 /** The Tasks card while it reads: the header, the hero, its bar and line, two cells, one row. */
 export function TasksCardSkeleton() {
   return (
@@ -96,7 +122,7 @@ export function TasksCardSkeleton() {
       footerFollows
       link={PEOPLE_LINK}
       busy
-      footer={<LandingRowSkeleton width="w-48" />}
+      footer={<LandingRowSkeleton width="w-48" lines={2} />}
     >
       <div aria-hidden className="flex flex-col gap-1.5">
         <LandingHeroSkeleton />
@@ -104,9 +130,13 @@ export function TasksCardSkeleton() {
         {/* The line's words unseen, so it wraps where the card's does. */}
         <p className="text-xs">
           <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-            {lateWords(0)}
+            <LateLine late={0} />
           </span>
         </p>
+        <FactLineSkeleton
+          className={LANDING_LINE}
+          words={["67% on time · 12 of 18 · 70% by now in Nov", "0 sent back for changes"]}
+        />
       </div>
       <div className={LANDING_CELLS}>
         <LandingCellSkeleton />

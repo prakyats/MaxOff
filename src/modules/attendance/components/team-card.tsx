@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 
+import { Fact, FactLine, FactLineSkeleton } from "@/core/ui/composites/fact-line";
 import {
   LANDING_CELLS,
+  LANDING_LINE,
   LandingBar,
   LandingBarSkeleton,
   LandingCard,
@@ -71,6 +73,16 @@ export function TeamCard({
             </span>
           ))}
         </p>
+        <FactLine slot="team-line" className={LANDING_LINE}>
+          <Fact figure={team.late.days}>
+            {team.late.days === 1 ? " late start" : " late starts"}
+            {team.late.second ? <> · {team.late.second}</> : null}
+          </Fact>
+          <Fact figure={team.overtime.notes}>
+            {team.overtime.notes === 1 ? " overtime note" : " overtime notes"}
+            {team.overtime.second ? <> · {team.overtime.second}</> : null}
+          </Fact>
+        </FactLine>
       </div>
       <div className={LANDING_CELLS}>
         <LandingCell
@@ -106,6 +118,10 @@ export function TeamCardSkeleton() {
         <span className="flex h-4 items-center">
           <Skeleton className="h-3 w-52 max-w-full" />
         </span>
+        <FactLineSkeleton
+          className={LANDING_LINE}
+          words={["9 late starts · most: Ravi Kumar 2", "2 overtime notes · 2 earned comp leave"]}
+        />
       </div>
       <div className={LANDING_CELLS}>
         <LandingCellSkeleton />

@@ -59,11 +59,12 @@ export default function Loading() {
               </span>
               <span className="text-right text-xs">
                 <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-                  {ghostText("7 claims · 2 from earlier months")}
+                  {ghostText("4 claims · 2 earlier")}
                 </span>
               </span>
             </div>
-            <div className={PAY_LIST}>
+            {/* Four rows' room and no more on a laptop: at 1024 px the unseen words wrap the button. */}
+            <div className={cn(PAY_LIST, "lg:max-h-[calc(16rem+3px)] lg:overflow-hidden")}>
               {/* Each row's words drawn unseen, so it grows and wraps as a real row does. */}
               {[0, 1, 2, 3].map((row) => (
                 <div key={row} className={PAY_ROW}>

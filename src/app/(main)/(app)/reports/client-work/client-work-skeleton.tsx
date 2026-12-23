@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { ByClientSkeleton } from "@/modules/reports";
 
 /**
@@ -6,9 +8,12 @@ import { ByClientSkeleton } from "@/modules/reports";
  */
 export function ClientWorkSkeleton({
   slot = "loading-client-work-report",
+  strip,
 }: {
   /** The route's `loading.tsx` passes its own, so the page's streamed fallback is the only one. */
   slot?: string;
+  /** The four facts' line, by the period asked for. */
+  strip: ReactNode;
 }) {
-  return <ByClientSkeleton slot={slot} />;
+  return <ByClientSkeleton slot={slot} strip={strip} />;
 }

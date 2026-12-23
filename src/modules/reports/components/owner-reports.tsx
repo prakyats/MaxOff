@@ -11,7 +11,6 @@ import {
   SummaryMoreSkeleton,
   RANGE_LINK_CLASS,
 } from "./client-deliverables-view";
-import { TeamStripSkeleton } from "./by-client";
 import { ADMIN_COUNTS, JUMP_ROW_CLASS, RING_SIZE } from "./glance";
 
 import {
@@ -239,11 +238,18 @@ export function ClientDeliverablesSkeleton({
  * the approved card's shape (1 Dec 2026: header, ring and four counts, the bar, the month clock,
  * the facts row and three 44 px client rows).
  */
-export function AdminWorkSkeleton({ slot = "loading-by-admin" }: { slot?: string }) {
+export function AdminWorkSkeleton({
+  slot = "loading-by-admin",
+  strip,
+}: {
+  slot?: string;
+  /** The four facts' line: `TeamStripSkeleton`, or `PendingTeamStrip` on a loading screen. */
+  strip: ReactNode;
+}) {
   return (
     <div role="status" aria-busy="true" data-slot={slot} className="flex min-w-0 flex-col gap-3">
       <span className="sr-only">Loading the report</span>
-      <TeamStripSkeleton />
+      {strip}
       {/* The jump list: one 44 px line per Admin (dot, name, bar, done/planned). */}
       <div className="border-border bg-card rounded-lg border" data-slot="loading-admin-jump">
         {[0, 1, 2].map((line) => (
