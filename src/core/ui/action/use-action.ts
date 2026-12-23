@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
+import { isSignedOutError } from "@/core/auth/signed-out";
 import { announceAppUpdated } from "@/core/ui/connection/app-updated";
 import { commitLayer, noteCommitted } from "@/core/ui/overlay/overlay-history";
 
@@ -61,6 +62,8 @@ export type ActionOptions = {
  * - **a tab older than the deployment**: an action the server no longer has (version skew) is
  *   not an error screen: the form keeps its values and "MaxOff was updated · Reload" appears
  *   (`stale-deploy.ts`, `AppUpdatedNotice`). It is never re-sent.
+ * - **a session that has ended**: the form keeps its values too, and "You're signed out · Sign in"
+ *   appears (`core/auth/signed-out.ts`, `noteActionAnswer`).
  *
  * `fn` does what the handler did before: calls the action and handles its `Result` (a refusal
  * is a `Result`, not a throw). Anything else it throws still goes to the error boundary.
@@ -126,6 +129,10 @@ export function useAction<Args extends unknown[]>(
         if (isStaleDeployError(error)) {
           last.current = null;
           announceAppUpdated();
+          return;
+        }
+        if (isSignedOutError(error)) {
+          last.current = null;
           return;
         }
         if (!isNetworkError(error)) throw error;

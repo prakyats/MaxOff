@@ -348,6 +348,13 @@ select app.notify(array[pg_temp.fx('staff1')], 'expense_decided', 'Expense claim
   'expense_claims', '00000000-0000-4000-8000-000000012101', '{}'::jsonb, pg_temp.fx('owner'));
 select app.notify(array[pg_temp.fx('staff2')], 'expense_decided', 'Expense claim rejected', null, '/leave/expenses',
   'expense_claims', '00000000-0000-4000-8000-000000012102', '{}'::jsonb, pg_temp.fx('owner'));
+-- v7.5: a real task with staff1 on it: an alert about a task is written for somebody who can open it.
+insert into public.tasks (id, org_id, title, task_type_id, priority, due_at, created_by, primary_owner_id)
+select '00000000-0000-4000-8000-000000012103', pg_temp.fx('org'), 'Fixture', t.id, 'medium', now() + interval '1 day',
+       pg_temp.fx('owner'), pg_temp.fx('staff1')
+from public.task_types t where t.org_id = pg_temp.fx('org') and t.name = 'Normal';
+insert into public.task_assignees (task_id, member_id, is_primary)
+values ('00000000-0000-4000-8000-000000012103', pg_temp.fx('staff1'), true);
 select app.notify(array[pg_temp.fx('staff1')], 'task_changes_requested', 'Changes requested', null, null,
   'tasks', '00000000-0000-4000-8000-000000012103', '{}'::jsonb, pg_temp.fx('owner'));
 select is((select n.no_email from public.notifications n where n.kind = 'expense_decided' and n.recipient_id = pg_temp.fx('staff1')),

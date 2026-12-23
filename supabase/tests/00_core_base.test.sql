@@ -229,6 +229,8 @@ insert into app_internal values
   -- v6.5: the day someone on leave is back (migration v65_team_view_reads, pgTAP 192), read by
   -- member_people_glance() only, as app.leave_covering
   ('member_back_on'),
+  -- v7.5: the limits on write, trigger functions nobody calls (migration v75_write_limits, pgTAP 202)
+  ('write_texts'), ('write_dates'), ('write_comment_pace'),
   -- v5.5 (ADR-0020): the shared half of drive_connect_complete's two signatures, which run as its owner
   -- (migration drive_two_google_apps, pgTAP 211)
   ('drive_connect_store');
@@ -252,7 +254,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 174::bigint,
+             and p.proname in (select name from app_internal)), 177::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { toast } from "sonner";
 
+import { unlessSignedOut } from "@/core/auth/signed-out";
 import type { Result } from "@/core/errors";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
@@ -19,8 +20,10 @@ import { parseAmount } from "../domain/claims";
  * the database checks it; changing it never touches a claim already made.
  */
 export function ReceiptAboveForm({ receiptAbove }: { receiptAbove: number }) {
+  // Controlled, like the pay day's: an amount that wasn't saved stays in the field.
+  const [amount, setAmount] = useState(String(receiptAbove));
   const [state, formAction, pending] = useActionState(
-    async (_previous: Result<null> | null, formData: FormData) => {
+    async (previous: Result<null> | null, formData: FormData) => {
       const text = String(formData.get("receiptAbove") ?? "").trim();
       const value = text === "0" ? 0 : parseAmount(text);
       if (value === null) {
@@ -33,7 +36,8 @@ export function ReceiptAboveForm({ receiptAbove }: { receiptAbove: number }) {
           },
         } satisfies Result<null>;
       }
-      const result = await updateExpenseReceiptAbove({ receiptAbove: value });
+      const result = await unlessSignedOut(updateExpenseReceiptAbove({ receiptAbove: value }));
+      if (!result) return previous;
       if (result.ok) toast.success("Receipt amount saved");
       return result;
     },
@@ -57,7 +61,8 @@ export function ReceiptAboveForm({ receiptAbove }: { receiptAbove: number }) {
             name="receiptAbove"
             inputMode="decimal"
             autoComplete="off"
-            defaultValue={String(receiptAbove)}
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
             className="max-w-40"
             required
           />

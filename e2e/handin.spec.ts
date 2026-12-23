@@ -837,6 +837,12 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     serviceSelect<{ id: string; name: string; state: string }>(
       `handin_files?task_id=eq.${taskId}&select=id,name,state&order=created_at,name`,
     );
+  /**
+   * How each stands. Asked until it is so where a file was sent: the page says "In Drive" as soon as
+   * Google has the file, and the server hears it a moment later.
+   */
+  const states = async (taskId: string) =>
+    (await recorded(taskId)).map((file) => `${file.name} ${file.state}`);
   /** The hand-in files the fake Drive holds (its folders have other names). */
   const driveNames = async () =>
     (await fakeState()).files.map((file) => file.name).filter((name) => name.startsWith("v1 - "));
@@ -879,12 +885,9 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     await inDrive(page, "again (2).jpg");
     await expect(band).toHaveCount(0);
     expect(await driveNames()).toEqual(["v1 - again (2).jpg"]);
-    const after = (await recorded(taskId)).map((file) => `${file.name} ${file.state}`);
-    expect(after.sort()).toEqual([
-      "again.jpg done",
-      "again.jpg left_out",
-      "stays-out.jpg left_out",
-    ]);
+    await expect
+      .poll(async () => (await states(taskId)).sort())
+      .toEqual(["again.jpg done", "again.jpg left_out", "stays-out.jpg left_out"]);
   });
 
   test("left out as it asks Google once more after a wait: it stays out", async ({
@@ -940,10 +943,7 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     await inDrive(page, "next.jpg");
     await expect(band).toHaveCount(0);
     expect(await driveNames()).toEqual(["v1 - next.jpg"]);
-    expect((await recorded(taskId)).map((file) => `${file.name} ${file.state}`)).toEqual([
-      "late.jpg left_out",
-      "next.jpg done",
-    ]);
+    await expect.poll(() => states(taskId)).toEqual(["late.jpg left_out", "next.jpg done"]);
   });
 
   test("left out on another device in the middle of its upload: it stops and stays out", async ({
@@ -987,9 +987,7 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     });
     await expect(card(page).locator('[data-slot="handin-keep-open"]')).toHaveCount(0);
     expect(await driveNames()).toEqual([]);
-    expect((await recorded(taskId)).map((file) => `${file.name} ${file.state}`)).toEqual([
-      "half.jpg left_out",
-    ]);
+    expect(await states(taskId)).toEqual(["half.jpg left_out"]);
   });
 
   test("Leave out from the list's own Uploading row: the file shows once at every moment, then counts as left out", async ({
