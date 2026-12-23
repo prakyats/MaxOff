@@ -220,3 +220,15 @@ export async function sendByLink(page: Page, link: string, name: string): Promis
   await expect(outside.locator('[data-slot="upload-thanks"]')).toContainText(`Thanks, ${name}`);
   await context.close();
 }
+
+/**
+ * Back to MaxOff's window until somebody outside is there. The alert is for the task's Admins, so the Owner's
+ * page reads itself on a return, at most every 5 seconds: opening the sender's window was one too, and may
+ * have been just now.
+ */
+export async function comeBackTo(page: Page, sender: Locator): Promise<void> {
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(sender).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
+}
