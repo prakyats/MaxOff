@@ -116,12 +116,16 @@ describe("the panel", () => {
   });
 
   it("gives the days' range, leaving out those with too few openings", () => {
-    expect(speedRange([null, 287, 344, null])).toBe("287 to 344 ms");
-    expect(speedRange([null, 340])).toBe("340 ms");
-    expect(speedRange([null, null])).toBeNull();
-    expect(daysLabel([287, 344, null])).toBe(
+    const today = "2026-12-23";
+    expect(speedRange([null, 287, 344, null], today)).toBe("287 to 344 ms");
+    expect(speedRange([340, 340], today)).toBe("340 ms");
+    expect(speedRange([null, null], today)).toBeNull();
+    // One day alone is named: the figure stands under the first day's date.
+    expect(speedRange([null, 340], today)).toBe("340 ms today");
+    expect(speedRange([340, null, null], today)).toBe("340 ms on 21 Dec");
+    expect(daysLabel([287, 344, null], today)).toBe(
       "The last 14 days: 287 to 344 ms, over the limit on 1 day",
     );
-    expect(daysLabel([287])).toBe("The last 14 days: 287 ms, no day over the limit");
+    expect(daysLabel([287], today)).toBe("The last 14 days: 287 ms today, no day over the limit");
   });
 });

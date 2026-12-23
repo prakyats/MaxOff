@@ -171,12 +171,16 @@ function Panel({ screen, today }: { screen: SpeedScreen; today: ISODate }) {
 
 /** One bar a day, the limit a dashed line across; a day with too few openings keeps its place, empty. */
 function Days({ days, today }: { days: SpeedScreen["days"]; today: ISODate }) {
-  const range = speedRange(days);
+  const range = speedRange(days, today);
   if (range === null) return <p>No day has enough openings to say.</p>;
   const most = Math.max(SPEED_LIMIT_MS, ...days.map((ms) => ms ?? 0));
   return (
     <>
-      <div role="img" aria-label={daysLabel(days)} className="relative flex h-28 items-end gap-1">
+      <div
+        role="img"
+        aria-label={daysLabel(days, today)}
+        className="relative flex h-28 items-end gap-1"
+      >
         {days.map((ms, index) => (
           <span
             key={index}

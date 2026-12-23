@@ -30,7 +30,7 @@ v4.16.0, branch `calm-reports-alone`, on `main` after v4.15.1 and before One Upl
 - **The buttons on a phone:** a longer name ("November 2026", a week's date) sends Week · Month · Custom under it, as wide as the page; the arrows never move.
 - **Most open, a phone:** 20 px taller than drawn, so that two full names have room (owner, 20 Dec: full names in Reports).
 
-- **Words the pictures do not show** (cases they have no example of): App speed right after a release ("All screens together are slow", while no single screen has 20 openings on it); Waiting by age with three or more ages ("9 up to 3 days · 8 over 3 days"); Slowest steps with steps done but none slow three times ("none slow 3 or more times").
+- **Words the pictures do not show** (cases they have no example of): the App speed panel with one timed day names it ("316 ms today", owner walk 24 Dec: it read as the first day's); App speed right after a release ("All screens together are slow", while no single screen has 20 openings on it); Waiting by age with three or more ages ("9 up to 3 days · 8 over 3 days"); Slowest steps with steps done but none slow three times ("none slow 3 or more times").
 - **Known, left:** the table keeps 30 days, so a release older than that, after a day without a timing, can show its first kept day as its date.
 
 ## Reads and speed

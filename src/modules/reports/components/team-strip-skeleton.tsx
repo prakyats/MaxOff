@@ -1,6 +1,6 @@
 import { FactLineSkeleton } from "@/core/ui/composites/fact-line";
 
-import { GhostWords, teamLine } from "./glance";
+import { GhostWords, TEAM_LINE, teamStrip } from "./glance";
 
 /**
  * `TeamStrip` while it loads (both views): its four facts and the line under them. `prior` names the
@@ -9,9 +9,9 @@ import { GhostWords, teamLine } from "./glance";
  */
 export function TeamStripSkeleton({ prior }: { prior: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5" aria-hidden>
+    <div className={teamStrip(prior)} aria-hidden>
       <FactLineSkeleton
-        className={teamLine(prior)}
+        className={TEAM_LINE}
         words={[
           `19 not done, 8 more than ${prior}`,
           "5 overdue, +2 from before",
