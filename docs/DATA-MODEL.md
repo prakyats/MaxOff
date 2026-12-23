@@ -2743,6 +2743,7 @@ The Owner's reports read four functions; no table is added. Each is `security in
 
 **Indexes** (EXPLAIN on `scripts/measure-seed.sql` + `scripts/measure-seed-work.sql`) let the period reach its rows by index, so the row policy runs only on them:
 - `tasks_org_completed_at_idx (org_id, completed_at) where state = 'completed'`;
+- `tasks_open_due_idx (due_at)` over the tasks with neither `completed_at` nor `cancelled_at`, and `tasks_finished_updated_idx (updated_at desc)` over the rest (migration `20261223160000_task_list_indexes`, pgTAP 239): the task lists' own (ARCHITECTURE §19 "A list asks by its dates");
 - `tasks_org_open_idx (org_id, due_at)` over open, unarchived tasks;
 - `task_assignees_acknowledged_at_idx`;
 - `project_item_stage_list_org_done_at_idx`.
