@@ -365,7 +365,8 @@ test("a leave is approved in its panel too, and Undo puts it back", async ({ pag
     `Chitra · Morning off · ${formatShortDay(addISTDays(today, 40), today)}`,
   );
   const sheet = await openReview(row);
-  await expect(sheet.getByRole("link", { name: "Chitra's leave" })).toBeVisible();
+  // The panel says the whole name, its link too.
+  await expect(sheet.getByRole("link", { name: `${PEOPLE.chitra}'s leave` })).toBeVisible();
   await sheet.locator('[data-slot="review-approve"]').click();
   await expect(sheet).toBeHidden();
   await expect(row).toHaveAttribute("data-state", "approved");

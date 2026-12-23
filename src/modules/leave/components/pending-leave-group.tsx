@@ -103,27 +103,30 @@ export function PendingLeaveGroup({
         actions={
           review ? (
             <>
-              {/* On a laptop its words line up with the panel's, so the three stay on one line. */}
+              {/* On a laptop its words line up with the panel's: the three on one line, or, with a long
+                  name, the link above the two decisions, which stay together. */}
               <Button variant="ghost" asChild className="md:-ms-2.5 md:me-auto">
                 <OverlayLink href={`/people/${review.memberId}/leave`}>
-                  {names[review.memberId] ?? displayName(review.memberName)}&apos;s leave
+                  {displayName(review.memberName)}&apos;s leave
                 </OverlayLink>
               </Button>
-              <Button variant="destructive" onClick={() => setRejectId(review.id)}>
-                Reject…
-              </Button>
-              <Button
-                variant="approve"
-                commits
-                data-slot="review-approve"
-                onClick={() => {
-                  const id = review.id;
-                  setReviewId(null);
-                  approveHandle.current?.(id);
-                }}
-              >
-                Approve
-              </Button>
+              <span className="contents md:flex md:gap-2">
+                <Button variant="destructive" onClick={() => setRejectId(review.id)}>
+                  Reject…
+                </Button>
+                <Button
+                  variant="approve"
+                  commits
+                  data-slot="review-approve"
+                  onClick={() => {
+                    const id = review.id;
+                    setReviewId(null);
+                    approveHandle.current?.(id);
+                  }}
+                >
+                  Approve
+                </Button>
+              </span>
             </>
           ) : null
         }
