@@ -7,7 +7,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 ## A closed month stays as you closed it (`month-close-saves-reports`, its number comes with its slot)
 
 **Not released yet.** Ships on its own tag before 6 January 2027, after its PR run, speed gate and the Owner's short walk
-(`docs/handoff/month-close-saves-reports.md`). One migration, which adds only.
+(`docs/handoff/month-close-saves-reports.md`). Two migrations: one only adds, one switches off the email of the 08:00 message.
 
 ### What the Owner will notice
 - **Closing a month keeps every report of it.** Month, Tasks by person and Client work stay as they were at the close, as
@@ -18,16 +18,22 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
   after that month is on this month. The sheet says so.
 - **Revenue, Last 6 months:** a closed month shows its saved figure, as its page does.
 - **Always today's figures:** Expenses to pay and "To pay", a person's own month, a client's page, Where work is stuck.
+- **Your 08:00 morning message comes as a notification only,** no longer by email too, as you asked on 23 Dec. The words are the
+  same, and tapping it opens Today. Without a phone with notifications on, no email replaces it. Your weekly summary still
+  comes by email.
 
 ### What Admins and the Crew will notice
 - Nothing.
 
 ### What happens on its own
-- Nothing. A month is closed only when the Owner closes it, from the first month that has an amount.
+- The emails of the 08:00 message stop with the release.
+- A month is closed only when the Owner closes it, from the first month that has an amount.
 
 ## v4.10.2: Every tap counts (`fix-taps-text`)
 
-**Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's short walk
+**Released 23 Dec 2026** (tag `v4.10.2` on `b2f3cd46`, PR #246), live since 07:52 IST; the Owner's first morning message: 08:00
+that day. Notes as written before the release:
+Ships on its own tag after its PR run, speed gate and the Owner's short walk
 (`docs/handoff/fix-taps-text-walk.md`). Bug fixes only: no screen is redesigned.
 
 ### What everyone will notice (Owner, Admins, Crew)

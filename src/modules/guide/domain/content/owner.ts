@@ -1135,15 +1135,17 @@ export const OWNER_GUIDE: Guide = {
           summary: "One message a morning: what waits, who is behind, yesterday.",
           blocks: [
             text(
-              'Every morning at 08:00 MaxOff sends you one message, by notification and email: how many decisions wait for you (the same number as Approvals), who is behind on deliverables ("Ravi: 5 overdue"), how many tasks are overdue, and one line on yesterday ("5 in, 1 absent, 12 deliverables done").',
+              'Every morning at 08:00 MaxOff sends you one notification: how many decisions wait for you (the same number as Approvals), who is behind on deliverables ("Ravi: 5 overdue"), how many tasks are overdue, and one line on yesterday ("5 in, 1 absent, 12 deliverables done"). Tap it to open Today.',
             ),
-            text("Tap it to open Today. Each line in the email opens its own screen."),
+            text(
+              'To get it, turn on notifications on your phone or laptop: Me, "Notifications". It is not sent by email, and Alerts does not list it. What waits, who is behind and what is overdue are always on Today; yesterday is in Reports, End of day. Your weekly summary still comes by email.',
+            ),
             note(
               "You are told once. An Admin's overdue deliverables reach you in this message, not as a separate alert. Urgent task escalations still come at once.",
             ),
           ],
           link: { href: "/today", label: "Open Today" },
-          keywords: ["morning", "digest", "summary", "08:00", "behind"],
+          keywords: ["morning", "digest", "summary", "08:00", "behind", "notification"],
         },
         {
           id: "owner-report-people",

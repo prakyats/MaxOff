@@ -1,6 +1,7 @@
 # month-close-saves-reports: a closed month keeps every report (owner, 22 Dec 2026)
 
-From main c4de3b8f. One expand-only migration (`20261222163307_month_close_saves_reports`), pgTAP 220, no new screen, no new permission.
+From main c4de3b8f. Expand-only migration `20261222163307_month_close_saves_reports`, pgTAP 220, no new screen, no new permission.
+With it, on its own commit: **the 08:00 message as a notification only** (below), migration `20261223023415_morning_message_push_only`, pgTAP 221.
 **It must be live before 6 January 2027**, when the first priced month (December) can be closed. The rules: WORKFLOWS §7.1 "As built (every report)";
 the document: DATA-MODEL §9a; who sees it: PERMISSIONS "Month close". The approved pictures are in the private repo (`2026-12-22-month-close-sample`).
 
@@ -31,6 +32,22 @@ None on the six page pictures: the build matches them pixel for pixel (1280 and 
 Expenses to pay and Month's "To pay"; a person's own month (People → person → Month), which a row of Month opens; a client's page; Where work is
 stuck; and the next month's "4 fewer than Dec". The guide says so under "Close a month".
 
+## With it: the 08:00 message is a notification only (owner, 23 Dec 2026: "Only the notification")
+The Owner's morning message stops going by email; the push is as it was (same words, every day, a tap opens Today), and so is every other
+email, the weekly summary included. The rule: WORKFLOWS §9a "The morning message".
+- **The switch is one flag:** `notification_kinds.always_email`, off for `owner_digest`. `email_claim` reads it when it queues the emails of the
+  last 24 hours, so a message written before the release is not mailed either. An email already queued is sent without the flag being asked, so
+  the migration closes one still waiting (`failed`, `push_only`), under the claim's own lock: tried in two sessions, without the lock a run half
+  way through at that moment would still mail it two hours later.
+- `digest_daily`, `email_claim` and the push are untouched. The email's own words stay in the code: the flag alone would bring it back, and
+  `/diagnostics/morning` shows them.
+- **What goes with the email:** the message can't be read again once swiped away (it isn't in Alerts), and "Emails held back yesterday" was in the
+  email only: Today's Attention says the same day's. Quiet hours that end after 08:00 hold the push, and with other pushes held it becomes one
+  "2 updates while you were away" (docs/IDEAS.md); by default they end at 07:00.
+- pgTAP 221 (new messages with and without a phone, every always-emailed kind beside it, the migration's own text run on rows as they were, a day
+  at the email limit), 13 of its 19 red without the migration; 40, 49 and 55 say the new rule, and 55's checks of the emailed digest are on the
+  weekly summary. `e2e/push-cron.spec`: one dispatcher run emails the weekly summary and nothing for this one.
+
 ## Checked
 See the READY post for the last run's figures. pgTAP 220: who may read (five kinds of people, three reports and two wrong asks, before and after the
 close), what is stored equals the live reads row for row without the next month's work, no amount, no other organization, what is and is not a
@@ -57,10 +74,13 @@ Revenue.
 8. Reports → Revenue, Last 6 months: October and November have the figures their own pages show.
 9. This month, a week and a custom range: no line, as before.
 10. An Admin and a Crew member: /reports/month, /reports/people and /reports/client-work say "not allowed", as before.
-11. Help → "Close a month" and "Correct a closed month": the text says all this.
+11. Help → "Close a month" and "Correct a closed month": the text says all this. "Your 08:00 morning message" says it is a notification only.
+
+The 08:00 message can't be tried on the preview: from the morning after the release it comes as a notification, and no email.
 
 ## Release note (the Owner)
 **A closed month stays as you closed it.** Closing a month now keeps Month, Tasks by person and Client work too, not only Revenue. The three pages
 say "Closed 2 Jan · saved figures" by the month's name; tap it to see what has moved since and who, and Correct saves today's figures as a new
 version. What is due after that month is not in it, so Open and Overdue on Tasks by person can drop when you close: those tasks are on this month.
 Admins and the Crew see nothing new.
+**Your 08:00 morning message comes as a notification only,** no longer by email too. Your weekly summary still comes by email.

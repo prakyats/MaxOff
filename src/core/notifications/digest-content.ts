@@ -13,11 +13,11 @@ import {
 
 /**
  * The Owner's morning summary (5B slice 7, owner decisions 2026-10-03; WORKFLOWS "Owner digest"):
- * the email `digest_daily` queues at 08:00 IST, rendered from the row's payload
- * (`app.owner_digest_payload`). Counts only, never an amount (an email can be forwarded or read on
- * a shared screen). Each line opens its screen through `/open?to=`; a line at 0 is left out, a
- * section with no line too, and when everything is 0 the email says "Nothing needs you today."
- * Pure: the dispatcher hands in the origin; `/diagnostics/digest` renders the same.
+ * the email `digest_daily` had at 08:00 IST until v3.1's morning message took its place, rendered
+ * from the row's payload (`app.owner_digest_payload`). Counts only, never an amount (an email can
+ * be forwarded or read on a shared screen). Each line opens its screen through `/open?to=`; a line
+ * at 0 is left out, a section with no line too, and when everything is 0 the email says "Nothing
+ * needs you today." Pure: the dispatcher hands in the origin.
  */
 export const DIGEST_KIND = "owner_digest";
 
@@ -93,7 +93,6 @@ const HELD_BACK_LABELS: Readonly<Record<string, string>> = {
   comp_leave_granted: "Comp leave granted",
   comp_leave_revoked: "Comp leave taken back",
   expense_decided: "Expense claim decisions",
-  owner_digest: "Morning summaries",
 };
 
 export function heldBackLabel(kind: string, description: string | null): string {

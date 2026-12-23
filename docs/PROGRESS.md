@@ -46,7 +46,7 @@ The first release that is approved and green takes the next slot; the advisor ha
 | The calm Tasks | `calm-tasks` (local) | version A approved 22 Dec, with New task's shorter people list; being built | after the calm Approvals → walk | on the branch |
 | The calm Calendar | `calm-calendar` (not started) | the week and the day approved 22 Dec, for the Owner and the Admins; the pop-up from the month and the Crew's calendar stay as they are | built after the calm Tasks, a release of its own | none yet |
 | **v7.5** security and privacy | `phase-v75b` (local) | re-fit on today's main; its samples are answered | after weak signal is merged | on the branch |
-| **Month close keeps everything** (before 6 Jan) | `month-close-saves-reports` (local) | ready: a closed month keeps Month, Tasks by person and Client work, its own work only, with who moved since; both reviews fixed; one migration | its slot (merge `main`, fresh migration date) → walk (11 steps, 5 min) | `docs/handoff/month-close-saves-reports.md` (on the branch) |
+| **Month close keeps everything** (before 6 Jan) | `month-close-saves-reports` (local) | ready: a closed month keeps Month, Tasks by person and Client work, its own work only, with who moved since; both reviews fixed. With it, on its own commit (owner, 23 Dec): the 08:00 message as a notification only, no email. Two migrations | its slot (merge `main`, fresh migration dates) → walk (11 steps, 5 min) | `docs/handoff/month-close-saves-reports.md` (on the branch) |
 | Paste a Drive link (v5.5) | `phase-v55` (local) | the server side started | after one Uploads place | on the branch |
 
 ## Waiting on the owner (the advisor batches these into one message a day)
