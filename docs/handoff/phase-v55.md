@@ -41,3 +41,5 @@ All of staging shares **one** Drive connection: the staging site, `main`'s previ
 From step 3 on, no deployment from before the one of step 2 may run on production, this release's own included (`docs/runbooks/incident.md`).
 
 **After production has moved:** the loading screen of Settings → Google Drive gets the line "Through the studio's own Google app." too, so nothing moves as the page comes in.
+
+**On top, its own small commit: a Reconnect never changes the account** (waits for the owner's yes; it must be live before production moves to the studio's own app). Google opens with the account in use chosen; an answer from another one stores nothing, makes no folder and takes no access back, and the page names the account it expects, to the Owner only. "Use another account" and Connect after a Disconnect change the account as before. `core/drive/connect.ts` (what was tapped travels in the sign-in's own cookie), `google.ts`, `status.ts`; `connect.test.ts`, and a story in `e2e/drive-settings.spec.ts`. No database change. ADR-0020, point 4.

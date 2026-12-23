@@ -45,7 +45,10 @@ export default async function DriveSettingsPage({
   const params = await searchParams;
   const env = readDriveEnv();
   const view = env.mode === "on" ? connectionView(status, env, formatDateTime) : null;
-  const outcome = outcomeLine(typeof params.drive === "string" ? params.drive : null);
+  const outcome = outcomeLine(typeof params.drive === "string" ? params.drive : null, {
+    email: status.email,
+    own: env.mode === "on" && env.connectWith.app === "personal",
+  });
   const space = spaceView(status);
 
   return (
@@ -172,7 +175,7 @@ export default async function DriveSettingsPage({
                 ) : null}
                 {view.another ? (
                   <a
-                    href={CONNECT_HREF}
+                    href={`${CONNECT_HREF}?account=another`}
                     data-variant="secondary"
                     data-size="default"
                     className={cn(buttonVariants({ variant: "secondary" }), "w-full sm:w-auto")}
