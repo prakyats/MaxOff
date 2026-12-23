@@ -36,6 +36,8 @@ test("what the walk needs is there", async ({ page }) => {
   await hydrated(page);
   const api = await asMember(page);
   const day = await walkDay(api);
+  // The date alone: the Owner's prompt names it.
+  process.stdout.write(`the walk's day: ${day}\n`);
 
   if (ROLE === "staff") {
     let refused = "";
