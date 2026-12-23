@@ -345,13 +345,13 @@ describe("the Attendance group's rows", () => {
         "2026-10-09",
       ),
     ).toBe("Present · started 10:12 am");
-    // An earlier day says the day alone (its start is in the review panel), another month's its month.
+    // An earlier day says when it started too, so a late start never reads as any other day.
     expect(
       pendingDetail(
         pending({ workDate: "2026-10-07", startedAt: "2026-10-07T08:35:00Z" }),
         "2026-10-09",
       ),
-    ).toBe("Present · Wed 7");
+    ).toBe("Present · Wed 7, started 2:05 pm");
     expect(pendingDetail(pending({ workDate: "2026-09-30" }), "2026-10-01")).toBe(
       "Present · Wed 30 Sep",
     );

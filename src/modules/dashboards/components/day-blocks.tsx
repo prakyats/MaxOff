@@ -200,8 +200,10 @@ export function RiskRows({
  * The Owner's Attention (v3.2; owner 22 Dec 2026, the calm Today): **one card, one line a row**, a
  * name and what is wrong with it. First each Admin behind on deliverables ("Asha's clients · 2
  * overdue", opening By Admin), then the late tasks ("17 h late"), the ones not noted, leave clashes
- * and who can't be reached, and last the emails held back. Whom a task is about is their photo; who
- * else is on it, the client and the rest are one tap in. The first five risks, then "See all".
+ * and who can't be reached. Whom a task is about is their photo, and who has not noted it their name
+ * ("Asha +2 not noted · 24 h"); who else is on it, the client and the rest are one tap in. The first
+ * five risks, then "See all". **The emails held back stand last, never folded away** (kickoff 6,
+ * decision 6: beside the list, outside the five; put back on 23 Dec 2026).
  */
 export function AttentionRows({
   ownerId,
@@ -249,17 +251,23 @@ export function AttentionRows({
           href={words.href}
           waitForTab={words.href.startsWith("/tasks/") ? waitForTab : undefined}
           person={faceOf(riskPersonId(risk) ?? "")}
-          // The person is the title, or named in a clash's own words.
-          personNamed={risk.kind === "unreachable" || risk.kind === "on_leave"}
+          // The person is the title, or named in the fact's own words; a late task has the photo alone.
+          personNamed={risk.kind !== "overdue"}
           title={words.title}
           alert={{ label: words.fact, tone: words.tone }}
         />
       );
     }),
-    ...(emails
-      ? [
+  ];
+  return (
+    <ShowFirst
+      rows={rows}
+      shown={behind.length + RISKS_SHOWN}
+      label="Attention"
+      slot="today-risk-rows"
+      last={
+        emails ? (
           <FactRow
-            key="emails"
             slot="risk-emails-held"
             href="/settings/thresholds"
             lead={
@@ -269,25 +277,18 @@ export function AttentionRows({
             }
             title={emails.title}
             fact={emails.fact}
-          />,
-        ]
-      : []),
-  ];
-  return (
-    <ShowFirst
-      rows={rows}
-      shown={behind.length + RISKS_SHOWN}
-      label="Attention"
-      slot="today-risk-rows"
+          />
+        ) : null
+      }
     />
   );
 }
 
 /**
- * Whose week it is: the Crew's, whose rows cut nothing (My Day, My tasks), or Today's short agenda (the
- * Owner's and an Admin's). A row is the same line on all of them; what it says is the data's (`weekBlocks`).
+ * Whose week it is: `full` is the Crew's, whose rows cut nothing (My Day, My tasks), `agenda` Today's short
+ * one (the Owner's and an Admin's). A row is the same line on all of them; what it says is the data's (`weekBlocks`).
  */
-export type WeekVariant = "crew" | "agenda";
+export type WeekVariant = "full" | "agenda";
 
 /**
  * "This week" (the Today refresh, owner 2026-10-09): `weekBlocks`' day blocks in one card, each a
@@ -297,7 +298,7 @@ export type WeekVariant = "crew" | "agenda";
 export function WeekBlocks({
   blocks,
   hidden,
-  variant = "crew",
+  variant = "full",
   waitForTab,
 }: {
   blocks: readonly WeekBlock[];
@@ -439,7 +440,7 @@ export function ThisWeek({
   blocks,
   hidden,
   slot = "today-events",
-  variant = "crew",
+  variant = "full",
   waitForTab,
 }: {
   blocks: readonly WeekBlock[];
@@ -543,7 +544,7 @@ export function CalendarHeaderLink() {
  * "This week" while the page loads, in the rows' own boxes: the Crew's heading with "Calendar ›" and
  * two days of one row; Today's agenda with no link beside its heading.
  */
-export function ThisWeekSkeleton({ variant = "crew" }: { variant?: WeekVariant }) {
+export function ThisWeekSkeleton({ variant = "full" }: { variant?: WeekVariant }) {
   const agenda = variant === "agenda";
   return (
     <div aria-hidden className="flex min-w-0 flex-col gap-2" data-slot="loading-this-week">

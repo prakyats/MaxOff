@@ -41,6 +41,7 @@ export function PendingClaimsGroup({
   preview = false,
   waiting,
   names,
+  today,
 }: {
   claims: PendingClaim[];
   /** The Owner's Today: the same rows for its one list, no heading (owner 2026-10-09). */
@@ -49,6 +50,8 @@ export function PendingClaimsGroup({
   waiting: Readonly<Record<string, ApprovalWaiting>>;
   /** Each member as a row names them: the first name (`core/lib/short-name`). */
   names: Readonly<Record<string, string>>;
+  /** Today's IST date: a day of this month is said without it. */
+  today: string;
 }) {
   const router = useRouter();
   const [reviewId, setReviewId] = useState<string | null>(null);
@@ -82,7 +85,7 @@ export function PendingClaimsGroup({
             name: claim.memberName,
             avatarFileId: claim.memberAvatarFileId ?? null,
           },
-          subtitle: preview ? claimDetail(claim) : claimShort(claim),
+          subtitle: preview ? claimDetail(claim, today) : claimShort(claim),
           approvedLabel: "",
           waiting: waiting[claim.id],
         }))}

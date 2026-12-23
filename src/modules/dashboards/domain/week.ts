@@ -273,7 +273,8 @@ export function weekBlocks(input: {
             title: [CREW_OWN_LEAVE[span.kind], until].filter(Boolean).join(" · "),
           }
         : {
-            when: LEAVE_WORDS[span.kind],
+            // Their own comp leave says so; another person's reads as leave.
+            when: own && span.kind === "comp_leave" ? "Comp leave" : LEAVE_WORDS[span.kind],
             title: [own ? "You" : span.name, until].filter(Boolean).join(" "),
           }),
       href: dayHref(span.from, input.today),

@@ -108,8 +108,8 @@ test("the Owner sees one row and approves both halves with it", async ({ page })
   await openApprovals(page);
   const rows = approvalRowOf(page, "leave", memberId);
   await expect(rows).toHaveCount(1);
-  // One fact on the row; which half is which is in its panel.
-  await expect(rows).toContainText("½ comp + ½ leave · ");
+  // Which half is the comp leave, on the row itself (put back 23 Dec 2026).
+  await expect(rows).toContainText("½ comp (morning) + ½ leave · ");
   const panel = await openReview(rows);
   await expect(panel).toContainText("Full day · ½ comp (morning) + ½ leave");
   await page.goBack();

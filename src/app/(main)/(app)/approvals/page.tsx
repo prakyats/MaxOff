@@ -245,7 +245,12 @@ export default async function ApprovalsPage() {
           work={
             work > 0 ? (
               <>
-                <PendingClaimsGroup claims={claims} waiting={waiting.claims} names={short} />
+                <PendingClaimsGroup
+                  claims={claims}
+                  today={today}
+                  waiting={waiting.claims}
+                  names={short}
+                />
                 <OwnerTasks
                   tasks={tasks}
                   waiting={waiting.tasks}

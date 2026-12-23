@@ -158,17 +158,17 @@ export function pendingShort(day: PendingDay, today: string): string {
 /**
  * The Owner's Today row's one fact (owner 2026-10-09; calmer since 22 Dec 2026): what, and when.
  * Today's day says when they started ("Present · started 10:12 am": it is here because it is not on
- * time), an earlier one which day ("Absent (proposed) · Thu 8", with the month when it is another).
- * An earlier day's start is in the review panel, one tap in. The words are the ones the owner walked on
- * 23 Dec 2026: an absence is only proposed until he approves it, and Today says so.
+ * time), an earlier one which day ("Absent (proposed) · Thu 8", with the month when it is another) and
+ * when they started, so a late start never reads as any other day beside Approve ("Present · Wed 7,
+ * started 2:05 pm"; put back on 23 Dec 2026). An absence is only proposed until he approves it, and
+ * Today says so.
  */
 export function pendingDetail(day: PendingDay, today: string): string {
+  const started = day.startedAt ? `started ${formatTime(day.startedAt)}` : null;
   const when =
-    day.workDate !== today
-      ? formatShortDay(day.workDate, today)
-      : day.startedAt
-        ? `started ${formatTime(day.startedAt)}`
-        : "today";
+    day.workDate === today
+      ? (started ?? "today")
+      : [formatShortDay(day.workDate, today), started].filter(Boolean).join(", ");
   return `${pendingLabel(day)} · ${when}`;
 }
 

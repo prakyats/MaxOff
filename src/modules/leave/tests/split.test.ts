@@ -283,9 +283,9 @@ describe("Approvals: a waiting split day is one row", () => {
     const [row] = mergePendingPairs([comp, other]);
     if (!row) throw new Error("no row");
     expect(pendingLeaveTitle(row)).toBe("Full day · ½ comp (morning) + ½ leave");
-    // The Owner's row is short, so its date always shows; which half is comp is in the panel.
-    expect(pendingLeaveDetail(row)).toBe("½ comp + ½ leave · Fri 27 Nov");
-    expect(pendingLeaveShort(row, "2026-11-20")).toBe("½ comp + ½ leave · Fri 27");
+    // The Owner's row says which half is comp, then its date (put back 23 Dec 2026).
+    expect(pendingLeaveDetail(row)).toBe("½ comp (morning) + ½ leave · Fri 27 Nov");
+    expect(pendingLeaveShort(row, "2026-11-20")).toBe("½ comp (morning) + ½ leave · Fri 27");
     expect(approvedLeaveLabel(row, "Asha")).toBe("Approved Asha's full day");
     expect(pendingPairHalves("morning")).toBe(
       "Morning is comp leave (½ credit), the afternoon ordinary leave",

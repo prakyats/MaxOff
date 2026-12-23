@@ -448,6 +448,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                         <PreviewClaims
                           missing={missing.claims}
                           claims={shown.claims}
+                          today={today}
                           waiting={waiting.claims}
                           names={shortNames}
                           preview

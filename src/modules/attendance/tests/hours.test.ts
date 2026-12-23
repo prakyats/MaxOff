@@ -233,14 +233,13 @@ describe("the Owner's words (sample §3)", () => {
     expect(earlyLeaveReason(left)).toBe("Asked at 4:30 pm · “Doctor's appointment at 5”");
   });
 
-  it("says when on the Owner's Today rows, the day only for an earlier one (22 Dec 2026)", () => {
+  it("says when and why on the Owner's Today rows, the day only for an earlier one (23 Dec 2026)", () => {
     const day = () => "Mon 2";
-    expect(earlyLeavePreviewDetail(request, "2026-11-02", day)).toBe("4:30 pm");
+    const why = "“Doctor's appointment at 5”";
+    expect(earlyLeavePreviewDetail(request, "2026-11-02", day)).toBe(`4:30 pm · ${why}`);
     const left = { ...request, state: "left_unanswered" as const, leftAt: iso("17:05") };
-    expect(earlyLeavePreviewDetail(left, "2026-11-02", day)).toBe("5:05 pm");
-    expect(earlyLeavePreviewDetail(left, "2026-11-03", day)).toBe("Mon 2, 5:05 pm");
-    // Their reason is on Approvals' own row, one tap in.
-    expect(earlyLeavePreviewDetail(request, "2026-11-02", day)).not.toContain("Doctor");
+    expect(earlyLeavePreviewDetail(left, "2026-11-02", day)).toBe(`5:05 pm · ${why}`);
+    expect(earlyLeavePreviewDetail(left, "2026-11-03", day)).toBe(`Mon 2, 5:05 pm · ${why}`);
   });
 
   const today = (patch: Partial<HoursToday>): HoursToday => ({

@@ -300,7 +300,8 @@ describe("a reader's own week (My Day, an Admin's Today; FINAL 8)", () => {
     expect(text(weekBlocks(input).blocks)).toEqual([
       "Today: On leave You until Tomorrow",
       "Wed 14 Oct: Half day You",
-      "Thu 15 Oct: On leave You",
+      // Their own comp leave says so (put back 23 Dec 2026); a colleague's reads as leave (above).
+      "Thu 15 Oct: Comp leave You",
     ]);
     expect(text(weekBlocks({ ...input, crew: true }).blocks)).toEqual([
       "Today: All day You're on leave · until Tomorrow",

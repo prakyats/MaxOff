@@ -1173,7 +1173,7 @@ test.describe("the Owner's Today (6.2)", () => {
       const row = page.locator('[data-slot="risk-emails-held"]');
       await expect(row).toContainText(/[1-9]\d* emails? held back today/);
       await expect(row.locator('[data-slot="approval-detail"]')).toContainText(
-        /by the per-person limit/i,
+        /by the per-person limit \(change it in Thresholds\)/i,
       );
       await expect(row.getByRole("link")).toHaveAttribute("href", "/settings/thresholds");
     } finally {

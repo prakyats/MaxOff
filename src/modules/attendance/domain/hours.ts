@@ -266,12 +266,8 @@ export type EarlyLeaveRequest = {
   dayId: string;
 };
 
-/**
- * The Owner's Today row's one fact beside "Leaving early" or "Left early" (v1.9 W4 Q2; owner 22 Dec
- * 2026): when ("4:30 pm"), with the day when it was not today ("Mon 2, 4:40 pm"). Their reason is one
- * tap in, on Approvals' own row.
- */
-export function earlyLeavePreviewDetail(
+/** When they want to go, or went ("4:30 pm"), with the day when it was not today ("Mon 2, 4:40 pm"). */
+function earlyLeaveWhen(
   request: EarlyLeaveRequest,
   today: string,
   dateLabel: (date: string) => string,
@@ -280,6 +276,19 @@ export function earlyLeavePreviewDetail(
     request.state === "waiting" ? request.requestedAt : (request.leftAt ?? request.requestedAt),
   );
   return request.workDate === today ? at : `${dateLabel(request.workDate)}, ${at}`;
+}
+
+/**
+ * The Owner's Today row beside "Leaving early" or "Left early" (v1.9 W4 Q2; owner 22 Dec 2026): when,
+ * and why in their words ("4:30 pm · “Doctor's appointment”"). The reason stands beside Approve: it is
+ * what the Owner decides on (put back on 23 Dec 2026, the rule "nothing lost").
+ */
+export function earlyLeavePreviewDetail(
+  request: EarlyLeaveRequest,
+  today: string,
+  dateLabel: (date: string) => string,
+): string {
+  return `${earlyLeaveWhen(request, today, dateLabel)} · “${request.reason}”`;
 }
 
 /**
@@ -293,7 +302,7 @@ export function earlyLeaveFact(
   today: string,
   dateLabel: (date: string) => string,
 ): string {
-  const at = earlyLeavePreviewDetail(request, today, dateLabel);
+  const at = earlyLeaveWhen(request, today, dateLabel);
   if (request.state !== "waiting") return `Ended ${at}`;
   const waited = (now.getTime() - new Date(request.requestedAt).getTime()) / MINUTE;
   return `${at} · waiting ${minutesWords(waited)}`;

@@ -20,7 +20,7 @@ const block: WeekBlock = {
     { key: "due-1", kind: "due", when: "Due 6 pm", title: "Rough cut", href: "/tasks/1" },
   ],
 };
-const week = (blocks: WeekBlock[], variant?: "crew" | "agenda") =>
+const week = (blocks: WeekBlock[], variant?: "full" | "agenda") =>
   renderToStaticMarkup(<ThisWeek blocks={blocks} hidden={0} {...(variant ? { variant } : {})} />);
 
 describe("This week with nothing ahead", () => {
@@ -37,7 +37,7 @@ describe("This week with nothing ahead", () => {
   });
 
   it("a week with something in it has no such line", () => {
-    for (const variant of ["crew", "agenda"] as const) {
+    for (const variant of ["full", "agenda"] as const) {
       const html = week([block], variant);
       expect(html).toContain("Rough cut");
       expect(html).not.toContain("week-empty");
