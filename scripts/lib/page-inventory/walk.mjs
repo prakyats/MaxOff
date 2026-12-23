@@ -402,8 +402,11 @@ export async function startWalk({
       /** @type {string[]} */ opened,
       /** @type {string} */ title,
       /** @type {Thing[]} */ things,
+      /** @type {Thing[]} */ sight = things,
     ) => {
-      const { items, rows, lines, whose } = readable(things, { words, base });
+      const { items, rows, lines } = readable(things, { words, base });
+      // Whose lines stand there counts all in sight: another day may have the very same line.
+      const { whose } = readable(sight, { words, base });
       const id = JSON.stringify([page, opened]);
       const place = places.get(id);
       const record = recordsOf(words.about(title))[0];
@@ -632,8 +635,9 @@ export async function startWalk({
         /** @type {string} */ title,
         /** @type {Thing[]} */ found,
         /** @type {string} */ face = "",
+        /** @type {Thing[]} */ sight = found,
       ) => {
-        keep(where, path, title, found);
+        keep(where, path, title, found, sight);
         for (const sheet of within) {
           lookedInto.get(sheet.face)?.found.push({
             deeper: path.slice(sheet.from),
@@ -778,7 +782,13 @@ export async function startWalk({
             (inside) => !inside.shell && !own.has(spots.get(inside) ?? ""),
           );
           if (fresh.length > 0) {
-            note(path, view.title, fresh);
+            note(
+              path,
+              view.title,
+              fresh,
+              "",
+              view.things.filter((inside) => !inside.shell),
+            );
             if (follow) for (const inside of fresh) if (inside.to !== undefined) queueUp(inside.to);
             if (trail.length + 1 < deepest)
               await explore(

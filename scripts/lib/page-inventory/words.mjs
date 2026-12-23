@@ -105,7 +105,7 @@ export function wordsReader(names) {
   const firstPattern =
     firstNames.size > 0
       ? new RegExp(
-          `(?<=^|· |\\b(?:by|to|with|for|from|and|Hello,|morning,|afternoon,|evening,) )(?:${[
+          `(?<=^|· |, |\\b(?:by|to|with|for|from|and|Hello,|morning,|afternoon,|evening,) )(?:${[
             ...firstNames,
           ]
             .sort((a, b) => b.length - a.length)

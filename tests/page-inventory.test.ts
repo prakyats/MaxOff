@@ -74,6 +74,11 @@ describe("words that hold for any data", () => {
     );
     expect(team.about("Cut the lamp teaser")).toEqual([["{task}", "Cut the lamp teaser"]]);
     expect(names("Free all day")).toEqual([]);
+    const short = wordsReader([
+      ["Ira Kudva", "{person}"],
+      ["Jeevan Lobo", "{person}"],
+    ]);
+    expect(short.read("You, Ira, Jeevan")).toBe("You, {person}");
   });
 
   it("puts ids, dates and numbers out of an address, and keeps its view", () => {
