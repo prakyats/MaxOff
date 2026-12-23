@@ -18,6 +18,8 @@ Branch `today-client-counts`, on `main` 7dce9d4d (the calm Today and the Drive c
 ## Tests
 `client-counts.test.tsx`, `items.test.ts`, `today.test.ts`; `e2e/today-calm.spec.ts` (an Admin's day: "1 overdue · 2 open tasks · Deliverables 0/7 done").
 
+The same spec's double-size text check now measures only the words that are seen, and My clients' line too. It had counted the name an Attention row keeps for screen readers (one clipped pixel), so it went red at 375 and 430 px when the dashboards' tests had left tasks with long names on the same database. Nothing on the screen ran past its card.
+
 ## Extra work on a phone (a live fault, 23 December, its own commit)
 The answer on an extra work note never wrapped, so "1 comp leave granted · use by 31 Dec · Counted as a day worked" made the whole page 457 px wide on a 375 px phone: the bottom menu left the screen and the Add note form was cut on the right. The answer now takes at most the row's width and wraps, its dot on the first line (`extra-work-notes-list.tsx`). Every other answer is where it was. `e2e/extra-work.spec.ts`, "a long answer on a note wraps": red at 375 and 430 px without the fix.
 

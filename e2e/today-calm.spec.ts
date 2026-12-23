@@ -1418,6 +1418,7 @@ test.describe("very large text on a phone", () => {
               '[data-slot="today-attendance-fact"]',
               '[data-slot="attendance-status"]',
               '[data-slot="risk-detail"]',
+              '[data-slot="today-client-counts"]',
             ]
               .map((slot) => `main ${slot}`)
               .join(", "),
@@ -1430,10 +1431,19 @@ test.describe("very large text on a phone", () => {
                 const card = (
                   el.closest("ul, [data-slot='attendance-strip']") ?? el
                 ).getBoundingClientRect();
-                const words = (el.textContent ?? "").trim();
-                const range = document.createRange();
-                range.selectNodeContents(el);
-                const right = Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+                // Only what is seen: a name for a screen reader is one clipped pixel, however long.
+                const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                let words = "";
+                let right = 0;
+                while (texts.nextNode()) {
+                  const text = texts.currentNode;
+                  if (text.parentElement?.closest(".sr-only")) continue;
+                  words += text.textContent ?? "";
+                  const range = document.createRange();
+                  range.selectNodeContents(text);
+                  for (const rect of range.getClientRects()) right = Math.max(right, rect.right);
+                }
+                words = words.trim();
                 const lines = box.height / parseFloat(getComputedStyle(el).lineHeight);
                 const problems = [
                   right > card.right + 1 ? "runs past its card" : "",
