@@ -6,6 +6,7 @@ import { formatDateTime, formatIST, systemClock } from "@/core/time";
 import { clockWords, dayClockWords, dayKeyWords } from "@/core/time/clock-words";
 import {
   handedInSummary,
+  NO_FILES,
   type HandinFile,
   type HandinRead,
   type HandinVersion,
@@ -27,7 +28,7 @@ import {
 import { type CardRead, checkBeforeOpening } from "@/modules/uploads";
 
 import { type EarlierVersion, UploadsCard } from "./uploads-card";
-import { heldWords, waysOf } from "./uploads-words";
+import { heldWords, waysOf, withoutFiles } from "./uploads-words";
 
 const FILE_URL = (id: string) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 const FOLDER_URL = (id: string) =>
@@ -100,6 +101,9 @@ export async function UploadsSlot({
   const inView = read.taskOpen ? open : (handed[0] ?? open);
   const before = handed.filter((version) => version !== inView);
 
+  const noteOf = (version: HandinVersion) =>
+    submissions.find((one) => one.version === version.version)?.note ?? null;
+
   // Once a task has had an upload link its place stays: who stopped it, and when, is one tap in.
   const card = linkRead?.kind === "card" && linkRead.card.state !== "none" ? linkRead.card : null;
   const hasFiles = read.versions.some(
@@ -108,13 +112,13 @@ export async function UploadsSlot({
   const something =
     hasFiles || card !== null || read.received !== null || (hasHandin && before.length > 0);
   if (!something && !ways.files && !ways.link && linkRead?.kind !== "failed") {
-    // A reviewer is told when there is nothing to look at; whoever did the work, how to add some.
-    if (hasHandin && toDecide && handed.length > 0 && (read.reviewer || working))
+    // Handed in with nothing to look at: said, with who and when, also once the task is complete. Whoever
+    // did the work is told how to add some.
+    if (hasHandin && !read.taskOpen && inView?.handedIn)
       return (
         <QuietPlace>
-          {working
-            ? "Handed in without files. To add some, ask for changes."
-            : "Handed in without files."}
+          <span>{withoutFiles(noteOf(inView))}</span> <span>{whoWhen(inView, nameOf)}</span>
+          {working && toDecide ? <span> To add some, ask for changes.</span> : null}
         </QuietPlace>
       );
     if (!hasHandin || !held || toDecide) return null;
@@ -203,16 +207,20 @@ export async function UploadsSlot({
   const earlier: EarlierVersion[] = before.map((version) => {
     const request = back[version.version] ?? null;
     const again = version === latest ? reopened : null;
-    const note = submissions.find((one) => one.version === version.version)?.note ?? null;
+    const note = noteOf(version);
     const late = lateBy[version.version] ?? null;
     const line = handedInLine(version, nameOf);
+    const summary = handedInSummary(version, read.reviewer);
     return {
       version: version.version,
       state: again ? "Reopened" : request ? "Sent back" : null,
       handedInAt: version.submittedAt,
-      line: line
-        ? [line, handedInSummary(version, read.reviewer)].filter(Boolean).join(" · ")
-        : null,
+      line:
+        line === null
+          ? null
+          : summary === NO_FILES
+            ? `${withoutFiles(note)} ${whoWhen(version, nameOf)}`
+            : [line, summary].filter(Boolean).join(" · "),
       why: cameBack(version),
       note: note ? <LinkedText text={note} lead={`${short(version.submittedBy)}: `} /> : null,
       late: late ? <LinkedText slot="uploads-late" text={late} lead="Late: " /> : null,
@@ -271,6 +279,11 @@ export async function UploadsSlot({
       version={earlier.length > 0 ? (inView?.version ?? read.openVersion) : null}
       files={added(inView)}
       handedIn={inView?.handedIn ? handedInLine(inView, nameOf) : null}
+      without={
+        inView?.handedIn
+          ? { words: withoutFiles(noteOf(inView)), by: whoWhen(inView, nameOf) }
+          : null
+      }
       // On a task that takes no more work the version in view may be the one that was sent back.
       cameBack={inView?.handedIn && !read.taskOpen ? cameBack(inView) : null}
       earlier={earlier}
@@ -338,11 +351,17 @@ function handedInLine(
   version: HandinVersion,
   nameOf: (id: string | null) => string,
 ): string | null {
+  const by = whoWhen(version, nameOf);
+  return by && `Handed in by ${by}`;
+}
+
+/** "Rohan Das, 22 Dec, 5:40 pm". */
+function whoWhen(version: HandinVersion, nameOf: (id: string | null) => string): string | null {
   if (!version.submittedAt) return null;
   const who = version.onBehalfOf
     ? `${nameOf(version.submittedBy)} for ${nameOf(version.onBehalfOf)}`
     : nameOf(version.submittedBy);
-  return `Handed in by ${who}, ${formatDateTime(version.submittedAt)}`;
+  return `${who}, ${formatDateTime(version.submittedAt)}`;
 }
 
 /** The time today, else the day and time. */

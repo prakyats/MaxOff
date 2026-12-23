@@ -973,6 +973,54 @@ test.describe("the task's Admin", () => {
     ).toContainText("Arrived after Mark done");
   });
 
+  test("a link made with an older key: said so, and a new one takes its place", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "older key");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    // Made, and never sealed with the key of now: it opens for nobody.
+    const old = await rpcAs<string>(admin.email, admin.password, "upload_link_create", {
+      p_task_id: taskId,
+    });
+    await openTask(page, taskId);
+    const row = place(page).locator('[data-slot="uploads-link-old-key"]');
+    await expect(row).toHaveText(
+      "Upload linkThis link was made with an older key and no longer works. Make a new link.",
+    );
+    await expect(linkRow(page)).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+    await place(page).getByRole("button", { name: "Add more" }).click();
+    await asked(page).getByRole("button", { name: "Create an upload link" }).click();
+    await expect(linkStep(page)).toContainText("Ready to send");
+    await expect(row).toHaveCount(0);
+    const links = await linksOf(taskId);
+    expect(links).toHaveLength(2);
+    expect(links.map((link) => link.id)).toContain(old);
+    await page.keyboard.press("Escape");
+    await expect(linkRow(page)).toContainText("No files yet");
+  });
+
+  test("an older version with only a note says so in the panel", async ({ page }, info) => {
+    const title = titleOf(info, "note only");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    await rpcAs(staff.email, staff.password, "task_submit_done", {
+      task_id: taskId,
+      note: "The caption is in the brief",
+    });
+    await rpcAs(admin.email, admin.password, "task_review", {
+      task_id: taskId,
+      decision: "rejected",
+      reason: "Shorter, please",
+    });
+    await openTask(page, taskId);
+    await place(page).locator('[data-slot="uploads-version"]').getByRole("button").click();
+    const version = panel(page).locator('[data-slot="uploads-earlier"]');
+    await expect(version).toContainText(/Handed in with a note only\. .+ [ap]m/);
+    await expect(version).toContainText("The caption is in the brief");
+  });
+
   test("a link nobody used, and a version handed in with no files: both are said, also once the task is complete", async ({
     page,
   }, info) => {
@@ -983,7 +1031,9 @@ test.describe("the task's Admin", () => {
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
     const said = async () => {
       await openTask(page, taskId);
-      await expect(place(page)).toHaveText("Uploads Handed in without files.Upload linkStopped");
+      await expect(place(page)).toHaveText(
+        /^Uploads Handed in without files\. .+ [ap]mUpload linkStopped$/,
+      );
       await place(page).getByRole("button", { name: "Upload link" }).click();
       await expect(panel(page)).toContainText("Stopped when the task was marked done, ");
       await page.keyboard.press("Escape");

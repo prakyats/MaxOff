@@ -24,6 +24,7 @@ export type { FileState } from "./domain/summary";
 export {
   formatSize,
   handedInSummary,
+  NO_FILES,
   handInTag,
   leftOutNote,
   markDoneBlock,

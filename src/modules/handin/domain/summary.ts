@@ -32,9 +32,12 @@ function filesWord(count: number): string {
   return count === 1 ? "1 file" : `${count} files`;
 }
 
+/** What `versionSummary` says of a version nobody added a file to. */
+export const NO_FILES = "no files";
+
 /** "14 files · 6.1 GB"; "no files" for a version handed in without any. */
 export function versionSummary(files: number, bytes: number): string {
-  return files === 0 ? "no files" : `${filesWord(files)} · ${formatSize(bytes)}`;
+  return files === 0 ? NO_FILES : `${filesWord(files)} · ${formatSize(bytes)}`;
 }
 
 /**

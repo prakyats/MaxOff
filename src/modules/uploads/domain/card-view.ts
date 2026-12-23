@@ -150,6 +150,13 @@ export function stillUploadingWords(senders: readonly UploadCardUploader[]): str
     : `${files} files are still uploading from ${from}. If they finish, they're kept.`;
 }
 
+/** Nobody stopped the link, and it opens for nobody: its seal is missing, or of an older key. */
+export function madeWithOldKey(card: Pick<UploadCard, "state" | "link"> | null): boolean {
+  return (
+    (card?.state === "active" || card?.state === "looks_finished") && card.link?.sealed === false
+  );
+}
+
 /** Every sender on the open link has finished: said so, or gone quiet with everything in. */
 export function everyoneSent(card: UploadCard): boolean {
   if (card.state !== "active" && card.state !== "looks_finished") return false;

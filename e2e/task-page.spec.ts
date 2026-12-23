@@ -323,7 +323,7 @@ test.describe("the task page, one step at a time (decision 26)", () => {
     // them, with who wrote them. This one came with a note only, and says so.
     const first = panel(page, "work").locator("> *").first();
     await expect(first.locator('[data-slot="uploads-place"]')).toHaveText(
-      "Handed in without files.",
+      /^Handed in with a note only\. Test .+, .+ [ap]m$/,
     );
     const note = first.locator('[data-slot="task-hand-in-note"]');
     await expect(note).toHaveText(/^Test [^:]*: Here: https:\/\/example\.com\/poster$/);
