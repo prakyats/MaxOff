@@ -1233,7 +1233,13 @@ test.describe("the place is there from the first paint and nothing moves", () =>
       await seedSenders(taskId, await linkOn(taskId));
       const page = await as(browser, role);
       await page.addInitScript(watch);
+      // The app's font comes well after the first paint, as on a slow line: nothing moves with it.
+      await page.route(/\.woff2(\?|$)/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      });
       await openTask(page, taskId);
+      await page.evaluate(() => document.fonts.ready);
       const { first, now, shifts } = await page.evaluate(() => {
         const store = window as unknown as {
           __shifts: { value: number; slots: string[] }[];

@@ -35,7 +35,8 @@ export function TaskRedoFiles({
         Tick none if something new is needed instead.
       </p>
       <ul
-        className="flex max-h-56 min-w-0 flex-col overflow-y-auto"
+        // Five rows and a half: a longer list is cut through a name, so it is seen to go on.
+        className="flex max-h-60.5 min-w-0 flex-col overflow-y-auto"
         aria-labelledby={`${id}-legend`}
       >
         {files.map((file) => (

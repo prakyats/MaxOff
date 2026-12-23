@@ -848,7 +848,7 @@ test.describe("staff tasks, the flows", () => {
       await page.getByRole("checkbox", { name: "Rough cut" }).click();
       await expect(
         page.locator('[data-slot="task-stage"]', { hasText: "Rough cut" }),
-      ).toHaveAttribute("data-done", "true");
+      ).toContainText(`Ticked by ${coord.name} for ${asha.name}`);
 
       await step(page)
         .getByRole("button", { name: `Mark done for ${asha.name}` })
@@ -876,7 +876,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(history.filter({ hasText: `You for ${asha.name} marked it done` })).toHaveCount(
         1,
       );
-      // Who ticked a stage, both named, is the history's and the Owner's checklist's (ADR-0013).
+      // Who ticked a stage, both named, is the history's too (ADR-0013).
       await expect(
         history.filter({ hasText: `You for ${asha.name} ticked “Rough cut”` }),
       ).toHaveCount(1);
@@ -1103,10 +1103,12 @@ test.describe("staff tasks, the flows", () => {
       const stage = page.locator('[data-slot="task-stage"]', { hasText: "Script" });
       await page.getByRole("checkbox", { name: "Script" }).click();
       await expect(stage).toHaveAttribute("data-done", "true");
+      await expect(stage).toContainText(`Ticked by ${staff.name},`);
       await expect(page.locator('[data-slot="task-stages-count"]')).toContainText("1 of 2 done");
 
       await page.getByRole("checkbox", { name: "Script" }).click();
       await expect(stage).toHaveAttribute("data-done", "false");
+      await expect(stage).not.toContainText("Ticked by");
       await expect(page.locator('[data-slot="task-stages-count"]')).toContainText("0 of 2 done");
       // A tick and an untick by the same person within ten minutes are one line (decision 29),
       // and the reader's own line says "You" (v1.8 pull-in item 5).

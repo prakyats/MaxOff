@@ -278,7 +278,7 @@ describe("whenAndWhere: the first line's time and place (the final task page, 22
       ...overrides,
     });
 
-  it("says the deadline, and the distance only on the day or once it is late", () => {
+  it("says the deadline and how far it is", () => {
     expect(whenAndWhere(task(), now)).toEqual({
       event: null,
       place: null,
@@ -286,7 +286,7 @@ describe("whenAndWhere: the first line's time and place (the final task page, 22
       completedOn: null,
     });
     expect(whenAndWhere(task({ dueAt: istInstant("2026-10-02", "18:00") }), now).deadline).toEqual({
-      text: "Due tomorrow 6 pm",
+      text: "Due tomorrow 6 pm · in 1 day",
       overdue: false,
     });
     expect(whenAndWhere(task({ dueAt: istInstant("2026-09-30", "18:00") }), now).deadline).toEqual({
@@ -331,7 +331,7 @@ describe("whenAndWhere: the first line's time and place (the final task page, 22
     expect(line.deadline).toBeNull();
     // Work due at another time than it ends: both are said.
     const later = whenAndWhere(shoot({ ...starts, dueAt: istInstant("2026-10-02", "18:00") }), now);
-    expect(later.deadline?.text).toBe("Due tomorrow 6 pm");
+    expect(later.deadline?.text).toBe("Due tomorrow 6 pm · in 1 day");
   });
 
   it("gives a completed task its day, and no date to meet", () => {

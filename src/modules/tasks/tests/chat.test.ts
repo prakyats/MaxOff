@@ -167,8 +167,9 @@ describe("chat events and earlier pages", () => {
       rows.flatMap((row) => (row.kind === "event" ? [row.event.id] : []));
     const events = [event("10:30"), event("11:00", true), event("13:00")];
     expect(shown(chatRows(list, events, { newFrom: null, complete: false }))).toEqual(["13:00"]);
-    // The whole conversation: before its first message only the hand-in is worth a line.
+    // The whole conversation: every one of them, also those from before its first message.
     expect(shown(chatRows(list, events, { newFrom: null, complete: true }))).toEqual([
+      "10:30",
       "11:00",
       "13:00",
     ]);

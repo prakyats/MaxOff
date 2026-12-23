@@ -131,11 +131,7 @@ export type WhenAndWhere = {
   completedOn: string | null;
 };
 
-/**
- * The first line in the viewer's day (IST). The distance ("in 5 h", "overdue 2 h") is said only
- * where it helps, on the day itself and once it is late: "Due tomorrow 6 pm · in 1 day" says it
- * twice.
- */
+/** The first line in the viewer's day (IST), the deadline with its distance: "in 5 h", "overdue 2 h". */
 export function whenAndWhere(
   task: Pick<
     Task,
@@ -159,12 +155,11 @@ export function whenAndWhere(
   const said =
     task.state === "completed" ||
     (window !== null && !overdue && Date.parse(window.endAt) === Date.parse(task.dueAt));
-  const near = overdue || toISTDate(task.dueAt) === today;
   const completed = task.state === "completed" ? task.completedAt : null;
   return {
     event,
     place: event === null ? null : (task.location?.trim() ?? null) || null,
-    deadline: said ? null : { text: relative && near ? `${label} · ${relative}` : label, overdue },
+    deadline: said ? null : { text: relative ? `${label} · ${relative}` : label, overdue },
     completedOn: completed
       ? formatIST(
           completed,

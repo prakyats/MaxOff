@@ -234,8 +234,13 @@ export function TaskStages({
           </summary>
           <ul className="flex flex-col pb-2" aria-label="Stages">
             {shown.map((stage) => (
-              <ReadStage key={stage.id} stage={stage} line />
+              <ReadStage key={stage.id} stage={stage} />
             ))}
+            {lockedNote && !completed ? (
+              <li className="text-muted-foreground px-4 pt-1.5 pb-1 text-xs">
+                <LockedNote>{lockedNote}</LockedNote>
+              </li>
+            ) : null}
             {canManage && !completed ? (
               <li className="px-2">
                 <Button
@@ -346,6 +351,7 @@ export function TaskStages({
                     >
                       {stage.name}
                     </span>
+                    <TickedBy stage={stage} />
                   </span>
                 </label>
                 {edit && shown.length > 1 ? (
@@ -376,9 +382,9 @@ export function TaskStages({
         )}
         <ActionStatus action={action} />
         <ActionStatus action={moving} />
-        {lockedNote && look === "tick" ? (
-          <p className="text-muted-foreground text-xs" data-slot="task-stages-locked">
-            {lockedNote}
+        {lockedNote ? (
+          <p className="text-muted-foreground text-xs">
+            <LockedNote>{lockedNote}</LockedNote>
           </p>
         ) : null}
         {edit ? (
@@ -393,8 +399,23 @@ export function TaskStages({
   );
 }
 
-/** A stage to read: a tick or an empty ring and its name; `line`: who ticked it, inside the fold. */
-function ReadStage({ stage, line = false }: { stage: StageRow; line?: boolean }) {
+/** Why nobody here can tick now, under the list or inside the one row. */
+function LockedNote({ children }: { children: string }) {
+  return <span data-slot="task-stages-locked">{children}</span>;
+}
+
+/** "Ticked by Rohan Das, 22 Dec, 5:38 pm", under a ticked stage's name. */
+function TickedBy({ stage }: { stage: StageRow }) {
+  if (!stage.doneLine) return null;
+  return (
+    <span data-slot="task-stage-line" className="text-muted-foreground text-xs break-words">
+      {stage.doneLine}
+    </span>
+  );
+}
+
+/** A stage to read: a tick or an empty ring, its name, and who ticked it. */
+function ReadStage({ stage }: { stage: StageRow }) {
   return (
     <li
       data-slot="task-stage"
@@ -413,9 +434,7 @@ function ReadStage({ stage, line = false }: { stage: StageRow; line?: boolean })
           <span data-slot="task-stage-name">{stage.name}</span>
           <span className="sr-only">{stage.done ? ", done" : ", not done"}</span>
         </span>
-        {line && stage.doneLine ? (
-          <span className="text-muted-foreground text-xs break-words">{stage.doneLine}</span>
-        ) : null}
+        <TickedBy stage={stage} />
       </span>
     </li>
   );
