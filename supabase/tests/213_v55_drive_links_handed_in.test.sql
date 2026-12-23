@@ -5,7 +5,7 @@
 -- Neutral names, example.com addresses and made-up ids only. People and helpers as in 212.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(140);
+select plan(148);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -711,6 +711,45 @@ select is((select array_agg(d.drive_file_id) from public.handin_drive_check_dail
 select is((select public.handin_drive_seen(h.id, 'present') from public.handin_files h where h.drive_file_id = 'in-the-old'), 'done', 'and one marked as removed meanwhile is right again');
 rollback to savepoint another_account;
 select pg_temp.act_as('system');
+
+-- A file that waits for Google's daily limit in the old account can't go on in the new one: it holds nothing up. One whose
+-- bytes still move does, until it ends there and is sent again.
+savepoint limit_and_another_account;
+select pg_temp.make('limit_task', 'crew', array['crew']);
+insert into public.handin_files (org_id, task_id, version, added_by, name, size_bytes, account_sub, state, google_limit_at, updated_at, last_moved_at)
+select pg_temp.fx('org'), pg_temp.fx('limit_task'), 1, pg_temp.fx('crew'), 'waits.mp4', 1000, 'sub-a', 'uploading', now() - interval '3 hours',
+  now() - interval '3 hours', now() - interval '3 hours';
+select is(pg_temp.done_says('limit_task'), 'You''re still uploading 1 file. Wait for it, or leave it out.', 'Google''s daily limit holds Mark done');
+select is((select row(f ->> 'stuck', f ->> 'at_limit')::text from jsonb_array_elements(pg_temp.read('crew', 'limit_task') -> 'versions' -> 0 -> 'files') f),
+  row('false', 'true')::text, 'and the file says what it waits for');
+update public.drive_account set google_sub = 'sub-b' where org_id = pg_temp.fx('org');
+select is((select row(f ->> 'stuck', f ->> 'at_limit')::text from jsonb_array_elements(pg_temp.read('crew', 'limit_task') -> 'versions' -> 0 -> 'files') f),
+  row('true', 'false')::text, 'another Google account is connected: it can''t go on, and has to be added again');
+select is(pg_temp.read('crew', 'limit_task') -> 'waiting', '[]'::jsonb, 'nobody waits for it');
+update public.handin_files set last_moved_at = now() - interval '14 minutes' where task_id = pg_temp.fx('limit_task');
+select is(pg_temp.done_says('limit_task'), 'You''re still uploading 1 file. Wait for it, or leave it out.', 'one whose bytes still move is waited for');
+rollback to savepoint limit_and_another_account;
+
+-- A very slow line: the page says that bytes still leave, though Google has confirmed nothing new.
+savepoint slow_line;
+select pg_temp.make('slow_task', 'crew', array['crew']);
+insert into public.handin_files (id, org_id, task_id, version, added_by, name, size_bytes, account_sub, state, bytes_reported, updated_at, last_moved_at)
+select '00000000-0000-4000-8000-000000213777', pg_temp.fx('org'), pg_temp.fx('slow_task'), 1, pg_temp.fx('crew'), 'slow.mp4', 1000, 'sub-a', 'uploading', 600,
+  now() - interval '14 minutes', now() - interval '14 minutes';
+create function pg_temp.says(bytes bigint) returns text language plpgsql as $$
+begin
+  update public.handin_files set last_moved_at = now() - interval '14 minutes', bytes_reported = 600 where id = '00000000-0000-4000-8000-000000213777';
+  perform pg_temp.act_as('crew');
+  perform public.handin_progress('00000000-0000-4000-8000-000000213777', bytes);
+  perform pg_temp.act_as('system');
+  return (select row(bytes_reported, last_moved_at = now())::text from public.handin_files where id = '00000000-0000-4000-8000-000000213777');
+end;
+$$;
+grant execute on function pg_temp.says(bigint) to authenticated;
+select is(pg_temp.says(700), row(700, true)::text, 'more than before: the count and the clock');
+select is(pg_temp.says(200), row(600, true)::text, 'less than before (a piece sent once more): the clock alone');
+select is(pg_temp.says(0), row(600, false)::text, 'nothing at all says nothing');
+rollback to savepoint slow_line;
 savepoint fewer_than_handed_in;
 update public.drive_links set files_handed_in = files_copied + 2, bytes_handed_in = bytes_copied + 2 where id = pg_temp.fx('handed');
 select is((select row(x ->> 'files_late', x ->> 'bytes_late')::text from pg_temp.row('adm_c', 'handed_task', 'handed') x), row('0', '0')::text,

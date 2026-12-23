@@ -874,7 +874,7 @@ begin
               'drive_file_id', case when v_reviewer and h.state not in ('failed', 'uploading') then h.drive_file_id end,
               'stuck', h.state = 'uploading' and not app.handin_on_its_way(h),
               -- Google takes no new file today: it waits for that, not for its page.
-              'at_limit', h.state = 'uploading' and h.google_limit_at is not null,
+              'at_limit', h.google_limit_at is not null and app.handin_on_its_way(h),
               'can_leave_out', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
                 and h.version = v_open and h.state in ('uploading', 'failed', 'done'),
               'can_put_back', v_part and (h.added_by = v_me.id or v_marks_done) and v_with_people
@@ -1988,6 +1988,55 @@ as $$
     order by c.drive_checked_at nulls first, c.done_at
     limit greatest(least(coalesce(p_limit, 500), 2000), 1))
   returning h.id, h.org_id, h.drive_file_id;
+$$;
+
+-- A file that waits for Google's daily limit in an account that is no longer the connected one can't go on there: added
+-- again it is a new file. It holds Mark done no more, and reads Stuck. One whose bytes still move does hold it: somebody
+-- is sending it, and it is sent again to the new account as soon as it ends.
+create or replace function app.handin_on_its_way(p_file public.handin_files)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select p_file.state = 'uploading'
+    and (app.upload_moving(p_file.last_moved_at, p_file.session_opened_at, p_file.updated_at)
+         or (p_file.google_limit_at is not null
+             and exists (select 1 from public.drive_account a
+                         where a.org_id = p_file.org_id and a.google_sub = p_file.account_sub)));
+$$;
+
+-- On a very slow line one piece of a file may take more than 15 minutes, and only then Google confirms it. Meanwhile the
+-- page says every few minutes how much has left the device. A piece that is sent once more says less than before: that
+-- moves the clock, not the count.
+create or replace function public.handin_progress(p_file_id uuid, p_bytes bigint)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row public.handin_files := app.handin_own_file(p_file_id);
+begin
+  if v_row.state <> 'uploading' or p_bytes is null then
+    return;
+  end if;
+  if p_bytes <= v_row.bytes_reported then
+    -- Zero says nothing: finishing a file only asks with it whose the file is.
+    if p_bytes > 0 and v_row.last_moved_at < now() - interval '1 minute' then
+      update public.handin_files set last_moved_at = now(), updated_at = now() where id = v_row.id;
+    end if;
+    return;
+  end if;
+  -- At most one write per file every 5 seconds (v4.5 C6); the last report always moves the clock.
+  if v_row.last_moved_at is not null and v_row.last_moved_at > now() - interval '5 seconds'
+     and p_bytes < v_row.size_bytes then
+    return;
+  end if;
+  update public.handin_files
+  set bytes_reported = least(p_bytes, size_bytes), last_moved_at = now(), updated_at = now()
+  where id = v_row.id;
+end;
 $$;
 
 create function public.drive_link_seen(p_link_id uuid, p_seen text)
