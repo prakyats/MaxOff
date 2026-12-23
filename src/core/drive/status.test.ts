@@ -69,6 +69,15 @@ describe("the Drive status in words", () => {
     expect(outcomeLine("connected")?.tone).toBe("success");
     expect(outcomeLine("no_access")?.tone).toBe("error");
     expect(outcomeLine("<script>")).toBeNull();
+    // A Reconnect with another account: which one is expected, and what else may be wrong.
+    const expected = "studio@example.com";
+    expect(outcomeLine("another_account", { email: expected, own: true })).toEqual({
+      tone: "error",
+      text: "That was another Google account, so nothing has changed. Reconnect with studio@example.com. If Google refuses it, the studio's Google app was made with a different account.",
+    });
+    expect(outcomeLine("another_account", { email: expected, own: false })?.text).toBe(
+      "That was another Google account, so nothing has changed. Reconnect with studio@example.com, or disconnect first to use another one.",
+    );
     expect(outcomeLine(null)).toBeNull();
   });
 });

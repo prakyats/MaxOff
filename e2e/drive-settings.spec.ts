@@ -264,9 +264,15 @@ test.describe("with the studio's own Google app set up", () => {
     server?.kill();
   });
 
-  /** Taps Connect on `origin`, checks Google's own address, and opens Google's answer there. */
-  async function signIn(page: Page, origin: string, app: string, scope: string): Promise<void> {
-    const start = await page.request.get(`${origin}/api/drive/connect`, { maxRedirects: 0 });
+  /** Taps `button` on `origin`, checks Google's own address, and opens Google's answer there. */
+  async function signIn(
+    page: Page,
+    origin: string,
+    app: string,
+    scope: string,
+    button = "/api/drive/connect",
+  ): Promise<void> {
+    const start = await page.request.get(`${origin}${button}`, { maxRedirects: 0 });
     const google = new URL(start.headers()["location"]!);
     expect(google.origin).toBe("https://accounts.google.com");
     expect(google.searchParams.get("client_id")).toBe(app);
@@ -368,6 +374,40 @@ test.describe("with the studio's own Google app set up", () => {
       "This account was connected through the studio's own Google app",
     );
     expect(await connection()).toMatchObject({ state: "connected", oauth_app: "personal" });
+    await resetDrive();
+  });
+
+  test("a Reconnect that comes back with another account changes nothing and names the one expected; Use another account still changes it", async ({
+    page,
+  }) => {
+    await fake("reset");
+    await connectedDrive("connected", TB2 / 2);
+    const stored = () => serviceSelect<{ google_email: string }>("drive_account?select=*");
+    const before = await stored();
+    await page.goto(`${own}/settings/drive`);
+    const reconnect = page.getByRole("link", { name: "Reconnect" });
+    const href = (await reconnect.getAttribute("href"))!;
+    // Google opens with the account in use chosen; the pretend one answers as somebody else.
+    const start = await page.request.get(`${own}${href}`, { maxRedirects: 0 });
+    const google = new URL(start.headers()["location"]!);
+    expect(google.searchParams.get("login_hint")).toBe(ACCOUNT);
+    await signIn(page, own, OWN_APP, "drive", href);
+    const outcome = page.locator('[data-slot="drive-outcome"]');
+    await expect(outcome).toHaveText(
+      `That was another Google account, so nothing has changed. Reconnect with ${ACCOUNT}. If Google refuses it, the studio's Google app was made with a different account.`,
+    );
+    await expect(reconnect).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    expect(await stored()).toEqual(before);
+
+    // The first app, as on production until the studio's own is set up: changing on purpose works as it did.
+    await page.goto("/settings/drive");
+    const another = page.getByRole("link", { name: "Use another account" });
+    await signIn(page, "", MAIN_APP, "drive.file", (await another.getAttribute("href"))!);
+    await expect(outcome).toHaveText(
+      "Now using the new Google account. Nothing was moved or deleted from the old one.",
+    );
+    expect((await stored())[0]!.google_email).not.toBe(ACCOUNT);
     await resetDrive();
   });
 });

@@ -285,7 +285,9 @@ describe("two Google apps (ADR-0020)", () => {
     const url = new URL(await startDriveConnect());
     expect(url.searchParams.get("client_id")).toBe("id.apps.googleusercontent.com");
     expect(url.searchParams.get("scope")).toBe(DRIVE_FILE_SCOPE);
-    expect(jar.get("maxoff_drive_state")).toBe(`${url.searchParams.get("state")}.owner-1.main`);
+    expect(jar.get("maxoff_drive_state")).toBe(
+      `${url.searchParams.get("state")}.owner-1.main.same`,
+    );
   });
 
   it("with it, the sign-in goes through it and asks for the whole Drive", async () => {
@@ -294,7 +296,7 @@ describe("two Google apps (ADR-0020)", () => {
     expect(url.searchParams.get("client_id")).toBe(OWN_ID);
     expect(url.searchParams.get("scope")).toBe(DRIVE_SCOPE);
     const state = url.searchParams.get("state")!;
-    expect(jar.get("maxoff_drive_state")).toBe(`${state}.owner-1.personal`);
+    expect(jar.get("maxoff_drive_state")).toBe(`${state}.owner-1.personal.same`);
 
     // Back from Google: the code is exchanged by that app, and the connection says so.
     databases({ action: "reconnected", cachedRoot: true, previous: await kept("main") });
@@ -375,5 +377,131 @@ describe("two Google apps (ADR-0020)", () => {
       );
     }
     expect(userDb.calls).toEqual([]);
+  });
+});
+
+describe("a Reconnect never changes the account", () => {
+  const OWN_ID = "own.apps.googleusercontent.com";
+  const own = () => {
+    vi.stubEnv("GOOGLE_PERSONAL_CLIENT_ID", OWN_ID);
+    vi.stubEnv("GOOGLE_PERSONAL_CLIENT_SECRET", "its-own-secret");
+  };
+  const wholeDrive: Answer = {
+    status: 200,
+    body: { access_token: "a", refresh_token: "r", expires_in: 3600, scope: DRIVE_SCOPE },
+  };
+  const inUse = async (extra: Record<string, unknown> = {}) => ({
+    google_sub: "acct-1",
+    google_email: "studio@example.com",
+    state: "connected",
+    oauth_app: "main",
+    refresh_token_encrypted: await encryptToken("refresh-0", KEY),
+    ...extra,
+  });
+  const stored = () => userDb.calls.some((c) => c.name === "drive_connect_complete");
+  /** Taps the button and brings Google's answer back for `account`. */
+  async function goes(
+    account: string,
+    { anotherAccount = false, token }: { anotherAccount?: boolean; token?: Answer } = {},
+  ) {
+    const url = new URL(await startDriveConnect({ anotherAccount }));
+    const g = google({ account, ...(token ? { token } : {}) });
+    const answer = await completeDriveConnect(
+      callback({ state: url.searchParams.get("state")! }),
+      g.impl,
+    );
+    return { url, g, answer };
+  }
+
+  it("Google opens with the account in use chosen; Use another account asks which", async () => {
+    databases({ previous: await inUse() });
+    const again = new URL(await startDriveConnect());
+    expect(again.searchParams.get("login_hint")).toBe("studio@example.com");
+    expect(again.searchParams.get("prompt")).toBe("consent");
+    const another = new URL(await startDriveConnect({ anotherAccount: true }));
+    expect(another.searchParams.has("login_hint")).toBe(false);
+    expect(another.searchParams.get("prompt")).toBe("select_account consent");
+  });
+
+  it("nobody connected yet, or disconnected: Google asks which account", async () => {
+    for (const previous of [null, await inUse({ state: "disconnected" })]) {
+      databases({ previous });
+      const url = new URL(await startDriveConnect());
+      expect(url.searchParams.has("login_hint")).toBe(false);
+      expect(url.searchParams.get("prompt")).toBe("select_account consent");
+    }
+  });
+
+  it("the same account: reconnected, as before", async () => {
+    own();
+    databases({ action: "reconnected", cachedRoot: true, previous: await inUse() });
+    const { answer } = await goes("acct-1", { token: wholeDrive });
+    expect(answer).toBe("/settings/drive?drive=reconnected");
+    expect(stored()).toBe(true);
+  });
+
+  it.each([
+    ["through the studio's own app", true, "connected"],
+    ["through the first app, while it needs reconnecting", false, "needs_reconnect"],
+  ])(
+    "another account, %s: nothing made, nothing stored, nothing revoked",
+    async (_, ownApp, state) => {
+      if (ownApp) own();
+      databases({ action: "account_switched", previous: await inUse({ state }) });
+      const { answer, g } = await goes("acct-2", ownApp ? { token: wholeDrive } : {});
+      expect(answer).toBe("/settings/drive?drive=another_account");
+      expect(stored()).toBe(false);
+      expect(g.seen.filter((call) => !/\/(token|about)$/.test(call))).toEqual([]);
+      expect(captured).toEqual([]);
+    },
+  );
+
+  it("Use another account still changes it, and so does Connect after a Disconnect", async () => {
+    databases({ action: "account_switched", previous: await inUse() });
+    expect((await goes("acct-2", { anotherAccount: true })).answer).toBe(
+      "/settings/drive?drive=account_switched",
+    );
+    databases({ action: "account_switched", previous: await inUse({ state: "disconnected" }) });
+    expect((await goes("acct-2")).answer).toBe("/settings/drive?drive=account_switched");
+  });
+
+  it("cancelled at Google, or Google can't answer: nothing stored, and it says so as before", async () => {
+    databases({ previous: await inUse() });
+    const url = new URL(await startDriveConnect());
+    const state = url.searchParams.get("state")!;
+    expect(
+      await completeDriveConnect(
+        new URLSearchParams({ state, error: "access_denied" }),
+        google({}).impl,
+      ),
+    ).toBe("/settings/drive?drive=cancelled");
+    await expect(
+      goes("acct-1", { token: { status: 503, body: { error: "temporarily_unavailable" } } }),
+    ).rejects.toThrow("temporarily_unavailable");
+    expect(stored()).toBe(false);
+  });
+
+  it("a sign-in started on the release before ends as it did there", async () => {
+    databases({ action: "account_switched", previous: await inUse() });
+    jar.set("maxoff_drive_state", `${STATE}.owner-1.main`);
+    expect(await completeDriveConnect(callback(), google({ account: "acct-2" }).impl)).toBe(
+      "/settings/drive?drive=account_switched",
+    );
+  });
+
+  it("the account can't be read: the sign-in goes on without it, and we hear of it", async () => {
+    const down = fakeDb({});
+    serviceDb = {
+      ...down,
+      client: {
+        from: () => {
+          throw new Error("no answer");
+        },
+      } as unknown as typeof down.client,
+    };
+    const url = new URL(await startDriveConnect());
+    expect(url.origin).toBe("https://accounts.google.com");
+    expect(url.searchParams.has("login_hint")).toBe(false);
+    expect(captured).toHaveLength(1);
   });
 });
