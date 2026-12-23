@@ -1,6 +1,7 @@
 import { cn } from "@/core/lib/utils";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
+import type { BackOrigin } from "./back-link";
 import { PageHeader } from "./page-header";
 
 import { CARD_ROW_MIN_H, CARD_ROW_PADDING, LIST_ROW_MIN_H } from "./row-metrics";
@@ -220,7 +221,7 @@ export function PageLoading({
   shape: LoadingShape;
   count?: number | undefined;
   actions?: number | undefined;
-  back?: { href: string; label: string } | undefined;
+  back?: { href: string; label: string; from?: readonly BackOrigin[] } | undefined;
   /** `cards` led by a person's photo (People, V5b-D). */
   avatars?: boolean | undefined;
   /** Replaces the default skeleton when a screen needs a shape of its own (e.g. the calendar). */

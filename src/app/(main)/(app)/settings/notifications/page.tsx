@@ -9,6 +9,7 @@ import { requirePermission } from "@/core/permissions/server";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
 
+import { FROM_TODAY } from "../../today/back";
 import { SETTINGS_HEADERS } from "../headers";
 
 export const metadata: Metadata = { title: "Notifications" };
@@ -34,7 +35,7 @@ export default async function NotificationsSettingsPage() {
   return (
     <>
       <PageHeader
-        back={{ href: "/settings", label: "Settings" }}
+        back={{ href: "/settings", label: "Settings", from: FROM_TODAY }}
         title="Notifications"
         {...SETTINGS_HEADERS.notifications}
       />

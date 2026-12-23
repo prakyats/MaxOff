@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { toast } from "sonner";
 
+import { unlessSignedOut } from "@/core/auth/signed-out";
 import type { Result } from "@/core/errors";
 import { FormField } from "@/core/ui/composites/form-field";
 import { StickyActions } from "@/core/ui/composites/sticky-actions";
@@ -15,9 +16,15 @@ import { FormError } from "./form-error";
 
 /** Company name and timezone (PRODUCT §4.16). The logo joins in 3.3. */
 export function CompanyForm({ company }: { company: Company }) {
+  // Controlled, so what was typed stays in the field when it wasn't saved: an uncontrolled one goes
+  // back to the saved name after the form's action.
+  const [name, setName] = useState(company.name);
   const [state, formAction, pending] = useActionState(
-    async (_previous: Result<null> | null, formData: FormData) => {
-      const result = await updateCompany({ name: String(formData.get("name") ?? "") });
+    async (previous: Result<null> | null, formData: FormData) => {
+      const result = await unlessSignedOut(
+        updateCompany({ name: String(formData.get("name") ?? "") }),
+      );
+      if (!result) return previous;
       if (result.ok) toast.success("Company profile saved");
       return result;
     },
@@ -33,7 +40,8 @@ export function CompanyForm({ company }: { company: Company }) {
           <Input
             {...control}
             name="name"
-            defaultValue={company.name}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
             autoComplete="organization"
             required
           />

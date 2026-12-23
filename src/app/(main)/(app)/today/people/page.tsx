@@ -28,7 +28,9 @@ export const metadata: Metadata = { title: "Everyone today" };
  *
  * "End not recorded" (kickoff 6 decision 24, amended by the owner 2026-10-08) is about
  * **yesterday**: the people whose End day was not recorded yesterday and whose day the Owner has
- * not decided, each with yesterday's state, from the End-day cutoff on, as the card counts them.
+ * not decided, each with yesterday's state, from the End-day cutoff on. Today's Attendance line
+ * counts them and opens "Everyone", so there they come first, under their own heading (from the read
+ * this page already makes).
  */
 export default async function TodayPeoplePage({
   searchParams,
@@ -68,6 +70,7 @@ export default async function TodayPeoplePage({
       ) : null}
       <PeopleBoard
         summary={shown}
+        yesterday={group === "all" ? unended : []}
         {...(yesterday
           ? {}
           : {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { reminderRulesSchema } from "@/core/lib/reminder-rules-schema";
+import { businessDate, businessInstant } from "@/core/time/business-date-schema";
 
 import {
   ASSIGNEES_MAX,
@@ -30,8 +31,8 @@ import { PRIORITIES, type TaskTypeKind } from "./types";
  * its own message.
  */
 
-const instant = z.iso.datetime({ offset: true, error: "Pick a date and a time." });
-const isoDate = z.iso.date({ error: "Pick a date." });
+const instant = businessInstant("Pick a date and a time.");
+const isoDate = businessDate("Pick a date.");
 
 const title = z
   .string()
@@ -205,7 +206,7 @@ export type ReasonInput = z.input<typeof reasonSchema>;
 /** Resume (v1.9 W8): a new deadline (an instant) when the old one has passed, else none. */
 export const resumeSchema = z.object({
   taskId: z.uuid(),
-  newDueAt: z.iso.datetime({ offset: true }).nullable(),
+  newDueAt: instant.nullable(),
 });
 export type ResumeInput = z.input<typeof resumeSchema>;
 

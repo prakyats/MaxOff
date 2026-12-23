@@ -5,8 +5,7 @@ import { type RevenueMonth, totalsOf } from "./revenue";
 
 /**
  * The Owner's **Today line** (v2.5 "Revenue every day", kickoff 9 R5): this IST month's Achieved
- * of its Potential at the end of Today's main column, its amounts **masked** ("₹ •••") until the
- * Owner taps it. The masked line is drawn from the month alone (no read: owner answer, v2.5
+ * of its Potential on Today, its amounts **masked** ("₹ •••") until the Owner taps Show. The masked line is drawn from the month alone (no read: owner answer, v2.5
  * review, "Today's figures load on tap"); the tap reads the month, with what needs a look. Pure,
  * and **Owner only**: the read refuses anyone without `finance.view` (invariant 2).
  *
@@ -62,27 +61,30 @@ function monthWord(date: string): string {
 }
 
 /**
- * v3.2.1 (owner-approved sample, 2 Dec): the Today row's first line, one line on a phone:
- * "December · ₹ ••• of ₹ •••" before the tap (from today's IST date alone, no figure read), and
- * "December · ₹45,000 of ₹1,20,000" once shown.
+ * The Today line's two ends (owner 22 Dec 2026, one line): "December revenue" and "₹ ••• of ₹ •••"
+ * before the tap (from today's IST date alone, no figure read), "₹45,000 of ₹1,20,000" once shown.
  */
-export function todayRevenueHeadline(today: string, totals: MonthTotals | null): string {
-  if (!totals) return `${monthWord(today)} · ${MASKED_AMOUNT} of ${MASKED_AMOUNT}`;
-  return `${monthWord(totals.month)} · ${formatRupees(totals.achieved)} of ${formatRupees(totals.potential)}`;
+export function todayRevenueLine(
+  today: string,
+  totals: MonthTotals | null,
+): { label: string; amounts: string } {
+  return {
+    label: `${monthWord(totals?.month ?? today)} revenue`,
+    amounts: totals
+      ? `${formatRupees(totals.achieved)} of ${formatRupees(totals.potential)}`
+      : `${MASKED_AMOUNT} of ${MASKED_AMOUNT}`,
+  };
 }
 
 /**
- * The row's second line: "Revenue achieved", then, once shown, what needs a look, each only above
- * zero ("On hold ₹12,000 · 2 not priced · 1 with no amount").
+ * What needs a look once the figures are shown, each only above zero ("On hold ₹12,000 · 2 not
+ * priced · 1 with no amount"); null when nothing does.
  */
-export function todayRevenueSub(totals: MonthTotals | null): string {
-  if (!totals) return "Revenue achieved";
-  return [
-    "Revenue achieved",
+export function todayRevenueNote(totals: MonthTotals): string | null {
+  const parts = [
     totals.onHold > 0 ? `On hold ${formatRupees(totals.onHold)}` : null,
     totals.notPriced > 0 ? `${totals.notPriced} not priced` : null,
     totals.noAmount > 0 ? `${totals.noAmount} with no amount` : null,
-  ]
-    .filter((part): part is string => part !== null)
-    .join(" · ");
+  ].filter((part): part is string => part !== null);
+  return parts.length > 0 ? parts.join(" · ") : null;
 }

@@ -954,6 +954,43 @@ export async function animationsSettled(page: Page): Promise<void> {
   );
 }
 
+/** Where the page is scrolled to, once it has stood still for ten frames. */
+export const scrollPlace = (page: Page): Promise<number> =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let at = window.scrollY;
+        let still = 0;
+        const step = () => {
+          still = window.scrollY === at ? still + 1 : 0;
+          at = window.scrollY;
+          if (still < 10) requestAnimationFrame(step);
+          else resolve(Math.round(at));
+        };
+        requestAnimationFrame(step);
+      }),
+  );
+
+/**
+ * Turns the wheel until `target` is mid-screen (or the page ends), and says where that is. By hand,
+ * never from code: after a Back, Chromium keeps a screen's new place only once a person has scrolled
+ * it, so the Back after a `scrollIntoViewIfNeeded` lands on the older place, on any page of the app.
+ */
+export async function scrollByHand(page: Page, target: Locator): Promise<number> {
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height / 2);
+  for (let at = await scrollPlace(page); ;) {
+    const box = await target.boundingBox();
+    if (!box) throw new Error("the row to tap is not on the page");
+    const off = box.y + box.height / 2 - height / 2;
+    if (Math.abs(off) <= 40) return at;
+    await page.mouse.wheel(0, off);
+    const now = await scrollPlace(page);
+    if (now === at) return at;
+    at = now;
+  }
+}
+
 /**
  * Fails if the page can be scrolled sideways at all: no clipped columns, no wide table. One
  * designed exception (Kickoff 4 decision 32, owner 2026-09-30): a bar marked `data-scroll-x` (the

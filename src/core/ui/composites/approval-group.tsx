@@ -52,8 +52,8 @@ export type ApprovalRow = {
   id: string;
   title: string;
   /**
-   * The second line. In `layout="rows"` the first meta line, what and when ("Absent (proposed) ·
-   * Thu 8 Oct"): short by design and never cut short (it wraps at large system text).
+   * The second line. In `layout="rows"` the row's one fact, what and when ("Absent (proposed) · Thu
+   * 8 Oct"): short by design.
    */
   subtitle: string;
   /** The dot's status key and the word beside it (a dot plus a word, never colour alone). */
@@ -97,12 +97,12 @@ export { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line"
  * Rows stay where they are until the server's refreshed list arrives, so nothing reshuffles
  * under the thumb; the waiting count is announced politely.
  *
- * **`layout="rows"`** (the Owner's Today, owner 2026-10-09): the same rows and the same Approve
- * (the 6-second Undo, the delayed send) as compact list items for a list the caller draws, so
- * every group's rows share one list with no headings: a small kind label and the name or title,
- * then two short meta lines (what and when; how long it has waited), and **one** outlined
- * button: Approve, or Review when the group has no Approve (its decision needs the review). A tap
- * on the row opens the review. No Approve all.
+ * **`layout="rows"`** (the Owner's Today, owner 2026-10-09; calmer since 22 Dec 2026): the same rows
+ * and the same Approve (the 6-second Undo, the delayed send) as compact list items for a list the
+ * caller draws, so every group's rows share one list with no headings: a name and its one fact
+ * (`CompactLine`), and **one** outlined button: Approve, or Review when the group has no Approve
+ * (its decision needs the review). A tap on the row opens the review, where the rest is. No Approve
+ * all.
  */
 export function ApprovalGroup<T>({
   id,
@@ -115,6 +115,7 @@ export function ApprovalGroup<T>({
   onReview,
   layout = "group",
   kind,
+  byPerson = true,
   approveHandle,
   onIntent,
   headerAction,
@@ -139,8 +140,10 @@ export function ApprovalGroup<T>({
   onReview: (id: string) => void;
   /** `rows`: only the rows, as `<li>`s for the caller's list (the Owner's Today). */
   layout?: "group" | "rows";
-  /** The rows' kind label in `layout="rows"`: "Leave", "Task", "Expense". */
+  /** The rows' kind label in `layout="rows"`: "Leave", "Expense"; "" for none. */
   kind?: string;
+  /** Titled by a person's name (`layout="rows"`; false for tasks, titled by the work). */
+  byPerson?: boolean;
   /**
    * Filled with "approve this row" while the group is on screen, so a Review sheet's Approve
    * (B4) takes the row's own path: the same send, delayed with its 6-second Undo.
@@ -265,6 +268,7 @@ export function ApprovalGroup<T>({
             row={row}
             group={id}
             kind={kind ?? heading}
+            byPerson={byPerson}
             held={held.has(row.id)}
             error={errors[row.id]}
             onReview={() => onReview(row.id)}
@@ -400,18 +404,18 @@ export function ApprovalGroup<T>({
 
 /**
  * One waiting item as a compact row (`layout="rows"`): the row itself opens the review; the one
- * button beside it approves (with Undo), or is Review when the decision needs it. Three lines (the
- * owner's preview review, 2026-10-09): the kind label and the name or title (the only text that
- * may be cut short), then two short meta lines: what and when ("Absent (proposed) · Thu 8 Oct"),
- * never cut (it wraps at large system text), and how long it has waited, alone ("Waiting 11 h",
- * amber from a day, red from three). The button is the neutral outline in every row, Approve and
- * Review alike (§14.1: no solid button repeated down a list). At the default text size the row is
- * `APPROVAL_ROW_MIN_H` tall, so the loading screen traces it (`ApprovalRowsSkeleton`).
+ * button beside it approves (with Undo), or is Review when the decision needs it. The words are
+ * `CompactLine`'s: the name or title, its one fact ("Absent (proposed) · Thu 8 Oct"), and from a day
+ * how long it has waited ("Waiting 1 day" amber, red from three). The button is the neutral outline
+ * in every row, Approve and Review alike (§14.1: no solid button repeated down a list). At the
+ * default text size the row is `APPROVAL_ROW_MIN_H` tall, so the loading screen traces it
+ * (`ApprovalRowsSkeleton`).
  */
 function CompactRow({
   row,
   group,
   kind,
+  byPerson,
   held,
   error,
   onReview,
@@ -421,6 +425,7 @@ function CompactRow({
   row: ApprovalRow;
   group: string;
   kind: string;
+  byPerson: boolean;
   held: boolean;
   error: string | undefined;
   onReview: () => void;
@@ -434,8 +439,6 @@ function CompactRow({
       data-group={group}
       data-state={held ? "approved" : "waiting"}
       {...intentHandlers(onIntent)}
-      // v3.2 (one truth spec §A): one line, the outlined button at the row's end. The kind label
-      // shows from `sm`; the name keeps its width and the detail is cut short first.
       className={cn(
         "flex min-w-0 items-center gap-x-3 pr-4 transition-opacity duration-300",
         APPROVAL_ROW_MIN_H,
@@ -461,6 +464,7 @@ function CompactRow({
           detail={error ?? row.subtitle}
           detailError={Boolean(error)}
           waiting={waiting}
+          person={byPerson}
         />
       </button>
       {/* Approve keeps `commits` (it waits for a connection) but looks like Review: one outlined

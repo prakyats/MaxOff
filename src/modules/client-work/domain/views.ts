@@ -3,6 +3,7 @@ import { formatIST, type ISODate } from "@/core/time";
 
 import { activeStages, carriedFromLabel, ITEM_RULES, type PlannedLine, plannedLine } from "./items";
 import { type CloseKind, closeKindLabel } from "./close-kinds";
+import { readyToMarkDone } from "./deliverable";
 import { itemMeter } from "./progress";
 import {
   ITEM_STATE_LABELS,
@@ -300,4 +301,17 @@ export function orderDeliverables<
     (a, b) => rank(a) - rank(b) || (a.plannedDate ?? "").localeCompare(b.plannedDate ?? ""),
   );
   return { open, finished };
+}
+
+/**
+ * A row's one quick action on Today and a client's page (N5, UX review 2026-10-21): **the next stage**
+ * to tick while stages are left, **Mark done** ("done") once every one is ticked or when there are
+ * none, or null where neither is offered.
+ */
+export function rowAction(
+  view: Pick<ItemView, "state" | "stages" | "nextStageId" | "rules">,
+): ItemStageView | "done" | null {
+  if (view.stages.length === 0 || readyToMarkDone(view)) return "done";
+  const next = view.stages.find((stage) => stage.id === view.nextStageId);
+  return next && view.rules.ticks ? next : null;
 }

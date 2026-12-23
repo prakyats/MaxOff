@@ -117,7 +117,7 @@ test("Staff: the prompt asks and snoozes, Start day is the tap, End day is final
   await context.clearCookies({ name: "maxoff_home" });
   await strip(page).getByRole("button", { name: "Start day" }).click();
   await expect(stripStatus(page)).toHaveText(
-    /^Started \d{1,2}(?::\d{2})? [ap]m · waiting for approval$/,
+    /^Started\s\d{1,2}(?::\d{2})?\s[ap]m\s· waiting for approval$/,
   );
   await expect(strip(page).getByRole("button", { name: "End day" })).toBeVisible();
   await expect.poll(() => homeHint(context)).toMatch(/\|\/my-day$/);
@@ -143,12 +143,12 @@ test("Staff: the prompt asks and snoozes, Start day is the tap, End day is final
   );
   // Nothing ended (the confirmation is modal, so the strip is read by its text, not its role).
   await expect(stripStatus(page)).toHaveText(
-    /^Started \d{1,2}(?::\d{2})? [ap]m · waiting for approval$/,
+    /^Started\s\d{1,2}(?::\d{2})?\s[ap]m\s· waiting for approval$/,
   );
   await confirm.getByLabel("Overtime note").fill("The shoot ran late");
   await confirm.getByRole("button", { name: "End day" }).click();
   await expect(stripStatus(page)).toHaveText(
-    /^Present · ended \d{1,2}(?::\d{2})? [ap]m · waiting for approval$/,
+    /^Present\s· ended\s\d{1,2}(?::\d{2})?\s[ap]m\s· waiting for approval$/,
   );
   await expect(strip(page).getByRole("button")).toHaveCount(0);
 
@@ -204,7 +204,7 @@ test("Admin: leave chosen from the prompt, then the strip and Start day on a hal
   await expect(stripStatus(page)).toHaveText("Half day · waiting for approval");
   await strip(page).getByRole("button", { name: "Start day" }).click();
   await expect(stripStatus(page)).toHaveText(
-    /^Started \d{1,2}(?::\d{2})? [ap]m · waiting for approval$/,
+    /^Started\s\d{1,2}(?::\d{2})?\s[ap]m\s· waiting for approval$/,
   );
   await page.reload();
   await hydrated(page);
@@ -250,7 +250,7 @@ test("approved leave: no prompt, and the strip offers I'm working today", async 
   await strip(page).getByRole("button", { name: "I'm working today" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "I'm working today" }).click();
   await expect(stripStatus(page)).toHaveText(
-    /^Started \d{1,2}(?::\d{2})? [ap]m · waiting for approval$/,
+    /^Started\s\d{1,2}(?::\d{2})?\s[ap]m\s· waiting for approval$/,
   );
 });
 
@@ -276,10 +276,14 @@ test("approved half day: no prompt, Start day and End day stay available", async
   await expect(startPrompt(page)).toBeHidden();
   await expect(stripStatus(page)).toHaveText("Half day today");
   await strip(page).getByRole("button", { name: "Start day" }).click();
-  await expect(stripStatus(page)).toHaveText(/^Half day today · started \d{1,2}(?::\d{2})? [ap]m$/);
+  await expect(stripStatus(page)).toHaveText(
+    /^Half day today\s· started\s\d{1,2}(?::\d{2})?\s[ap]m$/,
+  );
   await strip(page).getByRole("button", { name: "End day" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "End day" }).click();
-  await expect(stripStatus(page)).toHaveText(/^Half day today · ended \d{1,2}(?::\d{2})? [ap]m$/);
+  await expect(stripStatus(page)).toHaveText(
+    /^Half day today\s· ended\s\d{1,2}(?::\d{2})?\s[ap]m$/,
+  );
   // Final: nothing left to tap.
   await expect(strip(page).getByRole("button")).toHaveCount(0);
 });

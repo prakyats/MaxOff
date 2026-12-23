@@ -100,7 +100,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Today updates by itself. Today’s date is under the title. The order is: your attendance strip, “Date N deliverables” (only while some of your clients’ deliverables have no planned date), Needs you, Team today (who is booked, free or away today), Client work, My tasks, My clients and Issues, then This week. On a laptop, Team today and This week are a column on the right. A section with nothing in it is not shown: an empty Needs you is one quiet line, “Nothing needs you right now”, and with no client work due you see “No client work due this week.” under My clients.",
+              text: "Today updates by itself. Each line is what it is, when, and who has it; tap the line for the rest. The order is: your attendance strip, “Date N deliverables” (only while some of your clients’ deliverables have no planned date), Needs you, Team today (who is booked, free or away today), Client work, My tasks, My clients and Issues, then This week. On a laptop, Team today and This week are a column on the right. A section with nothing in it is not shown: an empty Needs you is one quiet line, “Nothing needs you right now”, and with no client work due you see “No client work due this week.” under My clients.",
             },
             {
               kind: "steps",
@@ -124,6 +124,10 @@ export const ADMIN_GUIDE: Guide = {
               kind: "note",
               text: "Today answers one question: what needs me now? Anything not on it can wait.",
             },
+            {
+              kind: "note",
+              text: "If it says “Couldn’t load your client work.”, the signal dropped while Today was opening. The rest still works and nothing was changed: tap “Try again”.",
+            },
           ],
           link: { href: "/today", label: "Open Today" },
           keywords: ["home", "dashboard", "first screen"],
@@ -135,7 +139,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Needs you lists tasks waiting for your check, suggested tasks to decide, unfinished deliverables to decide and tasks flagged late (a red chip saying how late, such as “2 days late” or “3 h late”) or Not noted.",
+              text: "Needs you lists tasks waiting for your check, suggested tasks to decide, unfinished deliverables to decide and tasks flagged late (a red chip saying how late, such as “2 days late” or “3 h late”) or Not noted. Under a task’s name is when it is and who has it: “Today · 11 am – 1 pm · Meera”. A task that is not noted names whoever still has to note it, and its chip says for how long: “Not noted · 25 h”. The client and the place are on the task itself, one tap in.",
             },
             {
               kind: "steps",
@@ -164,23 +168,23 @@ export const ADMIN_GUIDE: Guide = {
         {
           id: "admin-team-today",
           title: "See who's free today",
-          summary: "The Team today card: who is free now, booked or away.",
+          summary: "The Team today card: who is booked, free or away.",
           blocks: [
             {
               kind: "text",
-              text: "Team today shows three counts: Free now (not on leave, not waiting on a leave request and not inside a booking at this moment), Booked today (at least one booking today) and On leave (a half day counts too). Under them is one line per person, by first name (with the last name’s initial when two people share it, “Ravi K”; the full name on hover): booked first by start time: the time and who booked it (“Ravi · 2 – 4 pm · booked by Asha”), with a dot in the booking type's colour (the type's name shows on hover), then free (“Free from 1 pm” once their bookings are over, “Free all day”), then away (“On leave”, “Half day”, and “Leave requested” in amber, which counts in no tile). It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked. Only an event type, such as Shoot / Site Visit or Meeting, books people: a shoot saved as a Normal task leaves the person Free here and on the Calendar, so choose the right type in New task.",
+              text: "Team today is a line per person, by first name (with the last name’s initial when two people share it, “Ravi K”; the full name on hover). Booked first, by start time, with who booked them: “Ravi · 2 – 4 pm · booked by Asha”, and a dot in the booking type’s colour (the type’s name shows on hover), or “Free from 1 pm” once their bookings are over. Someone away who is still booked shows both: “2 – 4 pm · booked by Asha · on leave”. Then everyone free all day, together on one line: “Free all day · Arjun, Asha, Joel”. Then away: “On leave”, “Half day”, or an amber hourglass beside the name of someone whose leave request is still waiting, booked or not. It shows bookings and leave only, never attendance. Freelancers are not on it: their availability is not tracked. Only an event type, such as Shoot / Site Visit or Meeting, books people: a shoot saved as a Normal task leaves the person Free here and on the Calendar, so choose the right type in New task.",
             },
             {
               kind: "steps",
               steps: [
                 "Open Today. On a laptop Team today sits on the right above This week; on a phone it comes right after Needs you.",
-                "Tap “Show all N” to see everyone in place; “Show fewer” folds it again.",
+                "When the list is long, tap “Show all 11 · 1 on leave” to see everyone in place: it says who is away among the names it hides. “Show fewer” folds it again.",
                 "Tap “Calendar ›” to open today on the Calendar, where the Day lists who is busy and free and “+ New task” books someone.",
               ],
             },
             {
               kind: "note",
-              text: "The Owner shows on the list only when booked, and is never counted as free or on leave. Nothing is booked from the card: it is an overview.",
+              text: "The Owner shows on the list only when booked, never as free or on leave. Nothing is booked from the card: it is an overview.",
             },
           ],
           link: { href: "/today", label: "Open Today" },
@@ -201,7 +205,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Client work lists deliverables on your clients that are overdue or due this week. Each row offers “Next: ‹stage›”, which ticks that stage with Undo, until every stage is ticked; then it offers Mark done. My clients is the clients you run; one that is not Active shows its state beside its name (for example “· Paused”). My tasks shows your own tasks that are not noted (the amber “Note it” chip), have changes requested, are overdue or are due today. This week shows the next seven days: holidays, events with their place, each of your own deadlines by name and time, and your own leave. Issues appears only when something is wrong on a task you created or check: an assignee on leave on a deadline day, or someone who can’t be reached. Each issue shows the reason as a chip, such as “On leave”, with the plain words under the task. Tap anywhere on a task row, its chips included, to open the task.",
+              text: "Client work lists deliverables on your clients that are overdue or due this week, each with its client and the day it is planned; its project and its stages are one tap in. After the first five, “See all N” opens the rest. Each row offers “Next: ‹stage›”, which ticks that stage with Undo, until every stage is ticked; then it offers Mark done. My clients is the clients you run, each with how many tasks are late, or how many are open when none is; one that is not Active shows its state beside its name (for example “· Paused”). My tasks shows your own tasks that are not noted (the amber “Note it” chip), have changes requested, are overdue or are due today. A shoot, visit or meeting says its day and time, and its deadline when that is not its end (“Mon 21 Dec · 2 – 4 pm · due today, 6 pm”). This week shows the next seven days, one line each, the time and then the name: holidays, events, your own deadlines (“Due 6 pm”) and your own leave. The place is on the event itself, one tap in. Issues appears only when something is wrong on a task you created or check: an assignee on leave on a deadline day, or someone who can’t be reached. Each issue shows the reason as a chip, such as “On leave”, with the plain words under the task. Tap anywhere on a task row, its chips included, to open the task.",
             },
             {
               kind: "note",
@@ -311,7 +315,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "The status word on the row updates.",
+              text: "The status word on the row updates. A change to approved leave stands as a new request that names what it changes, such as “Change of leave on 1 Feb – 3 Feb 2027”; the approved leave stays as it is until the Owner decides.",
             },
             {
               kind: "note",
@@ -749,7 +753,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "All tasks shows every open task and the latest finished ones.",
+              text: "All tasks shows every open task you can see, and the latest finished ones: the tasks you are on, the ones you made or check, and those on your clients. A task only the Owner is on is not listed, even on your client, unless you made it or check it. The Calendar shows when the Owner is busy.",
             },
             {
               kind: "steps",

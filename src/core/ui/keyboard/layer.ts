@@ -30,17 +30,22 @@ export function onLayerEscape(
   noteDismiss(event);
 }
 
+/** The notice at the top (`AppUpdatedNotice`), which sits over every layer. */
+const NOTICE = '[data-slot="app-updated"], [data-slot="signed-out-notice"]';
+
 /**
  * A tap outside an open dialog or sheet (its backdrop). The caller's own handler runs first and
- * may keep it open (`preventDefault`). Otherwise it closes as the back gesture would: its history
- * entry is backed out. Radix closes it inside the pointer (or, on touch, the click) event under
- * way, which `noteDismiss` marks (the outside event itself is Radix's own, dispatched inside it).
+ * may keep it open (`preventDefault`), and a tap on the notice does: what is typed below it stays.
+ * Otherwise it closes as the back gesture would: its history entry is backed out. Radix closes it
+ * inside the pointer (or, on touch, the click) event under way, which `noteDismiss` marks (the
+ * outside event itself is Radix's own, dispatched inside it).
  */
 export function onLayerOutside<E extends Event>(
   event: E,
   callerHandler: ((event: E) => void) | undefined,
 ): void {
   callerHandler?.(event);
+  if (event.target instanceof Element && event.target.closest(NOTICE)) event.preventDefault();
   if (event.defaultPrevented) return;
   noteDismiss();
 }

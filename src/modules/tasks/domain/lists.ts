@@ -308,28 +308,37 @@ export function waitedLabel(hours: number): string {
   return `${Math.floor(hours / 24)} days`;
 }
 
+/** Whose name a row says, and how someone works here. */
+export type PersonNames = {
+  nameOf: (memberId: string) => string;
+  engagementOf: (memberId: string) => Engagement | undefined;
+};
+
+/** A person as a row names them: a freelancer reads "Asha (freelancer)" (ADR-0013). */
+export function namedPerson(memberId: string, names: PersonNames): string {
+  const name = names.nameOf(memberId);
+  return names.engagementOf(memberId) === "freelance" ? `${name} (freelancer)` : name;
+}
+
 /**
  * A row's second line: the deadline, whose it is and the client label ("Due Thu 1 Oct, 6:00 pm ·
- * Asha · Sharma Weddings"). The viewer's own task leaves their name out; a freelancer reads "Asha
+ * Asha · Sharma Weddings"). The viewer's own task leaves their name out, as does a row that names
+ * its people on another line (`peopleSaid`, My Day's "With Meera"); a freelancer reads "Asha
  * (freelancer)" (ADR-0013: the mark wherever a person is named).
  */
 export function rowMeta(
   row: Pick<TaskListRow, "dueAt" | "primaryOwnerId" | "clientId">,
-  context: {
+  context: PersonNames & {
     viewerId: string;
-    nameOf: (memberId: string) => string;
-    engagementOf: (memberId: string) => Engagement | undefined;
     clientName: (clientId: string) => string | null;
+    peopleSaid?: boolean;
   },
   /** What leads in place of the deadline: an event's "Today · 2:00 pm – 4:00 pm · Studio" (v6.5 S2). */
   lead?: string,
 ): string {
   const parts = [lead ?? deadlineLabel(row.dueAt)];
-  if (row.primaryOwnerId !== context.viewerId) {
-    const name = context.nameOf(row.primaryOwnerId);
-    parts.push(
-      context.engagementOf(row.primaryOwnerId) === "freelance" ? `${name} (freelancer)` : name,
-    );
+  if (row.primaryOwnerId !== context.viewerId && !context.peopleSaid) {
+    parts.push(namedPerson(row.primaryOwnerId, context));
   }
   const client = row.clientId ? context.clientName(row.clientId) : null;
   if (client) parts.push(client);

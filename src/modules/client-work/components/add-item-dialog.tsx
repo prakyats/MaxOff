@@ -9,6 +9,7 @@ import {
   type StageGroup,
   stageGroupsIssue,
 } from "@/core/lib/stage-groups";
+import { businessDateProblem } from "@/core/time/business-date";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
@@ -111,6 +112,11 @@ export function AddItemDialog({
     event.preventDefault();
     if (!planned && !notSure) {
       setError({ field: "plannedDate", message: "Pick a date, or tick Not sure yet." });
+      return;
+    }
+    const wrongDate = notSure ? null : businessDateProblem(planned, "Pick a date.");
+    if (wrongDate) {
+      setError({ field: "plannedDate", message: wrongDate });
       return;
     }
     const problem = templateId ? stageGroupsIssue(groups) : null;
