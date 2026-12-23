@@ -94,9 +94,11 @@ export function ReviewFacts({ facts }: { facts: readonly { label: string; value:
   return (
     <dl className="flex flex-col gap-3">
       {facts.map((fact) => (
-        <div key={fact.label} className="flex justify-between gap-4">
-          <dt className="text-muted-foreground shrink-0">{fact.label}</dt>
-          <dd className="min-w-0 text-right break-words">{fact.value}</dd>
+        // Beside its label while there is room for a few words, else under it: at very large text a long
+        // name's "… chose" left its answer one letter wide (24 Dec 2026).
+        <div key={fact.label} className="flex flex-wrap justify-between gap-x-4">
+          <dt className="text-muted-foreground min-w-0 break-words">{fact.label}</dt>
+          <dd className="min-w-0 flex-[1_1_4.5rem] text-right break-words">{fact.value}</dd>
         </div>
       ))}
     </dl>
