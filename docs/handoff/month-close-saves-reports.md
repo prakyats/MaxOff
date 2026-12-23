@@ -1,7 +1,7 @@
 # month-close-saves-reports: a closed month keeps every report (owner, 22 Dec 2026)
 
-From main c4de3b8f. Expand-only migration `20261222163307_month_close_saves_reports`, pgTAP 220, no new screen, no new permission.
-With it, on its own commit: **the 08:00 message as a notification only** (below), migration `20261223023415_morning_message_push_only`, pgTAP 221.
+From main c4de3b8f. Expand-only migration `20261223034300_month_close_saves_reports`, pgTAP 220, no new screen, no new permission.
+With it, on its own commit: **the 08:00 message as a notification only** (below), migration `20261223034400_morning_message_push_only`, pgTAP 221.
 **It must be live before 6 January 2027**, when the first priced month (December) can be closed. The rules: WORKFLOWS §7.1 "As built (every report)";
 the document: DATA-MODEL §9a; who sees it: PERMISSIONS "Month close". The approved pictures are in the private repo (`2026-12-22-month-close-sample`).
 

@@ -2868,7 +2868,8 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-google-drive",
           title: "Connect Google Drive",
-          summary: "Link the studio's Google account where files from upload links are saved.",
+          summary:
+            "Link the studio's Google account, where handed-in files and files from upload links are saved.",
           blocks: [
             text(
               'Settings, then Google Drive shows whether Drive is connected, which Google account it uses and how much space is left ("640 GB free of 2 TB"). Only you see this section.',
@@ -2882,13 +2883,16 @@ export const OWNER_GUIDE: Guide = {
               'Google sends you back to MaxOff, which says "Google Drive is connected."',
             ),
             next(
-              'MaxOff makes one folder called "MaxOff" in that Drive and only ever sees what it made there, never your other files. Files sent through upload links are saved there, filed as Clients, then the client, then the month (2026-12), then the task, starting with the day its folder was made ("10 - Brand reel"); a task with no client goes under Internal. Archiving finished client work comes in a later update.',
+              'MaxOff makes one folder called "MaxOff" in that Drive. Files handed in on tasks and files sent through upload links are saved there, filed as Clients, then the client, then the month (2026-12), then the task, starting with the day its folder was made ("10 - Brand reel"); a task with no client goes under Internal.',
+            ),
+            text(
+              "MaxOff only ever sees the files it made there, never your other files. That changes only once the studio's own Google app is set up: this section then asks you to reconnect once, and Google asks to let MaxOff see and manage the whole Drive, which copying files from Drive links needs. MaxOff never changes a file it didn't make.",
             ),
             text(
               'Every morning MaxOff checks the space and tells you once when the Drive is 80% full and once more at 90%. If Google stops letting MaxOff in (a changed password, or access removed in your Google account), you get a notification and the section says "Needs reconnecting": tap "Reconnect".',
             ),
             text(
-              '"Use another account" switches to a different Google account; nothing is moved or deleted from the old one. "Disconnect" stops MaxOff using the account until you connect again; everything already in Drive stays where it is.',
+              '"Use another account" switches to a different Google account; nothing is moved or deleted from the old one. It is there until the studio\'s own Google app is set up: only the account that made that app can connect through it. "Disconnect" stops MaxOff using the account until you connect again; everything already in Drive stays where it is.',
             ),
             note(
               "Connect the studio's own Google account, not a personal one: the files belong to whoever owns that account.",

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeDb, type RpcCall } from "./fake-db.test-util";
-import { DRIVE_FILE_SCOPE } from "./google";
+import { DRIVE_FILE_SCOPE, DRIVE_SCOPE } from "./google";
 import { encryptToken } from "./token-crypto";
 
 /**
@@ -36,7 +36,7 @@ let serviceDb = fakeDb({});
 vi.mock("@/core/db/server", () => ({ createServerSupabase: async () => userDb.client }));
 vi.mock("@/core/db/service", () => ({ createServiceSupabase: () => serviceDb.client }));
 
-const { completeDriveConnect } = await import("./connect");
+const { completeDriveConnect, startDriveConnect } = await import("./connect");
 
 const KEY = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i)));
 const STATE = "s".repeat(43);
@@ -60,6 +60,8 @@ type Answer = { status: number; body: unknown };
 /** Google: the token exchange, about, folder reads and creates, and revoke, by URL. */
 function google(input: { token?: Answer; account?: string; folderGet?: Answer }) {
   const seen: string[] = [];
+  /** What each token call carried. */
+  const tokenCalls: Record<string, string>[] = [];
   const impl = (async (url: string | URL | Request, init?: RequestInit) => {
     const href = String(url);
     const method = init?.method ?? "GET";
@@ -67,6 +69,7 @@ function google(input: { token?: Answer; account?: string; folderGet?: Answer })
     const reply = (answer: Answer) =>
       new Response(JSON.stringify(answer.body), { status: answer.status });
     if (href.includes("/token")) {
+      tokenCalls.push(Object.fromEntries(new URLSearchParams(String(init?.body))));
       return reply(
         input.token ?? {
           status: 200,
@@ -95,7 +98,7 @@ function google(input: { token?: Answer; account?: string; folderGet?: Answer })
       return reply(input.folderGet ?? { status: 200, body: { id: "root-old", trashed: false } });
     throw new Error(`unexpected ${href}`);
   }) as typeof fetch;
-  return { impl, seen };
+  return { impl, seen, tokenCalls };
 }
 
 const callback = (extra: Record<string, string> = {}) =>
@@ -162,6 +165,7 @@ describe("the Google sign-in callback", () => {
       cachedRoot: true,
       previous: {
         google_sub: "acct-1",
+        oauth_app: "main",
         refresh_token_encrypted: await encryptToken("refresh-0", KEY),
       },
     });
@@ -190,6 +194,7 @@ describe("the Google sign-in callback", () => {
       action: "account_switched",
       previous: {
         google_sub: "acct-old",
+        oauth_app: "main",
         refresh_token_encrypted: await encryptToken("refresh-old", KEY),
       },
     });
@@ -249,6 +254,126 @@ describe("the Google sign-in callback", () => {
     );
     member = null;
     expect(await completeDriveConnect(callback(), google({}).impl)).toBe("/login");
+    expect(userDb.calls).toEqual([]);
+  });
+});
+
+describe("two Google apps (ADR-0020)", () => {
+  const OWN_ID = "own.apps.googleusercontent.com";
+  const withOwnApp = () => {
+    vi.stubEnv("GOOGLE_PERSONAL_CLIENT_ID", OWN_ID);
+    vi.stubEnv("GOOGLE_PERSONAL_CLIENT_SECRET", "its-own-secret");
+  };
+  const wholeDrive = (extra: Record<string, unknown> = {}): Answer => ({
+    status: 200,
+    body: {
+      access_token: "access-1",
+      refresh_token: "refresh-1",
+      expires_in: 3600,
+      scope: DRIVE_SCOPE,
+      ...extra,
+    },
+  });
+  const kept = async (oauthApp: string, account = "acct-1") => ({
+    google_sub: account,
+    oauth_app: oauthApp,
+    refresh_token_encrypted: await encryptToken("refresh-0", KEY),
+  });
+  const stored = () => userDb.calls.find((c) => c.name === "drive_connect_complete")?.args;
+
+  it("without the studio's own app, the sign-in is what it always was", async () => {
+    const url = new URL(await startDriveConnect());
+    expect(url.searchParams.get("client_id")).toBe("id.apps.googleusercontent.com");
+    expect(url.searchParams.get("scope")).toBe(DRIVE_FILE_SCOPE);
+    expect(jar.get("maxoff_drive_state")).toBe(`${url.searchParams.get("state")}.owner-1.main`);
+  });
+
+  it("with it, the sign-in goes through it and asks for the whole Drive", async () => {
+    withOwnApp();
+    const url = new URL(await startDriveConnect());
+    expect(url.searchParams.get("client_id")).toBe(OWN_ID);
+    expect(url.searchParams.get("scope")).toBe(DRIVE_SCOPE);
+    const state = url.searchParams.get("state")!;
+    expect(jar.get("maxoff_drive_state")).toBe(`${state}.owner-1.personal`);
+
+    // Back from Google: the code is exchanged by that app, and the connection says so.
+    databases({ action: "reconnected", cachedRoot: true, previous: await kept("main") });
+    const g = google({ token: wholeDrive() });
+    expect(await completeDriveConnect(new URLSearchParams({ state, code: "code-1" }), g.impl)).toBe(
+      "/settings/drive?drive=reconnected",
+    );
+    expect(g.tokenCalls).toMatchObject([{ client_id: OWN_ID, client_secret: "its-own-secret" }]);
+    expect(stored()).toMatchObject({
+      p_oauth_app: "personal",
+      p_scopes: [DRIVE_SCOPE],
+      p_grant_ends_at: null,
+      // The top folder the main app made is the one it goes on with.
+      p_root_folder_id: "root-old",
+    });
+    // The main app's access stays: uploads it opened may still be on their way.
+    expect(g.seen.some((line) => line.includes("revoke"))).toBe(false);
+  });
+
+  it("keeps when Google ends the access, if it says so", async () => {
+    withOwnApp();
+    jar.set("maxoff_drive_state", `${STATE}.owner-1.personal`);
+    databases({});
+    await completeDriveConnect(
+      callback(),
+      google({ token: wholeDrive({ refresh_token_expires_in: 604_800 }) }).impl,
+    );
+    expect(Date.parse(String(stored()?.p_grant_ends_at))).toBeGreaterThan(0);
+  });
+
+  it("the whole Drive asked for and not given is no_access, and stores nothing", async () => {
+    withOwnApp();
+    jar.set("maxoff_drive_state", `${STATE}.owner-1.personal`);
+    databases({});
+    const g = google({ token: wholeDrive({ scope: DRIVE_FILE_SCOPE }) });
+    expect(await completeDriveConnect(callback(), g.impl)).toBe("/settings/drive?drive=no_access");
+    expect(userDb.calls).toEqual([]);
+  });
+
+  it("an account on the studio's own app never goes back to the main one: nothing made, nothing stored", async () => {
+    // Its settings went missing here, so the sign-in used the main app.
+    databases({ cachedRoot: true, previous: await kept("personal") });
+    const g = google({});
+    expect(await completeDriveConnect(callback(), g.impl)).toBe("/settings/drive?drive=other_app");
+    expect(userDb.calls).toEqual([]);
+    expect(serviceDb.calls).toEqual([]);
+    expect(g.seen.some((line) => line.includes("/files"))).toBe(false);
+    expect(g.seen.some((line) => line.includes("revoke"))).toBe(false);
+  });
+
+  it("another account may use the main app after that, and the first forgets MaxOff", async () => {
+    databases({ action: "account_switched", previous: await kept("personal", "acct-old") });
+    const g = google({ account: "acct-new" });
+    expect(await completeDriveConnect(callback(), g.impl)).toBe(
+      "/settings/drive?drive=account_switched",
+    );
+    expect(stored()).toMatchObject({ p_sub: "acct-new", p_oauth_app: "main" });
+    expect(g.seen).toContain("POST https://oauth2.googleapis.com/revoke");
+  });
+
+  it("a sign-in started before this release finishes with the main app", async () => {
+    withOwnApp();
+    // The cookie then held the state and the person only.
+    jar.set("maxoff_drive_state", `${STATE}.owner-1`);
+    databases({});
+    const g = google({});
+    expect(await completeDriveConnect(callback(), g.impl)).toBe("/settings/drive?drive=connected");
+    expect(g.tokenCalls).toMatchObject([{ client_id: "id.apps.googleusercontent.com" }]);
+    expect(stored()).toMatchObject({ p_oauth_app: "main" });
+  });
+
+  it("an app that isn't here any more, or isn't one, is an expired sign-in", async () => {
+    databases({});
+    for (const app of ["personal", "later", ""]) {
+      jar.set("maxoff_drive_state", `${STATE}.owner-1.${app}`);
+      expect(await completeDriveConnect(callback(), google({}).impl)).toBe(
+        "/settings/drive?drive=expired",
+      );
+    }
     expect(userDb.calls).toEqual([]);
   });
 });
