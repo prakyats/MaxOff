@@ -6,37 +6,40 @@ import { justLooking } from "./role";
 
 /**
  * A closed month keeps every report (docs/handoff/month-close-saves-reports.md, the owner's walk),
- * on the branch preview as the walk's role, with the month before last as the closed one: last month
- * stays open, for the owner to close himself. The Owner's part gets it to "saved figures" through
- * the app's own screens first: it closes the month when it is open, and corrects it when it was
- * closed before this release ("live figures"). A close is for good on staging too, so a second run
- * finds it closed and goes on. Then what ships beside it (docs/handoff/today-client-counts.md): an
- * Admin's My clients on Today, and the Crew's Extra work on a phone.
+ * on the branch preview as the walk's role, with last month as the closed one. The Owner's part gets
+ * it to "saved figures" through the app's own screens first: it closes the month when it is open, and
+ * corrects it when it was closed before this release ("live figures"). A close is for good on staging
+ * too, so a second run finds it closed and goes on. The month `month-close-items` made for the Owner
+ * to close, two months before it, is only looked at. Then what ships beside it
+ * (docs/handoff/today-client-counts.md): an Admin's My clients on Today, and the Crew's Extra work on
+ * a phone.
  */
 const ROLE = process.env.WALK_ROLE ?? "owner";
 const today = todayIST();
 const thisMonth = `${today.slice(0, 8)}01`;
-const last = `${addISTDays(thisMonth, -1).slice(0, 8)}01`;
-const closed = `${addISTDays(last, -1).slice(0, 8)}01`;
+const monthBefore = (month: string) => `${addISTDays(month, -1).slice(0, 8)}01`;
+const closed = monthBefore(thisMonth);
 const slug = closed.slice(0, 7);
+const toClose = monthBefore(monthBefore(closed));
 const nameOf = (month: string) => formatIST(istDayStart(month), "MMMM");
 const name = nameOf(closed);
 /** The words a report's header has only while its figures are live; Tasks by person has none. */
 const LIVE = { Month: "IST month, live:", "Client work": "on hold now." } as const;
-const REPORTS = [
-  { title: "Month", path: `/reports/month?month=${slug}`, live: LIVE.Month },
-  { title: "Tasks by person", path: `/reports/people?period=month&at=${closed}`, live: null },
+const reportsOf = (month: string) => [
+  { title: "Month", path: `/reports/month?month=${month.slice(0, 7)}`, live: LIVE.Month },
+  { title: "Tasks by person", path: `/reports/people?period=month&at=${month}`, live: null },
   {
     title: "Client work",
-    path: `/reports/client-work?period=month&at=${closed}`,
+    path: `/reports/client-work?period=month&at=${month}`,
     live: LIVE["Client work"],
   },
   {
     title: "Client work",
-    path: `/reports/client-work?period=month&at=${closed}&view=admin`,
+    path: `/reports/client-work?period=month&at=${month}&view=admin`,
     live: LIVE["Client work"],
   },
 ];
+const REPORTS = reportsOf(closed);
 const line = (page: Page) => page.locator('[data-slot="closed-month-link"]');
 const header = (page: Page) => page.locator('[data-slot="page-header"]');
 const SAVED = /^(Closed|Corrected) \d{1,2} [A-Z][a-z]{2} · saved figures$/;
@@ -100,20 +103,35 @@ test.describe("the Owner", () => {
     });
   }
 
-  test("last month's sheet says where later work stays, and Cancel leaves it open", async ({
+  const toCloseScreen = `/reports/close/${toClose.slice(0, 7)}`;
+  const closeButton = (page: Page) => page.locator('[data-slot="month-close-button"]');
+
+  test(`${nameOf(toClose)}, still to close: live pages and no line`, async ({ page }, info) => {
+    await open(page, toCloseScreen);
+    test.skip((await closeButton(page).count()) === 0, "closed already, or without an amount");
+    for (const [index, { path, live }] of reportsOf(toClose).entries()) {
+      await open(page, path);
+      await expect(page.locator('[data-slot="page-header"]:visible')).toBeVisible();
+      await expect(line(page), path).toHaveCount(0);
+      if (live) await expect(header(page)).toContainText(live);
+      await page.screenshot({ path: info.outputPath(`page-${index + 1}.png`), fullPage: true });
+    }
+  });
+
+  test(`${nameOf(toClose)}'s sheet says where later work stays, and Cancel leaves it open`, async ({
     page,
-  }) => {
-    await open(page, `/reports/close/${last.slice(0, 7)}`);
-    const button = page.locator('[data-slot="month-close-button"]');
-    test.skip((await button.count()) === 0, "last month is closed already, or has no amount yet");
-    await button.click();
-    const lastDay = formatIST(istDayStart(addISTDays(thisMonth, -1)), "d MMM");
+  }, info) => {
+    await open(page, toCloseScreen);
+    test.skip((await closeButton(page).count()) === 0, "closed already, or without an amount");
+    await closeButton(page).click();
+    const lastDay = formatIST(istDayStart(addISTDays(monthBefore(closed), -1)), "d MMM");
     await expect(page.locator('[data-slot="month-close-dialog-later"]')).toHaveText(
-      `Work due after ${lastDay} stays in ${nameOf(thisMonth)}.`,
+      `Work due after ${lastDay} stays in its own month.`,
     );
+    await page.screenshot({ path: info.outputPath("sheet.png") });
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.locator('[data-slot="month-close-dialog"]')).toHaveCount(0);
-    await expect(button).toBeVisible();
+    await expect(closeButton(page)).toBeVisible();
   });
 
   test("this month, a week and a custom range have no line", async ({ page }) => {
@@ -122,7 +140,7 @@ test.describe("the Owner", () => {
       "/reports/people",
       "/reports/client-work",
       `/reports/people?period=week&at=${closed}`,
-      `/reports/client-work?from=${closed}&to=${addISTDays(last, -1)}`,
+      `/reports/client-work?from=${closed}&to=${addISTDays(thisMonth, -1)}`,
     ]) {
       await open(page, path);
       await expect(page.locator('[data-slot="page-header"]:visible')).toBeVisible();

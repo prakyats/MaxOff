@@ -59,14 +59,16 @@ move → who moved → Correct → today's figures, at 1280, 375 and 430, with t
 on every one of the four views in a build made to recount.
 Cost on the measure seed (154 people, 7,200 deliverables): close 0.22 s, the close screen's read 0.26 to 0.33 s, a saved report 2 to 4 ms.
 
-## The walk (the Owner, on the preview; about 6 minutes)
+## The walk (the Owner, on the test copy; about 6 minutes)
 The builder prepares staging first, with the walk job: `month-close-items` as the Crew (a note about a day off they worked), then as the Owner:
-`month-close-items` (answers that note; October and November can be closed), `month-close` (closes October by taps and checks the three pages, the line,
-Back and Revenue), `month-close-items` again (one day, one task and one deliverable of October changed) and `month-close` once more. Last,
-`month-close` as an Admin and as the Crew. November stays open for the Owner.
+`month-close-items` (answers that note, corrects October so it keeps its reports, adds September), `month-close` (corrects November by taps and checks
+the three pages, the line, Back and Revenue; September is only looked at), `month-close-items` again (one day, one task and one deliverable of November
+changed) and `month-close` once more. Last, `month-close` as an Admin and as the Crew. September stays open for the Owner.
 
-**Close November on the test copy only. Do not close it in the live app before this release is out:** a month closed there today would keep only its
-Revenue.
+**October and November are closed on the test copy since your earlier walks (26 November and 7 December), and a closed month never opens again, so
+September is there for you to close. September was added to the test client for this; nothing real.**
+
+**Close a month on the test copy only, not in the live app before this release is out:** a month closed there today would keep only its Revenue.
 
 **What you decided:**
 - 9 October: closing a month saves everything its reports show, and a closed month never reopens; a mistake is corrected with a note.
@@ -75,22 +77,23 @@ Revenue.
   leaves November's page and stays on December's. Late work left from before November still counts.
 
 **Reminders, on a closed month only; these were not on your pictures:**
-- The sheet at Close says "Work due after 30 Nov stays in December." and names all four reports.
+- The sheet at Close says "Work due after 30 Sep stays in its own month." and names all four reports. In January, for December: "stays in January."
 - Client work, By Admin: no next thing to do, no escalations, never "At risk". This month's page keeps them.
 - Month: days you had not decided read "2½ days not decided at close", without the way to Approvals.
 - Revenue, Last 6 months: the saved figure, not today's.
 - After a correction the three pages say "Corrected ‹day› · saved figures"; Revenue keeps "Closed ‹day› · v2".
 - The three pages list the people and clients of that month, by the names they had then; Revenue uses today's names.
 
-1. **On the test copy:** Reports → Revenue → November → "Close month", then the button. **The sheet says "Work due after 30 Nov stays in December."**
-   Close it.
-2. Reports → Tasks by person → Month → November: **"Closed ‹today› · saved figures"** by its name. Open and Overdue are November's tasks only.
-3. Reports → Month, and Client work (By client, then By Admin), at November: the same line.
+1. **On the test copy:** Reports → Tasks by person → Month → September: look at Open. Then Reports → "September isn't closed yet" → "Close September".
+   **The sheet says "Work due after 30 Sep stays in its own month."** Close it.
+2. Tasks by person at September again: **"Closed ‹today› · saved figures"** by its name. Open and Overdue are September's tasks only.
+3. Reports → Month, and Client work (By client, then By Admin), at September: the same line.
 4. On the phone, tap the month's name on any of them: Month close opens. Back: the page you came from.
-5. Month at October: one person's days are as they were at the close, though a day was changed since (their own Month page has the new figure).
-6. October's line, "Changed since close": Month, Tasks by person and Client work with who moved, then the revenue lines.
-7. "Correct October", a note, "Save version 2": the three pages say "Corrected ‹today› · saved figures" and show today's figures.
-8. Reports → Revenue, Last 6 months: October and November have the figures their own pages show.
+5. Month at November, "Corrected ‹today› · saved figures": tap it. "Changed since close" says who moved in Month, Tasks by person and Client work,
+   then the revenue lines.
+6. Back. The person named under Month still has the days that were saved, though one was changed since. Tap them: their own month has the change.
+7. November's line again, "Correct November", a note, "Save version 4": Month close says "Nothing has moved." and the three pages show today's figures.
+8. Reports → Revenue, Last 6 months: September, October and November have the figures their own pages show.
 9. This month, a week and a custom range: no line, and every word as before, "live" (Month) and "now" (Client work) under the title included. A closed
    month leaves those two words out, as on your picture.
 10. An Admin and a Crew member: /reports/month, /reports/people and /reports/client-work say "not allowed", as before.
