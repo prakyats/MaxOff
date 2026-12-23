@@ -1,0 +1,1315 @@
+# staff 1280
+# What this role finds on each page (`pnpm inventory`).
+
+== /calendar
+title Calendar
+  button “Filters” [calendar-filters-button]
+  button “Today (off)” [calendar-today-laptop]
+  heading “Calendar” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+-- Calendar view
+  link “Day” → /calendar?view=day [calendar-view]
+  link “Month (on)” → /calendar?view=month [calendar-view]
+  link “Week” → /calendar?view=week [calendar-view]
+-- Move by month
+  button “Next month” [calendar-pager] only heard
+  button “Previous month” [calendar-pager] only heard
+  heading “<month>” [calendar-pager-label]
+-- Week
+  button “#” [calendar-day] in a row
+  text “#” [calendar-day] in a row
+  row Lamp fair visit: “#” + “[#]” [calendar-day]
+  row Lamp morning shoot: “#” + “[#]” [calendar-day]
+  row “#” + “[#]” [calendar-day]
+
+== /calendar?view=month
+title Calendar
+  button “Filters” [calendar-filters-button]
+  button “Today (off)” [calendar-today-laptop]
+  heading “Calendar” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+-- Calendar view
+  link “Day” → /calendar?view=day [calendar-view]
+  link “Month (on)” → /calendar?view=month [calendar-view]
+  link “Week” → /calendar?view=week [calendar-view]
+-- Move by month
+  button “Next month” [calendar-pager] only heard
+  button “Previous month” [calendar-pager] only heard
+  heading “<month>” [calendar-pager-label]
+-- Week
+  button “#” [calendar-day] in a row
+  text “#” [calendar-day] in a row
+  row Lamp fair visit: “#” + “[#]” [calendar-day]
+  row Lamp morning shoot: “#” + “[#]” [calendar-day]
+  row “#” + “[#]” [calendar-day]
+
+== /leave
+title Attendance
+  heading “Attendance” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+-- Attendance
+  button “Request leave” [page-actions]
+  link “Attendance” → /leave/attendance [leave-tabs]
+  link “Leave requests (on)” → /leave [leave-tabs]
+  text “<length>” [leave-taken] in a row
+  text “<month>, to today” [leave-taken] in a row
+  text “Comp leave to take:” [comp-leave-balance] in a row
+  text “Leave taken this month:” [leave-taken] in a row
+  text “Leave that has ended can't be changed here. Ask the Owner to correct it.” [leave-ended-hint]
+  text “Request leave, change or cancel it, and see how each day was recorded.” [page-header]
+  text “use by <date>” [comp-leave-balance] in a row
+  text “½ day” [comp-leave-balance] in a row
+  row “Comp leave to take:” + “use by <date>” + “½ day” [comp-leave-balance]
+  row “<length>” + “<month>, to today” + “Leave taken this month:” [leave-taken]
+-- Your leave requests
+  button “Ask to cancel” [table-cell] in a row
+  button “Change” [table-cell] in a row
+  button “Withdraw” [table-cell] in a row
+  column “Actions” [table-head] in a row only heard
+  column “Dates” [table-head] in a row
+  column “Leave” [table-head] in a row
+  column “Status” [table-head] in a row
+  text “<date>” [table-cell] in a row
+  text “<length>” [table-cell] in a row
+  text “Afternoon” [leave-pair-half] in a row
+  text “Approved” [status-badge-label] in a row
+  text “Cancellation of this leave” [table-cell] in a row
+  text “Change of leave on <date>” [table-cell] in a row
+  text “Comp leave” [table-cell] in a row
+  text “Full day” [table-cell] in a row
+  text “Leave” [table-cell] in a row
+  text “Morning” [leave-pair-half] in a row
+  text “Not approved” [status-badge-label] in a row
+  text “Set by the Owner” [table-cell] in a row
+  text “The Owner's reason: The launch is that day” [leave-row-note] in a row
+  text “Waiting” [status-badge-label] in a row
+  text “Waiting” [status-dot] in a row
+  text “Withdrawn” [status-badge-label] in a row
+  text “Your leave requests” [table] only heard
+  text “½ comp + ½ leave” [table-cell] in a row
+  text “½ comp” [leave-pair-half] in a row
+  text “½ leave” [leave-pair-half] in a row
+  row “Afternoon” + “Waiting” + “½ leave” [leave-pair-half]
+  row “Morning” + “Waiting” + “½ comp” [leave-pair-half]
+  row “<date>” + “<length>” + “Approved” + “Leave” + “Set by the Owner” + “[Ask to cancel]” + “[Change]” [table-cell]
+  row “<date>” + “<length>” + “Approved” + “Leave” [table-cell]
+  row “<date>” + “<length>” + “Cancellation of this leave” + “Leave” + “Waiting” + “[Withdraw]” [table-cell]
+  row “<date>” + “<length>” + “Change of leave on <date>” + “Leave” + “Waiting” + “[Withdraw]” [table-cell]
+  row “<date>” + “<length>” + “Comp leave” + “Waiting” + “[Withdraw]” [table-cell]
+  row “<date>” + “<length>” + “Leave” + “Not approved” + “The Owner's reason: The launch is that day” [table-cell]
+  row “<date>” + “<length>” + “Leave” + “Waiting” + “[Withdraw]” [table-cell]
+  row “<date>” + “<length>” + “Leave” + “Withdrawn” [table-cell]
+  row “<date>” + “Full day” + “Waiting” + “[Withdraw]” + “½ comp + ½ leave” [table-cell]
+  row “[Dates]” + “[Leave]” + “[Status]” [table-head]
+    heard in it “[Actions]”
+
+== /leave/attendance
+title Attendance
+  heading “Attendance” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+-- Attendance
+  button “Next month (off)” [leave-pager] only heard
+  button “Request leave” [page-actions]
+  link “Attendance (on)” → /leave/attendance [leave-tabs]
+  link “Leave requests” → /leave [leave-tabs]
+  link “Previous month” → /leave/attendance?month=:month [leave-pager] only heard
+  text “<month>” [leave-pager]
+  text “Request leave, change or cancel it, and see how each day was recorded.” [page-header]
+  text “Something wrong with a day? Ask the Owner to correct it. Corrections sit beside the original; history is never overwritten.” [history-note]
+-- Your attendance
+  button “<date>” [table-cell] in a row
+  column “Attendance” [table-head] in a row
+  column “Date” [table-head] in a row
+  column “Notes” [table-head] in a row
+  column “Opens the day” [table-head] in a row only heard
+  column “Start” [table-head] in a row
+  text “<time>” [history-times] in a row
+  text “Absent” [status-dot] in a row
+  text “Approved” [table-cell] in a row
+  text “Changed by the Owner” [table-cell] in a row
+  text “End of day not recorded” [table-cell] in a row
+  text “Half day” [status-dot] in a row
+  text “Late <length>” [table-cell] in a row
+  text “Not recorded” [history-times] in a row
+  text “Overtime” [table-cell] in a row
+  text “Present” [status-dot] in a row
+  text “Waiting for the Owner” [table-cell] in a row
+  text “Worked on a day off” [table-cell] in a row
+  text “Your attendance” [table] only heard
+  text “end” [table-head] in a row
+  text ““The bus broke down”” [table-cell] in a row
+  text ““The bus was late”” [table-cell] in a row
+  text ““Traffic on the way”” [table-cell] in a row
+  row “<time>” + “Approved” + “End of day not recorded” + “Not recorded” + “Present” + “[<date>]” [table-cell]
+  row “<time>” + “Approved” + “Half day” + “[<date>]” [table-cell]
+  row “<time>” + “Approved” + “Late <length>” + “Present” + “[<date>]” + ““The bus broke down”” [table-cell]
+  row “<time>” + “Approved” + “Overtime” + “Present” + “[<date>]” [table-cell]
+  row “<time>” + “Approved” + “Present” + “[<date>]” [table-cell]
+  row “<time>” + “Changed by the Owner” + “Half day” + “Late <length>” + “[<date>]” + ““The bus was late”” [table-cell]
+  row “<time>” + “Late <length>” + “Present” + “Waiting for the Owner” + “[<date>]” + ““Traffic on the way”” [table-cell]
+  row “<time>” + “Present” + “Waiting for the Owner” + “Worked on a day off” + “[<date>]” [table-cell]
+  row “<time>” + “Present” + “Waiting for the Owner” + “[<date>]” [table-cell]
+  row “Absent” + “Approved” + “Not recorded” + “[<date>]” [table-cell]
+  row “[Attendance]” + “[Date]” + “[Notes]” + “[Start]” + “end” [table-head]
+    heard in it “[Opens the day]”
+
+== /leave/expenses
+title Claims
+  heading “Claims” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+-- Claims
+  heading “Expense claims #” [route]
+  link “Expenses (on)” → /leave/expenses [leave-tabs]
+  link “Extra work” → /leave/extra-work [leave-tabs]
+  text “# waiting” [route]
+  text “Note overtime and days off worked, and claim what you spent for work.” [page-header]
+-- Expense claims # · # waiting
+  button “Add expense” [add-expense]
+  button “Withdraw” [expense-claim] in a row
+  text “<date>” [expense-claim] in a row
+  text “Approved” [status-dot] in a row
+  text “Auto to the shoot” [expense-claim] in a row
+  text “Paid on <date>” [status-dot] in a row
+  text “Parking at the mall” [expense-claim] in a row
+  text “Props for the lamp” [expense-claim] in a row
+  text “Rejected” [status-dot] in a row
+  text “Snacks” [expense-claim] in a row
+  text “Tape” [expense-claim] in a row
+  text “The Owner: Snacks are not paid back” [expense-claim] in a row
+  text “Travel” [expense-claim] in a row
+  text “Waiting for the Owner” [status-dot] in a row
+  text “Withdrawn” [status-dot] in a row
+  text “not paid yet” [status-dot] in a row
+  text “₹#” [expense-claim] in a row
+  row “<date>” + “Approved” + “Props for the lamp” + “Travel” + “not paid yet” + “₹#” [expense-claim]
+  row “<date>” + “Auto to the shoot” + “Travel” + “Waiting for the Owner” + “[Withdraw]” + “₹#” [expense-claim]
+  row “<date>” + “Paid on <date>” + “Parking at the mall” + “Travel” + “₹#” [expense-claim]
+  row “<date>” + “Rejected” + “Snacks” + “The Owner: Snacks are not paid back” + “Travel” + “₹#” [expense-claim]
+  row “<date>” + “Tape” + “Travel” + “Withdrawn” + “₹#” [expense-claim]
+
+== /leave/extra-work
+title Claims
+  heading “Claims” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+-- Claims
+  heading “Extra work #” [route]
+  link “Expenses” → /leave/expenses [leave-tabs]
+  link “Extra work (on)” → /leave/extra-work [leave-tabs]
+  text “<length>” [comp-credit] in a row
+  text “Available” [status-dot] in a row
+  text “Comp leave” [card-title]
+  text “Note overtime and days off worked, and claim what you spent for work.” [page-header]
+  text “The Owner's note: The <date> edit” [comp-credit] in a row
+  text “The Owner's note: The night shoot” [comp-credit] in a row
+  text “Waiting on a request” [status-dot] in a row
+  text “granted <date>” [comp-credit] in a row
+  text “use by <date>” [comp-balance]
+  text “use by <date>” [comp-credit] in a row
+  text “½ day of comp leave” [comp-balance]
+  text “½ left” [comp-credit] in a row
+  row “<length>” + “Available” + “The Owner's note: The <date> edit” + “granted <date>” + “use by <date>” + “½ left” [comp-credit]
+  row “<length>” + “The Owner's note: The night shoot” + “Waiting on a request” + “granted <date>” + “use by <date>” [comp-credit]
+-- Extra work
+  button “Add note” [add-note]
+  text “<date>” [extra-work-note] in a row
+  text “<length>” [extra-work-note] in a row
+  text “Backed up the drives.” [extra-work-note] in a row
+  text “Edited the lamp teaser at home.” [extra-work-note] in a row
+  text “Overtime” [extra-work-note] in a row
+  text “Reviewed by the Owner” [status-dot] in a row
+  text “The hotel night shoot ran late.” [extra-work-note] in a row
+  text “Waiting for the Owner” [status-dot] in a row
+  text “Worked on a day off” [extra-work-note] in a row
+  row “<date>” + “<length>” + “Backed up the drives.” + “Overtime” + “Reviewed by the Owner” [extra-work-note]
+  row “<date>” + “<length>” + “Overtime” + “The hotel night shoot ran late.” + “Waiting for the Owner” [extra-work-note]
+  row “<date>” + “Edited the lamp teaser at home.” + “Waiting for the Owner” + “Worked on a day off” [extra-work-note]
+
+== /me › “Change theme”
+  item “Dark” [dropdown-menu-radio-item]
+  item “Light” [dropdown-menu-radio-item]
+  item “System (on)” [dropdown-menu-radio-item]
+
+== /me
+title Me
+  heading “Me” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+-- Appearance
+  button “Change theme” [dropdown-menu-trigger] only heard
+  heading “Appearance” [me-appearance]
+  text “Light, dark or follow the system.” [card-content]
+  text “System (Light)” [card-content]
+  text “Theme” [card-content]
+-- Help
+  button “Reload app” [reload-app]
+  button “Sign out of this device” [me-sign-out] in a row
+  heading “Help” [me-help]
+  link “How MaxOff works” → /me/guide [me-guide-link]
+  text “For a lost or shared device. Notifications stop here until you sign in again.” [me-sign-out-row] in a row
+  text “If a screen looks stuck, this starts MaxOff again from the beginning.” [card]
+  text “Opens step-by-step help for your role.” [me-guide-link]
+  text “Reload app” [card]
+  text “Version local” [app-version]
+  text “e#e” [app-version]
+  row “For a lost or shared device. Notifications stop here until you sign in again.” + “[Sign out of this device]” [me-sign-out]
+-- Me
+  text “Your profile, your work, notifications and help.” [page-header]
+-- My work
+  heading “My work” [me-work]
+  link “Attendance” → /leave [me-leave-link]
+  link “Claims” → /leave/extra-work [me-work-link]
+  text “Note extra work and claim what you spent.” [me-work-link]
+  text “Request leave and see how each day was recorded.” [me-leave-link]
+-- Notifications
+  button “Send test (off)” [push-test] in a row
+  heading “Notifications” [me-notifications]
+  text “A push to every device you turned on, right now, quiet hours or not.” [push-test-outcome] in a row
+  text “Blocked on this device. Allow notifications for MaxOff in the browser's site settings.” [push-device-row] in a row
+  text “Notifications” [push-device-row] in a row
+  text “Send a test notification” [push-test-row] in a row
+  row “Blocked on this device. Allow notifications for MaxOff in the browser's site settings.” + “Notifications” [push-device-row]
+  row “A push to every device you turned on, right now, quiet hours or not.” + “Send a test notification” + “[Send test]” [push-test-row]
+-- Notifications › Your devices
+  heading “Your devices” [me-devices]
+  text “No device gets notifications yet.” [device-list-empty]
+  text “Where your notifications go.” [me-devices]
+-- Profile
+  button “Add photo” [avatar-editor]
+  button “Edit profile” [edit-record]
+  heading “Profile” [editable-record] only heard
+  text “<email>” [me-email]
+  text “<phone>” [record-value] in a row
+  text “Crew” [me-identity-text]
+  text “Phone:” [record-value] in a row
+  text “The Owner changes your sign-in email.” [me-identity-text]
+  text “Video Editor” [me-identity-text]
+  text “{person}” [me-identity-text]
+  row “<phone>” + “Phone:” [record-value]
+-- Your freelancers
+  heading “Your freelancers” [me-freelancers]
+  text “You note, update and hand in their tasks for them.” [card-content]
+  text “since <date>” [card-content] in a row
+  text “{person}” [card-content] in a row
+  row Falguni: “since <date>” + “{person}” [card-content]
+
+== /me/guide
+title How MaxOff works
+  heading “How MaxOff works” [page-header]
+  link “Me” → /me [page-back]
+  link “Skip to content” → /#main [app-shell] only heard
+-- Alerts and your phone
+  button “Change light or dark” [guide-topic-toggle] in a row
+  button “Read your alerts” [guide-topic-toggle] in a row
+  button “Sign out of this device” [guide-topic-toggle] in a row
+  button “Turn notifications on” [guide-topic-toggle] in a row
+  button “Use Me” [guide-topic-toggle] in a row
+  heading “Alerts and your phone” [guide-section]
+  text “Choose Light, Dark or System on Me.” [guide-topic-toggle] in a row
+  text “Do it once on each phone or laptop you use.” [guide-topic-toggle] in a row
+  text “Each alert is a tap away from what it is about.” [guide-topic-toggle] in a row
+  text “Notifications stop here. Your working day is not affected.” [guide-topic-toggle] in a row
+  text “Your profile, your own pages, notifications and help, in one place.” [guide-topic-toggle] in a row
+  row “Choose Light, Dark or System on Me.” + “[Change light or dark]” [guide-topic-toggle]
+  row “Do it once on each phone or laptop you use.” + “[Turn notifications on]” [guide-topic-toggle]
+  row “Each alert is a tap away from what it is about.” + “[Read your alerts]” [guide-topic-toggle]
+  row “Notifications stop here. Your working day is not affected.” + “[Sign out of this device]” [guide-topic-toggle]
+  row “Your profile, your own pages, notifications and help, in one place.” + “[Use Me]” [guide-topic-toggle]
+-- Attendance
+  button “Check your attendance” [guide-topic-toggle] in a row
+  button “Request leave” [guide-topic-toggle] in a row
+  button “Use comp leave” [guide-topic-toggle] in a row
+  button “What the status words mean” [guide-topic-toggle] in a row
+  button “Withdraw, change or cancel leave” [guide-topic-toggle] in a row
+  heading “Attendance” [guide-section]
+  text “Ask for a full day or a half day off. The Owner decides.” [guide-topic-toggle] in a row
+  text “See your days a month at a time. Only the Owner corrects a day.” [guide-topic-toggle] in a row
+  text “Spend a comp leave credit. Only shown when you have one.” [guide-topic-toggle] in a row
+  text “Waiting, Approved, Not approved and the rest.” [guide-topic-toggle] in a row
+  text “What you can do depends on the request's status.” [guide-topic-toggle] in a row
+  row “Ask for a full day or a half day off. The Owner decides.” + “[Request leave]” [guide-topic-toggle]
+  row “See your days a month at a time. Only the Owner corrects a day.” + “[Check your attendance]” [guide-topic-toggle]
+  row “Spend a comp leave credit. Only shown when you have one.” + “[Use comp leave]” [guide-topic-toggle]
+  row “Waiting, Approved, Not approved and the rest.” + “[What the status words mean]” [guide-topic-toggle]
+  row “What you can do depends on the request's status.” + “[Withdraw, change or cancel leave]” [guide-topic-toggle]
+-- Calendar
+  button “Use the Calendar on a phone or laptop” [guide-topic-toggle] in a row
+  button “What the Calendar shows you” [guide-topic-toggle] in a row
+  heading “Calendar” [guide-section]
+  text “Swipe between sizes on a phone; Day, Week, Month on a laptop.” [guide-topic-toggle] in a row
+  text “Your events, due dates, leave and holidays.” [guide-topic-toggle] in a row
+  row “Swipe between sizes on a phone; Day, Week, Month on a laptop.” + “[Use the Calendar on a phone or laptop]” [guide-topic-toggle]
+  row “Your events, due dates, leave and holidays.” + “[What the Calendar shows you]” [guide-topic-toggle]
+-- Claims
+  button “Claim an expense” [guide-topic-toggle] in a row
+  button “Follow an expense claim” [guide-topic-toggle] in a row
+  button “Note overtime or a day worked off” [guide-topic-toggle] in a row
+  heading “Claims” [guide-section]
+  text “Claim what you spent for work. The Owner pays it with your salary.” [guide-topic-toggle] in a row
+  text “Tell the Owner. The Owner decides if it earns comp leave.” [guide-topic-toggle] in a row
+  text “Waiting, approved, paid or rejected, and who sees it.” [guide-topic-toggle] in a row
+  row “Claim what you spent for work. The Owner pays it with your salary.” + “[Claim an expense]” [guide-topic-toggle]
+  row “Tell the Owner. The Owner decides if it earns comp leave.” + “[Note overtime or a day worked off]” [guide-topic-toggle]
+  row “Waiting, approved, paid or rejected, and who sees it.” + “[Follow an expense claim]” [guide-topic-toggle]
+-- Getting around
+  button “Find your way around” [guide-topic-toggle] in a row
+  button “Open your alerts” [guide-topic-toggle] in a row
+  heading “Getting around” [guide-section]
+  text “Five tabs on a phone, a sidebar on a laptop.” [guide-topic-toggle] in a row
+  text “The bell opens the Alerts screen.” [guide-topic-toggle] in a row
+  row “Five tabs on a phone, a sidebar on a laptop.” + “[Find your way around]” [guide-topic-toggle]
+  row “The bell opens the Alerts screen.” + “[Open your alerts]” [guide-topic-toggle]
+-- Help and troubleshooting
+  button “Install MaxOff on your iPhone” [guide-topic-toggle] in a row
+  button “No access” [guide-topic-toggle] in a row
+  button “Nothing changed after an edit” [guide-topic-toggle] in a row
+  button “Notifications are not arriving” [guide-topic-toggle] in a row
+  button “Profile photos” [guide-topic-toggle] in a row
+  button “What to say when you ask for help” [guide-topic-toggle] in a row
+  button “Why is a button missing?” [guide-topic-toggle] in a row
+  button “Why screens open at once” [guide-topic-toggle] in a row
+  heading “Help and troubleshooting” [guide-section]
+  text “A screen for another role says who it is for.” [guide-topic-toggle] in a row
+  text “An iPhone only notifies the installed app.” [guide-topic-toggle] in a row
+  text “Pull down to refresh, or reload the app.” [guide-topic-toggle] in a row
+  text “Tell the Owner what you did and the version on Me.” [guide-topic-toggle] in a row
+  text “The outline comes first; names and numbers always come fresh.” [guide-topic-toggle] in a row
+  text “Turn them on, send a test, and check your devices.” [guide-topic-toggle] in a row
+  text “Usually your role, or the step the item is at.” [guide-topic-toggle] in a row
+  text “Your photo shows beside your name for the whole team.” [guide-topic-toggle] in a row
+  row “A screen for another role says who it is for.” + “[No access]” [guide-topic-toggle]
+  row “An iPhone only notifies the installed app.” + “[Install MaxOff on your iPhone]” [guide-topic-toggle]
+  row “Pull down to refresh, or reload the app.” + “[Nothing changed after an edit]” [guide-topic-toggle]
+  row “Tell the Owner what you did and the version on Me.” + “[What to say when you ask for help]” [guide-topic-toggle]
+  row “The outline comes first; names and numbers always come fresh.” + “[Why screens open at once]” [guide-topic-toggle]
+  row “Turn them on, send a test, and check your devices.” + “[Notifications are not arriving]” [guide-topic-toggle]
+  row “Usually your role, or the step the item is at.” + “[Why is a button missing?]” [guide-topic-toggle]
+  row “Your photo shows beside your name for the whole team.” + “[Profile photos]” [guide-topic-toggle]
+-- How MaxOff works
+  field “Search the guide” [guide-search]
+  text “# topic in # section” [guide-count]
+  text “Only what your role can see and do, in the order you meet it.” [page-header]
+  text “Search the guide” [guide] only heard
+  text “Written for: Crew” [guide-role]
+-- My Day
+  button “End your day” [guide-topic-toggle] in a row
+  button “I forgot to end my day” [guide-topic-toggle] in a row
+  button “Leaving before your end time” [guide-topic-toggle] in a row
+  button “Read My Day” [guide-topic-toggle] in a row
+  button “Start your day” [guide-topic-toggle] in a row
+  button “Starting late” [guide-topic-toggle] in a row
+  button “The "Started working?" prompt” [guide-topic-toggle] in a row
+  button “Working on a day off or leave day” [guide-topic-toggle] in a row
+  heading “My Day” [guide-section]
+  text “A late start asks for one line for the Owner. It never stops you working.” [guide-topic-toggle] in a row
+  text “A reminder to start your day, or to choose leave.” [guide-topic-toggle] in a row
+  text “Ask the Owner to leave early, then wait for the answer.” [guide-topic-toggle] in a row
+  text “Record that you are working. The start time is the moment you tap.” [guide-topic-toggle] in a row
+  text “Record that you have finished. It is final for the day.” [guide-topic-toggle] in a row
+  text “Tell the Owner you worked, so the day is counted.” [guide-topic-toggle] in a row
+  text “You can still end it, until the cutoff the next morning.” [guide-topic-toggle] in a row
+  text “Your day at the top, then only what needs you.” [guide-topic-toggle] in a row
+  row “A late start asks for one line for the Owner. It never stops you working.” + “[Starting late]” [guide-topic-toggle]
+  row “A reminder to start your day, or to choose leave.” + “[The "Started working?" prompt]” [guide-topic-toggle]
+  row “Ask the Owner to leave early, then wait for the answer.” + “[Leaving before your end time]” [guide-topic-toggle]
+  row “Record that you are working. The start time is the moment you tap.” + “[Start your day]” [guide-topic-toggle]
+  row “Record that you have finished. It is final for the day.” + “[End your day]” [guide-topic-toggle]
+  row “Tell the Owner you worked, so the day is counted.” + “[Working on a day off or leave day]” [guide-topic-toggle]
+  row “You can still end it, until the cutoff the next morning.” + “[I forgot to end my day]” [guide-topic-toggle]
+  row “Your day at the top, then only what needs you.” + “[Read My Day]” [guide-topic-toggle]
+-- Tasks
+  button “A task on hold” [guide-topic-toggle] in a row
+  button “Add your photos and videos” [guide-topic-toggle] in a row
+  button “Chat on a task” [guide-topic-toggle] in a row
+  button “Find your tasks” [guide-topic-toggle] in a row
+  button “Hand in your work with Mark done” [guide-topic-toggle] in a row
+  button “Note a task, then start work” [guide-topic-toggle] in a row
+  button “Read a task page” [guide-topic-toggle] in a row
+  button “Suggest a task” [guide-topic-toggle] in a row
+  button “Tasks for a freelancer you coordinate” [guide-topic-toggle] in a row
+  button “Tick off stages” [guide-topic-toggle] in a row
+  button “When changes are requested” [guide-topic-toggle] in a row
+  heading “Tasks” [guide-section]
+  text “Ask a question or share a link on the task.” [guide-topic-toggle] in a row
+  text “Paused by the person who gave it: nothing is due until it resumes.” [guide-topic-toggle] in a row
+  text “Put the files for a task straight into the studio's Drive, then Mark done.” [guide-topic-toggle] in a row
+  text “Read the reason, make the changes, then Mark done again.” [guide-topic-toggle] in a row
+  text “Say you have seen a task with "Task Noted", then begin.” [guide-topic-toggle] in a row
+  text “See the work given to you, grouped by what needs you.” [guide-topic-toggle] in a row
+  text “Send an idea; the Owner or an Admin turns it into a task.” [guide-topic-toggle] in a row
+  text “Send your finished work for review. Only the primary owner does this.” [guide-topic-toggle] in a row
+  text “The top line says what is needed from you.” [guide-topic-toggle] in a row
+  text “Tick stages as you finish them. You never reorder them.” [guide-topic-toggle] in a row
+  text “You note, start and hand in on their behalf.” [guide-topic-toggle] in a row
+  row “Ask a question or share a link on the task.” + “[Chat on a task]” [guide-topic-toggle]
+  row “Paused by the person who gave it: nothing is due until it resumes.” + “[A task on hold]” [guide-topic-toggle]
+  row “Put the files for a task straight into the studio's Drive, then Mark done.” + “[Add your photos and videos]” [guide-topic-toggle]
+  row “Read the reason, make the changes, then Mark done again.” + “[When changes are requested]” [guide-topic-toggle]
+  row “Say you have seen a task with "Task Noted", then begin.” + “[Note a task, then start work]” [guide-topic-toggle]
+  row “See the work given to you, grouped by what needs you.” + “[Find your tasks]” [guide-topic-toggle]
+  row “Send an idea; the Owner or an Admin turns it into a task.” + “[Suggest a task]” [guide-topic-toggle]
+  row “Send your finished work for review. Only the primary owner does this.” + “[Hand in your work with Mark done]” [guide-topic-toggle]
+  row “The top line says what is needed from you.” + “[Read a task page]” [guide-topic-toggle]
+  row “Tick stages as you finish them. You never reorder them.” + “[Tick off stages]” [guide-topic-toggle]
+  row “You note, start and hand in on their behalf.” + “[Tasks for a freelancer you coordinate]” [guide-topic-toggle]
+
+== /my-day
+title My Day
+  heading “My Day” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+-- Changes requested
+  heading “Changes requested” [my-day-group-changes_requested]
+  link “{task}” → /tasks/:id [list-row-opener] in a row
+  text “#” [my-day-group-changes_requested]
+  text “<length> late” [status-badge-label] of /tasks/:id in a row
+  text “Changes requested” [status-badge-label] of /tasks/:id in a row
+  text “Due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  row Grade the lamp stills: “<length> late” + “Changes requested” + “Due <date>, <time>” + “{task}” → /tasks/:id [list-row-opener]
+  row Retouch the lamp photos: “Changes requested” + “Due <date>, <time>” + “{task}” → /tasks/:id [list-row-opener]
+-- Due today
+  button “Suggest a task” [suggest-task]
+  heading “Due today” [my-day-group-due_today]
+  link “On hold” → /tasks/all?state=on_hold [my-day-on-hold]
+  link “{task}” → /tasks/:id [list-row-opener] in a row
+  text “#” [my-day-group-due_today]
+  text “#” [my-day-on-hold] of /tasks/all?state=on_hold
+  text “Due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  text “In progress” [status-badge-label] of /tasks/:id in a row
+  text “Urgent” [status-badge-label] of /tasks/:id in a row
+  row Export the lamp reel: “Due <date>, <time>” + “In progress” + “Urgent” + “{task}” → /tasks/:id [list-row-opener]
+-- My Day
+  button “End day” [end-day]
+  link “Started <time>” → /leave/attendance [attendance-strip]
+  text “<date>” [page-header]
+  text “Hello, {person}” [page-header]
+  text “Late <length>” [status-badge-label]
+  text “Your day ends at <time>” [attendance-end-line]
+  text “waiting for approval” [attendance-strip] of /leave/attendance
+  text ““Traffic on the way”” [attendance-late-reason]
+-- Not noted
+  heading “Not noted” [my-day-group-not_noted]
+  link “{task}” → /tasks/:id [list-row-opener] in a row
+  text “#” [my-day-group-not_noted]
+  text “<length> late” [status-badge-label] of /tasks/:id in a row
+  text “<time>” [list-row-opener] of /tasks/:id in a row
+  text “All day” [list-row-opener] of /tasks/:id in a row
+  text “Due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  text “For {person}” [task-row-note] of /tasks/:id in a row
+  text “High” [status-badge-label] of /tasks/:id in a row
+  text “Thirty seconds, the logo at the end.” [task-row-note] of /tasks/:id in a row
+  text “To do” [status-badge-label] of /tasks/:id in a row
+  text “Tomorrow” [list-row-opener] of /tasks/:id in a row
+  text “due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  text “due <time>” [list-row-opener] of /tasks/:id in a row
+  text “{client}” [list-row-opener] of /tasks/:id in a row
+  text “{person} (freelancer)” [list-row-opener] of /tasks/:id in a row
+  text “{place}” [list-row-opener] of /tasks/:id in a row
+  row Lamp errand 12: “<length> late” + “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 24: “<length> late” + “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp backdrop shoot: “<time>” + “For {person}” + “To do” + “Tomorrow” + “due <time>” + “{person} (freelancer)” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp site visit: “<time>” + “To do” + “Tomorrow” + “due <time>” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp fair visit: “All day” + “To do” + “Tomorrow” + “due <date>, <time>” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+  row Sketch the lamp story: “Due <date>, <time>” + “For {person}” + “To do” + “{person} (freelancer)” + “{task}” → /tasks/:id [list-row-opener]
+  row Cut the lamp teaser: “Due <date>, <time>” + “High” + “Thirty seconds, the logo at the end.” + “To do” + “{client}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 20: “Due <date>, <time>” + “To do” + “{client}” + “{task}” → /tasks/:id [list-row-opener]
+  row Ask the lamp maker for photos: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 16: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 4: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 8: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+-- Overdue
+  heading “Overdue” [my-day-group-overdue]
+  link “{task}” → /tasks/:id [list-row-opener] in a row
+  text “#” [my-day-group-overdue]
+  text “<length> late” [status-badge-label] of /tasks/:id in a row
+  text “<time>” [list-row-opener] of /tasks/:id in a row
+  text “Due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  text “In progress” [status-badge-label] of /tasks/:id in a row
+  text “To do” [status-badge-label] of /tasks/:id in a row
+  text “Today” [list-row-opener] of /tasks/:id in a row
+  text “With {person}” [task-row-note] of /tasks/:id in a row
+  text “due <time>” [list-row-opener] of /tasks/:id in a row
+  text “{client}” [list-row-opener] of /tasks/:id in a row
+  text “{place}” [list-row-opener] of /tasks/:id in a row
+  row Lamp morning shoot: “<length> late” + “<time>” + “To do” + “Today” + “With {person}” + “due <time>” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+  row Subtitle the lamp reel: “<length> late” + “Due <date>, <time>” + “In progress” + “{client}” + “{task}” → /tasks/:id [list-row-opener]
+-- This week
+  heading “This week” [my-day-events]
+  link “Calendar” → /calendar [open-calendar]
+-- This week › The next <length>
+  link “All day” → /calendar?date=:date [week-row] in a row
+  link “{task}” → /tasks/:id [week-row] in a row
+  text “<date>” [week-day-label] in a row
+  text “<time>” [week-row] of /tasks/:id in a row
+  text “Due” [week-row] of /tasks/:id in a row
+  text “Holiday: Festival of Lamps” [week-row] of /calendar?date=:date in a row
+  text “Today” [week-day-label] in a row
+  text “until <time>” [week-row] of /tasks/:id in a row
+  text “{client}” [week-row] of /tasks/:id in a row
+  text “{place}” [week-row] of /tasks/:id in a row
+  row “All day” + “Holiday: Festival of Lamps” → /calendar?date=:date [week-row]
+  row Collect the lamp footage: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
+  row Colour the lamp reel: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
+  row Lamp errand 26: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
+  row Lamp errand 28: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
+  row Pack the lamp props: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
+  row Plan the lamp exhibition: “<time>” + “Due” + “{task}” → /tasks/:id [week-row]
+  row Lamp product shoot: “<time>” + “until <time>” + “{client}” + “{place}” + “{task}” → /tasks/:id [week-row]
+-- This week › The rest of the week
+  link “See the week” → /calendar?view=week [today-see-the-week] in a row
+
+== /notifications
+title Alerts
+  heading “Alerts” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+-- Alerts
+  button “Mark all read” [mark-all-read]
+  text “# unread” [notification-bar]
+  text “Your notifications, each one a tap away from what it's about.” [page-header]
+-- Show alerts
+  link “All (on)” → /notifications [alerts-filter]
+  link “Unread” → /notifications?show=unread [alerts-filter]
+-- Today
+  button “Show older” [alerts-show-older]
+  heading “Today” [notification-group]
+-- Today › Alerts: Today
+  link “Unread:” → /open?n=:id [notification-row] in a row only heard
+  link “Unread:” → /open?n=:id&run=# [notification-row] in a row only heard
+  text “#” [notification-row] of /open?n=:id&run=# in a row
+  text “<date> to <date>” [notification-row] of /open?n=:id in a row
+  text “<date>” [notification-row] of /open?n=:id in a row
+  text “<date>” [notification-row] of /open?n=:id&run=# in a row
+  text “<date>, overtime” [notification-row] of /open?n=:id in a row
+  text “<time>” [notification-row] of /open?n=:id in a row
+  text “<time>” [notification-row] of /open?n=:id&run=# in a row
+  text “Assigned by {person}” [notification-row] of /open?n=:id in a row
+  text “Changes requested: {task}” [notification-row] of /open?n=:id&run=# in a row
+  text “Comp leave granted: <length>” [notification-row] of /open?n=:id in a row
+  text “Expense claim approved” [notification-row] of /open?n=:id in a row
+  text “Expense claim paid” [notification-row] of /open?n=:id&run=# in a row
+  text “Expense claim rejected” [notification-row] of /open?n=:id in a row
+  text “Leave approved” [notification-row] of /open?n=:id in a row
+  text “Leave rejected” [notification-row] of /open?n=:id in a row
+  text “New task: {task}” [notification-row] of /open?n=:id in a row
+  text “Part of the shoot” [notification-row] of /open?n=:id in a row
+  text “Snacks are not paid back” [notification-row] of /open?n=:id in a row
+  text “The <date> edit” [notification-row] of /open?n=:id in a row
+  text “The first one is too warm Redo: still #.jpg” [notification-row] of /open?n=:id&run=# in a row
+  text “The launch is that day” [notification-row] of /open?n=:id in a row
+  text “The night shoot” [notification-row] of /open?n=:id in a row
+  text “Unread:” [notification-row] of /open?n=:id&run=# in a row only heard
+  text “Your extra work note was reviewed” [notification-row] of /open?n=:id in a row
+  text “alerts about this” [notification-row] of /open?n=:id&run=# in a row only heard
+  text “due <date>, <time>” [notification-row] of /open?n=:id in a row
+  text “paid on <date>” [notification-row] of /open?n=:id&run=# in a row
+  text “use by <date>” [notification-row] of /open?n=:id in a row
+  row “<date> to <date>” + “<time>” + “Leave approved” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “<date>” + “<time>” + “Expense claim approved” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “<date>” + “<time>” + “Expense claim rejected” + “Snacks are not paid back” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “<date>” + “<time>” + “Leave approved” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “<date>” + “<time>” + “Leave rejected” + “The launch is that day” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “<date>, overtime” + “<time>” + “Part of the shoot” + “Your extra work note was reviewed” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row Ask the lamp maker for photos: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row Collect the lamp footage: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row Edit the lamp interview: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row Lamp errand 27: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row Lamp errand 28: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row Lamp errand 29: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row Lamp errand 30: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row Lamp errand 31: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row Lamp errand 32: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row Plan the lamp exhibition: “<time>” + “Assigned by {person}” + “New task: {task}” + “due <date>, <time>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “<time>” + “Comp leave granted: <length>” + “The <date> edit” + “use by <date>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “<time>” + “Comp leave granted: <length>” + “The night shoot” + “use by <date>” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “#” + “<date>” + “<time>” + “Expense claim paid” + “paid on <date>” → /open?n=:id&run=# [notification-row]
+    heard in it “Unread:”
+    heard in it “alerts about this”
+  row Grade the lamp stills: “#” + “<time>” + “Changes requested: {task}” + “The first one is too warm Redo: still #.jpg” → /open?n=:id&run=# [notification-row]
+    heard in it “Unread:”
+    heard in it “alerts about this”
+
+== /tasks
+title My tasks
+  heading “My tasks” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+-- Changes requested
+  heading “Changes requested” [tasks-group-changes_requested]
+  link “{task}” → /tasks/:id [list-row-opener] in a row
+  text “#” [tasks-group-changes_requested]
+  text “<length> late” [status-badge-label] of /tasks/:id in a row
+  text “Due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  row Grade the lamp stills: “<length> late” + “Due <date>, <time>” + “{task}” → /tasks/:id [list-row-opener]
+  row Retouch the lamp photos: “Due <date>, <time>” + “{task}” → /tasks/:id [list-row-opener]
+-- Due today
+  heading “Due today” [tasks-group-due_today]
+  link “{task}” → /tasks/:id [list-row-opener] in a row
+  text “#” [tasks-group-due_today]
+  text “Due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  text “In progress” [status-badge-label] of /tasks/:id in a row
+  text “Urgent” [status-badge-label] of /tasks/:id in a row
+  row Export the lamp reel: “Due <date>, <time>” + “In progress” + “Urgent” + “{task}” → /tasks/:id [list-row-opener]
+-- More tasks
+  link “# task with the reviewer” → /tasks/all?state=review [tasks-with-reviewers]
+  link “All my tasks” → /tasks/all [tasks-see-all]
+  link “On hold” → /tasks/all?state=on_hold [tasks-on-hold]
+  link “Your suggestions” → /tasks/requests [tasks-requests]
+  text “#” [tasks-on-hold] of /tasks/all?state=on_hold
+-- My tasks
+  button “Suggest a task” [suggest-task]
+  text “The work given to you, and what's due next.” [page-header]
+-- Not noted
+  heading “Not noted” [tasks-group-not_noted]
+  link “{task}” → /tasks/:id [list-row-opener] in a row
+  text “#” [tasks-group-not_noted]
+  text “<length> late” [status-badge-label] of /tasks/:id in a row
+  text “<time>” [list-row-opener] of /tasks/:id in a row
+  text “All day” [list-row-opener] of /tasks/:id in a row
+  text “Due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  text “For {person}” [task-row-note] of /tasks/:id in a row
+  text “High” [status-badge-label] of /tasks/:id in a row
+  text “Thirty seconds, the logo at the end.” [task-row-note] of /tasks/:id in a row
+  text “To do” [status-badge-label] of /tasks/:id in a row
+  text “Tomorrow” [list-row-opener] of /tasks/:id in a row
+  text “due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  text “due <time>” [list-row-opener] of /tasks/:id in a row
+  text “{client}” [list-row-opener] of /tasks/:id in a row
+  text “{person} (freelancer)” [list-row-opener] of /tasks/:id in a row
+  text “{place}” [list-row-opener] of /tasks/:id in a row
+  row Lamp errand 12: “<length> late” + “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 24: “<length> late” + “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp backdrop shoot: “<time>” + “For {person}” + “To do” + “Tomorrow” + “due <time>” + “{person} (freelancer)” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp site visit: “<time>” + “To do” + “Tomorrow” + “due <time>” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp fair visit: “All day” + “To do” + “Tomorrow” + “due <date>, <time>” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+  row Sketch the lamp story: “Due <date>, <time>” + “For {person}” + “To do” + “{person} (freelancer)” + “{task}” → /tasks/:id [list-row-opener]
+  row Cut the lamp teaser: “Due <date>, <time>” + “High” + “Thirty seconds, the logo at the end.” + “To do” + “{client}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 20: “Due <date>, <time>” + “To do” + “{client}” + “{task}” → /tasks/:id [list-row-opener]
+  row Ask the lamp maker for photos: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 16: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 4: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 8: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+-- Overdue
+  heading “Overdue” [tasks-group-overdue]
+  link “{task}” → /tasks/:id [list-row-opener] in a row
+  text “#” [tasks-group-overdue]
+  text “<length> late” [status-badge-label] of /tasks/:id in a row
+  text “Due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  text “In progress” [status-badge-label] of /tasks/:id in a row
+  text “{client}” [list-row-opener] of /tasks/:id in a row
+  row Subtitle the lamp reel: “<length> late” + “Due <date>, <time>” + “In progress” + “{client}” + “{task}” → /tasks/:id [list-row-opener]
+-- This week
+  heading “This week” [tasks-week]
+  link “Calendar” → /calendar [open-calendar]
+-- This week › The next <length>
+  link “All day” → /calendar?date=:date [week-row] in a row
+  text “<date>” [week-day-label] in a row
+  text “Holiday: Festival of Lamps” [week-row] of /calendar?date=:date in a row
+  row “All day” + “Holiday: Festival of Lamps” → /calendar?date=:date [week-row]
+-- Upcoming
+  heading “Upcoming” [tasks-group-upcoming]
+  link “{task}” → /tasks/:id [list-row-opener] in a row
+  text “# new comment” [list-row-opener] of /tasks/:id in a row only heard
+  text “#” [tasks-group-upcoming]
+  text “Due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  text “In progress” [status-badge-label] of /tasks/:id in a row
+  text “To do” [status-badge-label] of /tasks/:id in a row
+  text “With {person}” [task-row-note] of /tasks/:id in a row
+  text “{client}” [list-row-opener] of /tasks/:id in a row
+  row Collect the lamp footage: “Due <date>, <time>” + “In progress” + “With {person}” + “{client}” + “{task}” → /tasks/:id [list-row-opener]
+  row Colour the lamp reel: “Due <date>, <time>” + “In progress” + “{client}” + “{task}” → /tasks/:id [list-row-opener]
+    heard in it “# new comment”
+  row Plan the lamp exhibition: “Due <date>, <time>” + “To do” + “With {person}” + “{client}” + “{task}” → /tasks/:id [list-row-opener]
+  row Pack the lamp props: “Due <date>, <time>” + “To do” + “With {person}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 25: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 26: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 27: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 28: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 29: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 30: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 31: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp errand 32: “Due <date>, <time>” + “To do” + “{task}” → /tasks/:id [list-row-opener]
+-- Upcoming shoots and visits
+  heading “Upcoming shoots and visits” [tasks-upcoming]
+  link “{task}” → /tasks/:id [list-row-opener] in a row
+  text “#” [tasks-upcoming]
+  text “<time>” [list-row-opener] of /tasks/:id in a row
+  text “All day” [list-row-opener] of /tasks/:id in a row
+  text “For {person}” [task-row-note] of /tasks/:id in a row
+  text “To do” [status-badge-label] of /tasks/:id in a row
+  text “Today” [list-row-opener] of /tasks/:id in a row
+  text “Tomorrow” [list-row-opener] of /tasks/:id in a row
+  text “With {person}” [task-row-note] of /tasks/:id in a row
+  text “due <date>, <time>” [list-row-opener] of /tasks/:id in a row
+  text “due <time>” [list-row-opener] of /tasks/:id in a row
+  text “due tomorrow, <time>” [list-row-opener] of /tasks/:id in a row
+  text “{client}” [list-row-opener] of /tasks/:id in a row
+  text “{person} (freelancer)” [list-row-opener] of /tasks/:id in a row
+  text “{place}” [list-row-opener] of /tasks/:id in a row
+  row Lamp backdrop shoot: “<time>” + “For {person}” + “To do” + “Tomorrow” + “With {person}” + “due <time>” + “{person} (freelancer)” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp morning shoot: “<time>” + “To do” + “Today” + “With {person}” + “due <time>” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp product shoot: “<time>” + “To do” + “Today” + “With {person}” + “due tomorrow, <time>” + “{client}” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp site visit: “<time>” + “To do” + “Tomorrow” + “due <time>” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+  row Lamp fair visit: “All day” + “To do” + “Tomorrow” + “due <date>, <time>” + “{place}” + “{task}” → /tasks/:id [list-row-opener]
+
+== /tasks/:taskDone
+address /tasks/:id
+title {task}
+about Archive the lamp rushes
+  button “History” [history-open] only heard
+  heading “{task}” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+  link “Tasks” → /tasks [page-back]
+-- Details › About the task
+  heading “About the task” [task-details]
+  text “Approval” [task-facts]
+  text “Created by” [task-facts]
+  text “Normal” [task-type]
+  text “Type” [task-facts]
+  text “{person} check it, then the Owner approve it” [task-route]
+  text “{person}, <date>, <time>” [task-facts]
+-- Details › People
+  heading “People” [task-people]
+  text “All noted” [task-people-summary] in a row
+  text “Noted <date>, <time>” [task-person] in a row
+  text “Noted” [status-dot] in a row
+  text “Primary owner” [task-person] in a row
+  text “You mark it done” [task-people-summary] in a row
+  text “You” [task-people-summary] in a row
+  text “{person} (you)” [task-person] in a row
+  row “All noted” + “You” + “You mark it done” [task-people-summary]
+  row Tara: “Noted” + “Noted <date>, <time>” + “Primary owner” + “{person} (you)” [task-person]
+-- Task views
+  button “Chat” [task-tab]
+  button “Work (on)” [task-tab]
+-- What is needed now
+  text “Completed on <date>.” [task-now]
+-- Where the task stands
+  text “Completed” [status-badge-label]
+-- Work › Hand-in
+  heading “Hand-in” [handin-card]
+  text “<date>, <time>” [handin-version]
+  text “Handed in with a note only.” [handin-version]
+  text “Handed in” [status-badge-label]
+  text “Ready for a look.” [handin-version-note]
+  text “note only” [handin-version]
+  text “v#” [handin-version]
+  text “{person}” [handin-version]
+-- Work › Stages # of # ticked when the task was completed
+  button “Stages” [task-stages]
+  text “# of # ticked when the task was completed” [task-stages]
+
+== /tasks/:taskFiles
+address /tasks/:id
+title {task}
+about Collect the lamp footage
+  button “History” [history-open] only heard
+  heading “{task}” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+  link “Tasks” → /tasks [page-back]
+-- Details › About the task
+  heading “About the task” [task-details]
+  text “Approval” [task-facts]
+  text “Client” [task-facts]
+  text “Created by” [task-facts]
+  text “Normal” [task-type]
+  text “Type” [task-facts]
+  text “{client}” [task-facts]
+  text “{person} check it, then the Owner approve it” [task-route]
+  text “{person}, <date>, <time>” [task-facts]
+-- Details › People
+  heading “People” [task-people]
+  text “# of # noted” [task-people-summary] in a row
+  text “Not noted” [status-dot] in a row
+  text “Noted <date>, <time>” [task-person] in a row
+  text “Noted” [status-dot] in a row
+  text “Primary owner” [task-person] in a row
+  text “You mark it done” [task-people-summary] in a row
+  text “You, {person}” [task-people-summary] in a row
+  text “{person} (you)” [task-person] in a row
+  text “{person}” [task-person] in a row
+  row Anvi: “# of # noted” + “You mark it done” + “You, {person}” [task-people-summary]
+  row Anvi: “Not noted” + “{person}” [task-person]
+  row Tara: “Noted” + “Noted <date>, <time>” + “Primary owner” + “{person} (you)” [task-person]
+-- Task views
+  button “Chat” [task-tab]
+  button “Work (on)” [task-tab]
+-- What is needed now
+  button “Mark done” [task-next-step]
+  text “Mark it done when the work is finished.” [task-now]
+-- Where the task stands
+  text “Due <date> <time>” [task-deadline]
+  text “In progress” [status-badge-label]
+  text “in <length>” [task-deadline]
+-- Work › Hand-in
+  button “Choose a folder” [handin-add-folder]
+  button “Choose files” [handin-add]
+  heading “Hand-in” [handin-card]
+  text “Any file, any size. Folders are kept as they are.” [handin-drop]
+  text “Drop files or folders here” [handin-drop]
+  text “not handed in yet” [status-badge-label]
+  text “v#” [status-badge-label]
+-- Work › Hand-in › Files in v#
+  button “Leave out” [handin-leave-out] in a row
+  text “# GB” [handin-file] in a row
+  text “# MB” [handin-file] in a row
+  text “C#.MP#” [handin-file] in a row
+  text “Failed” [status-badge-label] in a row
+  text “In Drive” [status-badge-label] in a row
+  text “Leave out” [handin-leave-out] in a row
+  text “Removed in Drive” [status-badge-label] in a row
+  text “Uploading” [status-badge-label] in a row
+  text “old cut.mp#” [handin-file] in a row
+  text “{person}” [handin-file] in a row
+  row Anvi: “# GB” + “C#.MP#” + “In Drive” + “Leave out” + “[Leave out]” + “{person}” [handin-file]
+  row “# GB” + “C#.MP#” + “In Drive” + “Leave out” + “[Leave out]” [handin-file]
+  row “# MB” + “C#.MP#” + “Failed” + “Leave out” + “[Leave out]” [handin-file]
+  row “# MB” + “C#.MP#” + “Leave out” + “Uploading” + “[Leave out]” [handin-file]
+  row “# MB” + “Removed in Drive” + “old cut.mp#” [handin-file]
+-- Work › Hand-in › Show all # · # left out
+  button “Show all #” [handin-show-all]
+  text “# left out” [handin-show-all]
+-- Work › Stages
+  choice “{stage}” [checkbox] in a row
+  heading “Stages” [task-stages]
+  text “# of # done” [task-stages-count]
+  text “{stage}” [task-stage] in a row
+  row “[{stage}]” + “{stage}” [checkbox]
+
+== /tasks/:taskFilesBack
+address /tasks/:id
+title {task}
+about Grade the lamp stills
+  button “History” [history-open] only heard
+  heading “{task}” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+  link “Tasks” → /tasks [page-back]
+-- Details › About the task
+  heading “About the task” [task-details]
+  text “Approval” [task-facts]
+  text “Created by” [task-facts]
+  text “Normal” [task-type]
+  text “Type” [task-facts]
+  text “{person} check it, then the Owner approve it” [task-route]
+  text “{person}, <date>, <time>” [task-facts]
+-- Details › People
+  heading “People” [task-people]
+  text “All noted” [task-people-summary] in a row
+  text “Noted <date>, <time>” [task-person] in a row
+  text “Noted” [status-dot] in a row
+  text “Primary owner” [task-person] in a row
+  text “You mark it done” [task-people-summary] in a row
+  text “You” [task-people-summary] in a row
+  text “{person} (you)” [task-person] in a row
+  row “All noted” + “You” + “You mark it done” [task-people-summary]
+  row Tara: “Noted” + “Noted <date>, <time>” + “Primary owner” + “{person} (you)” [task-person]
+-- Task views
+  button “Chat” [task-tab]
+  button “Work (on)” [task-tab]
+-- What is needed now
+  button “Mark done again” [task-next-step]
+  text “Changes were asked for. Fix them, then mark it done again.” [task-now]
+-- Where the task stands
+  text “Changes requested” [status-badge-label]
+  text “Due yesterday <time>” [task-deadline]
+  text “overdue <length>” [task-deadline]
+-- Work › Hand-in
+  button “Choose a folder” [handin-add-folder]
+  button “Choose files” [handin-add]
+  heading “Hand-in” [handin-card]
+  text “Any file, any size. Folders are kept as they are.” [handin-drop]
+  text “Changes requested by {person} on v#” [handin-change-reason]
+  text “Drop files or folders here” [handin-drop]
+  text “Not handed in yet” [status-badge-label]
+  text “The first one is too warm Redo: still #.jpg” [handin-change-reason]
+-- Work › Hand-in › Files in v#
+  button “Leave out” [handin-leave-out] in a row
+  text “# MB” [handin-file] in a row
+  text “In Drive” [status-badge-label] in a row
+  text “Leave out” [handin-leave-out] in a row
+  text “still #.jpg” [handin-file] in a row
+  row “# MB” + “In Drive” + “Leave out” + “[Leave out]” + “still #.jpg” [handin-file]
+-- Work › Hand-in › Versions
+  button “v# (on)” [handin-version-option]
+  button “v#” [handin-version-option]
+  text “(changes requested)” [handin-version-option] only heard
+-- Work › Stages
+  choice “{stage}” [checkbox] in a row
+  heading “Stages” [task-stages]
+  text “# of # done” [task-stages-count]
+  text “{stage}” [task-stage] in a row
+  row “[{stage}]” + “{stage}” [checkbox]
+
+== /tasks/:taskFreelancer › “Task actions”
+address /tasks/:id
+  item “Mark done for {person}” [dropdown-menu-item]
+
+== /tasks/:taskFreelancer
+address /tasks/:id
+title {task}
+about Sketch the lamp story
+  button “History” [history-open] only heard
+  button “Task actions” [task-menu] only heard
+  heading “{task}” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+  link “Tasks” → /tasks [page-back]
+-- Details › About the task
+  heading “About the task” [task-details]
+  text “Approval” [task-facts]
+  text “Created by” [task-facts]
+  text “Normal” [task-type]
+  text “The Owner approves it” [task-route]
+  text “Type” [task-facts]
+  text “{person}, <date>, <time>” [task-facts]
+-- Details › People
+  heading “People” [task-people]
+  text “# of # noted” [task-people-summary] in a row
+  text “Freelancer” [task-person] in a row
+  text “Not noted” [status-dot] in a row
+  text “Primary owner” [task-person] in a row
+  text “with you” [task-person] in a row
+  text “{person} mark it done” [task-people-summary] in a row
+  text “{person}” [task-people-summary] in a row
+  text “{person}” [task-person] in a row
+  row Falguni: “# of # noted” + “{person}” + “{person} mark it done” [task-people-summary]
+  row Falguni: “Freelancer” + “Not noted” + “Primary owner” + “with you” + “{person}” [task-person]
+-- Task views
+  button “Chat” [task-tab]
+  button “Work (on)” [task-tab]
+-- What is needed now
+  button “Noted for {person}” [task-next-step]
+  text “Note it for {person} when {person} has seen it.” [task-now]
+-- Where the task stands
+  text “Due <date> <time>” [task-deadline]
+  text “To do” [status-badge-label]
+  text “in <length>” [task-deadline]
+-- Work › Hand-in
+  button “Choose a folder” [handin-add-folder]
+  button “Choose files” [handin-add]
+  heading “Hand-in” [handin-card]
+  text “Add the photos and videos for this task. They go straight into the studio's Drive and stay full quality.” [handin-open]
+  text “not handed in yet” [status-badge-label]
+  text “or drop them anywhere on this page” [handin-drop]
+  text “v#” [status-badge-label]
+-- Work › Stages
+  choice “{stage}” [checkbox] in a row
+  heading “Stages” [task-stages]
+  text “# of # done” [task-stages-count]
+  text “{stage}” [task-stage] in a row
+  row “[{stage}]” + “{stage}” [checkbox]
+
+== /tasks/:taskHandedIn
+address /tasks/:id
+title {task}
+about Trim the lamp intro
+  button “History” [history-open] only heard
+  heading “{task}” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+  link “Tasks” → /tasks [page-back]
+-- Details › About the task
+  heading “About the task” [task-details]
+  text “Approval” [task-facts]
+  text “Created by” [task-facts]
+  text “Normal” [task-type]
+  text “Type” [task-facts]
+  text “{person} check it, then the Owner approve it” [task-route]
+  text “{person}, <date>, <time>” [task-facts]
+-- Details › People
+  heading “People” [task-people]
+  text “All noted” [task-people-summary] in a row
+  text “Noted <date>, <time>” [task-person] in a row
+  text “Noted” [status-dot] in a row
+  text “Primary owner” [task-person] in a row
+  text “You mark it done” [task-people-summary] in a row
+  text “You” [task-people-summary] in a row
+  text “{person} (you)” [task-person] in a row
+  row “All noted” + “You” + “You mark it done” [task-people-summary]
+  row Tara: “Noted” + “Noted <date>, <time>” + “Primary owner” + “{person} (you)” [task-person]
+-- Task views
+  button “Chat” [task-tab]
+  button “Work (on)” [task-tab]
+-- What is needed now
+  text “Nothing needed from you now. Done. Waiting for {person} to check it.” [task-now]
+-- Where the task stands
+  text “Due today <time>” [task-deadline]
+  text “High priority” [task-priority]
+  text “Waiting for check” [status-badge-label]
+-- Work › Hand-in
+  heading “Hand-in” [handin-card]
+  text “<date>, <time>” [handin-version]
+  text “Handed in with a note only.” [handin-version]
+  text “Handed in” [status-badge-label]
+  text “Ready for a look.” [handin-version-note]
+  text “note only” [handin-version]
+  text “v#” [handin-version]
+  text “{person}” [handin-version]
+-- Work › Stages
+  choice “{stage} (off)” [checkbox] in a row
+  heading “Stages” [task-stages]
+  text “# of # done” [task-stages-count]
+  text “Locked while it's with the reviewers. Chat stays open.” [task-stages-locked]
+  text “{stage}” [task-stage] in a row
+  row “[{stage}]” + “{stage}” [checkbox]
+
+== /tasks/:taskShoot › “Task actions”
+address /tasks/:id
+  item “Mark done” [dropdown-menu-item]
+
+== /tasks/:taskShoot
+address /tasks/:id
+title {task}
+about Lamp product shoot
+  button “History” [history-open] only heard
+  button “Task actions” [task-menu] only heard
+  heading “{task}” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+  link “Tasks” → /tasks [page-back]
+-- Details › About the task
+  heading “About the task” [task-details]
+  text “Approval” [task-facts]
+  text “Client” [task-facts]
+  text “Created by” [task-facts]
+  text “Shoot / Site Visit” [task-type]
+  text “Type” [task-facts]
+  text “{client}” [task-facts]
+  text “{person} check it, then the Owner approve it” [task-route]
+  text “{person}, <date>, <time>” [task-facts]
+-- Details › People
+  heading “People” [task-people]
+  text “# of # noted” [task-people-summary] in a row
+  text “Not noted” [status-dot] in a row
+  text “Noted <date>, <time>” [task-person] in a row
+  text “Noted” [status-dot] in a row
+  text “Primary owner” [task-person] in a row
+  text “You mark it done” [task-people-summary] in a row
+  text “You, {person}” [task-people-summary] in a row
+  text “{person} (you)” [task-person] in a row
+  text “{person}” [task-person] in a row
+  row Bodhi: “# of # noted” + “You mark it done” + “You, {person}” [task-people-summary]
+  row Bodhi: “Not noted” + “{person}” [task-person]
+  row Tara: “Noted” + “Noted <date>, <time>” + “Primary owner” + “{person} (you)” [task-person]
+-- Task views
+  button “Chat” [task-tab]
+  button “Work (on)” [task-tab]
+-- What is needed now
+  button “Start work” [task-next-step]
+  text “Start work when you begin.” [task-now]
+-- Where the task stands
+  text “Due tomorrow <time>” [task-deadline]
+  text “To do” [status-badge-label]
+  text “in <length>” [task-deadline]
+-- Work › Brief
+  heading “Brief” [task-brief]
+  text “<date>, <time>” [task-brief] in a row
+  text “Event:” [task-brief] in a row
+  text “{place}” [task-brief] in a row
+  row “<date>, <time>” + “Event:” + “{place}” [task-brief]
+-- Work › Hand-in
+  button “Choose a folder” [handin-add-folder]
+  button “Choose files” [handin-add]
+  heading “Hand-in” [handin-card]
+  text “Add the photos and videos for this task. They go straight into the studio's Drive and stay full quality.” [handin-open]
+  text “not handed in yet” [status-badge-label]
+  text “or drop them anywhere on this page” [handin-drop]
+  text “v#” [status-badge-label]
+
+== /tasks/:taskStarted
+address /tasks/:id
+title {task}
+about Colour the lamp reel
+  button “History” [history-open] only heard
+  heading “{task}” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+  link “Tasks” → /tasks [page-back]
+-- Details › About the task
+  heading “About the task” [task-details]
+  text “Approval” [task-facts]
+  text “Client” [task-facts]
+  text “Created by” [task-facts]
+  text “Normal” [task-type]
+  text “Type” [task-facts]
+  text “{client}” [task-facts]
+  text “{person} check it, then the Owner approve it” [task-route]
+  text “{person}, <date>, <time>” [task-facts]
+-- Details › People
+  heading “People” [task-people]
+  text “All noted” [task-people-summary] in a row
+  text “Noted <date>, <time>” [task-person] in a row
+  text “Noted” [status-dot] in a row
+  text “Primary owner” [task-person] in a row
+  text “You mark it done” [task-people-summary] in a row
+  text “You” [task-people-summary] in a row
+  text “{person} (you)” [task-person] in a row
+  row “All noted” + “You” + “You mark it done” [task-people-summary]
+  row Tara: “Noted” + “Noted <date>, <time>” + “Primary owner” + “{person} (you)” [task-person]
+-- Task views
+  button “Chat” [task-tab]
+  button “Work (on)” [task-tab]
+  text “# new” [task-tab]
+-- What is needed now
+  button “Mark done” [task-next-step]
+  text “Mark it done when the work is finished.” [task-now]
+-- Where the task stands
+  text “Due <date> <time>” [task-deadline]
+  text “In progress” [status-badge-label]
+  text “in <length>” [task-deadline]
+-- Work › Hand-in
+  button “Choose a folder” [handin-add-folder]
+  button “Choose files” [handin-add]
+  heading “Hand-in” [handin-card]
+  text “Add the photos and videos for this task. They go straight into the studio's Drive and stay full quality.” [handin-open]
+  text “not handed in yet” [status-badge-label]
+  text “or drop them anywhere on this page” [handin-drop]
+  text “v#” [status-badge-label]
+-- Work › Stages
+  choice “{stage} (on)” [checkbox] in a row
+  choice “{stage}” [checkbox] in a row
+  heading “Stages” [task-stages]
+  text “# of # done” [task-stages-count]
+  text “Ticked by {person}, <date>, <time>” [task-stage] in a row
+  text “{stage}” [task-stage] in a row
+  row Tara: “Ticked by {person}, <date>, <time>” + “[{stage}]” + “{stage}” [checkbox]
+  row “[{stage}]” + “{stage}” [checkbox]
+
+== /tasks/all
+title All my tasks
+  heading “All my tasks” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+  link “Tasks” → /tasks [page-back]
+-- All my tasks
+  field “Search tasks” [data-search]
+  select “Deadline” [select-trigger]
+  select “State” [select-trigger]
+  select “Type” [select-trigger]
+  text “Any deadline” [select-trigger]
+  text “Any type” [select-trigger]
+  text “Every open task, and the latest # finished one.” [page-header]
+  text “Open” [select-trigger]
+-- Tasks
+  button “Client” [table-head] in a row
+  button “Primary owner” [table-head] in a row
+  button “State” [table-head] in a row
+  button “Task” [table-head] in a row
+  button “Type” [table-head] in a row
+  button “When” [table-head] in a row
+  column “Client” [table-head] in a row
+  column “Primary owner” [table-head] in a row
+  column “State” [table-head] in a row
+  column “Task” [table-head] in a row
+  column “Type” [table-head] in a row
+  column “When” [table-head] in a row
+  link “{task}” → /tasks/:id [table-cell] in a row
+  text “# new comment” [task-unread] of /tasks/:id in a row only heard
+  text “<date>, <time>” [table-cell] of /tasks/:id in a row
+  text “<length> late” [status-dot] of /tasks/:id in a row
+  text “<time>” [table-cell] of /tasks/:id in a row
+  text “All day” [table-cell] of /tasks/:id in a row
+  text “Changes requested” [status-dot] of /tasks/:id in a row
+  text “Checked” [status-dot] of /tasks/:id in a row
+  text “In progress” [status-dot] of /tasks/:id in a row
+  text “Normal” [table-cell] of /tasks/:id in a row
+  text “Shoot / Site Visit” [table-cell] of /tasks/:id in a row
+  text “Tasks” [table] only heard
+  text “To do” [status-dot] of /tasks/:id in a row
+  text “Today” [table-cell] of /tasks/:id in a row
+  text “Tomorrow” [table-cell] of /tasks/:id in a row
+  text “Waiting for approval” [status-dot] of /tasks/:id in a row
+  text “Waiting for check” [status-dot] of /tasks/:id in a row
+  text “You” [table-cell] of /tasks/:id in a row
+  text “{client}” [table-cell] of /tasks/:id in a row
+  text “{person} (freelancer)” [table-cell] of /tasks/:id in a row
+  text “{person}” [table-cell] of /tasks/:id in a row
+  text “{place} due <date>, <time>” [table-cell] of /tasks/:id in a row
+  text “{place} due <time>” [table-cell] of /tasks/:id in a row
+  text “{place} due tomorrow, <time>” [table-cell] of /tasks/:id in a row
+  row “[Client]” + “[Primary owner]” + “[State]” + “[Task]” + “[Type]” + “[When]” [table-head]
+  row Grade the lamp stills: “<date>, <time>” + “<length> late” + “Changes requested” + “Normal” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Subtitle the lamp reel: “<date>, <time>” + “<length> late” + “In progress” + “Normal” + “You” + “{client}” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 12: “<date>, <time>” + “<length> late” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 24: “<date>, <time>” + “<length> late” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Retouch the lamp photos: “<date>, <time>” + “Changes requested” + “Normal” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Mix the lamp sound: “<date>, <time>” + “Checked” + “Normal” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Collect the lamp footage: “<date>, <time>” + “In progress” + “Normal” + “You” + “{client}” + “{task}” → /tasks/:id [table-cell]
+  row Colour the lamp reel: “<date>, <time>” + “In progress” + “Normal” + “You” + “{client}” + “{task}” → /tasks/:id [table-cell]
+    heard in it “# new comment”
+  row Export the lamp reel: “<date>, <time>” + “In progress” + “Normal” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Cut the lamp teaser: “<date>, <time>” + “Normal” + “To do” + “You” + “{client}” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 20: “<date>, <time>” + “Normal” + “To do” + “You” + “{client}” + “{task}” → /tasks/:id [table-cell]
+  row Ask the lamp maker for photos: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 16: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 25: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 26: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 27: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 28: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 29: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 30: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 31: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 32: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 4: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp errand 8: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Pack the lamp props: “<date>, <time>” + “Normal” + “To do” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Plan the lamp exhibition: “<date>, <time>” + “Normal” + “To do” + “{client}” + “{person}” + “{task}” → /tasks/:id [table-cell]
+  row Sketch the lamp story: “<date>, <time>” + “Normal” + “To do” + “{person} (freelancer)” + “{task}” → /tasks/:id [table-cell]
+  row Design the lamp card: “<date>, <time>” + “Normal” + “Waiting for approval” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Edit the lamp interview: “<date>, <time>” + “Normal” + “Waiting for check” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Print the lamp labels: “<date>, <time>” + “Normal” + “Waiting for check” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Trim the lamp intro: “<date>, <time>” + “Normal” + “Waiting for check” + “You” + “{task}” → /tasks/:id [table-cell]
+  row Lamp morning shoot: “<length> late” + “<time>” + “Shoot / Site Visit” + “To do” + “Today” + “You” + “{place} due <time>” + “{task}” → /tasks/:id [table-cell]
+  row Lamp product shoot: “<time>” + “Shoot / Site Visit” + “To do” + “Today” + “You” + “{client}” + “{place} due tomorrow, <time>” + “{task}” → /tasks/:id [table-cell]
+  row Lamp site visit: “<time>” + “Shoot / Site Visit” + “To do” + “Tomorrow” + “You” + “{place} due <time>” + “{task}” → /tasks/:id [table-cell]
+  row Lamp backdrop shoot: “<time>” + “Shoot / Site Visit” + “To do” + “Tomorrow” + “{person} (freelancer)” + “{place} due <time>” + “{task}” → /tasks/:id [table-cell]
+  row Lamp fair visit: “All day” + “Shoot / Site Visit” + “To do” + “Tomorrow” + “You” + “{place} due <date>, <time>” + “{task}” → /tasks/:id [table-cell]
+
+== /tasks/requests
+title Suggested tasks
+  heading “Suggested tasks” [page-header]
+  link “Skip to content” → /#main [app-shell] only heard
+  link “Tasks” → /tasks [page-back]
+-- Suggested tasks
+  button “Suggest a task” [suggest-task]
+  text “Tasks you suggested, and what became of them.” [page-header]
+-- Waiting
+  button “Withdraw” [request-actions] in a row
+  heading “Waiting” [task-requests-waiting]
+  text “#” [task-requests-waiting]
+  text “Suggested by you, <date>” [task-request] in a row
+  text “{task}” [task-request] in a row
+  row Buy a softer lamp: “Suggested by you, <date>” + “[Withdraw]” + “{task}” [task-request]
+
+== every page › “Change theme”
+  item “Dark” [dropdown-menu-radio-item]
+  item “Light” [dropdown-menu-radio-item]
+  item “System (on)” [dropdown-menu-radio-item]
+
+== every page
+  button “Change theme” [dropdown-menu-trigger] only heard
+  button “Collapse sidebar” [sidebar-toggle] only heard
+  button “Notifications are offTurn on” [push-banner]
+  link “#” → /notifications [top-bar-bell]
+  link “Help” → /me/guide [sidebar-help]
+  link “MaxOff” → /my-day [sidebar-head]
+  link “Me” → /me [top-bar-me] only heard
+  text “# waiting” [top-bar-bell] only heard
+  text “#” [top-bar-bell]
+  text “Notifications” [top-bar-bell] only heard
+-- Main
+  link “Attendance” → /leave [sidebar] in a row
+  link “Calendar” → /calendar [sidebar] in a row
+  link “Claims” → /leave/extra-work [sidebar] in a row
+  link “Me” → /me [sidebar] in a row
+  link “My Day” → /my-day [sidebar] in a row
+  link “Tasks” → /tasks [sidebar] in a row
+  text “# waiting” [sidebar] of /tasks in a row only heard
