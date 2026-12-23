@@ -70,11 +70,14 @@ function page(rows: TaskListRow[], requests = 0): string {
 /** One task's row, its tags left out. */
 function lineOf(html: string, id: string): string {
   const row = new RegExp(`<li[^>]*data-task="${id}"[^>]*>(.*?)</li>`, "s").exec(html)?.[1] ?? "";
-  return row
-    .replace(/<svg.*?<\/svg>/gs, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    row
+      .replace(/<svg.*?<\/svg>/gs, "")
+      .replace(/<[^>]+>/g, " ")
+      // The deadline's own spaces don't break; read here as plain ones.
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 describe("the Owner's Tasks", () => {

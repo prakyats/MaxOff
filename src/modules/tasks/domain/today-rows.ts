@@ -45,7 +45,8 @@ export function ownTaskFact(row: Pick<TaskListRow, "dueAt" | "event">, today: IS
  * A task under the Owner's Needs you (the Tasks tab). A shoot, a visit or a meeting **today or still to
  * come** says when it is, "Tomorrow, 2 pm", "Thu 24 Dec, all day", and its deadline only when that is
  * another day, "Tomorrow, 2 pm · due Fri 25 Dec"; once its day has passed, and for any other task, the
- * deadline alone (`dueFact`). The Owner's own one today is said as on Today (`ownTaskFact`).
+ * deadline alone (`dueFact`). The Owner's own one today is said as on Today (`ownTaskFact`). With no room
+ * for both on one line it breaks after the "·", never inside the deadline.
  */
 export function needsYouFact(
   row: Pick<TaskListRow, "dueAt" | "event">,
@@ -57,7 +58,7 @@ export function needsYouFact(
   if (own && event.date === today && event.startAt) return ownTaskFact(row, today);
   const when = `${dayWords(event.date, today).alone}, ${event.startAt ? formatTime(event.startAt) : "all day"}`;
   if (toISTDate(dueAt) === event.date) return when;
-  const due = dueFact(dueAt, today);
+  const due = dueFact(dueAt, today).replaceAll(" ", "\u00a0");
   return `${when} · ${due.charAt(0).toLowerCase()}${due.slice(1)}`;
 }
 

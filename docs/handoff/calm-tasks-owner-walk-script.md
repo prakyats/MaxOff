@@ -30,6 +30,8 @@ As yourself, make a second one, **for the test Admin**, tomorrow at 4 pm: **"WAL
 From the app you have now:
 - "2 suggested tasks to decide" now reads "2 suggested tasks", with "To decide" at the end. Same line, same place, same tap.
 - On your Tasks page a task the Crew has handed in, whose day has gone by, says "Waiting for check" at the end of its line. It is the only line there that says how far a task is, so that nobody reads it as late.
+- With more than 15 open tasks, the last link on your page reads "All tasks, 3 more open". It opens the same list.
+- A shoot whose deadline is not its end says both, on Tasks and in All tasks ("2 – 4 pm · due 6 pm"), as Today and My Day already do.
 - In Edit, and when you change the day after picking people, "Busy" is one line under the names ("Ravi Kumar: Busy on 31 Dec") and no longer beside each name, so the form stays still.
 
 From the pictures you approved:
