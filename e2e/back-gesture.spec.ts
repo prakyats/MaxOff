@@ -404,6 +404,16 @@ test.describe("installed: overlays and view controls", () => {
         "aria-current",
         "page",
       );
+      // The calm Reports (owner 23 Dec 2026): All numbers and back are view controls too.
+      const numbers = page.locator('[data-slot="people-all"]:visible');
+      await numbers.click();
+      await expect(page).toHaveURL(/all=1$/);
+      await expect(page.locator('[data-slot="person-facts"]').first()).toBeVisible();
+      await sort.getByRole("link", { name: "Open", exact: true }).click();
+      await expect(page).toHaveURL(/sort=open&all=1$/);
+      await numbers.click();
+      await expect(page).toHaveURL(/sort=open$/);
+      await expect(page.locator('[data-slot="person-facts"]')).toHaveCount(0);
       await expectNoHorizontalScroll(page);
       await expectBackStack(page, [{ url: /\/reports$/ }, { url: /\/today$/ }]);
     });

@@ -6,6 +6,7 @@ import { ghostText } from "@/core/lib/ghost-text";
 import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
+import { Fact, FactLine, FactLineSkeleton } from "@/core/ui/composites/fact-line";
 import { GlanceBar, GlanceRing, RING_SIZE } from "@/core/ui/composites/glance";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
@@ -426,29 +427,25 @@ export function TeamMonthGlance({
           .join(", ")}
         parts={glance.parts.map((part) => ({ ...part, fill: TEAM_FILLS[part.part] }))}
       />
-      {/* v3.12 (locked design): what the strips cannot show, as four boxes, then what waits. */}
-      <div className={TEAM_FACTS} data-slot="team-month-facts">
-        <FactBox
-          slot="team-month-late"
-          value={facts.lateStarts}
-          label={
-            facts.latePeople > 0
-              ? `Late starts · ${facts.latePeople} ${facts.latePeople === 1 ? "person" : "people"}`
-              : "Late starts"
-          }
-        />
-        <FactBox
-          slot="team-month-unanswered"
-          value={facts.leftUnanswered}
-          label="Left early, not answered"
-        />
-        <FactBox slot="team-month-overtime" value={facts.overtimeNotes} label="Overtime notes" />
-        <FactBox
-          slot="team-month-comp"
-          value={dayFigure(facts.compEarned)}
-          label={`Comp leave earned · ${dayFigure(facts.compUsed)} used`}
-        />
-      </div>
+      {/* What the strips cannot show, in one line (owner 23 Dec 2026; four boxes before), then what waits. */}
+      <FactLine slot="team-month-facts" className={TEAM_FACTS}>
+        <Fact slot="team-month-late" figure={facts.lateStarts}>
+          {facts.lateStarts === 1 ? " late start" : " late starts"}
+          {facts.latePeople > 0
+            ? ` · ${facts.latePeople} ${facts.latePeople === 1 ? "person" : "people"}`
+            : null}
+        </Fact>
+        <Fact slot="team-month-unanswered" figure={facts.leftUnanswered}>
+          {" "}
+          left early, not answered
+        </Fact>
+        <Fact slot="team-month-overtime" figure={facts.overtimeNotes}>
+          {facts.overtimeNotes === 1 ? " overtime note" : " overtime notes"}
+        </Fact>
+        <Fact slot="team-month-comp" figure={dayFigure(facts.compEarned)}>
+          {` comp leave earned · ${dayFigure(facts.compUsed)} used`}
+        </Fact>
+      </FactLine>
       <div className="-mb-2 flex flex-col">
         {/* The drawn footer: the words, then who (muted), then Approvals. One line that cuts
             short on a narrow screen (its full words are the link's name), so the card keeps its
@@ -490,34 +487,8 @@ export function TeamMonthGlance({
   );
 }
 
-/** One of the Team card's boxes: a figure over its words (the locked design's `.fb`). */
-function FactBox({
-  value,
-  label,
-  slot,
-  tone,
-}: {
-  value: ReactNode;
-  label: ReactNode;
-  slot?: string;
-  tone?: string | undefined;
-}) {
-  return (
-    <div className={FACT_BOX} data-slot={slot}>
-      <b
-        className={cn(
-          "text-foreground block text-base leading-tight font-semibold tabular-nums",
-          tone,
-        )}
-      >
-        {value}
-      </b>
-      {label}
-    </div>
-  );
-}
-
-const TEAM_FACTS = "grid grid-cols-2 gap-2";
+/** Three lines on a phone and two on a laptop, taken or not: the card is as high before the counts come. */
+const TEAM_FACTS = "min-h-16 content-start gap-x-5 text-sm md:min-h-[2.625rem]";
 /** The waiting row: the landing footer row's box (`LandingRow`), its words and page side by side. */
 const WAITING_ROW =
   "border-border -mx-4 flex min-h-14 items-center gap-3 border-t px-4 py-2 text-sm sm:-mx-5 sm:px-5";
@@ -525,10 +496,6 @@ const WAITING_LINE = "flex min-w-0 flex-1 flex-wrap items-center gap-x-3";
 const WAITING_WORDS = "line-clamp-2 min-w-24 flex-1";
 const WAITING_PAGE =
   "text-muted-foreground ml-auto flex max-w-full min-w-0 items-center justify-end text-xs";
-/** 68 px: the figure and two label lines, so a label that wraps (or its skeleton's unseen run) never changes the card's height. */
-const FACT_BOX =
-  "bg-muted/60 text-muted-foreground min-h-17 min-w-0 rounded-lg px-2.5 py-2 text-xs";
-
 /** The team's month card while it reads: its header (the words drawn unseen), the ring and counts, the bar. */
 export function TeamMonthGlanceSkeleton() {
   return (
@@ -561,28 +528,16 @@ export function TeamMonthGlanceSkeleton() {
         </div>
       </div>
       <Skeleton className="h-3 w-full rounded-full" />
-      <div className={TEAM_FACTS} data-slot="team-month-facts-loading">
-        {/* The boxes' words drawn unseen, so they wrap as the real ones do at large text. */}
-        {["9", "1", "6", "3"].map(ghostText).map((value, box) => (
-          <div key={box} className={FACT_BOX}>
-            <b className="block text-base leading-tight font-semibold">
-              <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-                {value}
-              </span>
-            </b>
-            <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-              {ghostText(
-                [
-                  "Late starts · 4 people",
-                  "Left early, not answered",
-                  "Overtime notes",
-                  "Comp leave earned · 0 used",
-                ][box] ?? "",
-              )}
-            </span>
-          </div>
-        ))}
-      </div>
+      <FactLineSkeleton
+        className={TEAM_FACTS}
+        words={[
+          "16 late starts · 11 people",
+          // Shorter than the real words: the unseen letters are wider, and it wrapped before they do.
+          "0 left early, answered",
+          "2 overtime notes",
+          "2 comp leave earned · 0 used",
+        ]}
+      />
       <div className="-mb-2 flex flex-col">
         {/* The waiting row's own boxes, its words unseen (two lines' height, as the row). */}
         <div className={WAITING_ROW}>

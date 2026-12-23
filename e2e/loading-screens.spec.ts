@@ -1,5 +1,6 @@
 import { type Page, type Request, type TestInfo } from "@playwright/test";
 
+import { seedAppSpeed } from "./app-speed";
 import { expect, test } from "./fixtures";
 
 import { addISTDays, istInstant, todayIST } from "../src/core/time";
@@ -86,7 +87,8 @@ type Fixture =
   | "client work"
   | "revenue"
   | "revenue months"
-  | "saved day";
+  | "saved day"
+  | "app speed";
 
 type LoadingScreen = {
   role: SessionRole;
@@ -111,6 +113,8 @@ type LoadingScreen = {
    * in on its own read (not this entry's), so only this entry's skeleton is judged.
    */
   beforeMeasure?: (page: Page) => Promise<void>;
+  /** A phone's width of its own, where the shared ones (375, 430) do not show the fault. */
+  phoneWidth?: number;
 };
 
 const ALERTS: Record<string, Point> = {
@@ -532,6 +536,19 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     },
   },
   {
+    // Every number of a person: a skeleton of its own (`PendingNumbers`), and "Fewer numbers" beside Sort.
+    role: "owner",
+    path: "/reports/people?all=1",
+    marker: 'data-slot="loading-people-report"',
+    hold: "/rest/v1/rpc/report_people_v2",
+    trace: {
+      "the first person": {
+        held: '[data-slot="loading-people-report"] [data-slot="person-row-skeleton"]',
+        settled: '[data-slot="person-row"]',
+      },
+    },
+  },
+  {
     role: "owner",
     path: "/reports/stages",
     marker: 'data-slot="loading-stages-report"',
@@ -554,6 +571,25 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         held: '[data-slot="loading-stages-report"] [data-slot="stuck-card-skeleton"] [data-slot="stuck-skeleton-row"]',
         settled:
           '[data-slot="stuck-now"] [data-slot="stuck-none"], [data-slot="stuck-now"] [data-slot="stuck-row"]',
+      },
+    },
+  },
+  // App speed (owner 23 Dec 2026): held by its one read. With no timings yet the page is one quiet
+  // card, which takes the skeleton's place under the same header.
+  {
+    role: "owner",
+    path: "/reports/speed",
+    marker: 'data-slot="loading-app-speed"',
+    hold: "/rest/v1/rpc/app_speed",
+    fixture: "app speed",
+    trace: {
+      "the first screen": {
+        held: '[data-slot="loading-app-speed"] li:first-child',
+        settled: '[data-slot="speed-screens"] li:first-child',
+      },
+      "the third screen": {
+        held: '[data-slot="loading-app-speed"] li:nth-child(3)',
+        settled: '[data-slot="speed-screens"] li:nth-child(3)',
       },
     },
   },
@@ -583,7 +619,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     fixture: "client work",
     trace: {
       "team strip": {
-        held: '[data-slot="loading-by-admin"] > div:nth-child(2) > div:first-child',
+        held: '[data-slot="loading-by-admin"] > div:nth-child(2) > p:first-child',
         settled: '[data-slot="team-strip"]',
       },
       // The jump list under the tiles and their compared line (locked drawing, page 3).
@@ -769,6 +805,21 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
   },
   // v3.6: the Month report opens on the team's month at a glance, then the rows; held by the
   // month's summary read (the whole page waits on it).
+  {
+    // The team card's quiet line: its unseen words wrapped earlier than the real ones at 412 px.
+    role: "owner",
+    path: "/reports/month",
+    name: "/reports/month at 412 px",
+    phoneWidth: 412,
+    marker: 'data-slot="team-month-glance-loading"',
+    hold: "/rest/v1/rpc/month_summary_v2",
+    trace: {
+      "the first person": {
+        held: '[data-slot="loading-team-month-rows"] > :first-child',
+        settled: '[data-slot="team-month-row"]:first-child',
+      },
+    },
+  },
   {
     role: "owner",
     path: "/reports/month",
@@ -1277,6 +1328,10 @@ async function makeFixture(
     });
     return { remove: () => serviceDelete(`notifications?id=eq.${row.id}`) };
   }
+  if (fixture === "app speed") {
+    await seedAppSpeed();
+    return { remove: () => Promise.resolve() };
+  }
   if (fixture === "saved day") {
     // One closed working day, as the job writes it. Older than the seven days the job fills, and a
     // day no other spec writes (`eod-report.spec.ts` starts at 20 back), inside the card's reach.
@@ -1528,6 +1583,11 @@ for (const role of ["owner", "admin", "staff"] as const) {
           const user = USERS[role];
           const phone = (page.viewportSize()?.width ?? 1280) < 768;
           test.skip(sidebar === "rail" && phone, "a phone has no sidebar");
+          if (screen.phoneWidth) {
+            test.skip(!phone, "a phone's width");
+            const height = page.viewportSize()!.height;
+            await page.setViewportSize({ width: screen.phoneWidth, height });
+          }
           if (sidebar === "rail") {
             await page
               .context()

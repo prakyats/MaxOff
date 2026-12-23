@@ -117,6 +117,8 @@ const MONTH_CLOSE_SPECS = /month-close\.spec\.ts$/;
 const FRESHNESS_SPECS = /freshness\.spec\.ts$/;
 // v3.3 "Where work is stuck": its rows, taps and installed back at both phone widths.
 const WORK_STUCK_SPECS = /where-work-is-stuck\.spec\.ts$/;
+/** App speed (owner 23 Dec 2026): its panel on back at both phone widths. */
+const APP_SPEED_SPECS = /app-speed\.spec\.ts$/;
 /** v3.4 Reports at a glance: the brief and the client summary at 375, 430 and 1280. */
 const REPORTS_GLANCE_SPECS = /reports-glance\.spec\.ts$/;
 
@@ -326,6 +328,7 @@ export default defineConfig({
         REVENUE_SPECS,
         WORK_STUCK_SPECS,
         REPORTS_GLANCE_SPECS,
+        APP_SPEED_SPECS,
         COMPLETE_PROMPT_SPECS,
         MONTH_CLOSE_SPECS,
         REVENUE_DAILY_SPECS,
