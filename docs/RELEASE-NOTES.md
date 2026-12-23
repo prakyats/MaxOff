@@ -4,7 +4,7 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## One Uploads place, and the task page's new layout (`uploads-one-place`)
+## v4.17.0: One Uploads place, and the task page's new layout (`uploads-one-place`)
 
 **Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's walk
 (`docs/handoff/uploads-one-place-owner-walk-script.md`). The pictures were approved on 22 Dec 2026.
@@ -41,10 +41,60 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **One very long word** in a task's name no longer makes Tasks by day wider than the phone.
 - **"Who's on it?" in New task** always asks who is free now, also after a task's ⋯ was opened for the same day.
 
+## The calm Reports and App speed (`calm-reports`), its number comes with its slot
+
+**Not released yet.** As approved on 23 December. No migration, and no figure, order or permission changes.
+
+### What the Owner will notice
+- **Reports, on the phone:** the small boxes of Tasks, Team and Money are quiet lines. The laptop keeps its boxes.
+- **App speed**, new under More reports: which screens open slowly on the team's phones, against the release before. Tap a screen
+  for its last 14 days. It never says whose phone it was.
+- **One row of buttons** above every report, on the laptop and the phone.
+- **Client work:** the four boxes at the top are one line, for By client and By Admin.
+- **Where work is stuck:** Stuck now is as it was. The four cards under it are a line each with its answer; tap one to open it.
+- **Tasks by person, on the phone:** a line a person. "All numbers" beside Sort brings the rest back. The two charts of late
+  tasks open from one line under the list, on the laptop too.
+- **Month:** the four small boxes are one line.
+
+### What Admins will notice
+- **Reports, Tasks you can see:** "Rework" is now "Sent back for changes" and "Acknowledgement lag" is "Task Noted after".
+- **Reports:** Week, Month, Custom and the month with its arrows stand in one row; on the phone the month comes first.
+
+### Mended
+- An Admin's Reports said "Nothing handed in" under a real share, when only the period before had none.
+- Tasks by person lost the people's names on a tablet, and said "See all 0" when only a freelancer was late.
+- Reports moved as it loaded in a month without a late task, and with two long names under Most open.
+- At very large text the four counts beside a ring lay over each other.
+- Month close said "Achieved ₹0 → ₹0" for a deliverable without an amount; it says "Not priced".
+
+**What the Crew will notice:** nothing.
+
+## v4.15.1: A page that has come is always shown; one tap, one thing, on phones (`fix-grey-page`, `menu-one-tap`)
+
+**Not released yet.** Two live faults, one tag, after one PR run and a short walk (`docs/handoff/fix-grey-page.md`,
+`docs/handoff/menu-one-tap.md`). No migration. One more line in our correction of Next's router (ADR-0018, the Owner's yes of
+23 Dec 2026).
+
+### What the Owner, Admins and the Crew will notice
+- **Fixed: on a weak signal, a task, a client or a person opens as soon as its page is there.** Until now a tap in the moment
+  its row came into view could wait for a second answer that was slow or lost. The page had arrived and was not shown: a task
+  kept its grey outline and then the list came back, a client or a person kept the list under "Still loading".
+- **Fixed, on phones: a ⋯ menu, and any button that opens a menu, opens as the finger lifts.** It used to open as the finger
+  went down, and for a button low on the screen the menu came up under the finger, so the same tap also chose a line. In a
+  project's Select, "Tick a stage" could tick at once and "Edit" never showed its choices; a deliverable's ⋯ could add a revision
+  round. Since v1.8.0 (24 Oct 2026). Laptops are as they were.
+- **On a laptop, the browser tab then says the page's own name.** After a lost answer it kept the list's.
+- **A mouse passing over Approvals asks for nothing** (`hover-rests`): on a laptop, a line's details are read ahead once the mouse
+  rests on it, no longer for every line it crosses. Nothing looks different.
+- Tap within a tenth of a second of a row appearing, and the page's loading picture can come a little sooner and its content a
+  little later, 0.3 s at most.
+
+### What happens on its own
+- Nothing.
+
 ## v4.15.0: The calm Calendar (`calm-calendar`)
 
-**Not released yet.** After the calm Tasks and the calm Approvals. Release candidate: `calm-calendar` at the head named in the READY FOR OWNER
-post. The Owner tags it after the phone walk (`docs/handoff/calm-calendar-owner-walk-script.md`).
+**Live since 24 Dec 2026, 00:22 IST** (pull request #256, `main` 453e705e). The Owner's walk passed 13 of 13 on 23 Dec.
 
 **What ships (the Owner's approved pictures, 22 Dec 2026), for the Owner and the Admins:**
 - **The Week** says each booking once: when, what, who. A booking an Admin can't open, or one your filters hide, says the time,

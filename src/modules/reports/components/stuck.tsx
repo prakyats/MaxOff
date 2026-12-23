@@ -10,6 +10,7 @@ import { type StageFact, stageWords } from "../domain/owner-reports";
 import {
   AGE_LABELS,
   ageBuckets,
+  ageFoldWords,
   STUCK_LAPTOP_ROWS,
   STUCK_PHONE_ROWS,
   barShare,
@@ -19,9 +20,12 @@ import {
   tomorrowWords,
   type WaitingStage,
   type ProjectRow,
+  projectsFoldWords,
   projectWords,
   quickWords,
   shortDays,
+  stageFoldWords,
+  stepsFoldWords,
   stepWords,
   type StuckItem,
   stuckCount,
@@ -30,7 +34,7 @@ import {
   stuckWhere,
   waitingWords,
 } from "../domain/stuck";
-import { GhostWords } from "./glance";
+import { CardFold, CardFoldSkeleton, FOLDS_CLASS } from "./card-fold";
 import { StuckMore } from "./stuck-more";
 import { CARD_CLASS } from "./owner-reports";
 
@@ -143,6 +147,33 @@ function CardHeading({
 }
 
 // Stuck now ---------------------------------------------------------------------------------------
+
+/**
+ * One of the page's four other cards, opened under its line (`CardFold`, owner 23 Dec 2026): the line
+ * is its frame and its heading, and the note that stood beside the heading stays.
+ */
+function FoldedCard({
+  title,
+  aside,
+  slot,
+  children,
+}: {
+  title: string;
+  aside: string;
+  slot: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-label={title}
+      className="flex min-w-0 flex-col gap-3 px-4 pb-4 sm:px-5"
+      data-slot={slot}
+    >
+      <p className={NOTE_CLASS}>{aside}</p>
+      {children}
+    </section>
+  );
+}
 
 /**
  * A card's one quiet line in place of its rows (nothing waits, nothing was ticked): a row's height,
@@ -330,25 +361,21 @@ const AGE_FILL = {
 } as const;
 const AGE_VALUE = { calm: "", amber: "text-attention", red: "text-danger" } as const;
 
-/** The two v3.10 cards' row: side by side on a laptop, one under the other on a phone. */
-export const WAITING_GRID_CLASS = "grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2";
-
 /**
  * Every open deliverable waiting at a stage now, in five half-open buckets: under 1 day, 1 to under
  * 2, 2 to 3, over 3 to under 5 (stuck, amber) and 5 or more (stuck, red). The two stuck buckets add
  * up to Stuck now's count and the landing's. Under it, how many reach 3 days tomorrow.
  */
-export function WaitingByAge({ stages }: { stages: readonly WaitingStage[] }) {
+function WaitingByAge({ stages }: { stages: readonly WaitingStage[] }) {
   const { buckets, open } = ageBuckets(stages);
   const highest = Math.max(1, ...buckets);
   const next = tomorrowWords(buckets);
   return (
-    <section aria-labelledby="waiting-age-title" className={CARD_CLASS} data-slot="waiting-by-age">
-      <CardHeading
-        id="waiting-age-title"
-        title="Waiting by age"
-        aside={`${open} open ${open === 1 ? "deliverable" : "deliverables"}`}
-      />
+    <FoldedCard
+      title="Waiting by age"
+      aside={`${open} open ${open === 1 ? "deliverable" : "deliverables"}`}
+      slot="waiting-by-age"
+    >
       <ol
         className="grid h-36 grid-cols-5 items-end gap-2"
         aria-label={AGE_LABELS.map((label, index) => `${label}: ${buckets[index]}`).join(", ")}
@@ -380,16 +407,15 @@ export function WaitingByAge({ stages }: { stages: readonly WaitingStage[] }) {
       <p className={cn(NOTE_CLASS, !next.quiet && "text-foreground")} data-slot="waiting-tomorrow">
         {next.text}
       </p>
-    </section>
+    </FoldedCard>
   );
 }
 
 /** How many open deliverables sit at each stage now, the most first, with the stuck share. */
-export function OpenByStage({ stages }: { stages: readonly WaitingStage[] }) {
+function OpenByStage({ stages }: { stages: readonly WaitingStage[] }) {
   const most = stages[0]?.open ?? 0;
   return (
-    <section aria-labelledby="open-stage-title" className={CARD_CLASS} data-slot="open-by-stage">
-      <CardHeading id="open-stage-title" title="Open work by stage" aside="now" />
+    <FoldedCard title="Open work by stage" aside="now" slot="open-by-stage">
       {stages.length === 0 ? (
         <QuietLine slot="open-stage-none">No open deliverable is waiting at a stage.</QuietLine>
       ) : (
@@ -425,46 +451,7 @@ export function OpenByStage({ stages }: { stages: readonly WaitingStage[] }) {
           })}
         </ul>
       )}
-    </section>
-  );
-}
-
-/** The two cards while they load, traced: headings, the five bars' box and the note; four rows. */
-export function WaitingCardsSkeleton() {
-  return (
-    <div className={WAITING_GRID_CLASS} aria-hidden data-slot="waiting-skeleton">
-      <div className={CARD_CLASS}>
-        <span className="flex h-5 items-center">
-          <Skeleton className="h-4 w-32" />
-        </span>
-        <span className="grid h-36 grid-cols-5 items-end gap-2">
-          {[40, 70, 55, 25, 10].map((height, index) => (
-            <span key={index} className="flex h-full flex-col items-center justify-end gap-1">
-              <Skeleton className="h-5 w-5" />
-              <Skeleton className="w-full max-w-10" style={{ height: `${height}%` }} />
-              <Skeleton className="h-3 w-8" />
-            </span>
-          ))}
-        </span>
-        <span className="flex h-4 items-center">
-          <Skeleton className="h-3 w-52 max-w-full" />
-        </span>
-      </div>
-      <div className={CARD_CLASS}>
-        <span className="flex h-5 items-center">
-          <Skeleton className="h-4 w-36" />
-        </span>
-        <span className={LIST_CLASS}>
-          {[0, 1, 2, 3].map((row) => (
-            <span key={row} className={HALF_ROW_CLASS}>
-              <Skeleton className="h-3.5 w-24" />
-              <Skeleton className={cn("h-1.5 w-full", BAR_CELL)} />
-              <Skeleton className={cn("ml-auto h-3.5 w-10", VALUE_CELL)} />
-            </span>
-          ))}
-        </span>
-      </div>
-    </div>
+    </FoldedCard>
   );
 }
 
@@ -518,7 +505,7 @@ function Folded({
 }
 
 /** The period's slow steps (done 3+ times, a day or more), then the two folded lines. */
-export function SlowestSteps({
+function SlowestSteps({
   periodLabel,
   slowest,
   other,
@@ -531,12 +518,11 @@ export function SlowestSteps({
 }) {
   const longest = Math.max(0, ...slowest.map((fact) => fact.longestDays));
   return (
-    <section aria-labelledby="slowest-steps-title" className={CARD_CLASS} data-slot="slowest-steps">
-      <CardHeading
-        id="slowest-steps-title"
-        title={`Slowest steps · ${periodLabel}`}
-        aside="bar = typical · mark = longest"
-      />
+    <FoldedCard
+      title={`Slowest steps · ${periodLabel}`}
+      aside="bar = typical · mark = longest"
+      slot="slowest-steps"
+    >
       {slowest.length > 0 ? (
         <ul className={LIST_CLASS}>
           {slowest.map((fact) => (
@@ -552,7 +538,7 @@ export function SlowestSteps({
         <Folded label={otherWords(other)} steps={other} slot="steps-other" />
         <Folded label={quickWords(quick)} steps={quick} slot="steps-quick" />
       </div>
-    </section>
+    </FoldedCard>
   );
 }
 
@@ -564,7 +550,7 @@ export function SlowestSteps({
  * period's one read serves it and no history entry is added (ARCHITECTURE §14.2: a disclosure is
  * not a layer).
  */
-export function ProjectStages({
+function ProjectStages({
   periodLabel,
   rows,
 }: {
@@ -573,16 +559,11 @@ export function ProjectStages({
 }) {
   const longest = rows[0]?.slowest.medianDays ?? 0;
   return (
-    <section
-      aria-labelledby="project-stages-title"
-      className={CARD_CLASS}
-      data-slot="project-stages"
+    <FoldedCard
+      title={`Projects · ${periodLabel}`}
+      aside="each project's slowest stage"
+      slot="project-stages"
     >
-      <CardHeading
-        id="project-stages-title"
-        title={`Projects · ${periodLabel}`}
-        aside="each project's slowest stage"
-      />
       <ul className={LIST_CLASS}>
         {rows.map((row) => (
           <li key={row.project.projectId} data-slot="project-stage-row">
@@ -623,7 +604,7 @@ export function ProjectStages({
           </li>
         ))}
       </ul>
-    </section>
+    </FoldedCard>
   );
 }
 
@@ -631,7 +612,7 @@ export function ProjectStages({
  * A period with no stage ticked: the Slowest steps and Projects cards keep their place, each with
  * its heading and one quiet line, so the screen has the shape its skeleton promised.
  */
-export function NoTicksCards({ periodLabel }: { periodLabel: string }) {
+function NoTicksCards({ periodLabel }: { periodLabel: string }) {
   return (
     <>
       <section
@@ -654,73 +635,109 @@ export function NoTicksCards({ periodLabel }: { periodLabel: string }) {
   );
 }
 
-// Skeletons ---------------------------------------------------------------------------------------
+// The four cards, a line each ---------------------------------------------------------------------
 
-/** A card of rows while it loads: its heading, then rows of the same height and columns. */
-export function StuckCardSkeleton({
-  rows,
-  note = false,
-  folded = 0,
-  tall = false,
-  aside,
+/**
+ * Everything under Stuck now in one card (owner 23 Dec 2026): each of the four cards as one line that
+ * says its answer; a tap opens the card in place. A period with nothing ticked keeps the two cards
+ * that say so, under it.
+ */
+export function StageFolds({
+  waiting,
+  slowest,
+  other,
+  quick,
+  projects,
+  periodLabel,
+  ticked,
 }: {
-  rows: number;
-  note?: boolean;
-  folded?: number;
-  /** Stuck now's "Who to ask" line under its rows (v3.10). */
-  tall?: boolean;
-  /** The heading's right-hand words, traced unseen (they wrap under the title on a phone). */
-  aside?: string;
+  waiting: readonly WaitingStage[];
+  slowest: readonly StageFact[];
+  other: readonly StageFact[];
+  quick: readonly StageFact[];
+  projects: readonly ProjectRow[];
+  /** "This month". */
+  periodLabel: string;
+  /** Whether any stage was ticked in the period. */
+  ticked: boolean;
 }) {
   return (
-    <div className={CARD_CLASS} aria-hidden data-slot="stuck-card-skeleton">
-      <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="flex h-5 items-center">
-          <Skeleton className="h-4 w-36" />
-        </span>
-        {aside ? (
-          <span className={NOTE_CLASS}>
-            <GhostWords text={aside} />
-          </span>
+    <>
+      <div className={FOLDS_CLASS} data-slot="stage-folds">
+        <CardFold slot="fold-age" name="Waiting by age" fact={ageFoldWords(waiting)}>
+          <WaitingByAge stages={waiting} />
+        </CardFold>
+        <CardFold slot="fold-stage" name="Open work by stage" fact={stageFoldWords(waiting)}>
+          <OpenByStage stages={waiting} />
+        </CardFold>
+        {ticked ? (
+          <>
+            <CardFold
+              slot="fold-steps"
+              name={`Slowest steps · ${periodLabel}`}
+              fact={stepsFoldWords({ slowest, other, quick })}
+            >
+              <SlowestSteps
+                periodLabel={periodLabel}
+                slowest={slowest}
+                other={other}
+                quick={quick}
+              />
+            </CardFold>
+            <CardFold
+              slot="fold-projects"
+              name={`Projects · ${periodLabel}`}
+              fact={projectsFoldWords(projects)}
+            >
+              <ProjectStages periodLabel={periodLabel} rows={projects} />
+            </CardFold>
+          </>
         ) : null}
+      </div>
+      {ticked ? null : <NoTicksCards periodLabel={periodLabel} />}
+    </>
+  );
+}
+
+/** The four lines while they read. */
+export function StageFoldsSkeleton() {
+  return (
+    <div aria-hidden className={FOLDS_CLASS} data-slot="stage-folds-skeleton">
+      {[0, 1, 2, 3].map((line) => (
+        <CardFoldSkeleton key={line} />
+      ))}
+    </div>
+  );
+}
+
+// Skeletons ---------------------------------------------------------------------------------------
+
+/** Stuck now while it loads: its heading, one row (its first) and "Who to ask" under it on a phone. */
+export function StuckCardSkeleton() {
+  return (
+    <div className={CARD_CLASS} aria-hidden data-slot="stuck-card-skeleton">
+      <span className="flex h-5 items-center">
+        <Skeleton className="h-4 w-36" />
       </span>
       <span className={LIST_CLASS}>
-        {Array.from({ length: rows }, (_, index) => (
-          <span key={index} className={ROW_CLASS} data-slot="stuck-skeleton-row">
-            <span className="flex min-w-0 flex-col">
-              <span className="flex h-5 items-center">
-                <Skeleton className="h-3.5 w-40 max-w-full" />
-              </span>
-              <span className="flex h-4 items-center">
-                <Skeleton className="h-3 w-28 max-w-full" />
-              </span>
+        <span className={ROW_CLASS} data-slot="stuck-skeleton-row">
+          <span className="flex min-w-0 flex-col">
+            <span className="flex h-5 items-center">
+              <Skeleton className="h-3.5 w-40 max-w-full" />
             </span>
-            <Skeleton className={cn("h-1.5 w-full max-w-full rounded-full", BAR_CELL)} />
-            <Skeleton className={cn("ml-auto h-3.5 w-14", VALUE_CELL)} />
+            <span className="flex h-4 items-center">
+              <Skeleton className="h-3 w-28 max-w-full" />
+            </span>
           </span>
-        ))}
+          <Skeleton className={cn("h-1.5 w-full max-w-full rounded-full", BAR_CELL)} />
+          <Skeleton className={cn("ml-auto h-3.5 w-14", VALUE_CELL)} />
+        </span>
       </span>
-      {tall ? (
-        // Who to ask: under the rows on a phone; in the header (its own line height) on a laptop.
-        <span className="border-border flex h-12 items-center gap-2 border-t pt-1 md:hidden">
-          <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-3 w-40 max-w-full" />
-        </span>
-      ) : null}
-      {folded > 0 ? (
-        <span className="flex flex-col">
-          {Array.from({ length: folded }, (_, index) => (
-            <span key={index} className="border-border flex min-h-11 items-center border-t px-1">
-              <Skeleton className="h-3.5 w-56 max-w-full" />
-            </span>
-          ))}
-        </span>
-      ) : null}
-      {note ? (
-        <span className="flex h-4 items-center">
-          <Skeleton className="h-3 w-64 max-w-full" />
-        </span>
-      ) : null}
+      {/* Who to ask: under the rows on a phone; in the header (its own line height) on a laptop. */}
+      <span className="border-border flex h-12 items-center gap-2 border-t pt-1 md:hidden">
+        <Skeleton className="h-3 w-16" />
+        <Skeleton className="h-3 w-40 max-w-full" />
+      </span>
     </div>
   );
 }

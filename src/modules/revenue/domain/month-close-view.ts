@@ -353,8 +353,13 @@ function figuresOf(change: LineChange): string[] {
         ),
       );
     }
-    const counted = (side: typeof before) =>
-      side ? formatRupees(side.achieved ? (side.value ?? 0) : 0) : null;
+    // Achieved since, without an amount: says so, where "₹0 → ₹0" told of a change nobody could see.
+    // An added or a removed line has one side only, and there ₹0 is the figure.
+    const counted = (side: typeof before) => {
+      if (!side) return null;
+      if (side.achieved && before && after) return priceText(side.value);
+      return formatRupees(side.achieved ? (side.value ?? 0) : 0);
+    };
     if (!before || !after || before.achieved !== after.achieved) {
       figures.push(move("Achieved", counted(before), counted(after)));
     }

@@ -11,6 +11,7 @@ import {
   LATE_CHARTS_FROM,
   lateCharts,
   lateCounts,
+  lateFoldWords,
   lateHeadingWords,
   lateRowWords,
   type LateSplit,
@@ -18,16 +19,19 @@ import {
   sortLate,
 } from "../domain/late-tasks";
 import type { DelayFact, DelayGroup } from "../domain/owner-reports";
+import { CardFold, CardFoldSkeleton } from "./card-fold";
 
 /**
  * "Late and overdue tasks" as drawn (v3.11; locked design page 6; owner 8 Dec 2026, answer E):
- * the heading with its employees' counts, two small bar charts (by task type, by client label),
- * then the list (red dot: overdue now; amber: handed in late; the late reason in quotes), its
- * first three rows and "See all n", which opens the rest in place (no history). v3.15 T2: under 3
- * late tasks, no charts; "See the overdue task" / "See both tasks" for one or two.
+ * the heading with its employees' counts, the list (red dot: overdue now; amber: handed in late; the
+ * late reason in quotes), its first three rows and "See all n", which opens the rest in place (no
+ * history), then the two small bar charts (by task type, by client label) in one line that opens them
+ * (owner 23 Dec 2026). v3.15 T2: under 3 late tasks, no charts; "See the overdue task" / "See both
+ * tasks" for one or two.
  */
 
 const CARD = "border-border bg-card min-w-0 rounded-lg border";
+const CHARTS = "grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2";
 const CHART_HEIGHT = "h-[120px]";
 
 function Heading({ words }: { words: string | null }) {
@@ -50,11 +54,22 @@ function Heading({ words }: { words: string | null }) {
   );
 }
 
-function Chart({ title, bars, slot }: { title: string; bars: DelayGroup[]; slot: string }) {
+function Chart({
+  title,
+  bars,
+  slot,
+  folded = false,
+}: {
+  title: string;
+  bars: DelayGroup[];
+  slot: string;
+  /** Opened under the charts' line: that card is its frame. */
+  folded?: boolean;
+}) {
   const max = Math.max(1, ...bars.map((bar) => bar.count));
   const columns = { gridTemplateColumns: `repeat(${bars.length}, minmax(0, 1fr))` };
   return (
-    <section className={cn(CARD, "p-4")} data-slot={slot} aria-label={title}>
+    <section className={folded ? "min-w-0" : cn(CARD, "p-4")} data-slot={slot} aria-label={title}>
       <div className="text-muted-foreground mb-2 text-xs">{title}</div>
       <div
         role="img"
@@ -129,6 +144,7 @@ export function LateTasks({
   nameOf,
   now,
   saved = false,
+  all = false,
 }: {
   split: LateSplit;
   nameOf: (memberId: string) => string;
@@ -136,6 +152,8 @@ export function LateTasks({
   now: Date;
   /** A closed month's saved figures (owner 22 Dec 2026): "overdue at close", not "now". */
   saved?: boolean;
+  /** "All numbers": the charts in full over the list, no line. */
+  all?: boolean;
 }) {
   const employees = sortLate(split.employees, now);
   const freelancers = sortLate(split.freelancers, now);
@@ -158,9 +176,8 @@ export function LateTasks({
   return (
     <div className="flex min-w-0 flex-col gap-3" data-slot="delay-report">
       <Heading words={words} />
-      {/* v3.15 T2: under 3 late tasks the charts say nothing the list does not: list only. */}
-      {employees.length >= LATE_CHARTS_FROM ? (
-        <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2">
+      {all && employees.length >= LATE_CHARTS_FROM ? (
+        <div className={CHARTS}>
           <Chart title="By task type" bars={charts.byType} slot="delays-by-type" />
           <Chart title="By client label" bars={charts.byLabel} slot="delays-by-label" />
         </div>
@@ -177,7 +194,7 @@ export function LateTasks({
               data-slot="delay-see-all"
             >
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <b className="text-sm font-medium">{seeAllWords(employees)}</b>
+                <b className="text-sm font-medium">{seeAllWords(employees, freelancers)}</b>
                 <span className="text-muted-foreground text-sm">
                   {freelancersApartWords(apart)}
                 </span>
@@ -203,6 +220,22 @@ export function LateTasks({
           </details>
         ) : null}
       </div>
+      {/* The charts in one line under the list (owner 23 Dec 2026). v3.15 T2: under 3 late tasks they
+          say nothing the list does not, so there is none. */}
+      {!all && employees.length >= LATE_CHARTS_FROM ? (
+        <div className={cn(CARD, "overflow-hidden")}>
+          <CardFold
+            slot="fold-late"
+            name="By task type and client label"
+            fact={lateFoldWords(charts.byLabel)}
+          >
+            <div className={cn(CHARTS, "px-4 pb-4")}>
+              <Chart folded title="By task type" bars={charts.byType} slot="delays-by-type" />
+              <Chart folded title="By client label" bars={charts.byLabel} slot="delays-by-label" />
+            </div>
+          </CardFold>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -227,15 +260,20 @@ function ChartSkeleton() {
   );
 }
 
-/** The section while it reads: the heading (its counts pending), two charts, three rows. */
-export function LateTasksSkeleton() {
+/**
+ * The section while it reads: the heading (its counts pending), three rows, the charts' line; with
+ * All numbers the two charts over the rows.
+ */
+export function LateTasksSkeleton({ all = false }: { all?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-3" aria-hidden data-slot="delay-report-skeleton">
       <Heading words={null} />
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2">
-        <ChartSkeleton />
-        <ChartSkeleton />
-      </div>
+      {all ? (
+        <div className={CHARTS}>
+          <ChartSkeleton />
+          <ChartSkeleton />
+        </div>
+      ) : null}
       <div className={cn(CARD, "overflow-hidden")}>
         {[0, 1, 2].map((row) => (
           <div
@@ -250,6 +288,11 @@ export function LateTasksSkeleton() {
           </div>
         ))}
       </div>
+      {all ? null : (
+        <div className={cn(CARD, "overflow-hidden")}>
+          <CardFoldSkeleton />
+        </div>
+      )}
     </div>
   );
 }

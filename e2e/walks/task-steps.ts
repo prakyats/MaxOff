@@ -92,28 +92,17 @@ async function note(page: Page, what: string): Promise<void> {
 }
 
 /**
- * The task's page is there and answers. One whose outline stands longer than 5 s is noted with the time and
- * with what of it had arrived by then, and loaded once more, as a person would; the walk goes on.
+ * The task's page is there and answers. One whose outline stays is noted with the time and with what of it had
+ * arrived by then, and loaded once more, as a person would; the walk goes on, and the note is a finding.
  */
 export async function onTask(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
   try {
     await uploadsReady(page);
   } catch {
-    await note(page, "the outline stood over 5 s");
+    await note(page, "the outline stayed");
     await page.reload();
     await uploadsReady(page);
-  }
-}
-
-/** What a tap's own re-read of the page brings: noted when it takes over 5 s, red when it never comes. */
-export async function comes(page: Page, there: Locator, words: string): Promise<void> {
-  try {
-    await expect(there).toContainText(words);
-  } catch {
-    await note(page, `"${words}" wasn't there after 5 s`);
-    await expect(there).toContainText(words, { timeout: 40_000 });
-    await note(page, `"${words}" came`);
   }
 }
 

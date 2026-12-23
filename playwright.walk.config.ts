@@ -29,7 +29,14 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [["list"], ["html", { open: "never", outputFolder: "walk-report" }]],
+  reporter: [
+    ["list"],
+    ["html", { open: "never", outputFolder: "walk-report" }],
+    ["./e2e/walks/slow-waits.ts"],
+  ],
+  // This helper branch only, never merged: a wait over 5 s is written down as slow (`slow-waits.ts`) and goes
+  // on to 30 s at most; a walk with many of them is not called clean.
+  expect: { timeout: 30_000 },
   use: {
     baseURL: BASE,
     storageState: WALK_STATE,

@@ -16,7 +16,6 @@ import {
 } from "./owner-uploads";
 import { justLooking } from "./role";
 import {
-  comes,
   crewMember,
   find,
   go,
@@ -133,7 +132,7 @@ test.describe("the Crew member", () => {
       [1, 2, 3, 4, 5, 6, 7].map((n) => `shelf-${n}.jpg`),
     );
     await leaveOut(page, info, "shelf-2.jpg");
-    await comes(page, place(page).locator('[data-slot="uploads-left-out"]'), "1 left out");
+    await expect(place(page).locator('[data-slot="uploads-left-out"]')).toContainText("1 left out");
     // The Admin's own, and six of the seven.
     await markDone(page, info, 7, NOTE);
     await on(page, info, TO_APPROVE);
