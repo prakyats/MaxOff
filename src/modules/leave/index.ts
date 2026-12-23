@@ -14,6 +14,8 @@ export {
   type LeaveSpan,
 } from "./data/leave";
 export { countPendingRequests, listPendingRequests } from "./data/review";
+/** A waiting request's one fact on the Owner's Today ("Leave · Thu 24 – Sat 26"). */
+export { pendingLeaveDetail } from "./domain/review";
 /** Comp leave credits (3b.2): the balance for the leave form and the cards, the credit history. */
 export { getCompBalance, listCompDates, listCredits, readOwnCompLeave } from "./data/credits";
 export { CompLeaveCard } from "./components/comp-leave-card";

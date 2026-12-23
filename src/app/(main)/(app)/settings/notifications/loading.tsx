@@ -2,6 +2,7 @@ import { ReachabilityListSkeleton } from "@/core/notifications/components/reacha
 import { PageLoading } from "@/core/ui/composites/loading-state";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
+import { FROM_TODAY } from "../../today/back";
 import { SETTINGS_HEADERS } from "../headers";
 
 /**
@@ -15,7 +16,7 @@ export default function Loading() {
       title="Notifications"
       {...SETTINGS_HEADERS.notifications}
       shape="cards"
-      back={{ href: "/settings", label: "Settings" }}
+      back={{ href: "/settings", label: "Settings", from: FROM_TODAY }}
     >
       <div
         role="status"

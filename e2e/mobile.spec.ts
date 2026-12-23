@@ -393,7 +393,7 @@ for (const [role, paths] of Object.entries(LARGE_TEXT_SCREENS)) {
  */
 const LONG_PASSWORD = "large-text-password";
 const longEmail = (project: string) => `large-text-${project}@maxoff.local`;
-/** Sorts first among the people on leave today, so its row is inside This week's cap. */
+/** A first name of 15 letters: Today's lists say it alone (beside the other phone's, in full). */
 const longName = (project: string) => `Aaradhyalakshmi Venkataramanan (${project})`;
 const longPrefix = (project: string) => `Monsoon jewellery campaign ${project}, `;
 
@@ -416,9 +416,10 @@ async function longFixtures(project: string): Promise<void> {
       ...more,
     });
   const later = istInstant(addISTDays(todayIST(), 6), "18:00");
+  // The day's first hour, so its row is inside the Owner's six of This week whoever else is booked.
   await create("hero film at the old customs house", "Shoot / Site Visit", later, {
     event_date: todayIST(),
-    event_start_at: istInstant(todayIST(), "10:00"),
+    event_start_at: istInstant(todayIST(), "00:00"),
     location: "Rooftop studio, third floor",
   });
   // On now, whatever the hour: Team today says a time only while it is on or still to come, and that
@@ -481,12 +482,15 @@ async function readingFaults(page: Page): Promise<string[]> {
         faults.push(`a chip's dot covers its first letter: ${words(label)}`);
       }
     }
-    const labels = shown('[data-slot="today-count-label"]');
-    for (const [index, el] of labels.entries()) {
-      const box = el.getBoundingClientRect();
-      const next = labels[index + 1]?.getBoundingClientRect();
-      if (next && next.top === box.top && box.left + el.scrollWidth > next.left) {
-        faults.push(`a count's label prints over the next: ${words(el)}`);
+    // Today's cards clip, so a word past a card's edge is cut and the page never scrolls sideways.
+    for (const el of shown(
+      '[data-slot="team-today-words"], [data-slot="risk-row"] [data-slot="approval-waiting"]',
+    )) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const right = Math.max(...[...range.getClientRects()].map((rect) => rect.right));
+      if (right > el.closest("ul")!.getBoundingClientRect().right + 1) {
+        faults.push(`runs past its card: ${words(el)}`);
       }
     }
     for (const el of shown('[data-slot="eod-task-box"] > span')) {
@@ -512,15 +516,11 @@ async function normalLayout(page: Page) {
       [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.checkVisibility());
     const tops = (selector: string) => shown(selector).map((el) => el.getBoundingClientRect().top);
     return {
-      reasonLines: shown('[data-slot="risk-detail"]').map((el) =>
-        Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
-      ),
       timeBesideTitle: shown('[data-slot="week-row"]').map(
         (row) =>
           row.querySelector('[data-slot="week-row-when"]')!.getBoundingClientRect().right <=
           row.querySelector('[data-slot="week-row-title"]')!.getBoundingClientRect().left,
       ),
-      countRows: new Set(tops('[data-slot="today-count"]')).size,
       boxRows: [...new Set(tops('[data-slot="eod-task-box"]'))].map(
         (top) => tops('[data-slot="eod-task-box"]').filter((other) => other === top).length,
       ),
@@ -547,30 +547,23 @@ test.describe("large text with long words", () => {
     test.describe(`as ${role}`, () => {
       test.use({ storageState: storageStateFor(role) });
 
-      test(`${path}: read in full at 130% and 200%, unchanged at 100%`, async ({ page }, info) => {
+      test(`${path}: read in full at large text, unchanged at 100%`, async ({ page }, info) => {
         await page.goto(path);
         await expectSettled(page);
         const today = path === "/today";
         if (today) {
-          // Not vacuous: the long reason is on screen (behind "See all" when others come first), and
-          // in This week a long row of this test's own: the leave for the Owner, the shoot for the
-          // Admin (an Admin's week holds their own events, not who is away).
-          const reason = page.locator('[data-slot="risk-detail"]').filter({
-            hasText: `${longName(info.project.name)} is on leave today, the day it's due`,
-          });
+          // Not vacuous: who is away is on screen, in the Owner's few words or the Admin's reason (behind
+          // "See all" when others come first), and in This week the shoot of this test's own.
+          const mine = longPrefix(info.project.name);
+          const reason = page
+            .locator('[data-slot="risk-row"]')
+            .filter({ hasText: `${mine}colour grade` })
+            .filter({ hasText: /Aaradhyalakshmi.*\son\sleave\stoday/ });
           const all = page.locator('[data-slot$="-more"] > summary:visible');
           if (!(await reason.isVisible()) && (await all.count()) > 0) await all.first().click();
           await expect(reason).toBeVisible();
           await expect(
-            page
-              .locator('[data-slot="week-row"]:visible')
-              .filter({
-                hasText:
-                  role === "owner"
-                    ? longName(info.project.name)
-                    : `${longPrefix(info.project.name)}hero film`,
-              })
-              .first(),
+            page.locator('[data-slot="week-row"]:visible').filter({ hasText: `${mine}hero film` }),
           ).toBeVisible();
           // And in Team today their booking of this very hour (behind "Show all" when others come first).
           const booked = page
@@ -587,15 +580,14 @@ test.describe("large text with long words", () => {
         }
         const normal = await normalLayout(page);
         if (today) {
-          expect(new Set(normal.reasonLines), "a reason is one line").toEqual(new Set([1]));
           expect(new Set(normal.timeBesideTitle), "the time is beside the title").toEqual(
             new Set([true]),
           );
-          if (role === "owner") expect(normal.countRows, "the counts share one row").toBe(1);
         } else {
           expect(normal.boxRows, "the task boxes are 3 + 2").toEqual([3, 2]);
         }
-        for (const scale of [130, 200]) {
+        // Today at the size between too: its lines reflow by the card's width, not by the text's size.
+        for (const scale of today ? [130, 165, 200] : [130, 200]) {
           await page.evaluate((percent) => {
             document.documentElement.style.fontSize = `${percent}%`;
           }, scale);

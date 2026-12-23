@@ -34,10 +34,8 @@ test("Today: Team today for the Owner and Admins, none for the Crew; Show all in
     return;
   }
   await expect(card).toBeVisible();
-  const counts = card.locator('[data-slot="team-today-counts"]');
-  for (const label of ["Free now", "Booked today", "On leave"])
-    await expect(counts).toContainText(label);
-  // A booked line is its time and who booked it; the type is a colour dot, its name for screen readers.
+  // A booked line is its time, and for an Admin who booked it (the Owner's is the time alone since 22
+  // Dec 2026); the type is a colour dot, its name for screen readers.
   for (const words of await card
     .locator('[data-slot="team-today-line"][data-kind="booked"] [data-slot="team-today-words"]')
     .all()) {

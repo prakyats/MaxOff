@@ -17,6 +17,8 @@ import {
   RevenueReport,
 } from "@/modules/revenue";
 
+import { FROM_TODAY } from "../../today/back";
+
 import { REVENUE_DESCRIPTION } from "./copy";
 
 export const metadata: Metadata = { title: "Revenue" };
@@ -56,7 +58,7 @@ export default async function RevenuePage({
   return (
     <>
       <PageHeader
-        back={{ href: "/reports", label: "Reports" }}
+        back={{ href: "/reports", label: "Reports", from: FROM_TODAY }}
         title="Revenue"
         description={REVENUE_DESCRIPTION}
         help={REVENUE_DESCRIPTION}

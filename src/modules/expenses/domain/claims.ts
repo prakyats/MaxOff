@@ -86,17 +86,14 @@ export function claimDate(date: string): string {
 }
 
 /**
- * The Owner's Today compact row's first meta line (owner 2026-10-09): "₹385 · Food · Thu 8 Oct",
- * then "No receipt" when there is none. The category is the claim's own words; the rest is short.
+ * The Owner's Today row's one fact (owner 2026-10-09; calmer since 22 Dec 2026): how much and what
+ * for, then "No receipt" when there is none ("₹385 · Food · No receipt"). The day it was spent is in
+ * the claim's own panel, one tap in.
  */
 export function claimDetail(
-  claim: Pick<ExpenseClaim, "amount" | "categoryName" | "expenseDate" | "receiptFileId">,
+  claim: Pick<ExpenseClaim, "amount" | "categoryName" | "receiptFileId">,
 ): string {
-  const parts = [
-    formatRupees(claim.amount),
-    claim.categoryName,
-    formatIST(istDayStart(claim.expenseDate), "EEE d MMM"),
-  ];
+  const parts = [formatRupees(claim.amount), claim.categoryName];
   if (!claim.receiptFileId) parts.push("No receipt");
   return parts.join(" · ");
 }

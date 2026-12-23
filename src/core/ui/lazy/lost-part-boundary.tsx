@@ -17,13 +17,14 @@ function LostPart({ error }: { error: unknown }) {
 /**
  * Keeps the page when the file of the part inside does not load: the part is left out and the
  * window is told, as `AfterPage` does. For a part the server draws, which `AfterPage` would bring
- * in late (`PushBanner`). Any other error goes on to the screen's own error page.
+ * in late (`PushBanner`). A part nobody may miss says so in its place: `instead` (Today's approvals,
+ * `today/lost-rows.tsx`). Any other error goes on to the screen's own error page.
  *
  * A plain class on purpose: Next's `catchError` does the same, but its import put 9 KB on the first
  * load of every signed-in page (measured 22 Dec 2026).
  */
 export class LostPartBoundary extends Component<
-  { children: ReactNode },
+  { children: ReactNode; instead?: ReactNode },
   { caught: { error: unknown } | null }
 > {
   override state: { caught: { error: unknown } | null } = { caught: null };
@@ -36,6 +37,11 @@ export class LostPartBoundary extends Component<
     const { caught } = this.state;
     if (!caught) return this.props.children;
     if (!isLostChunkError(caught.error)) throw caught.error;
-    return <LostPart error={caught.error} />;
+    return (
+      <>
+        <LostPart error={caught.error} />
+        {this.props.instead}
+      </>
+    );
   }
 }
