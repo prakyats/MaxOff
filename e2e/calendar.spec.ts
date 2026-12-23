@@ -1105,7 +1105,7 @@ test.describe("the calendar, as an Admin", () => {
     // The Owner's, which this Admin may not read: when, who booked it, and whom.
     const others = cell(week.tue, "events").locator('[data-slot="calendar-booking"]');
     await expect(others).toHaveCount(1);
-    await expect(columnsOf(others)).toHaveText(["All day", "booked by Owner", "Local S"]);
+    await expect(columnsOf(others)).toHaveText(["All day", "booked by Owner", /^Local\sS$/]);
     await expect(rowOf(week.tue)).not.toContainText(week.allDay.title);
     await expect(rowOf(week.tue)).not.toContainText(SHOOT_TYPE);
     // An empty cell is empty (owner, 19 Dec 2026); a screen reader hears "None".
@@ -1134,7 +1134,7 @@ test.describe("the calendar, as an Admin", () => {
       /^(Local\sS, Reset|Reset, Local\sS)$/,
     ]);
     await expect(rowOf(week.mon)).not.toContainText(week.own.title);
-    await expect(columnsOf(others)).toHaveText(["All day", "booked by Owner", "Local S"]);
+    await expect(columnsOf(others)).toHaveText(["All day", "booked by Owner", /^Local\sS$/]);
     await page.goto(`/calendar?view=week&date=${week.mon}`);
     await hydrated(page);
 
@@ -1515,12 +1515,12 @@ test.describe("the calendar, as the Owner", () => {
     const today = week.locator(`[data-slot="calendar-week-row"][data-date="${todayIST()}"]`);
     await expect(today).toHaveAttribute("data-today", "");
     await expect(today.getByRole("rowheader")).toHaveText(`${dayName(todayIST())}Today`);
-    // The Owner reads every event, so each is its own line: when it starts, what, who.
+    // The Owner reads every event, so each is its own line: its whole time, what, who.
     await expect(
       columnsOf(
         today.locator('[data-slot="calendar-week-event"]').filter({ hasText: shoot.title }).first(),
       ),
-    ).toHaveText(["10 am", shoot.title, "Local S"]);
+    ).toHaveText(["10 – 11 am", shoot.title, /^Local\sS$/]);
     await expect(week.locator('[data-slot="calendar-booking"]')).toHaveCount(0);
     await today.locator('[data-slot="calendar-week-events"]').click();
     await expect(page.locator('[data-slot="calendar-laptop"]')).toHaveAttribute("data-view", "day");
@@ -1652,7 +1652,7 @@ test.describe("the calendar, as the Owner", () => {
       await expect(columnsOf(lines.filter({ hasText: title }))).toHaveText([
         when,
         title,
-        "Local S",
+        /^Local\sS$/,
       ]);
     }
     await expect(events).toContainText(/Due.*edit/);
@@ -3359,8 +3359,8 @@ test.describe("the calendar's tasks vs client work (SCOPE §6)", () => {
         "title",
         new RegExp(`^${escapeRegExp(fixture.shootTitle.trim())}\\s*$`),
       );
-      await expect(line.nth(0)).toHaveText("10 am");
-      await expect(line.nth(2)).toHaveText("Local S");
+      await expect(line.nth(0)).toHaveText("10 – 11 am");
+      await expect(line.nth(2)).toHaveText(/^Local\sS$/);
       expect(
         await line.evaluateAll((columns) =>
           columns.map((column) => column.scrollWidth > column.clientWidth + 1),

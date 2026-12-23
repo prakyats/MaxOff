@@ -9,8 +9,8 @@ import {
   hydrated,
 } from "../helpers";
 import { asMember } from "./as-member";
-import { type Leave, leavePath, MEETING, PLACE, SHOOT, tomorrow } from "./calm-calendar-items";
-import { justLooking } from "./role";
+import { type Leave, leavePath, MEETING, PLACE, SHOOT, shootDay } from "./calm-calendar-items";
+import { HOME, justLooking } from "./role";
 
 /**
  * The Owner's own walk of the calm Calendar, step by step as they get it
@@ -21,6 +21,16 @@ import { justLooking } from "./role";
 const ROLE = process.env.WALK_ROLE ?? "owner";
 const phone = (info: TestInfo) => info.project.name.startsWith("phone");
 const press = (info: TestInfo, target: Locator) => (phone(info) ? target.tap() : target.click());
+
+/** The day the two bookings stand on (`shootDay`). */
+let day = "";
+test.beforeEach(async ({ page }) => {
+  await page.goto(HOME);
+  await hydrated(page);
+  const made = await shootDay(await asMember(page));
+  expect(made, "not made yet: run calm-calendar-items as admin").toBeDefined();
+  day = made!;
+});
 
 async function open(page: Page, path: string): Promise<void> {
   await page.goto(path);
@@ -47,7 +57,7 @@ const weekRow = (page: Page, date: string) =>
   page.locator(`[data-slot="calendar-week-row"][data-date="${date}"]`);
 /** The Week's line of a booking no event there says. */
 const quiet = (page: Page, when: string, by: string) =>
-  weekRow(page, tomorrow)
+  weekRow(page, day)
     .locator('[data-slot="calendar-booking"]')
     .filter({ hasText: when })
     .filter({ hasText: by });
@@ -68,7 +78,7 @@ test.describe("as the Owner", () => {
   test("a day: its lines, who booked whom, Back to the same day, and New task on it", async ({
     page,
   }, info) => {
-    await showDay(page, info, tomorrow);
+    await showDay(page, info, day);
     const shoot = eventOf(detail(page), SHOOT);
     await expect(shoot.locator('[data-slot="calendar-event-time"]')).toHaveText("11 am – 1 pm");
     await expect(
@@ -83,12 +93,12 @@ test.describe("as the Owner", () => {
     await expect(page.locator("main")).toContainText(PLACE);
     await page.goBack();
     await hydrated(page);
-    await expect(detail(page)).toHaveAttribute("data-date", tomorrow);
+    await expect(detail(page)).toHaveAttribute("data-date", day);
 
     const add = page.locator('[data-slot="new-task-on-day"]:visible');
     await expect(add).toHaveText("New task");
     await expect(add).toHaveAccessibleName(
-      `New task on ${formatIST(istDayStart(tomorrow), "EEE d MMM")}`,
+      `New task on ${formatIST(istDayStart(day), "EEE d MMM")}`,
     );
     await press(info, add);
     const form = page.locator('[data-slot="task-form-dialog"]');
@@ -114,44 +124,52 @@ test.describe("as the Owner", () => {
     page,
   }, info) => {
     test.skip(phone(info), "a phone has no Week table");
-    await open(page, `/calendar?view=week&date=${tomorrow}`);
-    const row = weekRow(page, tomorrow);
+    await open(page, `/calendar?view=week&date=${day}`);
+    const row = weekRow(page, day);
     const line = (title: string) =>
       row.locator('[data-slot="calendar-week-event"]').filter({ hasText: title });
     await expect(line(SHOOT).locator("> span").nth(0)).toHaveText("11 am – 1 pm");
     await expect(line(MEETING).locator("> span").nth(0)).toHaveText("4 – 5 pm");
     await expect(row.getByText(MEETING)).toHaveCount(1);
 
+    const show = async (what: "all" | "client") => {
+      await page.locator('[data-slot="calendar-show-menu"]:visible').click();
+      await page.getByRole("menu").locator(`[role="menuitemradio"][data-show="${what}"]`).click();
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await expect(page.locator('[data-slot="calendar-show-menu"]:visible')).toHaveAttribute(
+        "data-current",
+        what,
+      );
+    };
+
     // Client work alone, then one person who is on neither: both bookings are still said, quietly.
-    await page.locator('[data-slot="calendar-show-menu"]:visible').click();
-    await page.getByRole("menu").locator('[role="menuitemradio"][data-show="client"]').click();
+    await show("client");
     await expect(line(MEETING)).toHaveCount(0);
     await expect(quiet(page, "4 – 5 pm", "booked by you")).toHaveCount(1);
     await expect(quiet(page, "11 am – 1 pm", "booked by ")).not.toHaveCount(0);
-    await page.locator('[data-slot="calendar-show-menu"]:visible').click();
-    await page.getByRole("menu").locator('[role="menuitemradio"][data-show="all"]').click();
+    await show("all");
     await expect(line(MEETING)).toHaveCount(1);
     const api = await asMember(page);
     const [admin] = await api<{ id: string }[]>(
       "member_directory?role=eq.admin&status=eq.active&select=id&order=created_at&limit=1",
     );
-    await open(page, `/calendar?view=week&date=${tomorrow}&person=${admin!.id}`);
+    await open(page, `/calendar?view=week&date=${day}&person=${admin!.id}`);
     await expect(line(MEETING)).toHaveCount(0);
     await expect(quiet(page, "4 – 5 pm", "booked by you")).toHaveCount(1);
 
     // A click opens that day.
-    await open(page, `/calendar?view=week&date=${tomorrow}`);
-    await weekRow(page, tomorrow).locator('[data-slot="calendar-week-leave"]').click();
-    await expect(detail(page)).toHaveAttribute("data-date", tomorrow);
+    await open(page, `/calendar?view=week&date=${day}`);
+    await weekRow(page, day).locator('[data-slot="calendar-week-leave"]').click();
+    await expect(detail(page)).toHaveAttribute("data-date", day);
   });
 
   test("the month's pop-up and the phone's day sheet, as they were", async ({ page }, info) => {
-    await open(page, `/calendar?date=${tomorrow}`);
+    await open(page, `/calendar?date=${day}`);
     if (phone(info)) {
       await press(info, page.locator('button[data-slot="calendar-handle"]'));
       await expect(page.locator('[data-slot="calendar-phone"]')).toHaveAttribute("data-size", "3");
     }
-    await press(info, box(page, tomorrow));
+    await press(info, box(page, day));
     const sheet = page.locator('[data-calendar="day-sheet"]');
     await animationsSettled(page);
     await expect(sheet.locator('[data-slot="calendar-tasks-title"]')).toContainText("Tasks · ");
@@ -167,20 +185,20 @@ test("as an Admin: the Owner's meeting is when, who and by whom, never its name"
   page,
 }, info) => {
   test.skip(ROLE !== "admin", "the Admin's steps");
-  await showDay(page, info, tomorrow);
+  await showDay(page, info, day);
   await expect(eventOf(detail(page), SHOOT)).toHaveCount(1);
   await expect(booked(page, info, "4 – 5 pm", "by Owner")).not.toHaveCount(0);
   expect((await page.content()).includes(MEETING), "its name is not in the page").toBe(false);
   await expectNoHorizontalScroll(page);
   if (phone(info)) return;
-  await open(page, `/calendar?view=week&date=${tomorrow}`);
+  await open(page, `/calendar?view=week&date=${day}`);
   await expect(quiet(page, "4 – 5 pm", "booked by Owner")).toHaveCount(1);
   expect((await page.content()).includes(MEETING), "nor in the Week's").toBe(false);
 });
 
 test("as the Crew member: their own day on its hours", async ({ page }) => {
   test.skip(ROLE !== "staff", "the Crew member's steps");
-  await open(page, `/calendar?view=day&date=${tomorrow}`);
+  await open(page, `/calendar?view=day&date=${day}`);
   const hours = page.locator('[data-slot="calendar-timeline"]:visible');
   await expect(hours.getByText(SHOOT)).toBeVisible();
   await expect(hours.getByText(MEETING)).toBeVisible();

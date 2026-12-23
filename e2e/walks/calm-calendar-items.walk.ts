@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { addISTDays, istInstant, todayIST } from "../../src/core/time";
+import { addISTDays, istInstant } from "../../src/core/time";
 import { hydrated } from "../helpers";
 import { type Api, asMember } from "./as-member";
 import {
@@ -10,7 +10,7 @@ import {
   MEETING,
   PLACE,
   SHOOT,
-  tomorrow,
+  walkDay,
 } from "./calm-calendar-items";
 import { taskPath, type WalkTask } from "./calm-today-items";
 import { HOME } from "./role";
@@ -18,7 +18,7 @@ import { HOME } from "./role";
 /**
  * Makes what the Owner's walk of the calm Calendar needs on staging, through each member's own session, so the
  * app's own rules decide. A run each as `admin` (a shoot), `owner` (a meeting) and `staff` (a day off asked
- * for), on the day of the walk: the two bookings are tomorrow's. What is there already is left as it is. People
+ * for), in that order: the two bookings are on the next working day. What is there already is left as it is. People
  * are found by their id: CI's logs are public.
  */
 const ROLE = process.env.WALK_ROLE ?? "owner";
@@ -35,12 +35,13 @@ test("what the walk needs is there", async ({ page }) => {
   await page.goto(HOME);
   await hydrated(page);
   const api = await asMember(page);
+  const day = await walkDay(api);
 
   if (ROLE === "staff") {
     let refused = "";
-    for (let ahead = 2; ahead < 16; ahead += 1) {
+    for (let ahead = 1; ahead < 15; ahead += 1) {
       if ((await api<Leave[]>(leavePath)).length > 0) break;
-      const date = addISTDays(todayIST(), ahead);
+      const date = addISTDays(day, ahead);
       await api("rpc/leave_submit", {
         type: "leave",
         start_date: date,
@@ -78,10 +79,10 @@ test("what the walk needs is there", async ({ page }) => {
       approving_admin_id: null,
       assignee_ids: [crew],
       primary_owner_id: crew,
-      event_date: tomorrow,
-      event_start_at: istInstant(tomorrow, from),
-      event_end_at: istInstant(tomorrow, to),
-      due_at: istInstant(tomorrow, to),
+      event_date: day,
+      event_start_at: istInstant(day, from),
+      event_end_at: istInstant(day, to),
+      due_at: istInstant(day, to),
       ...(ROLE === "admin" ? { location: PLACE } : {}),
     });
   }
