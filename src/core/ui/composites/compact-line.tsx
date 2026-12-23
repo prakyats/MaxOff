@@ -71,6 +71,7 @@ export function CompactLine({
   title,
   marker,
   detail,
+  note,
   error,
   waiting,
   person = false,
@@ -83,6 +84,8 @@ export function CompactLine({
   title: ReactNode;
   marker?: ReactNode;
   detail?: ReactNode;
+  /** What the person wrote with it, in full, on a quiet line of its own under the rest. */
+  note?: string | undefined;
   /**
    * Why the row's decision was not taken, on a line of its own under the rest: three of one person's
    * days refused by a lost signal are still told apart. Always read in full.
@@ -147,16 +150,26 @@ export function CompactLine({
   return (
     <span className="@container/line flex min-w-0 flex-1 items-center gap-3">
       {avatar ? <PersonAvatar person={avatar} size={28} /> : (lead ?? null)}
-      {error ? (
+      {error || note ? (
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           {line}
-          <span
-            data-slot="approval-error"
-            role="status"
-            className="text-destructive text-sm break-words"
-          >
-            {error}
-          </span>
+          {note ? (
+            <span
+              data-slot="approval-note"
+              className="text-muted-foreground text-sm [overflow-wrap:anywhere]"
+            >
+              {note}
+            </span>
+          ) : null}
+          {error ? (
+            <span
+              data-slot="approval-error"
+              role="status"
+              className="text-destructive text-sm break-words"
+            >
+              {error}
+            </span>
+          ) : null}
         </span>
       ) : (
         line

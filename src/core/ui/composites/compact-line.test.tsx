@@ -66,6 +66,21 @@ describe("CompactLine", () => {
     expect(html(row)).not.toContain("approval-error");
   });
 
+  it("reads what the person wrote on a quiet line of its own, in full, above any error", () => {
+    const row = { title: "Meera", detail: "31 min late · Mon 21", person: true };
+    const note = "“Metro stopped at Andheri.”";
+    const out = html({ ...row, note });
+    expect(text({ ...row, note })).toBe(`Meera31 min late · Mon 21${note}`);
+    const line = out.slice(out.indexOf('data-slot="approval-note"'));
+    expect(line).toContain("text-muted-foreground");
+    expect(line).not.toContain("line-clamp");
+    expect(text({ ...row, note, error: "Someone decided it first." })).toBe(
+      `Meera31 min late · Mon 21${note}Someone decided it first.`,
+    );
+    // Nothing written, no second line.
+    expect(html(row)).not.toContain("approval-note");
+  });
+
   it("lets a person's fact take the lines its day needs, a task's two", () => {
     const fact = (person: boolean) =>
       html({ title: "x", detail: "Half day · comp (afternoon off) · Wed 30 Dec", person })

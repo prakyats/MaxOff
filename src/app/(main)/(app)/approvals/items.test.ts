@@ -10,7 +10,6 @@ vi.mock("server-only", () => ({}));
 
 const TODAY = "2026-12-22";
 const names = { ravi: "Ravi Subramaniam", asha: "Asha Nair" };
-const short = { ravi: "Ravi S", asha: "Asha" };
 const task = (over: {
   version?: number;
   onBehalfOf?: string | null;
@@ -44,17 +43,23 @@ const task = (over: {
 const read = (files: Record<string, number> = {}) => ({ names, faces: {}, files });
 
 describe("a task waiting for the Owner (22 Dec 2026)", () => {
-  it("is its name and its deadline; who and when, by first name, are the panel's", () => {
-    const item = ownerTaskItem(task({}), read({ s1: 3 }), short, TODAY);
+  it("is its name and its deadline; who, by full name, and when are the panel's (23 Dec 2026)", () => {
+    const item = ownerTaskItem(task({}), read({ s1: 3 }), TODAY);
     expect(item.subtitle).toBe("Due Mon 21 Dec");
-    expect(item.handedIn).toBe("Ravi S, 21 Dec, 5:20 pm");
+    expect(item.handedIn).toBe("Ravi Subramaniam, 21 Dec, 5:20 pm · v1");
     expect(item).toMatchObject({ fileCount: 3, submissionId: "s1", note: "All 14 portraits." });
     expect(item.approvedLabel).toBe("Approved Team headshots");
-    // From the second version on, which one: the panel lists that version's files.
-    expect(ownerTaskItem(task({ version: 2 }), read(), short, TODAY).handedIn).toBe(
-      "Ravi S, 21 Dec, 5:20 pm, version 2",
+    // Which version: beside the files the panel lists, or in words from the second on.
+    expect(ownerTaskItem(task({ version: 2 }), read({ s1: 14 }), TODAY).handedIn).toBe(
+      "Ravi Subramaniam, 21 Dec, 5:20 pm · v2",
     );
-    expect(ownerTaskItem(task({ lateReason: "Rain" }), read(), short, TODAY).subtitle).toBe(
+    expect(ownerTaskItem(task({ version: 2 }), read(), TODAY).handedIn).toBe(
+      "Ravi Subramaniam, 21 Dec, 5:20 pm, version 2",
+    );
+    expect(ownerTaskItem(task({}), read(), TODAY).handedIn).toBe(
+      "Ravi Subramaniam, 21 Dec, 5:20 pm",
+    );
+    expect(ownerTaskItem(task({ lateReason: "Rain" }), read(), TODAY).subtitle).toBe(
       "Due Mon 21 Dec · late",
     );
   });

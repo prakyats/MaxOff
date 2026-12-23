@@ -9,6 +9,7 @@ import { addISTDays, systemClock, todayIST, type ISODate } from "@/core/time";
 import { ApprovalRowSkeletons } from "@/core/ui/composites/approval-group-skeleton";
 import { EmptyRow } from "@/core/ui/composites/empty-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { APPROVALS_IN_FULL } from "@/core/ui/navigation/deep-link";
 import {
   getHoursToday,
   getTodayPeople,
@@ -262,7 +263,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
     ),
   ]);
   const tasks = shown.toDecide.map((item) => ({
-    ...ownerTaskItem(item, { names: nameRecord, faces, files }, shortNames, today),
+    ...ownerTaskItem(item, { names: nameRecord, faces, files }, today),
     unread: unread[item.row.id] ?? 0,
   }));
   // How long each has waited for the Owner (shown only from a day: `CompactLine`).
@@ -481,7 +482,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                     ))}
                     {/* "+n more" only when the list is cut, the card's last row. */}
                     {more > 0 ? (
-                      <MoreRow href="/approvals" slot="today-see-all-approvals" tab>
+                      <MoreRow href={APPROVALS_IN_FULL} slot="today-see-all-approvals" tab>
                         +{more} more
                       </MoreRow>
                     ) : null}

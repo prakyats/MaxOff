@@ -299,7 +299,7 @@ test.describe("the Owner", () => {
       sheet: reviewSheet(page),
       shows: async () => {
         await expect(reviewSheet(page)).toContainText("Admin approved · needs you");
-        await expect(reviewSheet(page)).toContainText(/Handed in\s*Anika, /);
+        await expect(reviewSheet(page)).toContainText(new RegExp(`Handed in\\s*${PEOPLE.anika}, `));
         await expect(reviewSheet(page)).toContainText("Every portrait, in two crops.");
       },
     });
@@ -680,10 +680,11 @@ test.describe("the Owner", () => {
     await expect(page).toHaveURL(/\/today$/);
     await hydrated(page);
     await more.getByRole("link").click();
-    await expect(page).toHaveURL(/\/approvals$/);
-    await expect(
-      page.locator('[data-slot="approval-group"][data-group="leave"] [data-slot="approval-count"]'),
-    ).toHaveText("7");
+    // Every one of them is on screen, the ones Today cut included: nothing behind "Show all".
+    await expect(page).toHaveURL(/\/approvals\?all=all$/);
+    const leave = page.locator('[data-slot="approval-group"][data-group="leave"]');
+    await expect(leave.locator('[data-slot="approval-count"]')).toHaveText("7");
+    await expect(leave.locator('[data-slot="approval-row"]')).toHaveCount(7);
     await page.goBack();
     await expect(page).toHaveURL(/\/today$/);
     await hydrated(page);

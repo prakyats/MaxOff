@@ -37,39 +37,44 @@ function common({ row, submission, lateReason }: TaskToDecide, { names, faces, f
   };
 }
 
-/** When it was handed in, by whom, and which version from the second on. */
+/** Who handed it in, by full name ("Asha Nair for Sameer Khan"), and which version it is without files. */
 function handedInWords(
   { row, submission }: TaskToDecide,
   by: string | null,
-  version: boolean,
+  files: number,
 ): string {
   const at = submission?.at ?? row.submittedAt;
   return [
     by,
     at ? formatDateTime(at) : null,
-    version && submission && submission.version > 1 ? `version ${submission.version}` : null,
+    // With files their tag says the version ("v2 · 14 files", or "v2" beside the panel's own list).
+    submission && submission.version > 1 && files === 0 ? `version ${submission.version}` : null,
   ]
     .filter(Boolean)
     .join(", ");
 }
+const handedInBy = ({ submission }: TaskToDecide, { names }: Read): string | null =>
+  submission ? pairName(names, submission.submittedBy, submission.onBehalfOf) : null;
 
 /**
  * A task waiting for the Owner, on Approvals and Today (owner 22 Dec 2026): its name and its deadline;
- * in the panel who handed it in, by first name (`short`), and when.
+ * in the panel who handed it in, by full name (settled 20 Dec: first names in short lists, full names one
+ * tap in), when, and which version.
  */
 export function ownerTaskItem(
   item: TaskToDecide,
   read: Read,
-  short: Names,
   today: ISODate,
 ): Omit<TaskApprovalItem, "unread"> {
   const { row, submission, lateReason } = item;
-  const by = submission ? pairName(short, submission.submittedBy, submission.onBehalfOf) : null;
+  const shared = common(item, read);
+  const handedIn = handedInWords(item, handedInBy(item, read), shared.fileCount) || "Done";
   return {
-    ...common(item, read),
+    ...shared,
     subtitle: approvalFact({ dueAt: row.dueAt, lateReason }, today),
     statusLabel: stateLabel(row, { finalApprover: true }),
-    handedIn: handedInWords(item, by, true) || "Done",
+    handedIn:
+      submission && shared.fileCount > 0 ? `${handedIn} · v${submission.version}` : handedIn,
     approvedLabel: `Approved ${row.title}`,
   };
 }
@@ -78,11 +83,8 @@ export function ownerTaskItem(
 export function adminTaskItem(item: TaskToDecide, read: Read): Omit<TaskApprovalItem, "unread"> {
   const { row, submission, lateReason } = item;
   const shared = common(item, read);
-  const by = submission
-    ? pairName(read.names, submission.submittedBy, submission.onBehalfOf)
-    : null;
-  // Its files' tag says the version ("v2 · 14 files"); without files the words do.
-  const handedIn = handedInWords(item, by ? `Done by ${by}` : "Done", shared.fileCount === 0);
+  const by = handedInBy(item, read);
+  const handedIn = handedInWords(item, by ? `Done by ${by}` : "Done", shared.fileCount);
   return {
     ...shared,
     subtitle: [

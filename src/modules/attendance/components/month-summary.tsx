@@ -10,6 +10,7 @@ import { GlanceBar, GlanceRing, RING_SIZE } from "@/core/ui/composites/glance";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { DayStripSkeleton } from "@/core/ui/composites/day-strip";
+import { APPROVALS_IN_FULL } from "@/core/ui/navigation/deep-link";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import {
   dayFigure,
@@ -445,7 +446,7 @@ export function TeamMonthGlance({
             lines at most and the row keeps two lines' height, so it never depends on the data; the
             names are cut short first, and at very large text the right side takes its own line. */}
         <DrillLink
-          href="/approvals"
+          href={APPROVALS_IN_FULL}
           data-slot="team-month-waiting"
           aria-label={
             facts.waitingPeople.length > 0

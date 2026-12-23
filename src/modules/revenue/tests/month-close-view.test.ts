@@ -83,7 +83,7 @@ describe("the waiting list", () => {
       SEPT,
     );
     expect(rows.map((row) => [row.label, row.count, row.href])).toEqual([
-      ["Attendance", 3, "/approvals"],
+      ["Attendance", 3, "/approvals?all=attendance"],
       ["Carry decisions", 2, "/clients/items/decide"],
       ["No amount set", 1, "/reports/revenue?month=2026-09"],
       ["Ready to complete", 1, "/reports/revenue?month=2026-09"],

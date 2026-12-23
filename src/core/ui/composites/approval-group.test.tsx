@@ -64,9 +64,24 @@ describe("ApprovalGroup, the Owner's list", () => {
       // Another group's name opens nothing here.
       address.search = "all=leave";
       expect(times(group({ count: 14 }), 'data-slot="approval-row"')).toBe(3);
+      // An alert, a report and "+n more" ask for every group in full (put back 23 Dec 2026).
+      address.search = "all=all";
+      expect(times(group({ count: 14 }), 'data-slot="approval-row"')).toBe(14);
     } finally {
       address.search = "";
     }
+  });
+
+  it("says what the person wrote under their own row, and only there", () => {
+    const [first, second] = rows(2);
+    const html = group({
+      count: 2,
+      rows: [{ ...first!, note: "“Fever since last night”" }, second!],
+    });
+    expect(times(html, 'data-slot="approval-note"')).toBe(1);
+    expect(text(html)).toMatch(
+      /Person 1 Absent · Fri 18 “Fever since last night” Approve Person 2/,
+    );
   });
 
   it("never folds one row alone", () => {

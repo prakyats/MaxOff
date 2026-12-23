@@ -150,7 +150,7 @@ export default async function ApprovalsPage() {
   const isOwner = viewer.role === "owner";
   const read = { names, faces, files };
   const tasks = toDecide.map((item) => ({
-    ...(isOwner ? ownerTaskItem(item, read, short, today) : adminTaskItem(item, read)),
+    ...(isOwner ? ownerTaskItem(item, read, today) : adminTaskItem(item, read)),
     unread: unread[item.row.id] ?? 0,
   }));
   const claims = decidesExpenses ? pendingClaims : [];

@@ -69,14 +69,14 @@ const WAITING_KINDS: readonly {
     short: "Attendance",
     label: "Attendance",
     meaning: "Days still waiting for your decision.",
-    href: () => "/approvals",
+    href: () => "/approvals?all=attendance",
   },
   {
     key: "leave",
     short: "Leave",
     label: "Leave",
     meaning: "Leave requests not decided yet.",
-    href: () => "/approvals",
+    href: () => "/approvals?all=leave",
   },
   {
     key: "leavingEarly",
@@ -90,14 +90,14 @@ const WAITING_KINDS: readonly {
     short: "Extra work",
     label: "Extra work",
     meaning: "Extra work notes not decided yet.",
-    href: () => "/approvals",
+    href: () => "/approvals?all=extra-work",
   },
   {
     key: "expenseClaims",
     short: "Claims",
     label: "Expense claims",
     meaning: "Claims not approved or rejected yet.",
-    href: () => "/approvals",
+    href: () => "/approvals?all=expenses",
   },
   {
     key: "openWork",

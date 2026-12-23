@@ -12,8 +12,10 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 **What ships (the Owner's approved sample, version A, 22 Dec 2026):** the Owner's Approvals in the calm Today's rows. An
 Admin's Approvals is exactly as it was.
 - **One line a row:** a name and the one fact that decides it ("Meera · Absent (proposed) · Fri 18", "Kiran · ₹385 ·
-  Food"), under each kind's heading with its count. Tap the line for everything else; Back returns to the same place.
-- **A long group shows its oldest three, then "Show all 14",** so every kind that waits is near the top.
+  Food"), under each kind's heading with its count. A reason someone gave with a day stands under the line. Tap the line for
+  everything else; Back returns to the same place.
+- **A long group shows its oldest three, then "Show all 14",** so every kind that waits is near the top. One you opened stays
+  open while MaxOff does. From an alert, the morning message, End of day, Month or Today's "+3 more", every line is open.
 - **On a laptop, two columns:** people on the left, expenses and the Crew's tasks on the right.
 - **A task's panel lists the files handed in, by name;** tap one to open it in Drive. Before, the task had to be opened first.
 - **A leave can be approved in its panel too,** as attendance, expenses and tasks already could.
@@ -25,6 +27,11 @@ Admin's Approvals is exactly as it was.
   "4 – 5 pm · Rooftop site visit" with the place and the client under it, "Due 6 pm · Menu reel, first cut", "Holiday ·
   Christmas". The amber "Due" label, "until 5 pm" and the arrows are gone; the whole line opens. On Tasks an event now
   says until when and for which client too.
+- **Back on Today, which had left them out since v4.11.0** (the Owner's rule of 23 Dec 2026: nothing is lost without a yes):
+  why someone asks to leave early, beside Approve; when an earlier day started; which day an expense is from and which half
+  of a split day is comp leave; who has not noted a task ("Asha +2 not noted"); the emails held back always in view, with
+  whether their limit can be changed; how many are free in "Show all 11 · 6 free · 1 on leave"; who booked you, in Team
+  today; work an Admin still has to check, in This week; and an Admin's own comp leave by its name.
 
 **What the Crew will notice:** "This week" is shorter and quieter, and says the same.
 

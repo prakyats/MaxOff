@@ -15,6 +15,7 @@ import {
   PASSWORD,
   PEOPLE,
   reviewSheet,
+  tab,
   tapAndBack,
   today,
 } from "./calm-day";
@@ -23,8 +24,10 @@ import {
   approvalRowOf,
   expectNoHorizontalScroll,
   hydrated,
+  memberIdOf,
   openReview,
   rpcAs,
+  runInstalled,
   serviceInsert,
   serviceSelect,
   serviceUpdate,
@@ -38,7 +41,9 @@ import { dayHours, hhmm } from "./working-hours-day";
  * first name and one fact, the kinds in their own groups, a long group folded to its oldest three, and
  * two columns on a laptop. **Whatever a row no longer says is in the panel its line opens, and Back
  * returns to the same place**: every such tap is made here at 1280, 375 and 430 px (installed on the
- * phones). An Admin's Approvals is as it was: `task-lists.spec.ts`.
+ * phones). What the owner's rule of 23 Dec 2026 ("nothing is lost") put back is here too: the reason
+ * given with a day, a group that stays open, and every way in but the tab with nothing folded. An
+ * Admin's Approvals is as it was: `task-lists.spec.ts`.
  *
  * In the working-hours projects (playwright.config.ts), with the calm Today's people (`calm-day.ts`):
  * alone, so the groups hold only what a test puts there.
@@ -104,6 +109,20 @@ test("one line a row: a first name and one fact; the rest is in its panel, and B
     late_minutes: 31,
     late_reason: "Rain, no autos",
   });
+  // A half day chosen at the Start day prompt, with a reason: it is the day's own event's.
+  const halfDay = await serviceInsert<{ id: string }>("attendance_days", {
+    member_id: ids.chitra,
+    work_date: addISTDays(today, -1),
+    state: "pending_review",
+    submitted_choice: "half_day",
+    submitted_at: at(-1, "09:40"),
+  });
+  await serviceInsert("attendance_events", {
+    attendance_day_id: halfDay.id,
+    action: "submitted",
+    to_status: "half_day",
+    reason: "Fever since last night, the doctor is at 1 pm",
+  });
   await rpcAs(emailOf(info, "chitra"), PASSWORD, "leave_submit", {
     type: "leave",
     start_date: addISTDays(today, 40),
@@ -132,7 +151,7 @@ test("one line a row: a first name and one fact; the rest is in its panel, and B
   // Each kind once, in its heading with its count, never again in its rows; nothing on the page is a
   // solid button (one solid Approve a panel).
   for (const [id, heading] of [
-    ["attendance", "Attendance · 2 waiting"],
+    ["attendance", "Attendance · 3 waiting"],
     ["leave", "Leave · 1 waiting"],
     ["extra-work", "Extra work · 1 waiting"],
     ["expenses", "Expenses · 1 waiting"],
@@ -144,11 +163,23 @@ test("one line a row: a first name and one fact; the rest is in its panel, and B
 
   const absent = approvalRowOf(page, "attendance", ids.bhavin);
   const late = approvalRowOf(page, "attendance", ids.anika);
+  const sick = approvalRowOf(page, "attendance", ids.chitra);
   const leave = approvalRowOf(page, "leave", ids.chitra);
   const note = approvalRowOf(page, "extra-work", ids.bhavin);
   const claim = approvalRowOf(page, "expenses", ids.anika);
   expect(await words(absent)).toBe(`Bhavin · Absent (proposed) · ${day(-3)}`);
   expect(await words(late)).toBe(`Anika · 31 min late · ${day(-2)}`);
+  expect(await words(sick)).toBe(`Chitra · Half day · ${day(-1)}`);
+  // Why, in their own words and whole, under the row and beside its Approve; nothing where none is given.
+  const why = (row: Locator) => row.locator('[data-slot="approval-note"]');
+  await expect(why(sick)).toHaveText("“Fever since last night, the doctor is at 1 pm”");
+  expect(
+    await why(sick).evaluate(
+      (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1,
+    ),
+  ).toBe(true);
+  await expect(why(absent)).toHaveCount(0);
+  await expect(sick.getByRole("button", { name: "Approve" })).toBeVisible();
   expect(await words(leave)).toBe(`Chitra · ${day(40)}`);
   expect(await words(note)).toBe(`Bhavin · Overtime 2 h · ${day(-1)}`);
   expect(await words(claim)).toBe(`Anika · ₹385 · ${category!.name}`);
@@ -158,6 +189,7 @@ test("one line a row: a first name and one fact; the rest is in its panel, and B
   const inPanel: [Locator, (string | RegExp)[]][] = [
     [absent, [PEOPLE.bhavin, "Absent (proposed)", "This week", "Correct…"]],
     [late, [PEOPLE.anika, /Started\s*10:31 am/, "31 min · “Rain, no autos”", "Approve"]],
+    [sick, [PEOPLE.chitra, /Their note\s*Fever since last night/, "Correct…", "Approve"]],
     [
       leave,
       [PEOPLE.chitra, "Leave · 1 day", "A family function out of town", "Reject…", "Approve"],
@@ -202,7 +234,7 @@ test("a long group shows its oldest three; Show all n opens it in place, and App
   expect(await page.evaluate(() => history.length)).toBe(before);
   await expect(rows.nth(3).locator('[data-slot="approval-row-open"]')).toBeFocused();
 
-  // From the page a lower row leads to, Back returns to the list, folded as it first was.
+  // From the page a lower row leads to, Back returns to the list as he left it, that row in view.
   const lower = await openReview(rows.nth(4));
   await lower.getByRole("link", { name: /'s leave$/ }).click();
   await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}\/leave$/);
@@ -210,13 +242,23 @@ test("a long group shows its oldest three; Show all n opens it in place, and App
   await page.goBack();
   await expect(page).toHaveURL(/\/approvals$/);
   await hydrated(page);
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(6);
+  if (await reviewSheet(page).isVisible()) await page.goBack();
+  await expect(rows.nth(4)).toBeInViewport();
+  // It stays open while MaxOff does: over to Today by the menu, and back.
+  await tab(page, "Today").click();
+  await expect(page).toHaveURL(/\/today$/);
+  await hydrated(page);
+  await tab(page, "Approvals").click();
+  await expect(page).toHaveURL(/\/approvals$/);
+  await expect(rows).toHaveCount(6);
 
   // A link that names the group opens it in full (Today's "3 days proposed absent" names Attendance).
   await openToday(page, info, "/approvals?all=leave");
   await expect(rows).toHaveCount(6);
 
-  // What "Approve all…" would approve is on screen behind its question; Cancel approves nothing.
+  // What "Approve all…" would approve is on screen behind its question; Cancel approves nothing. (Read
+  // anew, the page folds its long groups again.)
   await openApprovals(page, info);
   await expect(rows).toHaveCount(3);
   await group(page, "leave").getByRole("button", { name: "Approve all…" }).click();
@@ -253,6 +295,62 @@ test("a long group shows its oldest three; Show all n opens it in place, and App
   await clearApprovals();
 });
 
+test("from an alert, the bell, a report or a message every request is on screen, none behind Show all", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  const who = Object.keys(PEOPLE) as (keyof typeof PEOPLE)[];
+  for (let n = 0; n < 6; n += 1) {
+    await rpcAs(emailOf(info, who[n % 3]!), PASSWORD, "leave_submit", {
+      type: "leave",
+      start_date: addISTDays(today, 40 + n * 3),
+      end_date: addISTDays(today, 40 + n * 3),
+    });
+  }
+  const rows = rowsOf(page, "leave");
+  const inFull = async (address: RegExp) => {
+    await expect(page).toHaveURL(address);
+    await hydrated(page);
+    await expect(rows).toHaveCount(6);
+    await expect(page.locator('[data-slot="approval-show-all"]')).toHaveCount(0);
+  };
+  if (isPhone(info)) await runInstalled(page);
+
+  // The bell's own row for the last request: the alert's link, as the database wrote it.
+  const [alert] = await serviceSelect<{ id: string; link: string }>(
+    `notifications?recipient_id=eq.${await memberIdOf(owner.email)}&link=eq./approvals&select=id,link&order=created_at.desc&limit=1`,
+  );
+  await page.goto(`/open?n=${alert!.id}`);
+  await inFull(/\/approvals\?all=all$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/today$/);
+
+  // A push, an email and the morning message say the page; the task reminder says its Tasks too.
+  await page.goto(`/open?to=${encodeURIComponent("/approvals")}`);
+  await inFull(/\/approvals\?all=all$/);
+  await page.goto(`/open?to=${encodeURIComponent("/approvals#tasks")}`);
+  await inFull(/\/approvals\?all=all#tasks$/);
+
+  // The two reports' own way in.
+  for (const [report, link] of [
+    [
+      `/reports/end-of-day/${today}`,
+      page.locator("main").getByRole("link", { name: /Waiting in Approvals/ }),
+    ],
+    ["/reports/month", page.locator('[data-slot="team-month-waiting"]')],
+  ] as const) {
+    await page.goto(report);
+    await hydrated(page);
+    await link.locator("visible=true").first().click();
+    await inFull(/\/approvals\?all=all$/);
+  }
+
+  // By the tab it opens calm: the oldest three.
+  await openApprovals(page, info);
+  await expect(rows).toHaveCount(3);
+  await clearApprovals();
+});
+
 test("a leave is approved in its panel too, and Undo puts it back", async ({ page }, info) => {
   await clearApprovals();
   await rpcAs(emailOf(info, "chitra"), PASSWORD, "leave_submit", {
@@ -286,7 +384,8 @@ test("a task's panel lists the hand-in's files by name, on Approvals and from To
 
   const shows = async () => {
     const sheet = reviewSheet(page);
-    await expect(sheet).toContainText(/Handed in\s*Anika, /);
+    // Who, by full name, when, and which version its files are.
+    await expect(sheet).toContainText(new RegExp(`Handed in\\s*${PEOPLE.anika}, .+ · v1`));
     await expect(sheet).toContainText("Files · 2");
     const file = sheet.getByRole("link", { name: "Portraits_01.zip" });
     await expect(file).toHaveAttribute(

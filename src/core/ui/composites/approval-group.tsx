@@ -35,6 +35,14 @@ import { StatusBadge } from "./status-badge";
 /** The Owner's Approvals shows a long group's oldest three, then "Show all n" (owner 22 Dec 2026). */
 const LIST_ROWS = 3;
 
+/**
+ * The groups he opened in full, for as long as MaxOff stays open: Back returns to the list as he left it,
+ * with the row he came from in view (settled 22 Dec 2026, "Back returns to the same place"; put back on
+ * 23 Dec). Module state, as each tab's own scroll (`tab-scroll.ts`): only a tap here fills it, and a
+ * reload folds the groups again.
+ */
+const opened = new Set<string>();
+
 /** One row waiting for a decision: what it is, whose, and where it stands. */
 export type ApprovalRow = {
   id: string;
@@ -44,6 +52,8 @@ export type ApprovalRow = {
    * Thu 8 Oct"): short by design.
    */
   subtitle: string;
+  /** The Owner's rows: what the person wrote with it, in full, on a quiet second line. */
+  note?: string | undefined;
   /** An Admin's row (`group`): where it stands, a dot's status key and its word. */
   chip?: { status: string; label: string };
   /** The Undo toast's text, e.g. "Approved Asha's present". */
@@ -73,8 +83,9 @@ export { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line"
  *   count, then **one line a row**, a name and its one fact (`CompactLine`). A tap on the line opens the
  *   review, where the rest is; the one outlined button is **Approve**. A group whose decisions all need
  *   thought (Extra work, Expenses) passes no `approve`, and its rows end in ›. More than four rows show
- *   the oldest three, then **Show all n**, in place (Back folds them again). "Approve all…" is a quiet
- *   button beside the heading: nothing on the page is solid, the one solid Approve is in the panel.
+ *   the oldest three, then **Show all n**, in place, and stay open while MaxOff does (`opened`). "Approve
+ *   all…" is a quiet button beside the heading: nothing on the page is solid, the one solid Approve is
+ *   in the panel.
  * - **`layout="rows"`, the Owner's Today** (owner 2026-10-09, walked 23 Dec 2026): the same line as `<li>`s
  *   for a list the caller draws, so every group's rows share one list with no headings, each with **one**
  *   outlined button: Approve, or Review where the decision needs the panel. No Approve all.
@@ -162,14 +173,22 @@ export function ApprovalGroup<T>({
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   // Approve all's question, for the rows that stood there when it was asked.
   const [asking, setAsking] = useState<{ open: boolean; ids: string[] }>({ open: false, ids: [] });
-  // `list`: a long group opens folded, unless the link that led here names it (`?all=attendance`, from
-  // Today's "3 days proposed absent"). One shown in full stays so while the screen is open: a request that arrives
-  // meanwhile never folds rows away under the thumb. The address is only read here, never written: one
-  // changed by hand is unsafe beside a live refresh (docs/IDEAS.md, 23 Dec 2026, "Back can stay on…").
-  const linked = useSearchParams().get("all") === id;
+  // `list`: a long group opens folded, unless he opened it before (`opened`) or the link that led here
+  // names it (`?all=attendance`, from Today's "3 days proposed absent") or them all (`APPROVALS_IN_FULL`:
+  // every way in but the tab itself). One shown in full stays so while the screen is open: a request that
+  // arrives meanwhile never folds rows away under the thumb. The address is only read here, never
+  // written: one changed by hand is unsafe beside a live refresh (docs/IDEAS.md, 23 Dec 2026, "Back can
+  // stay on…").
+  const named = useSearchParams().get("all");
   const short = rows.length <= LIST_ROWS + 1;
-  const [unfolded, setUnfolded] = useState(short || linked);
+  const [unfolded, setUnfolded] = useState(
+    short || named === id || named === "all" || opened.has(id),
+  );
   if (short && !unfolded) setUnfolded(true);
+  const unfold = () => {
+    opened.add(id);
+    setUnfolded(true);
+  };
   const listRef = useRef<HTMLUListElement>(null);
   const router = useRouter();
 
@@ -288,7 +307,7 @@ export function ApprovalGroup<T>({
 
   /** The rest of the rows, in place; the first of them takes the focus its button leaves. */
   function showAll() {
-    flushSync(() => setUnfolded(true));
+    flushSync(unfold);
     listRef.current
       ?.querySelectorAll<HTMLButtonElement>('[data-slot="approval-row-open"]')
       [LIST_ROWS]?.focus({ preventScroll: true });
@@ -321,7 +340,7 @@ export function ApprovalGroup<T>({
               className={APPROVAL_LIST_ACTION}
               onClick={() => {
                 // What is approved is on screen, and so is any row that could not be.
-                setUnfolded(true);
+                unfold();
                 ask();
               }}
             >
@@ -566,6 +585,7 @@ function CompactRow({
           title={row.title}
           marker={row.marker}
           detail={row.subtitle}
+          note={row.note}
           error={error}
           waiting={waiting}
           person={byPerson}

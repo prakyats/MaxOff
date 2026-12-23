@@ -128,6 +128,8 @@ export function PendingDaysGroup({
             avatarFileId: day.memberAvatarFileId ?? null,
           },
           subtitle: preview ? pendingDetail(day, today) : pendingShort(day, today),
+          // Why, in their words, beside Approve, as on a request to leave early (put back 23 Dec 2026).
+          note: !preview && day.note ? `“${day.note}”` : undefined,
           approvedLabel: approvedLabel(day),
           waiting: waiting[day.id],
         }))}
