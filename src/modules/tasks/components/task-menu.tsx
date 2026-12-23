@@ -3,7 +3,6 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
-import { toISTDate } from "@/core/time";
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
@@ -13,9 +12,7 @@ import { cancelTask, holdTask, reopenTask } from "../actions/tasks";
 import type { MoreStep } from "../domain/page";
 import type { TaskActions } from "../domain/task";
 import type { AdminOption, Task, TaskAssignee } from "../domain/types";
-import { availabilityDays } from "../domain/warnings";
 
-import { askAhead } from "./day-check";
 import type { TaskFormSetup } from "./task-form-dialog";
 import { type ResumeFacts, useResumeTask } from "./task-hold";
 import type { TaskMenuEntry, TaskMenuPick } from "./task-menu-dropdown";
@@ -124,9 +121,13 @@ export function TaskMenu({
   };
 
   // Edit lists who is free at this task's time: asked as the menu opens, it is there with the form.
+  // Its code comes with that tap, never with the page (ARCHITECTURE §19); without it the form asks.
   const askDay = () => {
     if (!manage.edit || !setup) return;
-    askAhead(availabilityDays(toISTDate(task.dueAt), task.eventDate));
+    void import("./day-check").then(
+      (dayCheck) => dayCheck.askAheadFor(task),
+      () => undefined,
+    );
   };
 
   return (
