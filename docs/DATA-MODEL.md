@@ -50,7 +50,7 @@ notification_kind  a lookup table, not an enum (5.1, expand-only across releases
                    then, now fallback only). 5B adds the reminder, escalation, digest and
                    reachability kinds by inserting rows; its always-emailed ones carry always_email.
                    in_app (5B, migration owner_digest): false for a kind never shown in-app (owner_digest,
-                   the Owner's morning message, pushed since v3.1; owner_digest_weekly, email only) (§9).
+                   the Owner's morning message, a push only; owner_digest_weekly, email only) (§9).
                    member_unreachable (5B 5.4, migration reachability: actionable false,
                    always_email true, in_app true): the Owner's alert that someone has not been
                    reachable by push for 48 h, at most weekly per person (§9 member_reachability).
@@ -2257,12 +2257,13 @@ files                id, org_id, storage_key, name, mime, size_bytes, sha256 nul
                      -- the cleanup runs one not-exists per FK column on every batch.
 notification_kinds   kind pk, actionable bool, always_email bool, description   -- §0 (5.1); API select only
                      in_app bool not null default true (5B, migration owner_digest, expand-only): false =
-                     -- an email-only kind, never in the bell, its unread count, the Alerts list or
+                     -- a kind never in the bell, its unread count, the Alerts list or
                      -- Realtime (the notifications SELECT policy hides it). Two such kinds, both the
-                     -- Owner's, actionable false, always_email true, written directly by their pg_cron
-                     -- function (not through app.notify()) with read_at set at insert: owner_digest, the
-                     -- 08:00 IST morning message (public.digest_daily(); since v3.1 with one push delivery),
-                     -- and owner_digest_weekly (6.5, public.digest_weekly(); no push).
+                     -- Owner's, actionable false, written directly by their pg_cron function (not through
+                     -- app.notify()) with read_at set at insert: owner_digest, the 08:00 IST morning
+                     -- message (public.digest_daily(); since v3.1 with one push delivery, and since
+                     -- 23 Dec 2026 a push only: always_email false, migration morning_message_push_only),
+                     -- and owner_digest_weekly (6.5, public.digest_weekly(); always_email true, no push).
 notifications        id, org_id, recipient_id → members (cascade), actor_id null → members (set null),
                      kind → notification_kinds, title (≤ 200), body null (≤ 2000), link null (an app route,
                      '/…', ≤ 500), entity null, entity_id null (together or neither), payload jsonb
@@ -2369,7 +2370,8 @@ notification_deliveries  id, notification_id → notifications (cascade), channe
                      -- 'resend_<status>' otherwise. Invites, password and email-change mails never use
                      -- deliveries, so they are never counted or skipped. Index notifications(created_at).
                      -- 5B (migration owner_digest): email_claim re-created, same signature, one more
-                     -- result column (payload, the notification's): the Owner's digest (kind owner_digest)
+                     -- result column (payload, the notification's): the Owner's digest (kind owner_digest,
+                     -- and since 6.5 owner_digest_weekly, the only one emailed since 23 Dec 2026)
                      -- is always an email of its own (never in a batch, batch_id null), taken into a run
                      -- before other ordinary rows and ordered after escalations and before every other
                      -- ordinary group; it is capped as an ordinary email (email_daily_cap_org - 10 and
@@ -2580,15 +2582,14 @@ data = {
   },
   expenses: [{ member_id, full_name, approved, paid }],   -- U2; totals per person for the month
   month_summary: [ one object per member: the columns of month_summary(month), §7b ],   -- U2
-  -- Added later, same schema number while only keys are added (below):
-  -- people:      the people report of v3.0 "Reports"
-  -- client_work: client work progress of v3.0 "Reports"
+  -- Added on 22 Dec 2026, same schema number while only keys are added ("As built (every report)" below):
+  -- team, people, client_work: Month, Tasks by person and Client work
 }
 ```
 - **Stable ids:** every line carries the id of the row it came from (cycle, item, one-time project, advance, override, member), and names are copied beside them as they read at close. "Changed since close" and a correction compare by these ids (WORKFLOWS §7.1), so a renamed client is not a change and a reopened deliverable is.
 - **Revenue comes from §7's own views** (`revenue_by_cycle_v` / `app.revenue_cycles`, `item_values_v` / `app.item_values`, `revenue_project_lines_v`, `revenue_advances_v`) for the month, so the snapshot and the live Revenue page share one definition. The block above was the plan; **the exact field names are in "As built (U2)" below**, which wins.
 - **Billing status at close** is `billing_status` and `billed_on` on each cycle and one-time line. The live status is read beside it, and both show only when they differ (v3.5 Q13, advisor autopilot 2026-11-25, owner to confirm).
-- **Staging (v3.5 Q2, advisor autopilot 2026-11-25, owner to confirm):** U1–U2 build `revenue`, `expenses` and `month_summary`. `people` and `client_work` belong to v3.0 "Reports", which is not on this branch; they are added **after v3.0 is merged to `main` and `main` is merged into this branch**. A month closed before then gets them through a correction.
+- **Staging (v3.5 Q2, advisor autopilot 2026-11-25, owner to confirm):** U1–U2 built `revenue`, `expenses` and `month_summary`; `team`, `people` and `client_work` came on 22 Dec 2026. A month closed before then gets them through a correction.
 - **No raw rows (v3.5 Q3, advisor autopilot 2026-11-25, owner to confirm):** the v3.5 snapshot holds report figures and revenue lines only. The raw rows the AI export needs (attendance, tasks, items) are not in it: exports are deferred (ROADMAP 9.5) and the rows come later via a correction.
 - **Expense totals** are read in SQL by the snapshot builder (`app.month_snapshot_build`, internal), per person, approved and paid, for claims with an expense date in the month. `modules/revenue` still imports nothing from `modules/expenses` (ADR-0007 amendment 2026-09-27); the totals reach the app only inside the Owner-only snapshot.
 
@@ -2631,6 +2632,31 @@ data = {
 - **The builder builds only for an Owner of `org`** (`finance.view` and the caller's organization = `org`, else `FORBIDDEN`): the money views are gated on the caller's `finance.view` and `month_summary()` reads the caller's organization, so it never builds an empty document by mistake. It runs inside the security-definer functions, where the views see every organization, so every read in it is filtered by `org` (pgTAP 161: another org's figures, clients and people never enter). Executable by `service_role` only.
 - **`app.first_priced_month(org)`** reads the tables, not the gated views (the reminder, U6, asks from a job with no caller): the earliest `period_start` month of a retainer cycle with `cycle_billing.cycle_amount` set, or the month of a one-time line priced by the view's own rules (the line's month as `revenue_project_lines_v`, `fixed_amount` set and month ≥ `priced_from`); ₹0 counts. pgTAP 161 pins it against the views. `service_role` only.
 
+**As built (every report, 22 Dec 2026; migration `month_close_saves_reports`, pgTAP 220).** Expand-only: three new keys, no column, no stored row touched. `app.month_snapshot_reports(org, month)` builds them, apart from `app.month_snapshot_build` (which stays "the same data builds the same document"), because they also hold what was only true at the moment of the close. `month_close` and `month_correct` store `build || reports`.
+```
+team: [{ month_summary_v2(M)'s own columns (id = the member),                                -- Month
+         hours: month_summary_hours(M)'s columns | null,
+         days: [ report_people_days_v2's word for each IST day of M ] | null }],
+people: { rows: [ report_people_v2(M)'s columns, open_now and overdue_now of the tasks due by M's    -- Tasks by person
+                  end only; without someone who joined after M, unless work of theirs is in it, and without
+                  someone who has left and is on the live page for later work alone ],
+          late: [ report_task_delays_v2(M)'s columns, for the people in rows (never the Owner's own),
+                  without an open task due after M ] },
+client_work: {                                                                               -- Client work
+  clients: [ report_client_board_v3(M, the month before)'s client rows (no project columns), with
+             overdue_earlier (open, overdue and dated before M) in place of overdue_outside and due_next_3_days,
+             oldest_overdue_days and stuck of the deliverables dated by M's end only (no stuck_oldest_*; every one,
+             where the live lists stop at the 200 longest waits), and on_board: By Admin lists it too (a deliverable
+             of M, of the month before or still open from earlier, or a project completed in M); without a client
+             first Active after M, unless work of theirs is in it, and without one no longer Active who is on the live
+             page for later work alone ],
+  admins:  [{ admin_id | null (the Owner's own), sent_back, approve_median_hours, overdue_earlier }] }
+```
+- **No amount in any of the three**, though the table is money: they are read by `month_saved_report` only, which can name no other key.
+- **Order:** `team` keeps the page's (by name, then id), so a closed month reads as it did; the others are by id and sorted by their pages. **The comparison** (`app.month_snapshot_figures`) takes each, and `month_summary` with them, by its id and drops the names, the states, what is only true at the moment and the rows that hold nothing (WORKFLOWS §7.1); a row is compared by the keys it was saved with; `client_work.admins` is not compared (a client's Admin may change; the clients' own rows hold what moved).
+- `app.month_report_changes(stored, live)` answers who moved: ids and names. Both helpers are `service_role` only. The builder writes its times in UTC whatever the session's time zone, because they are compared as written.
+- **Read back for years:** `modules/attendance` and `modules/reports` check the rows with zod and map them with the live reads' own functions. A key added to one of these reads later must be optional there.
+
 **Functions (WORKFLOWS §7.4 has the checks and paths):**
 ```
 month_close(month date) returns int               months.close; version 1; refused for the current or a later
@@ -2638,8 +2664,15 @@ month_close(month date) returns int               months.close; version 1; refus
 month_correct(month date, note text) returns int  months.close; note 10-500; a full rebuild as version N+1,
                                                   corrects_id = the latest; "Nothing changed" when equal
 month_close_read(month date) returns jsonb        finance.view (security definer, its own check; U3): can it be closed, the waiting
-                                                  list's counts, the latest snapshot, the versions' headers,
-                                                  "Changed since close" (revenue lines and totals only)
+                                                  list's counts, the latest snapshot (without team, people and
+                                                  client_work), the versions' headers, "Changed since close"
+                                                  (revenue lines and totals) and changed_reports: who moved in
+                                                  the other three (ids and names)
+month_saved_report(month date, report text) returns jsonb
+                                                  finance.view + reports.all + attendance.view_all (security
+                                                  definer, its own check; 22 Dec 2026): { version, saved_at,
+                                                  report } of the latest version, report = team | people |
+                                                  client_work (null: not saved with it); null: not closed
 month_snapshots_read(month date) returns jsonb    finance.view (security definer, its own check; after the
                                                   v2.5 merge): the Revenue page's light read of an ended month:
                                                   the versions (number, closed_at), the latest version's schema
@@ -2653,8 +2686,9 @@ month_close_states(last_month date default null) returns jsonb
                                                   v35_month_close_states, pgTAP 172): Revenue's six month rows,
                                                   the six IST months ending at last_month (default this one):
                                                   { first_priced_month, months: [{ month, version (latest),
-                                                  first_closed_at }] } for the closed ones only; months only,
-                                                  never data, a note or an amount
+                                                  first_closed_at, potential, achieved (that version's, since
+                                                  22 Dec 2026) }] } for the closed ones only; no other part of
+                                                  data, no note
 app.month_snapshot_build(org_id, month) returns jsonb   internal (service_role only): the document above (U2)
 app.first_priced_month(org_id) returns date             internal: the earliest month with a cycle amount or a
                                                   priced one-time line in the org (v3.5 Q1, advisor autopilot
@@ -2668,7 +2702,7 @@ app.first_priced_month(org_id) returns date             internal: the earliest m
 No table or column changes. New functions (security invoker unless noted; `revoke` from public/anon, `grant` to authenticated and service_role; pgTAP 55, 64, 71, 72 and the contract test 151):
 - Row predicates (immutable): `app.task_is_overdue(state, due_at, held_at, now)`, `app.deliverable_status(item_state, planned_date, project_state, project_held_at, today)` → done / overdue / on_track / on_hold / null, and since v3.0.2 `app.deliverable_period_date(planned, period_end, delivery)` and the six-argument `app.deliverable_status(item_state, planned_date, period_date, project_state, project_held_at, today)` → done / on_hold / overdue / **no_date** / on_track (read by `report_*_v2`, `app.deliverables_by_admin` and `app.eod_report_payload`; E1 stays dated-only), `app.attendance_bucket(state, final_status)` → waiting / not_started / the decided status, `app.attendance_is_in(state, final_status, started_at)`.
 - Per organisation: `app.decisions_waiting(org)` (jsonb: one count per Approvals group and `total`), `app.tasks_overdue(org, now)` (setof tasks), `app.deliverables_by_admin(org, today)` (per client Admin now: overdue, on_track, on_hold, due_next_3_days, done_today, status behind / at_risk / on_track).
-- The morning message: `app.morning_message_payload(org, now)` (version 2), `app.morning_message_title(jsonb)`, `app.morning_message_text(jsonb)`; `public.morning_message_preview()` (security definer, the Owner only). `public.digest_daily` re-created to write it with one push delivery. Its pg_cron row (`digest_daily`, `30 2 * * *` UTC = 08:00 IST), gone since 6.5, is back since v4.10.2 (migration `20261222145526_v4102_morning_message_schedule`); pgTAP 145 lists every pg_cron job.
+- The morning message: `app.morning_message_payload(org, now)` (version 2), `app.morning_message_title(jsonb)`, `app.morning_message_text(jsonb)`; `public.morning_message_preview()` (security definer, the Owner only). `public.digest_daily` re-created to write it with one push delivery. It is a push only since 23 Dec 2026 (migration `20261223034400_morning_message_push_only`, pgTAP 221: `always_email` off for `owner_digest`, an email of it still waiting recorded `failed` / `push_only`). Its pg_cron row (`digest_daily`, `30 2 * * *` UTC = 08:00 IST), gone since 6.5, is back since v4.10.2 (migration `20261222145526_v4102_morning_message_schedule`); pgTAP 145 lists every pg_cron job.
 - Re-created with the same signatures: `app.owner_digest_payload` (overdue by `task_is_overdue`; attendance gains `waiting`, a waiting day is never present), `app.eod_report_payload` (version 2: `strip`, `attendance.counts.in` / `not_started`, a waiting day's status null, tasks in one list, `client_work` per Admin `status`, `pace`, `overdue` group, no `approved`), `app.eod_report_text`, `app.client_work_alerts` (the Owner's E1 escalation and Q9 reminder recorded, not sent). `notification_kinds` descriptions say "deliverables".
 - Migration `20261130140505_v31_morning_escalated` (advisor 30 Nov): `app.morning_message_payload` / `_text` re-created; each `behind` row gains `escalated` (overdue deliverables whose E1 notice to that Admin counts and whose `item_overdue_escalate_hours` have passed, read from the notices, never from the escalation row), `told_at` and `told_days` ("Ravi: 3 overdue · 2 escalated (told 2 days ago)"; escalated rows first, the oldest told first).
 - Migration `20261130151500_v31_one_truth_yours` (after v3.0.1, advisor 30 Nov): re-creates `app.client_work_alerts` (v3.0.1's body from `20261130134139`, which sorts before v3.1, + v3.1's two edits), `app.eod_report_payload` (v3.1's v2 + v3.0.1's "Yours" attribution from `20261130140244`, which sorts after v3.1, the overdue-now group included), `app.deliverables_by_admin` (an Owner-run client under `admin_id` null, "Yours"), `app.morning_message_payload` (never escalated about an Owner-run client) and `app.morning_message_text` ("Yours"). pgTAP 90 and 151 prove both releases' rules on the final schema.

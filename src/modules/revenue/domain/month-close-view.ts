@@ -1,13 +1,21 @@
 import { formatRupees } from "@/core/lib/rupees";
-import { formatIST, istDayStart } from "@/core/time";
+import { addISTDays, formatIST, istDayStart } from "@/core/time";
 
 import { amountText, priceText } from "./billing";
-import { CORRECTION_NOTE_MAX_LENGTH, CORRECTION_NOTE_MIN_LENGTH } from "./month-close";
+import {
+  CORRECTION_NOTE_MAX_LENGTH,
+  CORRECTION_NOTE_MIN_LENGTH,
+  SAVED_REPORTS,
+  type SavedReportName,
+} from "./month-close";
+import type { MonthTotalsRow } from "./revenue";
 import type {
   ChangeCause,
+  ChangedReports,
   LineChange,
   MonthCloseRead,
   MonthCloseStates,
+  SavedReport,
   SnapshotVersion,
   TotalChange,
   TotalKey,
@@ -185,6 +193,19 @@ export function claimsLine(waiting: WaitingList, month: string): string | null {
   return `Expense claims for ${shortMonthName(month)} can still be added until ${until}.`;
 }
 
+/**
+ * What a close leaves out, on its sheet (22 Dec 2026): "Work due after 31 Dec stays in January."
+ * The live page of an ended month counts it, so Open and Overdue can drop at that tap. A month
+ * closed later than the next one has work after it in more than one month: "in its own month".
+ */
+export function laterWorkLine(month: string, today: string): string {
+  // The 1st and 31 days more is always in the next month.
+  const next = `${addISTDays(`${month.slice(0, 7)}-01`, 31).slice(0, 7)}-01`;
+  const last = formatIST(istDayStart(addISTDays(next, -1)), "d MMM");
+  const where = next.slice(0, 7) === today.slice(0, 7) ? shortMonthName(next) : "its own month";
+  return `Work due after ${last} stays in ${where}.`;
+}
+
 // --- The versions (decision 18) ------------------------------------------------------------------
 
 /** "Closed 3 Oct · v1" (the first close's day, the latest version), or null for an open month. */
@@ -193,6 +214,16 @@ export function closedLine(versions: readonly Pick<SnapshotVersion, "version" | 
   const latest = versions.reduce<number>((top, version) => Math.max(top, version.version), 0);
   if (!first || latest === 0) return null;
   return `Closed ${closeDay(first.closedAt)} · v${latest}`;
+}
+
+/**
+ * A closed month's line on Month, Tasks by person and Client work (owner 22 Dec 2026): "Closed 2
+ * Dec · saved figures"; after a correction the day the figures are from, "Corrected 8 Dec · saved
+ * figures". "live figures" when that version was saved before these reports were kept.
+ */
+export function savedReportLine(saved: SavedReport): string {
+  const day = `${saved.version > 1 ? "Corrected" : "Closed"} ${closeDay(saved.savedAt)}`;
+  return `${day} · ${saved.report === null ? "live" : "saved"} figures`;
 }
 
 export type VersionRow = {
@@ -370,6 +401,55 @@ export function totalRows(totals: readonly TotalChange[]): { key: TotalKey; text
   }));
 }
 
+/** One of the other saved reports that moved since the close, and who. */
+export type ReportRow = { key: string; name: string; who: string };
+
+/** The three reports by the names their pages have. */
+const REPORT_NAMES: Record<SavedReportName, string> = {
+  team: "Month",
+  people: "Tasks by person",
+  client_work: "Client work",
+};
+/** How many names a row says before "and 3 more". */
+const MOVED_NAMES = 5;
+
+/** First names, with the next name's initial where two people share one ("Ravi K, Ravi S"). */
+function firstNames(names: readonly string[]): string[] {
+  const parts = names.map((name) => name.trim().split(/\s+/));
+  return parts.map(([first = "", next]) =>
+    next && parts.filter(([other]) => other === first).length > 1 ? `${first} ${next[0]}` : first,
+  );
+}
+
+function namesLine(names: readonly string[]): string {
+  // One name past the limit is as short said as counted.
+  if (names.length <= MOVED_NAMES + 1) return names.join(", ");
+  return `${names.slice(0, MOVED_NAMES).join(", ")} and ${names.length - MOVED_NAMES} more`;
+}
+
+/**
+ * Who moved since the close in the month's other saved reports, one row a report, in the pages'
+ * order (22 Dec 2026: with them saved, "Nothing has moved." must be true of them too). Null (a
+ * month closed before they were kept) says so in one row, with what saves them. Names only.
+ */
+export function reportRows(changed: ChangedReports | null): ReportRow[] {
+  if (changed === null) {
+    return [
+      {
+        key: "not-saved",
+        name: SAVED_REPORTS.map((report) => REPORT_NAMES[report]).join(", "),
+        who: "Not saved with this close. Correct saves them.",
+      },
+    ];
+  }
+  return SAVED_REPORTS.flatMap((report) => {
+    const names = (changed[report] ?? []).map((one) => one.name ?? "Someone");
+    if (names.length === 0) return [];
+    const who = namesLine(report === "client_work" ? names : firstNames(names));
+    return [{ key: report, name: REPORT_NAMES[report], who }];
+  });
+}
+
 // --- The correction note (WORKFLOWS §7.4 "As built (U3)") ----------------------------------------
 
 /** The note's rule said before the request, in the function's own words; null when it is fine. */
@@ -389,7 +469,11 @@ export type MonthCloseView =
       state: "closed";
       closed: string;
       versions: VersionRow[];
+      /** The other saved reports that moved, and who (or that they were not saved). */
+      reports: ReportRow[];
       changes: ChangeRow[];
+      /** The heading's count: the reports and the lines that moved. */
+      moved: number;
       totals: { key: TotalKey; text: string }[];
       nextVersion: number;
     };
@@ -398,11 +482,16 @@ export type MonthCloseView =
 export function monthCloseView(read: MonthCloseRead): MonthCloseView {
   if (read.closed) {
     const latest = read.versions.reduce<number>((top, v) => Math.max(top, v.version), 0);
+    const reports = reportRows(read.changedReports);
+    const changes = changeRows(read.changedSinceClose?.lines ?? []);
     return {
       state: "closed",
       closed: closedLine(read.versions) ?? "Closed",
       versions: versionRows(read.versions),
-      changes: changeRows(read.changedSinceClose?.lines ?? []),
+      reports,
+      changes,
+      // "Not saved with this close" is no change: it is not counted.
+      moved: changes.length + (read.changedReports === null ? 0 : reports.length),
       totals: totalRows(read.changedSinceClose?.totals ?? []),
       nextVersion: latest + 1,
     };
@@ -463,4 +552,20 @@ export function monthRowState(
   }
   if (states.firstPricedMonth === null || key < states.firstPricedMonth.slice(0, 7)) return null;
   return { text: "Not closed", tone: "attention", key: "not-closed" };
+}
+
+/**
+ * Revenue's six month rows with a closed month at its saved figures (22 Dec 2026): the row said
+ * today's Achieved beside "Closed 2 Dec · v1" while the page beside it said the saved one.
+ */
+export function savedMonthRows(
+  rows: readonly MonthTotalsRow[],
+  states: MonthCloseStates | null,
+): MonthTotalsRow[] {
+  return rows.map((row) => {
+    const closed = states?.closed.get(row.month.slice(0, 7));
+    if (!closed) return row;
+    const { potential, achieved } = closed;
+    return { month: row.month, totals: { ...row.totals, potential, achieved } };
+  });
 }

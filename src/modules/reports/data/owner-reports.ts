@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import { createServerSupabase } from "@/core/db/server";
-import { addISTDays, type ISODate } from "@/core/time";
+import type { ISODate } from "@/core/time";
 
 import type { Database } from "@/core/db/database.types";
 
@@ -20,6 +20,8 @@ import {
   type ProjectPart,
   type StageFact,
 } from "../domain/owner-reports";
+import { daysFrom, type PersonDay } from "../domain/people-days";
+import { num, toBoardClient, toClientRow, toDelayFact } from "../domain/report-rows";
 import type { StuckItem, WaitingStage } from "../domain/stuck";
 import { type PersonTasks, toPersonTasks } from "../domain/tasks-by-person";
 import { type TasksMonth, toTasksMonth } from "../domain/tasks-month";
@@ -30,12 +32,6 @@ import { type TasksMonth, toTasksMonth } from "../domain/tasks-month";
  * Read only; never money (invariant 2). `cache()`d per request, so a section and its neighbour
  * share one read.
  */
-
-function num(value: number | string | null | undefined): number | null {
-  if (value === null || value === undefined) return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
-}
 
 /** Tasks by person (v3.11, `report_people_v2`): one row per person, each task once. */
 export const listPeopleTasks = cache(async (from: ISODate, to: ISODate): Promise<PersonTasks[]> => {
@@ -53,17 +49,7 @@ export const listDelays = cache(async (from: ISODate, to: ISODate): Promise<Dela
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.rpc("report_task_delays_v2", { p_from: from, p_to: to });
   if (error) throw error;
-  return data.map((row) => ({
-    taskId: row.task_id,
-    title: row.title,
-    primaryOwnerId: row.primary_owner_id,
-    typeName: row.type_name ?? null,
-    clientName: row.client_name ?? null,
-    dueAt: row.due_at,
-    handedInAt: row.handed_in_at ?? null,
-    open: row.open,
-    lateReason: row.late_reason ?? null,
-  }));
+  return data.map(toDelayFact);
 });
 
 /** The stage durations by name, overall and per project (`report_stage_durations`). */
@@ -139,26 +125,18 @@ export const listWorkStuck = cache(
  * #202: the row-a-day `report_people_days` passed PostgREST's 1000 rows on a large team and was read
  * page after page, each page a round trip on the last byte), spread back into a row a day here.
  */
-export const listPeopleDays = cache(
-  async (
-    from: ISODate,
-    to: ISODate,
-  ): Promise<{ memberId: string; date: string; status: string }[]> => {
-    const supabase = await createServerSupabase();
-    const { data, error } = await supabase.rpc("report_people_days_v2", {
-      p_from: from,
-      p_to: to,
-    });
-    if (error) throw error;
-    return data.flatMap((row) =>
-      row.statuses.map((status, index) => ({
-        memberId: row.member_id,
-        date: addISTDays(from, index),
-        status,
-      })),
-    );
-  },
-);
+export const listPeopleDays = cache(async (from: ISODate, to: ISODate): Promise<PersonDay[]> => {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("report_people_days_v2", {
+    p_from: from,
+    p_to: to,
+  });
+  if (error) throw error;
+  return daysFrom(
+    from,
+    data.map((row) => ({ memberId: row.member_id, statuses: row.statuses })),
+  );
+});
 
 /**
  * v3.7 the Work card's two rows in one read (`report_landing_work`): deliverables stuck over 3 days
@@ -226,32 +204,6 @@ export const listClientWork = cache(
   },
 );
 
-type BoardRow = Database["public"]["Functions"]["report_client_board_v2"]["Returns"][number];
-
-function toBoard(row: BoardRow): BoardClient {
-  return {
-    clientId: row.client_id,
-    clientName: row.client_name,
-    adminId: row.admin_id ?? null,
-    planned: num(row.planned) ?? 0,
-    done: num(row.done) ?? 0,
-    overdue: num(row.overdue) ?? 0,
-    noDate: num(row.no_date) ?? 0,
-    held: num(row.held) ?? 0,
-    onTrack: num(row.on_track) ?? 0,
-    doneOnTime: num(row.done_on_time) ?? 0,
-    overdueOutside: num(row.overdue_outside) ?? 0,
-    oldestOverdueDays: num(row.oldest_overdue_days),
-    dueSoFar: num(row.due_so_far) ?? 0,
-    dueNext3Days: num(row.due_next_3_days) ?? 0,
-    projectsCompleted: num(row.projects_completed) ?? 0,
-    prevPlanned: num(row.prev_planned) ?? 0,
-    prevDone: num(row.prev_done) ?? 0,
-    prevDoneOnTime: num(row.prev_done_on_time) ?? 0,
-    prevOpen: num(row.prev_open) ?? 0,
-  };
-}
-
 /**
  * Every client's figures with its Admin now, for the period and the one before
  * (`report_client_board_v2`: every deliverable by its period date, No date its own part; the By
@@ -272,7 +224,7 @@ export const listClientBoard = cache(
       p_prev_to: prevTo,
     });
     if (error) throw error;
-    return data.map(toBoard);
+    return data.map(toBoardClient);
   },
 );
 
@@ -340,23 +292,11 @@ export const getClientBoard = cache(
     });
     if (error) throw error;
     const row = data[0];
-    return row ? toBoard(row) : EMPTY_BOARD;
+    return row ? toBoardClient(row) : EMPTY_BOARD;
   },
 );
 
 type BoardV3Row = Database["public"]["Functions"]["report_client_board_v3"]["Returns"][number];
-
-function toClientRow(row: BoardV3Row): ClientRow {
-  return {
-    ...toBoard(row),
-    adminName: row.admin_name ?? null,
-    active: row.active === true,
-    stuck: num(row.stuck) ?? 0,
-    stuckOldestDays: num(row.stuck_oldest_days),
-    stuckOldestStage: row.stuck_oldest_stage ?? null,
-    sentBack: num(row.sent_back) ?? 0,
-  };
-}
 
 const RECURRENCES: readonly ProjectRecurrence[] = ["one_time", "weekly", "monthly"];
 

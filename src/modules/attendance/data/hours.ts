@@ -17,6 +17,7 @@ import type {
   MonthHours,
   OwnHours,
 } from "../domain/hours";
+import { toMonthHours } from "../domain/summary-rows";
 
 /**
  * Working hours (v1.9 W4; WORKFLOWS §1 "Working hours, late starts and leaving early"): the reads
@@ -216,17 +217,5 @@ export async function getMonthHours(
     ...(memberId ? { member_id: memberId } : {}),
   });
   if (error) throw error;
-  return Object.fromEntries(
-    data.map((row) => [
-      row.id,
-      {
-        lateDays: Number(row.late_days ?? 0),
-        lateMinutes: Number(row.late_minutes ?? 0),
-        leftUnanswered: Number(row.left_unanswered ?? 0),
-        earlyLeavesApproved: Number(row.early_leaves_approved ?? 0),
-        halfDaysMorning: Number(row.half_days_morning ?? 0),
-        halfDaysAfternoon: Number(row.half_days_afternoon ?? 0),
-      },
-    ]),
-  );
+  return Object.fromEntries(data.map((row) => [row.id, toMonthHours(row)]));
 }

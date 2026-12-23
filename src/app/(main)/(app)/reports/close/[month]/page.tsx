@@ -10,14 +10,15 @@ import {
   revenueMonthHref,
 } from "@/modules/revenue";
 
-import { CLOSE_DESCRIPTION } from "./copy";
+import { CLOSE_DESCRIPTION, CLOSE_FROM } from "./copy";
 
 export const metadata: Metadata = { title: "Month close" };
 
 /**
  * The Owner's close screen (v3.5 U4; PRODUCT §4.13, WORKFLOWS §7): `/reports/close/YYYY-MM`,
- * reached from the Revenue page's month header (a drill-down: back returns to Revenue). What is
- * still waiting, Close, or for a closed month its versions, "Changed since close" and Correct.
+ * reached from the Revenue page's month header, and for a closed month from Month, Tasks by person
+ * and Client work (a drill-down: back returns to the page it was opened from). What is still
+ * waiting, Close, or for a closed month its versions, "Changed since close" and Correct.
  *
  * **Owner only, and the read waits for the check** (ARCHITECTURE §19; invariant 2): an Admin or a
  * Crew member who types the address is sent to the not-allowed page before anything about the
@@ -33,7 +34,7 @@ export default async function MonthClosePage({ params }: { params: Promise<{ mon
   return (
     <>
       <PageHeader
-        back={{ href: revenueMonthHref(month), label: "Revenue" }}
+        back={{ href: revenueMonthHref(month), label: "Revenue", from: CLOSE_FROM }}
         title="Month close"
         description={CLOSE_DESCRIPTION}
         help={CLOSE_DESCRIPTION}

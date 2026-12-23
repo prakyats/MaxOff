@@ -1,12 +1,14 @@
--- 5B slice 7 (migration owner_digest; owner decisions 2026-10-03): the Owner's daily digest email.
+-- 5B slice 7 (migration owner_digest; owner decisions 2026-10-03): the Owner's daily digest, since v3.1 his
+-- morning message, and since 23 Dec 2026 a push only (221).
 -- (1) What it counts: attendance yesterday (present, on leave with half and comp days, absent with
 -- the proposals still waiting, day not ended; up to 5 names by name, then "+N more"), tasks
 -- (approved yesterday, overdue now, waiting for the Owner), the requests waiting (leave, expense
 -- claims), and yesterday's emails held back by the daily limit by kind; IST day boundaries; no
 -- amount anywhere. (2) digest_daily: one row a day for the active Owner only, never skipped, read
--- at once, no push. (3) Hidden in-app: the Owner never sees it (select, Alerts list, unread
--- count); service_role does. (4) email_claim: its own email, after escalations and before older
--- ordinary rows, capped as ordinary. (5) owner_digest_preview: the Owner only, writes nothing.
+-- at once, with one push. (3) Hidden in-app: the Owner never sees it (select, Alerts list, unread
+-- count); service_role does. (4) email_claim and the digest that is emailed, the weekly summary: its own
+-- email, after escalations and before older ordinary rows, capped as ordinary. (5) owner_digest_preview:
+-- the Owner only, writes nothing.
 -- (6) The 08:00 IST pg_cron job: one row; its own command, run twice, sends one message; and the
 -- first message after weeks without one goes alone.
 begin;
@@ -134,9 +136,9 @@ update public.members set status = 'deactivated', deactivated_at = now() where i
 
 -- 1. The kind ----------------------------------------------------------------------------------------------
 select is((select (actionable, always_email, in_app)::text from public.notification_kinds where kind = 'owner_digest'),
-  '(f,t,f)', 'owner_digest: not actionable, always emailed, not in-app');
+  '(f,f,f)', 'owner_digest: not actionable, never emailed (a push only since 23 Dec 2026, 221), not in-app');
 select is((select count(*) from public.notification_kinds where not in_app), 2::bigint,
-  'every other kind stays in-app (in_app defaults to true); 6.5 adds owner_digest_weekly, email-only too');
+  'every other kind stays in-app (in_app defaults to true); 6.5 adds owner_digest_weekly, which is email only');
 
 -- 2. What it counts ---------------------------------------------------------------------------------------
 -- Attendance yesterday.
@@ -285,7 +287,7 @@ select is((select payload from public.notifications where kind = 'owner_digest')
   'its payload is the morning message''s (version 2) at the run');
 select is((select count(*) from public.notification_deliveries d join public.notifications n on n.id = d.notification_id
            where n.kind = 'owner_digest' and d.channel = 'push'), 1::bigint,
-  'v3.1: one push delivery (tapping it opens Today); the email is queued by the dispatcher later');
+  'v3.1: one push delivery (tapping it opens Today)');
 select is(public.digest_daily(pg_temp.run_at() + interval '1 day'), 1, 'the next IST day writes the next one');
 
 -- 4. Hidden in-app ----------------------------------------------------------------------------------------
@@ -302,7 +304,8 @@ set local role service_role;
 select is((select count(*) from public.notifications where kind = 'owner_digest'), 2::bigint, 'service_role reads it');
 select pg_temp.as_system();
 
--- 5. The email: its own, after escalations, before older ordinary rows, capped as ordinary ------------------
+-- 5. The emailed digest: its own email, after escalations, before older ordinary rows, capped as ordinary ----------
+-- The weekly summary: the morning message is a push only (221). Its row as digest_weekly writes it (64, 65).
 create function pg_temp.reset_mail() returns void language sql as $$
   delete from public.notification_deliveries;
   delete from public.notifications;
@@ -323,9 +326,14 @@ begin
   end loop;
 end;
 $$;
+create function pg_temp.weekly(at timestamptz) returns void language sql as $$
+  insert into public.notifications (org_id, recipient_id, kind, title, link, payload, created_at, read_at)
+  values (pg_temp.fx('org'), pg_temp.fx('owner'), 'owner_digest_weekly', 'Your week', '/reports/end-of-day',
+          jsonb_build_object('week', jsonb_build_object('to', app.today_ist() - 1)), at, at);
+$$;
 create function pg_temp.digest_mail() returns text language sql stable as $$
   select d.state || coalesce(':' || d.last_error, '') from public.notification_deliveries d
-  join public.notifications n on n.id = d.notification_id where n.kind = 'owner_digest' and d.channel = 'email';
+  join public.notifications n on n.id = d.notification_id where n.kind = 'owner_digest_weekly' and d.channel = 'email';
 $$;
 create function pg_temp.mail(title text) returns text language sql stable as $$
   select d.state || coalesce(':' || d.last_error, '') from public.notification_deliveries d
@@ -333,13 +341,13 @@ create function pg_temp.mail(title text) returns text language sql stable as $$
 $$;
 
 select pg_temp.reset_mail();
-select public.digest_daily(now());
+select pg_temp.weekly(now());
 select pg_temp.note('owner', 'reminder_overdue', 'Owner overdue A', 0, now() - interval '2 minutes');
 select pg_temp.note('owner', 'reminder_before_due_last', 'Owner before due B', 0, now() - interval '2 minutes');
 create temporary table claimed as select * from public.email_claim(now(), 20);
-select is((select (batch_id is null, attempts, payload ->> 'date')::text from claimed where kind = 'owner_digest'),
-  (true, 1, app.today_ist()::text)::text, 'the dispatcher claims the digest alone (no batch) with its payload');
-select ok((select count(distinct batch_id) = 1 and bool_and(batch_id is not null) from claimed where kind <> 'owner_digest'),
+select is((select (batch_id is null, attempts, payload #>> '{week,to}')::text from claimed where kind = 'owner_digest_weekly'),
+  (true, 1, (app.today_ist() - 1)::text)::text, 'the dispatcher claims the digest alone (no batch) with its payload');
+select ok((select count(distinct batch_id) = 1 and bool_and(batch_id is not null) from claimed where kind <> 'owner_digest_weekly'),
   'the Owner''s always-emailed reminders of the same run are one batch, without the digest');
 
 -- Escalations before the digest: one left before the reserve, the escalation takes it.
@@ -347,7 +355,7 @@ select pg_temp.reset_mail();
 select pg_temp.used(79);
 -- The digest a second older than the escalation, both at or before now(): a claim a second ahead of
 -- now() falls on tomorrow's cap day in the last second before midnight IST.
-select public.digest_daily(now() - interval '1 second');
+select pg_temp.weekly(now() - interval '1 second');
 select pg_temp.note('admin1', 'escalation_not_noted', 'Newer escalation', 1, now());
 select count(*) from public.email_claim(now(), 20);
 select is(pg_temp.mail('Newer escalation') || ' / ' || pg_temp.digest_mail(), 'queued / skipped_cap:org_cap',
@@ -357,7 +365,7 @@ select is(pg_temp.mail('Newer escalation') || ' / ' || pg_temp.digest_mail(), 'q
 select pg_temp.reset_mail();
 select pg_temp.used(79);
 select pg_temp.note('kiran', 'reminder_overdue', 'Older ordinary', 0, now() - interval '30 seconds');
-select public.digest_daily(now());
+select pg_temp.weekly(now());
 select count(*) from public.email_claim(now(), 20);
 select is(pg_temp.digest_mail() || ' / ' || pg_temp.mail('Older ordinary'), 'queued / skipped_cap:org_cap',
   'the digest goes before an older ordinary email');
@@ -366,19 +374,19 @@ select is(pg_temp.digest_mail() || ' / ' || pg_temp.mail('Older ordinary'), 'que
 select pg_temp.reset_mail();
 select pg_temp.note('kiran', 'reminder_overdue', 'Older one', 0, now() - interval '30 seconds');
 select pg_temp.note('lata', 'reminder_overdue', 'Older two', 0, now() - interval '20 seconds');
-select public.digest_daily(now());
-select is((select array_agg(kind) from public.email_claim(now(), 1)), array['owner_digest'],
+select pg_temp.weekly(now());
+select is((select array_agg(kind) from public.email_claim(now(), 1)), array['owner_digest_weekly'],
   'a run of one takes the digest before older rows');
 
 -- Capped as an ordinary email: the org's ordinary limit and the Owner's own cap.
 select pg_temp.reset_mail();
 select pg_temp.used(80);
-select public.digest_daily(now());
+select pg_temp.weekly(now());
 select count(*) from public.email_claim(now(), 20);
 select is(pg_temp.digest_mail(), 'skipped_cap:org_cap', 'at 80 of 90 the digest is held back like any ordinary email');
 select pg_temp.reset_mail();
 select pg_temp.used(20, 'owner');
-select public.digest_daily(now());
+select pg_temp.weekly(now());
 select count(*) from public.email_claim(now(), 20);
 select is(pg_temp.digest_mail(), 'skipped_cap:member_cap', 'and at the Owner''s 20 a day (the per-person cap)');
 
@@ -444,8 +452,8 @@ from generate_series(1, 21) g;
 select public.digest_daily(now());
 select count(*) from public.email_claim(now(), 20);
 select is((select string_agg(n.kind || ' ' || d.channel, ', ' order by d.channel) from public.notification_deliveries d
-           join public.notifications n on n.id = d.notification_id), 'owner_digest email, owner_digest push',
-  'the first message after weeks without one: one email and one push, no older notice with it');
+           join public.notifications n on n.id = d.notification_id), 'owner_digest push',
+  'the first message after weeks without one: its push alone, no older notice and no email with it');
 
 -- 8. The morning message (v3.1, spec §B) ---------------------------------------------------------------------
 select pg_temp.task('handed_late', pg_temp.run_at() - interval '1 hour');

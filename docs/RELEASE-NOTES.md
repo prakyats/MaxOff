@@ -37,6 +37,38 @@ Admin's Approvals is exactly as it was.
 
 **After the release, on its own:** nothing runs. No migration.
 
+## A closed month stays as you closed it (`month-close-saves-reports`, its number comes with its slot)
+
+**Not released yet.** Ships on its own tag before 6 January 2027, after its PR run, speed gate and the Owner's short walk
+(`docs/handoff/month-close-saves-reports.md`). Two migrations: one only adds, one switches off the email of the 08:00 message.
+
+### What the Owner will notice
+- **Closing a month keeps every report of it.** Month, Tasks by person and Client work stay as they were at the close, as
+  Revenue does. By the month's name they say "Closed 2 Jan · saved figures".
+- **Tap that line to see what has moved since:** Month close lists who, report by report, before the amounts. Correct saves
+  today's figures as a new version, and the pages then say "Corrected 8 Jan · saved figures".
+- **A closed month holds its own work only.** Open and Overdue on Tasks by person can drop at the tap on Close: a task due
+  after that month is on this month. The sheet says so.
+- **Revenue, Last 6 months:** a closed month shows its saved figure, as its page does.
+- **Always today's figures:** Expenses to pay and "To pay", a person's own month, a client's page, Where work is stuck.
+- **Your 08:00 morning message comes as a notification only,** no longer by email too, as you asked on 23 Dec. The words are the
+  same, and tapping it opens Today. Without a phone with notifications on, no email replaces it. Your weekly summary still
+  comes by email.
+
+### What Admins will notice
+- **Today, My clients: both numbers are back.** Each client says what is overdue first, then its open tasks and the deliverables
+  done ("1 overdue · 3 open tasks · Deliverables 4/6 done"), in one line under the name. The Owner asked for this summary on
+  17 Dec; the calm Today had left one of the two out (`docs/handoff/today-client-counts.md`).
+
+### What Admins and the Crew will notice
+- **Extra work fits the phone.** A note answered with "Counted as a day worked" made the whole page wider than the screen. The
+  answer wraps now, and the bottom menu and the Add note form stay whole.
+- Nothing about closing a month: only the Owner sees that a month is closed.
+
+### What happens on its own
+- The emails of the 08:00 message stop with the release.
+- A month is closed only when the Owner closes it, from the first month that has an amount.
+
 ## Google Drive: ready for the studio's own Google app (`phase-v55`)
 
 **Not released yet.** Ships on its own tag after its PR run and the proof on staging (`docs/handoff/phase-v55.md`). It
@@ -136,7 +168,7 @@ release that follows. The day-after look: `docs/runbooks/phone-speed.md`. No mig
 ## v4.10.2: Every tap counts (`fix-taps-text`)
 
 **Live since 23 Dec 2026, 07:52 IST** (tag `v4.10.2`, main `b2f3cd46`), after the Owner's walk the same morning
-(`docs/handoff/fix-taps-text-walk.md`). Bug fixes only: no screen is redesigned.
+(`docs/handoff/fix-taps-text-walk.md`). The Owner's first morning message came at 08:00 that day. Bug fixes only: no screen is redesigned.
 
 ### What everyone will notice (Owner, Admins, Crew)
 - **A quick tap never shows an empty page.** Tapped while a page was still opening, the next one could stay blank until

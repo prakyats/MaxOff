@@ -4,6 +4,7 @@ import { type MonthCloseRead, toMonthCloseStates, type WaitingList } from "../do
 import {
   changeRows,
   claimsLine,
+  laterWorkLine,
   closeButtonLabel,
   closedLine,
   closeLink,
@@ -11,11 +12,15 @@ import {
   monthCloseView,
   noteProblem,
   parseCloseMonth,
+  reportRows,
+  savedMonthRows,
+  savedReportLine,
   totalRows,
   versionRows,
   waitingBars,
   waitingRows,
 } from "../domain/month-close-view";
+import type { MonthTotalsRow } from "../domain/revenue";
 
 const SEPT = "2026-09-01";
 
@@ -45,6 +50,7 @@ const read = (over: Partial<MonthCloseRead>): MonthCloseRead => ({
   latest: null,
   versions: [],
   changedSinceClose: null,
+  changedReports: null,
   ...over,
 });
 
@@ -118,6 +124,23 @@ describe("the waiting list", () => {
       "Expense claims for September can still be added until 5 Oct.",
     );
     expect(claimsLine(waiting({ claimsOpen: false }), SEPT)).toBeNull();
+  });
+
+  it("says where work due after the month stays, whatever the month's length", () => {
+    const line = (month: string, today: string) => laterWorkLine(month, today);
+    expect(line("2026-12-01", "2027-01-06")).toBe("Work due after 31 Dec stays in January.");
+    expect(line("2026-11-01", "2026-12-31")).toBe("Work due after 30 Nov stays in December.");
+    expect(line("2027-02-01", "2027-03-01")).toBe("Work due after 28 Feb stays in March.");
+    expect(line("2028-02-01", "2028-03-01")).toBe("Work due after 29 Feb stays in March.");
+  });
+
+  it("names no month when more than one has passed since", () => {
+    expect(laterWorkLine("2026-10-01", "2026-12-22")).toBe(
+      "Work due after 31 Oct stays in its own month.",
+    );
+    expect(laterWorkLine("2025-12-01", "2026-12-22")).toBe(
+      "Work due after 31 Dec stays in its own month.",
+    );
   });
 });
 
@@ -336,7 +359,15 @@ describe("the correction note", () => {
 describe("a Revenue month row's close state (locked page 11)", () => {
   const states = toMonthCloseStates({
     first_priced_month: "2026-08-01",
-    months: [{ month: "2026-10-01", version: 2, first_closed_at: "2026-11-04T05:00:00Z" }],
+    months: [
+      {
+        month: "2026-10-01",
+        version: 2,
+        first_closed_at: "2026-11-04T05:00:00Z",
+        potential: 190000,
+        achieved: 172400,
+      },
+    ],
   });
   const NOW = "2026-12-01";
 
@@ -368,9 +399,107 @@ describe("a Revenue month row's close state (locked page 11)", () => {
     expect(monthRowState("2026-11-01", NOW, nothingPriced)).toBeNull();
   });
 
+  it("shows a closed month at its saved Potential and Achieved, the others as read", () => {
+    const totals = { remaining: 1, closedNotAchieved: 2 } as MonthTotalsRow["totals"];
+    const rows: MonthTotalsRow[] = [
+      { month: "2026-10-01", totals: { ...totals, potential: 190000, achieved: 166400 } },
+      { month: "2026-11-01", totals: { ...totals, potential: 50000, achieved: 10000 } },
+    ];
+    const shown = savedMonthRows(rows, states);
+    expect(shown[0]).toEqual({
+      month: "2026-10-01",
+      totals: { ...totals, potential: 190000, achieved: 172400 },
+    });
+    expect(shown[1]).toBe(rows[1]);
+    // The states could not be read: the rows as they are, as their close words are left out.
+    expect(savedMonthRows(rows, null)).toEqual(rows);
+  });
+
   it("refuses an answer it does not read, without repeating it", () => {
     expect(() => toMonthCloseStates({ months: "x" })).toThrow(
       "The months' close states couldn't be read.",
     );
+  });
+});
+
+describe("a closed month's line on Month, Tasks by person and Client work (22 Dec 2026)", () => {
+  // 2 Dec 2026, 10:00 IST.
+  const saved = { version: 1, savedAt: "2026-12-02T04:30:00+00:00", report: [] };
+
+  it("says the close's day, or the latest correction's, whose figures they are", () => {
+    expect(savedReportLine(saved)).toBe("Closed 2 Dec · saved figures");
+    expect(savedReportLine({ ...saved, version: 3, savedAt: "2026-12-08T04:30:00+00:00" })).toBe(
+      "Corrected 8 Dec · saved figures",
+    );
+  });
+
+  it("gives the day in IST: a close at 23:30 UTC on the 1st is the 2nd's", () => {
+    expect(savedReportLine({ ...saved, savedAt: "2026-12-01T23:30:00+00:00" })).toBe(
+      "Closed 2 Dec · saved figures",
+    );
+  });
+
+  it("says live figures when that version did not keep the reports", () => {
+    expect(savedReportLine({ ...saved, report: null })).toBe("Closed 2 Dec · live figures");
+  });
+});
+
+describe("who moved since the close (22 Dec 2026)", () => {
+  const one = (name: string | null, id = name ?? "x") => ({ id, name });
+
+  it("is a row for each report that moved, in the pages' order, people by first name", () => {
+    expect(
+      reportRows({
+        client_work: [one("Coral Lane Café")],
+        people: [one("Arjun Fernandes"), one("Kiran Rao")],
+        team: [one("Arjun Fernandes")],
+      }),
+    ).toEqual([
+      { key: "team", name: "Month", who: "Arjun" },
+      { key: "people", name: "Tasks by person", who: "Arjun, Kiran" },
+      { key: "client_work", name: "Client work", who: "Coral Lane Café" },
+    ]);
+    expect(reportRows({ team: [], people: [], client_work: [] })).toEqual([]);
+  });
+
+  it("tells two people of one first name apart, and names nobody it doesn't know", () => {
+    const rows = reportRows({
+      team: [one("Ravi Kumar"), one("Ravi Subramaniam"), one("Sana Qureshi"), one(null)],
+      people: [],
+      client_work: [],
+    });
+    expect(rows[0]?.who).toBe("Ravi K, Ravi S, Sana, Someone");
+  });
+
+  it("names five and counts the rest; six are all named", () => {
+    const people = ["Asha", "Divya", "Joel", "Kiran", "Meera", "Sana", "Vikram"].map((n) => one(n));
+    const who = (count: number) =>
+      reportRows({ team: people.slice(0, count), people: [], client_work: [] })[0]?.who;
+    expect(who(6)).toBe("Asha, Divya, Joel, Kiran, Meera, Sana");
+    expect(who(7)).toBe("Asha, Divya, Joel, Kiran, Meera and 2 more");
+  });
+
+  it("says once when the close did not keep them, and does not count it as a change", () => {
+    const rows = reportRows(null);
+    expect(rows).toEqual([
+      {
+        key: "not-saved",
+        name: "Month, Tasks by person, Client work",
+        who: "Not saved with this close. Correct saves them.",
+      },
+    ]);
+    const closed = { closed: true, canClose: false, versions: [v1] };
+    expect(monthCloseView(read({ ...closed, changedReports: null }))).toMatchObject({
+      moved: 0,
+      reports: rows,
+    });
+    expect(
+      monthCloseView(
+        read({
+          ...closed,
+          changedReports: { team: [one("Arjun Fernandes")], people: [], client_work: [] },
+        }),
+      ),
+    ).toMatchObject({ moved: 1, reports: [{ name: "Month", who: "Arjun" }] });
   });
 });

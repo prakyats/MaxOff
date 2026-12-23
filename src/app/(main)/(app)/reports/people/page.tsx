@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { startEarly } from "@/core/lib/start-early";
+import { checkThenRead, startEarly } from "@/core/lib/start-early";
 import { ROLE_LABELS } from "@/core/lib/role-labels";
 import { requirePermission } from "@/core/permissions/server";
 import { systemClock, todayIST } from "@/core/time";
@@ -24,13 +24,16 @@ import {
   PeopleSortControl,
   type PersonLook,
   type PersonTasks,
+  savedPeople,
   sortQuery,
   lateForRows,
 } from "@/modules/reports";
 import { ScrollToHashCard } from "@/modules/reports/components/scroll-to-hash-card";
+import { readSavedReport } from "@/modules/revenue";
 import type { TeamMember } from "@/modules/team";
 
 import { readDirectory } from "../../tasks/reads";
+import { ClosedMonthLink, savedOr } from "../closed-month";
 import { PEOPLE_DESCRIPTION } from "../copy";
 import { CustomRange } from "../custom-range";
 import { PeopleSkeleton } from "./people-skeleton";
@@ -45,18 +48,28 @@ const BASE = "/reports/people";
  * subtotal (the employees' equals the landing's Tasks card). Name order by default; Sort (Name ·
  * Open · Overdue) is a view control. Then the delay patterns (kickoff 9 decision 14). The header,
  * the period switch and Sort paint at once; each section streams in behind a skeleton of its shape.
+ *
+ * **A closed month stays as it was closed** (owner 22 Dec 2026): its rows and its late tasks are the
+ * ones it saved, and the line with its name says so. A week and a custom range are always live.
  */
 export default async function PeopleReportPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [, params] = await Promise.all([requirePermission("reports.all"), searchParams]);
+  const params = await searchParams;
   const today = todayIST();
   const period = parsePeriod(params, today, OWNER_CUSTOM_MAX_DAYS, "month");
   const sort = parsePeopleSort(params);
-  const facts = listPeopleTasks(period.from, period.to);
-  const delays = listDelays(period.from, period.to);
+  const [, closed] = await checkThenRead(
+    requirePermission("reports.all"),
+    period.kind === "month" && period.to < today
+      ? readSavedReport(period.from, "people")
+      : Promise.resolve(null),
+  );
+  const saved = closed && closed.report !== null ? savedPeople(closed.report) : null;
+  const facts = savedOr(saved?.rows, () => listPeopleTasks(period.from, period.to));
+  const delays = savedOr(saved?.late, () => listDelays(period.from, period.to));
   const directory = readDirectory();
   startEarly(facts, delays, directory);
   return (
@@ -67,7 +80,13 @@ export default async function PeopleReportPage({
         description={PEOPLE_DESCRIPTION}
         help={PEOPLE_DESCRIPTION}
       />
-      <PeriodControls period={period} today={today} base={BASE} query={sortQuery(sort)} />
+      <PeriodControls
+        period={period}
+        today={today}
+        base={BASE}
+        query={sortQuery(sort)}
+        line={closed ? <ClosedMonthLink month={period.from} saved={closed} /> : null}
+      />
       {period.kind === "custom" ? (
         <div className="mb-4">
           <CustomRange
@@ -90,7 +109,11 @@ export default async function PeopleReportPage({
         </section>
         <section aria-labelledby="delays-title" className="flex min-w-0 flex-col gap-2">
           <Suspense fallback={<LateTasksSkeleton />}>
-            <DelaysSection delays={delays} facts={facts} />
+            <DelaysSection
+              delays={delays}
+              facts={facts}
+              savedAt={saved && closed ? closed.savedAt : null}
+            />
           </Suspense>
         </section>
       </div>
@@ -110,11 +133,15 @@ async function PeopleSection({
   period: Period;
 }) {
   const [rows, members] = await Promise.all([facts, directory]);
+  // A freelancer is one by the row's own word (a closed month's may have been hired since).
+  const freelancers = new Set(
+    rows.filter((row) => row.engagement === "freelance").map((row) => row.memberId),
+  );
   const looks = new Map<string, PersonLook>(
     members.map((member) => [
       member.id,
       {
-        roleLine: member.engagement === "freelance" ? "Freelancer" : ROLE_LABELS[member.role],
+        roleLine: freelancers.has(member.id) ? "Freelancer" : ROLE_LABELS[member.role],
         avatarFileId: member.avatarFileId,
       },
     ]),
@@ -148,9 +175,12 @@ async function PeopleSection({
 async function DelaysSection({
   delays,
   facts,
+  savedAt,
 }: {
   delays: Promise<DelayFact[]>;
   facts: Promise<PersonTasks[]>;
+  /** When a closed month's figures were saved: an overdue task's days count to it. Null: live. */
+  savedAt: string | null;
 }) {
   const [late, rows] = await Promise.all([delays, facts]);
   const people = new Map(rows.map((row) => [row.memberId, row]));
@@ -158,7 +188,8 @@ async function DelaysSection({
     <LateTasks
       split={lateForRows(late, rows)}
       nameOf={(id) => people.get(id)?.fullName ?? "Someone"}
-      now={systemClock()}
+      now={savedAt === null ? systemClock() : new Date(savedAt)}
+      saved={savedAt !== null}
     />
   );
 }
