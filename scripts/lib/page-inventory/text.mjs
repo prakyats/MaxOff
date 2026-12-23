@@ -31,6 +31,7 @@ export function toText({ role, width, places }, heading) {
         item.slot ? `[${item.slot}]` : "",
         item.of ? `of ${item.of}` : "",
         item.row ? "in a row" : "",
+        item.heard ? "only heard" : "",
       ];
       const list = parts.get(item.part) ?? [];
       list.push(`  ${line.filter(Boolean).join(" ")}`);
@@ -42,8 +43,9 @@ export function toText({ role, width, places }, heading) {
         row.to ? `→ ${row.to}` : "",
         row.slot ? `[${row.slot}]` : "",
       ];
+      const heard = (row.hears ?? []).map((fact) => `  heard in it ${quoted(fact)}`);
       const list = parts.get(row.part) ?? [];
-      list.push(`  ${line.filter(Boolean).join(" ")}`);
+      list.push(`  ${line.filter(Boolean).join(" ")}`, ...heard.map((fact) => `  ${fact}`));
       parts.set(row.part, list);
     }
     for (const [part, lines] of [...parts].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
@@ -52,7 +54,7 @@ export function toText({ role, width, places }, heading) {
   return `${out.join("\n")}\n`;
 }
 
-const TAIL = /(?: → (\S+))?(?: \[([^\]]*)\])?(?: of (\S+))?( in a row)?$/;
+const TAIL = /(?: → (\S+))?(?: \[([^\]]*)\])?(?: of (\S+))?( in a row)?( only heard)?$/;
 
 /** @returns {Pick<Inventory, "role" | "width" | "places">} */
 export function fromText(/** @type {string} */ text) {
@@ -78,10 +80,13 @@ export function fromText(/** @type {string} */ text) {
     if (line.startsWith("address ")) place.address = line.slice(8);
     else if (line.startsWith("title ")) place.title = line.slice(6);
     else if (line.startsWith("-- ")) part = line.slice(3);
-    else if (line.startsWith("  ")) {
+    else if (line.startsWith("    heard in it ")) {
+      const row = place.rows.at(-1);
+      if (row) row.hears = [...(row.hears ?? []), ...inParts(line.slice(16))];
+    } else if (line.startsWith("  ")) {
       const end = line.lastIndexOf("”") + 1;
       const [, kind = "", said = ""] = /^ {2}(\w+) (“.*)$/.exec(line.slice(0, end)) ?? [];
-      const [, to, slot = "", of, row] = TAIL.exec(line.slice(end)) ?? [];
+      const [, to, slot = "", of, row, heard] = TAIL.exec(line.slice(end)) ?? [];
       if (kind === "row") {
         place.rows.push({ part, to: to ?? "", slot, says: inParts(said) });
         continue;
@@ -94,6 +99,7 @@ export function fromText(/** @type {string} */ text) {
         slot,
         ...(of === undefined ? {} : { of }),
         ...(row ? { row: /** @type {const} */ (true) } : {}),
+        ...(heard ? { heard: /** @type {const} */ (true) } : {}),
       });
     }
   }

@@ -172,6 +172,42 @@ describe("what became of each thing", () => {
     expect(went).toMatchObject({ status: "moved", now: "/leave" });
   });
 
+  it("says when words became a picture that only a screen reader still names", () => {
+    const name = { name: "Leave requested", part: "Team today" };
+    expect(
+      said(
+        [{ page: "/today", items: [name] }],
+        [{ page: "/today", items: [{ ...name, heard: true }] }],
+      ),
+    ).toEqual([
+      {
+        status: "heard",
+        what: "Leave requested",
+        now: "a picture, or nothing to see: only a screen reader still says it",
+        taps: 0,
+      },
+    ]);
+  });
+
+  it("finds a name on a line that became the person's photo", () => {
+    const line = { part: "Attention", to: "/tasks/:id" };
+    const items = [{ name: "<length> late", part: "Attention", row: true as const }];
+    const live = {
+      page: "/today",
+      items,
+      rows: [{ ...line, says: ["<length> late", "{person}", "{task}"], hears: ["{person}"] }],
+    };
+    const calm = {
+      page: "/today",
+      items,
+      rows: [{ ...line, says: ["<length> late", "{task}"], hears: ["{person}"] }],
+    };
+    expect(said([live], [live])).toEqual([]);
+    expect(said([live], [calm]).map(({ status, what }) => [status, what])).toEqual([
+      ["heard", "{person}"],
+    ]);
+  });
+
   it("does not take one word on another page for the same thing: gone, and where to look", () => {
     const edit = { kind: "button", name: "Edit" };
     expect(
@@ -461,10 +497,11 @@ describe("the saved inventory", () => {
           { kind: "heading", name: "Today" },
           { kind: "link", name: "Open “Asha’s” list → all", to: "/tasks?x=:id", part: "Needs you" },
           { name: "# overdue", part: "My clients", slot: "row", of: "/clients/:id", row: true },
+          { name: "On leave", part: "My clients", slot: "row", row: true, heard: true },
         ],
         rows: [
           { part: "My clients", to: "/clients/:id", slot: "row", says: ["# overdue", "{client}"] },
-          { part: "", to: "", slot: "", says: ["a + b", "c"] },
+          { part: "", to: "", slot: "", says: ["a + b", "c"], hears: ["{person}", "On leave"] },
         ],
       },
       {

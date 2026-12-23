@@ -23,6 +23,8 @@ export async function makeFiles(studio, { task, note, missed }) {
   const { owner, admin, staff } = studio.people;
   const { iso } = clockOf(istDay());
   const later = new Date(Date.parse(iso(0)) + 86_400_000).toISOString();
+  // "Looks finished" and "Stuck" count minutes from these: long past in every reading.
+  const old = { created_at: iso(-90), updated_at: iso(-80) };
   await db.insert("drive_account", {
     org_id: orgId,
     google_email: "studio-drive@example.com",
@@ -46,6 +48,7 @@ export async function makeFiles(studio, { task, note, missed }) {
       relative_path: "",
       account_sub: ACCOUNT,
       drive_checked_at: later,
+      ...old,
       ...row,
     });
   let drive = 0;
@@ -115,6 +118,7 @@ export async function makeFiles(studio, { task, note, missed }) {
         uploader_id: who,
         account_sub: ACCOUNT,
         drive_checked_at: later,
+        ...old,
         ...row,
       });
     await sent(sam, inDrive("IMG_0419.MOV", 720_000_000));
@@ -224,6 +228,7 @@ export async function makeFiles(studio, { task, note, missed }) {
       uploader_id: sender.id,
       account_sub: ACCOUNT,
       drive_checked_at: later,
+      ...old,
       ...inDrive("room tone.wav", 41_000_000),
     });
   }

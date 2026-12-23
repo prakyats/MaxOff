@@ -15,6 +15,8 @@
  *   commits?: boolean,    // a submit or a solid commit button
  *   off?: boolean,        // disabled
  *   on?: boolean,         // chosen: a tab, a filter, a box
+ *   seen?: string,        // the part of its name the eye reads, when the rest is only heard
+ *   heard?: boolean,      // nothing of it is read by the eye: a picture's or an icon's own words
  *   shell?: boolean,      // part of the frame round every page
  * }} Thing
  */
@@ -82,6 +84,33 @@ export function readPage({ inLayer, from = 1 }) {
     };
     walk(node);
     return tidy(out);
+  };
+  /** Words for a screen reader alone: a box of one pixel, cut to nothing. */
+  const unseen = (/** @type {Element} */ el) => {
+    const { width, height } = el.getBoundingClientRect();
+    return width <= 1 && height <= 1;
+  };
+  const heardIn = (/** @type {Element} */ el) =>
+    [...el.querySelectorAll(".sr-only")].filter(
+      (inner) => unseen(inner) && !hidden(inner) && inner.closest("input, [role='img']") === null,
+    );
+  /** The text the eye sees. */
+  const seenIn = (/** @type {Element} */ el) => {
+    const parts = heardIn(el);
+    if (parts.length === 0) return textOf(el);
+    let text = "";
+    const walk = (/** @type {Element} */ at) => {
+      for (const child of at.childNodes) {
+        if (child instanceof Element && parts.includes(child)) text += " ";
+        else if (child instanceof Element && parts.some((part) => child.contains(part))) {
+          text += " ";
+          walk(child);
+          text += " ";
+        } else text += textOf(child) ? ` ${textOf(child)} ` : " ";
+      }
+    };
+    walk(el);
+    return tidy(text);
   };
   const byIds = (/** @type {string | null} */ ids) =>
     ids
@@ -184,21 +213,37 @@ export function readPage({ inLayer, from = 1 }) {
     }
     return "";
   };
+  const plainWords = (/** @type {string} */ text) =>
+    ` ${text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()} `;
   const add = (
     /** @type {Element} */ el,
     /** @type {string} */ kind,
     /** @type {string} */ name,
     /** @type {Partial<Thing>} */ more = {},
   ) => {
-    things.push({
-      kind,
-      name,
-      at: placeOf(el),
-      row: rowOf(el),
-      slot: slotOf(el),
-      ...(!inLayer && el.closest(SHELL) ? { shell: true } : {}),
-      ...more,
-    });
+    /** @type {Pick<Thing, "seen" | "heard">} */
+    const eye = {};
+    if (kind !== "field" && kind !== "choice" && kind !== "select") {
+      const seen = unseen(el) || el.closest(".sr-only") ? "" : seenIn(el);
+      const words = plainWords(name);
+      if (!plainWords(seen).includes(words)) {
+        // "Show all 12" with "Leave requested" for a screen reader after it is read as "Show all 12".
+        if (seen !== "" && words.includes(plainWords(seen))) eye.seen = seen;
+        else eye.heard = true;
+      }
+    }
+    const spot = { at: placeOf(el), row: rowOf(el), slot: slotOf(el) };
+    const shell = !inLayer && el.closest(SHELL) ? { shell: true } : {};
+    things.push({ kind, name, ...spot, ...shell, ...eye, ...more });
+    // What only a screen reader hears of it, on its own.
+    if (eye.seen !== undefined && !el.hasAttribute("aria-label"))
+      for (const part of heardIn(el)) {
+        const text = textOf(part);
+        if (text) things.push({ kind: "text", name: text, ...spot, ...shell, heard: true });
+      }
   };
 
   const kindOf = (/** @type {Element} */ el) => {
@@ -234,11 +279,6 @@ export function readPage({ inLayer, from = 1 }) {
     (el instanceof HTMLInputElement && /^(checkbox|radio)$/.test(el.type) && el.checked) ||
     // A view kept in the address; in the menu it only says which page this is.
     (/^(page|true)$/.test(el.getAttribute("aria-current") ?? "") && !el.closest(SHELL));
-  const plainWords = (/** @type {string} */ text) =>
-    ` ${text
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim()} `;
   /** A control's own lines of text: the first is its name, the others are facts of its row. */
   const lines = (/** @type {Element} */ el) => {
     /** @type {string[]} */
@@ -322,7 +362,8 @@ export function readPage({ inLayer, from = 1 }) {
           ? { commits: true }
           : {}),
         ...(el.matches(":disabled, [aria-disabled='true'], [data-disabled]") ? { off: true } : {}),
-        ...(isOn(el) ? { on: true } : {}),
+        // Which option of a form is chosen is the record's own, so data.
+        ...(kind !== "option" && isOn(el) ? { on: true } : {}),
       });
       // What stands on it to be read, when its spoken name is another: "Everyone" on "Today's
       // attendance: everyone today".

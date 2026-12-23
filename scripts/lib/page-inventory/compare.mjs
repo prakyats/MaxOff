@@ -12,7 +12,7 @@
 /** @typedef {{ place: Place, item: Item }} Spot */
 /**
  * @typedef {{
- *   status: "gone" | "unseen" | "moved" | "reworded" | "fewer" | "number",
+ *   status: "gone" | "unseen" | "moved" | "heard" | "reworded" | "fewer" | "number",
  *   page: string, place: string, part: string, what: string, kind: string,
  *   now: string, taps: number | null, beside?: string,
  * }} Finding `beside`: what it stood with in one row, when only that is lost; "unseen": it stood behind
@@ -25,6 +25,8 @@ const PRESSED = new Set(["button", "tab", "item", "select", "choice", "field", "
 const isText = (/** @type {Item} */ item) => item.to === undefined && !PRESSED.has(item.kind);
 /** The buttons every sheet and dialog has: gone with it, never worth a line of their own. */
 const EVERY_LAYER = /^(cancel|close|back|discard|keep editing)$/i;
+
+const HEARD = "a picture, or nothing to see: only a screen reader still says it";
 
 /** Words only: a capital, a dot, a quote or an arrow is no difference. */
 export const bare = (/** @type {string} */ text) =>
@@ -193,7 +195,8 @@ function matchPlace(/** @type {Place} */ place, /** @type {Place | undefined} */
         (item.part === other.part ? 8 : samePart(item.part, other.part) ? 6 : 0) +
         (item.slot !== "" && item.slot === other.slot ? 3 : 0) +
         ((item.of ?? "") === (other.of ?? "") ? 1 : 0) +
-        (item.kind === other.kind ? 0.5 : 0);
+        (item.kind === other.kind ? 0.5 : 0) +
+        (item.heard === other.heard ? 0.25 : 0);
       pairs.push({ live: item, fresh: other, score });
     }
   }
@@ -404,12 +407,21 @@ export function compare(live, fresh) {
         ) {
           same += 1;
           here.add(`${item.part}|${bare(item.name)}`);
+          if (!item.heard && other.heard) {
+            findings.push({
+              status: "heard",
+              ...finding(item),
+              now: HEARD,
+              taps: 0,
+            });
+          }
           if (
             item.numbers &&
             other.numbers &&
             item.numbers.join() !== other.numbers.join() &&
             // The bell counts down as its alerts are opened: another number after every page.
-            !(item.to ?? item.of ?? "").startsWith("/notifications")
+            !/bell/.test(item.slot) &&
+            !(item.to ?? "").startsWith("/notifications")
           ) {
             const gone = item.numbers.filter((each) => !other.numbers?.includes(each));
             const come = other.numbers.filter((each) => !item.numbers?.includes(each));
@@ -589,15 +601,16 @@ export function compare(live, fresh) {
             )
             .map((other) => ({ place: other, item: /** @type {Item} */ (other.items[0]) }));
           const full = nearest(page, spots);
+          const heard = (best.row.hears ?? []).map(said).includes(words);
           findings.push({
-            status: full ? "moved" : "gone",
+            status: heard ? "heard" : full ? "moved" : "gone",
             page,
             place: placeName(place),
             part: row.part,
             what: plainFact(fact),
             kind: "row",
-            now: full ? whereIs(page, full.place) : "",
-            taps: full?.taps ?? null,
+            now: heard ? HEARD : full ? whereIs(page, full.place) : "",
+            taps: heard ? 0 : (full?.taps ?? null),
             beside: row.says
               .filter((_, at) => at !== index && !missing.includes(at))
               .map(plainFact)
@@ -650,6 +663,7 @@ export function compare(live, fresh) {
 const SECTIONS = /** @type {const} */ ([
   ["gone", "GONE"],
   ["unseen", "Not seen: the button is still there, what it opens was not read. Look by hand"],
+  ["heard", "Not to be read any more: only a screen reader still says it"],
   ["moved", "Moved"],
   ["reworded", "Reworded"],
   ["fewer", "Still there, but fewer (rows shown, or the same words said twice in one part)"],
@@ -763,7 +777,7 @@ export function table(parts, names) {
     `# ${names.live} → ${names.fresh}`,
     "",
     ...(names.note ? [names.note, ""] : []),
-    `**Gone ${count("gone")} · moved ${count("moved")} · reworded ${count("reworded")}** · not seen ${count("unseen")} · fewer ${count("fewer")} · other number ${count("number")} · the same ${parts.reduce((sum, part) => sum + part.comparison.same, 0)} (each role and width counted).`,
+    `**Gone ${count("gone")} · moved ${count("moved")} · reworded ${count("reworded")}** · only heard ${count("heard")} · not seen ${count("unseen")} · fewer ${count("fewer")} · other number ${count("number")} · the same ${parts.reduce((sum, part) => sum + part.comparison.same, 0)} (each role and width counted).`,
     "",
   ];
   const rows = (/** @type {typeof sorted} */ part) => {

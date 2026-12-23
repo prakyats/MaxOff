@@ -14,11 +14,13 @@ import { watchWork } from "./work.mjs";
  * @typedef {{ read(text: string): string, numbers(text: string): string[] }} Words
  * @typedef {{
  *   kind: string, name: string, to?: string, part: string, slot: string, of?: string,
- *   row?: true, numbers?: string[],
+ *   row?: true, heard?: true, numbers?: string[],
  * }} Item one thing in one spot: the same words in two parts of a page are two items. `of`: what its
  *   row opens, so "3 overdue" of a client is not taken for a task's; `row`: it stands in a row;
+ *   `heard`: only a screen reader says it, the eye sees a picture or nothing;
  *   `numbers`: the counts and amounts it said, as they stood
- * @typedef {{ part: string, to: string, slot: string, says: string[] }} Row
+ * @typedef {{ part: string, to: string, slot: string, says: string[], hears?: string[] }} Row `says`:
+ *   what the eye reads in it; `hears`: what only a screen reader says of its pictures
  * @typedef {{
  *   page: string, address: string, opened: string[], title: string, items: Item[], rows: Row[],
  *   lines: Record<string, number>,
@@ -52,7 +54,7 @@ export function readable(
 ) {
   /** @type {Map<string, Item>} */
   const items = new Map();
-  /** @type {Map<number, { part: string, to: string, slot: string, says: Set<string> }>} */
+  /** @type {Map<number, { part: string, to: string, slot: string, says: Set<string>, hears: Set<string> }>} */
   const rows = new Map();
   /** @type {Map<number, string>} */
   const opens = new Map();
@@ -65,9 +67,9 @@ export function readable(
     const to = thing.to === undefined ? undefined : addressOf(thing.to, base);
     const of = opens.get(thing.row);
     // A control is named by its first fact; what else it says stands beside it ("Show all 12 · 1 on leave").
-    const facts = factsOf(thing.name)
+    const facts = factsOf(thing.seen ?? thing.name)
       .map((fact) => ({ name: words.read(fact), numbers: words.numbers(fact) }))
-      .filter(({ name }) => name !== "");
+      .filter(({ name }) => /[\p{L}\p{N}#]/u.test(name));
     for (const [index, { name, numbers }] of facts.entries()) {
       // A button that can't be pressed, a view that is not the one a page opens with: another thing.
       const state = index > 0 ? "" : thing.off ? " (off)" : thing.on ? " (on)" : "";
@@ -80,6 +82,7 @@ export function readable(
         slot: thing.slot,
         ...((index > 0 || to === undefined) && (to ?? of) ? { of: to ?? of ?? "" } : {}),
         ...(thing.row === 0 ? {} : { row: /** @type {const} */ (true) }),
+        ...(thing.heard ? { heard: /** @type {const} */ (true) } : {}),
       };
       const key = JSON.stringify(item);
       const all = [
@@ -89,10 +92,16 @@ export function readable(
       items.set(key, all.length > 0 ? { ...item, numbers: [...new Set(all)].sort() } : item);
     }
     if (thing.row === 0) continue;
-    const row = rows.get(thing.row) ?? { part, to: "", slot: thing.slot, says: new Set() };
+    const row = rows.get(thing.row) ?? {
+      part,
+      to: "",
+      slot: thing.slot,
+      says: new Set(),
+      hears: new Set(),
+    };
     if (to && !row.to) row.to = to;
     for (const [index, { name }] of facts.entries()) {
-      row.says.add(
+      (thing.heard ? row.hears : row.says).add(
         index > 0 || thing.kind === "text" || thing.kind === "link" ? name : `[${name}]`,
       );
     }
@@ -106,8 +115,15 @@ export function readable(
     if (row.says.size === 0) continue;
     lines[row.part] = (lines[row.part] ?? 0) + 1;
     if (row.says.size < 2) continue;
-    const shape = { part: row.part, to: row.to, slot: row.slot, says: [...row.says].sort() };
-    shapes.set(JSON.stringify([shape.part, shape.to, shape.says]), shape);
+    const hears = [...row.hears].filter((fact) => !row.says.has(fact)).sort();
+    const shape = {
+      part: row.part,
+      to: row.to,
+      slot: row.slot,
+      says: [...row.says].sort(),
+      ...(hears.length > 0 ? { hears } : {}),
+    };
+    shapes.set(JSON.stringify([shape.part, shape.to, shape.says, hears]), shape);
   }
   return {
     items: [...items.values()].sort(inOrder),
@@ -129,6 +145,9 @@ async function look(/** @type {Page} */ page, /** @type {boolean} */ inLayer) {
   nextRef = Math.max(nextRef, found.next);
   return found;
 }
+
+/** "Checking their day…": the page is still looking something up. */
+const LOOKING_UP = /^(checking|loading|looking up|reading|getting) .*…$/i;
 
 /** What the lock stopped since it was last asked (`lock.mjs`), in the page. */
 function takeStopped() {
@@ -285,7 +304,8 @@ export async function startWalk({
     /** @type {Set<string>} */
     const listed = new Set();
 
-    const worker = async () => {
+    /** A tab of its own for each page: a tab remembers where it came from ("Back to Approvals"). */
+    const newTool = async () => {
       const page = await context.newPage();
       /** What is on its way, by when it set off. @type {Map<import("@playwright/test").Request, number>} */
       const busy = new Map();
@@ -301,7 +321,7 @@ export async function startWalk({
       page.on("requestfailed", over);
       // A request cut off by the next page never says that it ended; none is waited for longer than this.
       const waitedFor = () => [...busy.values()].some((since) => performance.now() - since < 3_000);
-      const tool = {
+      return {
         page,
         /**
          * At rest: nothing on its way, nothing loading or moving, unchanged for `calm` ms; after a
@@ -327,15 +347,18 @@ export async function startWalk({
           return null;
         },
       };
+    };
+    const worker = async () => {
       for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
         const { path, page: name } = next;
+        const tool = await newTool();
         await visit(tool, path, name).catch((error) => {
           warnings.push(
             `${name}: ${String(error instanceof Error ? error.message : error).split("\n")[0]}`,
           );
         });
+        await tool.page.close();
       }
-      await page.close();
     };
 
     /** @type {Map<string, string>} */
@@ -457,7 +480,7 @@ export async function startWalk({
         window.scrollTo(0, 0);
       });
       await tool.settled(100);
-      const view = await look(page, false);
+      const view = await readAtRest(tool, false, where);
       const shell = view.things.filter((thing) => thing.shell);
       const own = view.things.filter((thing) => !thing.shell);
       keep(where, [], view.title, own);
@@ -563,10 +586,15 @@ export async function startWalk({
           await reopen(tool, home);
           continue;
         }
-        let after = (await tool.settled(70, before)) ?? (await page.evaluate(pageMark));
+        const rest = await tool.settled(70, before);
+        if (!rest) warnings.push(`${here}: "${name}" never came to rest`);
+        let after = rest ?? (await page.evaluate(pageMark));
         // A menu that closed may only make way for the dialog its item opens.
-        if (after.layers < before.layers)
-          after = (await tool.settled(150)) ?? (await page.evaluate(pageMark));
+        if (after.layers < before.layers) {
+          const next = await tool.settled(150);
+          if (!next) warnings.push(`${here}: what "${name}" opens never came to rest`);
+          after = next ?? (await page.evaluate(pageMark));
+        }
         for (const tried of await page.evaluate(takeStopped)) {
           // The app says by itself, a while after it opens, that it is open: no doing of this press.
           if (!tried.endsWith("/api/app-report")) stopped.add(`${here}: "${name}" tried ${tried}`);
@@ -584,7 +612,7 @@ export async function startWalk({
           after.layers > before.layers ||
           (inLayer && after.layers > 0 && !(await sameLayer(page, target)))
         ) {
-          const view = await look(page, true);
+          const view = await readAtRest(tool, true, `${here} › ${name}`);
           if (follow)
             for (const inside of view.things) if (inside.to !== undefined) queueUp(inside.to);
           const face = JSON.stringify([
@@ -621,7 +649,7 @@ export async function startWalk({
           }
         } else if (standing(after) !== standing(before)) {
           // The page itself changed: a tab, a view, a list opened out. Only what was not there is listed.
-          const view = await look(page, inLayer);
+          const view = await readAtRest(tool, inLayer, `${here} › ${name}`);
           // Listed against the page as it opens, so the list is the same whatever was opened before it.
           const own = inLayer ? new Set(things.map(keyOf)) : home.own;
           const fresh = view.things.filter((inside) => !inside.shell && !own.has(keyOf(inside)));
@@ -638,6 +666,23 @@ export async function startWalk({
         // In a part folded out on the page: back to that, not to the page as it opened.
         else await putBack(tool, home, trail.length > 0 ? before : home.mark);
       }
+    };
+
+    /** What a place says, read again while it still says that it is looking something up. */
+    const readAtRest = async (
+      /** @type {Tool} */ tool,
+      /** @type {boolean} */ inLayer,
+      /** @type {string} */ here,
+    ) => {
+      const waits = (/** @type {{ things: Thing[] }} */ view) =>
+        view.things.some(({ name }) => LOOKING_UP.test(name));
+      let view = await look(tool.page, inLayer);
+      for (let tries = 0; tries < 3 && waits(view); tries += 1) {
+        await tool.settled(150);
+        view = await look(tool.page, inLayer);
+      }
+      if (waits(view)) warnings.push(`${here}: read while it was still looking something up`);
+      return view;
     };
 
     /** "" when it took the press, else why not: gone since, or what stands over it. */

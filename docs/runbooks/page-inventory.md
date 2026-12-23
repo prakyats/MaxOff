@@ -40,6 +40,8 @@ into the same folder.
 | Word | It means |
 |---|---|
 | **GONE** | That role can't find it anywhere any more. It needs the owner's yes before the release. |
+| **Not seen** | The button that opened it is still there, but this reading did not see what it opens now. Look by hand. |
+| **Not to be read any more** | A picture, an icon or nothing stands there now; only a screen reader still says the words (a name that became a photo). |
 | **Moved** | Off its place, but the role still reaches it: on which page, and in how many taps from where it was. |
 | **Reworded** | The same address or the same control, in other words. |
 | **Fewer** | A part lists fewer rows before it folds, or says the same words once instead of twice. |
@@ -51,7 +53,10 @@ into the same folder.
   the rest. That is how "3 open tasks · 1 overdue" turning into one of the two is found.
 - "The words are gone; “…” opens the same page": the link is there, the figure it said is not.
 - "The same words stand in …, perhaps for something else": one or two plain words ("Edit") prove nothing. Look there.
-- Under the table: what is new, folded.
+- "As before": the other place had it in the live build too; it went from one of two.
+- "(on)" and "(off)": the view, tab or box that is chosen as the page opens, and a button that can't be pressed. A changed
+  default shows as reworded.
+- Under the table, folded: the guide's texts, what is new, and the buttons of the live build the tool did not open.
 
 ## What it reads, and how
 
@@ -72,12 +77,12 @@ into the same folder.
 
 - What a button **does** once pressed for real, and calculations. Table 2 of the owner's rule (calculations, order,
   alerts, permissions) is made by hand.
-- Order on the page, colours, sizes, and pictures without a name.
+- Order on the page, colours, sizes, pictures without a name, and what shows only while the mouse is over something.
 - Steps behind a filled form (New project's second step), messages after saving, and errors.
 - What a button opens that the source does not prove safe: it is listed, not opened (`notOpened`).
-- Only four of the same kind are opened: a month's days, the guide's topics, the rows of one list. What a task's Chat and
-  History say is read on three of its states.
-- A state no row has, other months than this and the last, and the Start-day prompt.
+- Only four of the same kind are opened: a month's days, the rows of one list. What a task's Chat and History say is read
+  on three of its states.
+- A state no row has, and other months than this and the last.
 - The signed-out pages and the client's upload page.
 
 ## The permanent test
