@@ -14,6 +14,7 @@ import { toast } from "sonner";
 
 import type { Result } from "@/core/errors/result";
 import { cn } from "@/core/lib/utils";
+import { businessDateProblem } from "@/core/time/business-date";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
@@ -150,6 +151,7 @@ export function ItemSheet({
   const [notes, setNotes] = useState("");
   const [planned, setPlanned] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [plannedError, setPlannedError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   // A stage's tick on its way (its box waits; the toast offers Undo).
@@ -245,18 +247,22 @@ export function ItemSheet({
     setNotes(current.notes ?? "");
     setPlanned(current.plannedDate ?? "");
     setSaveError(null);
+    setPlannedError(null);
     setEditingId(current.id);
   }
 
   async function save() {
+    const dateChanged = current.rules.editAll && planned !== (current.plannedDate ?? "");
+    const wrongDate =
+      dateChanged && planned !== "" ? businessDateProblem(planned, "Pick a date.") : null;
+    setPlannedError(wrongDate);
+    if (wrongDate) return;
     setSaving(true);
     const result = await updateItem({
       itemId: current.id,
       ...(title !== current.title ? { title } : {}),
       ...(notes !== (current.notes ?? "") ? { notes } : {}),
-      ...(current.rules.editAll && planned !== (current.plannedDate ?? "")
-        ? { plannedDate: planned || null }
-        : {}),
+      ...(dateChanged ? { plannedDate: planned || null } : {}),
     });
     setSaving(false);
     if (!result.ok) {
@@ -421,12 +427,19 @@ export function ItemSheet({
                 )}
               </FormField>
               {current.rules.editAll ? (
-                <FormField label="Planned date" hint="Optional. Overdue once it has passed.">
+                <FormField
+                  label="Planned date"
+                  hint="Optional. Overdue once it has passed."
+                  error={plannedError ?? undefined}
+                >
                   {(control) => (
                     <DateInput
                       {...control}
                       value={planned}
-                      onChange={(event) => setPlanned(event.target.value)}
+                      onChange={(event) => {
+                        setPlanned(event.target.value);
+                        setPlannedError(null);
+                      }}
                     />
                   )}
                 </FormField>
