@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   additionalLeaveWords,
   teamFacts,
+  undecidedAtCloseWords,
   waitingWords,
   dayFigure,
   type MonthSummary,
@@ -38,6 +39,14 @@ const SUMMARY: MonthSummary = {
   creditsUsed: 1.5,
   creditsExpired: 0.5,
 };
+
+describe("a closed month's undecided days (22 Dec 2026)", () => {
+  it("are said as they were at the close", () => {
+    expect(undecidedAtCloseWords(0.5)).toBe("½ day not decided at close");
+    expect(undecidedAtCloseWords(1)).toBe("1 day not decided at close");
+    expect(undecidedAtCloseWords(2.5)).toBe("2½ days not decided at close");
+  });
+});
 
 describe("dayFigure", () => {
   it("writes halves as ½, never as decimals", () => {

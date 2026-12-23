@@ -144,6 +144,32 @@ export const MEMBER_ROUTES = [
       "month-close-versions",
     ],
   },
+  // 22 Dec 2026: last month on the three reports a close saves. An ended month first asks for its
+  // saved report, then reads live when it was not closed: the longer of its two ways.
+  {
+    name: "/reports/month (last month)",
+    path: "/reports/month?month=:endedMonth",
+    roles: ["owner"],
+    needs: ["endedMonth"],
+    what: "ended month",
+    landmark: ["team-month", "empty-state"],
+  },
+  {
+    name: "/reports/people (last month)",
+    path: "/reports/people?period=month&at=:endedMonth-01",
+    roles: ["owner"],
+    needs: ["endedMonth"],
+    what: "ended month",
+    landmark: ["people-report"],
+  },
+  {
+    name: "/reports/client-work (last month)",
+    path: "/reports/client-work?period=month&at=:endedMonth-01",
+    roles: ["owner"],
+    needs: ["endedMonth"],
+    what: "ended month",
+    landmark: ["client-work-report"],
+  },
   // v3.6 (advisor 3 Dec 2026): the Owner's Month report, so a release that changes its reads (v3.6:
   // the day strips, the directory's photos) is measured head against base like every route.
   {

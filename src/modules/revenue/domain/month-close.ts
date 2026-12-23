@@ -177,7 +177,8 @@ const snapshotTotals = z.object({
 /**
  * `month_close_states`' answer (v3.5; the locked Reports design, page 11): for Revenue's six
  * month rows, the organization's first priced month and, for each closed month of the six, its
- * latest version and the time of its first close. Months only, never an amount.
+ * latest version, the time of its first close and that version's Potential and Achieved, so the
+ * row says what the closed month's page says (22 Dec 2026).
  */
 const monthCloseStatesSchema = z.object({
   first_priced_month: z.iso.date().nullable(),
@@ -186,6 +187,8 @@ const monthCloseStatesSchema = z.object({
       month: z.iso.date(),
       version: z.number().int().positive(),
       first_closed_at: z.string(),
+      potential: amount,
+      achieved: amount,
     }),
   ),
 });
@@ -193,7 +196,10 @@ const monthCloseStatesSchema = z.object({
 /** The six rows' close states: a closed month by its `YYYY-MM`. */
 export type MonthCloseStates = {
   firstPricedMonth: string | null;
-  closed: ReadonlyMap<string, { version: number; firstClosedAt: string }>;
+  closed: ReadonlyMap<
+    string,
+    { version: number; firstClosedAt: string; potential: number; achieved: number }
+  >;
 };
 
 export function toMonthCloseStates(data: unknown): MonthCloseStates {
@@ -204,10 +210,52 @@ export function toMonthCloseStates(data: unknown): MonthCloseStates {
     closed: new Map(
       parsed.data.months.map((row) => [
         row.month.slice(0, 7),
-        { version: row.version, firstClosedAt: row.first_closed_at },
+        {
+          version: row.version,
+          firstClosedAt: row.first_closed_at,
+          potential: row.potential,
+          achieved: row.achieved,
+        },
       ]),
     ),
   };
+}
+
+/**
+ * The three reports a closed month keeps beside its revenue (owner 22 Dec 2026, "a closed month
+ * stays as you closed it"), by their keys in the document: `team` is Month's, `people` Tasks by
+ * person's, `client_work` Client work's. None holds an amount.
+ */
+export const SAVED_REPORTS = ["team", "people", "client_work"] as const;
+export type SavedReportName = (typeof SAVED_REPORTS)[number];
+
+/** One saved report of a closed month (`month_saved_report`), from its latest version. */
+export type SavedReport = {
+  version: number;
+  /** When that version was saved: the close, or the latest correction. */
+  savedAt: string;
+  /**
+   * The rows as they were stored, for the module they belong to to read. Null: the version was
+   * saved before the reports were kept, so its page stays live.
+   */
+  report: unknown;
+};
+
+const savedReportSchema = z
+  .object({
+    version: z.number().int().positive(),
+    saved_at: z.string(),
+    report: z.unknown(),
+  })
+  .nullable();
+
+/** `month_saved_report`'s answer; null: the month is not closed. */
+export function toSavedReport(data: unknown): SavedReport | null {
+  const parsed = savedReportSchema.safeParse(data);
+  if (!parsed.success) throw new Error("A closed month's saved report couldn't be read.");
+  if (parsed.data === null) return null;
+  const { version, saved_at, report } = parsed.data;
+  return { version, savedAt: saved_at, report: report ?? null };
 }
 
 export const monthSnapshotsSchema = z.object({
@@ -525,6 +573,15 @@ const changedSinceCloseSchema = z.object({
   totals: z.array(z.object({ key: z.enum(TOTAL_KEYS), before: amountOrNull, after: amountOrNull })),
 });
 
+/** Who moved since the close in each of the three saved reports; null: not saved with it. */
+const movedSchema = z.array(z.object({ id: uuid, name: z.string().nullable() })).nullable();
+const changedReportsSchema = z.object({
+  team: movedSchema,
+  people: movedSchema,
+  client_work: movedSchema,
+});
+export type ChangedReports = z.output<typeof changedReportsSchema>;
+
 const waitingSchema = z
   .object({
     attendance: z.number(),
@@ -602,6 +659,7 @@ const monthCloseReadSchema = z
       .nullable(),
     versions: z.array(versionSchema),
     changed_since_close: changedSinceCloseSchema.nullable(),
+    changed_reports: changedReportsSchema.nullable(),
   })
   .transform((read) => ({
     month: read.month,
@@ -622,13 +680,15 @@ const monthCloseReadSchema = z
       : null,
     versions: read.versions,
     changedSinceClose: read.changed_since_close,
+    changedReports: read.changed_reports,
   }));
 export type MonthCloseRead = z.output<typeof monthCloseReadSchema>;
 
 /**
  * `month_close_read`'s JSON as the app's shape. A month not closed has `waiting` (null before
- * the first priced month) and no snapshot; a closed one has `latest`, `versions` and
- * `changedSinceClose`, and no waiting list. The error never repeats a value: a report carries no
+ * the first priced month) and no snapshot; a closed one has `latest`, `versions`,
+ * `changedSinceClose` and `changedReports` (null when closed before the reports were kept), and no
+ * waiting list. The error never repeats a value: a report carries no
  * money (ARCHITECTURE §18.2).
  */
 export function toMonthCloseRead(value: unknown): MonthCloseRead {

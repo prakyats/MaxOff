@@ -1,7 +1,9 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import { cn } from "@/core/lib/utils";
+import { PagerMiddle } from "@/core/ui/composites/pager-middle";
 import { ViewLink } from "@/core/ui/composites/view-link";
+
 import {
   monthOf,
   nextPeriod,
@@ -23,6 +25,7 @@ export function PeriodControls({
   today,
   base = "/reports",
   query,
+  line,
 }: {
   period: Period | null;
   today: string;
@@ -30,6 +33,8 @@ export function PeriodControls({
   base?: string;
   /** More of the address to keep, e.g. Client work's "view=admin". */
   query?: string | undefined;
+  /** A line with the period's name (a closed month's, owner 22 Dec 2026); none: nothing changes. */
+  line?: React.ReactNode;
 }) {
   const kinds = [
     { kind: "week", label: "Week", href: periodHref(weekOf(today as Period["from"]), base, query) },
@@ -50,6 +55,11 @@ export function PeriodControls({
   ] as const;
   const before = period && period.kind !== "custom" ? previousPeriod(period) : null;
   const after = period ? nextPeriod(period, today as Period["from"]) : null;
+  const name = period ? (
+    <span className="text-sm font-medium" data-slot="report-period-label">
+      {periodLabel(period, today as Period["from"])}
+    </span>
+  ) : null;
   return (
     <div className="mb-4 flex flex-col gap-3" data-slot="report-period">
       <nav
@@ -89,9 +99,7 @@ export function PeriodControls({
               <ChevronLeftIcon className="size-4" aria-hidden />
             </ViewLink>
           ) : null}
-          <span className="text-sm font-medium" data-slot="report-period-label">
-            {periodLabel(period, today as Period["from"])}
-          </span>
+          {line ? <PagerMiddle name={name} line={line} /> : name}
           {after ? (
             <ViewLink
               href={periodHref(after, base, query)}

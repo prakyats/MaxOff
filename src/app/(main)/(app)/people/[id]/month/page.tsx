@@ -73,7 +73,8 @@ export default async function PersonMonthPage({
   const seesExpenses = can(viewer.role, "expenses.decide");
   const range = monthRange(month);
   // v3.12 (locked design): the month calendar reads the day strips' words (the Month row's own
-  // read, so the two always agree) and the late starts' clock times, beside the summary.
+  // read, so the two agree; a closed month's row keeps the words it saved, 22 Dec 2026) and the
+  // late starts' clock times, beside the summary.
   // Claims (owner, 8 Dec): the month's, plus every approved claim still unpaid from other months.
   // v3.15 M2 (owner, 10 Dec 2026): "1 open · 1 overdue" on their tasks card, from Tasks by
   // person's own read (`report_people_v2`, the Owner's), so the two always agree.
