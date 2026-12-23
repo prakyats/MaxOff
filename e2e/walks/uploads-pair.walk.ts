@@ -12,11 +12,14 @@ import { photos } from "./uploads-steps";
 
 /**
  * This version and `main` in turn, in the same minutes, on the same database, Drive and test accounts: how
- * long a Crew member waits when they open a task from the search, add three small pictures and leave one
- * out. Times only, a line a round in the job's log, the middle of each at the end. Not a check: nothing is
- * red for being slow, only for never coming (60 s).
+ * long a Crew member waits when they open a task from the search and load it; then, in three of the rounds,
+ * when they add three small pictures and leave one out, in the others when they note it, start it and mark
+ * it done. Times only, a line a round in the job's log, the middle of each at the end, and how long the
+ * server that answered had been up. Not a check: nothing is red for being slow, only for never coming (60 s).
  */
 const ROUNDS = 7;
+/** The rounds with files: 9 pictures a side, 3 of them left out. */
+const WITH_FILES = [1, 4, 7];
 const NEVER = 60_000;
 const NEW = (process.env.WALK_BASE ?? "").replace(/\/$/, "");
 const LIVE = NEW.replace(/^https:\/\/[a-z0-9-]+-maxoff-staging\./, "https://main-maxoff-staging.");
@@ -103,8 +106,21 @@ test("the same steps on both, in turn", async ({ browser }, info) => {
           (times[`${side.name} ${what}`] ??= []).push(took[what]);
         };
         const soon = (target: Locator) => expect(target.first()).toBeVisible({ timeout: NEVER });
-        await walkRound(page, side, titleOf(side, round), time, soon);
-        process.stdout.write(`[pair] ${round} ${side.name}: ${JSON.stringify(took)}\n`);
+        // `isolate;desc="n=3 age=412"`: which request of that server it was, and how long it was up (ms).
+        const ages: number[] = [];
+        let firsts = 0;
+        page.on("response", (answer) => {
+          const said = /isolate;desc="n=(\d+) age=(\d+)/.exec(
+            answer.headers()["server-timing"] ?? "",
+          );
+          if (!said) return;
+          if (said[1] === "1") firsts += 1;
+          ages.push(Number(said[2]));
+        });
+        await walkRound(page, side, titleOf(side, round), WITH_FILES.includes(round), time, soon);
+        process.stdout.write(
+          `[pair] ${round} ${side.name}: ${JSON.stringify(took)}; ${ages.length} answers, ${firsts} from a server's first, ${ages.filter((age) => age < 10_000).length} from one up under 10 s\n`,
+        );
         await end();
       }
     }
@@ -122,6 +138,7 @@ async function walkRound(
   page: Page,
   side: Side,
   title: string,
+  files: boolean,
   time: (what: string, there: () => Promise<void>) => Promise<void>,
   soon: (target: Locator) => Promise<void>,
 ): Promise<void> {
@@ -140,17 +157,41 @@ async function walkRound(
     await row.first().click();
     await soon(card);
   });
-  const task = page.url().split("/").pop()!;
-  const own = await asMember(page);
-  await own("rpc/task_acknowledge", { task_id: task }).catch(() => null);
-  await own("rpc/task_start", { task_id: task }).catch(() => null);
+  if (files) {
+    const task = page.url().split("/").pop()!;
+    const own = await asMember(page);
+    await own("rpc/task_acknowledge", { task_id: task });
+    await own("rpc/task_start", { task_id: task });
+  }
   await time("load the task", async () => {
     await page.reload({ timeout: NEVER });
     await soon(card);
-    await expect(input).toHaveCount(1, { timeout: NEVER });
+    if (files) await expect(input.first()).toBeAttached({ timeout: NEVER });
     await hydrated(page);
   });
   await page.waitForTimeout(1_000);
+  if (!files) {
+    const step = (name: string) =>
+      page.locator('[data-slot="task-next-step"]').getByRole("button", { name, exact: true });
+    await time("Task Noted", async () => {
+      await step("Task Noted").click();
+      await soon(step("Start work"));
+    });
+    await time("Start work", async () => {
+      await step("Start work").click();
+      await soon(step("Mark done"));
+    });
+    await step("Mark done").click();
+    const sure = page
+      .locator('[data-slot="task-done-dialog"]')
+      .getByRole("button", { name: "Mark done", exact: true });
+    await soon(sure);
+    await time("Mark done", async () => {
+      await sure.click();
+      await soon(page.locator("main").getByText("Waiting for check"));
+    });
+    return;
+  }
   const names = ["pair-1.jpg", "pair-2.jpg", "pair-3.jpg"];
   const pictures = await photos(page, names);
   await time("three pictures in Drive", async () => {
