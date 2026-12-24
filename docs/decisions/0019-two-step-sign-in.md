@@ -70,9 +70,10 @@ it, and a screen and the database must never disagree about who has signed in.
 - Somebody invited starts without it, and may turn it on in Me. Freelancers have no sign-in, so nothing changes for them.
 - Everybody sees only their own. The Owner sees no list of who has it on either: a person's page offers Reset once that
   person has an app, and History has each on and off.
-- The two migrations are separate: the switch and its functions (`v75_two_step_switch`), and the two helpers
-  (`v75_two_step_helpers`). They are taken out together: a switch that the database does not ask for is no switch.
+- The two first migrations are separate: the choice and its functions (`v75_two_step_switch`), and the two helpers
+  (`v75_two_step_helpers`). They are taken out together: a choice that the database does not ask about is no choice.
 - The amendment is one migration of functions (`v75_two_step_own`). `second_step_switch()` and `two_step_offered()` stay for the
   version that still calls them: the first is the Owner's own choice now, the second is yes on one's own row.
 - A version before v4.22.0 has no screen for the code: `app.second_step_all_off()` turns it off for everybody before going back to
-  one (`docs/runbooks/incident.md`). v4.22.0 itself has the screen, for every role.
+  one (`docs/runbooks/incident.md`). v4.22.0 itself has the screen, for every role, but no line for Crew in Me and
+  other words in Settings.

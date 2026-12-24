@@ -222,7 +222,7 @@ select is((select s.calls from pg_stat_xact_user_functions s where s.schemaname 
 set local track_functions = 'none';
 
 -- 1. Each kind of sign-in ------------------------------------------------------------------------------------
--- Off, as it is for everybody until the Owner turns it on.
+-- Off, as it is for everybody until they turn it on.
 select pg_temp.turn(null);
 select pg_temp.as_member('owner', now()); insert into kept values ('owner', pg_temp.reads()), ('owner says', pg_temp.answers('authenticated'));
 select pg_temp.as_member('admin', now()); insert into kept values ('admin', pg_temp.reads()), ('admin says', pg_temp.answers('authenticated'));

@@ -181,7 +181,7 @@ theirs   off ──"Turn on" in Me (sets up their code, enters it)──► on �
 - **Whoever was signed in carries on** until their next sign-in. Entering a code is the one exception, and only for that person: Supabase Auth then ends their sessions on other devices that never had one, and those sign in again with the code. A device whose session has ended says "Please sign in again."
 - **Turned off** (`second_step_choose`): the app they set up goes too, and turning it on again is a new set-up. It signs nobody out.
 - **A new role changes nothing about it.**
-- **At the same moment**, in two tabs or by two people, a choice and a reset of the same person wait for each other; nobody waits for anybody else's (pgTAP 210).
+- **At the same moment**, in two tabs or by two people, a choice and a reset of the same person wait for each other; one person's choice never waits for another's (pgTAP 210).
 - **A new password** (a forgotten one, by link) takes the code first, from anybody who has an app set up.
 - **A lost phone:** the Owner resets it on the person's page (**⋯ → Reset two-step sign-in**, `second_step_reset`: `team.manage`; anybody with an app but the Owner): their app stops working, every device is signed out at once (`members.signed_out_at`) and gets no more alerts (§9a, `signed_out`), and theirs is off: they choose a new password, sign in with it, and turn it on again in Me. The Owner's own: the key they kept, else (or when somebody may have the phone) the written step in `docs/runbooks/two-step-sign-in.md` (`app.second_step_recover`), which touches nobody else's.
 - **History:** each on, off and reset is in that person's own. Nobody is notified.

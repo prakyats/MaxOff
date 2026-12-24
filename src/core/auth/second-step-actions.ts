@@ -185,7 +185,7 @@ export const verifySecondStep = action(
     }
     const supabase = await createServerSupabase();
     const apps = await authenticators(supabase);
-    // Reset while they stood at this screen: there is no code to enter any more.
+    // Turned off on another device while they stood at this screen: their app went with it, so there is no code.
     const noneNeeded = state.kind === "member" && !turnOn && !theirApp(apps);
     if (!noneNeeded) await enterCode(supabase, apps, code, setupId);
 

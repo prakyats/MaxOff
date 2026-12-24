@@ -559,6 +559,7 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **24 Dec 2026, from v7.2's look at large text (not built; on main too), a phone set to 200 %:**
   1. **A message's icon lies over its first letter**, and its words stay small (the toasts, everywhere).
   2. **"Live" and "Not decided" run a few pixels past their day's box** in End of day's and a person's calendar.
+- **24 Dec 2026, Help's search keeps the guide's order** (from the walk of v4.22.1; on `main` too). A search for a topic's exact title finds it, but another topic that holds the same words comes first ("Ask for a code at sign-in" had "Use a person's page" above it). A topic whose title holds what was typed could come first (`src/modules/guide/domain/search.ts`).
 
 ## Soft, v4.26.0 (24 Dec 2026)
 - **The laptop's styles wait for no phone:** `soft.css` and the `soft:` classes are 6 KB of the one stylesheet, so a phone reads them too (first paint 10 to 30 ms later on a phone made six times slower, until the file is stored). A file of its own with the laptop's `media` would take that away.

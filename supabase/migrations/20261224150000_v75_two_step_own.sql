@@ -170,8 +170,14 @@ begin
   for v_member in
     select m.* from public.members m
     where m.second_step_since is not null or exists (select 1 from auth.mfa_factors f where f.user_id = m.id)
-    order by m.id for no key update
+    -- The Owner's first, as a reset takes it, so the two wait for each other and never deadlock.
+    order by (m.role = 'owner') desc, m.id for no key update
   loop
+    -- A set-up that was never finished goes too, and is not counted.
+    if v_member.second_step_since is not null
+       or exists (select 1 from auth.mfa_factors f where f.user_id = v_member.id and f.status = 'verified') then
+      v_count := v_count + 1;
+    end if;
     -- With the app, or a new password would still take its code. No session ends.
     if v_member.second_step_since is null then
       perform app.second_step_app_gone(v_member);
@@ -180,7 +186,6 @@ begin
       perform set_config('app.audit_override', jsonb_build_object('action', 'second_step_off')::text, true);
       update public.members set second_step_since = null where id = v_member.id;
     end if;
-    v_count := v_count + 1;
   end loop;
   return format('Two-step sign-in is off for everybody (%s had it, or had set an app up). Nobody is signed out.', v_count);
 end;
@@ -188,12 +193,21 @@ $$;
 comment on function app.second_step_all_off() is
   'v7.5: before going back to a version without the code''s screen (docs/runbooks/incident.md): run from the '
   'Supabase dashboard''s SQL editor, it turns two-step sign-in off for everybody and removes their authenticator apps. No '
-  'session ends. Never the API role. History members / second_step_off, by nobody, on each row.';
+  'session ends. Safe to run again. Never the API role. History members / second_step_off, by nobody, for each who had one.';
 revoke all on function app.second_step_all_off() from public, anon, authenticated;
 grant execute on function app.second_step_all_off() to service_role;
 
--- 7. What the column means now ------------------------------------------------------------------------------
+-- 7. What the column and the rule mean now ------------------------------------------------------------------------------
 comment on column public.members.second_step_since is
   'v7.5: two-step sign-in (ADR-0019): since when this person''s sign-ins need the code. Null: they do not, which is '
   'the default. Their own choice, for every role (owner 24 Dec 2026). Written only by second_step_choose(), '
   'second_step_reset(), app.second_step_recover(), app.second_step_all_off() and app.members_second_step().';
+
+comment on function app.sign_in_owed(timestamptz) is
+  'v7.5: the one rule of two-step sign-in, for the caller''s session, given their own members.second_step_since: '
+  'theirs is on, they signed in since, and the session has not passed the code (aal2). False while theirs is off.';
+comment on function public.sign_in_status() is
+  'v7.5: the caller''s own sign-in. status: their member status, or for an active member ''ended'' (this '
+  'session is over) or ''owed'' (they have two-step sign-in on and still owe the code, app.sign_in_owed: it '
+  'reads nothing else). role. code: whether an authenticator app is set up. Null without a member row. Asked at '
+  'sign-in, by /second-step, by a set-password link, and for a session whose own row does not come back.';

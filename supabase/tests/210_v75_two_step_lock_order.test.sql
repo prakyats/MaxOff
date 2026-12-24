@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists dblink with schema extensions;
-select plan(6);
+select plan(7);
 
 create function pg_temp.conninfo() returns text language sql stable as $$
   select format('hostaddr=%s port=%s dbname=%s user=postgres password=postgres',
@@ -81,6 +81,10 @@ select is(pg_temp.order_of('select public.second_step_reset(''10000000-0000-4000
 select is(pg_temp.order_of('select public.second_step_reset(''10000000-0000-4000-8000-000000000002'')', '10000000-0000-4000-8000-000000000001',
     '10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000003'),
   'waits, the other row is free, INVALID_STATE', 'and waits for a choice that person is making');
+
+-- The written step that turns everybody's off takes the Owner's row first too, as a reset does.
+select matches(pg_get_functiondef('app.second_step_all_off()'::regprocedure), 'order by \(m\.role = ''owner''\) desc, m\.id for no key update',
+  'and the step that turns it off for everybody starts at the Owner''s row');
 
 select extensions.dblink_disconnect(c) from unnest(array['a', 'b', 'c']) c;
 select * from finish();

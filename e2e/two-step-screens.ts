@@ -39,9 +39,7 @@ export async function codeScreen(
 
 /** The key the set-up screen gives, as somebody who can't scan it reads it. */
 export async function keyOnScreen(page: Page, press: Press = click): Promise<string> {
-  const reveal = page.getByRole("button", { name: "Can't scan it?" });
-  if (await reveal.isVisible()) await press(reveal);
-  else await press(page.locator('[data-slot="second-step-copy"]:visible'));
+  await press(page.locator('[data-slot="second-step-copy"]:visible'));
   return page.locator('[data-slot="second-step-key"]:visible').innerText();
 }
 

@@ -168,7 +168,7 @@ describe("memberActions", () => {
     const reset = (over: Parameters<typeof member>[0]) =>
       memberActions(viewer, member(over)).resetTwoStep;
     expect(reset({ role: "admin", twoStepSetUp: true })).toBe(true);
-    // They kept it while two-step sign-in is off, or since they were made Crew.
+    // Set up, and not turned on: a new password still asks for its code.
     expect(reset({ role: "staff", twoStepSetUp: true, twoStep: false })).toBe(true);
     expect(reset({ role: "admin", twoStepSetUp: false })).toBe(false);
     expect(reset({ role: "admin" })).toBe(false);

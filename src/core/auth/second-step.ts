@@ -20,7 +20,7 @@ export const KEY_GONE_MESSAGE =
  * nobody is left trying again (docs/runbooks/two-step-sign-in.md).
  */
 export const TOTP_OFF_MESSAGE =
-  "Codes can't be used right now: authenticator apps are switched off in Supabase (Authentication, then Multi-Factor).";
+  "Codes can't be used right now. Tell the Owner: authenticator apps are switched off in Supabase (Authentication, then Multi-Factor).";
 
 export function totpSwitchedOff(code: string | undefined): boolean {
   return code === "mfa_totp_enroll_not_enabled" || code === "mfa_totp_verify_not_enabled";

@@ -296,7 +296,7 @@ describe("the code", () => {
     expect(log).toEqual(["code 123456 for app"]);
   });
 
-  it("records the sign-in of somebody who turned it off meanwhile, on another device", async () => {
+  it("records the sign-in when theirs is off by now and their app is still there", async () => {
     state.current = member("admin");
     await expect(
       verifySecondStep({ code: "123456", signIn: true, next: "/tasks" }),
@@ -304,7 +304,7 @@ describe("the code", () => {
     expect(log).toEqual(["code 123456 for app", "recorded"]);
   });
 
-  it("asks for none from somebody who was reset while they stood there: they go on", async () => {
+  it("asks for none from somebody who turned it off meanwhile, on another device: they go on", async () => {
     state.current = member("staff");
     signIn.recorded = "staff";
     auth.apps = [];

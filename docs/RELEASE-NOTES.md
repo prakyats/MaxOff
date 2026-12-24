@@ -14,6 +14,7 @@ for everybody until they turn it on themselves: the release changes nothing abou
   after your password; off again there, with a code. Nobody's choice changes anybody else's. When you turn it on, your other
   devices ask you to sign in again.
 - **Help has one topic for it,** "Add a code to your sign-in", the same for everybody.
+- **Me → Theme:** the whole line opens Light, Dark and System, not the icon alone.
 
 ### What the Owner will notice
 - **Settings → Sign-in is gone.** The one switch for the whole team has become each person's own line in Me. An old link to it opens Me.
@@ -22,7 +23,8 @@ for everybody until they turn it on themselves: the release changes nothing abou
 - **A new role changes nothing about it:** an Admin made Crew keeps theirs.
 
 ### What Admins will notice
-- You may turn it on whenever you like: it no longer waits for the Owner.
+- You may turn it on whenever you like: it no longer waits for the Owner. The set-up says "Copy the key" on a laptop, as the Owner's
+  does, in place of "Can't scan it?".
 
 **What the Crew will notice:** one more line in Me, Two-step sign-in, and its topic in Help. It says Off, and asks for nothing until
 they turn it on.

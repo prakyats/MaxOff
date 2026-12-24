@@ -109,7 +109,10 @@ smoke step failed, Sentry errors spike with the new release tag, UptimeRobot ale
   - **Is the version you go back to older than v4.22.0?** It has no screen for the code of two-step sign-in, so whoever turned
     theirs on could not sign in there. **Before** you roll back, run `select app.second_step_all_off();` (Supabase dashboard →
     the **production** project → **SQL Editor**): off for everybody, nobody signed out. It says for how many; each turns it
-    on again in Me once the newer version is back.
+    on again in Me once the newer version is back. **Run it once more when the older version is live:** somebody may have
+    turned theirs on in between.
+  - **Back to v4.22.0 itself** needs none of it: it asks for the code. Its Me has no such line for Crew, so if one of them wants
+    theirs off there, reset it on their page (⋯).
   - **Google Drive (v5.5, ADR-0020).** Settings → Google Drive says "Through the studio's own Google app"
     once the Owner has moved to it. From then on, **don't roll back to a deployment from before the one that
     first carried the two `GOOGLE_PERSONAL_*` values**, the release that brought the second app included: a

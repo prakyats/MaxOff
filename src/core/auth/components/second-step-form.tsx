@@ -36,8 +36,8 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
 }
 
 /** The key, to paste into the app or to keep. Shown once it is asked for, so it can be typed or written down. */
-function TheKey({ secret, shown = false }: { secret: string; shown?: boolean }) {
-  const [asked, setAsked] = useState(shown);
+function TheKey({ secret }: { secret: string }) {
+  const [asked, setAsked] = useState(false);
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col items-stretch gap-2 md:items-start">
@@ -83,7 +83,6 @@ function AddToTheApp({
   owner: boolean;
   onRetry: (() => void) | null;
 }) {
-  const [cannotScan, setCannotScan] = useState(false);
   const tryAgain = onRetry ? (
     <Button type="button" variant="secondary" data-slot="second-step-retry" onClick={onRetry}>
       Try again
@@ -108,19 +107,7 @@ function AddToTheApp({
         ) : (
           (tryAgain ?? <div aria-hidden className="bg-muted size-44 rounded-md" />)
         )}
-        {owner || cannotScan ? (
-          setup ? (
-            <TheKey secret={setup.secret} shown={cannotScan} />
-          ) : null
-        ) : (
-          <button
-            type="button"
-            className="text-muted-foreground pressable underline underline-offset-4"
-            onClick={() => setCannotScan(true)}
-          >
-            Can&apos;t scan it?
-          </button>
-        )}
+        {setup ? <TheKey secret={setup.secret} /> : null}
       </div>
       <div className="flex flex-col gap-2 md:hidden">
         {setup ? (

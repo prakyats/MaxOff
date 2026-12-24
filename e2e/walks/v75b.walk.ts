@@ -112,6 +112,13 @@ test("two-step sign-in, from off to off", async ({ page, browser }, info) => {
       await service.auth.admin.mfa.deleteFactor({ id, userId });
     }
   };
+  // A walk that was stopped half way may have left theirs on: off first, as at the end.
+  const turnOff = (ids: string[]) =>
+    service.from("members").update({ second_step_since: null }).in("id", ids);
+  const { data: walked } = await service.from("members").select("id").eq("email", ADMIN.email);
+  const ours = [owner.id, ...(walked ?? []).map((person) => person.id as string)];
+  await turnOff(ours);
+  for (const id of ours) await removeApp(id);
   const adminId = await walkAdmin(service, owner, password);
   // Another device: the Admin's own browser, at the walk's size.
   const newDevice = async () => {
@@ -272,9 +279,7 @@ test("two-step sign-in, from off to off", async ({ page, browser }, info) => {
       if (failed) left.push(name);
     };
     // These two alone: anybody else's is their own.
-    await step("their two-step sign-in", () =>
-      service.from("members").update({ second_step_since: null }).in("id", [owner.id, adminId]),
-    );
+    await step("their two-step sign-in", () => turnOff([owner.id, adminId]));
     await step("the Owner's authenticator", () => removeApp(owner.id));
     await step("the walk's Admin's authenticator", () => removeApp(adminId));
     await step("the walk's Admin", () =>

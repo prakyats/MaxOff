@@ -88,7 +88,7 @@ export function describeMemberActivity(
       if (entry.old.second_step_since === null) {
         return line("removed their code for two-step sign-in");
       }
-      // Their own doing, or the Owner's, who made them Crew.
+      // Their own doing, or the written step that turns it off for everybody (`app.second_step_all_off`).
       return line(
         entry.actorId === entry.entityId
           ? "turned two-step sign-in off"
