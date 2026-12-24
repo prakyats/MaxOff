@@ -37,7 +37,7 @@ export function ProfileRow({
         onClick={() => setOpen(true)}
         data-slot="me-identity"
         aria-label={`Your profile: ${name}, ${role}`}
-        className="pressable-row focus-visible:ring-ring flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm outline-none focus-visible:ring-2"
+        className="pressable-row focus-visible:ring-ring flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
         {photo}
         <span className="flex min-w-0 flex-1 flex-col">
