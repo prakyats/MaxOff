@@ -103,7 +103,8 @@ export async function makePast(/** @type {Studio} */ { db, ids }) {
   const people = TEAM.map(([key]) => key).filter((key) => key !== "owner" && key !== "invited");
   /** @type {Row[]} */
   const days = [];
-  for (let back = 1; back <= 60; back += 1) {
+  // On a month's 31st the first of the month before is 61 days ago.
+  for (let back = 1; back <= 62; back += 1) {
     const day = istDay(-back);
     if (isOff(-back)) continue;
     for (const [index, key] of people.entries()) {
