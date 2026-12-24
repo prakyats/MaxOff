@@ -13,10 +13,10 @@ import { OwnClaimsList } from "@/modules/expenses/components/own-claims-list";
 export const metadata: Metadata = { title: "Claims" };
 
 /**
- * The member's own expense claims (PRODUCT §4.18, WORKFLOWS §2a, 3b.3), the second view of
- * Extra work & expenses (5B; the layout holds the header and the tabs): **Add expense** and the claims,
- * newest expense first, each with where it stands. Claims are also added from End day. Only
- * whoever marks attendance opens it: the Owner has no claims, and an Admin sees only their own.
+ * The member's own expense claims (PRODUCT §4.18, WORKFLOWS §2a, 3b.3), the second view of Claims (5B; the
+ * layout holds the header and the tabs): **Add expense** and the claims by where they stand, what is to be
+ * paid first with its sum (owner 23 Dec 2026). Claims are also added from End day. Only whoever marks
+ * attendance opens it: the Owner has no claims, and an Admin sees only their own.
  */
 export default async function ExpensesPage() {
   // Keyed by the session's id, so it starts with the session read (ARCHITECTURE §19).
@@ -24,10 +24,10 @@ export default async function ExpensesPage() {
     requirePermission("attendance.self"),
     withSessionUserId(listOwnClaims),
   );
-  const waiting = claims.filter((claim) => claim.state === "submitted").length;
+  const today = todayIST();
 
   return (
-    <AddExpense today={todayIST()} setup={getClaimSetup().catch(() => null)}>
+    <AddExpense today={today} setup={getClaimSetup().catch(() => null)}>
       {claims.length === 0 ? (
         // PP-crew-10 / FINAL 7 (V5b): with no claims the empty state teaches and offers the one
         // action, Add expense, inside it; an empty list takes no heading row.
@@ -38,16 +38,7 @@ export default async function ExpensesPage() {
           action={<AddExpenseButton primary />}
         />
       ) : (
-        <>
-          <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-            <h2 className="text-muted-foreground text-sm font-medium">
-              Expense claims <span className="tabular-nums">{claims.length}</span>
-              {waiting > 0 ? <span className="tabular-nums"> · {waiting} waiting</span> : null}
-            </h2>
-            <AddExpenseButton />
-          </div>
-          <OwnClaimsList claims={claims} />
-        </>
+        <OwnClaimsList claims={claims} today={today} action={<AddExpenseButton />} />
       )}
     </AddExpense>
   );

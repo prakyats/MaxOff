@@ -164,6 +164,7 @@ const SCREENS = [
   // PP-crew-3 (V5b): the no-access page under its standard header.
   { path: "/forbidden", role: "staff" },
   { path: "/leave", role: "staff" },
+  { path: "/leave/extra-work", role: "staff" },
   { path: "/leave/expenses", role: "staff" },
   { path: "/leave/expenses", role: "admin" },
   { path: "/my-day", role: "staff" },
@@ -268,6 +269,7 @@ const LARGE_TEXT_SCREENS = {
     "/reports",
     "/leave",
     "/leave/attendance",
+    "/leave/extra-work",
     "/leave/expenses",
     "/me",
     "/clients",
@@ -282,6 +284,7 @@ const LARGE_TEXT_SCREENS = {
     "/my-day",
     "/leave",
     "/leave/attendance",
+    "/leave/extra-work",
     "/leave/expenses",
     "/me",
     "/tasks",
@@ -1023,13 +1026,16 @@ test.describe("People is a card list, not a table", () => {
     const context = await browser.newContext({ storageState: storageStateFor("admin") });
     const page = await context.newPage();
     await page.goto("/people");
-    // The card itself opens the person's page (kickoff 3); ⋯ opens the sheet.
-    await page.getByRole("button", { name: "More for Local Staff" }).click();
-
-    const sheet = page.locator('[data-slot="detail-sheet"]');
-    await expect(sheet).toBeVisible();
-    await expect(sheet).not.toContainText("@maxoff.local");
-    await expect(sheet.locator('[data-slot="detail-sheet-actions"]')).toHaveCount(0);
+    // The card opens the person's page (kickoff 3); a ⋯ would hold nothing an Admin can do, so there is none
+    // (owner 23 Dec 2026).
+    const card = page.locator('[data-slot="data-card"]').filter({ hasText: "Local Staff" });
+    await expect(card).toBeVisible();
+    await expect(page.getByRole("button", { name: /^More for / })).toHaveCount(0);
+    await expect(page.locator('[data-slot="data-cards"]')).not.toContainText("@maxoff.local");
+    await card.locator('[data-slot="data-card-link"]').click();
+    await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/);
+    await expect(page.locator('[data-slot="person-profile"]')).toBeVisible();
+    await expect(page.locator("main")).not.toContainText("@maxoff.local");
     await context.close();
   });
 
@@ -1305,7 +1311,8 @@ test.describe("record screens meet the mobile standard (3.4)", () => {
       // 3b.4: the summary's lines and, for the Owner, the month's expense claims.
       `/people/${staff}/month`,
       `/clients/${client.id}`,
-      `/clients/${client.id}/brand`,
+      // Contacts, what they asked for, the brand, Details and the notes on one tab (the calm Clients).
+      `/clients/${client.id}/about`,
       // The client's History sheet (V5a: no Activity tab; its old path redirects here).
       `/clients/${client.id}?history=1`,
       `/clients/${client.id}/contacts/${contact.id}`,
@@ -1333,10 +1340,10 @@ test.describe("record screens meet the mobile standard (3.4)", () => {
     }
 
     // The brand's swatch and font editor (3B review), in edit mode, at 100/130/200%.
-    await page.goto(paths.find((path) => path.endsWith("/brand"))!);
+    await page.goto(paths.find((path) => path.endsWith("/about"))!);
     await expect(pageHeader(page)).toBeVisible();
     await page.waitForLoadState("networkidle");
-    await page.locator('[data-slot="edit-record"]').click();
+    await page.locator('[data-slot="client-brand"] [data-slot="edit-record"]').click();
     await expect(page.getByLabel("Colour 2 hex", { exact: true })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await expectTouchTargets(page);

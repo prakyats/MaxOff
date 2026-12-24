@@ -8,6 +8,7 @@ import { todayIST } from "../src/core/time";
 import {
   animationsSettled,
   hydrated,
+  openPanel,
   resetAttendanceAndLeaveOf,
   rpcAs,
   signIn,
@@ -45,11 +46,9 @@ function stripStatus(page: Page): Locator {
   return strip(page).locator('[data-slot="attendance-status"]');
 }
 
-/** Today's entry in the attendance history: a card on a phone, the first row on desktop. */
-function todayEntry(page: Page, info: TestInfo): Locator {
-  return isPhone(info)
-    ? page.locator('[data-slot="data-card"]').first()
-    : page.locator("tbody tr").first();
+/** Today's line in the member's own attendance, the first at every width. */
+function todayEntry(page: Page): Locator {
+  return page.locator('[data-slot="own-day"]').first();
 }
 
 /** The hint as the server reads it (Next URL-encodes a cookie value it sets). */
@@ -168,10 +167,11 @@ test("Staff: the prompt asks and snoozes, Start day is the tap, End day is final
   // The day's history says how it went, in the member's words.
   await strip(page).getByRole("link").click();
   await expect(page).toHaveURL(/\/leave\/attendance$/);
-  const today = todayEntry(page, info);
-  await expect(today).toContainText("Waiting for the Owner");
-  if (isPhone(info)) await today.click();
-  else await today.getByRole("button").first().click();
+  const today = todayEntry(page);
+  await expect(today).toContainText("Today");
+  await expect(today.locator('[data-slot="waiting-sign"]')).toHaveText("Waiting");
+  const day = await openPanel(today);
+  await expect(day).toContainText("Waiting for the Owner");
   const timeline = page.locator('[data-slot="day-timeline"]').last();
   await expect(timeline).toContainText("You started your day");
   await expect(timeline).toContainText("You ended your day");
@@ -184,7 +184,7 @@ test("Staff: the prompt asks and snoozes, Start day is the tap, End day is final
   await page.goto("/leave/extra-work");
   const noteRow = page.locator('[data-slot="extra-work-note"]').first();
   await expect(noteRow).toContainText("The shoot ran late");
-  await expect(noteRow).toContainText("Waiting for the Owner");
+  await expect(noteRow.locator('[data-slot="waiting-sign"]')).toHaveText("Waiting");
 });
 
 test("Admin: leave chosen from the prompt, then the strip and Start day on a half day", async ({
@@ -229,9 +229,10 @@ test("Admin: leave chosen from the prompt, then the strip and Start day on a hal
   await signIn(page, USERS.owner.email, USERS.owner.password);
   await page.goto("/today/people");
   const row = page
+    .getByRole("region", { name: /^In · \d+$/ })
     .locator('[data-slot="board-row"]')
     .filter({ hasText: `Test Gate Admin (${info.project.name})` });
-  await expect(row).toContainText(/Started \d{1,2}(?::\d{2})? [ap]m/);
+  await expect(row).toContainText(/\d{1,2}(?::\d{2})?\s[ap]m/);
 });
 
 test("approved leave: no prompt, and the strip offers I'm working today", async ({

@@ -374,7 +374,7 @@ test.describe("navigation shows it is on its way", () => {
     await page.goto("/today/people", { waitUntil: "commit" });
     await expect(pageHeader(page)).toBeVisible();
     // No Content: the browser stays on this document, so what the tap did can be read.
-    await page.route(/\/people\/[^/]+\/leave(\?|$)/, (route) =>
+    await page.route(/\/people\/[^/]+\/(attendance|leave)(\?|$)/, (route) =>
       route.request().resourceType() === "document"
         ? route.fulfill({ status: 204 })
         : route.fallback(),

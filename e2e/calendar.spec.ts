@@ -256,41 +256,15 @@ async function phoneLayout(page: Page) {
 }
 
 /**
- * The Crew on a day for the Owner and Admins (v6.0): "Busy · n", "On leave" and "Free"; or
- * "Everyone is available" alone, which shows only when nobody is busy or on leave. Never the
- * one-line "Who's free" of before.
- */
-async function expectCrew(scope: Locator): Promise<void> {
-  const everyone = scope.locator('[data-slot="calendar-everyone-available"]');
-  const lists = scope.locator('[data-slot="calendar-away-free"]');
-  const bookings = scope.locator('[data-slot="calendar-bookings"]');
-  await expect(everyone.or(lists).or(bookings).first()).toBeVisible();
-  await expect(scope.locator('[data-slot="calendar-who-free"]')).toHaveCount(0);
-  if ((await everyone.count()) > 0) {
-    await expect(everyone).toHaveText("Everyone is available");
-    await expect(scope.locator('[data-slot="calendar-booking"]')).toHaveCount(0);
-    await expect(lists).toHaveCount(0);
-    return;
-  }
-  // The Busy group only when someone is busy (owner, 19 Dec 2026: an empty group is left out).
-  const title = scope.locator('[data-slot="calendar-bookings-title"]');
-  if ((await title.count()) > 0) await expect(title).toHaveText(/^(Crew busy|Busy) · [1-9]\d*$/);
-  // "On leave" only when someone is (owner, 19 Dec 2026: nothing shown for an empty field).
-  const onLeave = lists.locator('[data-slot="calendar-on-leave"]');
-  if ((await onLeave.count()) > 0) await expect(onLeave).toHaveText(/^On leave/);
-  // "Free" only when someone is: every empty group is left out (owner, 19 Dec 2026).
-  const free = lists.locator('[data-slot="calendar-free"]');
-  if ((await free.count()) > 0) await expect(free).toHaveText(/^Free · /);
-}
-
-/**
- * The same in the calm lists (the laptop Day's card and the phone's day, owner 22 Dec 2026): Booked, On
- * leave and Free in that order, each only when it has someone; or "Everyone is available" alone.
+ * The Crew on a day for the Owner and Admins, in the calm lists (the laptop Day's card, the phone's day and,
+ * since 23 Dec 2026, the day popup): Booked, On leave and Free in that order, each only when it has
+ * someone; or "Everyone is available" alone. Never the one-line "Who's free" of before.
  */
 async function expectCalmCrew(scope: Locator): Promise<void> {
   const everyone = scope.locator('[data-slot="calendar-everyone-available"]');
   const lists = scope.locator('[data-slot="calendar-away-free"]');
   await expect(everyone.or(lists).first()).toBeVisible();
+  await expect(scope.locator('[data-slot="calendar-who-free"]')).toHaveCount(0);
   if ((await everyone.count()) > 0) {
     await expect(everyone).toHaveText("Everyone is available");
     await expect(lists).toHaveCount(0);
@@ -298,7 +272,8 @@ async function expectCalmCrew(scope: Locator): Promise<void> {
   }
   const groups = await lists.locator("> div").evaluateAll((nodes) =>
     nodes.map((node) => ({
-      word: node.querySelector("dt")?.textContent ?? "",
+      // The popup says how many: "Booked · 6".
+      word: (node.querySelector("dt")?.textContent ?? "").replace(/ · [1-9]\d*$/, ""),
       says: node.querySelector("dd")?.textContent?.trim() ?? "",
     })),
   );
@@ -330,32 +305,20 @@ const bookingsOf = (scope: Locator, memberId: string) =>
 /** A line's own columns: a calm booking's "Local S", "10 – 11 am", "by Owner"; a Week line's when, what, who. */
 const columnsOf = (line: Locator) => line.locator("> span");
 
-/** A two-line booking's exact words in the phone's day sheet: the name and the time, then the type and who booked it. */
-const bookingWords = (name: string, when: string, type: string, by: string) =>
-  new RegExp(`^${[name, when, `${type} · booked by ${by}`].map(escapeRegExp).join("\\s*")}$`);
+/** The day popup's number of bookings: "Booked · 2" (owner 23 Dec 2026). */
+const bookedTitle = (popup: Locator) =>
+  popup.locator('[data-slot="calendar-away-free"] dt').filter({ hasText: /^Booked/ });
 
-/**
- * The laptop's day popup is as wide as its content needs (owner, 19 Dec 2026): the live popup's
- * 512 px at least, at most 720 px, and the Busy table's rows each on one line while they fit.
- */
-async function expectPopupFitsItsTable(popup: Locator): Promise<void> {
-  const fit = await popup.evaluate((sheet) => {
-    const rows = [...sheet.querySelectorAll('[data-slot="calendar-booking"]')];
-    const oneLine = rows.every((row) =>
-      [...row.children].every((cell) => {
-        const style = getComputedStyle(cell);
-        const inner =
-          cell.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-        return inner < parseFloat(style.lineHeight) * 1.5;
-      }),
-    );
-    return { width: sheet.getBoundingClientRect().width, oneLine, viewport: innerWidth };
-  });
-  expect(fit.width, "at least the live popup's 512 px").toBeGreaterThanOrEqual(
-    Math.min(512, fit.viewport - 32) - 1,
-  );
-  expect(fit.width, "at most 720 px").toBeLessThanOrEqual(720.5);
-  expect(fit.oneLine, "each Busy row on one line").toBe(true);
+/** The laptop's day popup is 512 px wide, as narrow as it ever was (owner 23 Dec 2026), and cuts nothing. */
+async function expectPopupWidth(popup: Locator): Promise<void> {
+  const fit = await popup.evaluate((sheet) => ({
+    width: sheet.getBoundingClientRect().width,
+    cut: [...sheet.querySelectorAll<HTMLElement>("a, li, dd")].filter(
+      (element) => element.scrollWidth > element.clientWidth + 1,
+    ).length,
+  }));
+  expect(Math.round(fit.width)).toBe(512);
+  expect(fit.cut, "no words are cut").toBe(0);
 }
 
 function escapeRegExp(text: string): string {
@@ -881,26 +844,18 @@ test.describe("the calendar, as an Admin", () => {
       await expect(columnsOf(line)).toHaveText(["10 – 11 am", "booked by Owner", /^Local\sS\b/]);
       await chooseShow(page, "all");
       await expect(line).toBeVisible();
-      // The Month's day popup: the bordered table, a row a booking, a column a fact, the popup as
-      // wide as the table needs (owner, 19 Dec 2026).
+      // The Month's day popup says it as the Day does: whom, when and who booked it, never its type or its
+      // title (owner 23 Dec 2026).
       await page.goto("/calendar");
       await hydrated(page);
       await dayBox(page, todayIST()).click();
       const popup = daySheet(page);
       await expect(popup).toHaveAttribute("data-layout", "laptop");
-      await expectCrew(popup);
-      const cells = bookingsOf(popup, staffId)
-        .filter({ hasText: "10 – 11 am" })
-        .first()
-        .locator("th, td");
-      await expect(cells).toHaveText(["Local Staff", SHOOT_TYPE, "10 – 11 am", "booked by Owner"]);
-      await expect(popup.getByRole("columnheader")).toHaveText([
-        "Person",
-        "Type",
-        "Time",
-        "Booked by",
-      ]);
-      await expectPopupFitsItsTable(popup);
+      await expectCalmCrew(popup);
+      const booked = bookingsOf(popup, staffId).filter({ hasText: "10 – 11 am" }).first();
+      await expect(columnsOf(booked)).toHaveText(["Local S", "10 – 11 am", "by Owner"]);
+      await expect(popup.locator('[data-slot="calendar-bookings"]')).not.toContainText(SHOOT_TYPE);
+      await expectPopupWidth(popup);
       await expect(popup).not.toContainText(shoot.title);
       await expect(popup.locator('[data-slot="calendar-open-day"]')).toBeVisible();
       await page.keyboard.press("Escape");
@@ -1016,11 +971,11 @@ test.describe("the calendar, as an Admin", () => {
       const sheet = daySheet(page);
       await expect(sheet).toHaveAttribute("data-date", week.mon);
       await expect(sheet.locator('[data-slot="calendar-hours"]')).toHaveCount(0);
-      await expect(sheet.locator('[data-slot="calendar-booking"]')).toHaveText([
-        bookingWords("Local Staff", "2 – 4 pm", SHOOT_TYPE, "you"),
-        bookingWords("Reset Staff", "2 – 4 pm", SHOOT_TYPE, "you"),
-      ]);
-      await expectCrew(sheet);
+      const booked = sheet.locator('[data-slot="calendar-booking"]');
+      await expect(bookedTitle(sheet)).toHaveText("Booked · 2");
+      await expect(columnsOf(booked.nth(0))).toHaveText(["Local S", "2 – 4 pm", "by you"]);
+      await expect(columnsOf(booked.nth(1))).toHaveText(["Reset", "2 – 4 pm", "by you"]);
+      await expectCalmCrew(sheet);
       await expect(eventOf(sheet, week.own)).toBeVisible();
       await expectNoHorizontalScroll(page);
       await page.keyboard.press("Escape");
@@ -1029,36 +984,25 @@ test.describe("the calendar, as an Admin", () => {
       return;
     }
 
-    // The Month's day popup: the same, as a table; a quiet day says "Everyone is available".
+    // The Month's day popup: the same lists (owner 23 Dec 2026); a quiet day says "Everyone is available".
     await page.goto(`/calendar?date=${week.mon}`);
     await hydrated(page);
     await dayBox(page, week.mon).click();
     const popup = daySheet(page);
     await expect(popup).toHaveAttribute("data-date", week.mon);
-    await expect(popup.locator('[data-slot="calendar-bookings-title"]')).toHaveText("Busy · 2");
+    await expect(bookedTitle(popup)).toHaveText("Booked · 2");
     const rows = popup.locator('[data-slot="calendar-booking"]');
     await expect(rows).toHaveCount(2);
-    await expect(rows.nth(0).locator("th, td")).toHaveText([
-      "Local Staff",
-      SHOOT_TYPE,
-      "2 – 4 pm",
-      "booked by you",
-    ]);
-    await expect(rows.nth(1).locator("th, td")).toHaveText([
-      "Reset Staff",
-      SHOOT_TYPE,
-      "2 – 4 pm",
-      "booked by you",
-    ]);
-    await expectPopupFitsItsTable(popup);
+    await expect(columnsOf(rows.nth(0))).toHaveText(["Local S", "2 – 4 pm", "by you"]);
+    await expect(columnsOf(rows.nth(1))).toHaveText(["Reset", "2 – 4 pm", "by you"]);
+    await expectPopupWidth(popup);
     await expect(popup.locator('[data-slot="calendar-everyone-available"]')).toHaveCount(0);
-    // Tasks, then the Crew, in that order; "Open day" stays.
+    // Their own, then the Crew, in that order, no heading over the lines; "Open day" stays.
+    await expect(popup.locator('[data-slot="calendar-tasks-title"]')).toHaveCount(0);
     const order = await popup
-      .locator(
-        '[data-slot="calendar-tasks-title"], [data-slot="calendar-bookings"], [data-slot="calendar-away-free"]',
-      )
+      .locator('[data-slot="calendar-events"], [data-slot="calendar-away-free"]')
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-slot")));
-    expect(order).toEqual(["calendar-tasks-title", "calendar-bookings", "calendar-away-free"]);
+    expect(order).toEqual(["calendar-events", "calendar-away-free"]);
     await expect(popup.locator('[data-slot="calendar-open-day"]')).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(popup).toHaveCount(0);
@@ -1330,11 +1274,14 @@ test.describe("the calendar, as the Owner", () => {
       const sheet = daySheet(page);
       await expect(sheet).toHaveAttribute("data-date", week.fri);
       await expect(sheet.locator('[data-slot="calendar-everyone-available"]')).toHaveCount(0);
-      await expect(
-        sheet.locator('[data-slot="calendar-leave"]').filter({ hasText: "Local" }),
-      ).toContainText("Leave requested");
-      await expect(sheet.locator('[data-slot="calendar-requested"]')).toHaveCount(0);
-      await expect(sheet.locator('[data-slot="calendar-free"]')).not.toContainText("Local Staff");
+      // Said once, in "On leave", with the hourglass: no chip of its own.
+      await expectHourglass(
+        sheet
+          .locator('[data-slot="calendar-on-leave"] [data-slot="calendar-leave-requested"]')
+          .filter({ hasText: "Local" }),
+      );
+      await expect(sheet.locator('[data-slot="calendar-leave"]')).toHaveCount(0);
+      await expect(sheet.locator('[data-slot="calendar-free"]')).not.toContainText("Local S");
       await page.keyboard.press("Escape");
       await expect(sheet).toHaveCount(0);
 
@@ -1498,7 +1445,7 @@ test.describe("the calendar, as the Owner", () => {
     await hydrated(page);
     await dayBox(page, todayIST()).click();
     await expect(daySheet(page)).toBeVisible();
-    await expectCrew(daySheet(page));
+    await expectCalmCrew(daySheet(page));
     await daySheet(page).locator('[data-slot="calendar-open-day"]').click();
     await expect(daySheet(page)).toHaveCount(0);
     await expect(page.locator('[data-slot="calendar-laptop"]')).toHaveAttribute("data-view", "day");
@@ -1543,7 +1490,7 @@ test.describe("the calendar, as the Owner", () => {
     await removeTasksTitled(prefixOf(info));
   });
 
-  test("laptop: the day popup's agenda with the Crew's table, the keyboard, the Week table and the Day beside its Crew card (v6.0)", async ({
+  test("laptop: the day popup's lines and the Crew under them, the keyboard, the Week table and the Day beside its Crew card (v6.0)", async ({
     page,
   }, info) => {
     test.skip(isPhone(info), "the laptop's views");
@@ -1556,43 +1503,37 @@ test.describe("the calendar, as the Owner", () => {
     await expect(laptop).toHaveAttribute("data-view", "month");
     const historyLength = () => page.evaluate(() => window.history.length);
 
-    // 1. A Month day's popup: no timeline, the agenda in time order, the buttons pinned below.
+    // 1. A Month day's popup: no timeline, the calm Day's lines in time order, the buttons pinned below.
     await dayBox(page, day).click();
     const popup = daySheet(page);
     await expect(popup).toHaveAttribute("data-layout", "laptop");
     await expect(popup.locator('[data-slot="calendar-timeline"]')).toHaveCount(0);
-    const agenda = popup.locator('[data-slot="calendar-agenda-events"]');
-    // The same chips as the month (PP-calendar-2, 8, V5b): the title first, then the time.
-    await expect(eventOf(agenda, shoot)).toContainText(`${shootTitle} · 10 – 11 am · Local Staff`);
-    await expect(eventOf(agenda, { id: longShoot })).toContainText(
-      `${prefix}long shoot · 1 – 3:30 pm · Local Staff · ${clientName}`,
+    const agenda = popup.locator('[data-slot="calendar-events"]');
+    // Two lines a task (owner 23 Dec 2026): the title, then the time, who, and the client.
+    const short = eventOf(agenda, shoot);
+    await expect(short.locator('[data-slot="calendar-event-title"]')).toHaveText(shootTitle);
+    // Its place is one tap in, as before (the phone's sheet has it).
+    await expect(short).toContainText(/10 – 11\sam · Local\sS$/);
+    const long = eventOf(agenda, { id: longShoot });
+    await expect(long.locator('[data-slot="calendar-event-title"]')).toHaveText(
+      `${prefix}long shoot`,
     );
+    await expect(long).toContainText(new RegExp(`· ${escapeRegExp(clientName)}$`));
     const order = await agenda
       .locator('[data-slot="calendar-event"]')
       .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-task")));
     expect(order.indexOf(shoot.id), "time order").toBeLessThan(order.indexOf(longShoot));
-    // SCOPE §6: the Owner's popup is in two parts, "Tasks · n" (the events and what is due) first.
-    await expect(popup.locator('[data-slot="calendar-tasks-title"]')).toContainText("Tasks · ");
-    await expect(popup.locator('[data-slot="calendar-due-list"]')).toBeVisible();
-    // Then the Crew (v6.0): the two shoots as Busy rows, a table of person · type · time · booked by,
-    // each row on one line, the popup as wide as that needs (owner, 19 Dec 2026).
-    await expectCrew(popup);
+    // What is due that day follows, in the same list ("Due 6 pm"); no heading over it.
+    await expect(popup.locator('[data-slot="calendar-tasks-title"]')).toHaveCount(0);
+    await expect(agenda.locator('[data-slot="calendar-due"]').first()).toContainText(/^.*Due /);
+    // Then the Crew: who booked whom, with the time, never a kind, a title, a client or a place.
+    await expectCalmCrew(popup);
     const staffId = await memberIdOf(USERS.staff.email);
     const at = (when: string) => bookingsOf(popup, staffId).filter({ hasText: when }).first();
-    await expect(at("10 – 11 am").locator("th, td")).toHaveText([
-      "Local Staff",
-      SHOOT_TYPE,
-      "10 – 11 am",
-      "booked by you",
-    ]);
-    await expect(at("1 – 3:30 pm").locator("th, td")).toHaveText([
-      "Local Staff",
-      SHOOT_TYPE,
-      "1 – 3:30 pm",
-      "booked by you",
-    ]);
-    await expectPopupFitsItsTable(popup);
-    // A Busy row never names the task, its client or its place.
+    await expect(columnsOf(at("10 – 11 am"))).toHaveText(["Local S", "10 – 11 am", "by you"]);
+    await expect(columnsOf(at("1 – 3:30 pm"))).toHaveText(["Local S", "1 – 3:30 pm", "by you"]);
+    await expectPopupWidth(popup);
+    await expect(popup.locator('[data-slot="calendar-bookings"]')).not.toContainText(SHOOT_TYPE);
     await expect(popup.locator('[data-slot="calendar-bookings"]')).not.toContainText(prefix);
     await expect(popup.locator('[data-slot="calendar-bookings"]')).not.toContainText("Studio C");
     const footer = popup.locator('[data-slot="calendar-day-footer"]');
@@ -2641,15 +2582,11 @@ test.describe("the Owner's phone day (v6.0): rows, the Crew, the pinned bar", ()
     const sheet = daySheet(page);
     await expect(sheet).toHaveAttribute("data-date", day);
     await expect(sheet.locator('[data-slot="calendar-hours"]')).toHaveCount(0);
-    await expect(sheet.locator('[data-slot="calendar-tasks-title"]')).toHaveText(
-      // Two at least: this test's own two, and any other spec's on the same day (10 or more too).
-      /^Tasks · ([2-9]|[1-9]\d+)$/,
-    );
     await expect(eventOf(sheet, shoot)).toContainText("10 – 11 am");
-    await expectCrew(sheet);
-    await expect(bookingsOf(sheet, staffId).filter({ hasText: "All day" }).first()).toHaveText(
-      bookingWords("Local Staff", "All day", SHOOT_TYPE, "you"),
-    );
+    await expectCalmCrew(sheet);
+    await expect(
+      columnsOf(bookingsOf(sheet, staffId).filter({ hasText: "All day" }).first()),
+    ).toHaveText(["Local S", "All day", "by you"]);
     await expect(sheet.locator('[data-row][data-slot="new-task-on-day"]')).toHaveText(
       `New task on ${shortDay(day)}`,
     );
@@ -2709,7 +2646,7 @@ test.describe("the Owner's phone day (v6.0): rows, the Crew, the pinned bar", ()
     await dayBox(page, day).click();
     const sheet = daySheet(page);
     await expect(sheet).toHaveAttribute("data-date", day);
-    await expectCrew(sheet);
+    await expectCalmCrew(sheet);
     await expect(bookingsOf(sheet, staffId).first()).toBeVisible();
     await expectNoHorizontalScroll(page);
     await expectBackStack(page, [{ closes: sheet, url: here }]);
@@ -3310,10 +3247,10 @@ test.describe("the calendar's tasks vs client work (SCOPE §6)", () => {
       await expect(phone(page)).toHaveAttribute("data-size", "3");
     }
 
-    // The popup: "Tasks · 2", then "Client work · 1" by client, the full text, wrapped.
+    // The popup: the shoot and what is due, then "Client work · 1" by client, the full text, wrapped.
     await dayBox(page, fixture.day).click();
     const popup = daySheet(page);
-    await expect(popup.locator('[data-slot="calendar-tasks-title"]')).toContainText("Tasks · 2");
+    await expect(popup.locator('[data-slot="calendar-events"] > li')).toHaveCount(2);
     const work = popup.locator('[data-slot="calendar-items-list"]');
     await expect(work.locator("h3")).toContainText("Client work · 1");
     const row = work.locator('[data-slot="calendar-item"]');
@@ -3321,20 +3258,15 @@ test.describe("the calendar's tasks vs client work (SCOPE §6)", () => {
     await expect(row).toContainText(fixture.item);
     expect(await row.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
     await expect(popup).toContainText(fixture.dueTitle);
-    // Tasks come before the client work, the Crew (v6.0: Busy, then On leave and Free; or
-    // "Everyone is available" alone) after both.
+    // Tasks come before the client work, the Crew (Booked, On leave, Free; or "Everyone is
+    // available" alone) after both.
     const order = await popup
       .locator(
-        '[data-slot="calendar-tasks-title"], [data-slot="calendar-items-list"], [data-slot="calendar-bookings"], [data-slot="calendar-away-free"], [data-slot="calendar-everyone-available"]',
+        '[data-slot="calendar-events"], [data-slot="calendar-items-list"], [data-slot="calendar-away-free"], [data-slot="calendar-everyone-available"]',
       )
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-slot")));
-    expect(order).toEqual([
-      "calendar-tasks-title",
-      "calendar-items-list",
-      "calendar-bookings",
-      "calendar-away-free",
-    ]);
-    await expectCrew(popup);
+    expect(order).toEqual(["calendar-events", "calendar-items-list", "calendar-away-free"]);
+    await expectCalmCrew(popup);
     await page.keyboard.press("Escape");
     await expect(popup).toHaveCount(0);
 
@@ -3403,9 +3335,9 @@ test.describe("the calendar's tasks vs client work (SCOPE §6)", () => {
     const sheet = daySheet(page);
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('[data-slot="calendar-hours"]')).toHaveCount(0);
-    await expect(sheet.locator('[data-slot="calendar-tasks-title"]')).toHaveText("Tasks · 2");
+    await expect(sheet.locator('[data-slot="calendar-events"] > li')).toHaveCount(2);
     await expect(eventIn(sheet, fixture.shootTitle.trim())).toBeVisible();
-    await expectCrew(sheet);
+    await expectCalmCrew(sheet);
     await expect(sheet.locator('[data-slot="calendar-day-footer"]')).toHaveCount(0);
     await expect(sheet.locator('[data-slot="calendar-open-day"]')).toBeHidden();
     await expect(sheet.locator('[data-slot="new-task-on-day"]')).toContainText(
@@ -3437,7 +3369,7 @@ test.describe("the calendar's tasks vs client work (SCOPE §6)", () => {
     await dayBox(page, fixture.day).click();
     const sheet = daySheet(page);
     await expect(sheet.locator('[data-slot="calendar-items-list"]')).toBeVisible();
-    await expect(sheet.locator('[data-slot="calendar-tasks-title"]')).toBeVisible();
+    await expect(sheet.locator('[data-slot="calendar-events"]')).toBeVisible();
     await expectNoHorizontalScroll(page);
     // The sheet is a layer: back closes it and stays on the calendar.
     await expectBackStack(page, [{ closes: sheet, url: /\/calendar\?date=/ }]);

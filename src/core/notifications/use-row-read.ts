@@ -11,3 +11,12 @@ export function useRowReadShown(id: string, countedAt: number): boolean {
   useReceipts();
   return rowReadShown(id, countedAt);
 }
+
+/** The same for several rows together: whether any the server drew unread is still unread here. */
+export function useAnyUnreadShown(
+  rows: readonly { id: string; unread: boolean }[],
+  countedAt: number,
+): boolean {
+  useReceipts();
+  return rows.some((row) => row.unread && !rowReadShown(row.id, countedAt));
+}

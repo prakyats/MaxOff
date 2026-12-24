@@ -63,7 +63,6 @@ export {
   EVERYONE_AVAILABLE,
   everyoneAvailable,
   hasCrew,
-  leaveName,
   shortDayName,
   weekEvents,
   type CrewBooking,
@@ -74,7 +73,6 @@ export {
   type CrewSource,
 } from "./domain/crew";
 export { CalendarSkeleton } from "./components/calendar-skeleton";
-export { LeaveWaiting } from "./components/leave-waiting";
 export type { PeopleGlance, TeamLine, TeamRow } from "./domain/team-today";
 export {
   type ShortName,

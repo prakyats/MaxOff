@@ -13,7 +13,6 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import type { Result } from "@/core/errors/result";
-import { cn } from "@/core/lib/utils";
 import { businessDateProblem } from "@/core/time/business-date";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
@@ -21,7 +20,7 @@ import { FormField } from "@/core/ui/composites/form-field";
 import { HistoryButton } from "@/core/ui/composites/history-button";
 import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
-import { ReviewFacts, ReviewSheet } from "@/core/ui/composites/review-sheet";
+import { ReviewSheet } from "@/core/ui/composites/review-sheet";
 import { OnHoldBadge, StatusBadge } from "@/core/ui/composites/status-badge";
 import { Button } from "@/core/ui/primitives/button";
 import {
@@ -50,7 +49,7 @@ import {
 } from "../actions/items";
 import { addRevisionRound } from "../actions/bulk";
 import { saveItemAsTemplate } from "../actions/templates";
-import { groupStrips, lastChangeLine, untickedWords } from "../domain/deliverable";
+import { suggestsGrouping, typesNumberedRounds, untickedWords } from "../domain/deliverable";
 import { ITEM_HELD_NOTE } from "../domain/hold";
 import { ITEM_NOTES_MAX, ITEM_TITLE_MAX } from "../domain/schemas";
 import { ITEM_STATUS } from "../domain/types";
@@ -58,8 +57,8 @@ import type { ItemView } from "../domain/views";
 
 import { CLEAR_KIND, CloseKindChoice, type CloseKindValue } from "./close-kind-choice";
 import { SentBackNote } from "./sent-back-note";
+import { StageGroups } from "./stage-groups";
 import { tickWithUndo } from "./tick-with-undo";
-import { PlannedWords } from "./planned-words";
 
 import type { StagePresetOption } from "@/core/ui/stage-groups/editing";
 
@@ -69,7 +68,12 @@ const GroupedStagesSheet = dynamic(
   { ssr: false },
 );
 
-/** One item's history, on the first tap of "History" (ARCHITECTURE §19). */
+/** "Group stages…" (fix D), on its first pick. */
+const GroupStagesDialog = dynamic(
+  () => import("./group-stages-dialog").then((module) => module.GroupStagesDialog),
+  { ssr: false },
+);
+
 /** "Save as template" (6b Release 2), on its first pick. */
 const SaveAsTemplateDialog = dynamic(
   () => import("./save-as-template-dialog").then((module) => module.SaveAsTemplateDialog),
@@ -82,6 +86,7 @@ const SetCloseKindDialog = dynamic(
   { ssr: false },
 );
 
+/** One item's history, on the first tap of its clock (ARCHITECTURE §19). */
 const ActivityPanel = dynamic(
   () => import("./activity-panel").then((module) => module.ActivityPanel),
   { ssr: false },
@@ -104,9 +109,11 @@ export type ItemPermissions = {
 
 /**
  * An item's sheet (7.3; PRODUCT §4.5, WORKFLOWS §5.3, kickoff 7 decisions 7, 12; Q5 (b); amendment
- * D): its state, planned date, notes, "Last change … · History" and its **own stages** (44 px
- * ticks; "Edit stages" adds, renames, moves and removes them on this item only), and the actions
- * the viewer may take: **Mark done** (`items.tick`; it is approved in the same step, D3), **Send
+ * D; the calm Clients, owner 23 Dec 2026). **It opens at the next step:** under the name how late it
+ * is or its date, then its **own stages** where the work stands (`StageGroups`), then Edit details, the
+ * clock (its history) and ⋯ (Edit stages, on this item only; Group stages, another revision round,
+ * the move in the list, a template, the close kind). Notes, a send-back and why it was closed show only
+ * when there are any. The actions the viewer may take: **Mark done** (`items.tick`; it is approved in the same step, D3), **Send
  * back…** (the Owner) or **Reopen…** (the client's Admin) a done item with a reason
  * (`items.approve`), Edit, Move and Close with a reason (`projects.manage`; once done, closed or
  * carried only the title and notes change). A bottom sheet on a phone (`ReviewSheet`): back closes
@@ -175,6 +182,16 @@ export function ItemSheet({
   // Set while a way out of the edit backs its history entry out, so the layers closing on the
   // way (the edit's own, the confirmation's) do not act on it.
   const leaving = useRef(false);
+  const [editingStages, setEditingStages] = useState(false);
+  // The stage editor's code arrives on its first open and stays (ARCHITECTURE §19).
+  const [stagesUsed, setStagesUsed] = useState(false);
+  // The item's history: mounted afresh on each opening (its key), kept for its closing animation.
+  const [history, setHistory] = useState(0);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // "Group stages…": mounted while open.
+  const [grouping, setGrouping] = useState(false);
+  // Each opening starts its stages afresh at the next step (`StageGroups`' key).
+  const [opening, setOpening] = useState(0);
   // The sheet always opens on the item's facts: an edit left open ends with the sheet.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -182,14 +199,9 @@ export function ItemSheet({
     if (open) {
       setEditingId(null);
       setDiscard(null);
+      setOpening((count) => count + 1);
     }
   }
-  const [editingStages, setEditingStages] = useState(false);
-  // The stage editor's code arrives on its first open and stays (ARCHITECTURE §19).
-  const [stagesUsed, setStagesUsed] = useState(false);
-  // The item's history: mounted afresh on each opening (its key), kept for its closing animation.
-  const [history, setHistory] = useState(0);
-  const [historyOpen, setHistoryOpen] = useState(false);
 
   const editing = open && item !== null && editingId === item.id;
   const dirty =
@@ -289,18 +301,7 @@ export function ItemSheet({
   }
 
   const canTick = permissions.tick && current.rules.ticks;
-  // Each group with the list's strip words and count (unit U): "Edit 2/3", "Stages 1/1".
-  const strips = groupStrips(current);
-  const stageGroups = current.groups
-    .filter((group) => group.stages.length > 0)
-    .flatMap((group, index) => {
-      const strip = strips[index];
-      return strip ? [{ strip, group }] : [];
-    });
   const canEditStages = permissions.manage && current.rules.editAll;
-  // An untitled first group ("Stages") heads the Stages row itself, with its count.
-  const lead = stageGroups[0];
-  const leadStrip = lead?.group.label === null ? lead.strip : null;
   const reopenWord = permissions.owner ? "Send back" : "Reopen";
   // OPEN 4 (v1.9 W1): only the Owner sets, changes or clears a closed deliverable's kind, on any
   // project (a completed or cancelled one's too).
@@ -385,14 +386,7 @@ export function ItemSheet({
         open={open && discard !== "close"}
         onOpenChange={requestClose}
         title={current.title}
-        description={
-          // v2.0 X1: a held project's deliverable reads On hold from the first glance (never Open).
-          current.onHold ? (
-            <OnHoldBadge />
-          ) : (
-            <StatusBadge status={ITEM_STATUS[current.state]} label={current.stateLabel} />
-          )
-        }
+        description={<ItemWhen item={current} where={projectName} />}
         // While editing, Save is the layer's one commit (§14.1): the item's actions wait.
         actions={editing ? undefined : actions}
       >
@@ -469,46 +463,6 @@ export function ItemSheet({
             </form>
           ) : (
             <>
-              <ReviewFacts
-                facts={[
-                  ...(projectName ? [{ label: "Project", value: projectName }] : []),
-                  {
-                    label: "Planned",
-                    // The label already says "Planned": the value is the date alone (owner walk
-                    // 23 Oct), as the project page's Planned column reads.
-                    value: current.planned ? (
-                      <PlannedWords planned={current.planned} short />
-                    ) : (
-                      "Not planned"
-                    ),
-                  },
-                  ...(current.carriedFrom ? [{ label: "From", value: current.carriedFrom }] : []),
-                  ...current.history.map((line, index) => ({
-                    label: index === 0 ? "History" : "",
-                    value: line,
-                  })),
-                ]}
-              />
-              {/* One row: the short line wraps on its own, the History clock (44 px) stays at its
-                  end (PP-sheet-1: the clock, as every History in the app). */}
-              <div
-                data-slot="item-last-change"
-                className="text-muted-foreground flex items-center justify-between gap-2"
-              >
-                <p className="min-w-0 flex-1 break-words">
-                  {current.lastChange
-                    ? lastChangeLine(current.lastChange, current.title)
-                    : "No changes recorded yet."}
-                </p>
-                <span className="flex shrink-0">
-                  <HistoryButton
-                    onOpen={() => {
-                      setHistory((count) => count + 1);
-                      setHistoryOpen(true);
-                    }}
-                  />
-                </span>
-              </div>
               {current.sentBack ? (
                 <SentBackNote
                   slot="item-sent-back"
@@ -532,19 +486,55 @@ export function ItemSheet({
               ) : current.closedReason ? (
                 <p className="text-muted-foreground">Closed: {current.closedReason}</p>
               ) : null}
-              <div className="flex flex-col gap-1">
-                <p className="text-muted-foreground text-xs">Notes</p>
-                <p className="break-words whitespace-pre-wrap">
-                  {current.notes ?? <span className="text-muted-foreground">No notes.</span>}
+              {current.notes ? (
+                <div className="flex flex-col gap-1" data-slot="item-notes">
+                  <p className="text-muted-foreground text-xs">Notes</p>
+                  <p className="break-words whitespace-pre-wrap">{current.notes}</p>
+                </div>
+              ) : null}
+              {canEditStages && suggestsGrouping(current) ? (
+                // A long list outside any group: MaxOff offers to split it, as on its row until now.
+                <p
+                  data-slot="item-group-hint"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1"
+                >
+                  <span className="text-muted-foreground">
+                    {current.stages.length} stages: split them into groups?
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="h-11 md:h-7"
+                    data-slot="item-group-stages"
+                    onClick={() => setGrouping(true)}
+                  >
+                    Group stages
+                  </Button>
                 </p>
-              </div>
-              {permissions.manage || earlyDone || canSetKind ? (
-                <div className="flex flex-wrap gap-2">
-                  {permissions.manage ? (
-                    <Button variant="secondary" onClick={startEdit} data-slot="item-edit">
-                      Edit details
-                    </Button>
-                  ) : null}
+              ) : null}
+              <StageGroups
+                key={`${current.id}:${opening}`}
+                item={current}
+                canTick={canTick}
+                ticking={ticking}
+                onTick={(stage) =>
+                  void tickWithUndo(stage, !stage.done, current.title, setTicking, { undo: false })
+                }
+              />
+              <div className="flex flex-wrap items-center gap-2" data-slot="item-tools">
+                {permissions.manage ? (
+                  <Button variant="secondary" onClick={startEdit} data-slot="item-edit">
+                    Edit details
+                  </Button>
+                ) : null}
+                {/* The clock, as every History in the app: what changed, newest first. */}
+                <HistoryButton
+                  onOpen={() => {
+                    setHistory((count) => count + 1);
+                    setHistoryOpen(true);
+                  }}
+                />
+                {permissions.manage || earlyDone || canSetKind ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -565,6 +555,26 @@ export function ItemSheet({
                         >
                           <CheckIcon aria-hidden />
                           Mark done…
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canEditStages ? (
+                        <DropdownMenuItem
+                          data-action="item-stages-edit"
+                          onSelect={() => {
+                            setStagesUsed(true);
+                            setEditingStages(true);
+                          }}
+                        >
+                          Edit stages
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canEditStages && suggestsGrouping(current) ? (
+                        // A long list outside any group (fix D): split where the viewer says.
+                        <DropdownMenuItem
+                          data-action="item-group-stages"
+                          onSelect={() => setGrouping(true)}
+                        >
+                          Group stages…
                         </DropdownMenuItem>
                       ) : null}
                       {permissions.manage && current.state === "open" ? (
@@ -618,127 +628,10 @@ export function ItemSheet({
                       ) : null}
                     </DropdownMenuContent>
                   </DropdownMenu>
-                </div>
-              ) : null}
-            </>
-          )}
-          {current.stages.length > 0 || canEditStages ? (
-            <section aria-label="Stages" className="flex flex-col gap-1" data-slot="item-stages">
-              {/* One row (owner walk 23 Oct, as on the project page): the heading left, the
-                  first group's "n/m" and Edit stages right. An untitled first group's own heading
-                  is this row, so it reads "Stages 3/4" once. */}
-              <div
-                className="flex min-h-11 items-center justify-between gap-2"
-                data-slot="item-stages-heading"
-              >
-                {leadStrip ? (
-                  <p
-                    className="text-muted-foreground flex min-w-0 flex-1 items-baseline justify-between gap-2 text-xs font-medium"
-                    data-slot="item-stage-group-heading"
-                  >
-                    <span className="min-w-0 break-words">{leadStrip.label}</span>
-                    <span className="tabular-nums">
-                      {leadStrip.done}/{leadStrip.total}
-                      <span className="sr-only"> stages ticked</span>
-                    </span>
-                  </p>
-                ) : (
-                  <p className="text-muted-foreground min-w-0 text-xs font-medium break-words">
-                    Stages
-                  </p>
-                )}
-                {canEditStages && !editing ? (
-                  <Button
-                    variant="ghost"
-                    data-slot="item-stages-edit"
-                    onClick={() => {
-                      setStagesUsed(true);
-                      setEditingStages(true);
-                    }}
-                  >
-                    Edit stages
-                  </Button>
                 ) : null}
               </div>
-              {current.stages.length === 0 ? (
-                <p className="text-muted-foreground">
-                  No stages: this deliverable is simply open or done.
-                </p>
-              ) : (
-                stageGroups.map(({ strip, group }, index) => (
-                  <div key={strip.key} className="flex flex-col gap-1" data-slot="item-stage-group">
-                    {/* The list's own heading and "n/m" for each group (unit U, `groupStrips`):
-                        the untitled group reads "Stages". The first untitled one's is the row
-                        above. */}
-                    {index === 0 && leadStrip ? null : (
-                      <p
-                        className="text-muted-foreground flex items-baseline justify-between gap-2 pt-1 text-xs font-medium"
-                        data-slot="item-stage-group-heading"
-                      >
-                        <span className="min-w-0 break-words">{strip.label}</span>
-                        <span className="tabular-nums">
-                          {strip.done}/{strip.total}
-                          <span className="sr-only"> stages ticked</span>
-                        </span>
-                      </p>
-                    )}
-                    <ul
-                      className={cn(
-                        "border-border divide-border divide-y rounded-lg border",
-                        // Held: the stages read disabled, as a held task's do (the design pass).
-                        current.onHold && "text-muted-foreground",
-                      )}
-                      data-held={current.onHold || undefined}
-                    >
-                      {group.stages.map((stage) => (
-                        <li key={stage.id}>
-                          <button
-                            type="button"
-                            role="checkbox"
-                            aria-checked={stage.done}
-                            disabled={!canTick || ticking !== null}
-                            aria-busy={ticking === stage.id || undefined}
-                            title={
-                              canTick
-                                ? `${stage.done ? "Untick" : "Tick"} ${stage.name}`
-                                : undefined
-                            }
-                            data-slot="item-stage-tick"
-                            onClick={() =>
-                              void tickWithUndo(stage, !stage.done, current.title, setTicking, {
-                                undo: false,
-                              })
-                            }
-                            className={cn(
-                              "pressable-row hover:bg-muted/50 flex min-h-11 w-full items-center gap-3 px-3 text-left",
-                              // Held: dimmed once, by the list's muted colour (6.0:1 light, 6.5:1
-                              // dark on the sheet), not faded again (owner, #89 6812253725).
-                              !current.onHold && "disabled:opacity-70",
-                            )}
-                          >
-                            {/* Ticked is neutral (the checkbox's own look), never red: red stays
-                                for the sheet's one commit, Mark done (unit U). */}
-                            <span
-                              data-slot="item-stage-box"
-                              className={cn(
-                                "flex size-5 shrink-0 items-center justify-center rounded border",
-                                stage.done
-                                  ? "border-strong bg-strong text-strong-foreground"
-                                  : "border-input",
-                              )}
-                            >
-                              {stage.done ? <CheckIcon className="size-3.5" aria-hidden /> : null}
-                            </span>
-                            <span className="min-w-0 flex-1 break-words">{stage.name}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))
-              )}
-            </section>
-          ) : null}
+            </>
+          )}
         </div>
       </ReviewSheet>
       <ConfirmDialog
@@ -825,6 +718,11 @@ export function ItemSheet({
           onOpenChange={setEditingStages}
           title={`Stages of ${current.title}`}
           description="This deliverable only. The project's default stages and its other deliverables stay as they are. Ticks stay as they are."
+          tip={
+            typesNumberedRounds(current)
+              ? "For another round of changes, close this and choose Another revision round in ⋯: it adds the round in the right place, so there is no need to type numbered round stages."
+              : undefined
+          }
           removeStageDescription="It leaves this deliverable; its tick stays in the history."
           removeGroupDescription="Its stages leave this deliverable; their ticks stay in the history."
           rows={current.stages}
@@ -842,6 +740,16 @@ export function ItemSheet({
               updateItemStageGroup({ itemId: current.id, label, position }),
             removeGroup: (label) => archiveItemStageGroup({ itemId: current.id, label }),
           }}
+        />
+      ) : null}
+      {grouping ? (
+        <GroupStagesDialog
+          target={{
+            itemId: current.id,
+            title: current.title,
+            stages: current.stages.map((stage) => ({ id: stage.id, name: stage.name })),
+          }}
+          onClose={() => setGrouping(false)}
         />
       ) : null}
       {templateFor !== null ? (
@@ -878,5 +786,37 @@ export function ItemSheet({
         />
       ) : null}
     </>
+  );
+}
+
+/** "today", "tomorrow", "24 Dec" after "Planned". */
+const plannedWord = (when: string) =>
+  when === "Today" || when === "Tomorrow" ? when.toLowerCase() : when;
+
+/**
+ * Under the name (the calm Clients, owner 23 Dec 2026): how late it is and its planned date, or that it
+ * has none; a finished one's state, the day it was planned for and who said so; then where it was carried from and, opened from outside
+ * its project (Today, a client's Work, All deliverables), the project. v2.0 X1: a held project's deliverable reads On hold from the first
+ * glance, never Open. Spans: the sheet's description is a `<p>`.
+ */
+function ItemWhen({ item, where }: { item: ItemView; where: string | undefined }) {
+  const open = item.state === "open";
+  const chip = item.onHold ? (
+    <OnHoldBadge />
+  ) : !open ? (
+    <StatusBadge status={ITEM_STATUS[item.state]} label={item.stateLabel} />
+  ) : item.due.late ? (
+    <StatusBadge status="late" tone="danger" label={item.due.late} />
+  ) : item.due.when === null ? (
+    <StatusBadge status="no_date" tone="attention" label="No date" />
+  ) : null;
+  // "Planned" stays the word for its date (owner 10 Oct 2026), once it is finished too: was it on time?
+  const planned = item.due.when === null ? null : `Planned ${plannedWord(item.due.when)}`;
+  const words = [planned, ...item.history, item.carriedFrom, where].filter(Boolean);
+  return (
+    <span data-slot="item-when" className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      {chip}
+      {words.length > 0 ? <span>{words.join(" · ")}</span> : null}
+    </span>
   );
 }

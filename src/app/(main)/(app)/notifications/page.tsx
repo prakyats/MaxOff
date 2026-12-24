@@ -4,26 +4,25 @@ import type { Metadata } from "next";
 import { requireMember } from "@/core/auth/server";
 import { checkThenRead } from "@/core/lib/start-early";
 import { listInboxPage, readUnread } from "@/core/notifications/inbox";
+import { can } from "@/core/permissions";
 import { todayIST } from "@/core/time";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
-import { alertsFilterFrom, NotificationBar } from "@/modules/notifications-center";
-import { AlertsFeed } from "@/modules/notifications-center/components/alerts-feed";
+import { alertsFilterFrom, calmPage } from "@/modules/notifications-center";
+import { AlertsBar } from "@/modules/notifications-center/components/alerts-bar";
+import { AlertLinesFeed, AlertsFeed } from "@/modules/notifications-center/components/alerts-feed";
 import { FreshOnReturn } from "@/modules/notifications-center/components/fresh-on-return";
-
-import { AlertsFilter } from "./alerts-filter";
 
 export const metadata: Metadata = { title: "Alerts" };
 
-const DESCRIPTION = "Your notifications, each one a tap away from what it's about.";
-
 /**
- * Alerts (task 5.1, kickoff 5 decision 4; 5B decision 10; V5b-D): every role's own notifications,
- * newest first, as **one continuous list**: the Staff bar's Alerts tab, the bell for the Owner and
- * Admins. The "All | Unread" filter, then "N unread" and "Mark all read", then the day groups
- * (same-record runs one row with a count, the actor's photo leading each row), and "Show older"
- * at the foot (keyset pages, `AlertsFeed`), so nothing above it moves. The reads are the member's
- * own (RLS), started with the session read (§19).
+ * Alerts (task 5.1, kickoff 5 decision 4; 5B decision 10; V5b-D; owner 23 Dec 2026): every role's own
+ * notifications, newest first, as **one continuous list**, opened from the bell. One row of controls (All |
+ * Unread with how many, and Mark all read), then the day groups, and "Show older" at the foot (keyset
+ * pages), so nothing above it moves. **The Owner and Admins** (whoever reads the team) get a line an alert,
+ * one person's alerts of one kind on one day on one line; **the Crew** every alert's whole text. The reads
+ * are the member's own (RLS), started with the session read (§19); the hourglass and the short names come
+ * with the same one.
  */
 export default async function NotificationsPage({
   searchParams,
@@ -33,18 +32,24 @@ export default async function NotificationsPage({
   const { show } = await searchParams;
   const filter = alertsFilterFrom(show);
   // The reads start with the session read; the member check is awaited first (§19).
-  const [, [listing, unread]] = await checkThenRead(
+  const [member, [listing, unread]] = await checkThenRead(
     requireMember(),
     Promise.all([listInboxPage({ unreadOnly: filter === "unread" }), readUnread()]),
   );
   // One drawing of the list: a server render (a filter, a refresh) starts it from the newest.
   const renderId = crypto.randomUUID();
 
+  const feed = {
+    unreadOnly: filter === "unread",
+    today: todayIST(),
+    countedAt: unread.countedAt,
+  };
+
   return (
     <>
       <FreshOnReturn renderId={renderId} />
-      <PageHeader title="Alerts" description={DESCRIPTION} />
-      <AlertsFilter current={filter} />
+      <PageHeader title="Alerts" />
+      <AlertsBar current={filter} unread={unread} listed={listing.rows.length > 0} />
       {listing.rows.length === 0 && filter === "all" ? (
         <EmptyState
           icon={BellIcon}
@@ -57,18 +62,10 @@ export default async function NotificationsPage({
           title="You're all caught up"
           description="No unread alerts. All shows the ones you've read."
         />
+      ) : can(member.role, "team.view") ? (
+        <AlertLinesFeed key={renderId} {...calmPage(listing)} {...feed} />
       ) : (
-        <>
-          <NotificationBar unread={unread} />
-          <AlertsFeed
-            key={renderId}
-            rows={listing.rows}
-            next={listing.next}
-            unreadOnly={filter === "unread"}
-            today={todayIST()}
-            countedAt={unread.countedAt}
-          />
-        </>
+        <AlertsFeed key={renderId} rows={listing.rows} next={listing.next} {...feed} />
       )}
     </>
   );

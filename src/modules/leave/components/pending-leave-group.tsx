@@ -24,6 +24,7 @@ import {
   type PendingLeave,
   pendingPairHalves,
   pendingLeaveTitle,
+  shortDates,
 } from "../domain/review";
 
 /** The route behind the delayed send (`app/api/approvals/approve`): it outlives the page. */
@@ -45,8 +46,11 @@ export function PendingLeaveGroup({
   waiting,
   names,
   today,
+  onPage = false,
 }: {
   requests: PendingLeave[];
+  /** On the person's own Leave tab: "Needs you", a row is its dates; no name, photo or link to that tab. */
+  onPage?: boolean;
   /** The Owner's Today: the same rows for its one list, "Leave" before the dates (2026-10-09). */
   preview?: boolean;
   /** Each request's waiting words, worked out on the server. */
@@ -66,19 +70,26 @@ export function PendingLeaveGroup({
     <>
       <ApprovalGroup
         id="leave"
-        heading="Leave"
+        heading={onPage ? "Needs you" : "Leave"}
         noun={{ one: "request", other: "requests" }}
         rows={requests.map((request) => ({
           id: request.id,
-          title: names[request.memberId] ?? request.memberName,
-          avatar: {
-            id: request.memberId,
-            name: request.memberName,
-            avatarFileId: request.memberAvatarFileId ?? null,
-          },
-          subtitle: preview
-            ? pendingLeaveDetail(request, today)
-            : pendingLeaveShort(request, today),
+          ...(onPage
+            ? {
+                title: shortDates(request.startDate, request.endDate),
+                subtitle: pendingLeaveTitle(request),
+              }
+            : {
+                title: names[request.memberId] ?? request.memberName,
+                avatar: {
+                  id: request.memberId,
+                  name: request.memberName,
+                  avatarFileId: request.memberAvatarFileId ?? null,
+                },
+                subtitle: preview
+                  ? pendingLeaveDetail(request, today)
+                  : pendingLeaveShort(request, today),
+              }),
           approvedLabel: approvedLeaveLabel(request, displayName(request.memberName)),
           waiting: waiting[request.id],
         }))}
@@ -99,17 +110,19 @@ export function PendingLeaveGroup({
         open={review !== null}
         onOpenChange={(open) => (open ? null : setReviewId(null))}
         title={review ? pendingLeaveTitle(review) : ""}
-        description={review?.memberName}
+        description={onPage ? undefined : review?.memberName}
         actions={
           review ? (
             <>
               {/* On a laptop its words line up with the panel's: the three on one line, or, with a long
                   name, the link above the two decisions, which stay together. */}
-              <Button variant="ghost" asChild className="md:-ms-2.5 md:me-auto">
-                <OverlayLink href={`/people/${review.memberId}/leave`}>
-                  {displayName(review.memberName)}&apos;s leave
-                </OverlayLink>
-              </Button>
+              {onPage ? null : (
+                <Button variant="ghost" asChild className="md:-ms-2.5 md:me-auto">
+                  <OverlayLink href={`/people/${review.memberId}/leave`}>
+                    {displayName(review.memberName)}&apos;s leave
+                  </OverlayLink>
+                </Button>
+              )}
               <span className="contents md:flex md:gap-2">
                 <Button variant="destructive" onClick={() => setRejectId(review.id)}>
                   Reject…

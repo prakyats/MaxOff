@@ -362,27 +362,9 @@ export function everyoneAvailable(crew: CrewDay): boolean {
 
 export const EVERYONE_AVAILABLE = "Everyone is available";
 
-/**
- * "Arjun Rao · Half day" / "Arjun Rao · Comp leave" / "Arjun Rao": a person on leave, as the
- * lists name them.
- */
-export function leaveName(person: { name: string; kind: CrewLeaveKind }): string {
-  if (person.kind === "half") return `${person.name} · Half day`;
-  return person.kind === "comp" ? `${person.name} · Comp leave` : person.name;
-}
-
 /** Whether the day has anyone to say anything about: a booking, leave, or someone free. */
 export function hasCrew(crew: CrewDay): boolean {
   return crew.busy.length + crew.onLeave.length + crew.requested.length + crew.free.length > 0;
-}
-
-/**
- * A day as it is drawn beside the Crew lists (the Owner's and Admins' day, Day and day popup):
- * approved leave is said once, in "On leave"; a request still waiting is said once, as its amber
- * chip (owner's walk, 19 Dec 2026), never in the lists. The month's bars keep every leave.
- */
-export function besideCrew<Day extends { leave: readonly { pending: boolean }[] }>(day: Day): Day {
-  return { ...day, leave: day.leave.filter((item) => item.pending) };
 }
 
 /**
@@ -392,27 +374,6 @@ export function besideCrew<Day extends { leave: readonly { pending: boolean }[] 
  */
 export function crewSaysSomething(crew: CrewDay | null): boolean {
   return Boolean(crew && crew.busy.length + crew.onLeave.length + crew.requested.length > 0);
-}
-
-/**
- * Whether such a day has nothing of its own to show ("Nothing on this day."): no holiday or
- * weekly off, no leave request, no event, nothing due and no client work. The Crew lists show
- * either way; someone else's booking or approved leave is theirs, not the day's.
- */
-export function nothingBesideCrew(day: {
-  holiday: string | null;
-  weeklyOff: boolean;
-  leave: readonly { pending: boolean }[];
-  events: readonly unknown[];
-  due: readonly unknown[];
-  items: readonly unknown[];
-}): boolean {
-  return (
-    day.holiday === null &&
-    !day.weeklyOff &&
-    !day.leave.some((item) => item.pending) &&
-    day.events.length + day.due.length + day.items.length === 0
-  );
 }
 
 /** "Sat 14": a day as the Crew card, the Day's pills and the Week's rows name it. */

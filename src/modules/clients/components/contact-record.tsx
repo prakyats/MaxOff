@@ -217,9 +217,9 @@ export function ContactMenu({
             const result = await deleteContact({ contactId: contact.id });
             toastResult(result, { success: `${contact.name} deleted` });
             if (!result.ok) return;
-            // The page is gone: leave the dialog's entry first, then replace it with the client's.
+            // The page is gone: leave the dialog's entry first, then replace it with the list of contacts.
             closeOverlaysThen(() =>
-              router.replace(`/clients/${contact.clientId}`, { scroll: false }),
+              router.replace(`/clients/${contact.clientId}/about`, { scroll: false }),
             );
             return false;
           }}

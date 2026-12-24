@@ -5,9 +5,11 @@ import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState
 import { toast } from "sonner";
 
 import type { Result } from "@/core/errors/result";
+import { cn } from "@/core/lib/utils";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
+import { SectionCard, SectionHeading } from "@/core/ui/composites/page-section";
 import { StickyActions } from "@/core/ui/composites/sticky-actions";
 import { type ChangeSubject, describeChange, diffFields } from "@/core/ui/edit/changes";
 import { claimEditor, releaseEditor, useActiveEditor } from "@/core/ui/edit/active-editor";
@@ -96,6 +98,10 @@ export interface EditableExtra<V> {
 
 type Mode = "read" | "edit" | "confirm" | "discard";
 
+/** Scrolled to, a record stops under the phone's title bar and the laptop's top bar. */
+const BELOW_BAR =
+  "scroll-mt-[calc(var(--app-safe-top)+2.75rem+1px+1rem)] md:scroll-mt-[calc(var(--app-top-bar-h)+1rem)]";
+
 /**
  * The edit pattern (ARCHITECTURE §14.1, task 2.9): **read-only by default, explicit Edit,
  * explicit Save, confirm what changed, guard unsaved work.** Built once, copied everywhere a
@@ -114,6 +120,11 @@ type Mode = "read" | "edit" | "confirm" | "discard";
  *   is a history layer, §14.2 a and f), any in-app link, Log out and a reload (`useLeaveGuard`).
  *   Back with nothing changed simply leaves edit mode.
  * - **Edit from elsewhere** (a header ⋯ menu, 3.4): `requestEdit(editKey)`.
+ * - **As a section of a page** (`look="section"`, the calm Clients, 23 Dec 2026): the heading stands on
+ *   the page with a quiet Edit beside it, as every other section's (`SectionHeading`), and what is
+ *   filled in under it in one card: `read`, or the values in two columns (`RecordCells`). Nothing
+ *   filled in: `empty`, in muted words. The empty fields are one line, "Add details · 3 not added"
+ *   (`missing`). Everything else above is the same.
  *
  * Every way out of edit mode backs out the layer's history entry (`closeOverlaysThen`), so a save
  * or a cancel never leaves a back press that lands on the same page.
@@ -129,20 +140,37 @@ export function EditableRecord<K extends string, V = undefined>({
   editLabel = "Edit",
   canEdit = true,
   editKey,
-  foldEmpty = false,
   header,
+  look = "card",
+  slot = "editable-record",
+  read,
+  empty,
+  missing = 0,
+  summary,
 }: {
+  /** A section of the page rather than a block inside a card of its caller's. */
+  look?: "card" | "section";
+  slot?: string;
+  /** `look="section"`: what the card holds while reading, in place of the values. */
+  read?: ReactNode;
+  /** `look="section"`: said when nothing is filled in; the caller decides that. */
+  empty?: string | undefined;
+  /**
+   * `look="section"`: how many fields are empty (L6, UX review 2026-10-21). They fold into one "Add
+   * details · 3 not added", which opens Edit, or the count alone for a viewer who may not edit.
+   */
+  missing?: number;
+  /**
+   * What the record says, drawn by the caller with the Edit button where it belongs (a person's details card,
+   * owner 23 Dec 2026), in place of the title and the fields' values. It stays while the form is open: the form
+   * is under it, and on a phone above it, where Edit was tapped.
+   */
+  summary?: (edit: ReactNode) => ReactNode;
   /**
    * Drawn in place of the title (V5b, the Me restructure): an identity block with the Edit button
    * beside it. The title stays the section's accessible name. Without it, the title heading.
    */
   header?: ReactNode;
-  /**
-   * L6 (UX review 2026-10-21): the read view lists only the fields with a value; the empty ones
-   * fold into one "Add details" (which opens Edit), or a quiet "N not added" for a viewer who may
-   * not edit. Edit still shows every field.
-   */
-  foldEmpty?: boolean;
   title: string;
   subject: ChangeSubject;
   fields: readonly EditableField<K>[];
@@ -238,7 +266,12 @@ export function EditableRecord<K extends string, V = undefined>({
     clearMessages();
     setMode("edit");
   }
-  useEditRequest(canEdit ? editKey : undefined, startEdit);
+  // Asked for from elsewhere (the header's ⋯), the record may be below the fold: it comes into view.
+  const section = useRef<HTMLElement>(null);
+  useEditRequest(canEdit ? editKey : undefined, () => {
+    startEdit();
+    requestAnimationFrame(() => section.current?.scrollIntoView({ block: "start" }));
+  });
 
   function cancel() {
     if (dirty) askDiscard(null);
@@ -313,84 +346,143 @@ export function EditableRecord<K extends string, V = undefined>({
       ? extra.edit({ value: extraDraft as V, onChange: setExtraDraft, errors: fieldErrors })
       : null;
 
-  return (
-    <section data-slot="editable-record" aria-labelledby={`${formId}-title`}>
-      {/* Wraps: at 200% system text "Profile" and "Edit profile" no longer share a phone's width. */}
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
-        <h2
-          id={`${formId}-title`}
-          className={header === undefined ? "text-sm font-medium" : "sr-only"}
+  const asSection = look === "section";
+  const drawn = summary !== undefined;
+  const editControl =
+    editing || !canEdit || blocked ? null : (
+      <Button
+        ref={editButton}
+        type="button"
+        variant={asSection ? "ghost" : "secondary"}
+        {...(asSection
+          ? {
+              size: "sm" as const,
+              // Several on one page: each says what it edits, starting with the word it shows.
+              "aria-label": `${editLabel} ${title.charAt(0).toLowerCase()}${title.slice(1)}`,
+            }
+          : {})}
+        onClick={startEdit}
+        data-slot="edit-record"
+      >
+        <PencilIcon aria-hidden />
+        {editLabel}
+      </Button>
+    );
+  const form = (
+    <form
+      noValidate
+      className={cn(
+        "flex flex-col gap-4",
+        asSection ? null : drawn ? "max-md:mb-6 md:mt-6" : "mt-3",
+      )}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (changeCount > 0) setMode("confirm");
+      }}
+    >
+      {formError ? <ErrorText slot="form-alert">{formError}</ErrorText> : null}
+      {extra?.first ? extraEditor : null}
+      {fields.map((field, index) => (
+        <FormField
+          key={field.name}
+          label={field.label}
+          hint={field.hint}
+          error={fieldErrors[field.name]}
         >
-          {title}
-        </h2>
-        {/* 16rem: beside a 64 px photo (V5b-D) the name and email keep a phone's whole width,
-            Edit dropping under them, so their lines wrap the same at 375 and 430. */}
-        {header === undefined ? null : <div className="min-w-0 flex-[1_1_16rem]">{header}</div>}
-        {editing || !canEdit || blocked ? null : (
-          <Button
-            ref={editButton}
-            type="button"
-            variant="secondary"
-            onClick={startEdit}
-            data-slot="edit-record"
-          >
-            <PencilIcon aria-hidden />
-            {editLabel}
-          </Button>
-        )}
-      </div>
+          {(control) => (
+            <FieldControl
+              field={field}
+              control={control}
+              value={draft[field.name]}
+              autoFocus={laptop && index === 0 && !extra?.first}
+              onChange={(next) => setDraft({ ...draft, [field.name]: next })}
+            />
+          )}
+        </FormField>
+      ))}
+      {extra?.first ? null : extraEditor}
+      {/* Only while editing, so it never hangs over the rest of the page (§14.1). */}
+      <StickyActions>
+        <Button type="button" variant="secondary" onClick={cancel} data-dismiss="">
+          Cancel
+        </Button>
+        {/* pending: none (it opens the confirmation; the confirmation's Save commits) */}
+        <Button
+          variant="primary"
+          type="submit"
+          disabled={changeCount === 0}
+          data-slot="save-record"
+        >
+          Save
+        </Button>
+      </StickyActions>
+    </form>
+  );
 
-      {editing ? (
-        <form
-          noValidate
-          className="mt-3 flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (changeCount > 0) setMode("confirm");
-          }}
-        >
-          {formError ? <ErrorText slot="form-alert">{formError}</ErrorText> : null}
-          {extra?.first ? extraEditor : null}
-          {fields.map((field, index) => (
-            <FormField
-              key={field.name}
-              label={field.label}
-              hint={field.hint}
-              error={fieldErrors[field.name]}
-            >
-              {(control) => (
-                <FieldControl
-                  field={field}
-                  control={control}
-                  value={draft[field.name]}
-                  autoFocus={laptop && index === 0 && !extra?.first}
-                  onChange={(next) => setDraft({ ...draft, [field.name]: next })}
-                />
-              )}
-            </FormField>
-          ))}
-          {extra?.first ? null : extraEditor}
-          {/* Only while editing, so it never hangs over the rest of the page (§14.1). */}
-          <StickyActions>
-            <Button type="button" variant="secondary" onClick={cancel} data-dismiss="">
-              Cancel
-            </Button>
-            {/* pending: none (it opens the confirmation; the confirmation's Save commits) */}
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={changeCount === 0}
-              data-slot="save-record"
-            >
-              Save
-            </Button>
-          </StickyActions>
-        </form>
+  return (
+    <section
+      ref={section}
+      data-slot={slot}
+      aria-labelledby={`${formId}-title`}
+      className={cn(
+        BELOW_BAR,
+        asSection && "flex min-w-0 flex-col gap-2",
+        drawn && "flex flex-col",
+      )}
+    >
+      {asSection ? (
+        <SectionHeading id={`${formId}-title`} title={title} action={editControl} level />
       ) : (
+        /* Wraps: at 200% system text "Profile" and "Edit profile" no longer share a phone's width. */
+        <div
+          className={
+            drawn
+              ? "max-md:order-last"
+              : "flex min-h-11 flex-wrap items-center justify-between gap-3"
+          }
+        >
+          <h2
+            id={`${formId}-title`}
+            className={header === undefined && !drawn ? "text-sm font-medium" : "sr-only"}
+          >
+            {title}
+          </h2>
+          {/* 16rem: beside a 64 px photo (V5b-D) the name and email keep a phone's whole width,
+              Edit dropping under them, so their lines wrap the same at 375 and 430. */}
+          {header === undefined ? null : <div className="min-w-0 flex-[1_1_16rem]">{header}</div>}
+          {drawn ? summary(editControl) : editControl}
+        </div>
+      )}
+
+      {asSection ? (
+        <SectionCard>
+          {editing ? (
+            form
+          ) : (
+            <>
+              {empty !== undefined ? (
+                <p data-slot="record-empty" className="text-muted-foreground">
+                  {empty}
+                </p>
+              ) : (
+                (read ?? (
+                  <>
+                    <RecordCells fields={fields.filter((field) => !field.hideInRead)} />
+                    {extra ? extra.read(extra.value) : null}
+                  </>
+                ))
+              )}
+              <FoldedEmpty count={missing} onAdd={canEdit && !blocked ? startEdit : null} />
+            </>
+          )}
+        </SectionCard>
+      ) : editing ? (
+        form
+      ) : drawn ? null : (
         <div className="mt-3 flex flex-col gap-3">
           {extra?.first ? extra.read(extra.value) : null}
           <dl className="flex flex-col gap-3 text-sm">
-            {(foldEmpty ? fields.filter((field) => (field.value ?? "") !== "") : fields)
+            {fields
               .filter((field) => !field.hideInRead)
               .map((field) => (
                 <div key={field.name} data-slot="record-value">
@@ -401,12 +493,6 @@ export function EditableRecord<K extends string, V = undefined>({
                 </div>
               ))}
           </dl>
-          {foldEmpty ? (
-            <FoldedEmpty
-              count={fields.filter((field) => (field.value ?? "") === "").length}
-              onAdd={canEdit && !blocked ? startEdit : null}
-            />
-          ) : null}
           {extra && !extra.first ? extra.read(extra.value) : null}
         </div>
       )}
@@ -449,6 +535,63 @@ export function EditableRecord<K extends string, V = undefined>({
     </section>
   );
 }
+
+/** "Add details · 3 not added": the empty fields as one line, which opens Edit. */
+function FoldedEmpty({ count, onAdd }: { count: number; onAdd: (() => void) | null }) {
+  if (count === 0) return null;
+  return (
+    <p
+      data-slot="record-folded"
+      className="mt-2 -mb-1 flex min-h-11 flex-wrap items-center gap-x-2 md:min-h-8"
+    >
+      {onAdd ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-2.5 h-11 md:h-7"
+          data-slot="record-add-details"
+          onClick={onAdd}
+        >
+          <PlusIcon aria-hidden />
+          Add details
+        </Button>
+      ) : null}
+      <span className="text-muted-foreground">{count} not added</span>
+    </p>
+  );
+}
+
+/**
+ * What is filled in, a small label over its value, in two columns (the calm Clients, 23 Dec 2026): the
+ * read view of a `look="section"` record. `children`: more cells after them (`CustomFieldCells`).
+ */
+export function RecordCells({
+  fields,
+  children,
+}: {
+  fields: readonly EditableField<string>[];
+  children?: ReactNode;
+}) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+      {fields
+        .filter((field) => (field.value ?? "") !== "")
+        .map((field) => (
+          <div key={field.name} data-slot="record-value" className={RECORD_CELL}>
+            <dt className="text-muted-foreground text-xs">{field.label}</dt>
+            <dd className="break-words">
+              <ReadValue field={field} compact />
+            </dd>
+          </div>
+        ))}
+      {children}
+    </dl>
+  );
+}
+
+/** One cell of `RecordCells`, for the cells a caller adds. */
+export const RECORD_CELL = "flex min-w-0 flex-col gap-0.5";
 
 /** The named changes inside a save confirmation. Shared with dialogs that edit a record. */
 export function ChangeList({ lines }: { lines: readonly string[] }) {
@@ -548,13 +691,27 @@ function FieldControl<K extends string>({
   );
 }
 
-function ReadValue<K extends string>({ field }: { field: EditableField<K> }) {
+/** A link that is a value: 44 px tall everywhere it stands on a line of its own. */
+const VALUE_LINK = "inline-flex min-h-11 items-center underline underline-offset-4";
+/** In a section's two columns: the same target on a phone, reaching over the label, no taller line. */
+const CELL_LINK =
+  "inline-flex items-center underline underline-offset-4 max-md:-my-3 max-md:min-h-11";
+
+function ReadValue<K extends string>({
+  field,
+  compact = false,
+}: {
+  field: EditableField<K>;
+  /** In a section's two columns. */
+  compact?: boolean;
+}) {
   const text = field.value ? shown(field, field.value) : "";
   if (!text.trim()) {
     return (
       <span className="text-muted-foreground font-normal">{field.emptyLabel ?? "Not added"}</span>
     );
   }
+  const link = compact ? CELL_LINK : VALUE_LINK;
   switch (field.display) {
     case "multiline":
       return <span className="whitespace-pre-line">{text}</span>;
@@ -566,19 +723,18 @@ function ReadValue<K extends string>({ field }: { field: EditableField<K> }) {
           rel="noreferrer"
           data-slot="record-link"
           aria-label={`${text} (opens in a new tab)`}
-          className="pressable-row inline-flex min-h-11 max-w-full items-center gap-1 underline underline-offset-4"
+          className={cn("pressable-row", link, "max-w-full gap-1")}
         >
           {/* A flex item keeps its text's width unless told otherwise: a long URL would overflow. */}
-          <span className="min-w-0 break-all">{text}</span>
+          <span className="min-w-0 break-all">
+            {compact ? text.replace(/^https?:\/\//, "").replace(/\/$/, "") : text}
+          </span>
           <ExternalLinkIcon className="size-3.5 shrink-0" aria-hidden />
         </a>
       );
     case "email":
       return (
-        <a
-          href={`mailto:${text}`}
-          className="pressable-row inline-flex min-h-11 max-w-full min-w-11 items-center underline underline-offset-4"
-        >
+        <a href={`mailto:${text}`} className={cn("pressable-row", link, "max-w-full min-w-11")}>
           <span className="min-w-0 break-all">{text}</span>
         </a>
       );
@@ -586,7 +742,7 @@ function ReadValue<K extends string>({ field }: { field: EditableField<K> }) {
       return (
         <a
           href={`tel:${text.replace(/\s+/g, "")}`}
-          className="pressable-row inline-flex min-h-11 min-w-11 items-center underline underline-offset-4"
+          className={cn("pressable-row", link, "min-w-11")}
         >
           {text}
         </a>
@@ -601,32 +757,4 @@ function valuesOf<K extends string>(fields: readonly EditableField<K>[]): Record
     K,
     string
   >;
-}
-
-/** The empty fields, folded (L6): "Add details · 3 not added", or the count alone read-only. */
-function FoldedEmpty({ count, onAdd }: { count: number; onAdd: (() => void) | null }) {
-  if (count === 0) return null;
-  const words = `${count} not added`;
-  if (!onAdd) {
-    return (
-      <p data-slot="record-folded" className="text-muted-foreground text-sm">
-        {words}
-      </p>
-    );
-  }
-  return (
-    <p data-slot="record-folded" className="flex flex-wrap items-center gap-x-2 text-sm">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        data-slot="record-add-details"
-        onClick={onAdd}
-      >
-        <PlusIcon aria-hidden />
-        Add details
-      </Button>
-      <span className="text-muted-foreground">{words}</span>
-    </p>
-  );
 }

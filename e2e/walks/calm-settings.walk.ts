@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { hydrated } from "../helpers";
+import { fingerTap, touchLaptop } from "../touch-laptop";
 
 import { HOME, justLooking } from "./role";
 
@@ -123,6 +124,67 @@ for (const [path, slot] of [
     await expect(page).toHaveURL(new RegExp(`${path}$`));
   });
 }
+
+test("a laptop with a touchscreen: quiet rows, icons under the mouse, the ⋯ for a finger", async ({
+  playwright,
+  launchOptions,
+  baseURL,
+  storageState,
+}, info) => {
+  test.skip(CREW, "the Owner's and an Admin's pages");
+  test.skip(info.project.name !== "laptop", "a laptop's");
+  const browser = await touchLaptop(playwright.chromium, launchOptions);
+  try {
+    const context = await browser.newContext({
+      baseURL: baseURL ?? "",
+      ...(storageState ? { storageState } : {}),
+      timezoneId: "Asia/Kolkata",
+      viewport: { width: 1280, height: 900 },
+    });
+    const page = await context.newPage();
+    await open(page, "/settings/job-titles");
+    const row = page.locator('[data-slot="list-item"]:has([data-slot="row-open"])').first();
+    const icons = row.locator('[data-slot="row-icons"]');
+    const menu = row.getByRole("button", { name: /^Actions for / });
+    await page.mouse.move(2, 2);
+    await expect(icons).toHaveCSS("opacity", "0");
+    await expect(menu).toBeVisible();
+    await row.hover({ position: { x: 24, y: 12 } });
+    await expect(icons).toHaveCSS("opacity", "1");
+    await expect(menu).toHaveCSS("opacity", "0");
+    await info.attach("under the mouse", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+
+    await page.mouse.move(2, 2);
+    await fingerTap(page, menu);
+    const sheet = page.getByRole("dialog");
+    for (const action of ["Move up", "Move down", "Rename", "Archive"]) {
+      await expect(sheet.getByRole("button", { name: action, exact: true })).toBeVisible();
+    }
+    await expect(sheet.getByRole("button", { name: "Delete", exact: true })).toHaveCount(
+      OWNER ? 1 : 0,
+    );
+    await info.attach("a finger on the ⋯", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+
+    // Where an icon is out of view, away from the ⋯, a finger opens the row.
+    const hidden = await icons.getByRole("button", { name: /^Move .* up$/ }).boundingBox();
+    await fingerTap(page, row, { x: (hidden?.x ?? 0) + 8 });
+    await expect(page.getByRole("dialog", { name: /^Rename / })).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/settings\/job-titles$/);
+  } finally {
+    await browser.close();
+  }
+});
 
 test("Notifications: who can't be reached first; the others open in place", async ({ page }) => {
   test.skip(CREW, "the Owner's and an Admin's pages");

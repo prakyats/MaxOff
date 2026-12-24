@@ -105,6 +105,7 @@ export function LeaveFormDialog({
   original,
   balance,
   onClose,
+  onSent,
 }: {
   today: string;
   /** The approved leave being changed; absent for a new request. */
@@ -112,6 +113,8 @@ export function LeaveFormDialog({
   /** The comp leave balance; absent (a change) offers no comp leave. */
   balance?: Promise<CompBalance>;
   onClose: () => void;
+  /** It went to the Owner: the panel it was opened from closes with it. */
+  onSent?: () => void;
 }) {
   const [pending, setPending] = useState(false);
   return (
@@ -131,6 +134,7 @@ export function LeaveFormDialog({
             original={original}
             balance={original || !balance ? null : balance}
             onClose={onClose}
+            onSent={onSent}
             onPending={setPending}
           />
         </Suspense>
@@ -176,12 +180,14 @@ function LeaveForm({
   original,
   balance,
   onClose,
+  onSent,
   onPending,
 }: {
   today: string;
   original?: OwnLeaveRequest | undefined;
   balance: Promise<CompBalance> | null;
   onClose: () => void;
+  onSent?: (() => void) | undefined;
   onPending: (pending: boolean) => void;
 }) {
   const comp = balance ? use(balance) : NO_BALANCE;
@@ -235,6 +241,7 @@ function LeaveForm({
         toastResult(result, {
           success: original ? "Change sent to the Owner" : "Leave requested",
         });
+        onSent?.();
         onClose();
       } else {
         setError(result.error);

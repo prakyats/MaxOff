@@ -34,6 +34,11 @@ export type UndoSendConfig = {
    * deliverable marked done without completing it). Without it the toast opens the project.
    */
   onReady?: (project: ReadyProject) => void;
+  /**
+   * The server's list has the answer: it no longer shows this one as open. It is let go then, so one that is
+   * reopened later in the same visit comes back whole, with its button.
+   */
+  settled: (itemId: string) => boolean;
 };
 
 export type UndoSends = {
@@ -55,6 +60,11 @@ export function useUndoSends(config: UndoSendConfig): UndoSends {
   const router = useRouter();
   const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  // The list that says so has been drawn: nothing on screen changes with it.
+  const answered = [...held].filter(config.settled);
+  if (answered.length > 0) {
+    setHeld((current) => new Set([...current].filter((itemId) => !answered.includes(itemId))));
+  }
   const latest = useRef({ router, config });
   useEffect(() => {
     latest.current = { router, config };

@@ -11,6 +11,7 @@ import { formatTime, type ISODate } from "@/core/time";
 import {
   type CalendarDay,
   dayHeading,
+  dueLate,
   dueNames,
   EMPTY_DAY,
   type EventItem,
@@ -33,7 +34,7 @@ import { Timeline, type TimelineEventLink } from "./timeline";
 
 /**
  * **Crew's** day in detail (6.4b; Kickoff 6 decision 25 D; since v6.0 the Owner's and Admins' day
- * is `CrewDayBody`, with the Crew's Busy / On leave / Free and no hour timeline): the phone's
+ * is `CalmDay`, with no hour timeline): the phone's
  * panel under the week strip or the compact month, the phone's day sheet (the full month), and the
  * laptop Day's side column. In order: the day's heading; the all-day line (the holiday, the weekly
  * off, their leave, all-day events); the timed events on an hour timeline (the phone and the
@@ -419,7 +420,7 @@ export function DayDetail({
                   <span
                     className={cn(
                       "w-16 shrink-0 pt-px text-xs tabular-nums",
-                      day.date < today && !item.held ? "text-danger" : "text-muted-foreground",
+                      dueLate(item, day.date, today) ? "text-danger" : "text-muted-foreground",
                     )}
                   >
                     {formatTime(item.dueAt)}

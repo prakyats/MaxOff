@@ -29,6 +29,7 @@ const KEEPS_ITS_SCREEN: Readonly<Record<string, readonly string[]>> = {
     "modules/expenses/components/pay-day-form.tsx",
     "modules/expenses/components/receipt-above-form.tsx",
     "modules/reports/components/client-deliverables.tsx",
+    "modules/reports/components/client-month.tsx",
     "modules/settings/components/company-form.tsx",
     "modules/settings/components/thresholds-form.tsx",
     "modules/team/components/use-member-dialogs.tsx",
@@ -37,7 +38,7 @@ const KEEPS_ITS_SCREEN: Readonly<Record<string, readonly string[]>> = {
     "core/ui/composites/try-again.tsx",
     "core/ui/shell/pull-to-refresh.tsx",
     "modules/calendar/components/calendar-screen.tsx",
-    "modules/revenue/components/billing-retry.tsx",
+    "core/ui/composites/read-again.tsx",
   ],
   "its action is for people without a session (page-posts.ts)": [
     "core/auth/components/continue-form.tsx",

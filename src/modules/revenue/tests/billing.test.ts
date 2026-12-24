@@ -12,11 +12,11 @@ import {
   amountText,
   billedText,
   billingLineClosed,
+  billingWord,
   canAdjust,
   isBillingCategory,
   longDay,
   monthName,
-  oneTimeStatusExpected,
   plannedHeading,
   plannedValueNote,
   plannedValueText,
@@ -418,39 +418,6 @@ describe("the actions' schemas", () => {
   });
 });
 
-describe("oneTimeStatusExpected: the skeleton reserves the status line without a money read", () => {
-  const base = { working: true, deliveryDate: null, today: "2026-11-19", itemStates: ["open"] };
-
-  it("is false for a working project that is neither late nor finished", () => {
-    expect(oneTimeStatusExpected(base)).toBe(false);
-    expect(oneTimeStatusExpected({ ...base, deliveryDate: "2026-11-19" })).toBe(false);
-    expect(oneTimeStatusExpected({ ...base, deliveryDate: "2026-12-01" })).toBe(false);
-  });
-
-  it('is true past the delivery date ("Was due")', () => {
-    expect(oneTimeStatusExpected({ ...base, deliveryDate: "2026-11-18" })).toBe(true);
-  });
-
-  it('is true when every deliverable is finished ("Ready to complete")', () => {
-    expect(oneTimeStatusExpected({ ...base, itemStates: ["approved", "cancelled"] })).toBe(true);
-    // One still open, or done and waiting for approval: not ready.
-    expect(oneTimeStatusExpected({ ...base, itemStates: ["approved", "done"] })).toBe(false);
-    // No deliverables at all: nothing to complete.
-    expect(oneTimeStatusExpected({ ...base, itemStates: [] })).toBe(false);
-  });
-
-  it("is false once the project is completed or cancelled, whatever its dates", () => {
-    expect(
-      oneTimeStatusExpected({
-        working: false,
-        deliveryDate: "2026-01-01",
-        today: "2026-11-19",
-        itemStates: ["approved"],
-      }),
-    ).toBe(false);
-  });
-});
-
 describe("v2.5: Billed, the adjustment and the planned values", () => {
   const retainerRead = (over: Record<string, unknown> = {}) =>
     toProjectBilling({
@@ -685,5 +652,69 @@ describe("v2.5 review: the Billing history's revision is a short hash, not the r
     expect(revision).toMatch(/^[0-9a-z]{7}$/);
     expect(revision).not.toContain("40000");
     expect(revision.length).toBeLessThan(JSON.stringify(retainer(40000)).length);
+  });
+});
+
+describe("billingWord: the project's one Billing line, never an amount (the calm Clients)", () => {
+  const retainer = (
+    over: Record<string, unknown> = {},
+    cycle: Record<string, unknown> | null = {},
+  ) =>
+    toProjectBilling({
+      project_id: ID,
+      recurrence: "monthly",
+      billing: { category: "retainer", category_is_default: true, cycle_amount: 40000 },
+      cycle: cycle && {
+        cycle_id: OTHER,
+        label: "December 2026",
+        amount: 40000,
+        potential: 40000,
+        achieved: 12000,
+        remaining: 28000,
+        ...cycle,
+      },
+      added: [],
+      ...over,
+    });
+  const oneTime = (amount: number | null, billed: boolean) =>
+    toProjectBilling({
+      project_id: ID,
+      recurrence: "one_time",
+      billing: { category: "project", category_is_default: true, fixed_amount: amount },
+      line: {
+        state: "completed",
+        cycle_id: OTHER,
+        achieved: 60000,
+        achieved_calculated: 60000,
+        ...(billed ? { billing_status: "billed", billed_on: "2026-12-03" } : {}),
+      },
+      advances: [],
+    });
+
+  it("says whether the month in view, or the one-time project, is billed", () => {
+    expect(billingWord(retainer())).toBe("Not billed");
+    expect(billingWord(retainer({}, { billing_status: "billed", billed_on: "2026-12-03" }))).toBe(
+      "Billed",
+    );
+    expect(billingWord(oneTime(60000, false))).toBe("Not billed");
+    expect(billingWord(oneTime(60000, true))).toBe("Billed");
+  });
+
+  it("says first what still needs the Owner: no amount, then what is not priced", () => {
+    const added = [
+      { item_id: ID, title: "Extra reel", method: "not_priced", value: 0, achieved: false },
+    ];
+    expect(billingWord(retainer({}, { amount: null }))).toBe("No amount set");
+    expect(billingWord(retainer({ added }, { amount: null }))).toBe("No amount set");
+    expect(billingWord(retainer({ added }))).toBe("1 not priced");
+    expect(billingWord(oneTime(null, false))).toBe("No amount set");
+    // No month in view: the project's own amount decides.
+    expect(billingWord(retainer({}, null))).toBe("Not billed");
+  });
+
+  it("never holds a rupee", () => {
+    for (const billing of [retainer(), oneTime(60000, true), oneTime(null, false)]) {
+      expect(billingWord(billing)).not.toMatch(/[₹\d]/);
+    }
   });
 });

@@ -179,6 +179,62 @@ export function otherClientsWithWorkLine(
   return `+${count} other ${count === 1 ? "client" : "clients"} with open work (${parts.join(", ")})`;
 }
 
+/** A client's open deliverables by date, in words: how many are late, and "Next 26 Dec". */
+export type ClientDueWords = { late: number; nextDate: string | null; next: string | null };
+
+/**
+ * The Clients list's order (the calm Clients, owner 23 Dec 2026): the most late first, then the nearest
+ * date, then the ones with nothing dated, by name.
+ */
+export function sortClientsByDue<T extends Pick<Client, "id" | "name">>(
+  clients: readonly T[],
+  due: Readonly<Record<string, Pick<ClientDueWords, "late" | "nextDate">>>,
+): T[] {
+  return [...clients].sort((a, b) => {
+    const [left, right] = [due[a.id], due[b.id]];
+    return (
+      (right?.late ?? 0) - (left?.late ?? 0) ||
+      (left?.nextDate ?? "9999").localeCompare(right?.nextDate ?? "9999") ||
+      a.name.localeCompare(b.name)
+    );
+  });
+}
+
+/** What the list can be ordered by (its live columns): "due" is how it opens. */
+export type ClientOrder = "due" | "name" | "state" | "admin" | "work";
+
+/**
+ * The Clients list in the viewer's order. "due": `sortClientsByDue`; "name" A to Z; "state" as the
+ * filter lists them (Draft, Active, Paused, Inactive); "admin" by who runs it (`adminOf`, none last);
+ * "work" the most open deliverables first. Within one, always as "due" has them, and a second tap
+ * (`reversed`) turns the whole list round.
+ */
+export function orderClients<T extends Pick<Client, "id" | "name" | "state">>(
+  clients: readonly T[],
+  order: { by: ClientOrder; reversed: boolean },
+  facts: {
+    due: Readonly<Record<string, Pick<ClientDueWords, "late" | "nextDate">>>;
+    openWork: Readonly<Record<string, number>>;
+    adminOf: (client: T) => string | null;
+  },
+): T[] {
+  const base = sortClientsByDue(clients, facts.due);
+  const text = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base" });
+  const compare: Record<ClientOrder, (a: T, b: T) => number> = {
+    due: () => 0,
+    name: (a, b) => text(a.name, b.name),
+    state: (a, b) => CLIENT_STATES.indexOf(a.state) - CLIENT_STATES.indexOf(b.state),
+    admin: (a, b) => {
+      const [left, right] = [facts.adminOf(a), facts.adminOf(b)];
+      if (left === null || right === null) return Number(left === null) - Number(right === null);
+      return text(left, right);
+    },
+    work: (a, b) => (facts.openWork[b.id] ?? 0) - (facts.openWork[a.id] ?? 0),
+  };
+  base.sort(compare[order.by]);
+  return order.reversed ? base.reverse() : base;
+}
+
 /**
  * `NO_ADMIN` is the Owner's own clients, "Yours" (v3.0.1 one truth): those with no Admin and
  * those he runs himself (`ownerId`), one choice, never two.

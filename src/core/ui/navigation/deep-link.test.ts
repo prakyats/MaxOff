@@ -1,3 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,6 +13,25 @@ import {
   openUrl,
   parentOf,
 } from "./deep-link";
+
+const APP = fileURLToPath(new URL("../../../../src/app/(main)/(app)", import.meta.url));
+
+/** Every screen of the app as an address ("/clients/x/projects/x"), with its page's source. */
+function screens(dir = APP, address = ""): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      const segment = entry.name.startsWith("(") ? "" : `/${entry.name.replace(/^\[.+\]$/, "x")}`;
+      for (const [at, source] of screens(path.join(dir, entry.name), address + segment))
+        found.set(at, source);
+    } else if (entry.name === "page.tsx") {
+      found.set(address, readFileSync(path.join(dir, entry.name), "utf8"));
+    }
+  }
+  return found;
+}
+/** A page that draws nothing and only sends the person on. */
+const onlyRedirects = (source: string) => /\bredirect\(/.test(source) && !/return \(/.test(source);
 
 describe("deep-link entry", () => {
   it("accepts only in-app paths", () => {
@@ -37,6 +60,29 @@ describe("deep-link entry", () => {
     expect(parentOf("/approvals", "/today")).toBe("/today");
     expect(parentOf("/notifications", "/my-day")).toBe("/my-day");
     expect(parentOf("/", "/today")).toBe("/today");
+  });
+
+  it("a client's project sits on the client and a contact on its About, whatever the address adds", () => {
+    expect(parentOf("/clients/c1/projects/p1", "/today")).toBe("/clients/c1");
+    expect(parentOf("/clients/c1/projects/p1?cycle=y&item=i", "/today")).toBe("/clients/c1");
+    expect(parentOf("/clients/c1/projects/p1?cycle=y#project-billing", "/today")).toBe(
+      "/clients/c1",
+    );
+    expect(parentOf("/clients/c1/contacts/k1", "/today")).toBe("/clients/c1/about");
+    expect(parentOf("/clients/c1", "/today")).toBe("/clients");
+    expect(parentOf("/clients/items?filter=overdue", "/today")).toBe("/clients");
+    expect(parentOf("/reports/close/2026-11", "/today")).toBe("/reports/revenue");
+  });
+
+  // A parent that only redirects moves again once it is laid down, and overtakes the record on top.
+  it("every screen's parent is a screen of its own, never one that only redirects", () => {
+    const all = screens();
+    expect(all.size).toBeGreaterThan(40);
+    const wrong = [...all.keys()].filter((address) => {
+      const parent = all.get(parentOf(address, "/today"));
+      return parent === undefined || onlyRedirects(parent);
+    });
+    expect(wrong).toEqual([]);
   });
 
   it("lands an alert on Approvals with nothing folded, and every other link as it is", () => {

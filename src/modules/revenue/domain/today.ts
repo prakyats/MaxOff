@@ -70,10 +70,15 @@ export function todayRevenueLine(
 ): { label: string; amounts: string } {
   return {
     label: `${monthWord(totals?.month ?? today)} revenue`,
-    amounts: totals
-      ? `${formatRupees(totals.achieved)} of ${formatRupees(totals.potential)}`
-      : `${MASKED_AMOUNT} of ${MASKED_AMOUNT}`,
+    amounts: revenueAmounts(totals),
   };
+}
+
+/** "₹45,000 of ₹1,20,000", or "₹ ••• of ₹ •••" while hidden: Today's line and a client's. */
+export function revenueAmounts(totals: MonthTotals | null): string {
+  return totals
+    ? `${formatRupees(totals.achieved)} of ${formatRupees(totals.potential)}`
+    : `${MASKED_AMOUNT} of ${MASKED_AMOUNT}`;
 }
 
 /**

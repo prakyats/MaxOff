@@ -180,8 +180,22 @@ Every "Kickoff N decisions" block that was in PROGRESS.md, unchanged, with its s
   - (3) **The 08:00 morning message is a notification only** ("Only the notification", 23 Dec). **Replaces 30 Nov** (a notification and an email). The weekly summary stays an email.
 - **23 Dec 2026: the calm Settings (owner, in chat, through the advisor; the samples are real renders with made-up data, kept outside this repo; built on `calm-settings`, not live yet; PRODUCT §4.16, DESIGN "Settings rows" and "Settings", WORKFLOWS §9a):**
   - (1) **The line under each name says what is set now**, amber when somebody must act, with Help beside the lists on a laptop. **Replaces 21 and 22 October** (a line saying what the page holds), which each page says itself, under its title or in its headings, in its own words.
-  - (2) **A list's rows:** a quiet ⋯ on every row, the icons on the row the pointer or the keyboard is on, and a tap on a row opens it to change, on the phone too. **Changes 16 October** (grey icons on every row of a laptop); Archive stays never red.
+  - (2) **A list's rows:** a quiet ⋯ on every row, the icons on the row the pointer or the keyboard is on, and a tap on a row opens it to change, on the phone too. **Changes 16 October** (grey icons on every row of a laptop); Archive stays never red. **24 Dec 2026, "B, as approved":** the same on a laptop with a touchscreen, where a finger taps the ⋯ for the row's actions.
   - (3) **Notifications:** who can't be reached on top, once; the others one line that opens in place. An Admin's page stays as it is.
   - (4) **Holidays read "Fri 25 Dec"**, as everywhere else.
   - (5) **The emails held back move from the Owner's Today to Settings** ("Move it to Settings"), today's and yesterday's, with the limit that held them. **Replaces kickoff 6 decision 23** (a row on Today). Yesterday's is never on Today.
   - Company, Thresholds and Google Drive don't change.
+- **23 Dec 2026: the calm Attendance, Claims and Alerts (owner, in chat, through the advisor; the sample is a real render with made-up data, kept outside this repo; branch `calm-attendance`):** approved with its three picks, each the new way.
+  - (1) **Alerts, the Owner and the Admins:** one person's alerts of one kind on one day are one line ("Asha added 5 projects"); a tap opens them in place, and each opens its own record. One step further than 1 Oct (by day, several about one record on one line). The Crew's alerts keep their whole text.
+  - (2) **Leave requests, the Admins and the Crew:** what is coming up, the nearest first, then what is past, by date; the ones taken back fold into the last line. It replaces the one asked last on top.
+  - (3) **Expenses, the Admins and the Crew:** To be paid with its sum, then Waiting, Rejected and Paid; it replaces one list by date. An Admin still never sees another person's claim.
+  - Everything else as on the pictures: a line a day with its times, no button on a line (a tap opens the rest and its actions), comp leave said once, the receipt in its claim, the hourglass on what still waits, first names for the Owner and the Admins, the page's sentence in Help.
+  - **What the pictures simply did not show was not given up:** a fact, a count or a button of the live page stays, in a fitting place.
+- **23 Dec 2026, 09:42 IST: the calm People pages (owner, in chat, through the advisor, on seven real-screen pictures kept outside this repo: "all the new way"; built on `calm-people`, not live yet; PRODUCT §4.2, §4.3, §4.8):**
+  - (1) **People:** a status is said only when it is not Active.
+  - (2) **An Admin's People:** a booking says its time and who booked it; the dot keeps the kind's colour.
+  - (3) **Everyone today says where people are:** Didn't end yesterday, Not started, On leave, In, with no filters. A day nobody chose is its own group, "Absent (proposed)".
+  - (4) **A tap on someone there** opens their Attendance, or their Leave when they are away; "Didn't end yesterday" opens that day.
+  - (5) **Leave that waits is approved or rejected on the person's Leave tab** too.
+  - (6) **"‹Name›'s tasks" on Month** opens all their tasks, and Back returns to Month.
+  - (7) **The day opened from the calendar's month** is the calm Day in the pop-up, with "by Asha", never wider. It replaces "the pop-up stays exactly as it is" of 22 Dec, on that screen.

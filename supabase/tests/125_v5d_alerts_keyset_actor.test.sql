@@ -132,7 +132,8 @@ returns text[] language sql as $$
          (select n.created_at from public.notifications n where n.id = pg_temp.fx(after)),
          pg_temp.fx(after),
          p_limit) with ordinality as i(id, kind, title, body, link, created_at, run_size, run_kinds,
-                                        run_unread, actor_id, actor_name, actor_avatar_file_id, ord)
+                                        run_unread, actor_id, actor_name, actor_avatar_file_id, waiting, record, more, one_actor,
+                                        roster, ord)
   join fx f on f.id = i.id;
 $$;
 

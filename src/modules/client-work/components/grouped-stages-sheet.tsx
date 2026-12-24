@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, MoreHorizontalIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, LightbulbIcon, MoreHorizontalIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -88,6 +88,7 @@ export function GroupedStagesSheet({
   onOpenChange,
   title,
   description,
+  tip,
   removeStageDescription,
   removeGroupDescription,
   rows,
@@ -98,6 +99,8 @@ export function GroupedStagesSheet({
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
+  /** A quieter way to do what is about to be typed here (the revision-round tip, fix E). */
+  tip?: string | undefined;
   removeStageDescription: string;
   removeGroupDescription: string;
   rows: readonly GroupedStageRow[];
@@ -249,6 +252,15 @@ export function GroupedStagesSheet({
         description={description}
       >
         <div className="flex min-w-0 flex-col gap-4" data-slot="grouped-stages">
+          {tip ? (
+            <p
+              data-slot="grouped-stages-tip"
+              className="text-muted-foreground flex items-start gap-2 text-xs"
+            >
+              <LightbulbIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+              <span>{tip}</span>
+            </p>
+          ) : null}
           {rows.length === 0 ? (
             <p className="text-muted-foreground" data-slot="grouped-stages-empty">
               {presets.length > 0

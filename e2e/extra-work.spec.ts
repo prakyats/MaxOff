@@ -6,12 +6,14 @@ import { addISTDays, formatIST, istDayStart, istWeekday, todayIST } from "../src
 import { compDateLabel } from "../src/modules/leave/domain/credits";
 
 import {
+  animationsSettled,
   approvalRowOf,
   expectBackStack,
   expectNoHorizontalScroll,
   hydrated,
   memberIdOf,
   openApprovals,
+  openPanel,
   openReview,
   resetAttendanceAndLeave,
   rpcAs,
@@ -37,7 +39,6 @@ import {
 
 const PASSWORD = "extra-local-password";
 const person = (info: TestInfo) => `extra-${info.project.name}@maxoff.local`;
-const isPhone = (info: TestInfo) => info.project.name.startsWith("mobile");
 
 /** The last day of this IST month, as "use by d MMM" shows it. */
 function monthEnd(today: string): string {
@@ -48,6 +49,10 @@ function monthEnd(today: string): string {
 
 function noteRows(page: Page): Locator {
   return page.locator('[data-slot="extra-work-note"]');
+}
+/** The one line of comp leave opens to each day granted. */
+async function openCredits(page: Page): Promise<Locator> {
+  return openPanel(page.locator('[data-slot="comp-leave-open"]'));
 }
 
 async function signInOwner(page: Page): Promise<void> {
@@ -70,7 +75,9 @@ test("a note, and the Owner grants a day of comp leave from Approvals", async ({
   // The member notes overtime from the Extra work tab.
   await signIn(page, email, PASSWORD);
   await page.goto("/leave/extra-work");
-  await expect(page.locator('[data-slot="comp-balance"]')).toHaveText("No comp leave available");
+  // Nothing ever granted: the line says so, and there is nothing to open.
+  await expect(page.locator('[data-slot="comp-leave-card"]')).toHaveText("Comp leaveNone");
+  await expect(page.locator('[data-slot="comp-leave-open"]')).toHaveCount(0);
   await expect(page.getByText("No extra work noted yet")).toBeVisible();
   await page.getByRole("button", { name: "Add note" }).click();
   const dialog = page.locator('[data-slot="extra-work-note-dialog"]');
@@ -83,7 +90,9 @@ test("a note, and the Owner grants a day of comp leave from Approvals", async ({
   await dialog.getByRole("button", { name: "Send note" }).click();
   await expect(dialog).toBeHidden();
   await expect(noteRows(page)).toHaveCount(1);
-  await expect(noteRows(page).first()).toContainText("Waiting for the Owner");
+  // What was done first, then the day; the hourglass is what waits.
+  await expect(noteRows(page).first()).toContainText("Colour grade for the Sharma wedding");
+  await expect(noteRows(page).first().locator('[data-slot="waiting-sign"]')).toHaveText("Waiting");
   // One note per day and kind.
   await page.getByRole("button", { name: "Add note" }).click();
   await dialog.getByLabel("What you worked on").fill("Another one");
@@ -118,10 +127,20 @@ test("the member reads the grant and requests the comp leave day", async ({ page
   await page.goto("/leave/extra-work");
   const useBy = monthEnd(today);
   await expect(noteRows(page).first()).toContainText("1 comp leave granted");
-  await expect(page.locator('[data-slot="comp-balance"]')).toContainText("1 day of comp leave");
+  const useByDay = `use by ${formatIST(istDayStart(useBy), "d MMM")}`;
+  await expect(page.locator('[data-slot="comp-balance"]')).toHaveText(`1 day · ${useByDay}`);
+  // The day to use it by is said once on the page: the note's own is in its panel.
+  await expect(noteRows(page).first()).not.toContainText("use by");
+  const noted = await openPanel(noteRows(page).first());
+  await expect(noted).toContainText(`1 comp leave granted · ${useByDay}`);
+  await page.goBack();
+  await expect(noted).toBeHidden();
+  const credits = await openCredits(page);
   const creditRow = page.locator('[data-slot="comp-credit"]').first();
   await expect(creditRow).toContainText("Available");
   await expect(creditRow).toContainText("The Owner's note: Thanks for the late night");
+  await page.goBack();
+  await expect(credits).toBeHidden();
 
   // Comp leave is taken from Leave requests, whose balance strip says what there is to take
   // (5B decision 2; PP-crew-1, V5b).
@@ -147,13 +166,13 @@ test("the member reads the grant and requests the comp leave day", async ({ page
   await form.getByRole("button", { name: "Request leave" }).click();
   await expect(form).toBeHidden();
   await expect(page).toHaveURL(/\/leave$/);
-  const requestRow = isPhone(info)
-    ? page.locator('[data-slot="data-card"]').filter({ hasText: "Comp leave · 1 day" })
-    : page.locator("tbody tr").filter({ hasText: "Comp leave · 1 day" });
-  await expect(requestRow).toContainText("Waiting");
+  await expect(
+    page.locator('[data-slot="leave-row"]').filter({ hasText: "Comp leave · 1 day" }),
+  ).toContainText("Waiting");
   // Requested: the balance is spent and the credit waits on the request.
   await page.goto("/leave/extra-work");
-  await expect(page.locator('[data-slot="comp-balance"]')).toHaveText("No comp leave available");
+  await expect(page.locator('[data-slot="comp-balance"]')).toHaveText("None");
+  await openCredits(page);
   await expect(creditRow).toContainText("Waiting on a request");
 });
 
@@ -176,12 +195,17 @@ test("the Owner rejects the request, revokes the credit and grants half a day on
 
   await page.goto(`/people/${memberId}/leave`);
   const card = page.locator('[data-slot="comp-leave-card"]');
-  await expect(card.locator('[data-slot="comp-balance"]')).toContainText("1 day of comp leave");
-  await card.getByRole("button", { name: "Revoke" }).click();
+  await expect(card.locator('[data-slot="comp-balance"]')).toHaveText(/^1 day · use by /);
+  // Each day granted is one tap in, with Revoke on one nobody has used (owner 23 Dec 2026).
+  await card.locator('[data-slot="comp-leave-open"]').click();
+  const credits = page.locator('[data-slot="review-sheet"]');
+  await credits.getByRole("button", { name: "Revoke" }).click();
   await page.getByLabel("Reason").fill("Granted by mistake");
   await page.getByRole("button", { name: "Revoke comp leave" }).click();
-  await expect(card.locator('[data-slot="comp-credit"]').first()).toContainText("Revoked");
-  await expect(card.locator('[data-slot="comp-balance"]')).toHaveText("No comp leave available");
+  await expect(credits.locator('[data-slot="comp-credit"]').first()).toContainText("Revoked");
+  await page.keyboard.press("Escape");
+  await expect(credits).toBeHidden();
+  await expect(card.locator('[data-slot="comp-balance"]')).toHaveText("None");
 
   // A standalone grant, half a day, from the same card: a double tap grants it once (3b review).
   await card.getByRole("button", { name: "Grant comp leave" }).click();
@@ -189,7 +213,7 @@ test("the Owner rejects the request, revokes the credit and grants half a day on
   await grant.getByRole("radio", { name: "½ day" }).check();
   await grant.getByRole("button", { name: "Grant ½ day" }).dblclick();
   await expect(grant).toBeHidden();
-  await expect(card.locator('[data-slot="comp-balance"]')).toContainText("½ day of comp leave");
+  await expect(card.locator('[data-slot="comp-balance"]')).toHaveText(/^½ day · use by /);
   const halfGrants = await serviceSelect<{ id: string }>(
     `comp_leave_credits?select=id&member_id=eq.${memberId}&days=eq.0.5&revoked_at=is.null`,
   );
@@ -204,6 +228,7 @@ test("the member reads the revoke reason; the leave form offers only the half da
   // The member reads the revoke reason, and the form offers only the half day now.
   await signIn(page, email, PASSWORD);
   await page.goto("/leave/extra-work");
+  await openCredits(page);
   await expect(page.locator('[data-slot="comp-credit"][data-status="revoked"]')).toContainText(
     "The Owner's reason: Granted by mistake",
   );
@@ -264,9 +289,9 @@ test("a day off worked: the note, and the Owner counts the day as worked", async
   await page.context().clearCookies();
   await signIn(page, email, PASSWORD);
   await page.goto("/leave/extra-work");
-  await expect(noteRows(page).first()).toContainText(
-    "Reviewed by the Owner · Counted as a day worked",
-  );
+  await expect(noteRows(page).first()).toContainText("Reviewed by the Owner");
+  const panel = await openPanel(noteRows(page).first());
+  await expect(panel).toContainText("Counted as a day worked");
 });
 
 // Live, 23 Dec 2026: the answer never wrapped, so this note made the whole page wider than the phone. The
@@ -298,10 +323,19 @@ test("a long answer on a note wraps: the page is never wider than the screen", a
 
   await signIn(page, email, PASSWORD);
   await page.goto("/leave/extra-work");
+  // The row says the answer; the note it opens, the rest of it (owner 23 Dec 2026).
   await expect(noteRows(page).first().locator('[data-slot="status-dot"]')).toHaveText(
-    /^1 comp leave granted · use by \d{1,2} [A-Z][a-z]{2} · Counted as a day worked$/,
+    "1 comp leave granted",
   );
   await expectNoHorizontalScroll(page);
+  const panel = await openPanel(noteRows(page).first());
+  await expect(panel).toContainText(/1 comp leave granted · use by \d{1,2} [A-Z][a-z]{2}/);
+  await expect(panel).toContainText("Counted as a day worked");
+  // On a laptop the panel slides in from the side: measured once it stands.
+  await animationsSettled(page);
+  await expectNoHorizontalScroll(page);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
   await page.getByRole("button", { name: "Add note" }).click();
   await expect(page.locator('[data-slot="extra-work-note-dialog"]')).toBeVisible();
   await expectNoHorizontalScroll(page);
@@ -342,6 +376,35 @@ test.describe("installed: the back order of the note dialog and the Owner's deci
     await expect(dialog).toBeVisible();
     await expectBackStack(page, [
       { closes: dialog, url: /\/leave\/extra-work$/ },
+      { url: /\/my-day$/ },
+    ]);
+  });
+
+  test("back closes a note's panel and the comp leave's, then leaves Claims", async ({
+    page,
+  }, info) => {
+    const memberId = await memberIdOf(person(info));
+    await resetAttendanceAndLeave(memberId);
+    await rpcAs(person(info), PASSWORD, "extra_work_note_submit", {
+      kind: "overtime",
+      work_date: todayIST(),
+      note: "Late colour pass",
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "comp_leave_grant", {
+      member_id: memberId,
+      days: 0.5,
+    });
+    await runInstalled(page);
+    await signIn(page, person(info), PASSWORD);
+    await page.goto("/my-day");
+    await page.goto("/leave/extra-work");
+    await hydrated(page);
+    const credits = await openCredits(page);
+    await expectBackStack(page, [{ closes: credits, url: /\/leave\/extra-work$/ }]);
+    const note = await openPanel(noteRows(page).first());
+    await expect(note).toContainText("Late colour pass");
+    await expectBackStack(page, [
+      { closes: note, url: /\/leave\/extra-work$/ },
       { url: /\/my-day$/ },
     ]);
   });
@@ -518,10 +581,16 @@ test.describe("installed: the back order of the note dialog and the Owner's deci
     const grant = page.locator('[data-slot="grant-comp-leave-dialog"]');
     await expect(grant).toBeVisible();
     await expectBackStack(page, [{ closes: grant, url: /\/leave$/ }]);
-    // The previous test's credit is unused, so Revoke is offered.
-    await card.getByRole("button", { name: "Revoke" }).click();
-    const revoke = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+    // The previous test's credit is unused, so Revoke is offered where the line opens.
+    await card.locator('[data-slot="comp-leave-open"]').click();
+    const credits = page.locator('[data-slot="review-sheet"]');
+    await credits.getByRole("button", { name: "Revoke" }).click();
+    const revoke = page.locator('[data-slot="dialog-content"]').filter({ hasText: "Reason" });
     await expect(revoke).toBeVisible();
-    await expectBackStack(page, [{ closes: revoke, url: /\/leave$/ }, { url: /\/today$/ }]);
+    await expectBackStack(page, [
+      { closes: revoke, url: /\/leave$/ },
+      { closes: credits, url: /\/leave$/ },
+      { url: /\/today$/ },
+    ]);
   });
 });

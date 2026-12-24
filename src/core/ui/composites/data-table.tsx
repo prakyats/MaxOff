@@ -13,15 +13,8 @@ import {
   useReactTable,
   type RowData,
 } from "@tanstack/react-table";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  SearchIcon,
-} from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { ArrowDownIcon, ArrowUpIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { type ReactNode, useMemo, useState } from "react";
 
 import {
   Sheet,
@@ -33,20 +26,8 @@ import {
 
 import { cn } from "@/core/lib/utils";
 import { ICONS } from "@/core/ui/icons";
-import { keyIntent } from "@/core/ui/keyboard/keys";
-import { finePointer } from "@/core/ui/keyboard/pointer";
-import { replaceViewAddress } from "@/core/ui/navigation/view-address";
-import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
-import { Input } from "@/core/ui/primitives/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/core/ui/primitives/select";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { CARD_ROW_MIN_H, CARD_ROW_PADDING, CARD_ROW_TITLE, CARD_ROW_TRAILING } from "./row-metrics";
@@ -60,17 +41,15 @@ import {
 } from "@/core/ui/primitives/table";
 
 import {
-  applyView,
   type DataTableFilter,
   type DataTableSearch,
   type DataTableView,
   isNarrowed,
-  carriesOldSearch,
-  paramsForView,
-  viewFromParams,
 } from "./data-table-view";
 import { DrillLink } from "./drill-link";
 import { EmptyState } from "./empty-state";
+import { ListToolbar, NoMatch } from "./list-view";
+import { useListView } from "./use-list-view";
 import { LoadingState } from "./loading-state";
 
 declare module "@tanstack/react-table" {
@@ -160,8 +139,16 @@ export type DataTableProps<TData> = {
   caption: string;
   /** The card shape used below `md`. Without it the table still scrolls sideways on a phone. */
   mobile?: MobileCard<TData>;
-  /** Cards shown before "Show more"; mobile shows fewer rows with a clearer next step (§14.1). */
+  /**
+   * Cards shown before "Show more"; mobile shows fewer rows with a clearer next step (§14.1). `Infinity`:
+   * all of them.
+   */
   mobilePageSize?: number;
+  /**
+   * Columns that only sort: another column's heading offers their order in words (People's "Name · Status ·
+   * Joined", owner 23 Dec 2026), and no cell of theirs is drawn. The same array across renders.
+   */
+  sortOnly?: readonly string[];
   /**
    * A search box over the rows (3.4), a view control (ARCHITECTURE §14.2 d). Its text stays in
    * this component's state, never in the URL (§18.2: request logs keep query strings).
@@ -181,6 +168,7 @@ export type DataTableProps<TData> = {
 };
 
 const NO_FILTERS: readonly DataTableFilter<never>[] = [];
+const NO_COLUMNS: readonly string[] = [];
 
 /**
  * Sortable, paged table on TanStack Table v8 with optional row selection. Server-side
@@ -200,44 +188,27 @@ export function DataTable<TData>({
   caption,
   mobile,
   mobilePageSize = 10,
+  sortOnly = NO_COLUMNS,
   search,
   filters = NO_FILTERS as readonly DataTableFilter<TData>[],
   noMatchTitle = "Nothing matches",
   below,
   className,
 }: DataTableProps<TData>) {
-  const params = useSearchParams();
   const hasView = search !== undefined || filters.length > 0;
-  const [view, setView] = useState<DataTableView>(() => viewFromParams(params, filters));
-  const rowsInView = useMemo(
-    () => (hasView ? applyView(data, view, search, filters) : data),
-    [data, view, search, filters, hasView],
-  );
-
-  // The view the URL should end on: a write deferred by an overlay backing out uses the latest.
-  const latestView = useRef<DataTableView>(view);
-
-  function changeView(next: DataTableView) {
-    const filtersChanged = filters.some(
-      (filter) => next.filters[filter.id] !== latestView.current.filters[filter.id],
-    );
-    setView(next);
-    latestView.current = next;
-    // Typing a search writes nothing: only a filter's id belongs in the URL (§18.2).
-    if (!filtersChanged && !carriesOldSearch(window.location.search)) return;
-    // A replace, never a push (§14.2 d), held while the router is fetching (`view-address.ts`);
-    // Next keeps `useSearchParams` in step with it. A filter
-    // is chosen inside its open select, whose layer owns the current history entry: that entry
-    // is backed out first, so the page's own entry is the one that keeps the view.
-    // A call made while a back is in flight is dropped, and the write already queued reads
-    // `latestView`, so the URL still ends on the newest view.
-    closeOverlaysThen(() => {
-      const query = paramsForView(window.location.search, latestView.current, filters);
-      replaceViewAddress(`${window.location.pathname}${query}`);
-    });
-  }
+  const {
+    view,
+    rows: rowsInView,
+    change: changeView,
+    setFilter,
+    showEverything,
+  } = useListView({ data, search, filters });
 
   const [sorting, setSorting] = useState<SortingState>([]);
+  const columnVisibility = useMemo(
+    () => Object.fromEntries(sortOnly.map((id) => [id, false])),
+    [sortOnly],
+  );
   const [internalSelection, setInternalSelection] = useState<RowSelectionState>({});
   const selection = rowSelection ?? internalSelection;
   const setSelection = onRowSelectionChange ?? setInternalSelection;
@@ -247,7 +218,7 @@ export function DataTable<TData>({
   const table = useReactTable({
     data: rowsInView,
     columns,
-    state: { sorting, rowSelection: selection },
+    state: { sorting, rowSelection: selection, columnVisibility },
     onSortingChange: setSorting,
     onRowSelectionChange: setSelection,
     enableRowSelection:
@@ -276,46 +247,17 @@ export function DataTable<TData>({
   }
 
   const toolbar = hasView ? (
-    <ViewToolbar search={search} filters={filters} view={view} onChange={changeView} />
+    <ListToolbar search={search} filters={filters} view={view} onChange={changeView} />
   ) : null;
-  const footer = below
-    ? below(view, (id, value) =>
-        changeView({
-          ...latestView.current,
-          filters: { ...latestView.current.filters, [id]: value },
-        }),
-      )
-    : null;
+  const footer = below ? below(view, setFilter) : null;
 
   if (hasView && rowsInView.length === 0) {
     return (
       <div className={cn("flex flex-col gap-3", className)}>
         {toolbar}
-        <EmptyState
-          size="compact"
+        <NoMatch
           title={noMatchTitle}
-          description="Try another search or filter."
-          action={
-            isNarrowed(view, filters) ? (
-              <Button
-                variant="secondary"
-                data-slot="clear-view"
-                onClick={() =>
-                  changeView({
-                    query: "",
-                    filters: Object.fromEntries(
-                      filters.map((filter) => [
-                        filter.id,
-                        filter.options[0]?.value ?? filter.defaultValue,
-                      ]),
-                    ),
-                  })
-                }
-              >
-                Show everything
-              </Button>
-            ) : undefined
-          }
+          onShowEverything={isNarrowed(view, filters) ? showEverything : null}
         />
         {footer}
       </div>
@@ -455,98 +397,6 @@ export function DataTable<TData>({
         </div>
       ) : null}
       {footer}
-    </div>
-  );
-}
-
-/** The label of a filter's chosen option ("" for a value it does not offer). */
-function optionLabel<TData>(filter: DataTableFilter<TData>, value: string): string {
-  return filter.options.find((option) => option.value === value)?.label ?? "";
-}
-
-/**
- * The search box and the filters (3.4). On a phone the search takes the width and the filters
- * share the row beneath it; from `md` up they sit on one row. Every control is 44px tall on a
- * phone with a 16px font (§14.1).
- */
-function ViewToolbar<TData>({
-  search,
-  filters,
-  view,
-  onChange,
-}: {
-  search: DataTableSearch<TData> | undefined;
-  filters: readonly DataTableFilter<TData>[];
-  view: DataTableView;
-  onChange: (next: DataTableView) => void;
-}) {
-  return (
-    <div
-      data-slot="data-toolbar"
-      className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center"
-    >
-      {search ? (
-        <div className="relative md:w-72" data-slot="data-search">
-          <SearchIcon
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            inputMode="search"
-            enterKeyHint="search"
-            aria-label={search.label}
-            placeholder={search.placeholder ?? search.label}
-            value={view.query}
-            onChange={(event) => onChange({ ...view, query: event.target.value })}
-            onKeyDown={(event) => {
-              // Enter applies (the rows already follow the text: the key only stays here), Escape
-              // clears; an empty box lets Escape through (ARCHITECTURE §14.3 rule 6).
-              const intent = keyIntent(event, {
-                field: "search",
-                finePointer: finePointer(),
-                value: view.query,
-              });
-              if (intent === "apply" || intent === "clear") event.preventDefault();
-              if (intent === "clear") onChange({ ...view, query: "" });
-            }}
-            className="h-11 pl-8 md:h-8"
-          />
-        </div>
-      ) : null}
-      {filters.length > 0 ? (
-        <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
-          {filters.map((filter) => (
-            <Select
-              key={filter.id}
-              value={view.filters[filter.id] ?? filter.defaultValue}
-              onValueChange={(value) =>
-                onChange({ ...view, filters: { ...view.filters, [filter.id]: value } })
-              }
-            >
-              <SelectTrigger
-                aria-label={filter.label}
-                data-filter={filter.id}
-                className="h-11 w-full md:h-8 md:w-auto md:min-w-36"
-              >
-                {/* The label is written on the server too (Radix fills an empty value only once
-                    it hydrates), so a filter never widens, and the bar never re-wraps, after the
-                    page arrives (4C review M1: the loading screen traces the bar as it lands). */}
-                <SelectValue>
-                  {optionLabel(filter, view.filters[filter.id] ?? filter.defaultValue)}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {filter.options.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }

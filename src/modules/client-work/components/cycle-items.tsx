@@ -2,12 +2,14 @@
 
 import { ListPlusIcon, PlusIcon } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { bulkSummary } from "@/core/errors/bulk";
-import { cn } from "@/core/lib/utils";
 import { EmptyState } from "@/core/ui/composites/empty-state";
+import { FoldedRows } from "@/core/ui/composites/fact-row";
+import { ListRows } from "@/core/ui/composites/list-row";
+import { useEditRequest } from "@/core/ui/edit/edit-requests";
 import { replaceViewAddress } from "@/core/ui/navigation/view-address";
 import { Button } from "@/core/ui/primitives/button";
 import type { StagePresetOption } from "@/core/ui/stage-groups/editing";
@@ -16,20 +18,18 @@ import { toastResult } from "@/core/ui/toast";
 import { markItemsDone, tickStages, updateItem } from "../actions/items";
 import { completeProject } from "../actions/projects";
 import { itemCount, stageChoices } from "../domain/items";
-import { readyToMarkDone, solidMarkDoneId } from "../domain/deliverable";
 import { movedPosition } from "../domain/positions";
 import { type CompletableProject, isLastOpenOfOneTime } from "../domain/projects";
 import type { ItemState } from "../domain/types";
-import { orderDeliverables, type ItemView } from "../domain/views";
+import { finishedWords, type ItemView, orderDeliverables, rowAction } from "../domain/views";
 
 import type { BulkEditKind } from "./bulk-edit-sheet";
 import type { CompletePromptTarget } from "./complete-prompt";
-import { deliverableColumns } from "./deliverable-columns";
 import { DeliverableRow } from "./deliverable-row";
-import { FinishedDeliverables } from "./finished-deliverables";
+import { deliverablesKey } from "./deliverables-requests";
 import type { ItemPermissions } from "./item-sheet";
 import { toastReadyToComplete } from "./ready-toast";
-import { SelectToggle, useSelectMode } from "./select-mode";
+import { SelectButton, SelectControls, useSelectMode } from "./select-mode";
 import { tickWithUndo } from "./tick-with-undo";
 import { MARK_DONE_URL, useUndoSends } from "./use-undo-sends";
 
@@ -54,10 +54,6 @@ const BulkEditSheet = dynamic(
   () => import("./bulk-edit-sheet").then((module) => module.BulkEditSheet),
   { ssr: false },
 );
-const GroupStagesDialog = dynamic(
-  () => import("./group-stages-dialog").then((module) => module.GroupStagesDialog),
-  { ssr: false },
-);
 // Kickoff 9 R1: the last deliverable's "Mark done and complete project" sheet, on its first use.
 const CompletePrompt = dynamic(
   () => import("./complete-prompt").then((module) => module.CompletePrompt),
@@ -69,28 +65,28 @@ const ConfirmDialog = dynamic(
 );
 
 /**
- * A cycle's items on the project page (7.3; PRODUCT §4.5, WORKFLOWS §5.4 items 7, 9, 16, 18;
- * kickoff 7 decisions 16, 26; amendment D; 6b.11). **First glance:** the open deliverables first
- * (overdue at the top, then by planned date; `orderDeliverables`), each drawn by `DeliverableRow`
- * (its planned date, "Carried from …", the send-back note, its stage chips in their own column on
- * a laptop and in miniature on a phone, and one quiet action: **Mark done** while open, for whoever
- * ticks); done, closed and carried ones in the collapsed "Done and closed (N)" group
- * (`FinishedDeliverables`). Done
- * is the approval (D3): it locks the item and counts it at once, so it is instant with the
- * 6-second Undo (Today's own delayed send); the sheet's Mark done too. A tap anywhere on a row
- * opens the item sheet; its stage chips and "Next: ‹stage›" tick in one tap with an Undo toast
- * (unit U, `tickWithUndo`). **Select** (6b.16 (e)) turns on Select mode (`useSelectMode`: view state, back
- * leaves it; the checkboxes show only then); the selected rows' bar (`BulkEditBar`) offers the
- * bulk "Mark N done" (it asks first, its red button naming it, "Mark 5 items done") and "Tick
- * ‹stage› on N" for the selected items that have a stage of that name (decision 16: per-id
- * results, a failed row keeps its message), and for `projects.manage` "Edit N" on the open ones:
- * set or move planned dates, add a stage group, rename by a pattern (`BulkEditSheet`, one call
- * each, all or nothing). "Add item" adds to this
- * cycle (never a past one, decision 9). Nothing is reordered under the thumb: the server's list
- * arrives after each change.
+ * A project's month (7.3; PRODUCT §4.5, WORKFLOWS §5.4 items 7, 9, 16, 18; kickoff 7 decisions 16, 26;
+ * amendment D; 6b.11; the calm Clients, owner 23 Dec 2026). **First glance:** its name (`heading`,
+ * drawn by the page, under the month tabs), then the open deliverables, late first (`orderDeliverables`), one row
+ * each (`DeliverableRow`), and "1 done" folded under them (`FoldedRows`; open when nothing else is
+ * left). A tap on a row opens its panel; the row of whoever runs the client (its Admin, or the Owner)
+ * ticks its next stage, or marks it done, in one tap with an Undo (`tickWithUndo`; Today's own delayed send). Done is the approval (D3): it locks the
+ * item and counts it at once. Nothing is reordered under the thumb: the server's list arrives after
+ * each change.
+ *
+ * **The controls of whoever runs the client stand beside the heading** (Select, Add deliverable); on a
+ * client an Admin runs **the Owner's are in the header's ⋯** (`reading`), which asks for them here
+ * (`requestEdit`, `deliverablesKey`). **Select**
+ * (6b.16 (e)) turns on Select mode (`useSelectMode`: view state, back leaves it; the checkboxes show
+ * only then); the selected rows' bar (`BulkEditBar`) offers the bulk "Mark N done" (it asks first, its
+ * button naming it, "Mark 5 items done") and "Tick ‹stage› on N" for the selected items that have a
+ * stage of that name (decision 16: per-id results, a failed row keeps its message), and for
+ * `projects.manage` "Edit N" on the open ones: set or move planned dates, add a stage group, rename by a
+ * pattern (`BulkEditSheet`, one call each, all or nothing). "Add deliverable" adds to this cycle (never
+ * a past one, decision 9).
  *
  * **A one-time project's last open deliverable** (kickoff 9 R1, v2.1; `completion`, for whoever
- * may complete the project): its Mark done, on the row, in ⋯ or in the sheet, asks first
+ * may complete the project): its Mark done, on the row or in the panel, asks first
  * (`CompletePrompt`: "Mark done and complete project" / "Mark done only"). Never the bulk "Mark N
  * done". A mark that leaves the project with nothing open without completing it ("Mark done
  * only", the bulk one) is followed by the "All deliverables done" toast, whose "Complete project"
@@ -98,15 +94,22 @@ const ConfirmDialog = dynamic(
  */
 export function CycleItems({
   cycleId,
+  heading,
   items,
   permissions,
+  reading = false,
   canAdd,
   defaultStages = 0,
   presets = [],
   openItemId = null,
-  solidAllowed = true,
+  projectName,
   completion = null,
+  solidAllowed = true,
 }: {
+  /** What stands at the head of the list (`<h2 id="cycle-items-title">` inside). */
+  heading: ReactNode;
+  /** False while another card on the page holds its one solid button (the Keep-extras card's Yes). */
+  solidAllowed?: boolean;
   /**
    * The project as its completion rules read it, for a viewer who may complete it
    * (`projects.complete`); null for anyone else. `unfinished` are the project's open and waiting
@@ -118,20 +121,22 @@ export function CycleItems({
     project: CompletableProject;
     unfinished: readonly { id: string; state: ItemState }[];
   } | null;
-  /**
-   * The screen may carry a solid Mark done (E+): false while another solid control shows on
-   * the same layer (the month-end "Keep extras" card's neutral solid Yes; §14.1).
-   */
-  solidAllowed?: boolean;
   /** The stage presets, for a deliverable's Edit stages (6b). */
   presets?: readonly StagePresetOption[];
   /** How many default stages a new deliverable starts with (the Add dialog says so). */
   defaultStages?: number;
   /** An item to open on arrival (`?item=`, from the calendar's "Client items"). */
   openItemId?: string | null;
+  /** Said in the panel of the one opened on arrival: whoever comes from All deliverables sees it first. */
+  projectName: string;
   cycleId: string;
   items: readonly ItemView[];
   permissions: ItemPermissions;
+  /**
+   * The Owner's page of a client somebody else runs: the rows are read, and Select and Add deliverable
+   * are in the header's ⋯. Whoever runs the client, the Owner too, has every button here.
+   */
+  reading?: boolean;
   /** The cycle takes new items: not ended (or one-time), the project workable. */
   canAdd: boolean;
 }) {
@@ -146,8 +151,6 @@ export function CycleItems({
   // The sheet's code arrives on its first open and stays (`ItemSheet` above).
   const [sheetUsed, setSheetUsed] = useState(openItemId !== null);
   const [adding, setAdding] = useState(false);
-  // "Group stages" (fix D): the deliverable being split, mounted while open.
-  const [grouping, setGrouping] = useState<ItemView | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [confirmUsed, setConfirmUsed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -173,6 +176,7 @@ export function CycleItems({
     tooLate: "Undo came too late: it was marked done.",
     toastKey: "item-done",
     onReady: askComplete,
+    settled: (id) => items.some((item) => item.id === id && item.state !== "open"),
   });
   const errors = { ...failures, ...marks.errors };
   // Marked done and waiting for the server's list: faded, its action gone (while still open).
@@ -248,34 +252,28 @@ export function CycleItems({
     });
   }
 
-  // 6b.11 (1): the open ones first (overdue at the top, then by date), the rest collapsed.
+  // 6b.11 (1): the open ones first (late at the top, then by date), the rest folded.
   const { open, finished } = orderDeliverables(items);
-  // E+: Mark done is quiet until every stage is ticked; the first such row's is the screen's one
-  // solid commit (never in Select mode, whose bar does it), the others outlined.
-  const canMark = (item: ItemView) => permissions.tick && item.rules.markDone && !waiting(item);
-  const solidId = solidMarkDoneId(open, canMark, solidAllowed && !mode.selectMode);
+  const firstReady = solidAllowed
+    ? open.find((item) => item.stages.length > 0 && rowAction(item) === "done" && !waiting(item))
+        ?.id
+    : undefined;
   const row = (item: ItemView) => (
     <DeliverableRow
       key={item.id}
       item={item}
-      selecting={mode.selectMode}
-      selectable={selectable(item)}
+      reading={reading}
+      selecting={mode.selectMode && selectable(item)}
       selected={selected.has(item.id)}
       onToggle={() => mode.onToggle(item.id)}
       waiting={waiting(item)}
-      action={permissions.tick && item.rules.markDone}
-      look={item.id === solidId ? "solid" : readyToMarkDone(item) ? "ready" : "quiet"}
-      ticks={{
-        // Read-only in Select mode: a tap there selects, and the bar ticks a stage on N.
-        can: permissions.tick && item.rules.ticks && !waiting(item) && !mode.selectMode,
-        pending: ticking,
-        tick: (stage, done) => void tickWithUndo(stage, done, item.title, setTicking),
-      }}
+      canTick={permissions.tick && !mode.selectMode}
+      ticking={ticking}
+      onTick={(stage) => void tickWithUndo(stage, true, item.title, setTicking)}
       onOpen={() => openSheet(item.id)}
       onMarkDone={() => markDone(item)}
       error={errors[item.id]}
-      manage={permissions.manage && !mode.selectMode}
-      onGroup={permissions.manage ? () => setGrouping(item) : undefined}
+      first={item.id === firstReady}
     />
   );
 
@@ -289,23 +287,32 @@ export function CycleItems({
     : [];
   const selectableIds = items.filter(selectable).map((item) => item.id);
 
+  const canSelect = selectableIds.length > 0;
+  const canAddHere = canAdd && permissions.manage;
+  // While the page is for reading, Select and Add deliverable are in the header's ⋯.
+  useEditRequest(canSelect ? deliverablesKey(cycleId, "select") : undefined, mode.enter);
+  useEditRequest(canAddHere ? deliverablesKey(cycleId, "add") : undefined, () => setAdding(true));
+  const add = (
+    <Button variant="secondary" data-slot="add-item" onClick={() => setAdding(true)}>
+      <PlusIcon aria-hidden />
+      <span>
+        Add<span className="max-md:sr-only"> deliverable</span>
+      </span>
+    </Button>
+  );
+
   return (
-    <section aria-labelledby="cycle-items-title" className="flex flex-col gap-2">
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
-        <h2 id="cycle-items-title" className="text-sm font-medium">
-          Deliverables
-        </h2>
-        <span className="flex flex-wrap items-center gap-1">
-          {items.length > 0 && (permissions.tick || permissions.manage) ? (
-            <SelectToggle mode={mode} selectableIds={selectableIds} />
-          ) : null}
-          {canAdd && permissions.manage && !mode.selectMode && items.length > 0 ? (
-            <Button variant="secondary" data-slot="add-item" onClick={() => setAdding(true)}>
-              <PlusIcon aria-hidden />
-              Add deliverable
-            </Button>
-          ) : null}
-        </span>
+    <section aria-labelledby="cycle-items-title" className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 md:min-h-8">
+        {heading}
+        {mode.selectMode ? (
+          <SelectControls mode={mode} selectableIds={selectableIds} />
+        ) : reading ? null : (
+          <span className="flex flex-wrap items-center gap-2">
+            {canSelect ? <SelectButton onSelect={mode.enter} /> : null}
+            {canAddHere && items.length > 0 ? add : null}
+          </span>
+        )}
       </div>
       {mode.selectMode && chosen.length === 0 ? (
         <p data-slot="select-hint" className="text-muted-foreground text-sm">
@@ -317,45 +324,26 @@ export function CycleItems({
           icon={ListPlusIcon}
           size="compact"
           title={
-            canAdd && permissions.manage
+            canAddHere
               ? "No deliverables yet: add one or start from a template."
               : "No deliverables in this cycle."
           }
-          action={
-            canAdd && permissions.manage ? (
-              <Button variant="secondary" data-slot="add-item" onClick={() => setAdding(true)}>
-                <PlusIcon aria-hidden />
-                Add deliverable
-              </Button>
-            ) : undefined
-          }
+          action={canAddHere ? add : undefined}
         />
       ) : (
-        <>
-          {open.length > 0 ? (
-            <ul
-              aria-label="Deliverables"
-              data-slot="cycle-items"
-              className={cn(
-                "border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border",
-                deliverableColumns(mode.selectMode),
-              )}
+        <ListRows label="Deliverables" slot="cycle-items">
+          {open.map(row)}
+          {finished.length > 0 ? (
+            <FoldedRows
+              slot="finished-deliverables"
+              words={finishedWords(finished)}
+              label="Done and closed deliverables"
+              open={open.length === 0}
             >
-              <DeliverableHeader selecting={mode.selectMode} />
-              {open.map(row)}
-            </ul>
-          ) : (
-            <p
-              data-slot="cycle-items-all-finished"
-              className="text-muted-foreground border-border rounded-lg border border-dashed px-4 py-3 text-sm"
-            >
-              Nothing open: every deliverable is done or closed.
-            </p>
-          )}
-          <FinishedDeliverables count={finished.length} selecting={mode.selectMode}>
-            {finished.map(row)}
-          </FinishedDeliverables>
-        </>
+              {finished.map(row)}
+            </FoldedRows>
+          ) : null}
+        </ListRows>
       )}
       {barUsed ? (
         <BulkEditBar
@@ -441,16 +429,6 @@ export function CycleItems({
           onMarkOnly={() => markOnly({ id: prompt.itemId, title: prompt.itemTitle })}
         />
       ) : null}
-      {grouping ? (
-        <GroupStagesDialog
-          target={{
-            itemId: grouping.id,
-            title: grouping.title,
-            stages: grouping.stages.map((stage) => ({ id: stage.id, name: stage.name })),
-          }}
-          onClose={() => setGrouping(null)}
-        />
-      ) : null}
       {adding ? (
         <AddItemDialog
           cycleId={cycleId}
@@ -463,6 +441,7 @@ export function CycleItems({
           item={opened}
           permissions={permissions}
           open={opened !== null}
+          {...(openId !== null && openId === openItemId ? { projectName } : {})}
           onOpenChange={(next) => {
             if (next) return;
             setOpenId(null);
@@ -487,27 +466,5 @@ export function CycleItems({
         />
       ) : null}
     </section>
-  );
-}
-
-/**
- * The laptop table's header row (owner 2026-10-21, the approved sample): Deliverable · Progress by
- * group · Next · Planned, over the rows' columns (a subgrid). Hidden from assistive tech: each row
- * already names its parts; a phone has cards and no header.
- */
-function DeliverableHeader({ selecting }: { selecting: boolean }) {
-  return (
-    <li
-      aria-hidden
-      data-slot="deliverables-header"
-      className="bg-muted/40 text-muted-foreground hidden px-3 py-2 text-xs font-medium sm:px-4 lg:col-span-full lg:grid lg:grid-cols-subgrid"
-    >
-      {selecting ? <span /> : null}
-      <span>Deliverable</span>
-      <span>Progress by group</span>
-      <span>Next</span>
-      <span>Planned</span>
-      <span />
-    </li>
   );
 }

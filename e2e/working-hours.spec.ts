@@ -455,9 +455,7 @@ test("Stay until behind a person's row on the board: set, then back to the end t
   await sheet.getByRole("button", { name: `Set ${wall(until)}` }).click();
   await expect(sheet).toBeHidden();
   await expect.poll(async () => (await dayOf(email))?.stay_until).not.toBeNull();
-  const row = owner.locator("li", {
-    has: owner.locator('[data-slot="board-row"]', { hasText: name }),
-  });
+  const row = owner.locator(`li[data-member="${await memberIdOf(email)}"]`);
   await expect(row).toContainText(`Stay until ${wall(until)}`);
 
   // The person reads it in the strip.
@@ -494,9 +492,14 @@ test("the Owner's Today: who started late in the attendance line, and the month 
   await hydrated(owner);
   await line.getByRole("link").click();
   await expect(owner).toHaveURL(/\/today\/people$/);
-  await expect(
-    owner.locator('[data-slot="board-row"]').filter({ hasText: "“Traffic”" }).first(),
-  ).toContainText(/Late \d+ (min|h)/);
+  // Who; why is on their day, one tap further (owner 23 Dec 2026).
+  const board = owner.locator('[data-slot="people-board"]');
+  const lateRow = board.locator(`li[data-member="${await memberIdOf(email)}"]`);
+  await expect(lateRow).toContainText(/Late \d+ (min|h)/);
+  await lateRow.getByRole("link").click();
+  await expect(owner.locator('[data-slot="person-day"]').first()).toContainText("Traffic");
+  await owner.goBack();
+  await expect(owner).toHaveURL(/\/today\/people$/);
   await owner.goBack();
   await expect(owner).toHaveURL(/\/today$/);
 

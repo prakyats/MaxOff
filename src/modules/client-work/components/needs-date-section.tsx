@@ -18,7 +18,8 @@ const SetDatesDialog = dynamic(
  * A project page's **"Needs a date"** (v3.16 "Dates first", owner 17 Dec 2026): first above the
  * deliverables, the shown cycle's deliverables with no planned date (`needsDate`, the reports' one
  * truth), each with an outlined **+ Date** that opens Set dates for that one. Gone once each has a
- * date. Only for whoever may edit the project (`projects.manage`), never while it is held.
+ * date. Only for whoever runs the client (its Admin; the Owner on the
+ * clients they run: elsewhere the Owner's row says "No date"), never while the project is held.
  */
 export function NeedsDateSection({ rows }: { rows: readonly DateRow[] }) {
   const [open, setOpen] = useState<DateRow | null>(null);

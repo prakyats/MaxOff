@@ -1,6 +1,6 @@
 import type { ISODate } from "@/core/time";
 
-import { progressLine, progressOf, shortDate } from "./items";
+import { progressOf, shortDate } from "./items";
 import { cycleMeter, type CycleMeter, type MeterItem } from "./progress";
 import {
   PROJECT_STATE_LABELS,
@@ -12,9 +12,9 @@ import {
 } from "./types";
 
 /**
- * A client's Projects tab (7.3; PRODUCT §4.5, kickoff 7 decisions 18, 26): each project with its
- * repeat, its state and the current cycle's progress line; working projects first, finished ones
- * after. Pure, unit-tested.
+ * A client's projects (7.3; PRODUCT §4.5, kickoff 7 decisions 18, 26; one line each since the calm
+ * Clients, 23 Dec 2026): how each repeats, its delivery date and the current cycle's meter; working
+ * projects first, finished ones after. Pure, unit-tested.
  */
 
 export type ProjectSummary = {
@@ -22,16 +22,13 @@ export type ProjectSummary = {
   name: string;
   state: Project["state"];
   stateLabel: string;
-  /** "Monthly · October 2026", "One-time · delivery 20 Oct". */
-  meta: string;
+  /** "Monthly", "Weekly", "One-time". */
+  repeats: string;
+  /** A one-time project's delivery date, "20 Oct"; null for the others, or with none yet. */
+  delivery: string | null;
   /**
-   * "9/12 done · 1 closed", or "No deliverables in this cycle."; null for a finished
-   * project (only working projects have a current cycle).
-   */
-  progress: string | null;
-  /**
-   * The current cycle's meter (6b.11 (5), the Projects tab's miniature), when the cycle's items
-   * came with their stages and it has something to count; null otherwise.
+   * The current cycle's meter (6b.11 (5)): the row's "1/5" and its bar; null when the cycle has
+   * nothing to count, or there is no cycle now.
    */
   meter: CycleMeter | null;
   finished: boolean;
@@ -49,6 +46,38 @@ export type ProjectSummary = {
 };
 
 /**
+ * A project's one fact on its client's page (the calm Clients, owner 23 Dec 2026): the Owner reads a
+ * one-time project's delivery date, an Admin (`how`) also how it repeats ("Monthly", "One-time · 3
+ * Jan"); both, when its current month or week has nothing in it, that nothing is planned, and how many
+ * are still open from another one (`elsewhere`; the Owner's audit, 19 Dec 2026). How far it is stands
+ * beside it as its bar, and what is wrong as a dot and words (`projectAlert`).
+ */
+export function projectFact(
+  project: ProjectSummary,
+  how: boolean,
+  elsewhere = 0,
+): string | undefined {
+  if (project.finished) return project.stateLabel;
+  const quiet = !project.held && !project.readyToComplete;
+  const parts = [
+    how ? project.repeats : null,
+    project.delivery,
+    quiet && project.meter === null ? "Nothing planned" : null,
+    quiet && project.meter === null && elsewhere > 0
+      ? `${elsewhere} open from another ${project.repeats === RECURRENCE_LABELS.weekly ? "week" : "month"}`
+      : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
+/** What a working project says is up, a dot and words: on hold, or every deliverable done. */
+export function projectAlert(project: ProjectSummary): { label: string; tone: "attention" } | null {
+  if (project.held) return { label: "On hold", tone: "attention" };
+  if (project.readyToComplete) return { label: "Ready to complete", tone: "attention" };
+  return null;
+}
+
+/**
  * A working project's current cycle with its items' states (the data layer's `listCurrentCycles`:
  * open or in-progress projects, the period covering today, or a one-time cycle).
  */
@@ -64,30 +93,22 @@ export type CurrentCycleStates = Pick<Cycle, "id" | "projectId" | "label"> & {
 export function projectSummaries(
   projects: readonly Project[],
   current: readonly CurrentCycleStates[],
-  today?: ISODate,
 ): ProjectSummary[] {
   const cycleOf = new Map(current.map((cycle) => [cycle.projectId, cycle]));
   const summaries = projects.map((project) => {
     const finished = project.state === "completed" || project.state === "cancelled";
     const cycle = finished ? undefined : cycleOf.get(project.id);
-    const parts = [RECURRENCE_LABELS[project.recurrence]];
-    if (project.recurrence === "one_time" && project.deliveryDate) {
-      parts.push(`delivery ${shortDate(project.deliveryDate)}`);
-    } else if (cycle?.label) {
-      parts.push(cycle.label);
-    } else if (project.recurrence !== "one_time" && !finished) {
-      parts.push("no current cycle");
-    }
     return {
       id: project.id,
       name: project.name,
       state: project.state,
       stateLabel: PROJECT_STATE_LABELS[project.state],
-      meta: parts.join(" · "),
-      progress: finished
-        ? null
-        : progressLine(progressOf((cycle?.states ?? []).map((state) => ({ state })))),
-      meter: meterOf(cycle, today),
+      repeats: RECURRENCE_LABELS[project.recurrence],
+      delivery:
+        project.recurrence === "one_time" && project.deliveryDate
+          ? shortDate(project.deliveryDate)
+          : null,
+      meter: meterOf(cycle),
       finished,
       readyToComplete: !finished && readyToComplete(project.recurrence, cycle?.states ?? []),
       held: !finished && project.heldAt !== null,
@@ -167,12 +188,9 @@ export function readyProjects(
     }));
 }
 
-function meterOf(
-  cycle: CurrentCycleStates | undefined,
-  today: ISODate | undefined,
-): CycleMeter | null {
-  if (!cycle?.items || today === undefined) return null;
-  const meter = cycleMeter(cycle.items, today);
+function meterOf(cycle: CurrentCycleStates | undefined): CycleMeter | null {
+  if (!cycle?.items) return null;
+  const meter = cycleMeter(cycle.items);
   return meter.units > 0 ? meter : null;
 }
 
@@ -197,11 +215,12 @@ export function progressByClient(
 }
 
 /**
- * The Clients list's work column (N4, UX review 2026-10-21; never money, invariant 2): "3 open ·
- * 9/12 done", null when the client has nothing now. Open is every open deliverable of its running
- * projects in any cycle (`openItems`, v4.7.2), as the project's unfinished count; done/total are
- * this cycle's. Without `openItems`, the current cycles' total − done: `total` already leaves out the
- * cancelled ones (the Owner's audit, 19 Dec 2026: subtracting `closed` too counted them twice).
+ * An Admin's quiet line beside a client (N4, UX review 2026-10-21; the calm Clients, 23 Dec 2026; never
+ * money, invariant 2): "7 open · 1 of 6 done", null when the client has nothing now. Open is every open
+ * deliverable of its running projects in any cycle (`openItems`, v4.7.2), as the project's unfinished
+ * count; done and total are this cycle's. Without `openItems`, the current cycles' total − done: `total`
+ * already leaves out the cancelled ones (the Owner's audit, 19 Dec 2026: subtracting `closed` too
+ * counted them twice).
  */
 export function clientWorkLine(
   progress: (ReturnType<typeof progressOf> & { openItems?: number }) | undefined,
@@ -209,7 +228,7 @@ export function clientWorkLine(
   if (!progress) return null;
   const open = progress.openItems ?? progress.total - progress.done;
   if (progress.total === 0) return open > 0 ? `${open} open` : null;
-  return `${open} open · ${progress.done}/${progress.total} done`;
+  return `${open} open · ${progress.done} of ${progress.total} done`;
 }
 
 /** "Deliverables 9/12 done" (amendment D3; 6b wording), or null when the client has none now. */

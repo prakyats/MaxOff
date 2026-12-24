@@ -24,6 +24,9 @@ const NO_DATA = new Set([
   "settings/stage-presets",
   // The old client Activity tab: a redirect to the client with its History sheet open (V5a).
   "clients/[id]/activity",
+  // The old Projects and Brand tabs: redirects to Work and About (the calm Clients, 23 Dec 2026).
+  "clients/[id]/projects",
+  "clients/[id]/brand",
 ]);
 
 function routesWithPages(dir: string, prefix = ""): string[] {
@@ -114,9 +117,8 @@ describe("loading.tsx coverage", () => {
     expect(sourceOf("today")).toContain("TodayAttendanceStripSkeleton");
     expect(sourceOf("today")).not.toContain(standIn);
     expect(sourceOf("today/people")).toContain("loading-today-people");
-    // On "End not recorded" the board has a line about yesterday above it; the skeleton draws it
-    // (the same words, unseen) so the rows do not move a line on arrival (6B2 review).
-    expect(sourceOf("today/people")).toContain("YesterdayLineSkeleton");
+    // The board's own rows, in the two columns they stand in (the calm board, 23 Dec 2026).
+    expect(sourceOf("today/people")).toContain("PeopleBoardSkeleton");
     // Tasks sits in a `(list)` group since 4B, so its skeleton never wraps a task's page; since
     // 4.5 it traces the real lists: `TaskRow`s under their section headings, per role.
     expect(sourceOf("tasks/(list)")).toContain("TaskRowsSkeleton");
@@ -138,8 +140,10 @@ describe("loading.tsx coverage", () => {
     for (const route of routes) {
       expect(sourceOf(route), `${route}: no stand-in skeleton is left`).not.toContain(standIn);
     }
-    // Alerts (5.1): the "N unread" line and the history rows, traced.
-    expect(sourceOf("notifications")).toContain("NotificationListSkeleton");
+    // Alerts (5.1; 23 Dec 2026): its one row of controls, then the rows as this role has them: a line an
+    // alert for the Owner and Admins, the whole text for the Crew.
+    expect(sourceOf("notifications")).toContain("AlertsBarSkeleton");
+    expect(sourceOf("notifications")).toMatch(/<AlertsSkeleton calm=\{[^}]*"team\.view"[^}]*\}/);
     expect(sourceOf("notifications")).not.toContain(standIn);
     expect(shapeOf("notifications"), "its own skeleton, not a generic shape").toBeUndefined();
     // Reports (v3.7 landing): each card's own skeleton in the page's own grid, then More reports
@@ -200,7 +204,20 @@ describe("loading.tsx coverage", () => {
     expect(teamMonth).toContain("loading-leave-pager");
     // The list sits in a route group so its skeleton never wraps a person (2.9).
     expect(shapeOf("people/(list)")).toBe("cards");
-    expect(shapeOf("clients/(list)")).toBe("cards");
+    // The calm Clients (owner 23 Dec 2026): each screen in its own rows, the Owner's a name and one
+    // fact, an Admin's the working row, under the toolbar the list has.
+    for (const route of ["clients/(list)", "clients/items", "clients/[id]/(tabs)"]) {
+      expect(sourceOf(route), route).toContain("FactRowsSkeleton");
+      expect(sourceOf(route), route).toContain("WorkRowsSkeleton");
+    }
+    expect(sourceOf("clients/(list)")).toContain("ListToolbarSkeleton");
+    expect(sourceOf("clients/items")).toContain(
+      '<ListToolbarSkeleton filters={owner ? 4 : 3} shape="grid" />',
+    );
+    // A client's two views: the page's own columns (`shape.ts`), so neither can drift.
+    expect(sourceOf("clients/[id]/(tabs)")).toContain("WORK_COLUMNS_CLASS");
+    expect(sourceOf("clients/[id]/(tabs)")).toContain("WORK_ROWS_SHOWN");
+    expect(sourceOf("clients/[id]/(tabs)/about")).toContain("ABOUT_COLUMNS_CLASS");
     // Settings traces its own sections and Help block from the classes the page uses (`list.ts`).
     expect(shapeOf("settings"), "settings traces its own rows, not a shape").toBeUndefined();
     expect(sourceOf("settings")).toContain("settingsGroupsFor");
@@ -215,16 +232,24 @@ describe("loading.tsx coverage", () => {
     expect(shapeOf("me/guide"), "the guide traces its own rows, not a shape").toBeUndefined();
     expect(sourceOf("me/guide")).toContain("CARD_ROW_MIN_H");
     expect(sourceOf("me/guide")).toContain("guideFor");
-    // /leave's layout keeps the header and tabs painted; each view traces its own list (2.3),
-    // and only the attendance view has the month switcher row.
-    expect(shapeOf("leave/(leave)")).toBe("cards");
-    expect(shapeOf("leave/(leave)/attendance")).toBe("cards");
-    expect(sourceOf("leave/(leave)/attendance")).toContain("loading-leave-pager");
-    // A person's page (3.4): the Profile traces its card; the history (2.4) mirrors /leave,
-    // requests and the month, under a painted header and tabs.
+    // /leave's layout keeps the header and tabs painted; each view traces its own calm rows (owner
+    // 23 Dec 2026): the leave ahead and past, a month's days under the month switcher, the comp leave
+    // line over the extra work, the claims by where they stand.
+    const OWN_LISTS = {
+      "leave/(leave)": ["OwnLeaveListSkeleton"],
+      "leave/(leave)/attendance": ["loading-leave-pager", "OwnAttendanceDaysSkeleton"],
+      "leave/(work)/extra-work": ["CompLeaveLineSkeleton", "OwnNotesListSkeleton"],
+      "leave/(work)/expenses": ["OwnClaimsListSkeleton"],
+    };
+    for (const [route, drawn] of Object.entries(OWN_LISTS)) {
+      for (const part of drawn) expect(sourceOf(route), route).toContain(part);
+      expect(shapeOf(route), `${route} traces its own rows, not a shape`).toBeUndefined();
+    }
+    // A person's page (3.4): the Profile traces its card; their leave and attendance (2.4) are the
+    // member's own rows, under a painted header and tabs (23 Dec 2026).
     expect(sourceOf("people/[id]")).toContain("loading-profile");
-    expect(shapeOf("people/[id]/leave")).toBe("cards");
-    expect(shapeOf("people/[id]/attendance")).toBe("cards");
+    expect(sourceOf("people/[id]/leave")).toContain("OwnLeaveListSkeleton");
+    expect(sourceOf("people/[id]/attendance")).toContain("OwnAttendanceDaysSkeleton");
     // A person's month (3b.4; v3.12): the pager and the month card with its calendar.
     expect(sourceOf("people/[id]/month")).toContain("PersonMonthGlanceSkeleton");
     expect(sourceOf("people/[id]/attendance")).toContain("loading-leave-pager");

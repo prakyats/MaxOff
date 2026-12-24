@@ -57,7 +57,7 @@ const CLIENT_LAYOUT_READS = new Set([
   "/rest/v1/notifications",
   "/rest/v1/members",
 ]);
-/** The overview page's own reads: never made by a prefetch (v2.0 X3: most are one read). */
+/** Work's own reads: never made by a prefetch (v2.0 X3: most are one read). */
 const CLIENT_PAGE_READS = [
   "/rest/v1/rpc/client_overview",
   "/rest/v1/client_contacts",
@@ -67,6 +67,8 @@ const CLIENT_PAGE_READS = [
 ];
 
 const CLIENT_ROW = /^\/clients\/[0-9a-f-]{36}$/;
+/** The client list's rows, each a link to its client (the calm Clients). */
+const clientLinks = (page: Page) => page.locator('[data-slot="client-row"] a[href]');
 
 const isPrefetch = (headers: Record<string, string>) =>
   headers["rsc"] === "1" && headers["next-router-prefetch"] === "1";
@@ -297,7 +299,7 @@ for (const role of ["owner", "admin", "staff"] as const) {
 
 test.describe("every list row in view is prefetched", () => {
   test.describe.configure({ mode: "serial" });
-  test.skip(({ isMobile }) => !isMobile, "the cards are the phone's list");
+  test.skip(({ isMobile }) => !isMobile, "the phone's list, ten rows in view");
 
   test.beforeAll(async ({}, info) => {
     const names = fixtureClients(info.project.name);
@@ -335,7 +337,7 @@ test.describe("every list row in view is prefetched", () => {
     try {
       await page.goto("/clients");
       await hydrated(page);
-      const cards = page.locator('[data-slot="data-card-link"]');
+      const cards = clientLinks(page);
       await expect(cards.nth(LATER_ROW)).toBeVisible();
       const later = (await cards.nth(LATER_ROW).getAttribute("href"))!;
 
@@ -375,7 +377,7 @@ test.describe("every list row in view is prefetched", () => {
     });
     await page.goto("/clients");
     await hydrated(page);
-    await expect(page.locator('[data-slot="data-card-link"]').nth(LATER_ROW)).toBeVisible();
+    await expect(clientLinks(page).nth(LATER_ROW)).toBeVisible();
     await page.waitForLoadState("networkidle");
     expect([...asked].filter((path) => CLIENT_ROW.test(path))).toEqual([]);
   });
@@ -391,7 +393,7 @@ test.describe("every list row in view is prefetched", () => {
     prefetches.release(() => true);
     await page.goto("/clients");
     await hydrated(page);
-    const cards = page.locator('[data-slot="data-card-link"]');
+    const cards = clientLinks(page);
     await expect(cards.nth(LATER_ROW)).toBeVisible();
     const href = (await cards.nth(LATER_ROW).getAttribute("href"))!;
     // Its loading boundary in, and nothing else still on its way.
@@ -406,7 +408,7 @@ test.describe("every list row in view is prefetched", () => {
     );
     const historyAtList = await page.evaluate(() => history.length);
 
-    const ms = await tapUntil(cards.nth(LATER_ROW), '[data-slot="loading-client-overview"]');
+    const ms = await tapUntil(cards.nth(LATER_ROW), '[data-slot="loading-client-work"]');
     report(
       `client row ${LATER_ROW + 1}: tap → traced skeleton (server held ${SLOW_MS} ms)`,
       `${ms} ms`,
@@ -414,7 +416,7 @@ test.describe("every list row in view is prefetched", () => {
     expect(ms, "the row's traced skeleton").not.toBeNull();
     expect(ms!).toBeLessThanOrEqual(INSTANT_MS);
     await expect(page).toHaveURL(new RegExp(`${href}$`));
-    await expect(page.locator('[data-slot="client-overview"]')).toBeVisible({
+    await expect(page.locator('[data-slot="client-work"]')).toBeVisible({
       timeout: SLOW_MS * 8,
     });
     // The tap pushed its one entry (§14.2 b); back returns to the list.

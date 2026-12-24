@@ -1,6 +1,7 @@
 import { type Page, type Request, type Route, type TestInfo } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
+import { nameShortener } from "../src/core/lib/short-name";
 import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time";
 import { LIVE_REFRESH_DELAY_MS, LIVE_REFRESH_RETRY_MS } from "../src/core/notifications/live-rules";
 import { HOLD_PROXY_URL } from "./hold-proxy-config";
@@ -109,8 +110,9 @@ async function bellCount(page: Page): Promise<number> {
   return Number(shown[0] ?? "0");
 }
 
+/** The row on screen: for a moment a streamed page is in the document twice, once not yet in its place. */
 function rowOf(page: Page, title: string) {
-  return page.locator('[data-slot="notification-row"]', { hasText: title });
+  return page.locator('[data-slot="notification-row"]:visible', { hasText: title });
 }
 
 test.describe("the bell and Alerts", () => {
@@ -145,7 +147,7 @@ test.describe("the bell and Alerts", () => {
     await expect(rows.nth(1)).toContainText("Nothing to open");
     await expect(rows.nth(2)).toContainText("Oldest, read");
     await expect(page.locator('[data-slot="notification-row"][data-unread]')).toHaveCount(2);
-    await expect(page.locator('[data-slot="notification-bar"]')).toContainText("2 unread");
+    await expect(page.locator('[data-slot="unread-status"]')).toHaveText("2 unread");
     await expect.poll(() => bellCount(page)).toBe(2);
 
     // A tap: read, and the record opens with its list underneath (§14.2 h).
@@ -155,13 +157,13 @@ test.describe("the bell and Alerts", () => {
     // Extra work & expenses sits on Me, where its row is (5B decision 3).
     await expectBackStack(page, [{ url: /\/me$/ }, { url: /\/notifications$/ }]);
     await expect(rowOf(page, "Expense claim approved")).not.toHaveAttribute("data-unread");
-    await expect(page.locator('[data-slot="notification-bar"]')).toContainText("1 unread");
+    await expect(page.locator('[data-slot="unread-status"]')).toHaveText("1 unread");
     await expect.poll(() => bellCount(page)).toBe(1);
 
     // A row with nothing to open is read by the tap, in place.
     await rowOf(page, "Nothing to open").getByRole("button").click();
     await expect(rowOf(page, "Nothing to open")).not.toHaveAttribute("data-unread");
-    await expect(page.locator('[data-slot="notification-bar"]')).toContainText("All read");
+    await expect(page.locator('[data-slot="unread-status"]')).toHaveText("All read");
     await expect(page.locator('[data-slot="mark-all-read"]')).toHaveCount(0);
     await expect.poll(() => bellCount(page)).toBe(0);
     // The screen shows the read at once; the write lands in the background (owner 2026-10-01).
@@ -214,14 +216,14 @@ test.describe("the bell and Alerts", () => {
     await expect.poll(() => bellCount(page)).toBe(2);
 
     await page.locator('[data-slot="mark-all-read"]').click();
-    await expect(page.locator('[data-slot="notification-bar"]')).toContainText("All read");
+    await expect(page.locator('[data-slot="unread-status"]')).toHaveText("All read");
     await expect(page.locator('[data-slot="notification-row"][data-unread]')).toHaveCount(0);
     await expect.poll(() => bellCount(page)).toBe(0);
     await expect.poll(() => unreadOf(staff)).toBe(0);
     // The server's truth after a refresh: still all read.
     await page.reload();
     await hydrated(page);
-    await expect(page.locator('[data-slot="notification-bar"]')).toContainText("All read");
+    await expect(page.locator('[data-slot="unread-status"]')).toHaveText("All read");
     expect(await bellCount(page)).toBe(0);
   });
 
@@ -591,7 +593,7 @@ test.describe("the bell and Alerts", () => {
     await signIn(page, staff, PASSWORD);
     await page.goto("/notifications");
     await expect(page.locator('[data-slot="empty-state"]')).toContainText("Nothing yet");
-    await expect(page.locator('[data-slot="notification-bar"]')).toHaveCount(0);
+    await expect(page.locator('[data-slot="mark-all-read"]')).toHaveCount(0);
   });
 
   test("5B: day groups, All | Unread, and a run about one record is one row that reads them all", async ({
@@ -633,14 +635,16 @@ test.describe("the bell and Alerts", () => {
     await expect(rows.nth(0)).toContainText("3 comments on Reel 9");
     await expect(rows.nth(0)).toHaveAttribute("data-run", "3");
     await expect(rows.nth(0)).toHaveAttribute("data-unread", "true");
-    await expect(page.locator('[data-slot="notification-bar"]')).toContainText("4 unread");
+    // One row of controls: the filter says how many, and Mark all read is there while any are.
+    const filter = page.getByRole("navigation", { name: "Show alerts" });
+    await expect(filter).toHaveText("AllUnread 4");
+    await expect(page.locator('[data-slot="unread-status"]')).toHaveText("4 unread");
     await expect.poll(() => bellCount(page)).toBe(4);
 
     // The filter is view state: the address follows (replace), the read rows go.
-    const filter = page.locator('[data-slot="alerts-filter"]');
-    await filter.getByRole("link", { name: "Unread", exact: true }).click();
+    await filter.getByRole("link", { name: "Unread 4", exact: true }).click();
     await expect(page).toHaveURL(/\/notifications\?show=unread$/);
-    await expect(filter.getByRole("link", { name: "Unread", exact: true })).toHaveAttribute(
+    await expect(filter.getByRole("link", { name: "Unread 4", exact: true })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -663,7 +667,7 @@ test.describe("the bell and Alerts", () => {
     await expect.poll(() => unreadOf(staff)).toBe(0);
     await page.goto("/notifications?show=unread");
     await expect(page.locator('[data-slot="empty-state"]')).toContainText("You're all caught up");
-    await expect(page.locator('[data-slot="alerts-filter"]')).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Show alerts" })).toBeVisible();
   });
 
   test("V5b-D: one continuous list; Show older adds the next ones under the same day groups; the actor's photo leads each row", async ({
@@ -709,6 +713,231 @@ test.describe("the bell and Alerts", () => {
     await expect(page.locator('[data-slot="alerts-show-older"]')).toHaveCount(0);
     expect(await page.evaluate(() => history.length)).toBe(before);
     await expect(page).toHaveURL(/\/notifications$/);
+  });
+
+  /** The Owner's and Admins' folded line ("Kiran finished 3 tasks"), by its words. */
+  const severalOf = (page: Page, words: RegExp) =>
+    page.locator('[data-slot="notification-several"]', { hasText: words });
+
+  test("an Admin: one person's alerts of one kind on one day are one line; a tap opens them in place, each opens its own record", async ({
+    page,
+  }, info) => {
+    const admin = person(info, "admin");
+    await clearAlerts(admin);
+    const today = todayIST();
+    const staffId = await memberIdOf(person(info, "staff"));
+    const [staff] = await serviceSelect<{ full_name: string }>(
+      `members?id=eq.${staffId}&select=full_name`,
+    );
+    const roster = await serviceSelect<{ full_name: string }>(
+      "members?status=eq.active&select=full_name",
+    );
+    const who = nameShortener(roster.map((member) => member.full_name))(staff!.full_name);
+    const done = (title: string, day: string, time: string, read = false) =>
+      notify(admin, {
+        kind: "task_submitted",
+        title: `Done: ${title}`,
+        body: `${staff!.full_name} marked it Done`,
+        link: "/leave",
+        actorId: staffId,
+        at: istInstant(day, time),
+        read,
+      });
+    // Three this morning with somebody else's alert among them, and one of yesterday's.
+    await done("Reel one", today, "00:01");
+    const second = await done("Reel two", today, "00:02");
+    await notify(admin, {
+      kind: "reminder_event",
+      title: "Tomorrow: Night shoot",
+      body: "Starts 24 Dec, 6 pm · Beach Road.",
+      at: istInstant(today, "00:03"),
+    });
+    await done("Reel three", today, "00:04");
+    await done("An older reel", addISTDays(today, -1), "12:00", true);
+
+    await signIn(page, admin, PASSWORD);
+    await page.goto("/notifications");
+    await hydrated(page);
+    const line = severalOf(page, /finished 3 tasks/);
+    await expect(line).toHaveCount(1);
+    await expect(line.locator('[data-slot="notification-title"]')).toHaveText(
+      `${who} finished 3 tasks`,
+    );
+    await expect(line.locator('[data-slot="notification-body"]')).toHaveText(
+      "Reel three, Reel two, Reel one",
+    );
+    await expect(line).toHaveAttribute("data-unread", "true");
+    // Somebody else's stands under it, yesterday's is a line of its own, in its own words.
+    const rows = page.locator('[data-slot="notification-row"]');
+    await expect(rows).toHaveCount(2);
+    await expect(rowOf(page, "Tomorrow: Night shoot")).toContainText("24 Dec, 6 pm · Beach Road");
+    await expect(rowOf(page, "Done: An older reel")).toContainText(who);
+
+    // Opening it is a view: in place, no history, and nothing is read by it.
+    const before = await page.evaluate(() => history.length);
+    const button = line.getByRole("button");
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await expect(rows).toHaveCount(5);
+    await expect(rowOf(page, "Reel two").locator('[data-slot="notification-title"]')).toHaveText(
+      "Reel two",
+    );
+    expect(await page.evaluate(() => history.length)).toBe(before);
+    expect(await unreadOf(admin)).toBe(4);
+
+    // One of them opens its own record; back finds the line as it was left, that one read.
+    await expect(rowOf(page, "Reel two").getByRole("link")).toHaveAttribute(
+      "href",
+      new RegExp(`n=${second}`),
+    );
+    await rowOf(page, "Reel two").getByRole("link").click();
+    await expect(page).toHaveURL(/\/leave$/);
+    // The record's own parent lies under it (§14.2 h), then the list.
+    await expectBackStack(page, [{ url: /\/today$/ }, { url: /\/notifications$/ }]);
+    await expect(rows).toHaveCount(5);
+    await expect(rowOf(page, "Reel two")).not.toHaveAttribute("data-unread");
+    await expect(rowOf(page, "Reel one")).toHaveAttribute("data-unread", "true");
+    await expect(line).toHaveAttribute("data-unread", "true");
+    await expect.poll(() => bellCount(page)).toBe(3);
+    await button.click();
+    await expect(rows).toHaveCount(2);
+  });
+
+  test("an Admin: a short alert is one line; a long comment is said whole, over the whole width", async ({
+    page,
+    isMobile,
+  }, info) => {
+    const admin = person(info, "admin");
+    await clearAlerts(admin);
+    const said =
+      "The kitchen opens at eleven and closes for the staff meal at half past two, so I would rather do the drinks first, then the three starters, and leave the desserts for the last hour, when the light comes from the street side. If you are fine with it I will tell them tonight.";
+    await notify(admin, {
+      kind: "task_comment",
+      title: "Comment on Menu photos",
+      body: `Asha Rao: ${said}`,
+      link: "/tasks",
+      minutesAgo: 2,
+    });
+    await notify(admin, {
+      kind: "reminder_before_due",
+      title: "Due today: Menu photos",
+      body: "Due 23 Dec, 3 pm.",
+      link: "/tasks",
+      minutesAgo: 4,
+    });
+    await signIn(page, admin, PASSWORD);
+    await page.goto("/notifications");
+    await hydrated(page);
+    const height = async (title: string) =>
+      Math.round((await rowOf(page, title).boundingBox())?.height ?? 0);
+    expect(await height("Due today: Menu photos")).toBeLessThanOrEqual(isMobile ? 58 : 50);
+    const body = rowOf(page, "Comment on Menu photos").locator('[data-slot="notification-body"]');
+    await expect(body).toContainText(said);
+    if (!isMobile) {
+      const cut = await body.evaluate((node) => node.scrollHeight - node.clientHeight);
+      expect(cut, "nothing of it is cut off").toBeLessThanOrEqual(1);
+    }
+    await expectNoHorizontalScroll(page);
+  });
+
+  test("an Admin: a line says 8+ while the rest of its day is still to come, and the number once it is in", async ({
+    page,
+  }, info) => {
+    const admin = person(info, "admin");
+    await clearAlerts(admin);
+    const yesterday = addISTDays(todayIST(), -1);
+    const staffId = await memberIdOf(person(info, "staff"));
+    for (let index = 0; index < 22; index += 1) {
+      const batch = index >= 12;
+      await notify(admin, {
+        kind: batch ? "task_reopened" : "leave_decided",
+        title: batch ? `Reopened: Reel ${index}` : `Alert ${index}`,
+        at: istInstant(yesterday, `12:${String(59 - index).padStart(2, "0")}`),
+        ...(batch ? { actorId: staffId } : {}),
+      });
+    }
+    await signIn(page, admin, PASSWORD);
+    await page.goto("/notifications");
+    await hydrated(page);
+    const rows = page.locator('[data-slot="notification-row"]');
+    // Twenty a page, as ever: eight of the ten are on it.
+    await expect(rows).toHaveCount(12);
+    const line = severalOf(page, /reopened 8\+ tasks/);
+    await expect(line).toHaveCount(1);
+    await expect(line.locator('[data-slot="notification-title"]')).toHaveText(
+      /reopened 8\+ tasks$/,
+    );
+    await expect(line.locator('[data-slot="notification-body"]')).toHaveText(
+      /Reel 12, .*Reel 19, …$/,
+    );
+    await page.locator('[data-slot="alerts-show-older"]').click();
+    await expect(severalOf(page, /reopened 10 tasks/)).toHaveCount(1);
+    await expect(page.locator('[data-slot="notification-several"]')).toHaveCount(1);
+    await expect(rows).toHaveCount(12);
+    await expect(page.locator('[data-slot="alerts-show-older"]')).toHaveCount(0);
+  });
+
+  test("an Admin: what still waits for them has the hourglass, until they decide", async ({
+    page,
+  }, info) => {
+    const admin = person(info, "admin");
+    const staff = person(info, "staff");
+    const prefix = `Waits for the Admin ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    await clearAlerts(admin);
+    const staffId = await memberIdOf(staff);
+    const taskId = await rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
+      title: `${prefix}reel`,
+      description: null,
+      task_type_id: await taskTypeId("Normal"),
+      client_id: null,
+      priority: "medium",
+      due_at: istInstant(addISTDays(todayIST(), 45), "18:00"),
+      assignee_ids: [staffId],
+      primary_owner_id: staffId,
+      approving_admin_id: await memberIdOf(admin),
+      stages: [],
+    });
+    await rpcAs(staff, PASSWORD, "task_acknowledge", { task_id: taskId });
+    await rpcAs(staff, PASSWORD, "task_submit_done", { task_id: taskId });
+
+    await signIn(page, admin, PASSWORD);
+    await page.goto("/notifications");
+    await hydrated(page);
+    const alert = rowOf(page, `Done: ${prefix}reel`);
+    await expect(alert.locator('[data-slot="waiting-sign"]')).toHaveText("Waiting");
+    await rpcAs(admin, PASSWORD, "task_review", { task_id: taskId, decision: "approved" });
+    await page.reload();
+    await hydrated(page);
+    await expect(alert).toBeVisible();
+    await expect(alert.locator('[data-slot="waiting-sign"]')).toHaveCount(0);
+    await removeTasksTitled(prefix);
+  });
+
+  test("the Crew: an alert keeps its whole text, line breaks included", async ({ page }, info) => {
+    const staff = person(info, "staff");
+    await clearAlerts(staff);
+    const lines = ["First, the wide of the room.", "Then the hands.", "Then the plate."];
+    const text = `${lines.join("\n")}\n${"Keep the window light on the left. ".repeat(12).trim()}`;
+    await notify(staff, {
+      kind: "task_comment",
+      title: "Comment on Menu photos",
+      body: `Asha Rao: ${text}`,
+      link: "/tasks",
+      minutesAgo: 2,
+    });
+    await signIn(page, staff, PASSWORD);
+    await page.goto("/notifications");
+    await hydrated(page);
+    const body = rowOf(page, "Comment on Menu photos").locator('[data-slot="notification-body"]');
+    expect((await body.innerText()).split("\n").slice(0, 3)).toEqual([
+      `Asha Rao: ${lines[0]}`,
+      ...lines.slice(1),
+    ]);
+    const cut = await body.evaluate((node) => node.scrollHeight - node.clientHeight);
+    expect(cut, "nothing of it is cut off").toBeLessThanOrEqual(1);
+    await expectNoHorizontalScroll(page);
   });
 
   test("Realtime: a row written before the live channel first joins still reaches the bell and the list", async ({
@@ -1172,16 +1401,37 @@ test.describe("the bell and Alerts", () => {
     await page.locator('[data-slot="header-bell"]:visible').click();
     await expect(page).toHaveURL(/\/notifications$/);
     await hydrated(page);
-    const filter = page.locator('[data-slot="alerts-filter"]');
+    const filter = page.getByRole("navigation", { name: "Show alerts" });
     for (const [name, url] of [
-      ["Unread", /\/notifications\?show=unread$/],
+      ["Unread 1", /\/notifications\?show=unread$/],
       ["All", /\/notifications$/],
-      ["Unread", /\/notifications\?show=unread$/],
+      ["Unread 1", /\/notifications\?show=unread$/],
     ] as const) {
       await filter.getByRole("link", { name, exact: true }).click();
       await expect(page).toHaveURL(url);
     }
     await expectBackStack(page, [{ url: /\/my-day$/ }]);
+  });
+
+  test("installed, Admin: opening one person's line adds nothing to Back", async ({
+    page,
+  }, info) => {
+    const admin = person(info, "admin");
+    await clearAlerts(admin);
+    const staffId = await memberIdOf(person(info, "staff"));
+    for (const title of ["Reel one", "Reel two"]) {
+      await notify(admin, { kind: "task_reopened", title: `Reopened: ${title}`, actorId: staffId });
+    }
+    await runInstalled(page);
+    await signIn(page, admin, PASSWORD);
+    await page.goto("/today");
+    await page.goto("/notifications");
+    await hydrated(page);
+    await severalOf(page, /reopened 2 tasks/)
+      .getByRole("button")
+      .click();
+    await expect(page.locator('[data-slot="notification-row"]')).toHaveCount(2);
+    await expectBackStack(page, [{ url: /\/today$/ }]);
   });
 
   test("installed, Admin: the title bar's bell, a row, and back the same way", async ({

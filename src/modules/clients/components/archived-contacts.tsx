@@ -10,7 +10,7 @@ import { contactUsage, deleteContact, restoreContact } from "../actions/clients"
 import type { ClientContact } from "../domain/clients";
 
 /**
- * A client's archived contacts at the foot of the Overview's Contacts (advisor audit, v1.8): the
+ * A client's archived contacts at the foot of About's Contacts (advisor audit, v1.8): the
  * shared collapsed "Archived (n)" every list with Archive has (`ArchivedSection`), never inline
  * among the live ones. Each row is the name, muted, over its designation, with Restore for whoever
  * edits the client (the Owner, its Admin) and the Owner's Delete (`canDelete`), whose confirmation

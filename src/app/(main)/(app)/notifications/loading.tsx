@@ -1,21 +1,20 @@
+import { getCurrentMember } from "@/core/auth/server";
+import { can } from "@/core/permissions";
 import { PageHeader } from "@/core/ui/composites/page-header";
-import { NotificationListSkeleton } from "@/modules/notifications-center";
-
-import { AlertsFilter } from "./alerts-filter";
+import { AlertsBarSkeleton, AlertsSkeleton } from "@/modules/notifications-center";
 
 /**
- * Alerts' header, the "All | Unread" filter (nothing chosen yet), the "N unread" line, the first
- * day heading and the rows, traced (ARCHITECTURE §14.1).
+ * Alerts' header, its row of controls (nothing chosen yet), the first day heading and the rows, traced per
+ * role (ARCHITECTURE §14.1): a line an alert for the Owner and Admins, the whole text for the Crew. The
+ * `(app)` layout already read the member for this request (`cache()`), so asking costs no query.
  */
-export default function Loading() {
+export default async function Loading() {
+  const member = await getCurrentMember();
   return (
     <>
-      <PageHeader
-        title="Alerts"
-        description="Your notifications, each one a tap away from what it's about."
-      />
-      <AlertsFilter current={null} />
-      <NotificationListSkeleton />
+      <PageHeader title="Alerts" />
+      <AlertsBarSkeleton />
+      <AlertsSkeleton calm={member !== null && can(member.role, "team.view")} />
     </>
   );
 }

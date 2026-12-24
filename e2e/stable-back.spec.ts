@@ -36,13 +36,13 @@ test.use({ serviceWorkers: "block" });
 test.use({ documentLoads: "allowed" });
 test.skip(({ isMobile }) => !isMobile, "the installed app is a phone");
 
-/** A person's leave page, found through the hydrated app. */
+/** A person's page, found through the hydrated app. */
 async function personUrl(page: Page) {
   await runInstalled(page);
   await page.goto("/today/people");
   await hydrated(page);
   await page.locator('[data-slot="board-row"]').first().click();
-  await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
+  await expect(page).toHaveURL(/\/people\/[^/]+\/(attendance|leave)$/);
   return page.url();
 }
 

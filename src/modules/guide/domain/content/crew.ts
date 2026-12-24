@@ -334,7 +334,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'If you forgot, you can still tell the Owner within the last 7 days from the Attendance tab, using "I worked that day".',
+              text: 'If you forgot, you can still tell the Owner within the last 7 days: on the Attendance tab, open the day and tap "I worked that day".',
             },
           ],
           link: { href: "/leave/attendance", label: "Open Attendance" },
@@ -351,6 +351,10 @@ export const CREW_GUIDE: Guide = {
           title: "Request leave",
           summary: "Ask for a full day or a half day off. The Owner decides.",
           blocks: [
+            {
+              kind: "text",
+              text: "Attendance is where you request leave, change or cancel it, and see how each day was recorded.",
+            },
             {
               kind: "steps",
               steps: [
@@ -418,7 +422,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: 'The Owner decides. Under your requests you see "Comp leave: N · use by …".',
+              text: 'The Owner decides. What you have left is at the top of the page: "Comp leave: 1 day · use by …", or "None".',
             },
             {
               kind: "steps",
@@ -433,7 +437,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: 'Your requests show one card, "Full day · ½ comp + ½ leave". The Owner approves or declines both halves together.',
+              text: 'Your requests show one line, such as "Full day · ½ comp (morning) + ½ leave". The Owner approves or declines both halves together.',
             },
             {
               kind: "note",
@@ -460,16 +464,16 @@ export const CREW_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 {
-                  text: 'Open Leave and find the request. While it is "Waiting", tap "Withdraw" (highlighted).',
+                  text: 'Open Leave and tap the request. While it is "Waiting", tap "Withdraw" (highlighted).',
                   shot: "staff/leave-list",
                 },
-                'Once it is approved and has not ended, tap "Change this leave" or ask to cancel.',
-                'A full day of ½ comp + ½ leave has a button for each half, such as "Ask to cancel the afternoon". On a phone, tap the card to see them.',
+                'Once it is approved and has not ended, open it and tap "Change" or "Ask to cancel".',
+                'A full day of ½ comp + ½ leave, once approved, has a button for each half, such as "Ask to cancel the afternoon".',
               ],
             },
             {
               kind: "next",
-              text: 'A change or cancellation goes to the Owner. You see "Change sent to the Owner" or "Cancellation sent to the Owner". It stands as a new request that names what it changes, such as "Change of leave on 1 Feb – 3 Feb 2027"; the approved leave stays as it is until the Owner decides.',
+              text: 'A change or cancellation goes to the Owner. You see "Change sent to the Owner" or "Cancellation sent to the Owner". It is a line of its own that names what it changes, such as "Change of leave on 1 Feb – 3 Feb 2027"; the approved leave stays as it is until the Owner decides.',
             },
             {
               kind: "note",
@@ -485,11 +489,15 @@ export const CREW_GUIDE: Guide = {
           summary: "Waiting, Approved, Not approved and the rest.",
           blocks: [
             {
+              kind: "text",
+              text: 'Your leave is listed by its dates: "Coming up", the nearest first, then "Past". All the requests you took back are behind the last line, such as "2 withdrawn": tap it to see them.',
+            },
+            {
               kind: "steps",
               steps: [
-                "Waiting: the Owner has not decided yet.",
-                "Approved: the leave is on.",
-                'Not approved: the Owner declined. You see "The Owner\'s reason: …".',
+                "Waiting, with an hourglass: the Owner has not decided yet.",
+                "Approved: the leave is on. Once it is past, the line says nothing more.",
+                "Not approved: the Owner declined. Open it to read the Owner's reason.",
                 "Withdrawn: you took the request back.",
                 "Replaced: a change you asked for took its place.",
                 'Cancelled, or "Leave cancelled": the leave was cancelled.',
@@ -515,17 +523,17 @@ export const CREW_GUIDE: Guide = {
                   text: 'Open Leave and tap the "Attendance" tab (highlighted).',
                   shot: "staff/attendance-tab",
                 },
-                'Use "Previous month" and "Next month" to move. Each row has the date, how it was recorded, the start and end times ("Not recorded" for a start or end that never came; today\'s end shows "—" until you end the day), and notes.',
-                "Open a day to read the Owner's reason and its history.",
+                'Use "Previous month" and "Next month" to move. Each day is one line: the date, and your start and end times. A word is added only when the day was not an ordinary one, such as "Late 22 min", "End not recorded", "Half day" or "Leave", or the hourglass while the Owner has not decided. A time that never came reads "Not recorded"; today\'s end shows "—" in the opened day until you end the day.',
+                "Open a day to see how it was recorded, the Owner's reason and its history.",
               ],
             },
             {
               kind: "next",
-              text: "If a day looks wrong, ask the Owner: the line under the table says so too. The original always stays beside the correction.",
+              text: "If a day looks wrong, ask the Owner: the line under the list says so too. Corrections sit beside the original; history is never overwritten.",
             },
             {
               kind: "note",
-              text: 'Only the Owner corrects a day. In the last 7 days, each row has "Add overtime note", or "I worked that day" on a day off.',
+              text: 'Only the Owner corrects a day. For the last 7 days, open a day to tap "Add overtime note", or "I worked that day" on a day off.',
             },
           ],
           link: { href: "/leave/attendance", label: "Open Attendance" },
@@ -1027,6 +1035,10 @@ export const CREW_GUIDE: Guide = {
           summary: "Tell the Owner. The Owner decides if it earns comp leave.",
           blocks: [
             {
+              kind: "text",
+              text: "Claims is where you note overtime and days off worked, and claim what you spent for work.",
+            },
+            {
               kind: "steps",
               steps: [
                 'Open Claims and tap "Add note".',
@@ -1044,7 +1056,11 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: 'You see "Note sent to the Owner". The outcome shows on the "Extra work" tab: "Waiting for the Owner", "N comp leave granted · use by …" or "Reviewed by the Owner". A comp leave card at the top shows what you have to use.',
+              text: 'You see "Note sent to the Owner". On the "Extra work" tab each note says what you did, the day, and the Owner\'s answer: an hourglass while it waits, then "1 comp leave granted" or "Reviewed by the Owner".',
+            },
+            {
+              kind: "text",
+              text: 'The "Comp leave" line at the top says what you have and the last day to use it. Tap it to see each day granted.',
             },
             {
               kind: "note",
@@ -1104,16 +1120,20 @@ export const CREW_GUIDE: Guide = {
         {
           id: "expense-status",
           title: "Follow an expense claim",
-          summary: "Waiting, approved, paid or rejected, and who sees it.",
+          summary: "To be paid, waiting, rejected or paid, and who sees it.",
           blocks: [
             {
               kind: "steps",
               steps: [
-                'Waiting for the Owner: you can still "Withdraw" it.',
-                "Approved · not paid yet: the Owner agreed; payment comes next.",
-                "Paid on …: it was paid with your salary.",
-                "Rejected: the Owner gives a reason.",
+                'Each group says how many claims it has. "To be paid" comes first, with its sum: the Owner agreed, and payment comes next.',
+                '"Waiting for the Owner", with an hourglass: you can still open it and "Withdraw" it.',
+                '"Rejected": the line says the Owner\'s reason.',
+                '"Paid": it was paid with your salary. The line says the day.',
               ],
+            },
+            {
+              kind: "text",
+              text: 'Tap a claim to see its receipt photo. Claims you took back are behind the last line, such as "1 withdrawn".',
             },
             {
               kind: "note",
@@ -1151,7 +1171,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6 pm.",
+              text: "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6 pm. Every alert shows its whole text, and “Unread” says how many there are.",
             },
           ],
           link: { href: "/notifications", label: "Open Alerts" },

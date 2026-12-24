@@ -41,12 +41,15 @@ export function ExtraWorkNoteDialog({
   days,
   initialDate,
   onClose,
+  onSent,
 }: {
   /** The selectable days, today first (`noteDays()`). */
   days: NoteDay[];
   /** The day to start from (a history row, the strip's day off), else today. */
   initialDate?: string | undefined;
   onClose: () => void;
+  /** It went to the Owner: the panel it was opened from closes with it. */
+  onSent?: () => void;
 }) {
   const router = useRouter();
   const [date, setDate] = useState(initialDate ?? days[0]?.date ?? "");
@@ -68,6 +71,7 @@ export function ExtraWorkNoteDialog({
     if (result.ok) {
       toastResult(result, { success: "Note sent to the Owner" });
       router.refresh();
+      onSent?.();
       onClose();
     } else {
       setError(result.error);

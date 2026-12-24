@@ -8,17 +8,19 @@ import {
   DropdownMenuTrigger,
 } from "@/core/ui/primitives/dropdown-menu";
 
+import type { DeliverablesRequest } from "./deliverables-requests";
 import type { MenuLayer } from "./project-menu-layers";
 import { ProjectMenuTrigger } from "./project-menu-trigger";
 
-export type MenuEntry = { key: MenuLayer; label: string };
+/** What a pick opens: one of the menu's own layers, or something the page's list does. */
+export type MenuEntry = { key: MenuLayer | DeliverablesRequest; label: string };
 
 export type ProjectMenuDropdownProps = {
   /** The project's name (the button's label). */
   name: string;
   entries: readonly MenuEntry[];
   lifecycle: readonly MenuEntry[];
-  onPick: (key: MenuLayer) => void;
+  onPick: (key: MenuEntry["key"]) => void;
   /** "Copy schedule as text"; null: not offered. */
   onCopySchedule: (() => void) | null;
   /** The stand-in was tapped before this code had arrived: open at once. */

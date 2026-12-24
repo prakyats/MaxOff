@@ -2,6 +2,7 @@ import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
+  animationsSettled,
   answerStartPrompt,
   expectAmountsWhole,
   expectBackStack,
@@ -342,7 +343,14 @@ test.describe("the Owner's Revenue page", () => {
       await expect(
         page.locator('[data-slot="project-billing"] [data-slot="billing-potential"] dd'),
       ).toHaveText("₹32,718");
-      // One back returns to the Revenue page.
+      // Billing opens over the project (the calm Clients): the first back closes it, the next
+      // returns to the Revenue page.
+      await animationsSettled(page);
+      await page.goBack();
+      await expect(page.locator('[data-slot="project-billing"]')).toBeHidden();
+      await expect(page).toHaveURL(
+        new RegExp(`/clients/${made.clientId}/projects/${made.reels}\\?cycle=${made.cycle.id}$`),
+      );
       await page.goBack();
       await expect(page).toHaveURL(/\/reports\/revenue$/);
     } finally {

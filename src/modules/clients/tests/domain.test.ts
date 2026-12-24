@@ -6,7 +6,9 @@ import {
   clientLifecycleActions,
   matchesAdmin,
   NO_ADMIN,
+  orderClients,
   sortClients,
+  sortClientsByDue,
   otherClientsWithWorkLine,
 } from "../domain/clients";
 import {
@@ -126,6 +128,63 @@ describe("sortClients", () => {
     expect(
       sortClients([{ name: "zeta" }, { name: "Alpha" }, { name: "beta" }]).map((c) => c.name),
     ).toEqual(["Alpha", "beta", "zeta"]);
+  });
+});
+
+describe("sortClientsByDue (the calm Clients: what is late first)", () => {
+  it("puts the most late first, then the nearest date, then the ones with nothing dated, by name", () => {
+    const clients = ["Zinnia", "Alder", "Birch", "Cedar", "Dogwood", "Elm"].map((name) => ({
+      id: name.toLowerCase(),
+      name,
+    }));
+    const due = {
+      zinnia: { late: 3, nextDate: "2026-12-30" },
+      birch: { late: 1, nextDate: null },
+      cedar: { late: 0, nextDate: "2026-12-26" },
+      dogwood: { late: 0, nextDate: "2026-12-24" },
+    };
+    expect(sortClientsByDue(clients, due).map((client) => client.name)).toEqual([
+      "Zinnia",
+      "Birch",
+      "Dogwood",
+      "Cedar",
+      "Alder",
+      "Elm",
+    ]);
+    // A copy: the caller's own order stays.
+    expect(clients[0]?.name).toBe("Zinnia");
+    expect(clients[1]?.name).toBe("Alder");
+  });
+});
+
+describe("orderClients (what the list's columns could order by)", () => {
+  const clients = [
+    { id: "a", name: "alder", state: "active" as const, admin: "Vikram" },
+    { id: "b", name: "Birch", state: "draft" as const, admin: null },
+    { id: "c", name: "Cedar", state: "active" as const, admin: "Asha" },
+    { id: "d", name: "Dogwood", state: "paused" as const, admin: "asha" },
+  ];
+  const facts = {
+    due: { c: { late: 2, nextDate: null }, a: { late: 0, nextDate: "2026-12-24" } },
+    openWork: { a: 7, c: 2, d: 2 },
+    adminOf: (client: (typeof clients)[number]) => client.admin,
+  };
+  const order = (by: "due" | "name" | "state" | "admin" | "work", reversed = false) =>
+    orderClients(clients, { by, reversed }, facts)
+      .map((client) => client.id)
+      .join("");
+
+  it("opens on what is late, and a second tap turns any order round", () => {
+    expect(order("due")).toBe("cabd");
+    expect(order("due", true)).toBe("dbac");
+    expect(order("name")).toBe("abcd");
+    expect(order("name", true)).toBe("dcba");
+  });
+
+  it("orders by state, by who runs it (nobody last) and by the most open work, late first within", () => {
+    expect(order("state")).toBe("bcad");
+    expect(order("admin")).toBe("cdab");
+    expect(order("work")).toBe("acdb");
   });
 });
 

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { RotateCwIcon } from "lucide-react";
 import { useEffect } from "react";
 
@@ -9,6 +8,12 @@ import { captureException } from "@/core/observability/client";
 import { APP_UPDATED_TITLE, isStaleDeployError } from "@/core/ui/action/stale-deploy";
 import { ErrorState } from "@/core/ui/composites/error-state";
 import { Button } from "@/core/ui/primitives/button";
+
+/**
+ * "Go home" is a new load, not a move of the app: when the signed-in layout itself failed, a move keeps that
+ * failed layout, and the person stayed on this screen at Today's address (24 Dec 2026).
+ */
+const HOME = "/";
 
 /** Error boundary for routes outside the shell. `(app)/error.tsx` handles the signed-in area. */
 export default function RootError({
@@ -60,7 +65,7 @@ export default function RootError({
               Try again
             </Button>
             <Button variant="secondary" asChild>
-              <Link href="/">Go home</Link>
+              <a href={HOME}>Go home</a>
             </Button>
           </>
         }

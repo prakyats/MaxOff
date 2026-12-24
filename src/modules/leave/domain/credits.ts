@@ -49,6 +49,15 @@ export const CREDIT_STATUS_LABELS: Record<CompCreditStatus, string> = {
   revoked: "Revoked",
 };
 
+/** The colour of a credit's dot, in the status vocabulary the app already colours. */
+export const CREDIT_DOTS: Record<CompCreditStatus, string> = {
+  available: "approved",
+  reserved: "pending_review",
+  used: "none",
+  expired: "none",
+  revoked: "cancelled",
+};
+
 /** "½", "1", "1½", "2": days of comp leave in the words the screens use. */
 export function formatDays(days: number): string {
   const whole = Math.floor(days);
@@ -67,7 +76,10 @@ export function expiryLabel(expiresOn: string): string {
   return `use by ${formatIST(istDayStart(expiresOn), "d MMM")}`;
 }
 
-/** The balance in the Owner's attendance Review panel (B4): "1 day · use by 30 Oct", or "None". */
+/**
+ * The balance beside its own name: "1 day · use by 30 Oct", or "None" (the Owner's attendance Review panel,
+ * B4; a member's Attendance and Extra work, and the Owner's page of a person, 23 Dec 2026).
+ */
 export function compBalanceWords(balance: CompBalance): string {
   if (balance.availableDays <= 0 || !balance.useBy) return "None";
   return `${daysLabel(balance.availableDays)} · ${expiryLabel(balance.useBy)}`;
@@ -92,15 +104,6 @@ export function compDatesFor(dates: readonly CompDate[], kind: CompLeaveKind): s
 /** "Mon 29 Sep": a date in the comp leave list. */
 export function compDateLabel(date: string): string {
   return formatIST(istDayStart(date), "EEE d MMM");
-}
-
-/**
- * "1½ days of comp leave · use by 30 Sep", or "No comp leave available": the one line on top of
- * the member's Extra work tab and the Owner's view of a person.
- */
-export function balanceLine(balance: CompBalance): string {
-  if (balance.availableDays <= 0 || !balance.useBy) return "No comp leave available";
-  return `${daysLabel(balance.availableDays)} of comp leave · ${expiryLabel(balance.useBy)}`;
 }
 
 /**
@@ -131,6 +134,20 @@ export function describeCredit(
     detail: parts.join(" · "),
     status,
   };
+}
+
+/**
+ * What the Owner wrote on a credit, said as theirs ("The Owner's" to the member, "Your" to the Owner): the
+ * note given with it, and why it was taken back.
+ */
+export function creditNotes(
+  credit: Pick<CompCredit, "note" | "revokeReason">,
+  whose: "The Owner's" | "Your",
+): string[] {
+  return [
+    ...(credit.note ? [`${whose} note: ${credit.note}`] : []),
+    ...(credit.revokeReason ? [`${whose} reason: ${credit.revokeReason}`] : []),
+  ];
 }
 
 /**

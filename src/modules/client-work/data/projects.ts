@@ -221,7 +221,7 @@ export function toItem(row: ItemColumns): Item {
 
 // Reads ---------------------------------------------------------------------------------------------
 
-/** A client's projects, newest first (the Projects tab). */
+/** A client's projects, newest first (its Work). */
 export async function listClientProjects(clientId: string): Promise<Project[]> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
@@ -452,7 +452,7 @@ export type CurrentCycle = Cycle & {
  * **The current cycles, in one request** (ARCHITECTURE §19, "one wave per screen"): the cycle of
  * each open or in-progress project whose period covers today (IST), or a one-time project's
  * cycle (no period), with its items' states embedded. Only what the progress lines use: never
- * every cycle a project ever had. `clientId` narrows it to one client (the Projects tab).
+ * every cycle a project ever had. `clientId` narrows it to one client (its Work).
  */
 export async function listCurrentCycles(
   today: ISODate,
@@ -657,17 +657,6 @@ export async function pageProjectActivity(args: {
   });
   if (error) throw error;
   return (data as ActivityRow[]).map(toEntry);
-}
-
-/** Each item's latest shown history entry (`item_last_changes`), for the sheet's "Last change". */
-export async function listLastChanges(itemIds: readonly string[]): Promise<ActivityEntry[]> {
-  const supabase = await createServerSupabase();
-  const rows = await byChunks(itemIds, async (ids) => {
-    const { data, error } = await supabase.rpc("item_last_changes", { item_ids: ids });
-    if (error) throw error;
-    return data as ActivityRow[];
-  });
-  return rows.map(toEntry);
 }
 
 /** Several projects' own entries (created, started, completed, cancelled, reopened, details). */
@@ -1243,7 +1232,7 @@ export type CurrentCycleMeter = CurrentCycle & {
 
 /**
  * One client's current cycles (as `listCurrentCycles`) with each item's planned date and its
- * active stages' ticks embedded, for the Projects tab's miniature meters; still one request.
+ * active stages' ticks embedded, for its projects' bars on Work; still one request.
  */
 export async function listCurrentCycleMeters(
   today: ISODate,

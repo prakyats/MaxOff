@@ -224,7 +224,10 @@ test("the team's month, one person's month, and the month's claims marked paid",
   await page.context().clearCookies();
   await signIn(page, person(info), "month-local-password");
   await page.goto("/leave/expenses");
-  await expect(page.locator('[data-slot="expense-claim"]').first()).toContainText("Paid on");
+  await expect(page.locator("main section h2")).toHaveText(["Paid · 2"]);
+  await expect(page.locator('[data-slot="expense-claim"]').first()).toContainText(
+    `paid ${formatIST(istDayStart(todayIST()), "d MMM")}`,
+  );
 });
 
 test("v4.5.2: one approved claim marked paid from its own row; the other stays to pay", async ({
@@ -347,7 +350,7 @@ test.describe("installed: the report and the person's month are drill-downs", ()
     await hydrated(page);
     // Owner, 8 Dec: the day itself (the 10th, worked), its sheet open in the Attendance tab.
     await page.locator(`[data-slot="day-calendar"] [data-date="${month}-10"] a`).click();
-    const day = page.locator('[data-slot="history-sheet"]');
+    const day = page.locator('[data-slot="review-sheet"]');
     await expect(day).toBeVisible();
     // The address then drops `day`, so a reload never reopens it.
     await expect(page).toHaveURL(new RegExp(`/people/${memberId}/attendance\\?month=${month}$`));
@@ -384,7 +387,7 @@ test.describe("installed: the report and the person's month are drill-downs", ()
     await dayLink.scrollIntoViewIfNeeded();
     const scrolled = await page.evaluate(() => window.scrollY);
     await dayLink.click();
-    const day = page.locator('[data-slot="history-sheet"]');
+    const day = page.locator('[data-slot="review-sheet"]');
     await expect(day).toBeVisible();
     // The day's sheet is the top layer: the gesture closes it, leaving Attendance.
     await page.goBack();

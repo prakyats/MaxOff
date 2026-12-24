@@ -11,7 +11,7 @@ import { LEAVE_TABS, LeaveTabs } from "../leave-tabs";
 
 const NO_COMP_BALANCE: CompBalance = { availableDays: 0, useBy: null };
 
-const DESCRIPTION = "Request leave, change or cancel it, and see how each day was recorded.";
+const HELP = "Request leave, change or cancel it, and see how each day was recorded.";
 
 /**
  * The member's own attendance and leave (task 2.3, WORKFLOWS §1/§2): two views since 5B
@@ -46,10 +46,10 @@ export default async function LeaveLayout({ children }: { children: ReactNode })
       : Promise.resolve(NO_COMP_BALANCE);
   return (
     <>
+      {/* No sentence under the title (owner 23 Dec 2026): Help says it, and a phone's ⓘ. */}
       <PageHeader
         title="Attendance"
-        description={DESCRIPTION}
-        help={DESCRIPTION}
+        help={HELP}
         actions={<RequestLeaveButton today={todayIST()} balance={balance} />}
       />
       <LeaveTabs tabs={LEAVE_TABS} label="Attendance" />

@@ -250,7 +250,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "text",
-              text: "Your days are on Me, under Attendance, on the Attendance tab, a month at a time. Each row has the start and end times; on a working day, a start or end time that was never recorded reads “Not recorded”.",
+              text: "Your days are on Me, under Attendance, on the Attendance tab, a month at a time. Each day is one line with its start and end times; on a working day, a time that was never recorded reads “Not recorded”. A word is added only when the day was not an ordinary one, such as “Late 22 min”. Tap a day to see how it was recorded, the Owner’s reason, and, for the last 7 days, “Add overtime note”. Something wrong with a day? Ask the Owner to correct it. Corrections sit beside the original; history is never overwritten.",
             },
             {
               kind: "note",
@@ -267,7 +267,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Your leave is on Me, under Attendance.",
+              text: "Your leave is on Me, under Attendance: request leave, change or cancel it, and see how each day was recorded.",
             },
             {
               kind: "steps",
@@ -281,7 +281,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "The request shows as Waiting. The Owner approves or declines it, and you can withdraw it while it waits.",
+              text: "The request shows under Coming up, as Waiting. The Owner approves or declines it, and you can open it and withdraw it while it waits.",
             },
             {
               kind: "note",
@@ -304,22 +304,22 @@ export const ADMIN_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open Me, then Attendance.",
-                "Find the request on the Leave requests tab.",
+                "On the Leave requests tab, tap the request. Coming up is first, the nearest on top; then Past.",
                 "Tap Change, Ask to cancel or Withdraw.",
                 "Confirm.",
               ],
             },
             {
               kind: "example",
-              text: "Waiting means the Owner has not decided. Approved and Not approved are the Owner’s decision. Withdrawn is you taking it back. Replaced means a change took its place. Cancelled means the leave was cancelled.",
+              text: "Waiting, with an hourglass, means the Owner has not decided. Approved and Not approved are the Owner’s decision. Withdrawn is you taking it back. Replaced means a change took its place. Cancelled means the leave was cancelled.",
             },
             {
               kind: "next",
-              text: "The status word on the row updates. A change to approved leave stands as a new request that names what it changes, such as “Change of leave on 1 Feb – 3 Feb 2027”; the approved leave stays as it is until the Owner decides.",
+              text: "The word on the row updates. A change to approved leave stands as a new request that names what it changes, such as “Change of leave on 1 Feb – 3 Feb 2027”; the approved leave stays as it is until the Owner decides.",
             },
             {
               kind: "note",
-              text: "Each request row shows only what you can do next.",
+              text: "An opened request shows only what you can do next. All the requests you took back are behind the last line of the list, such as “2 withdrawn”.",
             },
           ],
           link: { href: "/leave", label: "Open Attendance" },
@@ -332,7 +332,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Me has a row called Claims, with two tabs: Extra work and Expenses.",
+              text: "Me has a row called Claims, with two tabs, Extra work and Expenses: note overtime and days off worked, and claim what you spent for work.",
             },
             {
               kind: "steps",
@@ -344,7 +344,11 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "Watch the status on the row. The Owner decides every entry.",
+              text: "The Owner decides every entry; an hourglass means it still waits. Tap an entry for the rest: the Owner’s answer, the receipt photo, or Withdraw on a claim that waits.",
+            },
+            {
+              kind: "text",
+              text: "Expenses are grouped by where they stand, each saying how many: To be paid first, with its sum, then Waiting for the Owner, Rejected and Paid. On Extra work, the Comp leave line at the top says what you have to use; tap it to see each day granted.",
             },
             {
               kind: "note",
@@ -352,7 +356,7 @@ export const ADMIN_GUIDE: Guide = {
             },
           ],
           link: { href: "/leave/extra-work", label: "Open Claims" },
-          keywords: ["overtime", "expenses", "claim", "extra work"],
+          keywords: ["overtime", "expenses", "claim", "extra work", "to be paid", "receipt"],
         },
       ],
     },
@@ -915,7 +919,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "text",
-              text: "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave” or “Asha · Half day” (just “Asha” beside the leave icon where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and the icon, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). A leave request still waiting is amber with a dashed edge: on a laptop the name and an hourglass (point at it for the words), on a phone’s full month the photo and an hourglass. The day you open says “Asha · Leave requested”. Done things are dimmed with a ✓, on a phone too. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
+              text: "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave” or “Asha · Half day” (just “Asha” beside the leave icon where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and the icon, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). A leave request still waiting is amber with a dashed edge: on a laptop the name and an hourglass (point at it for the words), on a phone’s full month the photo and an hourglass. The day you open has them under “On leave” with the same hourglass. Done things are dimmed with a ✓, on a phone too. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
             },
             {
               kind: "text",
@@ -944,7 +948,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "You see full detail on tasks you can open. For everyone’s time a day says who is booked, the time (“All day” when the task has only a date) and who booked them (you, the Owner or the person’s name), never the task’s title, client or place; a day opened from the month also says the task’s type. It also says who is On leave (“· Half day” for a half day), who has asked for leave that day and is still waiting (an hourglass, or “Leave requested” on a day opened from the month; the name only: the Owner decides it), and who is Free. Your own bookings and the ones you make for others count too. “Everyone is available” shows only when nobody is booked, on leave or waiting on a leave request.",
+              text: "You see full detail on tasks you can open. For everyone’s time a day says who is booked, the time (“All day” when the task has only a date) and who booked them (you, the Owner or the person’s name), never the task’s kind, title, client or place. It also says who is On leave (“· Half day” for a half day), who has asked for leave that day and is still waiting (an hourglass beside the name: the Owner decides it), and who is Free. Your own bookings and the ones you make for others count too. “Everyone is available” shows only when nobody is booked, on leave or waiting on a leave request.",
             },
           ],
           link: { href: "/calendar", label: "Open Calendar" },
@@ -967,7 +971,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with “+ New task” in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in a dialog: “Tasks · n” (events and what is due; “Your tasks · n” on a phone), then “Client work · n” for your clients, grouped by client; tap a row to open it. Then the ${CREW}: “Busy · n” lists each booking (the person, the task’s type, the time and who booked it), and “On leave” and “Free” name everyone else. When nobody is booked, on leave or waiting on a leave request a day says “Everyone is available” instead. While a leave request of yours is waiting you are never under Free. “+ New task on ‹day›” is at the bottom of the sheet and of the dialog, beside “Open day”; in the Day view “+ New task” is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
+              text: `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with “+ New task” in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in the middle of the screen, with the same day in it (a shoot’s place is on its task there): your events and what is due, then “Client work · n” for your clients, grouped by client; tap a row to open it. Then the ${CREW}: “Booked · n” has a line for each booking (the person, the time and who booked them), and “On leave” and “Free” name everyone else. People go by first name, and you are “You”. When nobody is booked, on leave or waiting on a leave request a day says “Everyone is available” instead. While a leave request of yours is waiting you are never under Free. “+ New task on ‹day›” is at the bottom of the sheet and of the dialog, beside “Open day”; in the Day view “+ New task” is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
             },
             {
               kind: "steps",
@@ -1017,7 +1021,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "People lists the active people on the team with their role and job title, a Today column that says their day in words (“Shoot 2 – 4 pm · booked by you”, “Free all day”, “Free from 11 am”, “On leave · back Wed 23”, “Half day”, or “Leave requested” in amber) and Next booked, their next booking however far ahead (“Wed 23 · Shoot 11 am – 1 pm · booked by Owner”). A dash means nothing to show. On a phone both sit under each person's role, and the ⋯ sheet shows them too. Freelancers have neither: their availability is not tracked. The Owner shows a booking only, never “Free”. “Show all” at the foot adds the people who are invited or deactivated; “Show active only” goes back. Open a person to see their profile. Only the Owner adds people, changes roles or sees attendance and leave there.",
+              text: "People lists the active people on the team with their role and job title, a Today column that says their day in words (“2 – 4 pm · booked by you”, “Free all day”, “Free from 11 am”, “On leave · back Wed 23” or “Half day”) and Next booked, their next booking however far ahead (“Wed 23 · 11 am – 1 pm · booked by Owner”). The dot beside a booking is the colour of the kind of task; on a laptop, point at it to read which. An amber hourglass beside a name is a leave request for today that the Owner has not decided. A dash means nothing to show. On a phone both sit under each person's role, and who is free says so at the right. Freelancers have neither: their availability is not tracked. The Owner shows a booking only, never “Free”. “Show all” at the foot adds the people who are invited or deactivated, each with that word; “Show active only” goes back. On a laptop, “Status” beside “Name” puts the list in that order; tap it again to turn it round, and “Name” to go back. Open a person to see their profile. Only the Owner adds people, changes roles or sees attendance and leave there.",
             },
           ],
           link: { href: "/people", label: "Open People" },
@@ -1047,7 +1051,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "The cards change to the dates you chose. Your client’s page shows the same Deliverables card for that client.",
+              text: "The cards change to the dates you chose. On a client, the month’s line opens the same numbers for that client.",
             },
             {
               kind: "note",
@@ -1075,31 +1079,37 @@ export const ADMIN_GUIDE: Guide = {
         {
           id: "admin-clients-list",
           title: "The clients you run",
-          summary: "Your list of clients, with a search and a state filter.",
+          summary: "Your clients, what is late first.",
           blocks: [
             {
               kind: "text",
-              text: "Clients shows only the clients assigned to you. The list opens on Active. Another Admin’s client is not visible to you. Client deliverables, across all your clients, is one tap away on this screen. Beside each client it says what is running now, such as “3 open · 9/12 done”, and when work is due: a red “2 late” chip when deliverables are overdue (past their planned date, or never dated in a cycle that has ended, as the client’s page counts them), otherwise “Due Thu 22 Oct”. “Open” and “late” count every deliverable still open in its running projects, earlier months included (the same as a project’s unfinished count); “9/12 done” is the current cycle’s. A client the filter hides but that still has open work is counted under the list (“+2 other clients with open work (1 Draft, 1 Paused)”); tap it to see every state.",
+              text: "Clients shows only the clients you run; another Admin’s client is not visible to you. What is late comes first, then the nearest date. Each row has the client, how much is open and done (“7 open · 1 of 6 done”), a red “3 late” when deliverables are late, and the next date (“Next 26 Dec”). A client that is not Active says so beside its name (“Sample Client · Paused”).",
             },
             {
               kind: "steps",
               steps: [
                 { text: "Open Clients (highlighted: the client row).", shot: "admin/clients" },
-                "Use the State filter or Search by name.",
+                "Use the State filter (it opens on Active) or Search by name.",
+                "On a laptop, tap Client, State, Deliverables or Due above the list to order by it; tap again to turn it round.",
                 "Tap a client to open it.",
+                "Or tap All deliverables, under the list: every client’s open deliverables in one list. It says how many are late.",
               ],
             },
             {
               kind: "next",
-              text: "The client page opens.",
+              text: "The client opens on Work.",
+            },
+            {
+              kind: "text",
+              text: "“Late” means past its planned date or, with no date, past the end of its month (or week). It is the same count on the client’s page and in All deliverables. “Open” counts every deliverable still open, earlier months included; “1 of 6 done” is the current month’s (or week’s).",
             },
             {
               kind: "note",
-              text: "If the list is empty, the Owner has not assigned a client to you yet.",
+              text: "A client the filter hides but that still has open work is counted under the list (“+2 other clients with open work (1 Draft, 1 Paused)”); tap it to see every state. On a phone the list shows ten clients, then “3 more”. If the list is empty, the Owner has not assigned a client to you yet.",
             },
           ],
           link: { href: "/clients", label: "Open Clients" },
-          keywords: ["client list", "search", "state"],
+          keywords: ["client list", "search", "state", "late", "next", "all deliverables"],
         },
         {
           id: "admin-new-client",
@@ -1121,7 +1131,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "The client starts Active and you run it. Add contacts and details on the client page.",
+              text: "The client starts Active and you run it. Add contacts and details on its About.",
             },
             {
               kind: "note",
@@ -1134,34 +1144,80 @@ export const ADMIN_GUIDE: Guide = {
         {
           id: "admin-client-page",
           title: "Inside a client",
-          summary: "Find a client’s details, projects, brand and history.",
+          summary: "Work is what needs you now. About is everything to look up.",
           blocks: [
             {
               kind: "text",
-              text: "A client page has three tabs: Overview, Projects and Brand; under its name on a phone, its state and “Admin ‹name›”; the clock in its header opens its History. Overview has two columns on a laptop (one on a phone): the work on the left, the client on the right. The work starts with “3 deliverables need a date” while any have none (each with + Date, and Set dates for all of them), then Active projects: each project with its progress (each bar counts stages: “50% of stages”; a finished one-time project reads “Ready to complete”, one on hold “On hold”) and, under it, its next deliverable (the one planned soonest; undated ones after dated ones) with Next: ‹stage› to tick it, with Undo, as on Today. Then the Deliverables summary for the month and the line to the client’s open tasks. On the right, “Key people”: the Admin (with their photo) and the primary contact side by side, with Call and the Drive folder under them; then the contacts (archived ones wait under a collapsed “Archived (n)” at their foot, each with Restore), Details and Requirements and notes. Details lists only what is filled in; the empty ones fold into “Add details”, which opens Edit. Activity is the client’s history, newest first.",
+              text: "Work opens first. Deliverables are the ones that matter most, late first: each with its date, its project and the stages done (“24 Dec · Monthly reels · 4/15”), how late it is, and its next step in one tap. Projects has one line per project, with how far this month is; finished ones wait under “2 finished”. While any have no date, they stand first, in a list of their own. Then come the primary contact with Call, the client’s Drive folder, what they asked for, the month (“December · 1 of 6 done”) and the client’s open tasks.",
             },
             {
               kind: "steps",
               steps: [
                 {
-                  text: "Open a client and look at the tabs (highlighted).",
+                  text: "Open a client. The two tabs (highlighted) are Work and About.",
                   shot: "admin/client-page",
                 },
-                "Tap ⋯, then Edit details, to change its name or facts.",
-                "On Overview, tap Add a contact and fill in the Name (required) and, if you like, Designation, Email and Phone.",
-                "Open Projects to see its work.",
+                "Tap “Next: ‹stage›” on a deliverable to tick that stage, with Undo. Once every stage is ticked, the button says Mark done.",
+                "Tap the deliverable itself to open it, or “All 7 open” to see the rest.",
+                "Under “2 deliverables need a date”, tap “+ Date” beside one, or Set dates for all of them. The list goes once each has one.",
+              ],
+            },
+            {
+              kind: "text",
+              text: "About has every contact with Call, what they asked for, the brand and the details, and shows only what is filled in; “Add details · 3 not added” opens the rest. The main contact says Primary. Tap a colour to copy its code, or Change logo for a new logo.",
+            },
+            {
+              kind: "steps",
+              steps: [
+                "Tap About.",
+                "Tap Edit beside a part to change it, then Save. Edit shows every field, the empty ones too.",
+                "Tap Add beside Contacts for a new contact: only the Name is required. Tap a contact to change or archive it.",
               ],
             },
             {
               kind: "next",
-              text: "Your changes show on the client page and are added to its History (the clock in the header), where they read “You”.",
+              text: "Your changes show at once and are added to the client’s History (the clock in the header), where they read “You”.",
             },
             {
               kind: "note",
-              text: "Tasks are separate from client work. The Overview only shows how many open tasks carry this client’s label. You archive a contact; only the Owner can delete one, and only if nothing ever pointed at it.",
+              text: "Tasks are separate from client work: the Tasks line only counts the open tasks labelled with this client. Archived contacts wait under “Archived (1)”, with Restore; only the Owner can delete one, and only if nothing ever pointed at it.",
             },
           ],
-          keywords: ["overview", "brand", "activity", "contact", "edit details"],
+          keywords: [
+            "work",
+            "about",
+            "brand",
+            "contact",
+            "call",
+            "requirements",
+            "drive",
+            "edit details",
+            "history",
+          ],
+        },
+        {
+          id: "admin-client-month",
+          title: "See a client’s month",
+          summary: "One client’s deliverables for a month: done, late and what is left.",
+          blocks: [
+            {
+              kind: "text",
+              text: "On a client’s Work, one line says how the month stands: “December · 1 of 6 done”. It opens the numbers: the ring, then what is not done (Late, No date, On track, On hold, each only when there is some), a bar that adds up to all of the month’s deliverables, and a line per project. Under them, only when there is something: what is late from earlier months, what is stuck, and how often work was sent back.",
+            },
+            {
+              kind: "steps",
+              steps: [
+                "Open a client and tap the month’s line.",
+                "Tap “‹ November” for the month before, or Custom range for any two dates, up to a year.",
+                "Tap a project to open it, or Sent back to see each one with its reason.",
+              ],
+            },
+            {
+              kind: "note",
+              text: "A deliverable with no date counts in its month (or week), and is late once that has ended.",
+            },
+          ],
+          keywords: ["month", "summary", "done", "late", "stuck", "sent back", "custom range"],
         },
         {
           id: "admin-client-states",
@@ -1197,8 +1253,7 @@ export const ADMIN_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                "Open the client, then the Projects tab.",
-                "Tap New project.",
+                "Open the client. On Work, tap New project beside Projects.",
                 "Optionally tap Start from a template and pick one; it shows as a chip.",
                 {
                   text: 'Enter the Project name and choose "Repeats" (highlighted), then tap Next.',
@@ -1215,6 +1270,10 @@ export const ADMIN_GUIDE: Guide = {
             {
               kind: "note",
               text: "How often a project repeats cannot change later. Everything else stays editable. There is no New project on an Inactive client.",
+            },
+            {
+              kind: "note",
+              text: "The form opens at once, and its templates, presets and fields follow in a moment. If they can’t load, it says so: tap Try again. What you have typed stays.",
             },
           ],
           link: { href: "/clients", label: "Open Clients" },
@@ -1326,84 +1385,76 @@ export const ADMIN_GUIDE: Guide = {
         {
           id: "admin-project-page",
           title: "Read the project page",
-          summary: "Read the cycles, the progress ring and the deliverable rows.",
+          summary: "The month, how far it is, and one row per deliverable.",
           blocks: [
             {
               kind: "text",
-              text: "A repeating project has one cycle per period; the months sit as tabs (the previous, this and the next cycle, such as September · October 2026 · November): tap one to switch. A project with only one cycle shows just its month, with no tabs. The ring shows a percentage, with a line like “12 of 18 stages · 3 of 7 deliverables done”, and either On track (a green chip) or “N behind plan” (a red chip). At 100% it says the period is complete.",
+              text: "A project opens on this month (or week). The ring shows how much of it is ticked, across every stage; it stands beside the project’s name on a laptop and beside Deliverables on a phone. Under the name are the client, how it repeats and a one-time project’s delivery date.",
             },
             {
               kind: "steps",
               steps: [
-                "Open the project.",
-                { text: "Read the progress ring (highlighted).", shot: "admin/project-page" },
-                "Tap a month tab (the previous or the next cycle) to switch.",
-                "Tap the clock (History) in the header to see the project’s history.",
+                "Tap the project on the client’s Work.",
+                { text: "Read the ring (highlighted).", shot: "admin/project-page" },
+                "Tap the month before or after in the row of months. A project with one month just names it.",
+                "Under “Needs a date”, shown only while some have none, tap “+ Date” beside each one.",
               ],
             },
             {
               kind: "text",
-              text: "Beside the ring, “Needs you” names what to look at: a red dot for a late deliverable (“Reel 1 is 1 day late”), an amber dot for one nearly done (“Interview 2: 1 stage left”, “Reel 3: ready to mark done”). Nothing is shown there when nothing is late or nearly done. On a laptop Deliverables is a table (Deliverable, Progress by group, Next, Planned): the name over “3 groups · 1 of 9 stages”, one line per group with its bar and “n/m” (a long list without groups shows one bar), the next stage as a chip or, once every stage is ticked, a green Mark done, the planned date (a late one with a red chip saying how late), then ⋯ and ›. On a phone each deliverable is a card with the same lines per group. Every part of the page uses the full width. An empty cycle says “No deliverables yet: add one or start from a template.” with Add deliverable. Details below is a grid: Client contact (the client’s primary contact), Repeats, the delivery date, Template (the template it started from, or Not added), Notes and the project fields.",
+              text: "Each deliverable is one row, late first, then by date: its name, its date, how late it is (“3 days late” in red) or “No date” in amber, a short bar with a part for each group of stages, and its next step. Finished ones wait under one line at the end, such as “2 done · 1 closed”. Tap a row to open the deliverable.",
             },
             {
               kind: "text",
-              text: "Under it, “Needs a date” (only while some have none) lists this cycle’s deliverables with no planned date, first above the list. Tap + Date beside one, tap a day (the next working days) or pick another day, and tap Save 1 date.",
-            },
-            {
-              kind: "example",
-              text: "A row reads “Reel 1 · Planned 18 Oct”, with a red “2 days late” chip. Planned today, Planned 21 Oct and Not planned are the other forms.",
-            },
-            {
-              kind: "next",
-              text: "Finished ones read Done, Closed or Carried and sit in the collapsed group “Done and closed (N)”.",
+              text: "Details, the last line, opens the client contact, how often it repeats, the delivery date, the template it started from, the notes and your project fields. The clock (History) in the header shows what changed.",
             },
             {
               kind: "note",
-              text: "Closed and carried deliverables are not counted in the ring.",
+              text: "Closed and carried deliverables are not counted in the ring. The project says its state only when it changes something: On hold, Ready to complete, Completed or Cancelled. An empty month says “No deliverables yet: add one or start from a template.”",
             },
           ],
           keywords: [
             "progress",
             "ring",
             "cycle",
-            "planned",
-            "needs you",
+            "month",
             "late",
-            "on track",
+            "no date",
             "next",
+            "details",
+            "client contact",
           ],
         },
         {
           id: "admin-deliverable-rows",
-          title: "Tick stages from the list",
-          summary: "Open a row's bar and tick from its checklist, or tap Next.",
+          title: "Tick the next stage from the list",
+          summary: "One tap on a row moves the deliverable on.",
           blocks: [
             {
               kind: "text",
-              text: "You can tick stages without opening a deliverable. Tapping anywhere else on the row (or its ›) opens it; on a laptop, Tab to it and press Enter.",
+              text: "Each open deliverable’s row has one button that names its next stage, so you can move it on without opening it. The same button is on a client’s Work and on Today.",
             },
             {
               kind: "steps",
               steps: [
                 {
-                  text: "Tap a row’s progress bar, such as “2/4” (highlighted), to open its checklist: each stage with a tick box, under its group’s name and count. Ticked ones are filled with a ✓, the next one is bold and outlined, later ones are grey; long names wrap to two lines. On a laptop the checklist runs in three columns, on a phone in one. Tap the bar again to close it.",
+                  text: "Tap “Next: ‹stage›” on the row to tick that stage.",
                   shot: "admin/deliverable-rows",
                 },
-                "Tap a stage to tick it (“Tick Edit”) or untick it (“Untick Edit”).",
-                "Or tap “Next: ‹stage›” on the row to tick that stage in one tap.",
                 "Read the toast, such as “Ticked Video steps · Edit on Reel 2”, and tap Undo if it was a mistake.",
+                "Once every stage is ticked the button says Mark done.",
               ],
             },
             {
               kind: "next",
-              text: "The row’s count and the ring move at once, and the tick is added to the History.",
+              text: "The row’s bar and the ring move at once, and the tick is added to the History.",
             },
             {
               kind: "note",
-              text: "Stages tick only while the deliverable is open.",
+              text: "For any other stage, or to untick one, open the deliverable: tap anywhere else on its row. Stages tick only while it is open.",
             },
           ],
-          keywords: ["tick", "untick", "next", "checklist", "bar", "undo", "quick"],
+          keywords: ["tick", "untick", "next", "undo", "quick", "one tap"],
         },
         {
           id: "admin-add-deliverable",
@@ -1412,12 +1463,12 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Give a Title, a Planned date and Notes. Not sure of the date yet? Tick Not sure yet: the button reads Add without a date, and the deliverable waits under Needs a date until you give it one. Start from lets you copy the stages of a deliverable template. The default is the project’s default stages.",
+              text: "Give a Title, a Planned date and Notes. Not sure of the date yet? Tick Not sure yet: the button reads Add without a date, and the deliverable says No date until you give it one. Start from lets you copy the stages of a deliverable template. The default is the project’s default stages.",
             },
             {
               kind: "steps",
               steps: [
-                "Open the project and tap Add deliverable.",
+                "Open the project and tap Add deliverable (Add on a phone), beside Deliverables.",
                 "Enter the Title.",
                 "Choose Start from if you want a template’s stages.",
                 "Pick its Planned date, or tick Not sure yet.",
@@ -1444,23 +1495,23 @@ export const ADMIN_GUIDE: Guide = {
         {
           id: "admin-deliverable-sheet",
           title: "Work on a deliverable",
-          summary: "Tick stages, edit stages, edit details and add notes.",
+          summary: "It opens at its next stage. Tick, edit and add notes.",
           blocks: [
             {
               kind: "text",
-              text: "A deliverable’s sheet shows its state (Open, Done, Closed or Carried), the Planned date (“24 Oct”, or Not planned), its last change in one short line (“Last change · Sample Admin ticked Shoot Planning · 21 Oct”) with the History clock beside it, and its stages under group headings with their count, as on the list (“Stages 1/1”, “Edit 2/3”). Edit stages sits at the right of the Stages heading. The actions at the foot (Open the project, Close deliverable…, Next: ‹stage› or Mark done) move onto a second row when the sheet is narrow, never cut off.",
+              text: "A deliverable opens in a panel, over the page you were on. Under its name: how late it is and its date, or that it has none. Then its stages, opened where the work is: a finished group is one line with a ✓ (“Pre-production 6/6”), the group in work shows its next stage, highlighted, and what follows, and a group still to come is its name and count. Tap a group’s line to see all of it, and again to fold it.",
             },
             {
               kind: "steps",
               steps: [
-                { text: "Tap a deliverable to open its sheet.", shot: "admin/deliverable-sheet" },
-                "Tick each stage as it is finished.",
+                { text: "Tap a deliverable to open it.", shot: "admin/deliverable-sheet" },
+                "Tap a stage to tick it, or “Next: ‹stage›” at the foot. What you tick stays where it is until you close the panel, so a wrong tick is one more tap to undo.",
+                "Tap Edit details to change the title, date or notes. The clock beside it (History) shows who changed what, and when.",
                 {
-                  text: "Tap Edit stages to add, rename or remove stages for this deliverable only.",
+                  text: "Tap ⋯, then Edit stages, to add, rename or remove stages for this deliverable only.",
                   shot: "admin/edit-stages",
                 },
-                "Tap Edit details to change the title, date or notes.",
-                "Tap ⋯ for Another revision round, Move up or Move down (its place in the list; the toast says, for example, “Moved Reel 2 down”) and Save as template.",
+                "⋯ also has Another revision round, Move up or Move down (its place in the list; the toast says, for example, “Moved Reel 2 down”) and Save as template.",
               ],
             },
             {
@@ -1503,7 +1554,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Use it instead of typing numbered round stages (“Approval round 1”, “Approval round 2”). When a deliverable has two or more stages like that, its open row shows this tip.",
+              text: "Use it instead of typing numbered round stages (“Approval round 1”, “Approval round 2”). When a deliverable has two or more stages like that, Edit stages shows this tip.",
             },
           ],
           keywords: ["revision", "another round", "changes", "client feedback", "tip"],
@@ -1515,12 +1566,12 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "A deliverable with 9 or more stages and no groups shows, when you open its row, “12 stages: split them into groups?” with a Group stages button. It is only a suggestion: nothing changes until you choose.",
+              text: "A deliverable with 9 or more stages and no groups has “Group stages…” in its ⋯ menu. Nothing changes until you choose where each group starts.",
             },
             {
               kind: "steps",
               steps: [
-                "Open the row’s checklist and tap Group stages.",
+                "Open the deliverable, tap ⋯, then Group stages….",
                 "Tap the stage where each new group starts (“Start a group here”). The first group always starts at the first stage. Tap it again to undo.",
                 "Name each group, such as Concept, Shoot and Post, then tap Group stages.",
                 "Read the toast “Grouped the stages of ‹deliverable›”.",
@@ -1528,7 +1579,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "The checklist shows each group’s name and its own count. Ticks and the order stay as they were, and only that deliverable changes. The History lists each stage moved into its group.",
+              text: "The deliverable shows each group’s name and its own count. Ticks and the order stay as they were, and only that deliverable changes. The History lists each stage moved into its group.",
             },
             {
               kind: "example",
@@ -1536,7 +1587,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "A deliverable that already has groups is changed in Edit stages, as before.",
+              text: "A deliverable that already has groups is changed in Edit stages.",
             },
           ],
           keywords: ["group", "groups", "long", "stages", "split", "concept", "shoot"],
@@ -1544,17 +1595,17 @@ export const ADMIN_GUIDE: Guide = {
         {
           id: "admin-mark-done",
           title: "Mark a deliverable done",
-          summary: "Mark a deliverable done. Done is the approval.",
+          summary: "Done is the approval. It counts straight away.",
           blocks: [
             {
               kind: "text",
-              text: "For client work there is no separate approval step. Mark done comes onto a row once every stage is ticked (the first such row’s button is solid green); until then it waits in the row’s ⋯, beside Open, as “Mark done…”, which asks first (“1 stage isn’t ticked”). A deliverable with no stages always shows it. In its sheet the action is “Next: ‹stage›”, which ticks that stage, until every stage is ticked; then it is the green Mark done (before that, Mark done… is in the sheet’s ⋯). “Close deliverable…” is in red; its confirmation’s way out is “Keep it”.",
+              text: "For client work there is no separate approval step. Once every stage is ticked, the button on the row (and at the foot of the panel) changes from “Next: ‹stage›” to Mark done. A deliverable with no stages always says Mark done.",
             },
             {
               kind: "steps",
               steps: [
                 {
-                  text: 'Tap "Mark done" on the row (or in its ⋯), or open the deliverable and tap Mark done (highlighted).',
+                  text: 'Tap "Mark done" on the row, or open the deliverable and tap Mark done (highlighted).',
                   shot: "admin/deliverable-sheet",
                 },
                 "Read the toast “Marked ‹title› done”.",
@@ -1564,6 +1615,10 @@ export const ADMIN_GUIDE: Guide = {
             {
               kind: "next",
               text: "The deliverable counts as approved straight away and its ticks lock.",
+            },
+            {
+              kind: "note",
+              text: "To mark one done before every stage is ticked, open it and tap ⋯, then Mark done…. It asks first (“1 stage isn’t ticked”).",
             },
             {
               kind: "note",
@@ -1579,16 +1634,16 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Reopen… sends a done deliverable back to open. Close deliverable… keeps it in the cycle as closed, not done, and asks why: “Not needed this month” (the client dropped or moved it; “this week” on a weekly project, “Not needed” on a one-time one) or “Not delivered” (we didn’t deliver it).",
+              text: "Reopen… sends a done deliverable back to open. Close deliverable… (in red) keeps it in the cycle as closed, not done, and asks why: “Not needed this month” (the client dropped or moved it; “this week” on a weekly project, “Not needed” on a one-time one) or “Not delivered” (we didn’t deliver it).",
             },
             {
               kind: "steps",
               steps: [
-                "Open the deliverable.",
+                "Open the deliverable. A done one is under the line that counts the finished ones, such as “2 done”.",
                 "Tap Reopen… (done ones) or Close deliverable….",
                 "To close, pick Not needed or Not delivered.",
                 "Write the reason.",
-                "Confirm.",
+                "Confirm. Keep it leaves it as it was.",
               ],
             },
             {
@@ -1597,7 +1652,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Closing cannot be undone. Use Reopen… if you only need more changes. The kind shows on the closed deliverable’s sheet; only the Owner can change it afterwards.",
+              text: "Closing cannot be undone. Use Reopen… if you only need more changes. The kind shows when you open the closed deliverable; only the Owner can change it afterwards.",
             },
           ],
           keywords: ["reopen", "close", "send back", "reason", "not needed", "not delivered"],
@@ -1609,7 +1664,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Tap Select above the deliverables. It says “Select deliverables, then choose an action.” Checkboxes appear and the rows’ own Mark done step aside.",
+              text: "Tap Select beside Deliverables (on a phone, the icon of ticked lines). It says “Select deliverables, then choose an action.” Checkboxes appear and the rows’ own buttons step aside.",
             },
             {
               kind: "steps",
@@ -1665,7 +1720,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Deliverables with no planned date: every working morning at 8 am, while any are left, you get “3 deliverables need a date” (by client); tapping it opens Set dates on Today. A project lists its own first, under Needs a date, each with + Date. If one goes 2 working days without a date, the Owner is told too, naming the oldest. Until they have a date they show as No date (amber) to the Owner, and one still not done when its month or week ends counts as overdue. You can also select them and use Set planned date….",
+              text: "Deliverables with no planned date: every working morning at 8 am, while any are left, you get “3 deliverables need a date” (by client); tapping it opens Set dates on Today. A client and a project list them on top, each with “+ Date”; on a client, Set dates gives them all one at once. If one goes 2 working days without a date, the Owner is told too, naming the oldest. Until then each says No date (amber), and one still not done when its month or week ends counts as late. You can also select them and use Set planned date….",
             },
           ],
           keywords: [
@@ -1699,7 +1754,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Each deliverable also has its own History: the clock beside “Last change” in its sheet.",
+              text: "Each deliverable also has its own History: open it and tap the clock.",
             },
           ],
           keywords: ["history", "audit", "who changed"],
@@ -1742,7 +1797,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "text",
-              text: "If the last deliverable is marked done another way (from Today, with Mark N done, or with Mark done only), nothing is lost: a message says “All deliverables done” with a Complete project button, and the project reads “Ready to complete” on its page and in the client’s project list until you complete it.",
+              text: "If the last deliverable is marked done another way (from Today, with Mark N done, or with Mark done only), nothing is lost: a message says “All deliverables done” with a Complete project button, and the project says “Ready to complete” on its page and on the client’s Work until you complete it.",
             },
             {
               kind: "note",
@@ -1766,7 +1821,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "When your client pauses work, put the project on hold. No new cycles are made and no escalations or reminders go out. Its open deliverables show an amber “On hold” chip, never late, and wait: nothing is ticked or marked done until it resumes. The progress ring keeps its numbers, and its chip reads On hold instead of On track or “behind plan”. The Owner can hold your clients’ projects too; you are told when he does.",
+              text: "When your client pauses work, put the project on hold. No new cycles are made and no escalations or reminders go out. Its open deliverables say “On hold” in amber, never late, and wait: nothing is ticked or marked done until it resumes. The ring keeps its numbers. The Owner can hold your clients’ projects too; you are told when he does.",
             },
             {
               kind: "steps",
@@ -1798,11 +1853,11 @@ export const ADMIN_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 {
-                  text: "On the client’s Overview and Projects tab, its row reads “On hold” (highlighted), never Open.",
+                  text: "On the client’s Work, its line says “On hold” (highlighted).",
                   shot: "admin/project-held-row",
                 },
                 {
-                  text: "Open one of its deliverables: the sheet says ticks and Mark done wait until it is resumed (highlighted), and its stages are greyed out.",
+                  text: "Open one of its deliverables: it says that ticks and Mark done wait until the project is resumed (highlighted), and its stages are greyed out.",
                   shot: "admin/item-held-sheet",
                 },
               ],
@@ -1913,7 +1968,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Changing the defaults never changes deliverables that already exist. Edit a single deliverable’s stages from its own sheet.",
+              text: "Changing the defaults never changes deliverables that already exist. To change one deliverable’s stages, open it and tap ⋯, then Edit stages.",
             },
           ],
           keywords: ["default stages", "existing deliverables"],
@@ -2057,7 +2112,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Templates is one page: Stage presets, Deliverable templates and Project templates, then, under a line, Task templates (on a phone, four tabs), with one search box for all of them. Every stage preset, deliverable and project template row has a Preview button, and a tap on one of your own opens it to change. On a laptop, point at your own row and a pencil and an archive box (“Archive ‹name›”) appear in place of the ⋯ (with a touch screen they are always there); on a phone they are in the row’s ⋯. You edit and archive only the templates you made. The Owner can do it for any; one you cannot change says so under its name, such as “by Sample Admin · view only”, and keeps Preview. With none yet, a list says so, such as “No project templates yet: Add one to start projects faster.”",
+              text: "Templates is one page: Stage presets, Deliverable templates and Project templates, then, under a line, Task templates (on a phone, four tabs), with one search box for all of them. Every stage preset, deliverable and project template row has a Preview button, and a tap on one of your own opens it to change. On a laptop, point at your own row and a pencil and an archive box (“Archive ‹name›”) appear in place of the ⋯ (a finger taps the ⋯ instead; on a tablet they are always there); on a phone they are in the row’s ⋯. You edit and archive only the templates you made. The Owner can do it for any; one you cannot change says so under its name, such as “by Sample Admin · view only”, and keeps Preview. With none yet, a list says so, such as “No project templates yet: Add one to start projects faster.”",
             },
             {
               kind: "steps",
@@ -2106,7 +2161,7 @@ export const ADMIN_GUIDE: Guide = {
                 },
                 "Make a deliverable template. In Settings, Templates, add “Reel” and give it stage groups, for example Edit and Review.",
                 "Build a project template named “Monthly retainer” with Repeats set to Monthly and the deliverables Reel × 4 and Post × 2.",
-                "Create the project. Open Sample Client, then Projects, then New project. Under Start from pick “Monthly retainer” and check the preview.",
+                "Create the project. Open Sample Client and tap New project beside Projects. Under Start from pick “Monthly retainer” and check the preview.",
                 "Tap Create project.",
               ],
             },
@@ -2197,7 +2252,7 @@ export const ADMIN_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                "Open the project page and read the card under the ring.",
+                "Open the project and read the card at the top.",
                 "Tap Yes, keep them to add them to the Deliverables list.",
                 "Or tap No: the list stays as it is.",
               ],
@@ -2309,32 +2364,44 @@ export const ADMIN_GUIDE: Guide = {
         },
         {
           id: "admin-client-deliverables",
-          title: "Client deliverables across all clients",
-          summary: "See every open deliverable on the clients you run.",
+          title: "Every client’s deliverables in one list",
+          summary: "All open deliverables of the clients you run, late first.",
           blocks: [
             {
               kind: "text",
-              text: "Client deliverables lists the open deliverables of all the clients you run.",
+              text: "All deliverables groups them by when they need you: Late, This week (up to Sunday), Later, No date and On hold. Each row has its date, client and project (and the month, when it is another one), how far it is and the stage it waits for (“Next: Script”).",
             },
             {
               kind: "steps",
               steps: [
-                "Open Clients, then Client deliverables.",
+                "Open Clients, then tap All deliverables under the list.",
                 {
-                  text: 'Choose Open or "Overdue" (highlighted).',
+                  text: 'Under State choose Open, "Overdue" (highlighted: the late ones only) or On hold.',
                   shot: "admin/client-deliverables",
                 },
-                "Narrow by Every client or Every project if needed.",
-                "Tap a row to open it.",
+                "Narrow by client or by project, or search by name.",
+                "Tap a row to open that deliverable.",
               ],
             },
             {
               kind: "next",
-              text: "The project opens on that deliverable’s cycle.",
+              text: "Its project opens on the deliverable’s own month, with the deliverable open over it.",
+            },
+            {
+              kind: "note",
+              text: "On the day a deliverable is planned, at 8 am, you get one alert with all of that day’s, such as “3 deliverables are due today”. Tap it, and mark each one done when it is delivered. It comes once, never by email. One still open the next morning is in the overdue alert; if it stays open, the Owner is told a day later.",
             },
           ],
-          link: { href: "/clients/items", label: "Open Client deliverables" },
-          keywords: ["overdue deliverables", "across clients", "all clients"],
+          link: { href: "/clients/items", label: "Open All deliverables" },
+          keywords: [
+            "all deliverables",
+            "overdue deliverables",
+            "across clients",
+            "all clients",
+            "due today",
+            "reminder",
+            "8 am",
+          ],
         },
       ],
     },
@@ -2433,13 +2500,17 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6 pm.",
+              text: "Alerts holds your notifications, each one a tap away from what it is about. It is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6 pm.",
+            },
+            {
+              kind: "text",
+              text: "An alert is one line: who did what, then the one thing worth knowing. The rest is on the screen it opens. An hourglass means it still waits for you. When one person does the same thing several times in a day, it is one line, such as “Ria finished 3 tasks”: tap it to see them under it. “11+” means older ones of that day are still to come: “Show older” brings them.",
             },
             {
               kind: "steps",
               steps: [
                 "Tap the bell.",
-                "Choose All or Unread.",
+                "Choose All or Unread. Unread says how many.",
                 "Tap an alert to open what it is about.",
                 "Tap Mark all read when you are done.",
               ],
@@ -2450,7 +2521,7 @@ export const ADMIN_GUIDE: Guide = {
             },
           ],
           link: { href: "/notifications", label: "Open Alerts" },
-          keywords: ["bell", "unread", "mark all read"],
+          keywords: ["bell", "unread", "mark all read", "hourglass", "grouped"],
         },
         {
           id: "admin-push",
@@ -2489,7 +2560,7 @@ export const ADMIN_GUIDE: Guide = {
       title: "Help and troubleshooting",
       topics: [
         missingButtonTopic(
-          "Some buttons are the Owner’s: client states, assigning an Admin, deciding attendance, leave and expenses, final task approval, Task types and Thresholds. Others depend on the step: Approve appears only after the primary owner marks a task done; Edit task and Cancel task appear only on tasks you created or approve; a completed project is read-only until it is reopened; on the deliverables list Mark done waits in a row’s ⋯ until every stage is ticked; Edit N in Select mode counts only open deliverables; and there is no New project on an Inactive client.",
+          "Some buttons are the Owner’s: client states, assigning an Admin, deciding attendance, leave and expenses, final task approval, Task types and Thresholds. Others depend on the step: Approve appears only after the primary owner marks a task done; Edit task and Cancel task appear only on tasks you created or approve; a completed project is read-only until it is reopened; a deliverable’s button says Mark done only once every stage is ticked (sooner, it is in the deliverable’s own ⋯); Edit N in Select mode counts only open deliverables; and there is no New project on an Inactive client.",
         ),
         ...COMMON_HELP_TOPICS,
       ],

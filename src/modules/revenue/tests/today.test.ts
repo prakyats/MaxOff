@@ -5,6 +5,7 @@ import {
   MASKED_AMOUNT,
   monthTotalsOf,
   type MonthTotals,
+  revenueAmounts,
   todayRevenueLine,
   todayRevenueNote,
 } from "../domain/today";
@@ -153,5 +154,13 @@ describe("the Today line (one line, owner 22 Dec 2026)", () => {
     expect(todayRevenueNote(totals({ onHold: 12000, notPriced: 2, noAmount: 1 }))).toBe(
       "On hold ₹12,000 · 2 not priced · 1 with no amount",
     );
+  });
+});
+
+describe("a client's money line (v4.16)", () => {
+  it("says the same amounts as Today's line, masked while hidden", () => {
+    expect(revenueAmounts(null)).toBe("₹ ••• of ₹ •••");
+    expect(revenueAmounts(totals())).toBe("₹45,000 of ₹1,20,000");
+    expect(todayRevenueLine("2026-11-20", totals()).amounts).toBe(revenueAmounts(totals()));
   });
 });

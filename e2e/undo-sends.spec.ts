@@ -211,55 +211,60 @@ test("Approve, then a reload that reads the list first: the row goes by itself o
   }
 });
 
-test("Mark done, tapped as the page starts: Undo takes it back; kept, it is sent however the page is left", async ({
-  page,
-}, info) => {
-  const client = `Undo sends client (${info.project.name}-${info.repeatEachIndex})`;
-  const { admin, owner } = USERS;
-  await removeClientFixture(client);
-  try {
-    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
-    const { id: clientId } = await serviceInsert<{ id: string }>("clients", {
-      org_id: org?.id,
-      name: client,
-      admin_id: await memberIdOf(admin.email),
-    });
-    await rpcAs(owner.email, owner.password, "client_activate", { client_id: clientId });
-    const projectId = await rpcAs<string>(admin.email, admin.password, "project_create", {
-      client_id: clientId,
-      name: "Early reels",
-      recurrence: "monthly",
-      stages: [],
-      items: LEAVING.map((_, n) => `Reel ${n + 1}`),
-    });
-    const done = async () =>
-      (
-        await serviceSelect<{ state: string }>(
-          `project_items?project_id=eq.${projectId}&state=eq.approved&select=state`,
-        )
-      ).length;
-    const tapped = page.locator('[data-slot="item-row"][data-held]');
-    await tapAsItComesAlive(page, {
-      rows: '[data-slot="item-row"]',
-      text: "Reel",
-      button: "Mark done",
-    });
-    const project = `/clients/${clientId}/projects/${projectId}`;
+/** An Admin's row has Mark done; the Owner's only opens (the calm Clients, owner 23 Dec 2026). */
+test.describe("as the client's Admin", () => {
+  test.use({ storageState: storageStateFor("admin") });
 
-    await page.goto(project);
-    await expect(tapped).toHaveCount(1);
-    await page.getByRole("button", { name: "Undo" }).click();
-    await expect(tapped).toHaveCount(0);
-    await expect(page.getByText("Already sent")).toHaveCount(0);
-    expect(await done(), "undone: nothing was recorded").toBe(0);
+  test("Mark done, tapped as the page starts: Undo takes it back; kept, it is sent however the page is left", async ({
+    page,
+  }, info) => {
+    const client = `Undo sends client (${info.project.name}-${info.repeatEachIndex})`;
+    const { admin, owner } = USERS;
+    await removeClientFixture(client);
+    try {
+      const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+      const { id: clientId } = await serviceInsert<{ id: string }>("clients", {
+        org_id: org?.id,
+        name: client,
+        admin_id: await memberIdOf(admin.email),
+      });
+      await rpcAs(owner.email, owner.password, "client_activate", { client_id: clientId });
+      const projectId = await rpcAs<string>(admin.email, admin.password, "project_create", {
+        client_id: clientId,
+        name: "Early reels",
+        recurrence: "monthly",
+        stages: [],
+        items: LEAVING.map((_, n) => `Reel ${n + 1}`),
+      });
+      const done = async () =>
+        (
+          await serviceSelect<{ state: string }>(
+            `project_items?project_id=eq.${projectId}&state=eq.approved&select=state`,
+          )
+        ).length;
+      const tapped = page.locator('[data-slot="item-row"][data-held]');
+      await tapAsItComesAlive(page, {
+        rows: '[data-slot="item-row"]',
+        text: "Reel",
+        button: "Mark done",
+      });
+      const project = `/clients/${clientId}/projects/${projectId}`;
 
-    for (const [n, { how, leave }] of LEAVING.entries()) {
       await page.goto(project);
       await expect(tapped).toHaveCount(1);
-      await leave(page);
-      await expect.poll(done, `recorded when ${how}`).toBe(n + 1);
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(tapped).toHaveCount(0);
+      await expect(page.getByText("Already sent")).toHaveCount(0);
+      expect(await done(), "undone: nothing was recorded").toBe(0);
+
+      for (const [n, { how, leave }] of LEAVING.entries()) {
+        await page.goto(project);
+        await expect(tapped).toHaveCount(1);
+        await leave(page);
+        await expect.poll(done, `recorded when ${how}`).toBe(n + 1);
+      }
+    } finally {
+      await removeClientFixture(client);
     }
-  } finally {
-    await removeClientFixture(client);
-  }
+  });
 });

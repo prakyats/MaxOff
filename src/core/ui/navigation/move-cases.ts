@@ -38,8 +38,8 @@ export const BACK_CASES: readonly {
   },
   {
     name: "an ancestor of the parent beneath: back to it",
-    paths: ["/clients/1", "/clients/1/projects/2"],
-    parent: "/clients/1/projects",
+    paths: ["/clients/1", "/clients/1/contacts/2"],
+    parent: "/clients/1/about",
     expected: 1,
   },
   {

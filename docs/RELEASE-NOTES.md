@@ -4,6 +4,106 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.21.0: The calm Clients (`calm-clients`)
+
+**Not released yet.** Release candidate: `calm-clients` at the head named in the READY FOR OWNER
+post. The Owner tags it after the phone walk (`docs/handoff/calm-clients-owner-walk-script.md`).
+
+**What ships (the Owner's approved pictures, 22 and 23 Dec 2026), for the Owner and the Admins:** the Owner reads a name and
+the one fact that decides it; an Admin reads the name, when and where, with the next step in one tap. Whatever a line leaves
+off is one tap in, with Back to the same place.
+- **Clients:** what is late comes first, then the nearest date. Each client is one line ("3 late", "Next 26 Dec"); an Admin
+  also reads how much is open and done. **All deliverables** stands under the list, with how many are late.
+- **A client has two tabs, Work and About.** The Owner's Work opens on the month's numbers, as today. Then what needs a date,
+  the five deliverables that matter most, late first, the projects, whom to call and the open tasks. An Admin's month is one
+  line ("December · 1 of 6 done", its numbers one tap in). About is everything to look up: contacts, what they asked for, the
+  brand, the details and, for the Owner, the private notes. What is empty waits under "Add details", which says how many are not added.
+- **The money, for the Owner only:** one line, "Revenue ₹ ••• of ₹ •••", hidden until Show. It always starts hidden.
+- **Nothing the live pages had is lost** (the Owner's rule, 23 Dec): a laptop's list still sorts by client, state, Admin,
+  deliverables and date, the missing dates have their own list, a project says whose it is and how it repeats, its months are tabs, and
+  finished work still says the day it was planned for.
+- **A project** is the month and one line a deliverable, late first, the finished ones folded away. Billing and Details are
+  one line each and open over the page. On an Admin's client the Owner's Select and Add deliverable are in ⋯; **on a client the
+  Owner runs, the next step, Select and Add deliverable stand on the page,** as an Admin has them.
+- **A deliverable opens at its next step:** its stage groups a line each, the one in work open, one tap ticks. Edit stages,
+  another revision round and the rest are in its ⋯.
+- **All deliverables** (it was "Client deliverables") is grouped by when they are due: Late, This week, Later, No date, On hold.
+- **New project opens at once,** and says so if its presets can't load.
+- **A reminder on the day.** At 08:00 on the day a deliverable is planned, its client's Admin gets one alert with all of that
+  day's ("3 deliverables are due today"), to mark each one done when it is delivered. It comes once, in the app and as a
+  notification, never by email. What stops it: done, closed, on hold, or the date moved. The next morning the overdue alert
+  follows, as before. For a client the Owner runs, nobody is reminded.
+- **Lighter pages:** every page of MaxOff brings 16 KB less code; the same code came three times.
+- **Fixed:** when the signed-in area itself couldn't load, "Go home" on that error screen left the person where they were; it opens
+  Today now. A deliverable marked done and reopened in the same visit came back grey, without its button, until the page was
+  read again. Back from All deliverables returns to the client it was opened from. A tap made while a page is still loading
+  opens the line it was on, and on the month's numbers it changes the month. The month's numbers say so, with Try again, when the connection drops (the whole page used to go).
+
+**What the Crew will notice:** nothing.
+
+**After the release, on its own:** the first reminders go at 08:00 the next morning, inside the job that already runs then.
+Migrations `v416_due_today_reminder` and `v416_client_month_revenue` (both expand-only: a new kind of notice, and one
+Owner-only read of one client's month; no table, column or job). Old addresses still open: a client's Projects opens Work,
+its Brand opens About.
+
+## v4.20.0: The calm People pages (`calm-people`)
+
+**Not released yet.** After v4.19.1. It ships on its own tag after its PR run, speed gate and the Owner's walk.
+
+**What ships (the Owner's approved pictures, 23 Dec 2026), for the Owner and the Admins:**
+- **People:** a status is said only when someone is not active. The list can be put in order by name, status or joining day. To an
+  Admin, a booking says its time and who booked it; its kind is the dot's colour.
+- **Everyone today** (the Owner) says where people are: Didn't end yesterday, Not started, On leave, Absent (proposed), Absent,
+  Present, In. No filters. A tap opens the person's Attendance, or their Leave when they are away.
+- **A person's page** (the Owner) opens on everything that waits about them, of any month, as many as in Approvals, and says each
+  fact about them once. Their leave goes by its dates and what waits is approved or rejected there. Their days are a line each.
+- **Their tasks from Month,** and Back returns to the month.
+- **The day opened from the calendar's month** has the same lines as the Day, with who booked whom ("by Asha").
+- **Fixed with it:** a half day beside a full day reads "1½ days", as in Month, not "2 days"; the browser's tab says "Leave" on a
+  person's leave; at large text a long name that asked for leave no longer pushes a day of the phone's calendar past the screen's edge.
+
+**What the Crew will notice:** nothing.
+
+**After the release, on its own:** nothing runs. One migration, two new reads for the Owner; no data changes.
+
+## v4.19.1: Settings' quiet rows on a laptop with a touchscreen (`calm-settings-touch-laptop`)
+
+**Not released yet.** As approved on 23 December, now on a touchscreen laptop too (your choice of 24 December). No migration.
+
+### What the Owner and Admins will notice
+- **On a laptop with a touchscreen** the rows of Task types, Job titles, Expenses, Custom fields and Templates are quiet too: the icons
+  show on the row under the mouse. With a finger, tap the row's ⋯ for the same actions. Tablets and phones are as they were.
+
+### What the Crew will notice
+- Nothing.
+
+## v4.19.0: The calm Attendance, Claims and Alerts (`calm-attendance`)
+
+**Not released yet.** After Uploads, Settings and the small repairs. Release candidate: `calm-attendance` at the head named in
+the READY FOR OWNER post. The Owner tags it after the walk (`docs/handoff/calm-attendance-owner-walk-script.md`).
+
+**What ships (the Owner's approved pictures, 23 Dec 2026):**
+- **Alerts, for the Owner and the Admins: a line an alert.** Who did what, by first name, then the one thing worth reading.
+  One person's alerts of one kind on one day are one line ("Asha added 5 projects"): a tap opens them in place, and each opens
+  its own record. Different answers never share a line. The amber hourglass stands on what still waits for you, until you decide
+  it; a leave request's alert then says why it was asked for.
+- **Alerts, for everyone:** All, Unread with its number, and Mark all read are one row. The two lines of an alert no longer run
+  into each other. The Crew's alerts say their whole text.
+- **Attendance › Leave requests (Admins, Crew):** what is coming up, the nearest first; then what is past; all the ones taken back
+  are one line at the end. A tap opens a request, with Change, Ask to cancel or Withdraw.
+- **Attendance › Attendance (Admins, Crew):** a line a day with its start and end, on the phone too, and a word only when the day
+  was not an ordinary one. **On a laptop, too, a day of the last week now takes an overtime note.**
+- **Claims › Extra work (Admins, Crew):** what they did comes first. Comp leave is one line; a tap lists each day granted.
+- **Claims › Expenses (Admins, Crew):** To be paid first, with its sum, then Waiting, Rejected and Paid, each saying how many. A
+  claim opens with its receipt. Everyone sees only their own claims, as before.
+- The Owner's view of one person's leave and days is as it was.
+
+**What the Crew will notice:** their leave, days and claims are shorter and in the order they need them. Withdraw, Change and Ask to
+cancel are in the request or claim they open. They can look at a receipt they sent.
+
+**After the release, on its own:** nothing runs. Three migrations, which only add. The Owner's end-of-day report, on the phone
+too, says "1 task completed", "1 deliverable done" and "1 waits for you" when there is one.
+
 ## v4.18.0: One Uploads place, and the task page's new layout (`uploads-one-place`)
 
 **Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's walk

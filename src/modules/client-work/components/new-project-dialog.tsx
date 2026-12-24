@@ -36,6 +36,7 @@ import {
   DialogTitle,
 } from "@/core/ui/primitives/dialog";
 import { Input } from "@/core/ui/primitives/input";
+import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { DateInput } from "@/core/ui/primitives/date-time-input";
 import {
   Select,
@@ -162,7 +163,7 @@ function templateShape(template: TemplateOption): {
 }
 
 /**
- * "New project" on a client's Projects tab (7.3; PRODUCT §4.5, kickoff 7 decisions 1, 22, 23,
+ * "New project" on a client's Work (7.3; PRODUCT §4.5, kickoff 7 decisions 1, 22, 23,
  * amendments A and C; 6b Release 1: ROADMAP 6b.13, 6b.16 (a)(b), 6b.18; PERMISSIONS "Screens
  * (phase 7)": `projects.manage`): optionally started from a project template (it fills the
  * recurrence, the default stage groups, the deliverables, the description and the field
@@ -183,26 +184,39 @@ function templateShape(template: TemplateOption): {
  * backed out (§14.2 b, e). Back from step 1 closes it, and asks "Discard this project?" first when
  * something was typed or picked (§14.2 f); back on that keeps editing. The draft lives here,
  * outside the `Dialog`.
+ *
+ * **The lists it chooses from come with the tap** (`lists`, read by the button as it is reached; the
+ * calm Clients, 23 Dec 2026): the form is
+ * there at once, a bar standing where "Start from a template" will be, and every field may be filled
+ * in; Next waits for them (a template or a required field may still change step 1). If they can't
+ * load, it says so in that place with Try again, and what was typed stays.
  */
 export type NewProjectProps = {
   clientId: string;
   /** The client's name: the title says "New project · Shetty" (the approved sample). */
   clientName: string;
+  today: string;
+};
+
+/** What the form chooses from (`/api/client-work/new-project`). */
+export type NewProjectLists = {
   presets: readonly PresetOption[];
   templates: readonly TemplateOption[];
   definitions: readonly FieldDefinition[];
-  today: string;
 };
+export type ProjectListsState = NewProjectLists | "loading" | "failed";
+const NO_LISTS: NewProjectLists = { presets: [], templates: [], definitions: [] };
 
 export function NewProjectDialog({
   clientId,
   clientName,
-  presets,
-  templates,
-  definitions,
+  lists,
+  onRetry,
   today,
   onClose,
-}: NewProjectProps & { onClose: () => void }) {
+}: NewProjectProps & { lists: ProjectListsState; onRetry: () => void; onClose: () => void }) {
+  const ready = typeof lists === "object";
+  const { presets, templates, definitions } = ready ? lists : NO_LISTS;
   const router = useRouter();
   const [phase, setPhase] = useState<"form" | "discard">("form");
   // The three steps (PP-forms-7, major change 2): each later step a layer over the one before, so
@@ -376,7 +390,27 @@ export function NewProjectDialog({
               data-slot="new-project-basics"
               className={step === "basics" ? "flex min-w-0 flex-col gap-4" : "hidden"}
             >
-              {templates.length > 0 ? (
+              {lists === "loading" ? (
+                <Skeleton
+                  role="status"
+                  aria-label="Loading the templates"
+                  data-slot="new-project-lists-loading"
+                  className="h-11 w-48 max-w-full rounded-lg md:h-8"
+                />
+              ) : lists === "failed" ? (
+                <div
+                  className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2"
+                  data-slot="new-project-lists-failed"
+                >
+                  <ErrorText>
+                    Couldn&apos;t load the templates and stages. What you typed is kept.
+                  </ErrorText>
+                  {/* pending: the bar stands here while they are read again. */}
+                  <Button type="button" variant="secondary" onClick={onRetry}>
+                    Try again
+                  </Button>
+                </div>
+              ) : templates.length > 0 ? (
                 <div className="flex min-w-0 flex-col items-start gap-2">
                   <Button
                     type="button"
@@ -613,7 +647,12 @@ export function NewProjectDialog({
                 </Button>
               ) : (
                 // pending: none (moves to the next step; Create project on the last commits)
-                <Button type="submit" variant="strong" data-slot="new-project-next">
+                <Button
+                  type="submit"
+                  variant="strong"
+                  data-slot="new-project-next"
+                  disabled={!ready}
+                >
                   Next
                 </Button>
               )}

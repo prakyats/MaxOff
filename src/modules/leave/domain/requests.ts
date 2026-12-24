@@ -213,9 +213,7 @@ export function leaveDecisionNote(
   forOwner = false,
 ): string | null {
   if (!request.decisionReason) return null;
-  // W4: on someone else's leave the Owner reads his own words as "You wrote", never "Your
-  // reason" (which reads as the person's).
-  const prefix = forOwner ? "You wrote" : "The Owner's reason";
+  const prefix = reasonLead(forOwner);
   // Leave the Owner set (an edit or a correction, 2.4) carries the Owner's reason for setting
   // it; the edit dialog tells the Owner the person will read it.
   if (request.state === "approved" && request.source === "owner") {
@@ -234,6 +232,14 @@ export function leaveDecisionNote(
 }
 
 const CANCELLATION_APPROVED = "cancellation approved";
+
+/**
+ * What leads the Owner's words. W4: on someone else's leave the Owner reads them as "You wrote", never "Your
+ * reason" (which reads as the person's).
+ */
+export function reasonLead(forOwner: boolean): string {
+  return forOwner ? "You wrote" : "The Owner's reason";
+}
 
 /**
  * The state word for one row. A cancellation request that the Owner approves ends
@@ -316,6 +322,11 @@ export function pairState(pair: LeavePair): { status: LeaveState; label: string 
     return { status: "approved", label: "One half approved" };
   }
   return { status: state, label: LEAVE_STATE_LABELS[state] };
+}
+
+/** Whether a split day's halves stand differently (one cancelled or changed on its own). */
+export function pairDiffers(pair: LeavePair): boolean {
+  return new Set(pair.halves.map((half) => half.state)).size > 1;
 }
 
 /**

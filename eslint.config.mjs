@@ -63,6 +63,8 @@ const MONEY_NAMES = [
   "billing_mark_unbilled",
   // v3.6: the Revenue page's six month rows
   "revenue_months_summary",
+  // v4.16: one client's month, for the Owner's hidden line on that client
+  "revenue_client_month_read",
   // the views' own functions and the over-amount check (schema app; migration money_reads_scoped)
   "item_values",
   "revenue_cycles",

@@ -401,27 +401,6 @@ export function advanceSummary(fixedAmount: number | null, advancesKept: number)
 }
 
 /**
- * Whether a one-time project's section will show its status line ("Was due 15 Nov" / "Ready to
- * complete"), from what the project page already holds (no money read), so the skeleton can
- * reserve the line. The same rule as the read's `was_due` and `ready_to_complete` (DATA-MODEL
- * §7): the project is working, and it is past its delivery date, or it has deliverables and none
- * of them is open or waiting for approval.
- */
-export function oneTimeStatusExpected(project: {
-  working: boolean;
-  deliveryDate: string | null;
-  today: string;
-  itemStates: readonly string[];
-}): boolean {
-  if (!project.working) return false;
-  if (project.deliveryDate !== null && project.deliveryDate < project.today) return true;
-  return (
-    project.itemStates.length > 0 &&
-    !project.itemStates.some((state) => state === "open" || state === "done")
-  );
-}
-
-/**
  * A money sheet's line for a closed month (decision 10; WORKFLOWS §7.1): "September is closed. Its
  * report changes only when you correct it." when `date`'s IST month is among `closedMonths` (their
  * first days), else null. Editing stays allowed: the line only says the saved report does not
@@ -459,6 +438,23 @@ export function billedText(mark: BillingMark): string {
   if (!mark.billed || mark.billedOn === null) return "Not billed";
   const on = `Billed on ${shortDay(mark.billedOn)}`;
   return mark.note ? `${on} · ${mark.note}` : on;
+}
+
+/**
+ * A project's Billing in one word, for its line on the project's page (the calm Clients, 23 Dec 2026):
+ * what still needs the Owner first ("No amount set", "2 not priced"), else whether the month in view, or
+ * the one-time project, is billed. **Never an amount.**
+ */
+export function billingWord(billing: ProjectBilling): string {
+  if (billing.kind === "one_time") {
+    if (billing.billing.fixedAmount === null) return "No amount set";
+    return billing.line?.mark.billed ? "Billed" : "Not billed";
+  }
+  const { cycle } = billing;
+  if ((cycle ? cycle.amount : billing.billing.cycleAmount) === null) return "No amount set";
+  const unpriced = billing.added.filter((item) => item.price === null).length;
+  if (unpriced > 0) return `${unpriced} not priced`;
+  return cycle?.mark.billed ? "Billed" : "Not billed";
 }
 
 /**

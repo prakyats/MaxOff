@@ -8218,6 +8218,30 @@ export type Database = {
         Returns: string;
       };
       member_invite_refresh: { Args: { member_id: string }; Returns: string };
+      member_leave_page: {
+        Args: { p_limit: number; p_member: string; p_offset: number };
+        Returns: {
+          created_at: string;
+          credit_days: number;
+          decision_reason: string;
+          end_date: string;
+          half: string;
+          has_open_change: boolean;
+          id: string;
+          original_end: string;
+          original_start: string;
+          original_type: Database["public"]["Enums"]["leave_type"];
+          pair_id: string;
+          reason: string;
+          requests_cancellation: boolean;
+          source: string;
+          start_date: string;
+          state: Database["public"]["Enums"]["leave_state"];
+          supersedes_id: string;
+          total: number;
+          type: Database["public"]["Enums"]["leave_type"];
+        }[];
+      };
       member_next_booking: {
         Args: { after_date: string; days?: number };
         Returns: {
@@ -8373,10 +8397,15 @@ export type Database = {
           id: string;
           kind: string;
           link: string;
+          more: boolean;
+          one_actor: boolean;
+          record: string;
+          roster: string[];
           run_kinds: string[];
           run_size: number;
           run_unread: string[];
           title: string;
+          waiting: boolean;
         }[];
       };
       notifications_mark_all_read: { Args: never; Returns: number };
@@ -8393,9 +8422,34 @@ export type Database = {
       };
       onboarding_finish: { Args: { p_via: string }; Returns: boolean };
       own_comp_leave: { Args: never; Returns: Json };
+      own_leave_page: {
+        Args: { p_limit: number; p_offset: number };
+        Returns: {
+          created_at: string;
+          credit_days: number;
+          decision_reason: string;
+          end_date: string;
+          half: string;
+          has_open_change: boolean;
+          id: string;
+          original_end: string;
+          original_start: string;
+          original_type: Database["public"]["Enums"]["leave_type"];
+          pair_id: string;
+          reason: string;
+          requests_cancellation: boolean;
+          source: string;
+          start_date: string;
+          state: Database["public"]["Enums"]["leave_state"];
+          supersedes_id: string;
+          total: number;
+          type: Database["public"]["Enums"]["leave_type"];
+        }[];
+      };
       own_week: { Args: { from_date: string; to_date: string }; Returns: Json };
       owner_digest_preview: { Args: never; Returns: Json };
       owner_digest_weekly_preview: { Args: never; Returns: Json };
+      person_waiting: { Args: { p_member: string }; Returns: Json };
       project_activity: {
         Args: {
           before_at?: string;
@@ -9068,6 +9122,7 @@ export type Database = {
           stage_name: string;
         }[];
       };
+      revenue_client_month_read: { Args: { client_id: string }; Returns: Json };
       revenue_month_read: { Args: { month?: string }; Returns: Json };
       revenue_month_totals: { Args: never; Returns: Json };
       revenue_months_summary: {

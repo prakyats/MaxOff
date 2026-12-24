@@ -3,10 +3,13 @@ import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   answerStartPrompt,
+  cycleRing,
   expectNoHorizontalScroll,
   expectSettled,
   hydrated,
+  itemRow,
   memberIdOf,
+  openItem,
   removeClientFixture,
   rpcAs,
   serviceInsert,
@@ -22,7 +25,7 @@ import { addISTDays, todayIST } from "../src/core/time";
  * (the Owner, the client's Admin): **Mark done and complete project** (one transition, at once)
  * or **Mark done only** (as before, with its 6-second Undo). Not the first deliverable, never a
  * repeating project, never the bulk "Mark N done" or Today, which only mark. **Nothing is missed
- * then:** the project reads "Ready to complete" on its page and in the client's project list, and
+ * then:** the project reads "Ready to complete" on its page and on the client's Work, and
  * an "All deliverables done" toast offers "Complete project". The client's Admin sees no amount,
  * rupee sign or billing word anywhere in it (invariant 2).
  *
@@ -85,31 +88,29 @@ async function projectState(projectId: string): Promise<string | undefined> {
   return row?.state;
 }
 
-const itemRow = (page: Page, title: string) =>
-  page.locator('[data-slot="item-row"]', { hasText: title });
+/** An Admin's Mark done, on the row. */
 const markDone = (page: Page, title: string) =>
   itemRow(page, title).getByRole("button", { name: "Mark done", exact: true });
+/** The Owner's is in the deliverable (the calm Clients: his row only opens it). */
+async function markDoneInside(page: Page, title: string): Promise<void> {
+  const panel = await openItem(page, title);
+  await panel.getByRole("button", { name: "Mark done", exact: true }).click();
+  await expect(panel).toBeHidden();
+}
 const prompt = (page: Page) => page.getByRole("dialog", { name: "Complete the project too?" });
-const progress = (page: Page) => page.locator('[data-slot="cycle-meter-line"]');
 const readOnly = (page: Page) => page.locator('[data-slot="project-read-only"]');
-/** The project's state chip: the header's from md, the glance line's on a phone. */
+/** The project's state chip: beside its name from md, beside the month on a phone. */
 const stateChip = (page: Page, label: string) =>
   page.locator("[data-status]", { hasText: label }).filter({ visible: true });
 
-/**
- * The project's row reads "Ready to complete" on the client's Overview (its active projects) and
- * on its Projects tab, as drawn.
- */
+/** The project's line on the client's Work says "Ready to complete", as drawn. */
 async function expectReadyRow(page: Page, clientId: string, project: string): Promise<void> {
-  for (const path of [`/clients/${clientId}`, `/clients/${clientId}/projects`]) {
-    await page.goto(path);
-    await hydrated(page);
-    const row = page.locator('[data-slot="project-row"]', { hasText: project });
-    await expect(row.locator('[data-status="ready"]'), `${path}: the row's chip`).toHaveText(
-      "Ready to complete",
-    );
-    await expectNoHorizontalScroll(page);
-  }
+  await page.goto(`/clients/${clientId}`);
+  await hydrated(page);
+  await expect(page.locator('[data-slot="client-project"]', { hasText: project })).toContainText(
+    "Ready to complete",
+  );
+  await expectNoHorizontalScroll(page);
 }
 
 /** Sends what waits for its Undo now: the app going to the background flushes it. */
@@ -139,15 +140,15 @@ test.describe("the Owner", () => {
     await openProject(page, `/clients/${clientId}/projects/${projectId}`, "owner");
 
     // Not the last one: marked at once, with its Undo, and no question.
-    await markDone(page, "Cut 1").click();
+    await markDoneInside(page, "Cut 1");
     await expect(page.getByText("Marked Cut 1 done")).toBeVisible();
     await expect(prompt(page)).toHaveCount(0);
     await flushSends(page);
-    await expect(progress(page)).toHaveText("1 of 2 deliverables done");
+    await expect(cycleRing(page)).toHaveAccessibleName("50%: 1 of 2 deliverables done");
     expect(await projectState(projectId)).not.toBe("completed");
 
     // The last one asks first; nothing is marked while it asks.
-    await markDone(page, "Cut 2").click();
+    await markDoneInside(page, "Cut 2");
     const ask = prompt(page);
     await expect(ask).toBeVisible();
     await expect(ask).toContainText("Cut 2 is the last open deliverable of Launch film.");
@@ -190,16 +191,15 @@ test.describe("the Owner", () => {
     await removeClientFixture(client);
   });
 
-  test("from the deliverable's sheet the same question appears", async ({ page }, info) => {
+  test("Cancel on the question changes nothing: the deliverable stays open", async ({
+    page,
+  }, info) => {
     const client = nameOf(info, "owner sheet");
     const clientId = await workClient(client);
     const projectId = await makeProject(clientId, "Sheet film", ["Final cut"]);
     await openProject(page, `/clients/${clientId}/projects/${projectId}`, "owner");
 
-    await itemRow(page, "Final cut").locator('[data-slot="item-open"]').click();
-    const sheet = page.locator('[data-slot="review-sheet"]');
-    await sheet.getByRole("button", { name: "Mark done", exact: true }).click();
-    await expect(sheet).toBeHidden();
+    await markDoneInside(page, "Final cut");
     const ask = prompt(page);
     await expect(ask).toBeVisible();
     // Cancel changes nothing.
@@ -208,8 +208,7 @@ test.describe("the Owner", () => {
     expect(await itemStates(projectId)).toEqual(["open"]);
     await expect(itemRow(page, "Final cut")).not.toHaveAttribute("data-held", "");
 
-    await itemRow(page, "Final cut").locator('[data-slot="item-open"]').click();
-    await sheet.getByRole("button", { name: "Mark done", exact: true }).click();
+    await markDoneInside(page, "Final cut");
     await prompt(page).getByRole("button", { name: "Mark done and complete project" }).click();
     await expect(readOnly(page)).toContainText("Completed");
     expect(await projectState(projectId)).toBe("completed");
@@ -217,7 +216,7 @@ test.describe("the Owner", () => {
     await removeClientFixture(client);
   });
 
-  test("the row's ⋯ Mark done…, with a stage left, asks about the stage first and then about the project", async ({
+  test("Mark done… in the panel's ⋯, with a stage left, asks about the stage first and then about the project", async ({
     page,
   }, info) => {
     const client = nameOf(info, "owner menu");
@@ -225,9 +224,12 @@ test.describe("the Owner", () => {
     const projectId = await makeProject(clientId, "Menu film", ["Final cut"], "one_time", ["Edit"]);
     await openProject(page, `/clients/${clientId}/projects/${projectId}`, "owner");
 
-    // A stage is left: Mark done waits in the row's ⋯ and names what is unticked.
-    await expect(markDone(page, "Final cut")).toHaveCount(0);
-    await itemRow(page, "Final cut").getByRole("button", { name: "More for Final cut" }).click();
+    // A stage is left: the panel's button is its next stage, and Mark done waits in the ⋯, naming
+    // what is unticked.
+    const panel = await openItem(page, "Final cut");
+    await expect(panel.getByRole("button", { name: "Next: Edit" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Mark done", exact: true })).toHaveCount(0);
+    await panel.getByRole("button", { name: "More for Final cut" }).click();
     await page.getByRole("menuitem", { name: "Mark done…" }).click();
     const early = page.getByRole("alertdialog", { name: "Mark Final cut done?" });
     await expect(early).toContainText("1 stage isn't ticked.");
@@ -243,7 +245,8 @@ test.describe("the Owner", () => {
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
     expect(await itemStates(projectId)).toEqual(["open"]);
 
-    await itemRow(page, "Final cut").getByRole("button", { name: "More for Final cut" }).click();
+    await openItem(page, "Final cut");
+    await panel.getByRole("button", { name: "More for Final cut" }).click();
     await page.getByRole("menuitem", { name: "Mark done…" }).click();
     await early.getByRole("button", { name: "Mark done", exact: true }).click();
     await prompt(page).getByRole("button", { name: "Mark done and complete project" }).click();
@@ -253,7 +256,7 @@ test.describe("the Owner", () => {
     await removeClientFixture(client);
   });
 
-  test("Mark done only as the Owner: its Undo, then Ready to complete on the page, the Overview and the Projects tab", async ({
+  test("Mark done only as the Owner: its Undo, then Ready to complete on the page and on the client's Work", async ({
     page,
   }, info) => {
     const client = nameOf(info, "owner only");
@@ -261,14 +264,14 @@ test.describe("the Owner", () => {
     const projectId = await makeProject(clientId, "Owner film", ["Final cut"]);
     await openProject(page, `/clients/${clientId}/projects/${projectId}`, "owner");
 
-    await markDone(page, "Final cut").click();
+    await markDoneInside(page, "Final cut");
     await prompt(page).getByRole("button", { name: "Mark done only" }).click();
     await expect(itemRow(page, "Final cut")).toHaveAttribute("data-held", "");
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(itemRow(page, "Final cut")).not.toHaveAttribute("data-held", "");
     expect(await itemStates(projectId)).toEqual(["open"]);
 
-    await markDone(page, "Final cut").click();
+    await markDoneInside(page, "Final cut");
     await prompt(page).getByRole("button", { name: "Mark done only" }).click();
     await flushSends(page);
     await expect.poll(() => itemStates(projectId)).toEqual(["approved"]);
@@ -287,13 +290,13 @@ test.describe("the Owner", () => {
     const projectId = await makeProject(clientId, "Monthly reels", ["Reel 1"], "monthly");
     await openProject(page, `/clients/${clientId}/projects/${projectId}`, "owner");
 
-    await markDone(page, "Reel 1").click();
+    await markDoneInside(page, "Reel 1");
     await expect(page.getByText("Marked Reel 1 done")).toBeVisible();
     await expect(prompt(page)).toHaveCount(0);
     await flushSends(page);
     await expect.poll(() => itemStates(projectId)).toEqual(["approved"]);
     // No "All deliverables done" for a repeating project, and it is not completed.
-    await expect(progress(page)).toHaveText("1 of 1 deliverable done");
+    await expect(cycleRing(page)).toHaveAccessibleName("100%: 1 of 1 deliverable done");
     await expect(page.getByText("All deliverables done")).toHaveCount(0);
     expect(await projectState(projectId)).not.toBe("completed");
     await removeClientFixture(client);
@@ -308,7 +311,9 @@ test.describe("the Owner", () => {
     const path = `/clients/${clientId}/projects/${projectId}`;
     await openProject(page, path, "owner");
 
-    await page.getByRole("button", { name: "Select", exact: true }).click();
+    // The Owner's Select is in the project's ⋯.
+    await page.getByRole("button", { name: "Actions for Bulk film" }).click();
+    await page.getByRole("menuitem", { name: "Select deliverables" }).click();
     await itemRow(page, "Cut 1").getByRole("checkbox").click();
     await itemRow(page, "Cut 2").getByRole("checkbox").click();
     await page.getByRole("button", { name: "Mark 2 done", exact: true }).click();
@@ -323,8 +328,8 @@ test.describe("the Owner", () => {
     const toast = page.locator("[data-sonner-toast]", { hasText: "All deliverables done" });
     await expect(toast).toContainText("Bulk film is ready to complete.");
 
-    // The client's project list says it too.
-    const list = await page.request.get(`/clients/${clientId}/projects`);
+    // The client's Work says it too.
+    const list = await page.request.get(`/clients/${clientId}`);
     expect(await list.text()).toContain("Ready to complete");
 
     // "Complete project" on the toast opens the same confirmation as the project's ⋯.
@@ -369,16 +374,16 @@ test.describe("the client's Admin", () => {
     await expect.poll(() => itemStates(projectId)).toEqual(["approved", "approved"]);
     expect(await projectState(projectId)).not.toBe("completed");
 
-    // Nothing is missed: the toast, the page's chip and the client's project list.
+    // Nothing is missed: the toast, the page's chip and the client's Work.
     const toast = page.locator("[data-sonner-toast]", { hasText: "All deliverables done" });
     await expect(toast).toContainText("Brand film is ready to complete.");
     await expect(toast.getByRole("button", { name: "Complete project" })).toBeVisible();
     await expect(stateChip(page, "Ready to complete")).toBeVisible();
-    const list = await (await page.request.get(`/clients/${clientId}/projects`)).text();
+    const list = await (await page.request.get(`/clients/${clientId}`)).text();
     expect(list).toContain("Ready to complete");
-    expect(list.includes("₹"), "no rupee sign in the Admin's project list").toBe(false);
+    expect(list.includes("₹"), "no rupee sign on the Admin's client").toBe(false);
 
-    // The Overview's active-project row and the Projects tab's, as drawn.
+    // The project's line there, as drawn.
     await expectReadyRow(page, clientId, "Brand film");
     await page.goto(path);
     await hydrated(page);

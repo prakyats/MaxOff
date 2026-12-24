@@ -29,7 +29,7 @@ export type TeamLine = {
    */
   away: "leave" | "half" | "requested" | null;
   /**
-   * "Shoot 2 – 4 pm · booked by Asha", "Free from 1 pm", "On leave" (People's Today). Someone booked who
+   * "Shoot 2 – 4 pm · booked by Asha", "Free from 1 pm", "On leave" (the calendar's day). Someone booked who
    * is away, or has asked to be, says so last: "… · booked by Asha · on leave", "… · leave requested".
    */
   text: string;
@@ -221,7 +221,7 @@ export type PeopleGlance = {
 };
 
 /**
- * People's Today for an Admin (S3): the card's line for that person, in full names, with the day
+ * People's Today for an Admin (S3): the card's line for that person, with the day
  * someone on leave is back ("On leave · back Wed 23"). Absent for someone with no line (a
  * freelancer; the Owner when not booked).
  */
@@ -245,8 +245,9 @@ export function peopleToday(
 
 /**
  * People's "Next booked" (S3; owner 20 Dec 2026: whatever is next, however far ahead): "Wed 23 ·
- * Shoot 11:00 am – 1:00 pm · booked by Owner", "Tue 22 · Meeting all day · booked by you"; null
- * when there is none (the table shows "—", the phone leaves it out).
+ * 11 am – 1 pm · booked by Owner", "Tue 22 · all day · booked by you"; null when there is none (the table
+ * shows "—", the phone leaves it out). What kind it is, as on the card, is `next.typeName`'s to say on hover
+ * (owner 23 Dec 2026).
  */
 export function nextBookedLine(
   next: PeopleGlance["next"],
@@ -254,9 +255,6 @@ export function nextBookedLine(
   shortName: ShortName = asGiven,
 ): string | null {
   if (!next) return null;
-  const type = next.typeName ?? BOOKING_FALLBACK_TYPE;
   const when = next.startAt ? bookingTime({ startAt: next.startAt, endAt: next.endAt }) : "all day";
-  return [dayName(next.onDate), `${type} ${when}`, byWords(next.by, shortName)]
-    .filter(Boolean)
-    .join(" · ");
+  return [dayName(next.onDate), when, byWords(next.by, shortName)].filter(Boolean).join(" · ");
 }
