@@ -702,6 +702,15 @@ export function installSoftMotion(): void {
   for (const type of ["keydown", "wheel"] as const) {
     window.addEventListener(type, land, { capture: true, passive: true });
   }
+  // The browser's own Back in the middle of a page change. Not before the page stands: that step back is
+  // the change itself (`slideBack`); nor a window on its way out: closing it steps back too.
+  window.addEventListener("popstate", () => {
+    if (oldPage === null || !stands) return;
+    oldPage.skipTransition();
+    oldPage = null;
+    for (const animation of [...moving]) animation.cancel();
+    moving.clear();
+  });
   document.addEventListener("click", onClick, { capture: true });
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });
   document.documentElement.setAttribute("data-motion", "ready");
