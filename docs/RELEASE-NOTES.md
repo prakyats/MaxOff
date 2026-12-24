@@ -41,7 +41,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ## v4.17.1: Small repairs (`small-repairs`)
 
-**Not released yet.** No migration, no new read, nothing looks different unless the fault was there.
+**Not released yet.** No new read, nothing looks different unless the fault was there. One migration, for the part nobody sees.
 
 - **All tasks, on a laptop:** all six columns are on the page. What is long takes a second line in its own column: an address goes on
   under its time. Until now Type was cut off, and one long unbroken address pushed Primary owner and Client away too.
@@ -53,6 +53,10 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **An Admin's Today:** a deliverable that was sent back says its project again, between the client and who sent it back. It went
   missing with the calm Today (v4.11.0).
 - A menu's button that is greyed out while something is saved opens nothing.
+
+**Nothing to see, with it** (`task-rule-once`): the rule that says who may see a task looks up who is asking once, instead of in each
+of its conditions. The same people see the same tasks; long lists read less. One migration, `task_rule_once`: one function, replaced
+with the same signature and grants.
 
 ## v4.17.0: The calm Settings (`calm-settings`)
 
@@ -154,7 +158,6 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 through a booking's name.
 
 **After the release, on its own:** nothing runs. No migration.
-
 
 ## v4.14.0: The calm Approvals, with the Crew's week (`calm-approvals`)
 
