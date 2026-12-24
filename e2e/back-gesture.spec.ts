@@ -7,6 +7,7 @@ import {
   animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
+  openPanel,
   openThresholdGroups,
   followAuthLink,
   hydrated,
@@ -418,8 +419,27 @@ test.describe("installed: overlays and view controls", () => {
       await expectBackStack(page, [{ url: /\/reports$/ }, { url: /\/today$/ }]);
     });
 
+    test("/settings/expenses: a tap on a row opens its form; back closes it, then leaves", async ({
+      page,
+    }) => {
+      // Owner 23 Dec 2026: one tap instead of ⋯, then Rename. A seeded row; nothing is saved.
+      await runInstalled(page);
+      await page.goto("/settings");
+      await page.goto("/settings/expenses");
+      await hydrated(page);
+      await page
+        .locator('[data-slot="list-item"]', { hasText: "Travel" })
+        .click({ position: { x: 24, y: 24 } });
+      const form = page.getByRole("dialog", { name: "Rename Travel" });
+      await expect(form).toBeVisible();
+      await expectBackStack(page, [
+        { closes: form, url: /\/settings\/expenses$/ },
+        { url: /\/settings$/ },
+      ]);
+    });
+
     test("/settings/notifications: back returns to Settings", async ({ page }) => {
-      // 5.4: a Settings screen with no overlay or view control of its own.
+      // 5.4: a Settings screen with no overlay; "Can be reached" opens in place and adds no step.
       await runInstalled(page);
       await page.goto("/settings");
       await pageLive(page);
@@ -650,9 +670,7 @@ test.describe("installed: overlays and view controls", () => {
 
     test("/leave: back closes a day's sheet, the next back returns to My Day", async ({ page }) => {
       await openLeave(page);
-      await page.locator('[data-slot="data-card"]').first().click();
-      const sheet = page.locator('[data-slot="detail-sheet"]');
-      await expect(sheet).toBeVisible();
+      const sheet = await openPanel(page.locator('[data-slot="own-day"]').first());
 
       await expectBackStack(page, [
         { closes: sheet, url: /\/leave\/attendance$/ },

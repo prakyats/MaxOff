@@ -160,8 +160,16 @@ export type DataTableProps<TData> = {
   caption: string;
   /** The card shape used below `md`. Without it the table still scrolls sideways on a phone. */
   mobile?: MobileCard<TData>;
-  /** Cards shown before "Show more"; mobile shows fewer rows with a clearer next step (§14.1). */
+  /**
+   * Cards shown before "Show more"; mobile shows fewer rows with a clearer next step (§14.1). `Infinity`:
+   * all of them.
+   */
   mobilePageSize?: number;
+  /**
+   * Columns that only sort: another column's heading offers their order in words (People's "Name · Status ·
+   * Joined", owner 23 Dec 2026), and no cell of theirs is drawn. The same array across renders.
+   */
+  sortOnly?: readonly string[];
   /**
    * A search box over the rows (3.4), a view control (ARCHITECTURE §14.2 d). Its text stays in
    * this component's state, never in the URL (§18.2: request logs keep query strings).
@@ -181,6 +189,7 @@ export type DataTableProps<TData> = {
 };
 
 const NO_FILTERS: readonly DataTableFilter<never>[] = [];
+const NO_COLUMNS: readonly string[] = [];
 
 /**
  * Sortable, paged table on TanStack Table v8 with optional row selection. Server-side
@@ -200,6 +209,7 @@ export function DataTable<TData>({
   caption,
   mobile,
   mobilePageSize = 10,
+  sortOnly = NO_COLUMNS,
   search,
   filters = NO_FILTERS as readonly DataTableFilter<TData>[],
   noMatchTitle = "Nothing matches",
@@ -238,6 +248,10 @@ export function DataTable<TData>({
   }
 
   const [sorting, setSorting] = useState<SortingState>([]);
+  const columnVisibility = useMemo(
+    () => Object.fromEntries(sortOnly.map((id) => [id, false])),
+    [sortOnly],
+  );
   const [internalSelection, setInternalSelection] = useState<RowSelectionState>({});
   const selection = rowSelection ?? internalSelection;
   const setSelection = onRowSelectionChange ?? setInternalSelection;
@@ -247,7 +261,7 @@ export function DataTable<TData>({
   const table = useReactTable({
     data: rowsInView,
     columns,
-    state: { sorting, rowSelection: selection },
+    state: { sorting, rowSelection: selection, columnVisibility },
     onSortingChange: setSorting,
     onRowSelectionChange: setSelection,
     enableRowSelection:

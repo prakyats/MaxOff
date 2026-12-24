@@ -43,6 +43,7 @@ export const loadTask = cache(async (id: string) => {
     submissions: page.submissions,
     reviews: page.reviews,
     activity: page.activity,
+    turns: page.turns,
     types,
     coordinators: coordinatorsFrom(page.coordinatorRows),
     ownFreelancers: page.freelancers,

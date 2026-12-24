@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   compBalanceWords,
-  balanceLine,
   COMP_KIND_LABELS,
   compLeaveLine,
+  creditNotes,
   type CompCredit,
   compDateLabel,
   compDatesFor,
@@ -65,10 +65,10 @@ describe("comp leave credits (PRODUCT §4.3a, kickoff 3b decisions 14-17)", () =
   });
 
   it("puts the balance in one line", () => {
-    expect(balanceLine({ availableDays: 1.5, useBy: "2026-09-30" })).toBe(
-      "1½ days of comp leave · use by 30 Sep",
+    expect(compBalanceWords({ availableDays: 1.5, useBy: "2026-09-30" })).toBe(
+      "1½ days · use by 30 Sep",
     );
-    expect(balanceLine({ availableDays: 0, useBy: null })).toBe("No comp leave available");
+    expect(compBalanceWords({ availableDays: 0, useBy: null })).toBe("None");
   });
 
   it("describes a credit as a row", () => {
@@ -194,7 +194,21 @@ describe("compLeaveLine (5B decision 2)", () => {
   });
 });
 
-describe("compBalanceWords (B4: the attendance Review panel)", () => {
+describe("creditNotes", () => {
+  it("says whose words they are, the note then why it was taken back", () => {
+    const credit = { note: "For the long shoot", revokeReason: "Granted twice" };
+    expect(creditNotes(credit, "The Owner's")).toEqual([
+      "The Owner's note: For the long shoot",
+      "The Owner's reason: Granted twice",
+    ]);
+    expect(creditNotes({ note: null, revokeReason: "Granted twice" }, "Your")).toEqual([
+      "Your reason: Granted twice",
+    ]);
+    expect(creditNotes({ note: null, revokeReason: null }, "Your")).toEqual([]);
+  });
+});
+
+describe("compBalanceWords (beside the words Comp leave)", () => {
   it("says the free days and the use-by date, or None", () => {
     expect(compBalanceWords({ availableDays: 1, useBy: "2026-10-30" })).toBe(
       "1 day · use by 30 Oct",

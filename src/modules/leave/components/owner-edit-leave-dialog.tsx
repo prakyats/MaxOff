@@ -67,12 +67,15 @@ export function OwnerEditLeaveDialog({
   memberName,
   compDays,
   onClose,
+  onSaved,
 }: {
   request: OwnLeaveRequest;
   memberName: string;
   /** The person's comp leave balance today; undefined where the screen does not know it. */
   compDays?: number | undefined;
   onClose: () => void;
+  /** The change is in: the request it was opened from can close too. */
+  onSaved?: () => void;
 }) {
   const [type, setType] = useState<LeaveType>(request.type);
   const [startDate, setStartDate] = useState(request.startDate);
@@ -106,6 +109,7 @@ export function OwnerEditLeaveDialog({
     }
     const note = keptDatesNote(result.data.keptDates);
     toast.success("Leave changed", note ? { description: note } : undefined);
+    onSaved?.();
     onClose();
   });
   const { pending } = action;

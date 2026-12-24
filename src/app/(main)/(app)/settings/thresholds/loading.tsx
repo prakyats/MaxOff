@@ -1,7 +1,7 @@
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import { FROM_TODAY } from "../../today/back";
+import { FROM_NOTIFICATIONS } from "../back";
 import { SETTINGS_HEADERS } from "../headers";
 
 /** The five groups' summary widths (Working day, Approvals since v1.9 W4, Tasks, Client work,
@@ -19,7 +19,7 @@ export default function Loading() {
       <PageHeader
         title="Thresholds"
         {...SETTINGS_HEADERS.thresholds}
-        back={{ href: "/settings", label: "Settings", from: FROM_TODAY }}
+        back={{ href: "/settings", label: "Settings", from: FROM_NOTIFICATIONS }}
       />
       <div
         role="status"

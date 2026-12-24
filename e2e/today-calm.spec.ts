@@ -193,9 +193,9 @@ test.describe("the Owner", () => {
     await tapAndBack(page, page.locator('[data-slot="today-attendance-row"] a'), {
       opens: /\/today\/people$/,
       shows: async () => {
-        await expect(
-          page.locator('[data-slot="board-row"]').filter({ hasText: PEOPLE.anika }),
-        ).toContainText("“Flat tyre on the bridge”");
+        // By their id: the row says the first name (owner 23 Dec 2026).
+        const anikas = page.locator(`[data-slot="people-board"] li[data-member="${ids.anika}"]`);
+        await expect(anikas).toContainText(/^A.*Anika.*Late \d/);
       },
     });
     await expectNoHorizontalScroll(page);
@@ -363,7 +363,7 @@ test.describe("the Owner", () => {
       state: "no_subscription",
       since: hoursAgo(72),
     });
-    // An Admin behind on a deliverable, and emails held back by the per-person limit.
+    // An Admin behind on a deliverable, and an email held back by the per-person limit.
     const project = await rpcAs<string>(admin.email, admin.password, "project_create", {
       client_id: ids.client,
       name: "Calm café reels",
@@ -467,23 +467,8 @@ test.describe("the Owner", () => {
         },
       });
 
-      // The emails held back stand under "See all", never behind it, with what can be done about them.
-      const emails = attention.locator('[data-slot="risk-emails-held"]');
-      await expect(all.locator("span:visible")).toHaveText(/^See all \d+$/);
-      await expect(emails).toBeVisible();
-      await expect(emails).toContainText(/per-person limit \(change it in Thresholds\)/);
-      // The limit itself is there.
-      const [limit] = await serviceSelect<{ email_daily_cap_per_member: number }>(
-        "org_settings?select=email_daily_cap_per_member",
-      );
-      await tapAndBack(page, emails.getByRole("link"), {
-        opens: /\/settings\/thresholds$/,
-        shows: async () => {
-          await expect(page.locator("main")).toContainText(
-            `up to ${limit!.email_daily_cap_per_member} emails a day`,
-          );
-        },
-      });
+      // The emails held back are in Settings › Notifications (owner 23 Dec 2026), never here.
+      await expect(attention).not.toContainText(/held back/);
     } finally {
       await serviceDelete(`notification_deliveries?notification_id=eq.${notice.id}`);
       await serviceDelete(`notifications?id=eq.${notice.id}`);
@@ -1054,25 +1039,27 @@ test.describe("the Crew", () => {
 test.describe("a block of Today's whose file does not load", () => {
   // Blocked, so every script request reaches the route.
   test.use({ serviceWorkers: "block" });
+  // After every check: a script still on its way when the test ends has nothing left to answer.
+  test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
 
   /**
    * From now on the block's own file does not arrive: every script holding `marker` (the build makes a
    * copy for the page and one for Try again) is dropped, as a weak signal does, or gone, as after a
    * deploy. The answer says when the signal is back.
    */
-  async function lose(
-    page: Page,
-    marker: string,
-    how: "dropped" | "gone",
-  ): Promise<() => Promise<void>> {
-    const scripts = "**/_next/static/chunks/**";
-    await page.route(scripts, async (route) => {
+  async function lose(page: Page, marker: string, how: "dropped" | "gone"): Promise<() => void> {
+    // The route stays and lets everything through once the signal is back: taken away (`unroute`), it lets go of
+    // the requests whose answers are still on their way, and those then find them already handled.
+    let lost = true;
+    await page.route("**/_next/static/chunks/**", async (route) => {
       const response = await route.fetch();
-      if (!(await response.text()).includes(marker)) return route.fulfill({ response });
+      if (!lost || !(await response.text()).includes(marker)) return route.fulfill({ response });
       if (how === "dropped") return route.abort("connectionreset");
       return route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" });
     });
-    return () => page.unroute(scripts);
+    return () => {
+      lost = false;
+    };
   }
 
   /** Today without that file: the block says so, and nothing else is lost or replaced. */
@@ -1099,7 +1086,7 @@ test.describe("a block of Today's whose file does not load", () => {
     await expect(page.locator('[data-slot="app-updated"]')).toBeVisible();
     await expect(page.locator('[data-slot="rows-lost"]')).toHaveCount(1);
     await expect(page.locator('[data-slot="error-state"]')).toHaveCount(0);
-    await back();
+    back();
   }
 
   test.describe("the Owner", () => {
@@ -1126,7 +1113,8 @@ test.describe("a block of Today's whose file does not load", () => {
           end_date: addISTDays(today, from + 1),
         });
       }
-      const file = 'heading:"Leave"';
+      // The group's own words in the built file; its heading is chosen there (a person's page says "Needs you").
+      const file = 'id:"leave",heading';
       await openToday(page, info);
       await expect(approvalRow(page, "Chitra")).toBeVisible();
 
@@ -1144,7 +1132,7 @@ test.describe("a block of Today's whose file does not load", () => {
       await expect(again).toBeEnabled();
       await expect(lost).toHaveCount(1);
 
-      await back();
+      back();
       await again.click();
       for (const who of ["Anika", "Chitra"]) {
         await expect(approvalRow(page, who).getByRole("button", { name: "Approve" })).toBeEnabled();
@@ -1196,7 +1184,7 @@ test.describe("a block of Today's whose file does not load", () => {
       const lost = await losesOnly(page, "Couldn't load your client work.");
       await expect(page.locator('[data-slot="attendance-strip"]')).toBeVisible();
       await expect(page.locator('[data-slot^="team-today"]:visible').first()).toBeVisible();
-      await back();
+      back();
       await lost.getByRole("button", { name: "Try again" }).click();
       await expect(rows).toContainText("Calm lost reel");
       await expect(lost).toHaveCount(0);

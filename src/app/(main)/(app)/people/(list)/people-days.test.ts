@@ -119,20 +119,26 @@ describe("People's Today and Next booked for an Admin (v6.5 S3)", () => {
   it("says a booking with its colour and who booked it, then the next one however far ahead", () => {
     expect(days.ravi).toEqual({
       today: {
-        text: `Shoot ${range("14:00", "16:00")} · booked by you`,
+        text: `${range("14:00", "16:00")} · booked by you`,
         kind: "booked",
         color: "#2563eb",
+        typeName: "Shoot",
       },
-      next: `Wed 23 · Shoot ${range("11:00", "13:00", "2026-12-23")} · booked by Owner`,
+      next: {
+        text: `Wed 23 · ${range("11:00", "13:00", "2026-12-23")} · booked by Owner`,
+        typeName: "Shoot",
+      },
+      waiting: false,
     });
     expect(days.asha).toEqual({
-      today: { text: "Free all day", kind: "free", color: null },
-      next: "Mon 1 · Meeting all day · booked by you",
+      today: { text: "Free all day", kind: "free", color: null, typeName: null },
+      next: { text: "Mon 1 · all day · booked by you", typeName: "Meeting" },
+      waiting: false,
     });
   });
 
   it("names someone else who booked it by first name (owner 20 Dec 2026)", () => {
-    expect(days.hari?.next).toBe("Thu 24 · Meeting all day · booked by Kiran");
+    expect(days.hari?.next?.text).toBe("Thu 24 · all day · booked by Kiran");
   });
 
   it("says free from the end of a booking done earlier today", () => {
@@ -140,18 +146,25 @@ describe("People's Today and Next booked for an Admin (v6.5 S3)", () => {
       text: `Free from ${compactTime(at("10:00"))}`,
       kind: "free",
       color: null,
+      typeName: null,
     });
     expect(days.kiran?.next).toBeNull();
   });
 
-  it("says leave with the day back, a half day as away, and a waiting request on its own", () => {
+  it("says leave with the day back, a half day as away, and a waiting request as its sign", () => {
     expect(days.divya?.today).toEqual({
       text: "On leave · back Wed 23",
       kind: "away",
       color: null,
+      typeName: null,
     });
-    expect(days.hari?.today).toEqual({ text: "Half day", kind: "away", color: null });
-    expect(days.arjun?.today).toEqual({ text: "Leave requested", kind: "requested", color: null });
+    expect(days.hari?.today).toEqual({
+      text: "Half day",
+      kind: "away",
+      color: null,
+      typeName: null,
+    });
+    expect(days.arjun).toEqual({ today: null, next: null, waiting: true });
   });
 
   it("says 'On leave' when the day back is not known", () => {
@@ -183,9 +196,10 @@ describe("People's Today and Next booked for an Admin (v6.5 S3)", () => {
       glance: [],
     });
     expect(booked.neha?.today).toEqual({
-      text: `Shoot ${range("15:00", "16:00")} · booked by Owner`,
+      text: `${range("15:00", "16:00")} · booked by Owner`,
       kind: "booked",
       color: "#2563eb",
+      typeName: "Shoot",
     });
   });
 
@@ -196,8 +210,9 @@ describe("People's Today and Next booked for an Admin (v6.5 S3)", () => {
 
   it("gives everyone else a Today, and Next booked only when there is one", () => {
     expect(days.meera).toEqual({
-      today: { text: "Free all day", kind: "free", color: null },
+      today: { text: "Free all day", kind: "free", color: null, typeName: null },
       next: null,
+      waiting: false,
     });
   });
 });

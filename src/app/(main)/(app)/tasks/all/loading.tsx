@@ -5,6 +5,8 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { filterDefaultLabels } from "@/modules/tasks";
 
+import { ALL_TASKS_BACK } from "./header";
+
 /**
  * The full task list (4.5) traced: the header with its back control, the search box and the
  * filters (six for the Owner and Admins: state, deadline, person, client, type, engagement; three
@@ -18,7 +20,7 @@ export default async function Loading() {
   return (
     <>
       <PageHeader
-        back={{ href: "/tasks", label: "Tasks" }}
+        back={ALL_TASKS_BACK}
         title={title}
         description="Every open task, and the latest 300 finished ones."
       />

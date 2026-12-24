@@ -82,10 +82,10 @@ describe("the Drive settings", () => {
     expect(half({ GOOGLE_PERSONAL_CLIENT_SECRET: "its-own-secret" })).toEqual([
       "GOOGLE_PERSONAL_CLIENT_ID",
     ]);
-    // The two pasted into each other's box.
+    // The two pasted into each other's box: both are named, as both have to be pasted again.
     expect(
       half({ GOOGLE_PERSONAL_CLIENT_ID: "its-own-secret", GOOGLE_PERSONAL_CLIENT_SECRET: id }),
-    ).toEqual(["GOOGLE_PERSONAL_CLIENT_ID"]);
+    ).toEqual(["GOOGLE_PERSONAL_CLIENT_ID", "GOOGLE_PERSONAL_CLIENT_SECRET"]);
     expect(half({ GOOGLE_PERSONAL_CLIENT_ID: " ", GOOGLE_PERSONAL_CLIENT_SECRET: "" })).toEqual([]);
   });
 

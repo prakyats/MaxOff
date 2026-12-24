@@ -23,7 +23,7 @@ import {
   ListHeading,
   ListRowActions,
 } from "@/core/ui/composites/list-rows";
-import { CARD_ROW_TITLE } from "@/core/ui/composites/row-metrics";
+import { CARD_ROW_TITLE, SETTINGS_ROW } from "@/core/ui/composites/row-metrics";
 import { UnusedDeleteDialog } from "@/core/ui/composites/unused-delete-dialog";
 import { Badge } from "@/core/ui/primitives/badge";
 import { toastResult } from "@/core/ui/toast";
@@ -192,7 +192,7 @@ export function FieldDefinitionsManager({
                     key={definition.id}
                     data-slot="field-definition"
                     data-key={definition.key}
-                    className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4"
+                    className={SETTINGS_ROW}
                   >
                     <div className={cn("flex min-w-0 flex-col gap-0.5", CARD_ROW_TITLE)}>
                       <span className="text-sm font-medium break-words">

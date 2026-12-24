@@ -6,7 +6,14 @@ import type { HandinRead } from "../data/handin";
 
 type File = HandinRead["versions"][number]["files"][number];
 const file = (n: number, over: Partial<File> = {}) =>
-  ({ id: `f${n}`, name: `photo_${n}.jpg`, state: "done", driveFileId: `d${n}`, ...over }) as File;
+  ({
+    id: `f${n}`,
+    name: `photo_${n}.jpg`,
+    state: "done",
+    handedIn: true,
+    driveFileId: `d${n}`,
+    ...over,
+  }) as File;
 const read = (files: File[]) =>
   ({
     ok: true,
@@ -67,7 +74,9 @@ describe("ReviewFiles", () => {
     expect(out).not.toContain("/d/d1/");
     expect(out).toContain("Check before opening");
     // A file left out of the hand-in is not one of its files.
-    expect(html(1, read([file(1), file(3, { state: "left_out" })]))).not.toContain("photo_3");
+    expect(html(1, read([file(1), file(3, { state: "left_out", handedIn: false })]))).not.toContain(
+      "photo_3",
+    );
   });
 
   it("tells two files of one name apart by their folder", () => {
@@ -82,6 +91,33 @@ describe("ReviewFiles", () => {
     expect(out).toContain("Camera B");
     const gone = read([file(1, { relativePath: "Camera A", state: "missing_in_drive" })]);
     expect(html(1, gone)).toContain("Camera A · Removed in Drive");
+  });
+
+  it("lists what came by the upload link with the rest, under who sent it (v5.5)", () => {
+    const sent = (n: number, over: Partial<File> = {}) =>
+      file(n, { relativePath: "Sam", link: { sender: "Sam" }, ...over });
+    const of = (files: File[], link: number) => {
+      const answer = read(files);
+      answer.data.versions[1]!.link = { files: link, bytes: 1, senders: [] };
+      return answer;
+    };
+    const out = html(3, of([file(1), sent(2), sent(3)], 2));
+    expect(out).toContain("· 3");
+    expect(out).toContain("photo_2.jpg");
+    expect(out).toContain("Sam");
+    expect(out).not.toContain("more in Drive");
+    // One that came after Mark done was not handed in.
+    const late = html(1, of([sent(4), sent(5, { handedIn: false, afterHandin: true })], 1));
+    expect(late).toContain("· 1");
+    expect(late).not.toContain("photo_5");
+    // The read names the first 200 of them: the count stays what the list said.
+    const many = of(
+      Array.from({ length: 4 }, (_, i) => sent(i)),
+      140,
+    );
+    const cut = html(140, many);
+    expect(cut).toContain("· 140");
+    expect(cut).toContain("Show all 140");
   });
 
   it("never passes for a hand-in without files when this version is not in what was read", () => {

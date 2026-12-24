@@ -12,9 +12,9 @@
  * - `POST /drive/v3/files` (a folder), `PATCH /drive/v3/files/:id`, `GET /drive/v3/files/:id`:
  *   folders and files by id, with their name and type; a removed id is 404, a trashed one says so.
  * - `POST /upload/drive/v3/files?uploadType=resumable`: a session on this server (Location).
- * - `PUT` on a session: `Content-Range: bytes a-b/total` appends only at the current offset (308 with
- *   `Range` until complete, then 200 with id, size and md5Checksum); `bytes *\/total` asks where it
- *   stands. CORS lets the page read `Range` and the final answer.
+ * - `PUT` on a session: `Content-Range: bytes a-b/total` adds what the session lacks, never past a gap
+ *   (308 with `Range` until complete, then 200 with id, size and md5Checksum); `bytes *\/total` asks
+ *   where it stands. CORS lets the page read `Range` and the final answer.
  *
  * `/__fake/*` lets a spec look and steer: `state` (bytes received per session, and the bytes sent
  * twice), `add/:json` (a file or folder already there, as somebody put it there by hand), `remove/:id`,
@@ -23,7 +23,8 @@
  * after ms, as across a real network, so a file stays mid-upload; 0 turns it off),
  * `rate/:bytesPerSecond` (one shared line for every chunk PUT, to measure speed; 0 turns it off),
  * `forget-session/:name` (Google loses every open session of a file of that name, as it does after
- * a week; review 3, B6), `fail/:n` (the next n chunk PUTs answer 503), `reset`.
+ * a week; review 3, B6), `fail/:n` (the next n chunk PUTs answer 503), `damage/:name` (the next file
+ * of that name arrives with another checksum), `reset`.
  *
  * Strict, as Google is (review 3): a chunk that is not the last must be a multiple of 256 KiB, the
  * `Content-Range` total must be the size the session was opened with, a chunk's body must be as
@@ -74,11 +75,14 @@ let drops = 0;
 let fails = 0;
 /** v5.0 (owner 18 Dec): the next N file updates (trash, untrash, move) answer 500, as a Drive outage. */
 let patchFails = 0;
-/** Sessions cancelled with a DELETE (Leave out while uploading), by name. */
+/** Sessions cancelled with a DELETE (Leave out while uploading), by name, and by their id. */
 let cancelled: string[] = [];
+let cancelledIds = new Set<string>();
 /** Sessions (by name) whose status question answers "incomplete" even once finished: the race where
  * the last chunk lands while a cancel is on its way (the owner's re-walk, 19 Dec). */
 let statusIncomplete = new Set<string>();
+/** The next file of these names arrives damaged (`damage/:name`): Drive's checksum isn't the file's. */
+let damaged = new Set<string>();
 /** Requests Google itself would have refused (the strict rules above). */
 let violations: string[] = [];
 /** Which app each token call named, in order ("sign-in ‹client id›", "renewal ‹client id›"). */
@@ -157,7 +161,7 @@ function finish(session: Session): DriveFile {
     name: session.name,
     ...(session.description ? { description: session.description } : {}),
     size: session.received,
-    md5: session.hash.digest("hex"),
+    md5: damaged.delete(session.name) ? "0".repeat(32) : session.hash.digest("hex"),
     parents: session.parents,
     trashed: false,
   };
@@ -184,7 +188,9 @@ const server = createServer(async (req, res) => {
     fails = 0;
     patchFails = 0;
     cancelled = [];
+    cancelledIds = new Set();
     statusIncomplete = new Set();
+    damaged = new Set();
     violations = [];
     tokenCalls = [];
     slowMs = 0;
@@ -215,7 +221,7 @@ const server = createServer(async (req, res) => {
     });
   }
   const control =
-    /^\/__fake\/(add|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|copy|fail|patch-fail)\/(.+)$/.exec(
+    /^\/__fake\/(add|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|damage|copy|fail|patch-fail)\/(.+)$/.exec(
       path,
     );
   if (control) {
@@ -237,6 +243,7 @@ const server = createServer(async (req, res) => {
     if (what === "fail") fails = Number(arg);
     if (what === "patch-fail") patchFails = Number(arg);
     if (what === "status-incomplete") statusIncomplete.add(decodeURIComponent(arg!));
+    if (what === "damage") damaged.add(decodeURIComponent(arg!));
     // A second file with the same name, size and folder (the "check Drive" case, 19 Dec).
     if (what === "copy") {
       const name = decodeURIComponent(arg!);
@@ -452,12 +459,17 @@ const server = createServer(async (req, res) => {
     if (!session) return json(res, 404, { error: { code: 404, message: "Session gone" } });
     sessions.delete(id);
     cancelled.push(session.name);
+    cancelledIds.add(id);
     return void res.writeHead(499).end();
   }
   if (path === "/upload/drive/v3/files" && req.method === "PUT") {
     const uploadId = url.searchParams.get("upload_id") ?? "";
     const session = sessions.get(uploadId);
-    const gone = () => json(res, 404, { error: { code: 404, message: "Session gone" } });
+    // One that was cancelled still says so when it is asked again.
+    const gone = () =>
+      cancelledIds.has(uploadId)
+        ? void res.writeHead(499).end()
+        : json(res, 404, { error: { code: 404, message: "Session gone" } });
     if (!session) return gone();
     const range = String(req.headers["content-range"] ?? "");
     const answerStatus = () => {
@@ -511,19 +523,21 @@ const server = createServer(async (req, res) => {
       // A connection lost mid-file: the bytes never arrive.
       return void req.socket.destroy();
     }
-    const appending = start === session.received;
     let arrived = 0;
     if (start < session.received) session.twice += session.received - start;
     // The bytes cross the line as they arrive (`rate/:bytesPerSecond`), and Google keeps what
-    // arrived, as a real resumable session does when a PUT is cut off.
+    // arrived, as a real resumable session does when a PUT is cut off: each at its own place in the
+    // file, so the last of a cut-off PUT, arriving beside the next one, is not counted twice.
     try {
       for await (const piece of req) {
         const bytes = piece as Buffer;
         await throughLine(bytes.length);
+        const from = start + arrived;
         arrived += bytes.length;
-        if (appending) {
-          session.hash.update(bytes);
-          session.received += bytes.length;
+        if (from <= session.received && start + arrived > session.received) {
+          const fresh = bytes.subarray(session.received - from);
+          session.hash.update(fresh);
+          session.received += fresh.length;
         }
       }
     } catch {

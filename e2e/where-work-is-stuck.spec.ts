@@ -274,6 +274,8 @@ test.describe("Where work is stuck", () => {
 
       const fold = page.locator('[data-slot="fold-projects"] > summary');
       await expect(fold).toContainText("Projects · ");
+      // The row streams in after the page: measured once it is laid out, as the project's below.
+      await expect(fold).toBeVisible();
       expect((await fold.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await fold.click();
       await page.locator('[data-slot="fold-steps"] > summary').click();

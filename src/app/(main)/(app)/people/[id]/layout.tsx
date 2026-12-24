@@ -46,8 +46,8 @@ function backFor(id: string) {
  * one line above the tabs (6.2: state, start and end, overtime; Kickoff 6 decision 7).
  *
  * It awaits only the route's id and the viewer (already read for the shell): the header is drawn
- * at once with its back control, and only its name, job title, status and ⋯ stream in, each
- * behind a skeleton of itself; the today line and tabs stream behind theirs (the tab bar's for
+ * at once with its back control, and only its name, job title, status and ⋯ stream in, the name and ⋯
+ * behind a skeleton of themselves; the today line and tabs stream behind theirs (the tab bar's for
  * the Owner, who nearly always gets one). So a drill-down from People paints this screen's shape
  * at once, and the back control is one element from the first paint. Each view's `loading.tsx`
  * traces only the view.
@@ -68,10 +68,10 @@ export default async function PersonLayout({
       <Suspense fallback={null}>
         <RecordReadReceipt entity="members" id={id} />
       </Suspense>
-      {/* FINAL 6 / PP-person-1: back · name · status chip, then the History clock (the Owner's:
+      {/* FINAL 6 / PP-person-1: back · name · status chip (unless active), then the History clock (the Owner's:
           the audit log is his to read) and ⋯. The history is read only when it opens.
           The header itself, its back control and the bell are drawn at once and never swapped:
-          only the parts that need the person stream in, each behind a skeleton of itself. A tap
+          only the parts that need the person stream in. A tap
           on back while the person loads (before hydration too) lands on the element that stays,
           so it is never lost to the swap (fix-stable-back, 26 Nov 2026). */}
       <DetailHeader
@@ -87,7 +87,7 @@ export default async function PersonLayout({
         }
         back={backFor(id)}
         status={
-          <Suspense fallback={<Skeleton className="h-5 w-16 rounded-full" />}>
+          <Suspense fallback={null}>
             <PersonStatus id={id} />
           </Suspense>
         }
@@ -135,8 +135,10 @@ async function PersonJobTitle({ id }: { id: string }) {
   return person.jobTitle ?? null;
 }
 
+/** Only what is not ordinary: invited, or deactivated (owner 23 Dec 2026). */
 async function PersonStatus({ id }: { id: string }) {
   const { person } = await loadPerson(id);
+  if (person.status === "active") return null;
   return <StatusBadge status={person.status} label={STATUS_LABELS[person.status]} />;
 }
 

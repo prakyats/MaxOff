@@ -3,23 +3,27 @@ import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 // The app's own IST clock (ADR-0008), so "today" here is the database's `app.today_ist()`.
-import { addISTDays, todayIST } from "../src/core/time";
-import { historyDate } from "../src/modules/attendance/domain/history";
+import { addISTDays, formatIST, istDayStart, istInstant, todayIST } from "../src/core/time";
 import { shortDates } from "../src/modules/leave/domain/review";
 
 import {
   approvalRowOf,
   expectBackStack,
+  expectNoHorizontalScroll,
   hydrated,
+  memberIdOf,
   openApprovals,
+  openPanel,
   openReview,
   pageHeader,
+  removeTasksTitled,
   resetAttendanceAndLeave,
   rpcAs,
   runInstalled,
   serviceInsert,
   serviceSelect,
   storageStateFor,
+  taskTypeId,
   unfoldApprovals,
   USERS,
 } from "./helpers";
@@ -295,25 +299,20 @@ test("Leave: the request's panel → Reject with a reason", async ({ page }, inf
     .toEqual({ state: "rejected", decision_reason: "Client shoot that week" });
 });
 
-/**
- * A request's row: a table row on desktop, a card on a phone. "Approved" is also inside "Not
- * approved" (text filters ignore case), so that state is matched without the other.
- */
-function requestRow(page: Page, info: TestInfo, text: string): Locator {
-  const rows = isPhone(info) ? page.locator('[data-slot="data-card"]') : page.locator("tbody tr");
-  const matching = rows.filter({ hasText: text });
+/** A person's leave request on their Leave tab, by where it stands: "Approved" is not "Not approved". */
+function requestRow(page: Page, text: string): Locator {
+  const matching = page.locator('[data-slot="leave-row"]').filter({ hasText: text });
   return (text === "Approved" ? matching.filter({ hasNotText: "Not approved" }) : matching).first();
 }
 
-async function requestAction(page: Page, info: TestInfo, text: string, action: string) {
-  const row = requestRow(page, info, text);
-  if (isPhone(info)) {
-    await row.click();
-    await page.locator('[data-slot="detail-sheet"]').getByRole("button", { name: action }).click();
-  } else {
-    await row.getByRole("button", { name: action }).click();
-  }
+/** It opens its panel, where its actions are, on a laptop as on a phone (owner 23 Dec 2026). */
+async function requestAction(page: Page, text: string, action: string) {
+  const panel = await openPanel(requestRow(page, text));
+  await panel.getByRole("button", { name: action }).click();
 }
+
+/** A day of a person's month. */
+const dayRow = (page: Page) => page.locator('[data-slot="person-day"]');
 
 test("Today: the attendance line and the board, and a person's history with Edit and Cancel", async ({
   page,
@@ -326,25 +325,31 @@ test("Today: the attendance line and the board, and a person's history with Edit
   await expect(line.locator('[data-slot="today-attendance-fact"]').first()).toHaveText(/^\d+ in$/);
   await expect(line.getByRole("link")).toHaveAttribute("href", "/today/people");
 
-  // Approved this morning, so on the board as present (the full board, one tap under Today
-  // since 6.2); the board opens the person.
+  // Started and approved this morning, so In, whatever the Owner decided or not (owner 23 Dec 2026: the
+  // groups say where people are, in Today's words). The board opens the person.
   await page.goto("/today/people");
   const board = page.locator('[data-slot="people-board"]');
   await expect(
-    board.locator('[data-slot="board-row"]').filter({ hasText: nameOf("day", info) }),
-  ).toContainText("Present");
+    board
+      .getByRole("region", { name: /^In · \d+$/ })
+      .locator('[data-slot="board-row"]')
+      .filter({ hasText: nameOf("day", info) }),
+  ).toBeVisible();
   await board
     .locator('[data-slot="board-row"]')
     .filter({ hasText: nameOf("leave", info) })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/people/${ids(info).leave}/leave$`));
+  // The board is about the day, so a row opens the person's attendance; their leave is a tab away.
+  await expect(page).toHaveURL(new RegExp(`/people/${ids(info).leave}/attendance$`));
   await expect(page.getByRole("heading", { name: nameOf("leave", info) })).toBeVisible();
+  await page.getByRole("link", { name: "Leave", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/people/${ids(info).leave}/leave$`));
 
   // The rejected request carries the Owner's reason, in the Owner's words.
-  await expect(requestRow(page, info, "Not approved")).toBeVisible();
+  await expect(requestRow(page, "Not approved")).toBeVisible();
 
   // Edit the approved leave: one more day.
-  await requestAction(page, info, "Approved", "Edit");
+  await requestAction(page, "Approved", "Edit");
   const edit = page.locator('[data-slot="dialog-content"]');
   await edit.getByLabel("Last day").fill(inDays(22));
   await edit.getByLabel("Reason (optional)").fill("Extended for travel");
@@ -360,7 +365,7 @@ test("Today: the attendance line and the board, and a person's history with Edit
 
   // Cancel it, with a reason.
   await page.reload();
-  await requestAction(page, info, "Approved", "Cancel leave");
+  await requestAction(page, "Approved", "Cancel leave");
   const cancel = page.locator('[data-slot="dialog-content"]');
   await expect(cancel).toContainText(`${nameOf("leave", info)} will see this reason.`);
   await cancel.getByLabel("Reason").fill("Trip called off");
@@ -430,25 +435,19 @@ test("a proposed absence from the nightly job: reviewed and approved from the Re
 
   // The person's history for that month reads the outcome and its standing.
   await page.goto(`/people/${ids(info).absent}/attendance?month=${inDays(-1).slice(0, 7)}`);
-  const day = isPhone(info)
-    ? page.locator('[data-slot="data-card"]').first()
-    : page.locator("tbody tr").first();
+  const day = dayRow(page).first();
   await expect(day).toContainText("Absent");
-  await expect(day).toContainText("Approved");
+  await expect(day).not.toContainText("Waiting for you");
+  await expect(await openPanel(day)).toContainText("Approved");
 });
 
 /**
- * The Owner's Correct dialog for a person's day: a tap on the day opens it (the laptop's side
- * sheet, the phone's card sheet), and its "Correct…" opens the dialog (V5b-D: no button
- * on every row).
+ * The Owner's Correct dialog for a person's day: a tap on the day opens its panel, and its "Correct…" opens
+ * the dialog (V5b-D: no button on a row).
  */
-async function openCorrect(page: Page, info: TestInfo, day: Locator): Promise<Locator> {
-  await day.click();
-  const sheet = page.locator(
-    isPhone(info) ? '[data-slot="detail-sheet"]' : '[data-slot="history-sheet"]',
-  );
-  await expect(day.getByRole("button", { name: "Correct" })).toHaveCount(0);
-  await sheet.getByRole("button", { name: "Correct…" }).click();
+async function openCorrect(page: Page, day: Locator): Promise<Locator> {
+  const panel = await openPanel(day);
+  await panel.getByRole("button", { name: "Correct…" }).click();
   const dialog = page.locator('[data-slot="dialog-content"]');
   await expect(dialog).toBeVisible();
   return dialog;
@@ -458,14 +457,12 @@ test("a corrected day reads in the Owner's words on the person's history, and co
   page,
 }, info) => {
   await page.goto(`/people/${ids(info).fix}/attendance`);
-  const day = isPhone(info)
-    ? page.locator('[data-slot="data-card"]').first()
-    : page.locator("tbody tr").first();
+  const day = dayRow(page).first();
   await expect(day).toContainText("Changed by you");
 
   // 3c review: the Owner's comp leave draws one of the person's credits, and fix has none, so the
   // dialog greys the option out and says so in its label.
-  let dialog = await openCorrect(page, info, day);
+  let dialog = await openCorrect(page, day);
   await dialog.getByRole("combobox", { name: "The day was" }).click();
   const greyed = page.getByRole("option", { name: "Comp leave (no credit)" });
   await expect(greyed).toBeVisible();
@@ -496,7 +493,7 @@ test("a corrected day reads in the Owner's words on the person's history, and co
     days: 1,
   });
   await page.goto(`/people/${ids(info).fix}/attendance`);
-  dialog = await openCorrect(page, info, day);
+  dialog = await openCorrect(page, day);
   await dialog.getByRole("combobox", { name: "The day was" }).click();
   await page.getByRole("option", { name: "Comp leave", exact: true }).click();
   await expect(dialog.locator('[data-slot="correct-comp-hint"]')).toContainText(
@@ -530,7 +527,7 @@ test("a corrected day reads in the Owner's words on the person's history, and co
     decision: "approve",
   });
   await page.goto(`/people/${ids(info).leave}/leave`);
-  await requestAction(page, info, "Approved", "Edit");
+  await requestAction(page, "Approved", "Edit");
   const edit = page.locator('[data-slot="dialog-content"]');
   await edit.getByRole("combobox", { name: "Kind of leave" }).click();
   const greyedEdit = page.getByRole("option", { name: "Comp leave (no credit)" });
@@ -555,6 +552,7 @@ test("installed: Today → the board → person → tabs and months → back to 
     .locator('[data-slot="board-row"]')
     .filter({ hasText: nameOf("fix", info) })
     .click();
+  // On leave today, so the row opens their leave.
   await expect(page).toHaveURL(new RegExp(`/people/${ids(info).fix}/leave$`));
   await page.getByRole("link", { name: "Attendance", exact: true }).click();
   await expect(page).toHaveURL(/\/attendance$/);
@@ -574,7 +572,6 @@ test("installed: the on-screen back goes back after a drill-down, adding nothing
   await page.goto("/today");
   await page.goto("/people");
   // People → the person's card: a real drill-down (the card opens their page since 2.9).
-  // The seeded Staff member is among the first ten cards on a phone.
   await page
     .locator('[data-slot="data-card"]', { hasText: "Local Staff" })
     .locator('[data-slot="data-card-link"]')
@@ -643,39 +640,37 @@ test("the person page: Approve on a waiting day, with Approvals' context; Histor
   if (phone) await expectBackStack(page, [{ closes: history, url: here }]);
   else await page.keyboard.press("Escape");
 
-  // PP-person-3: the summary counts this month's waiting days (`month_summary`) and opens
-  // Attendance on this month. In a month's first days the working day two back is in the month
-  // before (2 Nov: Fri 30 Oct): the summary rightly leaves it out, and the day is one "Previous
-  // month" away.
-  const thisMonth = workDate.slice(0, 7) === todayIST().slice(0, 7);
-  const waitingDays = await serviceSelect<{ id: string }>(
-    `attendance_days?member_id=eq.${memberId}&state=eq.pending_review&work_date=gte.${todayIST().slice(0, 7)}-01&select=id`,
+  // PP-person-3: Needs you has everything of theirs that waits, whatever month it is of, as many as
+  // Approvals (owner 23 Dec 2026), a line for the days; it opens Attendance on the oldest one's month.
+  const waitingDays = await serviceSelect<{ work_date: string }>(
+    `attendance_days?member_id=eq.${memberId}&state=eq.pending_review&select=work_date&order=work_date.asc`,
   );
-  const waiting = page.locator('[data-slot="person-summary-cell"][data-cell="waiting"]');
+  expect(waitingDays.length).toBeGreaterThan(0);
+  const waiting = page.locator('[data-slot="person-need"]').filter({ hasText: "Attendance" });
   await expect(waiting).toContainText(
-    `${waitingDays.length}${waitingDays.length === 1 ? "Day" : "Days"} waiting for you`,
+    waitingDays.length === 1
+      ? formatIST(istDayStart(workDate), "EEE d MMM")
+      : `${waitingDays.length} days`,
   );
-  if (waitingDays.length > 0) await expect(waiting).toContainText("Review");
-  else await expect(waiting).not.toContainText("Review");
+  const monthOf = (date: string) => date.slice(0, 7);
+  const address = (month: string) =>
+    new RegExp(
+      `/people/${memberId}/attendance${month === monthOf(todayIST()) ? "" : `\\?month=${month}`}$`,
+    );
+  const attendance = address(monthOf(workDate));
   await waiting.click();
-  await expect(page).toHaveURL(new RegExp(`/people/${memberId}/attendance$`));
+  await expect(page).toHaveURL(address(monthOf(waitingDays[0]!.work_date)));
   await hydrated(page);
-  const attendance = new RegExp(
-    `/people/${memberId}/attendance${thisMonth ? "" : `\\?month=${workDate.slice(0, 7)}`}$`,
-  );
-  if (!thisMonth) {
-    await page.getByRole("link", { name: "Previous month" }).click();
+  if (monthOf(waitingDays[0]!.work_date) !== monthOf(workDate)) {
+    await page.getByRole("link", { name: "Next month" }).click();
     await expect(page).toHaveURL(attendance);
     await hydrated(page);
   }
 
   // PP-person-4: the day's sheet has Approvals' context and the solid Forest Approve (V5b-D: it
   // names what it records, "Approve as absent").
-  const label = historyDate(workDate);
-  const openDay = () =>
-    phone
-      ? page.locator('[data-slot="data-card"] button', { hasText: label }).click()
-      : page.locator('[data-slot="data-table"] tbody button', { hasText: label }).click();
+  const label = formatIST(istDayStart(workDate), "EEE d");
+  const openDay = () => dayRow(page).filter({ hasText: label }).click();
   await openDay();
   const sheet = page.getByRole("dialog");
   await expect(sheet.locator('[data-slot="review-week-day"][data-current]')).toBeVisible();
@@ -695,6 +690,116 @@ test("the person page: Approve on a waiting day, with Approvals' context; Histor
       return row?.state;
     })
     .toBe("approved");
+});
+
+test("a person's waiting leave: a line on their first tab, decided on their Leave tab (owner 23 Dec 2026)", async ({
+  page,
+}, info) => {
+  const memberId = ids(info).leave;
+  await resetAttendanceAndLeave(memberId);
+  const ask = (day: number) =>
+    rpcAs<string>(email("leave", info), PASSWORD, "leave_submit", {
+      type: "leave",
+      start_date: inDays(day),
+      end_date: inDays(day),
+      reason: "Bank work",
+    });
+  const [first, second] = [await ask(33), await ask(36)];
+  const dates = (day: number) => shortDates(inDays(day), inDays(day));
+  const phone = isPhone(info);
+  if (phone) await runInstalled(page);
+  await page.goto("/people");
+  await page.goto(`/people/${memberId}`);
+  await hydrated(page);
+  // One line a request, in its dates; both open the Leave tab, a view of the same screen.
+  const needs = page.locator('[data-slot="person-need"]');
+  await expect(needs).toHaveText([
+    `Leave${dates(33)} · 1 dayWaiting`,
+    `Leave${dates(36)} · 1 dayWaiting`,
+  ]);
+  await needs.first().click();
+  const leave = new RegExp(`/people/${memberId}/leave$`);
+  await expect(page).toHaveURL(leave);
+  await expect(page).toHaveTitle(/ · Leave · MaxOff$/);
+  await hydrated(page);
+
+  // Approvals' own group: the dates, what it is, Approve; its panel, with no way to the page it is on.
+  const group = page.locator('[data-slot="approval-group"][data-group="leave"]');
+  await expect(group.locator("h2")).toContainText("Needs you · 2");
+  const row = (day: number) =>
+    group.locator('[data-slot="approval-row"]').filter({ hasText: dates(day) });
+  await expect(row(33)).toContainText("Leave · 1 day");
+  const panel = await openReview(row(36));
+  await expect(panel).toContainText("Bank work");
+  await expect(panel.getByRole("link")).toHaveCount(0);
+  if (phone) await expectBackStack(page, [{ closes: panel, url: leave }]);
+  else await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  // Nothing of theirs is listed twice.
+  await expect(page.locator('[data-slot="leave-row"]')).toHaveCount(0);
+  await expect(page.getByText("has not asked for leave")).toHaveCount(0);
+
+  // Reject one with a reason, approve the other (its Undo runs out): both stand by their dates.
+  await (await openReview(row(36))).getByRole("button", { name: "Reject…" }).click();
+  const dialog = page.locator('[data-slot="dialog-content"]');
+  await dialog.getByLabel("Reason").fill("Two shoots that day");
+  await dialog.getByRole("button", { name: "Reject request" }).click();
+  await expect.poll(async () => (await requestOf(second))?.state).toBe("rejected");
+  await expect(row(36)).toHaveCount(0);
+  await row(33).getByRole("button", { name: "Approve" }).click();
+  await expect
+    .poll(async () => (await requestOf(first))?.state, { timeout: 12_000 })
+    .toBe("approved");
+  await expect(group).toHaveCount(0);
+  await expect(requestRow(page, "Not approved")).toContainText(dates(36));
+  await expect(requestRow(page, "Approved")).toContainText(dates(33));
+  if (!phone) await expect(requestRow(page, "Not approved")).toContainText("Two shoots that day");
+  await expectNoHorizontalScroll(page);
+  if (phone) await expectBackStack(page, [{ url: /\/people$/ }]);
+});
+
+test("their tasks, from a person's month, are all their tasks; Back returns to that month", async ({
+  page,
+}, info) => {
+  // Somebody on no task: the list says so under their name, never everybody's tasks.
+  const memberId = ids(info).fix;
+  await expect
+    .poll(async () =>
+      serviceSelect(`task_assignees?member_id=eq.${memberId}&removed_at=is.null&select=task_id`),
+    )
+    .toEqual([]);
+  // Somebody else has one, so there is a list to leave out.
+  const title = `Not theirs (${info.project.name})`;
+  await removeTasksTitled(title);
+  const staffId = await memberIdOf(USERS.staff.email);
+  await rpcAs(USERS.owner.email, USERS.owner.password, "task_create", {
+    title,
+    description: null,
+    task_type_id: await taskTypeId("Normal"),
+    client_id: null,
+    priority: "medium",
+    due_at: istInstant(inDays(5), "18:00"),
+    assignee_ids: [staffId],
+    primary_owner_id: staffId,
+    approving_admin_id: null,
+    stages: [],
+  });
+  if (isPhone(info)) await runInstalled(page);
+  await page.goto("/people");
+  await page.goto(`/people/${memberId}/month`);
+  await hydrated(page);
+  await page.locator('[data-slot="person-month-tasks"]').click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/all\\?person=${memberId}$`));
+  await hydrated(page);
+  await expect(page.getByRole("combobox", { name: "Person" })).toHaveText(nameOf("fix", info));
+  await expect(page.getByText("No tasks match")).toBeVisible();
+  await expect(page.locator('main a[href^="/tasks/"]')).toHaveCount(0);
+  const back = page.locator('[data-slot="page-back"]:visible');
+  await expect(back).toHaveAccessibleName(isPhone(info) ? "Back to Month" : "Month");
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/people/${memberId}/month$`));
+  if (isPhone(info)) await expectBackStack(page, [{ url: /\/people$/ }]);
+  await removeTasksTitled(title);
 });
 
 test.describe("who sees what", () => {
@@ -724,7 +829,7 @@ test.describe("who sees what", () => {
   });
 });
 
-test("V5b-D: a person's attendance table: rows open their day, a waiting day is approved there, empty times read Not recorded", async ({
+test("V5b-D: a person's attendance: rows open their day, a waiting day is approved there, empty times read Not recorded", async ({
   page,
 }, info) => {
   await resetAttendanceAndLeave(ids(info).day);
@@ -734,36 +839,24 @@ test("V5b-D: a person's attendance table: rows open their day, a waiting day is 
   );
   expect(waiting?.state).toBe("pending_review");
 
-  // The proposed absence (no times): "Not recorded", and the one note under the table.
+  // The proposed absence (no times): "Not recorded", and the one note under the days.
   await page.goto(`/people/${ids(info).absent}/attendance?month=${inDays(-1).slice(0, 7)}`);
   await expect(page.locator('[data-slot="history-note"]')).toContainText("Tap a day to correct it");
-  if (!isPhone(info)) {
-    await expect(
-      page.locator("tbody tr").first().locator('[data-slot="history-times"]'),
-    ).toHaveText("Not recorded");
-  }
+  await expect(dayRow(page).first().locator('[data-slot="day-times"]')).toHaveText("Not recorded");
 
   await page.goto(`/people/${ids(info).day}/attendance`);
   await hydrated(page);
-  const day = isPhone(info)
-    ? page.locator('[data-slot="data-card"]').first()
-    : page.locator("tbody tr").first();
+  const day = dayRow(page).first();
   await expect(day).toContainText("Waiting for you");
-  if (!isPhone(info)) {
-    // A1 (v1.9 W4): no row carries a button; a tap opens the day and its actions.
-    await expect(day.getByRole("button", { name: "Approve" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Correct", exact: true })).toHaveCount(0);
-  }
-  await day.click();
-  const sheet = page.locator(
-    isPhone(info) ? '[data-slot="detail-sheet"]' : '[data-slot="history-sheet"]',
-  );
+  // A1 (v1.9 W4): no row carries a button; a tap opens the day and its actions.
+  await expect(page.getByRole("button", { name: /^(Approve|Correct)/ })).toHaveCount(0);
+  const sheet = await openPanel(day);
   await expect(sheet.getByRole("button", { name: "Correct…" })).toBeVisible();
   await sheet.getByRole("button", { name: "Approve as present" }).click();
   await expect
     .poll(async () => (await dayOf(ids(info).day))?.state, { timeout: 6_000 })
     .toBe("approved");
-  await expect(day).toContainText("Approved");
+  await expect(day).not.toContainText("Waiting for you");
 });
 
 test("installed, V5b-D: back closes a person's attendance day, the next back leaves", async ({
@@ -774,8 +867,7 @@ test("installed, V5b-D: back closes a person's attendance day, the next back lea
   await page.goto(`/people/${ids(info).fix}`);
   await page.goto(`/people/${ids(info).fix}/attendance`);
   await hydrated(page);
-  await page.locator('[data-slot="data-card"]').first().click();
-  const sheet = page.locator('[data-slot="detail-sheet"]');
+  const sheet = await openPanel(dayRow(page).first());
   await expect(sheet.getByRole("button", { name: "Correct…" })).toBeVisible();
 
   await expectBackStack(page, [

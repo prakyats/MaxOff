@@ -38,6 +38,7 @@ function Line({
   what,
   who,
   place = "",
+  client = "",
   held,
 }: {
   when: string;
@@ -46,6 +47,8 @@ function Line({
   what: string;
   who: string;
   place?: string;
+  /** After the people, where a line has no third one for the place (`short`). */
+  client?: string;
   held?: boolean | undefined;
 }) {
   // The columns beside a title with a place under it stand beside both.
@@ -82,6 +85,7 @@ function Line({
         >
           {wholeNames(who)}
         </span>
+        {client ? <span className="text-muted-foreground"> · {client}</span> : null}
       </span>
       {place ? (
         <span
@@ -108,13 +112,17 @@ export function DayLines({
   lines,
   today,
   nameOf,
+  short = false,
 }: {
   day: Pick<CalendarDay, "date" | "due">;
   /** The events the viewer reads (`dayLines`), each opening its task. */
   lines: readonly DayLine[];
   today: ISODate;
   nameOf: (name: string) => string;
+  /** Two lines a task, the client after the people and no place: the laptop's pop-up. */
+  short?: boolean;
 }) {
+  const row = cn(FOCUS, LINE, short && "min-h-12 py-1.5");
   const events = lines.flatMap((line) => (line.event ? [{ line, event: line.event }] : []));
   if (events.length + day.due.length === 0) return null;
   const late = (item: DueItem) => day.date < today && !item.held;
@@ -143,9 +151,9 @@ export function DayLines({
                 }
                 what={line.what}
                 who={line.who}
-                place={line.place}
+                {...(short ? { client: event.clientName ?? "" } : { place: line.place })}
               />,
-              cn(FOCUS, LINE, event.completed && "text-muted-foreground"),
+              cn(row, event.completed && "text-muted-foreground"),
               {},
             )}
           </li>
@@ -157,7 +165,7 @@ export function DayLines({
               data-slot="calendar-due"
               data-task={item.id}
               data-tone={late(item) ? "overdue" : "due"}
-              className={cn(FOCUS, LINE)}
+              className={row}
             >
               <Line
                 when={`Due ${formatTime(item.dueAt)}`}

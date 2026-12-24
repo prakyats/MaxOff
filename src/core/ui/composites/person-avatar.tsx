@@ -1,10 +1,4 @@
-import {
-  type AvatarSize,
-  avatarInitials,
-  avatarStack,
-  avatarTone,
-  avatarVariant,
-} from "@/core/lib/avatar";
+import { type AvatarSize, avatarInitials, avatarTone, avatarVariant } from "@/core/lib/avatar";
 import { cn } from "@/core/lib/utils";
 import { fileUrl } from "@/core/storage";
 
@@ -67,42 +61,6 @@ export function PersonAvatar({
           // A photo that cannot load leaves the initials showing: no broken-image mark.
           className="absolute inset-0 size-full rounded-full object-cover text-transparent"
         />
-      ) : null}
-    </span>
-  );
-}
-
-/**
- * Several people on one thing (a task's people): up to three overlapping faces, then "+n". The
- * names are written beside it; the stack itself is decorative.
- */
-export function AvatarStack({
-  people,
-  size = 28,
-  max = 3,
-  className,
-}: {
-  people: readonly AvatarPerson[];
-  size?: AvatarSize;
-  max?: number;
-  className?: string;
-}) {
-  const { shown, more } = avatarStack(people, max);
-  return (
-    <span data-slot="avatar-stack" aria-hidden className={cn("inline-flex shrink-0", className)}>
-      {shown.map((person) => (
-        <PersonAvatar key={person.id} person={person} size={size} />
-      ))}
-      {more > 0 ? (
-        <span
-          data-slot="person-avatar"
-          data-size={size}
-          data-tone={4}
-          data-more={more}
-          className="relative inline-grid shrink-0 place-items-center rounded-full select-none"
-        >
-          +{more}
-        </span>
       ) : null}
     </span>
   );

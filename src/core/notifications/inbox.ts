@@ -42,6 +42,14 @@ export interface InboxRow {
    * viewer's directory shows (null when they are not in it); null for a job's alert.
    */
   actor: { id: string; name: string | null; avatarFileId: string | null } | null;
+  /** It holds a request the member still has to decide (23 Dec 2026): the hourglass. */
+  waiting: boolean;
+  /** The id of what it is about, so a task handed in twice is one task; null without one. */
+  record: string | null;
+  /** An older entry of its kind, by the same person, on the same IST day comes after it (under this filter). */
+  more: boolean;
+  /** Everything it stands for is one person's doing, so its number is theirs. */
+  oneActor: boolean;
 }
 
 /** Where "Show older" carries on: the newest row of the last entry shown (V5b-D, keyset). */
@@ -82,8 +90,10 @@ export async function readUnreadAlone(): Promise<ServerUnread> {
  * The member's Alerts in keyset pages, newest first (`notifications_inbox_page`, V5b-D): the first
  * `INBOX_PAGE_SIZE` entries, or with `before` the ones after that entry ("Show older"), so a new
  * alert never shifts or repeats a row. Same-record runs are made by the database, and each entry
- * carries its actor's name and photo from the same read. `next` is where the next "Show older"
- * starts; null at the end. `unreadOnly`: the "Unread" filter.
+ * carries its actor's name and photo from the same read, and whether it still waits for them. `next` is
+ * where the next "Show older" starts; null at the end. `unreadOnly`: the "Unread" filter. `roster`: the
+ * active team's full names, for short ones that can't be mistaken; empty for the Crew, whose alerts keep
+ * their whole text (23 Dec 2026).
  */
 export async function listInboxPage({
   unreadOnly = false,
@@ -91,7 +101,7 @@ export async function listInboxPage({
 }: {
   unreadOnly?: boolean;
   before?: InboxCursor | null;
-} = {}): Promise<{ rows: InboxRow[]; next: InboxCursor | null }> {
+} = {}): Promise<{ rows: InboxRow[]; next: InboxCursor | null; roster: string[] }> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.rpc("notifications_inbox_page", {
     p_unread_only: unreadOnly,
@@ -120,11 +130,17 @@ export async function listInboxPage({
           avatarFileId: (row.actor_avatar_file_id as string | null) ?? null,
         }
       : null,
+    waiting: row.waiting,
+    record: (row.record as string | null) ?? null,
+    more: row.more,
+    oneActor: row.one_actor,
   }));
   const last = rows.at(-1);
   return {
     rows,
     next: data.length > INBOX_PAGE_SIZE && last ? { at: last.createdAt, id: last.id } : null,
+    // On the first row only, and only for whoever reads the team.
+    roster: (data[0]?.roster as string[] | null | undefined) ?? [],
   };
 }
 

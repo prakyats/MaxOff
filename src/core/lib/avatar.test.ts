@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AVATAR_TONES, avatarInitials, avatarStack, avatarTone, avatarVariant } from "./avatar";
+import { AVATAR_TONES, avatarInitials, avatarTone, avatarVariant } from "./avatar";
 
 describe("avatarInitials", () => {
   it("takes the first and last word's first letters", () => {
@@ -52,13 +52,5 @@ describe("avatarVariant", () => {
     expect(avatarVariant(28)).toBe("thumb");
     expect(avatarVariant(40)).toBe("thumb");
     expect(avatarVariant(64)).toBe("preview");
-  });
-});
-
-describe("avatarStack", () => {
-  it("shows up to three faces, then +n", () => {
-    expect(avatarStack(["a", "b"])).toEqual({ shown: ["a", "b"], more: 0 });
-    expect(avatarStack(["a", "b", "c"])).toEqual({ shown: ["a", "b", "c"], more: 0 });
-    expect(avatarStack(["a", "b", "c", "d", "e"])).toEqual({ shown: ["a", "b", "c"], more: 2 });
   });
 });

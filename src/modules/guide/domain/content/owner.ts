@@ -71,14 +71,23 @@ export const OWNER_GUIDE: Guide = {
           summary: "The bell opens Alerts, with the unread count on it.",
           blocks: [
             text(
-              "On a phone the bell sits in the title bar of each screen. On a laptop it is in the top bar. Both open Alerts and show how many you have not read.",
+              "On a phone the bell sits in the title bar of each screen. On a laptop it is in the top bar. Both open Alerts and show how many you have not read. Each alert is a tap away from what it is about.",
             ),
             text(
               "Alerts is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like 6 pm.",
             ),
+            text(
+              "At the top, All and Unread choose what the list shows, and Unread says how many. Mark all read clears them.",
+            ),
+            text(
+              "An alert is one line: who did what, then the one thing worth knowing, such as the day of a leave request. The rest is on the screen it opens. An hourglass means it still waits for you; it goes once you have decided. A leave request then says why it was asked for too.",
+            ),
+            text(
+              "When one person does the same thing several times in a day, it is one line, such as “Ria added 5 projects”. Tap it to see them under it, and tap one of them to open it. “11+” means older ones of that day are still to come: “Show older” brings them.",
+            ),
           ],
           link: { href: "/notifications", label: "Open Alerts" },
-          keywords: ["bell", "notifications", "unread"],
+          keywords: ["bell", "notifications", "unread", "hourglass", "mark all read", "grouped"],
         },
         {
           id: "owner-me",
@@ -112,7 +121,7 @@ export const OWNER_GUIDE: Guide = {
                 text: 'Read "Needs you" (highlighted): who or what waits for you, and one fact: “Kiran · Leave · Mon 12 – Wed 14”, “Meera · Absent (proposed) · Thu 8”, or a task and its deadline (“Due today, 6 pm”). The button to decide is at the end of the line. The number beside "Needs you" is the same as the Approvals badge. At most 5 lines, then "+3 more" opens Approvals. Your own tasks due today come last, with › instead of a button; a meeting says when it starts, and its deadline when that is later (“Today, 10 am · due 6 pm”).',
                 shot: "owner/today",
               },
-              'Read "Attention": only when something is wrong. Each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), tasks not noted yet, with who has to ("Asha +2 not noted · 24 h", amber), a task due today or tomorrow whose person is on leave, someone who can\'t be reached. Emails held back by a daily limit are its last line, with whether you can change that limit.',
+              'Read "Attention": only when something is wrong. Each Admin behind on deliverables ("Ravi\'s clients · 2 overdue", which opens By Admin), overdue tasks in red ("2 days late"; a task handed in waits for you and is never overdue), tasks not noted yet, with who has to ("Asha +2 not noted · 24 h", amber), a task due today or tomorrow whose person is on leave, and someone who can\'t be reached. Emails held back by a daily limit are in Settings, Notifications.',
               {
                 text: 'Read "Attendance" (highlighted): how many are in, then only what is out of the ordinary: "5 not started" in amber, "1 absent" and "1 didn\'t end yesterday" in red. Someone who started but is not approved yet counts as in. Tap the line to see everyone by name.',
                 shot: "owner/attendance-board",
@@ -191,22 +200,20 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-everyone-today",
           title: "See everyone today",
-          summary: "Everyone expected today, grouped by where they stand.",
+          summary: "Who is in, who hasn't started and who is away.",
           blocks: [
             text(
-              'The list shows everyone expected today. A row says what is out of the ordinary about their day: "Late 22 min" with the reason, "Stay until 8 pm", "Stayed past end time" or "Asked to leave early".',
+              'Everyone expected today, each once, by where they are: "Not started", "On leave", "Absent (proposed)" (no choice was made, and you decide), "Absent", "Present" (you set the day, they never tapped Start day), then "In". A row is the photo, the first name and one fact: the time they started, or their job title when there is none. Then only what applies: "Half day", "Late 22 min", "Overtime", "Stay until 8 pm", "Stayed past end time", "Asked to leave early" or "Left early, approved".',
             ),
-            steps(
-              'Open Today and tap the "Attendance" line.',
-              {
-                text: "Tap a filter (highlighted): Everyone, Waiting, Not started, Present, On leave, Absent or End not recorded.",
-                shot: "owner/everyone-today",
-              },
-              "Tap a person to open their page.",
+            steps('Open Today and tap the "Attendance" line.', {
+              text: "Tap a person (highlighted) to open their attendance, or their leave when they are away.",
+              shot: "owner/everyone-today",
+            }),
+            next(
+              'Their page opens. Someone who chose Leave, Half day or Comp leave this morning is under "On leave" with an hourglass until you decide: a tap opens their attendance, where Approve is.',
             ),
-            next("The person's page opens."),
             note(
-              '"End not recorded" is about yesterday: people who never ended their day. Under Everyone they come first, as "Didn\'t end yesterday".',
+              '"Didn\'t end yesterday" comes first: people who never ended their day. A tap opens that day.',
             ),
           ],
           link: { href: "/today/people", label: "Open Everyone today" },
@@ -372,19 +379,30 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             steps(
               "Open People, tap the person, then the Leave tab.",
+              'What waits for you is first, under "Needs you": tap "Approve", or tap the request to read it and "Reject…". It is the same as in Approvals.',
               {
-                text: 'To give comp leave, tap "Grant comp leave" (highlighted) and choose "How much".',
+                text: 'To give comp leave, tap "Grant" (highlighted) on the "Comp leave" line and choose "How much".',
                 shot: "owner/person-leave",
               },
-              'To take it back, tap "Revoke".',
-              'On approved leave, tap "Edit" to change it ("Edit this leave"). A half day asks "Which half is off?" and offers "Use ½ comp leave for this half".',
+              'Tap the "Comp leave" line to see each day you granted and what became of it. To take back one nobody has used, tap "Revoke".',
+              'Tap an approved leave to open it, then "Edit" to change it ("Edit this leave"). A half day asks "Which half is off?" and offers "Use ½ comp leave for this half".',
               'Tap "Cancel leave" to cancel it. A full day of ½ comp + ½ leave has each half\'s own Edit and Cancel, such as "Cancel the morning"; a cancelled comp half gives its ½ day back.',
             ),
             next("A change adds a history entry beside the original. Nothing is deleted."),
-            note("Revoke needs a reason."),
+            text(
+              'Leave is listed by its dates: "Coming up" with the nearest first, then "Past" with the latest first, 20 to a page. The ones they took back are the last line, such as "2 withdrawn": tap it to see them. A row says where the leave stands, with your reason, "Set by the Owner" or "Chosen at the start of the day" beside it on a laptop and in the leave you open on a phone.',
+            ),
+            note("Revoke and Reject need a reason."),
           ],
           link: { href: "/people", label: "Open People" },
-          keywords: ["comp leave", "grant", "revoke", "cancel leave", "edit leave"],
+          keywords: [
+            "comp leave",
+            "grant",
+            "revoke",
+            "cancel leave",
+            "edit leave",
+            "approve leave",
+          ],
         },
         {
           id: "owner-person-attendance",
@@ -393,7 +411,7 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             steps(
               {
-                text: "Open People, tap the person, then the Attendance tab. It lists the month's days; today's row (highlighted) here says Late and Left early, not answered.",
+                text: "Open People, tap the person, then the Attendance tab. It lists the month, a line a day: the day, its start and end times, and a word only when it was not an ordinary day (today's row, highlighted, says Late and Left early, not answered).",
                 shot: "owner/person-attendance",
               },
               "Tap the day that is wrong. Its day opens, with what happened and when.",
@@ -405,9 +423,11 @@ export const OWNER_GUIDE: Guide = {
               'For leave, Correct can set a Half day (it asks "Which half was off?"), "Use ½ comp leave for this half", or "Full day: ½ comp + ½ leave" with the comp half. A day like that reads "Off · ½ comp + ½ leave".',
             ),
             text(
-              'Rows carry no buttons: tap a day to open it. A day still waiting for you shows the green "Approve as present" (or absent) beside "Correct…": the same approval as on Approvals. A row also says "Late 22 min · “Traffic”" or "Left early, not answered" when that happened. On a working day, a start or end time that was never recorded reads "Not recorded" (today\'s end shows "—" while the day is still open).',
+              'Rows carry no buttons: tap a day to open it. A day still waiting for you says "Waiting for you" and, opened, shows their week, their comp leave and the green "Approve as present" (or absent) beside "Correct…": the same approval as on Approvals. A row says "Late 22 min" with their reason, "Left early, not answered", "Overtime", "Worked on a day off" or "Changed by you" when that happened. On a working day, a time that was never recorded reads "Not recorded" or "End not recorded" (today\'s end shows "—" in the opened day while it is still going).',
             ),
-            note("Only you can correct a recorded day."),
+            note(
+              "Only you can correct a recorded day. A correction sits beside the original; history is never overwritten.",
+            ),
           ],
           link: { href: "/people", label: "Open People" },
           keywords: ["correct", "fix", "attendance", "wrong time"],
@@ -528,10 +548,10 @@ export const OWNER_GUIDE: Guide = {
               'Tap "Remove stage" to take one out.',
             ),
             next(
-              'Stages can be set when you create the task, and managed later on the task page by those who may: tap "Edit stages" beside the Stages heading, then "Done editing" when you finish.',
+              'Later, on the task page, stages are one row for you, such as "Stages 4 of 6 done". Tap it to see who ticked what, then "Edit stages" under the list to change them, and "Done editing" when you finish.',
             ),
             note(
-              'Ticks lock once the task is done. On the task page, a task with no stages says "No stages yet." with "Add stage" beside it. A completed task shows no due date, and its stages fold to one line, such as "3 of 6 ticked when the task was completed".',
+              'Ticks lock once the task is done. A task with no stages shows none: add the first one with "Add a stage" in its ⋯ menu. A completed task shows the day it was completed instead of a due date, and its stages can no longer be changed.',
             ),
           ],
           keywords: ["stages", "checklist", "reorder", "tick"],
@@ -542,7 +562,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Noted, worked on, marked done, checked, approved.",
           blocks: [
             text(
-              "The task page shows one next-step button at a time: at the top beside the History clock on a laptop, in a bar at the bottom on a phone. Its state is a chip, the due time has its own line (red when late), and a box says what is needed now.",
+              'Under the task\'s name: its state, then when it is due (red when late). A shoot, visit or meeting says its day, time and place instead. The task page shows one next step at a time: at the top right on a laptop, where it stays while you scroll, and in a bar at the bottom on a phone. When nothing waits for you, one line says where the task is, such as "Rohan marks it done" or "Waiting for Sneha to note it".',
             ),
             steps(
               'Each assignee taps "Task Noted" once.',
@@ -564,7 +584,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "At review, either Approve, or Request changes.",
           blocks: [
             text(
-              'When a task waits for you, the task page shows "Approve" and "Request changes": in the box at the top of the right column on a laptop (at the top of the work in a narrower window), in the bar at the bottom on a phone. The Hand-in panel comes first, so the files to check are on the first screen. A version sent back has a dot on its v1 / v2 switch, and its reason sits with it.',
+              'When a task waits for you, the task page shows "Request changes" and "Approve": at the top right on a laptop, above the chat, where they stay while you scroll (at the top of the work in a narrower window), and in the bar at the bottom on a phone. The files come first, so what to check is on the first screen. "Version 1 · Sent back" under them opens what you sent back before, and why. A long brief shows its first lines; "Show all" opens the rest.',
             ),
             steps(
               "Open the task.",
@@ -575,7 +595,7 @@ export const OWNER_GUIDE: Guide = {
               'Or tap "Request changes" and write "What needs to change?".',
             ),
             next(
-              "After Approve the task is complete. After Request changes it goes back to the primary owner.",
+              "The status changes the moment you decide. After Approve the task is complete. After Request changes it goes back to the primary owner.",
             ),
             note(
               "On the task page there is no Undo. The 6-second Undo is only on Approvals and Today.",
@@ -589,33 +609,36 @@ export const OWNER_GUIDE: Guide = {
           title: "Open the files handed in",
           summary: "See what was handed in with a task and open it in the studio's Drive.",
           blocks: [
-            {
-              kind: "text",
-              text: 'When a task is marked done with files, its page shows them in the "Hand-in" panel (only for task types with "Has hand-in" on, which you set in Settings → Task types): the version (v1, v2…), who handed it in, when, the note, and each file\'s name and size. A task waiting for you lists its files by name on Approvals and Today too: tap its line, then a file to open it in Drive.',
-            },
-            {
-              kind: "steps",
-              steps: [
-                "Open the task.",
-                'Tap "Open in Drive" on a file, or "Open the folder in Drive" for the task folder. Every version\'s files sit in it, named "v1 - …", "v2 - …". They open in the studio\'s Google Drive, so use the studio\'s account in your browser.',
-                'Approve, or tap "Request changes", tick the files that need redoing (none is fine, for "add one more photo") and say what to fix. The ticked files are named in the reason ("Redo: v1 - photo3.jpg").',
-              ],
-            },
-            {
-              kind: "next",
-              text: 'After Request changes, new files are named with the next version ("v2 - …"). When it is handed in, the ticked files move into the task folder\'s "Earlier versions" folder, so the task folder holds the final set; in MaxOff they read "Redone in v2".',
-            },
-            {
-              kind: "note",
-              text: 'The Hand-in panel holds what the people on the task hand in, by version (v1, v2…), and at its foot what came through the upload link from people outside MaxOff (one row, "Sent with the upload link", once the link has stopped). Both go into the same task folder in Drive: hand-ins straight in, named "v1 - …", "v2 - …" (redone files later move into "Earlier versions"); the upload link\'s in a folder per person.',
-            },
-            {
-              kind: "note",
-              text: `Only the Owner and the task's Admins (its creator, its approving Admin, the Admin who coordinates a freelancer who owns it) get the Drive links; the ${CREW} see names and sizes only. A file deleted in Drive shows "Removed in Drive". "Check before opening" marks programs and web pages: open them only if you expected them. MaxOff never deletes a file.`,
-            },
+            text(
+              'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. A task waiting for you lists them by name on Approvals and Today too, what came by the upload link included: tap its line, then a file to open it in Drive. "Version 1 · Sent back" opens an earlier version: its files, who sent by the link, and why it went back.',
+            ),
+            steps(
+              "Open the task.",
+              'Tap ↗ on a file to open it in Drive, or "Open in Drive" for the task\'s folder. Every version\'s files sit in it, named "v1 - …", "v2 - …"; what came by the upload link is there in a folder per person. Use the studio\'s Google account in your browser.',
+              'Approve, or tap "Request changes", tick the files that need redoing (none is fine, for "add one more photo") and say what to fix. The ticked files are named in the reason ("Redo: v1 - photo3.jpg").',
+            ),
+            next(
+              'After Request changes, new files are named with the next version ("v2 - …"). When it is handed in, the ticked files move into the task folder\'s "Earlier versions" folder, so the task folder holds the final set; in MaxOff they read "Redone in v2".',
+            ),
+            note(
+              `On a task you are on yourself you can add files too: tap "Uploads" ("Add more" once there are some), then "Upload files". On every other task you have the upload link only. The ${CREW} can't open what is in Drive: a Drive link they should have goes in the brief or the chat.`,
+            ),
+            note(
+              `Only the Owner and the task's Admins (its creator, its approving Admin, an Admin on it, and one who coordinates a freelancer on it) can open the files; the ${CREW} see names and sizes. "Removed in Drive" means somebody deleted it there. "Check before opening" marks programs and web pages: open them only if you expected them. MaxOff never deletes a file: one left out before Mark done goes to Drive's trash, where it can be restored for 30 days.`,
+            ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
-          keywords: ["files", "drive", "hand-in", "version", "photos", "videos", "open", "review"],
+          keywords: [
+            "files",
+            "uploads",
+            "drive",
+            "hand-in",
+            "version",
+            "photos",
+            "videos",
+            "open",
+            "review",
+          ],
         },
         {
           id: "owner-own-task",
@@ -637,7 +660,7 @@ export const OWNER_GUIDE: Guide = {
               'The button names whom it reaches, such as "Remind Sam and Ria" or "Remind Sam and 2 others". When the names are not known it reads "Remind everyone on the task".',
             ),
             steps("Open the task page while the task is still with its people.", {
-              text: "Tap Remind ‹names› (highlighted): on a laptop it sits at the right end of the box that says what is needed now; on a phone, just under it.",
+              text: "Tap Remind ‹names› (highlighted): on a laptop it is at the top right, above the chat; on a phone, under the due time.",
               shot: "owner/remind",
             }),
             next(
@@ -655,15 +678,16 @@ export const OWNER_GUIDE: Guide = {
           summary: "Talk with the people on a task, on the task itself.",
           blocks: [
             steps(
-              'Open the task and choose "Chat". On a laptop it fills the screen under the tabs; scroll down and the tabs stay at the top while the chat grows, and ⤢ at the right end of the chat’s header, beside the names, opens it large (Esc, ✕ or back closes it). On a phone it opens full screen and ‹ takes you back to the task.',
-              'Type in "Message…" at the bottom. The box grows as you write.',
+              'Open the task. On a laptop the chat is on the right and stays there while you scroll; "Details" above it shows the people, the client and the approval in its place. On a phone, or in a narrow laptop window, tap "Chat" in the bar over the work; on a phone it opens full screen and ‹ takes you back to the task.',
+              'Type in "Message everyone on this task…" at the bottom. The box grows as you write.',
               "Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.",
+              "On a laptop, ⤢ at the top right of the chat opens it large. It is there while the chat shows, once somebody has written. Esc, ✕ or back closes it, and you are where you were.",
             ),
             next(
-              'Everyone on the task sees it. Yours sit on the right; others\' on the left with their photo and name. The tab shows "Chat · N new" when something is unread.',
+              'Everyone on the task and its Admin see it. Yours sit on the right; others\' on the left with their photo and first name. On a phone, and on a laptop while Details is showing, "Chat · N new" counts what you have not read. On a laptop, opening a task shows you its chat, so its messages count as read.',
             ),
             text(
-              'Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "Mon 20 Oct"). Quiet lines in the middle show when someone noted the task, the deadline moved or a reminder went out; the full story stays in History (the clock in the header).',
+              'Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "Mon 20 Oct"). Quiet lines in the middle show when someone noted the task, started it or handed it in, when the deadline moved, and when a reminder went out; the full story stays in History (the clock at the top).',
             ),
             note(
               'Scrolled up when a message arrives? Tap "Jump to latest". Older messages appear with "Load earlier" at the top.',
@@ -684,7 +708,7 @@ export const OWNER_GUIDE: Guide = {
                 text: 'Tap "Decide it yourself" (highlighted) while an Admin check is still waiting.',
                 shot: "owner/task-menu",
               },
-              'Tap "Edit task" to change the task.',
+              'Tap "Edit task" to change the task, or "Add a stage" while it has none.',
               'Tap "Reopen task" to reopen a finished task.',
               'Tap "Cancel task" to cancel it. It needs a reason.',
               'Tap "Change approver" to choose another Admin.',
@@ -694,7 +718,7 @@ export const OWNER_GUIDE: Guide = {
               '"Reopen task" is for finished tasks only. "Change approver" is for unfinished tasks.',
             ),
             note(
-              'A reopened task goes back to its people. Its old hand-in stays in the Hand-in panel as its version (on a task with no Hand-in panel, it folds away under "Earlier hand-in · reopened ‹date›: ‹reason›" in Work).',
+              'A reopened task goes back to its people. What was handed in stays in Uploads as its version (on a task that takes no files, its note folds away under "Handed in before · reopened ‹date›: ‹reason›").',
             ),
           ],
           keywords: ["edit", "cancel", "reopen", "change approver", "menu"],
@@ -742,41 +766,46 @@ export const OWNER_GUIDE: Guide = {
             "A private link that lets anyone send files straight into the task's Drive folder.",
           blocks: [
             text(
-              "Every task's Work view has an Uploads card for you (and for the task's Admins). Make a link there and send it to a freelancer or camera operator: they open it, type their name and send files straight into the task's folder in the studio's Google Drive, with no login. The files never pass through MaxOff. Their page shows MaxOff and the company name from Settings, then Company: rename it there and the page follows. On a laptop the upload carries on in another tab; on a phone, the screen must stay on. The studio's Drive must be connected first (Settings, then Google Drive).",
+              "On any open task that takes files, Uploads can make an upload link (so can the task's Admins): a private link for someone with no MaxOff login, such as a freelancer or a camera operator. They open it, type their name and send files straight into the task's folder in the studio's Google Drive. The files never pass through MaxOff. Their page shows MaxOff and the company name from Settings, then Company: rename it there and the page follows. On a laptop the upload carries on in another tab; on a phone, the screen must stay on. The studio's Drive must be connected first (Settings, then Google Drive).",
             ),
             steps(
               {
-                text: "Open the task. In Work, tap Get upload link (highlighted) on the Uploads card.",
+                text: 'Open the task and tap "Create an upload link" in Uploads. On a task you are on yourself, tap "Uploads" first.',
                 shot: "owner/upload-get",
               },
-              "The card shows the link with its private part hidden (app.maxoff.in/upload#…). Tap Copy link: it copies the whole link. Send it to whoever has the files.",
+              'Tap "Copy link" and send it to whoever has the files. A task has one link at a time: its row in Uploads copies it again, and so does "Add more".',
               {
-                text: "Watch the card: one row per person, with their files, data sent and last activity. Tap a row (highlighted) to see that person's files, their device, and the IP address and browser they sent from (only you see these; the browser's full description is under Details). A received file has its own Open in Drive button.",
+                text: 'Everyone who sends gets a row: "Uploading" while files come in, "Stuck" in red when nothing has moved for 15 minutes, "Waiting for space" when the Drive is full, and nothing once everything is in. Tap a row for how many files and how much; tap the person there for the files themselves, their device, and the IP address and browser they sent from (only you see these).',
                 shot: "owner/upload-card",
               },
               {
-                text: "When everything is in, check the list and the Drive folder (Open folder in Drive: it opens from the task, you don't need the studio's Google account), then tap All files received and confirm (highlighted).",
+                text: 'When everyone has finished, "Stop link, tell ‹name›" is on Uploads itself (before that it is under the link, one tap in). Keep the tick to tell whoever marks the task done that the files are in; untick it to only stop the link. If somebody is still sending, the question says so. On a task you mark done yourself it only stops the link.',
                 shot: "owner/upload-received",
               },
             ),
             next(
-              "All files received appears once any file has arrived for the task (on this link or an earlier one), and stops the link. On your own task it also marks it Done; on a freelancer's task you coordinate, Done for them; otherwise the task's primary owner is told \"Files received for ‹task›: mark it done\". It is the page's main button only when the page has no other next step.",
+              "The link also stops when the task is marked done or cancelled. After Request changes, make a new one and ask for the corrected files only. Whatever was sent stays with the task.",
             ),
             text(
-              'Chips on a row: Uploading; Stuck (red: nothing has moved for 15 min); Said "I\'m done"; Looks finished (amber: every file is in and nothing has moved for 10 min). A row counts the whole batch the person chose ("40 of 757 done · 713 still to send"); "not finished" means their files stopped 15 min ago (they left; choosing the same folder again finishes them); "hidden files skipped" counts the system files (.git, .DS_Store, Thumbs.db…) their page left out of a folder, which they can send too. You are told if Google\'s daily upload limit is reached or a file is waiting for space in the Drive. A file they send again is skipped as "Already sent" only when its name, folder and size all match one already received and the studio\'s Drive still has that copy (one deleted or in the Drive bin is sent again): the same photo chosen on its own, outside its folder, is sent again.',
+              "A person's line counts everything they chose (\"40 of 757 files\"). If they left half-way, choosing the same folder again finishes it. Hidden files their page left out of a folder are counted apart. A file sent again is skipped only when its name, folder and size match one already received that Drive still has. If Google's daily limit is reached, or a file waits for space in the Drive, it carries on by itself.",
             ),
             note(
-              'After Make a new link, the people who used the old one sit under "From the previous link", so the new link starts clean. MaxOff never deletes a file: delete it in the studio\'s Google Drive and its row says "Removed in Drive". It is no longer counted as received: the card\'s totals leave it out and name it apart ("3 removed in Drive"), and when a folder is binned every file in it reads "Removed in Drive" on the next look. Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip). An uploader\'s IP and device are erased after 90 days, or now with the "Erase IP and device details now" button on their sheet (confirmed with a red Erase details). It removes the IP address, browser and device; while their link still works, their own page still recognises them, and that goes too once the link stops.',
+              'MaxOff never deletes a file. Delete it in the studio\'s Google Drive and it says "Removed in Drive" and is no longer counted. Open footage in Drive\'s own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip). A name is typed by the sender and is not checked.',
+            ),
+            note(
+              'A sender\'s IP address and device are erased after 90 days, or now with "Erase IP and device details now" on their sheet. While their link still works, their own page still recognises them; that goes too once the link stops.',
             ),
           ],
           keywords: [
             "upload",
+            "uploads",
             "upload link",
             "files",
             "footage",
             "freelancer",
             "drive",
             "send files",
+            "stuck",
             "ip",
           ],
         },
@@ -905,7 +934,7 @@ export const OWNER_GUIDE: Guide = {
               `Week is a table with one row a day. “What’s on” has a line for each booking, in time order: the time (“3 – 5 pm”), the event, and who is on it. A finished one is grey, with a tick. With a filter on, a booking it hides still has a quiet line: the time, “booked by Asha” and who, so nobody who is booked looks free. What is due comes after, by name. “On leave” names who is away; an amber hourglass beside a name is a request still waiting. “Free” names one or two people, or says how many are free (“All” when everyone is, a dash when nobody is). Click a day’s row to open it in Day. Day has the week’s seven days across the top (click one to see it). On the left are the day’s events and what is due, each with its time, its people, its client and its place. On the right a ${CREW} panel says who booked whom, and when (“Ravi K · 11 am – 1 pm · by Asha”), who is on leave and who is free. People go by first name.`,
             ),
             text(
-              "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave” or “Asha · Half day” (just “Asha” beside the leave icon where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and the icon, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). A leave request still waiting is amber with a dashed edge: on a laptop the name and an hourglass (point at it for the words), on a phone’s full month the photo and an hourglass. The day you open says “Asha · Leave requested”. Done things are dimmed with a ✓, on a phone too. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
+              "Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “3 due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha · On leave” or “Asha · Half day” (just “Asha” beside the leave icon where a day is narrow, on a laptop or a phone’s full month; where even that has no room, their photo and the icon, and on a phone, where that has no room either, their photo alone; a name on leave is never cut short, and tapping the day shows it in full). A leave request still waiting is amber with a dashed edge: on a laptop the name and an hourglass (point at it for the words), on a phone’s full month the photo and an hourglass. The day you open has them under “On leave” with the same hourglass. Done things are dimmed with a ✓, on a phone too. Weekly days off are grey and lightly shaded. A day with more than fits ends in “+N more”; tap it to open the day and see everything.",
             ),
             text(
               "Tasks and client work look different. A task is a filled chip with a dot in its type’s colour. Client work is an outlined chip with a box icon and the client’s name first, “Sample Client · Reel 1”, outlined in red when it is late. Each day lists timed tasks first, then what is due, then client work. A long name ends in “…”; open the day to read it in full.",
@@ -928,7 +957,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "See what is due and who is busy, on leave and free, then add a task.",
           blocks: [
             text(
-              `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with "+ New task" in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in the middle of the screen: "Tasks · n" (events and what is due), then "Client work · n", grouped by client, every name in full; tap a row to open it. Then the ${CREW}: "Busy · n" lists each booking: the person, the task’s type, the time ("All day" when the task has only a date) and who booked it ("booked by you" or the person’s name). "On leave" names who is away ("· Half day" or "· Comp leave" where it is one) and "Free" everyone else. Freelancers are never in these lists or counts (their availability is not tracked); their events still show. When nobody is booked, on leave or waiting on a leave request a day says "Everyone is available" instead. Someone whose leave request still waits for you is never under Free: an hourglass marks them under On leave, or the chip "Asha · Leave requested" on a day opened from the month. "+ New task on" the date is at the bottom of the sheet and of the day opened from the month, beside "Open day"; in the Day view "+ New task" is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
+              `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with "+ New task" in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in the middle of the screen, with the same day in it (a shoot’s place is on its task there): the events and what is due, then "Client work · n", grouped by client; tap a row to open it. Then the ${CREW}: "Booked · n" has a line for each booking: the person, the time ("All day" when the task has only a date) and who booked them ("by you" or the person’s name). "On leave" names who is away ("· Half day" or "· Comp leave" where it is one) and "Free" everyone else. People go by first name. Freelancers are never in these lists or counts (their availability is not tracked); their events still show. When nobody is booked, on leave or waiting on a leave request a day says "Everyone is available" instead. Someone whose leave request still waits for you is never under Free: an hourglass marks them under On leave. "+ New task on" the date is at the bottom of the sheet and of the day opened from the month, beside "Open day"; in the Day view "+ New task" is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
             ),
             steps(
               "Open Calendar and tap a day. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size.",
@@ -977,6 +1006,9 @@ export const OWNER_GUIDE: Guide = {
               'Fill in the details, then tap "Send invite" or "Add".',
             ),
             next("The person is added to the People list."),
+            text(
+              'A row has a status only when someone is not active: "Invited" or "Deactivated". On a laptop the list can be put in another order with the words beside "Name": "Status", or "Joined" with the newest first and the day on each row. Tap a word again to turn the order round, and "Name" to go back.',
+            ),
             note("Job titles are only labels. A person's role decides what they can do."),
           ],
           link: { href: "/people", label: "Open People" },
@@ -985,16 +1017,16 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-person-page",
           title: "Use a person's page",
-          summary: "A summary, then Profile, Leave, Attendance and Month tabs.",
+          summary: "What needs you about them, then Profile, Leave, Attendance and Month.",
           blocks: [
             text(
-              'Open a person to see their status beside their name, a "today" line and four tabs: Profile, Leave, Attendance and Month. The header\'s clock opens their History (invited, joined, role and job title changes, deactivated); your own changes read "You". The ⋯ menu has Edit, Change sign-in email, Change coordinator, Invite as employee, Copy invite link, Reactivate, and Deactivate or Revoke invite.',
+              'Open a person to see one line about their day ("Today: In since 9:52 am") and four tabs: Profile, Leave, Attendance and Month. A status is beside the name only when they are not active. The header\'s clock opens their History (invited, joined, role and job title changes, deactivated); your own changes read "You". The ⋯ menu has Edit, Change sign-in email, Change coordinator, Invite as employee, Copy invite link, Reactivate, and Deactivate or Revoke invite.',
             ),
             text(
-              "Profile opens with a summary: the days waiting for your review (with Review), their leave this month and the comp leave they have left; each opens its tab. Under it one card holds their phone, sign-in email and joining date, then Profile (name, role, job title).",
+              'Profile opens with "Needs you": the days and the leave of theirs that wait for you, a line each, as many as in Approvals. Tap one to open the tab where you decide it. Under it are their leave this month (a half day counts as ½) and their comp leave with its last day. One card holds their phone, sign-in email, role and joining date; "Edit" in it changes their name, role or job title. A freelancer\'s Coordinator is in a card under it.',
             ),
             text(
-              "In Attendance, a day waiting for you has Approve and Correct… on its row; open it to see the same as in Approvals (their week and comp leave) and approve it there with the green Approve.",
+              "In Month, the line with their tasks opens all their tasks; the back control returns to the month.",
             ),
             note("Deactivating a person keeps all their history. Nothing is deleted."),
           ],
@@ -1074,7 +1106,7 @@ export const OWNER_GUIDE: Guide = {
               'A person\'s Month tab (a row opens it; back returns to Month) has a ring of the days they worked out of the working days so far, with Leave, Absent (red), Late starts and Not decided (amber) beside it. Under it, the month as a calendar, Monday first: each day says how it went ("In", "Leave", "Absent", "Off", "Not decided"), and a late start shows the time they started ("10:42 am"). Tap a day to open it in their Attendance tab. Days off are muted, like every day nobody works. Three boxes follow: Days away (leave and absent days together) with its parts under it ("1 leave + 1 absent"), Comp leave with the days earned ("Comp leave · 1 day"), and Overtime notes.',
             ),
             text(
-              'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month\'s name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" says how many tasks they have open now and how many are overdue (red), and opens Tasks by person at their row.',
+              'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month\'s name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" says how many tasks they have open now and how many are overdue (red); a tap opens all their tasks, and back returns to the month.',
             ),
             note(
               'A month you have closed keeps the figures it had: "Closed 2 Dec · saved figures" is with its name, and a tap opens Month close. Days you had not decided then read "2 days not decided at close", and a tap opens Approvals. Expenses to pay and "To pay" are always what is still to pay today, and a person\'s own month is always today\'s.',
@@ -2618,7 +2650,7 @@ export const OWNER_GUIDE: Guide = {
               "Open Settings, then Templates. It lists Stage presets, Deliverable templates and Project templates, then, under a line, Task templates. On a phone each is a tab.",
               "Type in the search box to find any of them by name, stage or deliverable.",
               'Tap "Preview" on a stage preset, deliverable or project template to see what work made from it gets.',
-              'Tap the pencil ("Edit ‹name›") to change it, or the archive box ("Archive ‹name›") to stop offering it; on a phone both are in the row\'s ⋯. Archive asks first.',
+              'Tap a row to change it. To stop offering it, point at its row on a laptop and tap the archive box ("Archive ‹name›"); on a phone it is in the row\'s ⋯. Archive asks first.',
             ),
             next(
               'The message "‹name› archived" has Undo for a few seconds; later, "Archived (n)" at the foot of the list has Restore. Work already made from it does not change.',
@@ -2644,7 +2676,7 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             steps(
               "Open Settings, then Templates.",
-              'Tap the grey bin ("Delete ‹name›") on the template or preset; on a phone it is Delete in the row\'s ⋯. Only the Delete in the confirmation is red.',
+              'Point at the template or preset and tap its grey bin ("Delete ‹name›"); on a phone it is Delete in the row\'s ⋯. Only the Delete in the confirmation is red.',
               'Read the question: it says what uses it, such as "Used by 3 projects (2 still open)", and exactly what happens. Tap the red "Delete ‹name›", or "Keep it".',
             ),
             next(
@@ -2858,7 +2890,7 @@ export const OWNER_GUIDE: Guide = {
               "Company: the company name and the timezone everything runs on.",
               "Days off & holidays: weekly off days and the holiday list.",
               "Thresholds: reminders, escalations, the logout nudge and the email cap.",
-              "Notifications: who cannot be reached by push, and why.",
+              "Notifications: who cannot be reached by push, and why, and the emails held back by the daily limit.",
               "Expenses: expense categories, when a claim needs a receipt photo, and your pay day.",
               "Job titles: the titles people can be given.",
               "Task types: the kinds of task, their order and what each asks for.",
@@ -2867,7 +2899,7 @@ export const OWNER_GUIDE: Guide = {
               "Google Drive: the studio's Google account client work is archived to, and its space.",
             ),
             text(
-              "The sections sit in groups named by what they hold: Company and working days; Team (Notifications, Job titles); Lists, templates and integrations. Each row says in one line what it holds, and Help, at the foot, opens How MaxOff works. Admins can open Notifications, Job titles, Custom fields and Templates. The rest are yours alone.",
+              "The sections sit in groups named by what they hold: Company and working days; Team (Notifications, Job titles); Lists, templates and integrations. Each row says in one line what is set now, such as “Sunday · next Fri 25 Dec, Christmas”. A line in amber waits for you: someone can't be reached, emails were held back today, or Google Drive needs reconnecting. Help opens How MaxOff works: beside the lists on a laptop, at the foot on a phone. Admins can open Notifications, Job titles, Custom fields and Templates. The rest are yours alone.",
             ),
           ],
           link: { href: "/settings", label: "Open Settings" },
@@ -2948,11 +2980,14 @@ export const OWNER_GUIDE: Guide = {
           summary: "People who will not get push notifications.",
           blocks: [
             text(
-              'Settings, Notifications lists "Can\'t be reached". You see everyone, with device detail and a warning if the server is not set up for push. An Admin sees only the people on their open tasks. When everyone is fine it says "Everyone can be reached."',
+              'Settings, Notifications starts with "Can\'t be reached": each person once, why, their device and the last delivery that worked. Everyone else is one line under it, "Can be reached" with how many: tap it to see them, tap it again to close. When everyone is fine it says "Everyone can be reached." There is also a warning if the server is not set up for push. An Admin sees only the people on their open tasks.',
+            ),
+            text(
+              "Emails the daily limit held back are here too, for today and yesterday, with the limit that held them (\"3 emails held back today\"). The limit per person can be changed: tap the line to open Thresholds. The email plan's own limit can't be changed in MaxOff. They are no longer on Today; the Notifications line in Settings says today's in amber.",
             ),
           ],
           link: { href: "/settings/notifications", label: "Open Notifications settings" },
-          keywords: ["push", "unreachable", "device", "reachability"],
+          keywords: ["push", "unreachable", "device", "reachability", "held back", "email limit"],
         },
         {
           id: "owner-task-types",
@@ -2963,11 +2998,11 @@ export const OWNER_GUIDE: Guide = {
               "Only you can change task types. They set the list in New task, and event types ask for a date, a location and a purpose.",
             ),
             text(
-              '"Has hand-in" is on for every type to start with: its tasks show the Hand-in panel, where the person doing it adds photos and videos to the studio\'s Drive. Open a type that never has anything to hand in, such as a meeting, a call or a site visit, untick "Has hand-in" and Save. Its tasks then show no Hand-in panel, and its row says "no hand-in". Files are never required to mark a task done.',
+              '"Takes files" is on for every type to start with: its tasks have a place called Uploads, for photos, videos and files that go to the studio\'s Drive. Open a type that never has any, such as a meeting or a call, untick "Takes files" and Save. Its tasks then have no Uploads: nobody can add files or make an upload link on them, and its row says "no files". A task can always be marked done without files.',
             ),
           ],
           link: { href: "/settings/task-types", label: "Open Task types" },
-          keywords: ["task type", "event", "types", "hand-in", "files"],
+          keywords: ["task type", "event", "types", "takes files", "uploads", "hand-in"],
         },
         {
           id: "owner-job-titles",
@@ -2980,7 +3015,7 @@ export const OWNER_GUIDE: Guide = {
                 ".",
             ),
             text(
-              'Every Settings list works the same way: "Add ‹thing›" at the top of the list ("Add job title", "Add holiday", "Add task type") opens a form. On a laptop each row has Move up, Move down, Rename or Edit, and Archive; on a phone they are in the row\'s ⋯. Archive asks first, and its message has Undo for a few seconds; whoever already has the value keeps it. Later, open "Archived (n)" at the foot of the list: Restore brings a row back, and Delete removes one nothing else ever used.',
+              'Every Settings list works the same way: "Add ‹thing›" at the top of the list ("Add job title", "Add task type") opens a form. Tap a row to change it, on a laptop and on a phone. The rest is on the row: on a laptop, point at it and Move up, Move down, Rename or Edit, Archive and Delete appear in place of the ⋯ (a finger taps the ⋯ instead; on a tablet they are always there); on a phone, tap its ⋯. Archive asks first, and its message has Undo for a few seconds; whoever already has the value keeps it. Later, open "Archived (n)" at the foot of the list: Restore brings a row back, and Delete removes one nothing else ever used. Holidays are simpler: a holiday still ahead has only its bin.',
             ),
           ],
           link: { href: "/settings/job-titles", label: "Open Job titles" },
@@ -2993,7 +3028,7 @@ export const OWNER_GUIDE: Guide = {
           blocks: [
             steps(
               {
-                text: 'In Settings, open Job titles, Expenses, Task types or Custom fields and tap the grey bin ("Delete ‹name›") on the row (highlighted); on a phone it is Delete in the row\'s ⋯. Only the Delete in the confirmation is red.',
+                text: 'In Settings, open Job titles, Expenses, Task types or Custom fields and point at a row and tap its grey bin ("Delete ‹name›", highlighted); on a phone it is Delete in the row\'s ⋯. Only the Delete in the confirmation is red.',
                 shot: "owner/delete-unused",
               },
               'For a draft client or a contact, open its ⋯ menu and tap the red "Delete".',
@@ -3036,7 +3071,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Weekly off days and the holiday list.",
           blocks: [
             text(
-              'Days off & holidays holds the weekly off days and the list of holidays. On those days the Attendance line on Today reads "Day off", and counts only who came in.',
+              'Days off & holidays holds the weekly off days and the list of holidays, year by year ("Fri 25 Dec"). On those days the Attendance line on Today reads "Day off", and counts only who came in.',
             ),
             note(
               'A holiday still ahead has a bin ("Remove ‹name›"). On its day and after it stays, with no bin: it already counted for attendance and leave.',

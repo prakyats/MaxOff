@@ -22,6 +22,14 @@ export const CARD_ROW_PADDING = "px-4 py-3";
 export const CARD_ROW_TITLE = "min-w-0 flex-[1_1_6rem]";
 export const CARD_ROW_TRAILING = "ml-auto shrink-0";
 
+/**
+ * One row of a Settings list (`ListRowActions` inside it; owner 23 Dec 2026): 56 px, its words on the left,
+ * its actions on the right, and a tint under the pointer when the row opens. `group/row` is what the row's
+ * icons look at; the ends follow the list's rounded corners.
+ */
+export const SETTINGS_ROW =
+  "group/row relative flex min-h-14 flex-wrap items-center justify-between gap-2 px-3 py-2.5 transition-colors first:rounded-t-lg last:rounded-b-lg has-data-[slot=row-open]:hover:bg-muted/50 sm:px-4";
+
 /** Height of one settings / grouped-list row. */
 export const LIST_ROW_MIN_H = "min-h-11";
 

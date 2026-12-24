@@ -114,9 +114,8 @@ describe("loading.tsx coverage", () => {
     expect(sourceOf("today")).toContain("TodayAttendanceStripSkeleton");
     expect(sourceOf("today")).not.toContain(standIn);
     expect(sourceOf("today/people")).toContain("loading-today-people");
-    // On "End not recorded" the board has a line about yesterday above it; the skeleton draws it
-    // (the same words, unseen) so the rows do not move a line on arrival (6B2 review).
-    expect(sourceOf("today/people")).toContain("YesterdayLineSkeleton");
+    // The board's own rows, in the two columns they stand in (the calm board, 23 Dec 2026).
+    expect(sourceOf("today/people")).toContain("PeopleBoardSkeleton");
     // Tasks sits in a `(list)` group since 4B, so its skeleton never wraps a task's page; since
     // 4.5 it traces the real lists: `TaskRow`s under their section headings, per role.
     expect(sourceOf("tasks/(list)")).toContain("TaskRowsSkeleton");
@@ -138,8 +137,10 @@ describe("loading.tsx coverage", () => {
     for (const route of routes) {
       expect(sourceOf(route), `${route}: no stand-in skeleton is left`).not.toContain(standIn);
     }
-    // Alerts (5.1): the "N unread" line and the history rows, traced.
-    expect(sourceOf("notifications")).toContain("NotificationListSkeleton");
+    // Alerts (5.1; 23 Dec 2026): its one row of controls, then the rows as this role has them: a line an
+    // alert for the Owner and Admins, the whole text for the Crew.
+    expect(sourceOf("notifications")).toContain("AlertsBarSkeleton");
+    expect(sourceOf("notifications")).toMatch(/<AlertsSkeleton calm=\{[^}]*"team\.view"[^}]*\}/);
     expect(sourceOf("notifications")).not.toContain(standIn);
     expect(shapeOf("notifications"), "its own skeleton, not a generic shape").toBeUndefined();
     // Reports (v3.7 landing): each card's own skeleton in the page's own grid, then More reports
@@ -205,8 +206,9 @@ describe("loading.tsx coverage", () => {
     expect(shapeOf("settings"), "settings traces its own rows, not a shape").toBeUndefined();
     expect(sourceOf("settings")).toContain("settingsGroupsFor");
     expect(sourceOf("settings")).toContain("SECTION_ROW_CLASS");
-    // PP-settings-2: Help is a group of its own, traced as one.
-    expect(sourceOf("settings")).toContain("HELP_GROUP_CLASS");
+    // PP-settings-2: Help is a group of its own, the grid's last; each line is one bar until it is read.
+    expect(sourceOf("settings")).toContain("How MaxOff works");
+    expect(sourceOf("settings")).toContain("LINE_PENDING_CLASS");
     expect(sourceOf("settings")).not.toContain(standIn);
     expect(shapeOf("me")).toBe("detail");
     // The guide (6b.14): topic rows on the card-row geometry, under the search box.
@@ -214,16 +216,24 @@ describe("loading.tsx coverage", () => {
     expect(shapeOf("me/guide"), "the guide traces its own rows, not a shape").toBeUndefined();
     expect(sourceOf("me/guide")).toContain("CARD_ROW_MIN_H");
     expect(sourceOf("me/guide")).toContain("guideFor");
-    // /leave's layout keeps the header and tabs painted; each view traces its own list (2.3),
-    // and only the attendance view has the month switcher row.
-    expect(shapeOf("leave/(leave)")).toBe("cards");
-    expect(shapeOf("leave/(leave)/attendance")).toBe("cards");
-    expect(sourceOf("leave/(leave)/attendance")).toContain("loading-leave-pager");
-    // A person's page (3.4): the Profile traces its card; the history (2.4) mirrors /leave,
-    // requests and the month, under a painted header and tabs.
+    // /leave's layout keeps the header and tabs painted; each view traces its own calm rows (owner
+    // 23 Dec 2026): the leave ahead and past, a month's days under the month switcher, the comp leave
+    // line over the extra work, the claims by where they stand.
+    const OWN_LISTS = {
+      "leave/(leave)": ["OwnLeaveListSkeleton"],
+      "leave/(leave)/attendance": ["loading-leave-pager", "OwnAttendanceDaysSkeleton"],
+      "leave/(work)/extra-work": ["CompLeaveLineSkeleton", "OwnNotesListSkeleton"],
+      "leave/(work)/expenses": ["OwnClaimsListSkeleton"],
+    };
+    for (const [route, drawn] of Object.entries(OWN_LISTS)) {
+      for (const part of drawn) expect(sourceOf(route), route).toContain(part);
+      expect(shapeOf(route), `${route} traces its own rows, not a shape`).toBeUndefined();
+    }
+    // A person's page (3.4): the Profile traces its card; their leave and attendance (2.4) are the
+    // member's own rows, under a painted header and tabs (23 Dec 2026).
     expect(sourceOf("people/[id]")).toContain("loading-profile");
-    expect(shapeOf("people/[id]/leave")).toBe("cards");
-    expect(shapeOf("people/[id]/attendance")).toBe("cards");
+    expect(sourceOf("people/[id]/leave")).toContain("OwnLeaveListSkeleton");
+    expect(sourceOf("people/[id]/attendance")).toContain("OwnAttendanceDaysSkeleton");
     // A person's month (3b.4; v3.12): the pager and the month card with its calendar.
     expect(sourceOf("people/[id]/month")).toContain("PersonMonthGlanceSkeleton");
     expect(sourceOf("people/[id]/attendance")).toContain("loading-leave-pager");

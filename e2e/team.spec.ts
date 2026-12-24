@@ -130,7 +130,10 @@ test.describe("Owner", () => {
     }
 
     await page.reload();
-    await expect(page.getByRole("row", { name: new RegExp(INVITEE.name) })).toContainText("Active");
+    // Active says nothing (owner 23 Dec 2026): the word "Invited" is gone.
+    const joined = page.getByRole("row", { name: new RegExp(INVITEE.name) });
+    await expect(joined).toBeVisible();
+    await expect(joined.locator('[data-slot="status-badge-label"]')).toHaveCount(0);
   });
 
   test("edits a member's name, role and job title on their page", async ({ page }) => {
@@ -355,7 +358,10 @@ test.describe("Owner", () => {
     await page.goto("/people");
     await page.getByRole("button", { name: "Actions for Leaver Staff" }).click();
     await page.getByRole("menuitem", { name: "Reactivate" }).click();
-    await expect(page.getByRole("row", { name: /Leaver Staff/ })).toContainText("Active");
+    // "Deactivated" goes; Active says nothing (owner 23 Dec 2026).
+    const back = page.getByRole("row", { name: /Leaver Staff/ });
+    await expect(back.locator('[data-slot="status-badge-label"]')).toHaveCount(0);
+    await expect(back).toBeVisible();
 
     const leaver = await browser.newContext(SIGNED_OUT);
     try {
@@ -412,7 +418,7 @@ test.describe("no job title", () => {
     const profile = page.locator('[data-slot="editable-record"]', {
       has: page.getByRole("heading", { name: "Profile", exact: true }),
     });
-    const jobTitle = profile.locator('[data-slot="record-value"]', { hasText: "Job title" });
+    const jobTitle = profile.locator('[data-slot="person-facts"] > div', { hasText: "Job title" });
     await expect(jobTitle.locator("dd")).toHaveText("Not added");
     await profile.locator('[data-slot="edit-record"]').click();
     await profile.getByLabel("Job title").click();

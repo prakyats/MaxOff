@@ -4,7 +4,7 @@
  *
  * Each file runs one loop: open a session (the module's `openSession`), then PUT chunks to
  * Google's session address and follow Google's answer: 308 carries on from the `Range` it holds,
- * 200/201 is the finished file, 404/410 means the session is gone (a new one, from byte 0), 5xx,
+ * 200/201 is the finished file, 404/410/499 means the session is gone (a new one, from byte 0), 5xx,
  * 429 or a dropped connection retries the chunk with backoff after asking Google how much arrived
  * (an empty PUT, `bytes * /total`), and any other 4xx is final. Pausing (offline, or the person)
  * aborts the PUT in flight; on resume the file asks Google where it stands and sends only the rest.
@@ -139,7 +139,8 @@ async function readAnswer(response: Response): Promise<Answer> {
       md5Checksum: typeof body.md5Checksum === "string" ? body.md5Checksum : null,
     };
   }
-  if (status === 404 || status === 410) return { kind: "gone" };
+  // 499: the session was cancelled (a file left out from elsewhere while it was being sent).
+  if (status === 404 || status === 410 || status === 499) return { kind: "gone" };
   if (status === 429 || status >= 500) {
     return { kind: "transient", reason: `Google answered ${status}` };
   }
@@ -307,8 +308,11 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
     entry.reporting = entry.reporting.then(async () => {
       for (let attempt = 1; ; attempt += 1) {
         if (disposed) return;
-        // A newer report for this file already says more than this progress would.
-        if (event.kind === "progress" && seq !== entry.reportSeq) return;
+        // A newer report for this file already says more than this progress would. A failure is out of
+        // date once the file has asked for its session again.
+        const old = seq !== entry.reportSeq;
+        if (old && (event.kind === "progress" || (event.kind === "failed" && options.askAgain)))
+          return;
         try {
           await options.report(event);
           return;
@@ -342,6 +346,7 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
     setState(entry, { state: "failed", reason, canRetry });
     const fileId = entry.session?.fileId ?? entry.fileId;
     if (fileId) deliver(entry, { kind: "failed", fileId, reason });
+    if (options.askAgain) entry.session = null;
     // An unattended upload finishes by itself (review 3, B1): a file that can be retried is,
     // a few times, minutes apart, before it waits for a person.
     const wait = canRetry ? AUTO_RETRY_MS[entry.autoRetries] : undefined;
@@ -486,6 +491,7 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
       if (!live()) return;
 
       if (!entry.session) {
+        if (options.askAgain && !entry.opening) entry.reportSeq += 1;
         const opening = (entry.opening ??= Promise.resolve().then(() =>
           options.openSession(entry.item, { sessionGone: entry.sessionGone }),
         ));
@@ -495,15 +501,18 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
         } catch {
           if (entry.opening === opening) entry.opening = null;
           if (!live()) return;
-          // Not the file's fault (review 3, B1): it goes back to the head of the queue and the
-          // engine counts the failure; enough in a row pause new starts behind one probe.
+          // Not the file's fault (review 3, B1): it waits again and the engine counts the failure;
+          // enough in a row pause new starts behind one probe. Behind the others, so one file that
+          // never gets an answer keeps nobody else waiting (v5.5).
           openFailed();
           setState(entry, { state: "waiting" });
-          queue.unshift(entry.item.key);
+          queue.push(entry.item.key);
           return;
         }
         if (entry.opening === opening) entry.opening = null;
         openWorked();
+        // Cancelled and added again since: this answers the old try, and the new one asks for itself.
+        if (entries.get(entry.item.key) !== entry) return;
         if ("refused" in opened) {
           // Final, even for a run that was paused meanwhile: no Google call, no report.
           forget(entry);
@@ -811,6 +820,8 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
           if (!ENDED.has(before.state.state)) continue;
           // An old try's own timers and answers stop with it.
           before.gen += 1;
+          // So is its failure, if MaxOff hasn't been told of it yet: the file is on its way again.
+          if (options.askAgain) before.reportSeq += 1;
         }
         const entry: Entry = {
           item,

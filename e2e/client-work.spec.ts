@@ -655,9 +655,12 @@ test("the Admin's Today: Client work with Mark done and its Undo, a sent-back it
   });
   await expect(stagedRow.locator('[data-slot="today-item-next"]')).toHaveText(/Next:\s*Stage 1/);
   await expect(stagedRow.getByRole("button", { name: "Mark done" })).toHaveCount(0);
-  await expect(
-    page.locator('[data-slot="today-sent-back-row"]', { hasText: nameOf(info, "back") }),
-  ).toContainText("The logo is wrong");
+  // Whose it is, of which project, who sent it back and why.
+  const sentBack = page.locator('[data-slot="today-sent-back-row"]', {
+    hasText: nameOf(info, "back"),
+  });
+  await expect(sentBack).toContainText(`${client} · Today reels · Sent back by `);
+  await expect(sentBack).toContainText(": The logo is wrong");
   // The rows come in their own chunk after the page: a tap before it hydrates reaches nothing.
   await expect(page.locator('[data-slot="today-client-work-rows"]')).toHaveAttribute(
     "data-ready",

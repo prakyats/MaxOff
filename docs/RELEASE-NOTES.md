@@ -4,6 +4,144 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.20.0: The calm People pages (`calm-people`)
+
+**Not released yet.** After v4.19.1. It ships on its own tag after its PR run, speed gate and the Owner's walk.
+
+**What ships (the Owner's approved pictures, 23 Dec 2026), for the Owner and the Admins:**
+- **People:** a status is said only when someone is not active. The list can be put in order by name, status or joining day. To an
+  Admin, a booking says its time and who booked it; its kind is the dot's colour.
+- **Everyone today** (the Owner) says where people are: Didn't end yesterday, Not started, On leave, Absent (proposed), Absent,
+  Present, In. No filters. A tap opens the person's Attendance, or their Leave when they are away.
+- **A person's page** (the Owner) opens on everything that waits about them, of any month, as many as in Approvals, and says each
+  fact about them once. Their leave goes by its dates and what waits is approved or rejected there. Their days are a line each.
+- **Their tasks from Month,** and Back returns to the month.
+- **The day opened from the calendar's month** has the same lines as the Day, with who booked whom ("by Asha").
+- **Fixed with it:** a half day beside a full day reads "1½ days", as in Month, not "2 days"; the browser's tab says "Leave" on a
+  person's leave; at large text a long name that asked for leave no longer pushes a day of the phone's calendar past the screen's edge.
+
+**What the Crew will notice:** nothing.
+
+**After the release, on its own:** nothing runs. One migration, two new reads for the Owner; no data changes.
+
+## v4.19.1: Settings' quiet rows on a laptop with a touchscreen (`calm-settings-touch-laptop`)
+
+**Not released yet.** As approved on 23 December, now on a touchscreen laptop too (your choice of 24 December). No migration.
+
+### What the Owner and Admins will notice
+- **On a laptop with a touchscreen** the rows of Task types, Job titles, Expenses, Custom fields and Templates are quiet too: the icons
+  show on the row under the mouse. With a finger, tap the row's ⋯ for the same actions. Tablets and phones are as they were.
+
+### What the Crew will notice
+- Nothing.
+
+## v4.19.0: The calm Attendance, Claims and Alerts (`calm-attendance`)
+
+**Not released yet.** After Uploads, Settings and the small repairs. Release candidate: `calm-attendance` at the head named in
+the READY FOR OWNER post. The Owner tags it after the walk (`docs/handoff/calm-attendance-owner-walk-script.md`).
+
+**What ships (the Owner's approved pictures, 23 Dec 2026):**
+- **Alerts, for the Owner and the Admins: a line an alert.** Who did what, by first name, then the one thing worth reading.
+  One person's alerts of one kind on one day are one line ("Asha added 5 projects"): a tap opens them in place, and each opens
+  its own record. Different answers never share a line. The amber hourglass stands on what still waits for you, until you decide
+  it; a leave request's alert then says why it was asked for.
+- **Alerts, for everyone:** All, Unread with its number, and Mark all read are one row. The two lines of an alert no longer run
+  into each other. The Crew's alerts say their whole text.
+- **Attendance › Leave requests (Admins, Crew):** what is coming up, the nearest first; then what is past; all the ones taken back
+  are one line at the end. A tap opens a request, with Change, Ask to cancel or Withdraw.
+- **Attendance › Attendance (Admins, Crew):** a line a day with its start and end, on the phone too, and a word only when the day
+  was not an ordinary one. **On a laptop, too, a day of the last week now takes an overtime note.**
+- **Claims › Extra work (Admins, Crew):** what they did comes first. Comp leave is one line; a tap lists each day granted.
+- **Claims › Expenses (Admins, Crew):** To be paid first, with its sum, then Waiting, Rejected and Paid, each saying how many. A
+  claim opens with its receipt. Everyone sees only their own claims, as before.
+- The Owner's view of one person's leave and days is as it was.
+
+**What the Crew will notice:** their leave, days and claims are shorter and in the order they need them. Withdraw, Change and Ask to
+cancel are in the request or claim they open. They can look at a receipt they sent.
+
+**After the release, on its own:** nothing runs. Three migrations, which only add. The Owner's end-of-day report, on the phone
+too, says "1 task completed", "1 deliverable done" and "1 waits for you" when there is one.
+
+## v4.18.0: One Uploads place, and the task page's new layout (`uploads-one-place`)
+
+**Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's walk
+(`docs/handoff/uploads-one-place-owner-walk-script.md`). The pictures were approved on 22 Dec 2026.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **A task on a laptop has two sides.** The work on the left; your next step at the top right, and under it Chat or
+  Details. The right side stays while you scroll. On a phone everything is where it was, with less on it.
+- **The first line says when and where:** a shoot's day, time and place without a tap.
+- **The status changes the moment you tap** Mark done, Approve or Request changes.
+- **Files have one place, "Uploads".** One button opens only the ways you can use. A file is one row from the pick to
+  Drive, with one ✕ that asks first.
+
+### What the Crew will notice
+- **Upload files** ("Add more" once there are some). A picked or dropped folder keeps its folders, and every file in it goes.
+- **MaxOff asks before it is closed while files are on their way,** on any screen.
+- **A stuck file no longer holds Mark done.** One that hasn't moved for 15 minutes says "Stuck"; add it again and it goes on.
+- **"12 files received by link":** how many came from outside, and nothing else. It stays under a version that was sent back.
+
+### What the Owner and Admins will notice
+- **An Admin can add files to a task they run** without being on it, and create its upload link.
+- **What came by the upload link belongs to the version:** counted, handed in, and ticked to redo like the others.
+- **Stop link asks first,** with a tick to tell whoever marks the task done that the files are in.
+- **"Has hand-in" is now "Takes files"** in Settings → Task types. On release day: off for Meeting, on for Shoot.
+
+### What happens on its own
+- A file that came damaged is sent again when it is added again. Once the good one is in, the damaged copy goes to Drive's
+  trash.
+- Two database changes. No file and no record is touched, except that files received by link before are placed in the
+  version they came for.
+
+### Also
+- **One very long word** in a task's name no longer makes Tasks by day wider than the phone.
+- **"Who's on it?" in New task** always asks who is free now, also after a task's ⋯ was opened for the same day.
+
+## v4.17.1: Small repairs (`small-repairs`)
+
+**Not released yet.** No new read, nothing looks different unless the fault was there. One migration, for the part nobody sees.
+
+- **All tasks, on a laptop:** all six columns are on the page. What is long takes a second line in its own column: an address goes on
+  under its time. Until now Type was cut off, and one long unbroken address pushed Primary owner and Client away too.
+- **Edit on a task opens at once.** Its form is fetched while the ⋯ menu is read, no longer after the tap.
+- **At a phone's largest text:** "Started working?" stays as wide as the phone, and in a review panel an answer stands under a long
+  label instead of a letter a line.
+- **On a laptop, a menu is as wide as its longest line.** In a project's Select, "Tick a stage" and "Edit" were as narrow as their
+  button, and most lines broke into two or three; a deliverable's ⋯ did it too.
+- **An Admin's Today:** a deliverable that was sent back says its project again, between the client and who sent it back. It went
+  missing with the calm Today (v4.11.0).
+- A menu's button that is greyed out while something is saved opens nothing.
+
+**Nothing to see, with it** (`task-rule-once`): the rule that says who may see a task looks up who is asking once, instead of in each
+of its conditions. The same people see the same tasks; long lists read less. One migration, `task_rule_once`: one function, replaced
+with the same signature and grants.
+
+## v4.17.0: The calm Settings (`calm-settings`)
+
+**Not released yet.** Ships on its own tag after its PR run, the speed gate and the Owner's short walk
+(`docs/handoff/calm-settings.md`). One migration, which only adds two reads.
+
+### What the Owner will notice
+- **Settings says what is set now.** Under each name: "Sunday · next Fri 25 Dec, Christmas", "7 types", "1.2 TB free of 2 TB".
+  Amber waits for you: "2 can't be reached · 3 emails held back today". On a laptop Help stands beside the lists.
+- **A tap on a row opens it.** Task types, Job titles, Expenses, Custom fields and Templates, on the phone too. On a laptop the
+  icons show on the row you point at; the other rows show a quiet ⋯.
+- **Notifications starts with who can't be reached,** each person once. Everyone else is one line, "Can be reached"; tap it to see
+  their device and last delivery.
+- **Emails held back by the daily limit move from Today to here,** as you asked on 23 December ("Move it to Settings"): today's and
+  yesterday's, always in view, with the limit that held them and whether you can change it. On Today they are gone, also as the
+  last line of Attention that the calm Approvals put back; the other things it put back stay.
+- **Holidays read "Fri 25 Dec".**
+
+### What Admins will notice
+- The same lines and the same rows on their four sections. Their Notifications page is as it was.
+
+### What the Crew will notice
+- Nothing.
+
+### What happens on its own
+- Nothing. No data is touched.
+
 ## v4.16.0: The calm Reports, with App speed (`calm-reports`)
 
 **Not released yet.** Right after v4.15.1, on its own tag. As approved on 23 December. No migration, and no figure, order or permission changes.

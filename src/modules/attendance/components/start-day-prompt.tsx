@@ -125,7 +125,12 @@ export function StartDayPrompt({ memberId, workDate }: { memberId: string; workD
             </DialogHeader>
             <div className="flex flex-col gap-2">
               <StartDayButton onStarted={() => close(() => router.refresh())} late={late} />
-              <Button variant="secondary" onClick={() => setView("leave")}>
+              {/* Its words wrap: on one line at very large text it pushed the sheet past the phone. */}
+              <Button
+                variant="secondary"
+                className="h-auto min-h-11 whitespace-normal md:min-h-8"
+                onClick={() => setView("leave")}
+              >
                 On leave today? Choose leave
               </Button>
               <Button variant="ghost" onClick={() => close()} data-slot="just-looking">

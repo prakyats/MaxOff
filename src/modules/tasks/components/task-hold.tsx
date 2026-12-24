@@ -2,6 +2,7 @@
 
 import { PauseIcon } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useEffect } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { ActionStatus } from "@/core/ui/action/action-status";
@@ -53,8 +54,8 @@ export function useResumeTask(facts: ResumeFacts) {
 }
 
 /**
- * The task page's hold line (v1.9 W8; the approved sample §1): amber, where "Nothing needed from
- * you now" stands while the task is on hold. "On hold since 24 Oct · Prishit: "Client hasn't sent
+ * The task page's hold line (v1.9 W8; the approved sample §1): amber, under the first line, in place
+ * of where the task stands while it is on hold. "On hold since 24 Oct · Prishit: "Client hasn't sent
  * the footage"", and **Resume**, its one button, for whoever may (the creator, the Owner). Those
  * on the task read why Start, Done and the ticks wait. Holds the new-deadline sheet.
  */
@@ -79,6 +80,8 @@ export function TaskHoldLine({
 }) {
   const { dialog, setDialog } = useTaskView();
   const resume = useResumeTask(facts);
+  // Resumed by someone else while its sheet was open: the next hold doesn't open it by itself.
+  useEffect(() => () => setDialog((open) => (open === "resume" ? null : open)), [setDialog]);
   return (
     <div
       role="status"

@@ -13,6 +13,7 @@ import {
   serviceSelect,
   storageStateFor,
   taskTypeId,
+  taskView,
   USERS,
 } from "./helpers";
 import { addISTDays, istInstant, todayIST } from "../src/core/time";
@@ -62,26 +63,14 @@ const STATIC_SCREENS: Screen[] = [
     "templates",
     "company",
     "custom-fields",
+    // Nothing on Today opens Thresholds since the emails held back moved to Notifications (23 Dec 2026).
+    "thresholds",
   ].map((section) => ({ path: `/settings/${section}`, parent: "/settings" })),
-  // Attention on the Owner's Today opens these two: back to Today from there (owner 22 Dec 2026).
-  ...["notifications", "thresholds"].map((section) => ({
-    path: `/settings/${section}`,
-    parent: "/settings",
-    fromToday: "/today",
-  })),
+  // Attention on the Owner's Today opens it: back to Today from there (owner 22 Dec 2026).
+  { path: "/settings/notifications", parent: "/settings", fromToday: "/today" },
   { path: "/tasks/all", parent: "/tasks" },
   { path: "/tasks/requests", parent: "/tasks" },
-  {
-    path: "/today/people",
-    parent: "/today",
-    view: async (page) => {
-      await page
-        .locator('[data-slot="people-filter"]')
-        .getByRole("link", { name: "Absent" })
-        .click();
-      await expect(page).toHaveURL(/\/today\/people\?group=absent$/);
-    },
-  },
+  { path: "/today/people", parent: "/today" },
   { path: "/clients/items", parent: "/today" },
   { path: "/clients/items/decide", parent: "/today" },
   { path: "/me/guide", parent: "/me" },
@@ -132,11 +121,8 @@ async function recordScreen(kind: RecordKind, project: string): Promise<Screen> 
       fromToday: "/today",
       view: async (page) => {
         await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
-        // A view (V5a: Activity is the header's History sheet now): Chat on a desktop, Details
-        // on a phone.
-        const other = (page.viewportSize()?.width ?? 1280) >= 768 ? "chat" : "details";
-        await page.locator(`[data-slot="task-tab"][data-view-tab="${other}"]`).click();
-        await expect(page.locator(`[data-slot="task-panel-${other}"]`)).toBeVisible();
+        await taskView(page, "details").click();
+        await expect(page.locator('[data-slot="task-panel-details"]')).toBeVisible();
       },
     };
   }

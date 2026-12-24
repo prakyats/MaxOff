@@ -4,6 +4,22 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* A laptop whose pointer is a mouse or a trackpad, with a touchscreen or without (owner 24 Dec 2026): for what
+   shows only on the row it points at (Settings' rows). On a tablet and a phone everything stays shown, since a
+   finger can't point. The keyboard's rules mean a laptop without touch (`finePointer()`, ARCHITECTURE §14.3). */
+@custom-variant pointing {
+  @media (hover: hover) and (pointer: fine) and (min-width: 48rem) {
+    @slot;
+  }
+}
+
+/* The same laptop when it has a touchscreen: a finger needs a button where the mouse needs none. */
+@custom-variant touch-laptop {
+  @media (hover: hover) and (pointer: fine) and (any-pointer: coarse) and (min-width: 48rem) {
+    @slot;
+  }
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
@@ -684,10 +700,6 @@
 [data-slot="person-avatar"][data-tone="none"] {
   background-color: var(--muted);
   color: var(--muted-foreground);
-}
-/* An overlap stack: each face after the first tucks 6 px under the one before. */
-[data-slot="avatar-stack"] > [data-slot="person-avatar"] + [data-slot="person-avatar"] {
-  margin-left: -6px;
 }
 /* An alert's row is its own shade (read, or one lighter unread): its avatar's ring follows it. */
 [data-slot="notification-row"] {

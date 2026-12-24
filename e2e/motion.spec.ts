@@ -82,14 +82,14 @@ const FORWARD = ["nav-forward:nav-slide-from-end", "nav-forward:nav-slide-to-sta
 const BACK = ["nav-back:nav-slide-from-start", "nav-back:nav-slide-to-end"];
 
 /**
- * From the full board under Today (`/today/people`, 6.2), one person: a drill-down to their leave,
- * `/people/<id>/leave`.
+ * From the full board under Today (`/today/people`, 6.2), one person: a drill-down to their attendance, or
+ * to their leave when they are away (owner 23 Dec 2026); their Leave tab, from there, is one view away.
  */
 async function openPersonFromToday(page: Page) {
   await page.goto("/today/people");
   await hydrated(page);
   await page.locator('[data-slot="board-row"]').first().click();
-  await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
+  await expect(page).toHaveURL(/\/people\/[^/]+\/(attendance|leave)$/);
 }
 
 /**
@@ -246,7 +246,7 @@ test.describe("installed: scroll is kept", () => {
     expect(y).toBeGreaterThan(1000);
 
     await row.click();
-    await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
+    await expect(page).toHaveURL(/\/people\/[^/]+\/(attendance|leave)$/);
     await backControl(page).click();
     await expect(page).toHaveURL(/\/today\/people$/);
     await near(page, y);
@@ -318,13 +318,13 @@ test.describe("switching a screen's tabs keeps its header and tabs", () => {
   test.describe("a person's history, for the Owner", () => {
     test.use({ storageState: storageStateFor("owner") });
 
-    test("requests → attendance → requests", async ({ page }) => {
+    test("the day's tab → month → leave", async ({ page }) => {
       await openPersonFromToday(page);
       const tabs = page.locator('[data-slot="person-tabs"]');
       await expect(pageHeader(page).getByRole("heading")).not.toHaveText("");
       await watchTabSwitch(page);
-      await tabs.getByRole("link", { name: "Attendance" }).click();
-      await expect(page).toHaveURL(/\/attendance$/);
+      await tabs.getByRole("link", { name: "Month" }).click();
+      await expect(page).toHaveURL(/\/month$/);
       await expect(page.locator('[data-slot="leave-pager"]')).toBeVisible();
       await tabs.getByRole("link", { name: "Leave" }).click();
       await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
@@ -348,7 +348,7 @@ test.describe("switching a screen's tabs keeps its header and tabs", () => {
         });
       });
       await page.locator('[data-slot="board-row"]').first().click();
-      await expect(page).toHaveURL(/\/people\/[^/]+\/leave$/);
+      await expect(page).toHaveURL(/\/people\/[^/]+\/(attendance|leave)$/);
       await expect(page.locator('[data-slot="person-tabs"]')).toBeVisible();
       await page.waitForLoadState("networkidle");
       const titles = await page.evaluate(

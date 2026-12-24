@@ -1872,12 +1872,14 @@ export type Database = {
           cleanup_error: string | null;
           cleanup_failed_at: string | null;
           created_at: string;
+          damaged_copies: string[];
           done_at: string | null;
           drive_checked_at: string | null;
           drive_file_id: string | null;
           drive_name: string | null;
           drive_parent_id: string | null;
           failed_reason: string | null;
+          google_limit_at: string | null;
           id: string;
           last_moved_at: string | null;
           left_out_at: string | null;
@@ -1911,12 +1913,14 @@ export type Database = {
           cleanup_error?: string | null;
           cleanup_failed_at?: string | null;
           created_at?: string;
+          damaged_copies?: string[];
           done_at?: string | null;
           drive_checked_at?: string | null;
           drive_file_id?: string | null;
           drive_name?: string | null;
           drive_parent_id?: string | null;
           failed_reason?: string | null;
+          google_limit_at?: string | null;
           id?: string;
           last_moved_at?: string | null;
           left_out_at?: string | null;
@@ -1950,12 +1954,14 @@ export type Database = {
           cleanup_error?: string | null;
           cleanup_failed_at?: string | null;
           created_at?: string;
+          damaged_copies?: string[];
           done_at?: string | null;
           drive_checked_at?: string | null;
           drive_file_id?: string | null;
           drive_name?: string | null;
           drive_parent_id?: string | null;
           failed_reason?: string | null;
+          google_limit_at?: string | null;
           id?: string;
           last_moved_at?: string | null;
           left_out_at?: string | null;
@@ -2095,7 +2101,7 @@ export type Database = {
       handin_redo: {
         Row: {
           created_at: string;
-          file_id: string;
+          file_id: string | null;
           id: string;
           move_claimed_at: string | null;
           move_error: string | null;
@@ -2106,10 +2112,11 @@ export type Database = {
           review_id: string;
           task_id: string;
           ticked_by: string;
+          upload_file_id: string | null;
         };
         Insert: {
           created_at?: string;
-          file_id: string;
+          file_id?: string | null;
           id?: string;
           move_claimed_at?: string | null;
           move_error?: string | null;
@@ -2120,10 +2127,11 @@ export type Database = {
           review_id: string;
           task_id: string;
           ticked_by: string;
+          upload_file_id?: string | null;
         };
         Update: {
           created_at?: string;
-          file_id?: string;
+          file_id?: string | null;
           id?: string;
           move_claimed_at?: string | null;
           move_error?: string | null;
@@ -2134,6 +2142,7 @@ export type Database = {
           review_id?: string;
           task_id?: string;
           ticked_by?: string;
+          upload_file_id?: string | null;
         };
         Relationships: [
           {
@@ -2176,6 +2185,13 @@ export type Database = {
             columns: ["ticked_by"];
             isOneToOne: false;
             referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "handin_redo_upload_file_id_fkey";
+            columns: ["upload_file_id"];
+            isOneToOne: false;
+            referencedRelation: "upload_files";
             referencedColumns: ["id"];
           },
         ];
@@ -5594,10 +5610,12 @@ export type Database = {
           session_uri_encrypted: string | null;
           size_bytes: number;
           state: string;
+          submission_id: string | null;
           task_id: string;
           updated_at: string;
           uploader_id: string;
           user_agent: string | null;
+          version: number | null;
         };
         Insert: {
           account_sub: string;
@@ -5627,10 +5645,12 @@ export type Database = {
           session_uri_encrypted?: string | null;
           size_bytes: number;
           state: string;
+          submission_id?: string | null;
           task_id: string;
           updated_at?: string;
           uploader_id: string;
           user_agent?: string | null;
+          version?: number | null;
         };
         Update: {
           account_sub?: string;
@@ -5660,10 +5680,12 @@ export type Database = {
           session_uri_encrypted?: string | null;
           size_bytes?: number;
           state?: string;
+          submission_id?: string | null;
           task_id?: string;
           updated_at?: string;
           uploader_id?: string;
           user_agent?: string | null;
+          version?: number | null;
         };
         Relationships: [
           {
@@ -5678,6 +5700,13 @@ export type Database = {
             columns: ["org_id"];
             isOneToOne: false;
             referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "upload_files_submission_id_fkey";
+            columns: ["submission_id"];
+            isOneToOne: false;
+            referencedRelation: "task_submissions";
             referencedColumns: ["id"];
           },
           {
@@ -6937,6 +6966,14 @@ export type Database = {
         };
         Returns: number;
       };
+      emails_held_back: {
+        Args: never;
+        Returns: {
+          cap: string;
+          held: number;
+          yesterday: boolean;
+        }[];
+      };
       emails_held_today: {
         Args: never;
         Returns: {
@@ -7097,6 +7134,10 @@ export type Database = {
           submission_id: string;
         }[];
       };
+      handin_damaged_put_away: {
+        Args: { p_drive_file_id: string; p_file_id: string; p_trashed: boolean };
+        Returns: undefined;
+      };
       handin_drive_check_claim: {
         Args: { p_file_ids: string[] };
         Returns: {
@@ -7130,6 +7171,7 @@ export type Database = {
         };
         Returns: string;
       };
+      handin_file_at_limit: { Args: { p_file_id: string }; Returns: undefined };
       handin_file_done: {
         Args: {
           p_drive_file_id: string;
@@ -7164,6 +7206,7 @@ export type Database = {
         Args: { p_file_id: string; p_on_behalf_of?: string };
         Returns: undefined;
       };
+      handin_file_no_room: { Args: { p_file_id: string }; Returns: undefined };
       handin_file_put_back: {
         Args: { p_file_id: string; p_on_behalf_of?: string };
         Returns: undefined;
@@ -7511,6 +7554,30 @@ export type Database = {
         Returns: string;
       };
       member_invite_refresh: { Args: { member_id: string }; Returns: string };
+      member_leave_page: {
+        Args: { p_limit: number; p_member: string; p_offset: number };
+        Returns: {
+          created_at: string;
+          credit_days: number;
+          decision_reason: string;
+          end_date: string;
+          half: string;
+          has_open_change: boolean;
+          id: string;
+          original_end: string;
+          original_start: string;
+          original_type: Database["public"]["Enums"]["leave_type"];
+          pair_id: string;
+          reason: string;
+          requests_cancellation: boolean;
+          source: string;
+          start_date: string;
+          state: Database["public"]["Enums"]["leave_state"];
+          supersedes_id: string;
+          total: number;
+          type: Database["public"]["Enums"]["leave_type"];
+        }[];
+      };
       member_next_booking: {
         Args: { after_date: string; days?: number };
         Returns: {
@@ -7666,10 +7733,15 @@ export type Database = {
           id: string;
           kind: string;
           link: string;
+          more: boolean;
+          one_actor: boolean;
+          record: string;
+          roster: string[];
           run_kinds: string[];
           run_size: number;
           run_unread: string[];
           title: string;
+          waiting: boolean;
         }[];
       };
       notifications_mark_all_read: { Args: never; Returns: number };
@@ -7686,9 +7758,34 @@ export type Database = {
       };
       onboarding_finish: { Args: { p_via: string }; Returns: boolean };
       own_comp_leave: { Args: never; Returns: Json };
+      own_leave_page: {
+        Args: { p_limit: number; p_offset: number };
+        Returns: {
+          created_at: string;
+          credit_days: number;
+          decision_reason: string;
+          end_date: string;
+          half: string;
+          has_open_change: boolean;
+          id: string;
+          original_end: string;
+          original_start: string;
+          original_type: Database["public"]["Enums"]["leave_type"];
+          pair_id: string;
+          reason: string;
+          requests_cancellation: boolean;
+          source: string;
+          start_date: string;
+          state: Database["public"]["Enums"]["leave_state"];
+          supersedes_id: string;
+          total: number;
+          type: Database["public"]["Enums"]["leave_type"];
+        }[];
+      };
       own_week: { Args: { from_date: string; to_date: string }; Returns: Json };
       owner_digest_preview: { Args: never; Returns: Json };
       owner_digest_weekly_preview: { Args: never; Returns: Json };
+      person_waiting: { Args: { p_member: string }; Returns: Json };
       project_activity: {
         Args: {
           before_at?: string;
@@ -8411,6 +8508,7 @@ export type Database = {
         Args: { ip_hash?: string; user_agent?: string };
         Returns: string;
       };
+      settings_overview: { Args: never; Returns: Json };
       task_acknowledge: {
         Args: { on_behalf_of?: string; task_id: string };
         Returns: string;

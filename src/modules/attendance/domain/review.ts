@@ -266,15 +266,6 @@ export type TodayBucket = (typeof TODAY_BUCKETS)[number];
 export const BOARD_BUCKETS = [...TODAY_BUCKETS, "absent"] as const;
 export type BoardBucket = (typeof BOARD_BUCKETS)[number];
 
-export const TODAY_BUCKET_LABELS: Record<BoardBucket, string> = {
-  waiting: "Waiting for a decision",
-  // "Not started" everywhere the Owner sees it (kickoff 6 decision 24, owner 2026-10-07).
-  not_chosen: "Not started",
-  present: "Present",
-  on_leave: "On leave",
-  absent: "Absent",
-};
-
 /** What today is counted by: the board's groups, and yesterday's days with no End day recorded. */
 export type TodayCount = BoardBucket | "end_not_recorded";
 
@@ -415,33 +406,6 @@ export function summariseToday(
     return list.length > 0 ? [{ bucket, people: list }] : [];
   });
   return { isDayOff, counts, in: inToday, board };
-}
-
-/** The status word on a board row: the day's outcome or choice, never a raw state. */
-export function boardStatus(person: TodayPerson, bucket: BoardBucket): string {
-  if (bucket === "waiting") {
-    return person.submittedChoice
-      ? STATUS_LABELS[person.submittedChoice]
-      : `${STATUS_LABELS.absent} (proposed)`;
-  }
-  if (bucket === "on_leave") {
-    const status = person.finalStatus ?? person.leaveType;
-    return status ? STATUS_LABELS[status] : STATUS_LABELS.leave;
-  }
-  if (bucket === "not_chosen") return "Not started";
-  if (bucket === "absent") return STATUS_LABELS.absent;
-  return STATUS_LABELS.present;
-}
-
-/** The day's start and end (the Start day and End day taps) and its flags, for the board row's second line. */
-export function boardDetail(person: TodayPerson): string {
-  const parts: string[] = [];
-  if (person.startedAt) parts.push(`Started ${clockTime(person.startedAt)}`);
-  if (person.endedAt) parts.push(`Ended ${clockTime(person.endedAt)}`);
-  if (person.endNotRecorded) parts.push("End not recorded");
-  if (person.overtimeFlag) parts.push("Overtime");
-  if (person.isDayOff && person.startedAt) parts.push("Day off");
-  return parts.join(" · ") || (person.jobTitle ?? "");
 }
 
 /** One person's waiting days, folded into one row on the Owner's Today (L8). */

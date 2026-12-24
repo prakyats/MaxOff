@@ -79,7 +79,7 @@ async function linkAddress(linkId: string, copy: boolean, key: Uint8Array): Prom
   if (!sealed) {
     throw new AppError(
       "INVALID_STATE",
-      "This link was made with an older key and no longer works. Make a new link.",
+      "This upload link no longer works. Stop it, then create a new one.",
     );
   }
   return uploadLinkUrl(await appOrigin(), token);

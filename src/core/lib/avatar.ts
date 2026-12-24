@@ -47,9 +47,3 @@ export type AvatarSize = (typeof AVATAR_SIZES)[number];
 export function avatarVariant(size: AvatarSize): "thumb" | "preview" {
   return size === 64 ? "preview" : "thumb";
 }
-
-/** An overlap stack: at most `max` faces, then "+n" for the rest (none when they all fit). */
-export function avatarStack<T>(people: readonly T[], max = 3): { shown: T[]; more: number } {
-  if (people.length <= max) return { shown: [...people], more: 0 };
-  return { shown: people.slice(0, max), more: people.length - max };
-}

@@ -22,12 +22,16 @@ export type EnvSource = Readonly<Record<string, string | undefined>>;
 export type DriveApp = "main" | "personal";
 export type DriveClient = { clientId: string; clientSecret: string };
 
+const CLIENT_ID_END = /\.apps\.googleusercontent\.com$/;
 const clientId = (name: string) =>
+  z.string().trim().regex(CLIENT_ID_END, `${name} must be a web client id`);
+/** A client id here means the two were pasted into each other's box: both are named, not the id alone. */
+const clientSecret = (name: string) =>
   z
     .string()
     .trim()
-    .regex(/\.apps\.googleusercontent\.com$/, `${name} must be a web client id`);
-const clientSecret = (name: string) => z.string().trim().min(10, `${name} is too short`);
+    .min(10, `${name} is too short`)
+    .refine((value) => !CLIENT_ID_END.test(value), `${name} is a client id`);
 
 const driveEnvSchema = z.object({
   [GOOGLE_OAUTH_CLIENT_ID]: clientId(GOOGLE_OAUTH_CLIENT_ID),

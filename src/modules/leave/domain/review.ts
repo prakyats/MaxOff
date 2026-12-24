@@ -47,19 +47,22 @@ export type PendingLeave = {
   pair?: { compHalf: LeaveHalf; partnerId: string } | null;
 };
 
+/** One that waits, on its person's own page, which names them itself. */
+export type PersonPendingLeave = Omit<PendingLeave, "memberName" | "memberAvatarFileId">;
+
 /**
  * v2.0.1: a waiting split day is **one** row (WORKFLOWS §2: the Owner decides it as one): the two
  * halves sharing a `pair_id` become the comp half's row, marked with `pair`, in the comp half's
  * place. A half whose partner is not waiting (a holiday cancelled the comp half) stays a row of
  * its own, so nothing waiting is hidden.
  */
-export function mergePendingPairs(requests: readonly PendingLeave[]): PendingLeave[] {
-  const byPair = new Map<string, PendingLeave[]>();
+export function mergePendingPairs<T extends PersonPendingLeave>(requests: readonly T[]): T[] {
+  const byPair = new Map<string, T[]>();
   for (const request of requests) {
     if (request.pairId)
       byPair.set(request.pairId, [...(byPair.get(request.pairId) ?? []), request]);
   }
-  return requests.flatMap((request): PendingLeave[] => {
+  return requests.flatMap((request): T[] => {
     const halves = request.pairId ? (byPair.get(request.pairId) ?? []) : [];
     if (halves.length !== 2) return [request];
     const lead = halves.find((half) => half.creditDays) ?? halves[0];
@@ -75,7 +78,7 @@ export function pendingPairTitle(compHalf: LeaveHalf): string {
 }
 
 /** "Leave · 3 days", "Cancel leave · 2 days", "Change to half day · morning off". */
-export function pendingLeaveTitle(request: PendingLeave): string {
+export function pendingLeaveTitle(request: PersonPendingLeave): string {
   if (request.pair) return pendingPairTitle(request.pair.compHalf);
   if (request.requestsCancellation) return `Cancel ${leaveTitle(request).toLowerCase()}`;
   if (request.original) return `Change to ${leaveTitle(request).toLowerCase()}`;

@@ -1,11 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { startHandinFile } from "../actions/background";
+import {
+  failHandinFile,
+  finishHandinFile,
+  leaveOutHandinFile,
+  reportHandinProgress,
+  startHandinFile,
+} from "../actions/background";
 import * as repo from "../data/handin";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/core/permissions/server", () => ({ assertPermission: vi.fn(async () => undefined) }));
-vi.mock("../data/handin", () => ({ startFile: vi.fn() }));
+vi.mock("@/core/permissions/server", () => ({
+  assertPermission: vi.fn(async () => ({ id: KAVYA })),
+}));
+vi.mock("../data/handin", () => ({
+  startFile: vi.fn(),
+  reportProgress: vi.fn(),
+  markFailed: vi.fn(),
+  finishFile: vi.fn(async () => "done"),
+  leaveOut: vi.fn(),
+}));
+
+const KAVYA = "11111111-1111-4111-8111-111111111111";
+const ASHA = "22222222-2222-4222-8222-222222222222";
 
 const FILE = {
   taskId: "7d5f1c3e-8a52-4b17-9a0e-3a3f1c9b2d10",
@@ -40,5 +57,25 @@ describe("a hand-in file's name (v7.5)", () => {
       });
     }
     expect(repo.startFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("whose files they are (v5.5: the next person to sign in on a shared laptop)", () => {
+  const fileId = "9a5f1c3e-8a52-4b17-9a0e-3a3f1c9b2d10";
+  const calls = [
+    ["start", startHandinFile, FILE, "startFile"],
+    ["progress", reportHandinProgress, { fileId, bytes: 5 }, "reportProgress"],
+    ["fail", failHandinFile, { fileId, reason: "gave_up" }, "markFailed"],
+    ["finish", finishHandinFile, { fileId, driveFileId: "abc", localMd5: null }, "finishFile"],
+    ["leave out", leaveOutHandinFile, { fileId, onBehalfOf: null }, "leaveOut"],
+  ] as const;
+
+  it.each(calls)("%s: not for somebody else's session", async (_, run, input, asks) => {
+    vi.mocked(repo[asks]).mockClear();
+    await expect(run({ ...input, viewerId: ASHA })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(repo[asks]).not.toHaveBeenCalled();
+    await run({ ...input, viewerId: KAVYA });
+    expect(repo[asks]).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(vi.mocked(repo[asks]).mock.calls)).not.toContain(KAVYA);
   });
 });

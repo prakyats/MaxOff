@@ -11,15 +11,6 @@ import { byStart, type DayEvent } from "./my-day";
 
 // "Needs you" (people) ------------------------------------------------------------------------------
 
-/** The board's buckets, as the attendance module names them (`BOARD_BUCKETS`). */
-export type PeopleBucket = "waiting" | "not_chosen" | "present" | "on_leave" | "absent";
-
-export type BoardPerson = {
-  memberId: string;
-  endNotRecorded: boolean;
-  overtimeFlag: boolean;
-};
-
 /**
  * The Owner's Today shows exceptions only (kickoff 6 decision 24, owner 2026-10-07): what is
  * overdue, waiting or wrong; a count rather than a list where possible, one tap to the list;
@@ -37,46 +28,6 @@ export const OWNER_NEEDS_YOU_EMPTY = "Nothing needs you right now.";
 
 /** How many waiting items the Owner's "Needs you" shows before "See all N" (decision 5). */
 export const OWNER_APPROVALS_SHOWN = 5;
-
-/**
- * The full board's filters (a count on Today opens the board on its group). `end_not_recorded`
- * (decision 24) is not a group of the board but a flag on a person: the board keeps its groups
- * and shows only the people whose end of day was not recorded.
- */
-export const PEOPLE_GROUPS = [
-  "all",
-  "not_chosen",
-  "present",
-  "on_leave",
-  "absent",
-  "waiting",
-  "end_not_recorded",
-] as const;
-export type PeopleGroup = (typeof PEOPLE_GROUPS)[number];
-
-export function parsePeopleGroup(value: string | string[] | undefined): PeopleGroup {
-  const first = Array.isArray(value) ? value[0] : value;
-  return (PEOPLE_GROUPS as readonly string[]).includes(first ?? "")
-    ? (first as PeopleGroup)
-    : "all";
-}
-
-/** The board narrowed to a group: by its bucket, or by the "end not recorded" flag (decision 24). */
-export function boardForGroup<T extends BoardPerson>(
-  board: readonly { bucket: PeopleBucket; people: readonly T[] }[],
-  group: PeopleGroup,
-): { bucket: PeopleBucket; people: T[] }[] {
-  if (group === "all") return board.map((entry) => ({ ...entry, people: [...entry.people] }));
-  if (group === "end_not_recorded") {
-    return board.flatMap((entry) => {
-      const people = entry.people.filter((person) => person.endNotRecorded);
-      return people.length > 0 ? [{ bucket: entry.bucket, people }] : [];
-    });
-  }
-  return board.flatMap((entry) =>
-    entry.bucket === group ? [{ bucket: entry.bucket, people: [...entry.people] }] : [],
-  );
-}
 
 // Today's tasks ---------------------------------------------------------------------------------------
 
@@ -334,30 +285,6 @@ export function leaveWindow(
     }
   }
   return { from: today, to };
-}
-
-// Emails held back today (decision 23) ---------------------------------------------------------------
-
-export type HeldEmails = { orgCap: number; memberCap: number };
-
-/**
- * "5 emails held back today" and the limit that held them, with what can be done about it: the
- * per-person one is set in Thresholds, where the row opens; the email plan's own daily limit can't be
- * changed here. One limit is named alone, both with their counts. Null when none were held.
- */
-export function heldEmailsLine(held: HeldEmails): { title: string; fact: string } | null {
-  const { memberCap, orgCap } = held;
-  const total = memberCap + orgCap;
-  if (total === 0) return null;
-  return {
-    title: `${total} ${total === 1 ? "email" : "emails"} held back today`,
-    fact:
-      memberCap > 0 && orgCap > 0
-        ? `${memberCap} by the per-person limit (change it in Thresholds) · ${orgCap} by the email plan's, which can't be changed here`
-        : memberCap > 0
-          ? "By the per-person limit (change it in Thresholds)"
-          : "By the email plan's limit, which can't be changed here",
-  };
 }
 
 // The events strip (decision 12) -----------------------------------------------------------------------

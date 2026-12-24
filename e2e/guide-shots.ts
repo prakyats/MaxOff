@@ -10,6 +10,7 @@ import {
   serviceRest,
   serviceSelect,
   serviceUpdate,
+  uploadsReady,
   USERS,
 } from "./helpers";
 
@@ -376,7 +377,7 @@ const heldProject = (demo: DemoIds) => `/clients/${demo.clientId}/projects/${dem
 const taskOnPage = (page: Page) => new URL(page.url()).pathname.split("/").pop() ?? "";
 
 /**
- * The Uploads card's pictures (v4.5): the studio's Drive "connected" (a placeholder the screen never
+ * The Uploads place's pictures (v4.5, v5.5): the studio's Drive "connected" (a placeholder the screen never
  * opens), the task's upload rows cleared, then a link (sealed with a placeholder hash: nobody uploads
  * through it) and three uploaders as on the approved sample. Local stack only (`serviceRest`).
  */
@@ -479,41 +480,46 @@ async function uploadState(page: Page, withLink: boolean): Promise<void> {
     }
   }
   await page.reload();
-  await page.locator('[data-slot="uploads-card"][data-live]').waitFor();
+  await uploadsReady(page);
 }
 
 function uploadShots(role: "owner" | "admin"): GuideShot[] {
-  const card = (page: Page) => page.locator('[data-slot="uploads-card"]:visible');
+  const card = (page: Page) => page.locator('[data-slot="uploads-place"]:visible');
   return [
     {
       id: `${role}/upload-get`,
       path: (demo) => `/tasks/${demo.tasks.notNoted}`,
       prepare: (page) => uploadState(page, false),
-      highlight: (page) => card(page).getByRole("button", { name: "Get upload link" }),
+      highlight: (page) => card(page).locator('[data-slot="uploads-button"]'),
       crop: card,
-      alt: "A task's Uploads card before any link, with Get upload link highlighted.",
+      alt: "A task's Uploads before anything is in, with its one button highlighted.",
     },
     {
       id: `${role}/upload-card`,
       path: (demo) => `/tasks/${demo.tasks.notNoted}`,
       prepare: (page) => uploadState(page, true),
-      highlight: (page) => card(page).locator('[data-uploader="Alex"]'),
+      highlight: (page) => card(page).locator('[data-slot="uploads-sender"]', { hasText: "Alex" }),
       crop: card,
       badge: 3,
-      alt: "The Uploads card with three people sending files; Alex's row, marked Stuck, is highlighted.",
+      alt: "Uploads with three people sending files by the link; Alex's row, marked Stuck, is highlighted.",
     },
     {
       id: `${role}/upload-received`,
       path: (demo) => `/tasks/${demo.tasks.notNoted}`,
       prepare: async (page) => {
         await uploadState(page, true);
-        await page.locator('[data-slot="uploads-received"]:visible').click();
+        await card(page)
+          .locator('[data-slot="uploads-sender"]')
+          .first()
+          .getByRole("button")
+          .click();
+        await page.locator('[data-slot="uploads-stop-link"]:visible').click();
       },
       highlight: (page) =>
-        layer(page).getByRole("button", { name: /^(Received, mark Done|Files received)$/ }),
-      crop: layer,
+        page.getByRole("alertdialog").getByRole("button", { name: /^Stop link/ }),
+      crop: (page) => page.getByRole("alertdialog"),
       badge: 4,
-      alt: "The All files received sheet: the files and people, a file still uploading, and its button highlighted.",
+      alt: "Stop the upload link? with its tick to tell whoever marks the task done, and its button highlighted.",
     },
   ];
 }
@@ -819,11 +825,19 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     alt: "The Request leave form for a full day of ½ comp + ½ leave, with Comp half and its Comp in the morning and Comp in the afternoon cards highlighted.",
   },
   {
+    // No line has a button (owner 23 Dec 2026): the request is opened first.
     id: "staff/leave-list",
     path: "/leave",
-    highlight: (page) => button(page, "Withdraw"),
-    crop: main,
-    alt: "Leave requests with a waiting request and its Withdraw button highlighted.",
+    prepare: async (page) => {
+      const waiting = page
+        .locator('[data-slot="leave-row"]')
+        .filter({ has: page.locator('[data-slot="waiting-sign"]') });
+      await waiting.first().click();
+      await layer(page).waitFor();
+    },
+    highlight: (page) => layer(page).getByRole("button", { name: "Withdraw", exact: true }),
+    crop: layer,
+    alt: "A waiting leave request opened, with its Withdraw button highlighted.",
   },
   {
     id: "staff/attendance-tab",
@@ -1190,9 +1204,9 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/everyone-today",
     path: "/today/people",
-    highlight: (page) => slot(page, "people-filter"),
+    highlight: (page) => slot(page, "board-row").first(),
     crop: main,
-    alt: "Everyone today with the filter highlighted.",
+    alt: "Everyone today, by where people are, with a person's row highlighted.",
   },
   {
     id: "owner/approvals",
@@ -1238,7 +1252,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     id: "owner/person-attendance",
     path: (demo) => `/people/${demo.staffId}/attendance`,
     highlight: (page) =>
-      main(page).getByRole("row").filter({ hasText: "Left early, not answered" }).first(),
+      slot(page, "person-day").filter({ hasText: "Left early, not answered" }).first(),
     crop: main,
     alt: "A person's Attendance tab with today's row highlighted: started late, Late 22 min with the reason, Left early, not answered.",
   },
@@ -1325,7 +1339,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     path: (demo) => `/people/${demo.staffId}/leave`,
     highlight: (page) => slot(page, "grant-comp-leave"),
     crop: main,
-    alt: "A person's Leave tab with the Grant comp leave button highlighted.",
+    alt: "A person's Leave tab with Grant on the comp leave line highlighted.",
   },
   {
     id: "owner/clients",
@@ -1561,6 +1575,8 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/delete-unused",
     path: "/settings/job-titles",
+    // The icons show on the row that has the keyboard, or the pointer (which a picture keeps away).
+    prepare: (page) => button(page, "Rename Graphic Designer").focus(),
     highlight: (page) => button(page, "Delete Graphic Designer"),
     crop: main,
     alt: "Job titles with a row's red Delete highlighted.",

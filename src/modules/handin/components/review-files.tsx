@@ -109,11 +109,15 @@ export function ReviewFiles({ handin, reads }: { handin: HandinRef; reads: Handi
     : undefined;
   // Read, but this version is not in it: as good as not read, never "no files".
   const failed = read !== undefined && version === undefined;
-  // What the count counts: in Drive, or removed there since.
-  const files = (version?.files ?? []).filter(
-    (file) => file.state === "done" || file.state === "missing_in_drive",
+  // What the count counts: handed in with the version, in Drive or removed there since; those that came by the
+  // upload link too, unless they came after Mark done.
+  const files = (version?.files ?? []).filter((file) => file.handedIn);
+  // The read lists the first 200 that came by link, and says how many there are.
+  const unlisted = Math.max(
+    0,
+    (version?.link?.files ?? 0) - files.filter((file) => file.link).length,
   );
-  const total = version ? files.length : count;
+  const total = version ? files.length + unlisted : count;
   if (total === 0) return null;
   const folds = !all && total > SHOWN + 1;
   return (
@@ -215,6 +219,8 @@ export function ReviewFiles({ handin, reads }: { handin: HandinRef; reads: Handi
                 <ChevronDownIcon aria-hidden className="text-faint size-4 shrink-0" />
               </button>
             </li>
+          ) : unlisted > 0 ? (
+            <li className={cn("text-muted-foreground", FILE_ROW)}>{unlisted} more in Drive</li>
           ) : null}
         </ul>
       )}

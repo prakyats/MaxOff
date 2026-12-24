@@ -24,6 +24,7 @@ import {
   SheetTrigger,
 } from "@/core/ui/primitives/sheet";
 
+import { useFingerMark } from "./finger-mark";
 import { CARD_ROW_TRAILING } from "./row-metrics";
 
 const Archive = ICONS.archive;
@@ -90,21 +91,51 @@ export type ListRowMove = {
 };
 
 /**
- * A Settings row's actions (C3, C4, P2). **Laptop** (`md` up): grey icon buttons, Move up and
- * Move down (when the list has an order), Edit (or Rename) and Archive. **Phone**: one 44 px ⋯
- * that opens a bottom sheet with the same actions as full-width rows, so a 375 px row never packs
- * four targets beside a name (ARCHITECTURE §14.1), and moving stays possible with a thumb
- * (Move up / Move down keep the sheet open, as ReorderNameList's menu does). **The one Settings
- * list pattern is Edit · Archive** (D6, v1.8 V4; named Archive again with the archive box, owner
- * 2026-10-21, PP-templates-2): the row's icon is grey (C3); its question is the caller's
- * `ConfirmDialog`, whose named "Archive ‹name›" is the neutral `primary` (archive is never red), and
- * its toast offers Undo, and `ArchivedSection` (below) restores it later. A row that can be looked at (templates) also has Preview, a
- * labelled button at every width, since anyone who may open the list may preview.
+ * The icons of a row that opens (`edit`), where there is a pointer: only on the row it points at, or that has
+ * the keyboard on it. Not to be pressed while they can't be seen, so nothing lands on a bin nobody saw.
+ */
+const QUIET_ICONS =
+  "pointing:pointer-events-none pointing:opacity-0 transition-opacity in-[html:not([data-finger])]:group-hover/row:pointer-events-auto in-[html:not([data-finger])]:group-hover/row:opacity-100 group-has-[:focus-visible:not([data-slot=row-menu])]/row:pointer-events-auto group-has-[:focus-visible:not([data-slot=row-menu])]/row:opacity-100";
+
+/**
+ * The ⋯ on a laptop with a touchscreen: the quiet sign as a real button for a finger, in the icons' place at the
+ * row's end, and gone while they show (`useFingerMark` tells a finger from the mouse). The keyboard has the icons.
+ */
+const TOUCH_LAPTOP_MENU =
+  "touch-laptop:absolute touch-laptop:inset-y-0 touch-laptop:right-0 touch-laptop:my-auto touch-laptop:inline-flex touch-laptop:size-11 touch-laptop:text-muted-foreground touch-laptop:in-[html:not([data-finger])]:group-hover/row:pointer-events-none touch-laptop:in-[html:not([data-finger])]:group-hover/row:opacity-0 touch-laptop:group-has-[:focus-visible:not([data-slot=row-menu])]/row:invisible";
+
+/** One action of the ⋯'s sheet: a finger's size on a laptop too, where only a finger opens it. */
+const SHEET_ACTION = "w-full justify-start touch-laptop:min-h-11";
+
+/**
+ * A Settings row's actions (C3, C4, P2; the calm rows, owner 23 Dec 2026). **The row itself opens** what
+ * Edit (or Rename) opens, on a phone and a laptop alike: `row-open` lies over the whole row, the first stop
+ * for the keyboard, under the row's other controls. It is there only with `edit`, so only for whoever may
+ * change the row.
+ *
+ * **Laptop** (`md` up): grey icon buttons, Move up and Move down (when the list has an order), Edit (or
+ * Rename), Archive and the Owner's Delete. Where there is a pointer they show on the row it points at and on
+ * the one that has the keyboard, and every other row shows a quiet ⋯ in their place: a sign, not a button.
+ * On a laptop with a touchscreen too the ⋯ is a button for a finger, which opens the phone's sheet (owner
+ * 24 Dec 2026). Where nothing can point (a tablet) the icons stay on every row. The pencil is the row's own twin for
+ * the pointer: the keyboard and a screen reader have the row, once.
+ *
+ * **Phone**: one 44 px ⋯ that opens a bottom sheet with the same actions as full-width rows, so a 375 px row
+ * never packs four targets beside a name (ARCHITECTURE §14.1), and moving stays possible with a thumb
+ * (Move up / Move down keep the sheet open, as ReorderNameList's menu does).
+ *
+ * **The one Settings list pattern is Edit · Archive** (D6, v1.8 V4; named Archive again with the archive
+ * box, owner 2026-10-21, PP-templates-2): the row's icon is grey (C3); its question is the caller's
+ * `ConfirmDialog`, whose named "Archive ‹name›" is the neutral `primary` (archive is never red), and its toast
+ * offers Undo, and `ArchivedSection` (below) restores it later. A row that can be looked at (templates) also has
+ * Preview, a labelled button on every row and at every width, since anyone who may open the list may preview.
  *
  * **Delete** (v1.8 V5a 6b, owner 2026-10-22) is the Owner's only, so a caller passes `onDelete` for
  * the Owner alone: the row keeps Edit · Archive · Delete. Delete is permanent, yet it stays grey
  * before its confirmation (a quiet grey bin on a laptop, a plain `secondary` row in the phone
  * sheet): red belongs to the confirmation's named "Delete ‹name›", the red `danger` commit, only.
+ *
+ * The row it stands in is a `SETTINGS_ROW` (`row-metrics.ts`).
  */
 export function ListRowActions({
   name,
@@ -137,189 +168,221 @@ export function ListRowActions({
   onDelete?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  useFingerMark();
   function choose(then: () => void) {
     setOpen(false);
     then();
   }
   return (
-    <div className={cn("flex items-center", CARD_ROW_TRAILING)}>
-      {preview ? (
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-11"
-          aria-label={`Preview ${name}`}
-          title={preview.title}
-          onClick={preview.onSelect}
-        >
-          <EyeIcon aria-hidden />
-          Preview
-        </Button>
-      ) : null}
-      {onRestore ? (
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-11"
-          aria-label={`Restore ${name}`}
-          onClick={onRestore}
-          data-slot="list-row-restore"
-        >
-          <RotateCcwIcon aria-hidden />
-          Restore
-        </Button>
-      ) : null}
-      {move ? (
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`Move ${name} up`}
-            disabled={move.first || move.disabled}
-            onClick={() => move.onMove("up")}
-            className="hidden md:inline-flex"
-          >
-            <ChevronUpIcon aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`Move ${name} down`}
-            disabled={move.last || move.disabled}
-            onClick={() => move.onMove("down")}
-            className="hidden md:inline-flex"
-          >
-            <ChevronDownIcon aria-hidden />
-          </Button>
-        </>
-      ) : null}
+    <>
       {edit ? (
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="icon"
+          data-slot="row-open"
           aria-label={`${edit.label} ${name}`}
-          title={`${edit.label} ${name}`}
           onClick={edit.onSelect}
-          className="hidden md:inline-flex"
-        >
-          <PencilIcon aria-hidden />
-        </Button>
+          className="pressable-row focus-visible:ring-ring absolute inset-0 outline-none group-first/row:rounded-t-lg group-last/row:rounded-b-lg focus-visible:ring-2 focus-visible:ring-inset"
+        />
       ) : null}
-      {onArchive ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={`Archive ${name}`}
-          title={`Archive ${name}`}
-          onClick={onArchive}
-          className="hidden md:inline-flex"
-        >
-          <Archive aria-hidden />
-        </Button>
-      ) : null}
-      {onDelete ? (
-        // A quiet grey bin (owner, V5b preview): red belongs to the confirmation's commit only
-        // (the colour rule); a 44 px target.
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={`Delete ${name}`}
-          title={`Delete ${name}`}
-          onClick={onDelete}
-          className="text-muted-foreground ml-1 hidden size-11 md:inline-flex"
-        >
-          <Trash2Icon aria-hidden />
-        </Button>
-      ) : null}
-      {move || edit || onArchive || onDelete ? (
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={`Actions for ${name}`}
-              className="md:hidden"
-            >
-              <MoreHorizontalIcon aria-hidden />
-            </Button>
-          </SheetTrigger>
-          <SheetContent
-            side="bottom"
-            data-slot={slot}
-            className="rounded-t-sheet gap-3 pb-[calc(1.5rem+var(--app-safe-bottom))]"
+      {/* Over the row's own button; between its controls a tap still reaches the row. */}
+      <div
+        className={cn(
+          "pointer-events-none relative z-[1] flex items-center *:pointer-events-auto",
+          CARD_ROW_TRAILING,
+        )}
+      >
+        {preview ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11"
+            aria-label={`Preview ${name}`}
+            title={preview.title}
+            onClick={preview.onSelect}
           >
-            <div
-              aria-hidden
-              className="bg-border pointer-events-none absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full"
-            />
-            <SheetHeader className="pt-3 pr-12 pb-0">
-              <SheetTitle>{name}</SheetTitle>
-              <SheetDescription className="sr-only">{kind} actions</SheetDescription>
-            </SheetHeader>
-            <div className="flex flex-col gap-2 px-4">
-              {move ? (
-                <>
+            <EyeIcon aria-hidden />
+            Preview
+          </Button>
+        ) : null}
+        {onRestore ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11"
+            aria-label={`Restore ${name}`}
+            onClick={onRestore}
+            data-slot="list-row-restore"
+          >
+            <RotateCcwIcon aria-hidden />
+            Restore
+          </Button>
+        ) : null}
+        {move || edit || onArchive || onDelete ? (
+          // One box, so a tap on an arrow that is off (the first row's Move up, or while a move is on its
+          // way) stops here and never opens the row beneath. An archived row opens nothing: its bin stays.
+          <div
+            data-slot="row-icons"
+            className={cn("hidden items-center md:flex", edit && QUIET_ICONS)}
+          >
+            {move ? (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Move ${name} up`}
+                  disabled={move.first || move.disabled}
+                  onClick={() => move.onMove("up")}
+                >
+                  <ChevronUpIcon aria-hidden />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Move ${name} down`}
+                  disabled={move.last || move.disabled}
+                  onClick={() => move.onMove("down")}
+                >
+                  <ChevronDownIcon aria-hidden />
+                </Button>
+              </>
+            ) : null}
+            {edit ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-hidden
+                tabIndex={-1}
+                title={`${edit.label} ${name}`}
+                onClick={edit.onSelect}
+              >
+                <PencilIcon aria-hidden />
+              </Button>
+            ) : null}
+            {onArchive ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`Archive ${name}`}
+                title={`Archive ${name}`}
+                onClick={onArchive}
+              >
+                <Archive aria-hidden />
+              </Button>
+            ) : null}
+            {onDelete ? (
+              // A quiet grey bin (owner, V5b preview): red belongs to the confirmation's commit only
+              // (the colour rule); a 44 px target.
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`Delete ${name}`}
+                title={`Delete ${name}`}
+                onClick={onDelete}
+                className="text-muted-foreground ml-1 size-11"
+              >
+                <Trash2Icon aria-hidden />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {move || edit || onArchive || onDelete ? (
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`Actions for ${name}`}
+                data-slot="row-menu"
+                className={cn("md:hidden", edit && TOUCH_LAPTOP_MENU)}
+              >
+                <MoreHorizontalIcon aria-hidden />
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              side="bottom"
+              data-slot={slot}
+              className="rounded-t-sheet touch-laptop:mx-auto touch-laptop:max-w-md gap-3 pb-[calc(1.5rem+var(--app-safe-bottom))]"
+            >
+              <div
+                aria-hidden
+                className="bg-border pointer-events-none absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full"
+              />
+              <SheetHeader className="pt-3 pr-12 pb-0">
+                <SheetTitle>{name}</SheetTitle>
+                <SheetDescription className="sr-only">{kind} actions</SheetDescription>
+              </SheetHeader>
+              <div className="flex flex-col gap-2 px-4">
+                {move ? (
+                  <>
+                    <Button
+                      variant="secondary"
+                      className={SHEET_ACTION}
+                      disabled={move.first || move.disabled}
+                      onClick={() => move.onMove("up")}
+                    >
+                      <ChevronUpIcon aria-hidden />
+                      Move up
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className={SHEET_ACTION}
+                      disabled={move.last || move.disabled}
+                      onClick={() => move.onMove("down")}
+                    >
+                      <ChevronDownIcon aria-hidden />
+                      Move down
+                    </Button>
+                  </>
+                ) : null}
+                {edit ? (
                   <Button
                     variant="secondary"
-                    className="w-full justify-start"
-                    disabled={move.first || move.disabled}
-                    onClick={() => move.onMove("up")}
+                    className={SHEET_ACTION}
+                    onClick={() => choose(edit.onSelect)}
                   >
-                    <ChevronUpIcon aria-hidden />
-                    Move up
+                    <PencilIcon aria-hidden />
+                    {edit.label}
                   </Button>
+                ) : null}
+                {onArchive ? (
                   <Button
                     variant="secondary"
-                    className="w-full justify-start"
-                    disabled={move.last || move.disabled}
-                    onClick={() => move.onMove("down")}
+                    className={SHEET_ACTION}
+                    onClick={() => choose(onArchive)}
                   >
-                    <ChevronDownIcon aria-hidden />
-                    Move down
+                    <Archive aria-hidden />
+                    Archive
                   </Button>
-                </>
-              ) : null}
-              {edit ? (
-                <Button
-                  variant="secondary"
-                  className="w-full justify-start"
-                  onClick={() => choose(edit.onSelect)}
-                >
-                  <PencilIcon aria-hidden />
-                  {edit.label}
-                </Button>
-              ) : null}
-              {onArchive ? (
-                <Button
-                  variant="secondary"
-                  className="w-full justify-start"
-                  onClick={() => choose(onArchive)}
-                >
-                  <Archive aria-hidden />
-                  Archive
-                </Button>
-              ) : null}
-              {onDelete ? (
-                <Button
-                  variant="secondary"
-                  className="w-full justify-start"
-                  onClick={() => choose(onDelete)}
-                >
-                  <Trash2Icon aria-hidden />
-                  Delete
-                </Button>
-              ) : null}
-            </div>
-          </SheetContent>
-        </Sheet>
+                ) : null}
+                {onDelete ? (
+                  <Button
+                    variant="secondary"
+                    className={SHEET_ACTION}
+                    onClick={() => choose(onDelete)}
+                  >
+                    <Trash2Icon aria-hidden />
+                    Delete
+                  </Button>
+                ) : null}
+              </div>
+            </SheetContent>
+          </Sheet>
+        ) : null}
+      </div>
+      {edit ? (
+        <MoreHorizontalIcon
+          aria-hidden
+          data-slot="row-sign"
+          className="text-muted-foreground pointing:block touch-laptop:hidden pointer-events-none absolute top-1/2 right-5.5 hidden size-4 -translate-y-1/2 group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0"
+        />
       ) : null}
-    </div>
+    </>
   );
 }
 

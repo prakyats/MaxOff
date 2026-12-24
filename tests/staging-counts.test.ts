@@ -16,6 +16,7 @@ const PEOPLE: Record<string, Row[]> = {
     { created_at: "2026-12-20T00:00:00Z", stopped_at: null },
     { created_at: "2026-12-20T00:00:00Z", stopped_at: "2026-12-21T00:00:00Z" },
   ],
+  upload_files: [{ state: "done" }, { state: "missing_in_drive" }, { state: "uploading" }],
   drive_account: [{ state: "connected", connected_at: "2026-11-25T16:00:00Z" }],
   activity_log: [
     {
@@ -60,6 +61,7 @@ function service() {
         return query;
       },
       eq: (column: string, value: string) => keep((row) => row[column] === value),
+      in: (column: string, values: string[]) => keep((row) => values.includes(row[column] ?? "")),
       is: (column: string, value: null) => keep((row) => row[column] === value),
       gte: (column: string, value: string) => keep((row) => ms(row[column]) >= ms(value)),
       lt: (column: string, value: string) => keep((row) => ms(row[column]) < ms(value)),
@@ -85,7 +87,7 @@ describe("the staging counts", () => {
     const { client, asked } = service();
     const counts = await stagingCounts(client, "2026-12-19");
     expect(counts.members).toEqual({ all: 4, active: 3, added: 1, changed: 1 });
-    expect(counts.links).toEqual({ open: 2, openMade: 1, made: 2 });
+    expect(counts.links).toEqual({ open: 2, openMade: 1, made: 2, received: 2 });
     expect(counts.drive).toEqual({ connected: 1, connectedSince: 0 });
     expect(counts.history).toEqual({
       members: { update: 2 },
@@ -102,6 +104,7 @@ describe("the staging counts", () => {
     const table = countsTable(await stagingCounts(service().client, "2026-12-19"));
     expect(table).toContain("| Members added since 2026-12-19 | 1 |");
     expect(table).toContain("| Upload links open now, made since 2026-12-19 | 1 |");
+    expect(table).toContain("| Files received by upload links | 2 |");
     expect(table).toContain("| Google Drive connected again since 2026-12-19 | no |");
     expect(table).toContain("| History since 2026-12-19: members | update 2 |");
     expect(table).toContain("| History since 2026-12-19: drive_account | none |");

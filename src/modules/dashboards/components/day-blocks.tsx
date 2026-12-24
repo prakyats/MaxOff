@@ -1,9 +1,8 @@
-import { ChevronRightIcon, MailWarningIcon, MapPinIcon } from "lucide-react";
+import { ChevronRightIcon, MapPinIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
-import { RowMark } from "@/core/ui/composites/compact-line";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyRow } from "@/core/ui/composites/empty-state";
 import { ListRow } from "@/core/ui/composites/list-row";
@@ -15,13 +14,7 @@ import type { ISODate } from "@/core/time";
 
 import { clockWord, dayWord } from "../domain/days";
 import type { DayEvent } from "../domain/my-day";
-import {
-  type HeldEmails,
-  heldEmailsLine,
-  type Risk,
-  riskWords,
-  RISKS_SHOWN,
-} from "../domain/today";
+import { type Risk, riskWords, RISKS_SHOWN } from "../domain/today";
 import { SEE_THE_WEEK_HREF, type WeekBlock, type WeekRow } from "../domain/week";
 
 import { DashSection, FactRow, LinkRow, MoreRow, RowList, ShowFirst } from "./blocks";
@@ -202,14 +195,13 @@ export function RiskRows({
  * overdue", opening By Admin), then the late tasks ("17 h late"), the ones not noted, leave clashes
  * and who can't be reached. Whom a task is about is their photo, and who has not noted it their name
  * ("Asha +2 not noted · 24 h"); who else is on it, the client and the rest are one tap in. The first
- * five risks, then "See all". **The emails held back stand last, never folded away** (kickoff 6,
- * decision 6: beside the list, outside the five; put back on 23 Dec 2026).
+ * five risks, then "See all". (The emails the daily limit held back are in Settings → Notifications: owner
+ * 23 Dec 2026.)
  */
 export function AttentionRows({
   ownerId,
   behind,
   risks,
-  held,
   nameOf,
   faceOf,
   today,
@@ -220,7 +212,6 @@ export function AttentionRows({
   ownerId: string;
   behind: readonly { adminId: string | null; overdue: number }[];
   risks: readonly Risk[];
-  held: HeldEmails | null;
   /** Each person as the page's lists name them: the first name (`core/lib/short-name`). */
   nameOf: (id: string) => string;
   faceOf: (id: string) => AvatarPerson | undefined;
@@ -228,7 +219,6 @@ export function AttentionRows({
   now: Date;
   waitForTab?: string;
 }) {
-  const emails = held ? heldEmailsLine(held) : null;
   const rows = [
     ...behind.map((row) => (
       <FactRow
@@ -265,21 +255,6 @@ export function AttentionRows({
       shown={behind.length + RISKS_SHOWN}
       label="Attention"
       slot="today-risk-rows"
-      last={
-        emails ? (
-          <FactRow
-            slot="risk-emails-held"
-            href="/settings/thresholds"
-            lead={
-              <RowMark>
-                <MailWarningIcon className="size-4" />
-              </RowMark>
-            }
-            title={emails.title}
-            fact={emails.fact}
-          />
-        ) : null
-      }
     />
   );
 }
@@ -411,7 +386,8 @@ function WhenAndName({
       >
         {when}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
+      {/* `max-w-full`: under its time, the name is no wider than the row, whatever its longest word. */}
+      <span className="flex max-w-full min-w-0 flex-1 flex-col">
         <span
           data-slot="week-row-title"
           className={cn("break-words", whole ? null : "line-clamp-2")}

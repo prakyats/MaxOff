@@ -4,6 +4,7 @@ import { toast } from "sonner";
 // brings zod and server error reporting into every screen that shows a toast (task 2.8).
 import { ERROR_MESSAGES } from "@/core/errors/codes";
 import type { Result, ResultError } from "@/core/errors/result";
+import { thrownMessage } from "@/core/ui/action/network-error";
 
 /**
  * Turns an action's error into toast copy. Shows the raiser's own message when it has one
@@ -52,4 +53,12 @@ export function toastResult<T>(
   const { title, description } = describeError(result.error);
   toast.error(title, description ? { description } : undefined);
   return false;
+}
+
+/**
+ * Says that a tap's action never got an answer, for a control with no line of its own to say it on
+ * (a row's button; a form or a confirmation uses `useAction` with `ActionStatus`).
+ */
+export function toastThrown(error: unknown): void {
+  toast.error(thrownMessage(error));
 }

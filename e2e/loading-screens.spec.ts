@@ -3,7 +3,7 @@ import { type Page, type Request, type TestInfo } from "@playwright/test";
 import { seedAppSpeed } from "./app-speed";
 import { expect, test } from "./fixtures";
 
-import { addISTDays, istInstant, todayIST } from "../src/core/time";
+import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time";
 import { SIDEBAR_COOKIE } from "../src/core/ui/shell/sidebar-state";
 
 import {
@@ -15,6 +15,7 @@ import {
   hydrated,
   insertAs,
   memberIdOf,
+  noFilesType,
   ownSession,
   removeClientFixture,
   removeRequestsTitled,
@@ -69,9 +70,10 @@ const TRACE_TOLERANCE = 1;
  * A point the skeleton must meet: its selector while held, and the page's once settled.
  * `laptopOnly`: traced from 768 px only, for a box a phone draws after a list of any length (Month's
  * Expenses to pay, under By person on a phone: owner's phone walk, 10 Dec 2026); every box above it
- * is still traced on a phone.
+ * is still traced on a phone. `phoneOnly`: a box a laptop doesn't have (the task page's views' bar,
+ * which its right side stands in for).
  */
-type Point = { held: string; settled: string; laptopOnly?: boolean };
+type Point = { held: string; settled: string; laptopOnly?: boolean; phoneOnly?: boolean };
 
 type Fixture =
   | "staff task"
@@ -82,6 +84,7 @@ type Fixture =
   | "task page"
   | "meeting page"
   | "notification"
+  | "own pages"
   | "client work"
   | "revenue"
   | "revenue months"
@@ -115,23 +118,25 @@ type LoadingScreen = {
   phoneWidth?: number;
 };
 
+/** A calm list's first row: on a laptop its columns' names stand over it, held and settled alike. */
+const FIRST_PLAIN_ROW = '[data-slot="loading-plain-rows"] li:not([data-slot="plain-names"])';
+
+/** The seeded Admin's id (`supabase/seed.sql`): their own page is the Owner's to read. */
+const SEEDED_ADMIN = "10000000-0000-4000-8000-000000000002";
+
 const ALERTS: Record<string, Point> = {
-  // 5B decision 10: the "All | Unread" filter, then the first day heading.
+  // One row of controls (23 Dec 2026), then the first day heading and its rows, as this role has them.
   filter: {
     held: '[data-slot="alerts-filter"]',
     settled: '[data-slot="alerts-filter"]',
   },
-  "unread line": {
-    held: '[data-slot="loading-notifications"] > :first-child',
-    settled: '[data-slot="notification-bar"]',
-  },
   "first heading": {
-    held: '[data-slot="loading-notifications"] > :nth-child(2)',
+    held: '[data-slot="loading-notifications"] > :first-child',
     settled: '[data-slot="notification-group"] > h2',
   },
   "first row": {
     held: '[data-slot="loading-notifications"] li',
-    settled: '[data-slot="notification-row"]',
+    settled: '[data-slot="notification-group"] > ul > li',
   },
 };
 
@@ -199,10 +204,11 @@ const REQUESTS: Record<string, Point> = {
 };
 
 /**
- * A task's page (Kickoff 4 decisions 26–32, 31): the first glance, the views' bar and the view the
- * address asks for. The Staff member's task is theirs to note (the next step, a sticky bar on a
- * phone and a row from `md` up, is in the skeleton for Staff), due in three days, so the glance
- * is one line at 375px.
+ * A task's page (Kickoff 4 decisions 26–32, 31; the final task page, owner 22 Dec 2026): the first
+ * glance, a phone's views' bar, a laptop's right side (its step, the switch over the conversation
+ * and the box to write in) and the view the address asks for. The Staff member's task is theirs to
+ * note (the next step, a sticky bar on a phone), due in three days, so the glance is two lines on a
+ * phone and one on a laptop.
  */
 const TASK_GLANCE: Record<string, Point> = {
   glance: {
@@ -216,28 +222,46 @@ const TASK_VIEWS: Record<string, Point> = {
   "views bar": {
     held: '[data-slot="loading-task-tabs"]',
     settled: '[data-slot="task-tabs-band"]',
+    phoneOnly: true,
   },
+  "the step": {
+    held: '[data-slot="loading-task-now"]',
+    settled: '[data-slot="task-now"]',
+    laptopOnly: true,
+  },
+  "the conversation": {
+    held: '[data-slot="loading-task-conversation"]',
+    settled: '[data-slot="task-conversation"]',
+    laptopOnly: true,
+  },
+};
+
+/** At the foot of a laptop's right side, on a task people have written on. */
+const TASK_WRITE: Point = {
+  held: '[data-slot="loading-task-write"]',
+  settled: '[data-slot="task-panel-chat"] [data-slot="task-chat-composer-row"]',
+  laptopOnly: true,
 };
 
 const TASK_WORK: Record<string, Point> = {
   ...TASK_VIEWS,
   "first section": {
-    // The Hand-in panel's head row (inside its border) on both.
-    held: '[data-slot="loading-task-work"] > :first-child > :first-child',
-    settled: '[data-slot="task-panel-work"] > section:first-child > :first-child',
+    held: '[data-slot="loading-task-files"]',
+    settled: '[data-slot="task-panel-work"] [data-slot="uploads-place"]',
   },
   // v5.0 (walk 18 Dec, B4): the skeleton stops at the first block's head; the type and the
   // stages are not known before the task, so nothing below it is drawn to move.
+  "the box to write in": TASK_WRITE,
 };
 
 /**
- * A task with no hand-in (owner's walk 18 Dec, B4): the skeleton draws only the first block's head,
+ * A task that takes no files (owner's walk 18 Dec, B4): the skeleton draws only the first block's head,
  * and the Brief starts where it did; nothing above it moves (the glance, the views' bar).
  */
 const TASK_MEETING: Record<string, Point> = {
   ...TASK_VIEWS,
   "first block": {
-    held: '[data-slot="loading-task-handin"]',
+    held: '[data-slot="loading-task-files"]',
     settled: '[data-slot="task-brief"]',
   },
 };
@@ -264,10 +288,10 @@ const ME_WITH_PAGES: Record<string, Point> = {
 };
 
 /**
- * The task page traces its Hand-in panel (v5.0 layout) as the team meets it: the studio Drive
- * connected, so the Crew's open version shows the add row. With no Drive the panel says handing in
- * is off instead (a taller, rarer shape), and which one a run met depended on whether a Drive spec
- * had run before it (CI run 50238129179). Added only when there is none (as `guide-shots.ts`);
+ * The task page traces its Uploads place (v5.5) as the team meets it: the studio Drive connected, so
+ * whoever works on the task has Upload files. With no Drive the place says so instead (a rarer
+ * shape), and which one a run met depended on whether a Drive spec had run before it (CI run
+ * 50238129179). Added only when there is none (as `guide-shots.ts`);
  * nothing is deleted under a spec running beside this one.
  */
 async function studioDriveConnected(): Promise<void> {
@@ -292,7 +316,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/today",
     marker: 'data-slot="loading-today"',
-    hold: "/rest/v1/rpc/emails_held_today",
+    hold: "/rest/v1/rpc/deliverables_behind",
     // Since the Today refresh (owner 2026-10-09) "Needs you" comes first: the heading, then the
     // first compact approval row (every run has the Owner's approvals; with nothing waiting, V5b's
     // one quiet line takes the section's place). What follows comes after however many rows wait
@@ -333,7 +357,20 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // The full board under Today (6.2): the filter, a group's heading, its first person.
+  // People: the first card on a phone, the table's head and first row from `md`.
+  ...(["owner", "admin"] as const).map((role): LoadingScreen => ({
+    role,
+    path: "/people",
+    marker: 'aria-label="Loading People"',
+    hold: "/rest/v1/freelancer_coordinators",
+    trace: {
+      "first row": {
+        held: '[aria-label="Loading People"] [data-slot="loading-row"]',
+        settled: '[data-slot="data-card"], [data-slot="data-table"] tbody tr',
+      },
+    },
+  })),
+  // The full board under Today (6.2): a group's heading, its first person.
   {
     role: "owner",
     path: "/today/people",
@@ -341,13 +378,9 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     // v2.0 X3: the board's people and hours are one read (`attendance_board_today()`).
     hold: "/rest/v1/rpc/attendance_board_today",
     trace: {
-      filter: {
-        held: '[data-slot="people-filter"]',
-        settled: '[data-slot="people-filter"]',
-      },
       "first heading": {
-        held: '[data-slot="loading-today-people"] > div > :first-child',
-        settled: '[data-slot="people-board"] h2',
+        held: '[data-slot="loading-today-people"] [data-slot="loading-plain-group"] > div',
+        settled: '[data-slot="people-board"] section > div',
       },
       "first person": {
         held: '[data-slot="loading-today-people"] li',
@@ -356,23 +389,49 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // The board on "End not recorded" (decision 24 as amended): the line about yesterday, then the
-  // board (or its empty line) under it, where the skeleton's rows start.
+  // A person's page (owner 23 Dec 2026), the seeded Admin's: the card under what waits (most have one line
+  // there), their leave by its dates, and a line a day.
   {
     role: "owner",
-    path: "/today/people?group=end_not_recorded",
-    marker: 'data-slot="loading-today-people"',
-    // v2.0 X3: the board's people and hours are one read (`attendance_board_today()`).
-    hold: "/rest/v1/rpc/attendance_board_today",
+    path: `/people/${SEEDED_ADMIN}`,
+    marker: 'data-slot="loading-profile"',
+    hold: "/rest/v1/rpc/person_waiting",
     trace: {
-      "yesterday line": {
-        held: '[data-slot="loading-people-yesterday"]',
-        settled: '[data-slot="people-yesterday"]',
+      "first thing under the tabs": {
+        held: '[data-slot="loading-profile"] > :first-child',
+        settled: '[data-slot="person-profile"] > :first-child',
       },
-      board: {
-        held: '[data-slot="loading-today-people"]',
-        settled: '[data-slot="people-board"], [data-slot="people-board-empty"]',
+    },
+  },
+  {
+    role: "owner",
+    path: `/people/${SEEDED_ADMIN}/leave`,
+    marker: 'data-slot="loading-comp-leave-card"',
+    hold: "/rest/v1/rpc/member_leave_page",
+    fixture: "own pages",
+    trace: {
+      "comp leave": {
+        held: '[data-slot="loading-comp-leave-card"]',
+        settled: 'main [data-slot="comp-leave-card"]',
       },
+      "first group": {
+        held: '[data-slot="loading-plain-group"]',
+        settled: 'main [data-slot="leave-ahead"]',
+      },
+      "first request": { held: FIRST_PLAIN_ROW, settled: 'main [data-slot="leave-row"]' },
+    },
+  },
+  {
+    role: "owner",
+    path: `/people/${SEEDED_ADMIN}/attendance`,
+    marker: 'data-slot="loading-leave-pager"',
+    hold: "/rest/v1/attendance_days",
+    trace: {
+      "month switcher": {
+        held: '[data-slot="loading-leave-pager"]',
+        settled: 'main [data-slot="leave-pager"]',
+      },
+      "first day": { held: FIRST_PLAIN_ROW, settled: 'main [data-slot="person-day"]' },
     },
   },
   // My Day (6.1): the strip, then the first section (the fixture's task is not noted yet).
@@ -905,13 +964,13 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     marker: 'aria-label="Loading the task"',
     hold: "/rest/v1/rpc/task_page",
     fixture: "task page",
-    // The Owner's "needed" line names the Staff member and may take two lines on a phone.
+    // The line on where the task stands names the Staff member and may take two lines on a phone.
     trace: TASK_GLANCE,
   },
   {
     role: "staff",
     path: "/tasks/:task",
-    name: "/tasks/:task (no hand-in)",
+    name: "/tasks/:task (takes no files)",
     marker: 'aria-label="Loading the task"',
     hold: "/rest/v1/rpc/task_page",
     fixture: "meeting page",
@@ -927,11 +986,6 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     fixture: "task page",
     trace: {
       ...TASK_VIEWS,
-      // V5b-D: the people's photo stack and names lead the card (PP-task-3), then each person.
-      "people at a glance": {
-        held: '[data-slot="loading-task-people-summary"]',
-        settled: '[data-slot="task-people-summary"]',
-      },
       "first person": {
         held: '[data-slot="loading-task-person"]',
         settled: '[data-slot="task-person"]',
@@ -954,14 +1008,16 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     },
     trace: {
       ...TASK_GLANCE,
-      // v1.8 V5b E (deliberate): the feed's first row is its day line ("Today"), traced in the
-      // panel on a laptop and the full-height view on a phone. The first message is no longer the
-      // point: the red "New" line sits above it when something is unread (data, not layout).
+      // v1.8 V5b E (deliberate): the feed's first row is its day line ("Today"), traced in a
+      // phone's full-height view. The first message is no longer the point: the red "New" line sits
+      // above it when something is unread (data, not layout). A laptop's right side is neutral:
+      // whether anyone has written is not known yet.
       "first day line": {
         held: '[data-slot="loading-chat-day"]',
-        settled:
-          '[data-slot="task-panel-chat"] [data-slot="chat-day"], [data-slot="task-chat-sheet"] [data-slot="chat-day"]',
+        settled: '[data-slot="task-chat-sheet"] [data-slot="chat-day"]',
+        phoneOnly: true,
       },
+      "the box to write in": TASK_WRITE,
     },
   },
   // The Tasks tab (4.5) per role: the Owner's and an Admin's "Needs you", Staff's first group
@@ -1129,7 +1185,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // 5.1: Alerts, every role: the filter (5B), the "N unread" line, the day heading, the rows.
+  // 5.1: Alerts, every role: the row of controls, the day heading, the rows.
   ...(["owner", "admin", "staff"] as const).map((role): LoadingScreen => ({
     role,
     path: "/notifications",
@@ -1218,7 +1274,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // The Crew's leave (own comp leave in one read): the balance strip, then the requests under it.
+  // The Crew's leave (own comp leave in one read): the balance line, then the requests under it.
   {
     role: "staff",
     path: "/leave",
@@ -1230,8 +1286,84 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         settled: 'main [data-slot="leave-balance"]',
       },
       requests: {
-        held: '[data-slot="loading-leave-balance"] ~ [data-slot="loading-state"]',
+        held: '[data-slot="loading-leave-balance"] + *',
         settled: 'main [data-slot="leave-balance"] + *',
+      },
+    },
+  },
+  // The calm Attendance and Claims (owner 23 Dec 2026), as an Admin who has a leave ahead, a note and a
+  // claim: each list's name and its first row. The leave in its groups:
+  {
+    role: "admin",
+    path: "/leave",
+    marker: 'data-slot="loading-leave-balance"',
+    hold: "/rest/v1/rpc/own_comp_leave",
+    fixture: "own pages",
+    trace: {
+      "first group": {
+        held: '[data-slot="loading-plain-group"]',
+        settled: 'main [data-slot="leave-ahead"]',
+      },
+      "first request": {
+        held: FIRST_PLAIN_ROW,
+        settled: 'main [data-slot="leave-row"]',
+      },
+    },
+  },
+  // the month switcher, then a line a day (their day is started by `auth.setup.ts`):
+  {
+    role: "admin",
+    path: "/leave/attendance",
+    marker: 'data-slot="loading-leave-pager"',
+    hold: "/rest/v1/rpc/working_day_rule",
+    trace: {
+      "month switcher": {
+        held: '[data-slot="loading-leave-pager"]',
+        settled: 'main [data-slot="leave-pager"]',
+      },
+      "first day": {
+        held: FIRST_PLAIN_ROW,
+        settled: 'main [data-slot="own-day"]',
+      },
+    },
+  },
+  // the comp leave line, the notes under their name and Add note:
+  {
+    role: "admin",
+    path: "/leave/extra-work",
+    marker: 'data-slot="loading-comp-leave-card"',
+    hold: "/rest/v1/extra_work_notes",
+    fixture: "own pages",
+    trace: {
+      "comp leave": {
+        held: '[data-slot="loading-comp-leave-card"]',
+        settled: 'main [data-slot="comp-leave-card"]',
+      },
+      "the notes' name": {
+        held: '[data-slot="loading-plain-group"]',
+        settled: 'main [data-slot="extra-work"]',
+      },
+      "first note": {
+        held: FIRST_PLAIN_ROW,
+        settled: 'main [data-slot="extra-work-note"]',
+      },
+    },
+  },
+  // and the claims by where they stand, Add expense beside the first group's name.
+  {
+    role: "admin",
+    path: "/leave/expenses",
+    marker: 'data-slot="loading-own-claims"',
+    hold: "/rest/v1/expense_claims",
+    fixture: "own pages",
+    trace: {
+      "first group": {
+        held: '[data-slot="loading-plain-group"]',
+        settled: "main section",
+      },
+      "first claim": {
+        held: FIRST_PLAIN_ROW,
+        settled: 'main [data-slot="expense-claim"]',
       },
     },
   },
@@ -1309,6 +1441,56 @@ async function makeFixture(
       link: "/leave",
     });
     return { remove: () => serviceDelete(`notifications?id=eq.${row.id}`) };
+  }
+  if (fixture === "own pages") {
+    // One row for that member on the screen at hand, decided already, so nothing of theirs waits for the
+    // Owner on the screens other specs read.
+    // (The Owner reads them on the Admin's page: he has none of his own.)
+    const [id, ownerId] = await Promise.all([
+      memberIdOf(USERS[role === "owner" ? "admin" : role].email),
+      memberIdOf(owner.email),
+    ]);
+    const at = systemClock().toISOString();
+    const decided = { member_id: id, decided_by: ownerId, decided_at: at };
+    const make = async (table: string, row: Record<string, unknown>) => {
+      const made = await serviceInsert<{ id: string }>(table, { ...row, ...decided });
+      return { remove: () => serviceDelete(`${table}?id=eq.${made.id}`) };
+    };
+    if (prefix.includes("/leave/extra-work")) {
+      // The widths run side by side as one person, and a day takes one note of a kind.
+      const width = ["desktop", "mobile", "mobile-lg"].findIndex((name) =>
+        prefix.includes(` ${name} `),
+      );
+      return make("extra_work_notes", {
+        work_date: addISTDays(todayIST(), -width),
+        kind: prefix.includes(" rail ") ? "day_off" : "overtime",
+        note: `${prefix}note`,
+        state: "reviewed",
+        decision: "no_comp_leave",
+      });
+    }
+    if (prefix.includes("/leave/expenses")) {
+      const [category] = await serviceSelect<{ id: string }>(
+        "list_items?list_key=eq.expense_category&name=eq.Travel&archived_at=is.null&select=id",
+      );
+      return make("expense_claims", {
+        expense_date: todayIST(),
+        amount: 80,
+        category_id: category?.id,
+        note: `${prefix}claim`,
+        state: "paid",
+        paid_on: todayIST(),
+        paid_by: ownerId,
+        paid_at: at,
+      });
+    }
+    return make("leave_requests", {
+      type: "leave",
+      start_date: addISTDays(todayIST(), 200),
+      end_date: addISTDays(todayIST(), 200),
+      state: "approved",
+      source: "form",
+    });
   }
   if (fixture === "app speed") {
     await seedAppSpeed();
@@ -1431,29 +1613,14 @@ async function makeFixture(
     });
     return { remove: () => removeTemplatesNamed(prefix) };
   }
-  // A task whose type takes no hand-in (owner's walk 18 Dec, B4): its Brief takes the skeleton's
-  // first block, nothing above it moving. The type is made once and kept (nothing is deleted under
-  // a spec running beside this one).
+  // A task whose type takes no files (owner's walk 18 Dec, B4): its Brief takes the skeleton's
+  // first block, nothing above it moving.
   if (fixture === "meeting page") {
-    const typeName = "Loading check (no hand-in)";
-    let [type] = await serviceSelect<{ id: string }>(
-      `task_types?name=eq.${encodeURIComponent(typeName)}&select=id`,
-    );
-    if (!type) {
-      const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
-      type = await serviceInsert<{ id: string }>("task_types", {
-        org_id: org!.id,
-        name: typeName,
-        kind: "normal",
-        has_handin: false,
-        position: 91,
-      });
-    }
     const title = `${prefix.slice(0, 2)}${shortTag(prefix)}m`;
     const meeting = await rpcAs<string>(owner.email, owner.password, "task_create", {
       title,
       description: "Agenda: the reel's music.",
-      task_type_id: type.id,
+      task_type_id: await noFilesType(),
       client_id: null,
       priority: "medium",
       due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
@@ -1540,10 +1707,10 @@ function pick(
   return Object.fromEntries(Object.entries(trace).map(([name, point]) => [name, point[side]]));
 }
 
-/** The points traced at this width (a phone leaves out the `laptopOnly` ones). */
+/** The points traced at this width: a phone leaves out the `laptopOnly` ones, a laptop the other. */
 function tracedAt(trace: Readonly<Record<string, Point>>, phone: boolean): Record<string, Point> {
   return Object.fromEntries(
-    Object.entries(trace).filter(([, point]) => !phone || !point.laptopOnly),
+    Object.entries(trace).filter(([, point]) => !(phone ? point.laptopOnly : point.phoneOnly)),
   );
 }
 
@@ -1689,16 +1856,16 @@ const SETTINGS: Record<string, Point> = {
     settled: '[data-slot="settings-list"] > section:first-child li:first-child',
   },
   "last section": {
-    held: '[data-slot="loading-settings"] > div > section:last-child li:last-child',
-    settled: '[data-slot="settings-list"] > section:last-child li:last-child',
+    held: '[data-slot="loading-settings"] > div > section:nth-last-child(2) li:last-child',
+    settled: '[data-slot="settings-list"] > section:nth-last-child(2) li:last-child',
   },
-  // PP-settings-2: Help is a group of its own under the others, its row a section row.
+  // PP-settings-2: Help is a group of its own, the last, beside the lists on a laptop (owner 23 Dec 2026).
   "help and troubleshooting": {
-    held: '[data-slot="loading-settings"] > section ul',
+    held: '[data-slot="loading-settings"] > div > section:last-child ul',
     settled: '[data-slot="settings-help"]',
   },
   "its second line": {
-    held: '[data-slot="loading-settings"] > section ul li > div > span > :nth-child(2)',
+    held: '[data-slot="loading-settings"] > div > section:last-child li > div > span > :nth-child(2)',
     settled: '[data-slot="settings-guide-link"] > span > :nth-child(2)',
   },
 };
@@ -1870,7 +2037,7 @@ const WEEK_SCREENS = [
     role: "owner",
     path: "/today",
     marker: 'data-slot="loading-today"',
-    hold: "/rest/v1/rpc/emails_held_today",
+    hold: "/rest/v1/rpc/deliverables_behind",
     underTeamToday: true,
   },
   {

@@ -1,10 +1,11 @@
 import type { Tables } from "@/core/db";
 import { parseReminderRules, type ReminderRule } from "@/core/lib/reminder-rules";
 import {
+  formatIST,
   formatWallTime,
   type ISODate,
   isWeekdayIndex,
-  istWeekday,
+  istDayStart,
   WEEK_START_MONDAY,
   type WeekdayIndex,
   WEEKDAY_NAMES,
@@ -157,18 +158,19 @@ export function describeWeeklyOff(weeklyOffDays: readonly number[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-export type HolidayYear = { year: string; holidays: (Holiday & { weekday: string })[] };
+export type HolidayYear = { year: string; holidays: (Holiday & { day: string })[] };
 
 /**
- * Holidays grouped by calendar year, each year and each list in date order, with the weekday
- * named: "is that a Sunday anyway?" is the first thing anyone asks of a holiday list.
+ * Holidays grouped by calendar year, each year and each list in date order, each with its day in
+ * words, "Fri 25 Dec" (owner 23 Dec 2026), without the year, which is the group's heading. The
+ * weekday is in it: "is that a Sunday anyway?" is the first thing anyone asks of a holiday list.
  */
 export function holidaysByYear(holidays: readonly Holiday[]): HolidayYear[] {
-  const years = new Map<string, (Holiday & { weekday: string })[]>();
+  const years = new Map<string, HolidayYear["holidays"]>();
   for (const holiday of [...holidays].sort((a, b) => a.date.localeCompare(b.date))) {
     const year = holiday.date.slice(0, 4);
     const entries = years.get(year) ?? [];
-    entries.push({ ...holiday, weekday: WEEKDAY_NAMES[istWeekday(holiday.date)].long });
+    entries.push({ ...holiday, day: formatIST(istDayStart(holiday.date), "EEE d MMM") });
     years.set(year, entries);
   }
   return [...years.entries()].map(([year, entries]) => ({ year, holidays: entries }));
@@ -211,6 +213,15 @@ export function lateExample(startTime: string, graceMinutes: number): string | n
   return `Started at ${formatWallTime(time)} counts as late`;
 }
 
+/** "10 am – 6 pm · late after 15 min": the working hours in one line, on Thresholds and on Settings alike. */
+export function workingHoursLine(
+  t: Pick<Thresholds, "workingHoursOn" | "workStartTime" | "workEndTime" | "lateGraceMinutes">,
+): string {
+  return t.workingHoursOn
+    ? `${formatWallTime(t.workStartTime)} – ${formatWallTime(t.workEndTime)} · late after ${t.lateGraceMinutes} min`
+    : "Working hours off";
+}
+
 /**
  * Each Thresholds group's one-line summary of its saved values (6b.6: first glance, then depth),
  * shown on the group's row before it is opened. The escalation order reads as one line ("Not
@@ -219,7 +230,7 @@ export function lateExample(startTime: string, graceMinutes: number): string | n
  */
 export function thresholdGroupSummaries(t: Thresholds): Record<ThresholdGroupKey, string> {
   return {
-    "working-day": `${t.workingHoursOn ? `${formatWallTime(t.workStartTime)} – ${formatWallTime(t.workEndTime)} · late after ${t.lateGraceMinutes} min` : "Working hours off"} · end-of-day reminder ${formatWallTime(t.logoutReminderTime)}`,
+    "working-day": `${workingHoursLine(t)} · end-of-day reminder ${formatWallTime(t.logoutReminderTime)}`,
     approvals: `Urgent every ${minutesSummary(t.approvalReminderUrgentMinutes)} · high at ${t.approvalReminderHighTimes.map(formatWallTime).join(", ")} · medium and low at ${formatWallTime(t.approvalReminderDailyTime)}`,
     tasks: `Not noted: remind every ${hours(t.ackRepeatHours)} → Admin at ${hours(t.ackEscalateHours)} → Owner at ${hours(t.ackEscalateOwnerHours)} · overdue → ${hours(t.overdueEscalateHours)} · warn at ${t.workloadWarningThreshold} tasks a day`,
     "client-work": `Overdue deliverable → you after ${hours(t.itemOverdueEscalateHours)} · undecided period → you after ${t.cycleDecideEscalateDays} ${t.cycleDecideEscalateDays === 1 ? "day" : "days"}`,

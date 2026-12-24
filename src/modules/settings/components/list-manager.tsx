@@ -14,7 +14,7 @@ import {
   ListHeading,
   ListRowActions,
 } from "@/core/ui/composites/list-rows";
-import { CARD_ROW_TITLE } from "@/core/ui/composites/row-metrics";
+import { CARD_ROW_TITLE, SETTINGS_ROW } from "@/core/ui/composites/row-metrics";
 import { UnusedDeleteDialog } from "@/core/ui/composites/unused-delete-dialog";
 import { toastResult } from "@/core/ui/toast";
 
@@ -114,11 +114,7 @@ export function ListManager({
             className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border"
           >
             {active.map((item, index) => (
-              <li
-                key={item.id}
-                data-slot="list-item"
-                className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4"
-              >
+              <li key={item.id} data-slot="list-item" className={SETTINGS_ROW}>
                 <span className={cn("text-sm font-medium break-words", CARD_ROW_TITLE)}>
                   {item.name}
                 </span>

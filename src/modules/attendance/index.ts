@@ -20,7 +20,6 @@ export {
   listEarlyLeaveRequests,
 } from "./data/hours";
 export {
-  boardHoursDetail,
   canSetStayUntil,
   earlyLeavePreviewDetail,
   type EarlyLeaveRequest,
@@ -32,22 +31,24 @@ export {
 } from "./domain/hours";
 export { addMonths, historyMonth, monthLabel, monthOf, monthRange } from "./domain/months";
 export {
-  PeopleBoard,
-  PersonRowsSkeleton,
   PersonTodayLine,
   PersonTodayLineSkeleton,
   TodayAttendanceRow,
   TodayAttendanceRowSkeleton,
 } from "./components/today-board";
+export { PeopleBoard, PeopleBoardSkeleton } from "./components/people-board";
 export {
   countPendingDays,
   getTodayPeople,
   getUnendedYesterday,
   listPendingDays,
 } from "./data/review";
+/** The member's own month (23 Dec 2026): its loading outline; the list is a client component. */
+export { OwnAttendanceDaysSkeleton } from "./components/own-attendance-layout";
 /** Extra work notes (3b.2): the member's list and note days, the Owner's group and its count. */
 export { countPendingNotes, getNoteDays, listOwnNotes, listPendingNotes } from "./data/notes";
-export { ExtraWorkNotesList } from "./components/extra-work-notes-list";
+/** The member's own extra work (23 Dec 2026): its loading outline; the list is a client component. */
+export { OwnNotesListSkeleton } from "./components/own-notes-layout";
 export { type NoteDay, noteDetail } from "./domain/notes";
 export {
   pendingDayRows,

@@ -156,7 +156,7 @@ test.describe("a form opened from an empty list", () => {
         note: "Tea for the crew",
       });
       await comesBack();
-      await expect(page.locator("main h2", { hasText: "Expense claims 1" })).toHaveCount(1);
+      await expect(page.locator("main h2", { hasText: "Waiting for the Owner" })).toHaveCount(1);
       await expect(claim.getByLabel("Amount (₹)")).toHaveValue("250");
       await expect(claim.getByLabel("What was it for?")).toHaveValue("Auto to the shoot");
 
@@ -173,7 +173,7 @@ test.describe("a form opened from an empty list", () => {
         note: "Late colour pass",
       });
       await comesBack();
-      await expect(page.locator("main h2", { hasText: "Extra work 1" })).toHaveCount(1);
+      await expect(page.locator('main [data-slot="extra-work-note"]')).toHaveCount(1);
       await expect(note.getByLabel("What you worked on")).toHaveValue(
         "Colour grade for the wedding film",
       );

@@ -55,7 +55,7 @@ export default function Loading() {
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <ListHeadingSkeleton titleWidth="w-20" addWidth="w-32" />
-            <ListRowsSkeleton rows={3} icons={1} subtitle />
+            <ListRowsSkeleton rows={3} icons={1} subtitle stay />
           </CardContent>
         </Card>
         <span className="sr-only">Loading Days off &amp; holidays</span>

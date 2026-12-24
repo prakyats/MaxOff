@@ -2,7 +2,15 @@ import { readFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 
-import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test";
+import {
+  type Browser,
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Request,
+  type Route,
+} from "@playwright/test";
 
 import { HOLD_PROXY_URL } from "./hold-proxy-config";
 import { addISTDays, todayIST } from "../src/core/time";
@@ -769,6 +777,53 @@ export async function hydrated(page: Page): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-chrome", /.+/);
 }
 
+/** A task's Uploads place is hydrated (v5.5): its button and its hidden pickers answer from here. */
+export async function uploadsReady(page: Page): Promise<void> {
+  await hydrated(page);
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-slot="uploads-place"]')
+        .evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps"))),
+    )
+    .toBe(true);
+}
+
+/** Asks for a new upload link on a task's open page and copies it: its path and its token. */
+export async function newUploadLink(page: Page): Promise<string> {
+  const asked = page.locator('[data-slot="uploads-choice"]');
+  await page.locator('[data-slot="uploads-place"] [data-slot="uploads-button"]').click();
+  // Whoever has only this way meets it at once; the others choose it (the owner's table, 22 Dec 2026).
+  await expect(asked).toBeVisible();
+  if ((await asked.getAttribute("data-step")) === "choice") {
+    await asked.getByRole("button", { name: "Create an upload link" }).click();
+  }
+  await asked.getByRole("button", { name: "Copy link" }).click();
+  // The window closes once the browser has the address.
+  await expect(asked).toBeHidden();
+  // It names the configured app origin; the run's server is on its own port.
+  const url = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+  return `${url.pathname}${url.hash}`;
+}
+
+/** An upload link made the way the studio makes one, on the task's page, by `role`. */
+export async function uploadLinkBy(
+  browser: Browser,
+  role: SessionRole,
+  taskId: string,
+): Promise<string> {
+  const context = await browser.newContext({
+    storageState: storageStateFor(role),
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  const page = await context.newPage();
+  await page.goto(`/tasks/${taskId}`);
+  await uploadsReady(page);
+  const link = await newUploadLink(page);
+  await context.close();
+  return link;
+}
+
 /**
  * The page works, not only the shell (`hydrated`): its title bar hydrates with it, and the bell and the
  * back control there mark themselves `data-live` then. For a test whose first act is a tap on the page:
@@ -813,6 +868,17 @@ export function approvalRowOf(page: Page, group: string, memberId: string): Loca
 export async function openReview(row: Locator): Promise<Locator> {
   await row.locator('[data-slot="approval-row-open"]').click();
   return row.page().locator('[data-slot="review-sheet"]');
+}
+
+/**
+ * A row of the member's own calm lists (leave, days, notes, claims) opens its panel, where its actions are
+ * (owner 23 Dec 2026): the same tap at every width.
+ */
+export async function openPanel(row: Locator): Promise<Locator> {
+  await row.click();
+  const panel = row.page().locator('[data-slot="review-sheet"]');
+  await expect(panel).toBeVisible();
+  return panel;
 }
 
 /** One back press: what it must close (if anything), and where the page must be afterwards. */
@@ -1186,6 +1252,19 @@ export async function expectSettled(page: Page): Promise<void> {
 }
 
 /**
+ * The task page's view control, whichever this screen has (the final task page, owner 22 Dec 2026):
+ * a phone's Work · Chat · Details bar, a laptop's Work · Chat in one column, or, with room for both
+ * sides, Details | Chat beside the work. There the work always shows and Chat comes first, so
+ * "work" and "chat" are the same first view, with no `?tab=`.
+ */
+export function taskView(page: Page, view: "work" | "chat" | "details"): Locator {
+  const beside = view === "details" ? "details" : "chat";
+  return page.locator(
+    `[data-slot="task-tab"][data-view-tab="${view}"]:visible, [data-slot="task-side-option"][data-side-view="${beside}"]:visible`,
+  );
+}
+
+/**
  * Signs this page's browser context in as `email` with a session of its own (GoTrue's password
  * grant, stored in the cookie as `@supabase/ssr` stores it, over the saved storage state's), and
  * returns that session's id (the access token's `session_id`). A hold on the e2e server's
@@ -1425,10 +1504,13 @@ export async function removeTasksTitled(prefix: string): Promise<void> {
   const ids = tasks.map((task) => task.id).join(",");
   // 4.6: a request converted into one of them points at it.
   await serviceRest(`task_requests?task_id=in.(${ids})`, { method: "DELETE" });
+  // v5.0, v5.5: the files ticked to redo point at the review and at the file, of either kind.
+  await serviceRest(`handin_redo?task_id=in.(${ids})`, { method: "DELETE" });
+  await removeUploadRows(ids);
+  // The task's own folder in Drive, made for its first file of either kind.
+  await serviceRest(`drive_folders?task_id=in.(${ids})`, { method: "DELETE" });
   for (const table of [
     "task_warnings",
-    // v5.0: the files ticked to redo point at the review and at the file.
-    "handin_redo",
     "handin_earlier_folders",
     "task_reviews",
     // v5.0: a hand-in's files and folders point at the task and its versions.
@@ -1444,6 +1526,24 @@ export async function removeTasksTitled(prefix: string): Promise<void> {
   await serviceRest(`tasks?id=in.(${ids})`, { method: "DELETE" });
 }
 
+/**
+ * Everything of these tasks' upload links, children before parents. Since v5.5 a file that came by one
+ * points at the task's versions, so it goes before them.
+ */
+async function removeUploadRows(taskIds: string): Promise<void> {
+  const of = async (table: string, column: string, parents: { id: string }[]) => {
+    if (parents.length === 0) return;
+    const ids = parents.map((parent) => parent.id).join(",");
+    await serviceRest(`${table}?${column}=in.(${ids})`, { method: "DELETE" });
+  };
+  const at = `task_id=in.(${taskIds})&select=id`;
+  await of("upload_alerts", "link_id", await serviceSelect(`upload_links?${at}`));
+  await of("upload_folders", "uploader_id", await serviceSelect(`upload_uploaders?${at}`));
+  for (const table of ["upload_files", "upload_uploaders", "upload_links"]) {
+    await serviceRest(`${table}?task_id=in.(${taskIds})`, { method: "DELETE" });
+  }
+}
+
 /** A task type's id by its seeded name ("Normal", "Shoot / Site Visit", …). */
 export async function taskTypeId(name: string): Promise<string> {
   const [row] = await serviceSelect<{ id: string }>(
@@ -1451,6 +1551,38 @@ export async function taskTypeId(name: string): Promise<string> {
   );
   expect(row, `the task type ${name} is seeded`).toBeTruthy();
   return (row as { id: string }).id;
+}
+
+/**
+ * A task type that takes no files (a call, a meeting: the Owner unticked "Takes files" in Settings),
+ * made once and kept: nothing is deleted under other specs. Two specs asking at the same time get
+ * the same one.
+ */
+export async function noFilesType(): Promise<string> {
+  const name = "Walk check (takes no files)";
+  const find = async () =>
+    (
+      await serviceSelect<{ id: string }>(
+        `task_types?name=eq.${encodeURIComponent(name)}&select=id&order=id&limit=1`,
+      )
+    )[0]?.id;
+  const found = await find();
+  if (found) return found;
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  try {
+    const made = await serviceInsert<{ id: string }>("task_types", {
+      org_id: org!.id,
+      name,
+      kind: "normal",
+      has_handin: false,
+      position: 90,
+    });
+    return made.id;
+  } catch (error) {
+    const theirs = await find();
+    if (theirs) return theirs;
+    throw error;
+  }
 }
 
 /**
@@ -1574,8 +1706,20 @@ export async function holdNextRefresh(page: Page, path: string) {
 }
 
 /**
- * A Settings row's action (`ListRowActions`, C4/P2): an icon on the row from `md` up ("Edit
- * Brief"), the same action in the row's ⋯ sheet on a phone ("Actions for Brief", then "Edit").
+ * Presses an icon of a Settings row on a laptop: they show on the row under the pointer (owner 23 Dec
+ * 2026), so the pointer goes to the row first, as a person's does.
+ */
+export async function pressRowIcon(icon: Locator): Promise<void> {
+  const row = icon.locator("xpath=ancestor::li[1]");
+  // In the middle first: a row at the foot, under a band, would be scrolled between the two and lose the pointer.
+  await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await row.hover({ position: { x: 24, y: 12 } });
+  await icon.click();
+}
+
+/**
+ * A Settings row's action (`ListRowActions`, C4/P2): from `md` up the row itself ("Edit Brief") or an
+ * icon on it, the same action in the row's ⋯ sheet on a phone ("Actions for Brief", then "Edit").
  */
 export async function rowAction(
   page: Page,
@@ -1595,7 +1739,7 @@ export async function rowAction(
   const label = action.startsWith("Move ")
     ? `Move ${name} ${action.slice(5)}`
     : `${action} ${name}`;
-  await row.getByRole("button", { name: label, exact: true }).click();
+  await pressRowIcon(row.getByRole("button", { name: label, exact: true }));
 }
 
 /** Opens Thresholds groups (6b.6: closed rows with a summary at first glance). */
