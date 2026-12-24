@@ -4,6 +4,39 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.25.0: Your answers of 24 December, and small things from the walks (`your-answers`)
+
+**Not released yet.** Two expand-only migrations, both of functions only. No new screen, no new permission.
+
+### What the Owner will notice
+- **New task on a laptop:** choose the type and type on. The cursor stands in Title by itself. The window opens and grows as it did.
+- **"Stuck" says what is true for work added during the month.** With no stage ticked yet, the days count from the start of the
+  month or from the day the deliverable was added, whichever is later. So there are fewer stuck, and smaller days, for work added
+  later: on Reports, Where work is stuck, Client work, a client's page and in the export for an AI. Work carried on from the month
+  before counts from the month's start, as before. A month already closed keeps its figures.
+- **The Calendar names somebody who has since left** on the days before they left, in the day and in the Week, as the Month does.
+- **A person's Month:** the line with their tasks counts exactly what its tap opens: every open task they are on, also as a helper,
+  none on hold. It can read higher than before, or lower.
+- **Reports: long names are whole** in Tasks by person and in the Month's list of people. The strip of days beside a name is a little narrower.
+- **Billing:** the line under Billing history is whole.
+- **A long sign-in email** on a person's card goes on at the @.
+- **A day somebody was in,** on their Month: the word "In" is easier to read.
+
+### What Admins will notice
+- **The reminder at 8 am on a deliverable's day** comes for Active clients only, no longer for a Paused or Inactive one.
+- **New project's form is there as you press the button.** It took up to half a second the first time.
+- **New task on a laptop,** and **"stuck"** on Reports and in a client's month, as above, and in
+  "Where your deliverables sit". Help said "3 working days" for stuck; it was always 3 days, and now says so.
+- **On a client that needs dates,** "+ Date" stands in the middle of its line.
+
+### What everybody will notice
+- **On a laptop the columns of Leave requests and Expenses** line up from one group to the next.
+- **With the keyboard alone** (Tab, Shift+Tab): what you stand on no longer hides under the top bar or a list's heading, and on Me the whole ring shows.
+
+**What the Crew will notice:** the columns on Leave requests and Expenses, on a laptop. Nothing they need to know.
+
+**After the release, on its own:** the next 8 am reminder follows the new rule. Nothing else runs.
+
 ## v4.24.0: A weak signal, and Clear Late (`weak-signal-clear-late`)
 
 **Not released yet.** Two pieces in one release, so one walk covers both (24 Dec 2026): v7.0's first, "a weak signal, and nothing made twice"
