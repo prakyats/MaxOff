@@ -13,6 +13,7 @@ import {
   SheetTitle,
 } from "@/core/ui/primitives/sheet";
 
+import { fadeTheme } from "./theme-fade";
 import { THEME_OPTIONS } from "./theme-options";
 
 /**
@@ -74,7 +75,7 @@ export function AppearanceSheet({
                   let applied = false;
                   closeOverlaysThen(() => {
                     applied = true;
-                    setTheme(value);
+                    fadeTheme(() => setTheme(value));
                   });
                   if (applied) onOpenChange(false);
                 }}
