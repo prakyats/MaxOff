@@ -211,15 +211,14 @@ export function UploadsCard(props: UploadsCardProps) {
   /** Only the upload link: it has its own row, and no Add more. */
   const linkOnly = ways.link && !ways.files && !ways.drive;
   const several = countWays(ways) > 1;
-  const leftOut = props.files.filter((file) => file.state === "left_out");
   /** Another row leads to the panel, where they are too. */
   const opens =
     files.rows.length + drive.rows.length + link.senders.length + earlier.length > 0 ||
     received !== null;
   /** Of the left out, those the card itself still speaks of: a version handed in says what went with it. */
   const outRow =
-    open || !opens || [...leftOut, ...drive.leftOut].some((one) => one.canRetry)
-      ? leftOut.length + drive.leftOut.length
+    open || !opens || [...files.leftOut.files, ...drive.leftOut].some((one) => one.canRetry)
+      ? files.leftOut.count + drive.leftOut.length
       : 0;
   // A file that came after the hand-in is listed, not counted.
   const inDrive = files.rows.filter((row) => row.status === "in" && !row.afterHandin);
@@ -304,7 +303,6 @@ export function UploadsCard(props: UploadsCardProps) {
   const empty =
     files.rows.length === 0 &&
     drive.rows.length === 0 &&
-    !files.leaving &&
     outRow === 0 &&
     link.senders.length === 0 &&
     !link.stoppedHere &&
@@ -558,7 +556,7 @@ export function UploadsCard(props: UploadsCardProps) {
             total,
             files,
             drive,
-            leftOut,
+            leftOut: files.leftOut.files,
             handedIn: props.handedIn,
             cameBack: props.cameBack,
             earlier,

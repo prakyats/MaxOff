@@ -979,6 +979,33 @@ test.describe("the task's Admin", () => {
     await expectNoHorizontalScroll(page);
   });
 
+  test("handed in without files, sent back, then cancelled: the line says why it came back", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "cancelled, no files");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+    const why = place(page).locator('[data-slot="uploads-came-back"]');
+    await openTask(page, taskId);
+    await expect(place(page)).toContainText("Handed in without files.");
+    await expect(why).toBeHidden();
+
+    await rpcAs(admin.email, admin.password, "task_review", {
+      task_id: taskId,
+      decision: "rejected",
+      reason: "Add the photos",
+    });
+    await rpcAs(owner.email, owner.password, "task_cancel", {
+      task_id: taskId,
+      reason: "The client stopped the job",
+    });
+    await openTask(page, taskId);
+    await expect(place(page)).toContainText("Handed in without files.");
+    await expect(why).toHaveText(/^Sent back by .+: Add the photos$/);
+    await expectNoHorizontalScroll(page);
+  });
+
   test("a file that came after Mark done never changes how many a version handed in", async ({
     page,
   }, info) => {

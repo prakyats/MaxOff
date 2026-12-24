@@ -1054,7 +1054,17 @@ test.describe("adding files (fake Google)", () => {
     await expect(page.locator("html")).toHaveAttribute("data-live", "on", { timeout: 20_000 });
     await addFiles(page, [{ name: "shared.jpg", bytes: 1250 }]);
     await inDrive(page, "shared.jpg");
+    // The number comes with the tap, however long the page takes to read itself again.
+    let answer = () => {};
+    const slow = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(`**/tasks/${taskId}*`, async (route) => {
+      const headers = route.request().headers();
+      if (headers.rsc && !headers["next-router-prefetch"]) await slow;
+      await route.fallback();
+    });
     await leaveOut(page, "shared.jpg");
+    await expect(leftOutRow(page)).toHaveText("1 left out");
+    answer();
     await expect(leftOutRow(page)).toHaveText("1 left out");
 
     const other = await context.newPage();

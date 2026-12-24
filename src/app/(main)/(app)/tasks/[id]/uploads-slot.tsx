@@ -106,6 +106,28 @@ export async function UploadsSlot({
   const noteOf = (version: HandinVersion) =>
     submissions.find((one) => one.version === version.version)?.note ?? null;
 
+  const back = sendBacksByVersion(submissions, reviews);
+  const latest = handed[0] ?? null;
+  const reopened = reopenAfterHandIn(submissions[0] ?? null, turns);
+  /** Why a version came back: what the reviewer asked, or why the task was reopened after it. */
+  const cameBack = (version: HandinVersion): ReactNode => {
+    const request = back[version.version] ?? null;
+    const again = version === latest ? reopened : null;
+    return (
+      <>
+        {request ? (
+          <LinkedText text={request.reason} lead={`Sent back by ${short(request.reviewerId)}: `} />
+        ) : null}
+        {again ? (
+          <LinkedText
+            text={again.reason ?? "no reason given"}
+            lead={`Reopened ${formatIST(again.at, "d MMM")}: `}
+          />
+        ) : null}
+      </>
+    );
+  };
+
   // Once a task has had an upload link its place stays: who stopped it, and when, is one tap in.
   const card = linkRead?.kind === "card" && linkRead.card.state !== "none" ? linkRead.card : null;
   const hasFiles = read.versions.some(
@@ -122,6 +144,13 @@ export async function UploadsSlot({
         <QuietPlace>
           <span>{withoutFiles(noteOf(inView))}</span> <span>{whoWhen(inView, nameOf)}</span>
           {working && toDecide ? <span> To add some, ask for changes.</span> : null}
+          {/* Sent back, then cancelled: this version is the last there was, and there is no panel to say it in. */}
+          <div
+            className="mt-1 flex min-w-0 flex-col gap-1 empty:hidden"
+            data-slot="uploads-came-back"
+          >
+            {cameBack(inView)}
+          </div>
         </QuietPlace>
       );
     if (!hasHandin || !held || toDecide) return null;
@@ -178,9 +207,6 @@ export async function UploadsSlot({
       )
       .map(listed);
 
-  const back = sendBacksByVersion(submissions, reviews);
-  const latest = handed[0] ?? null;
-  const reopened = reopenAfterHandIn(submissions[0] ?? null, turns);
   const lastBack = latest ? (back[latest.version] ?? null) : null;
   const lateBy = lateReasonsByVersion(turns);
 
@@ -194,24 +220,6 @@ export async function UploadsSlot({
           (version) => version.submittedAt !== null && Date.parse(version.submittedAt) >= stoppedAt,
         )?.version ?? null);
 
-  /** Why a version came back: what the reviewer asked, or why the task was reopened after it. */
-  const cameBack = (version: HandinVersion): ReactNode => {
-    const request = back[version.version] ?? null;
-    const again = version === latest ? reopened : null;
-    return (
-      <>
-        {request ? (
-          <LinkedText text={request.reason} lead={`Sent back by ${short(request.reviewerId)}: `} />
-        ) : null}
-        {again ? (
-          <LinkedText
-            text={again.reason ?? "no reason given"}
-            lead={`Reopened ${formatIST(again.at, "d MMM")}: `}
-          />
-        ) : null}
-      </>
-    );
-  };
   const earlier: EarlierVersion[] = before.map((version) => {
     const request = back[version.version] ?? null;
     const again = version === latest ? reopened : null;
