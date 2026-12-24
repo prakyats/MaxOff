@@ -64,7 +64,10 @@ export function PersonFacts({ person }: { person: TeamMember }) {
         </Fact>
         {person.email ? (
           <Fact label="Signs in as" className={WHOLE}>
-            {person.email}
+            {/* Too long for its cell, it goes on at the @, never inside "gmail.com". */}
+            {person.email.split("@")[0]}
+            <wbr />
+            {person.email.slice(person.email.indexOf("@"))}
           </Fact>
         ) : null}
         <Fact label="Role">
