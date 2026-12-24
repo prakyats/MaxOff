@@ -54,5 +54,7 @@ in, and turn it on again as above. It changes nobody else's. Run it only for thi
 **Me → Two-step sign-in**, with a code: off for you alone. The code you had is gone: on again is a new set-up, with a new key to
 keep. Nobody is signed out by it.
 
+**Somebody is asked for a code they never set up:** the same reset, then a new password. (Yourself: the written step above.)
+
 **If somebody may know a person's password** and that person has a code set up: their page, **⋯ → Reset two-step sign-in**. It signs
 them out on every device. Then they choose a new password. Without one: `incident.md`, "A lost phone or a compromised account".
