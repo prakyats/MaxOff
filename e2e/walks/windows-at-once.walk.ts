@@ -82,7 +82,14 @@ async function pick(
   if ((await cancel.count()) > 0) await press(info, cancel.first());
   else await page.goBack();
   await expect(box).toBeHidden();
-  return Math.max(0, Math.round((seen?.came ?? 0) - (seen?.menuGone ?? 0)));
+  expect(seen?.came, `${line}: the window was seen`).not.toBeNull();
+  // The menu may still be fading when the window is there and read: then nothing was ever missing. (It counted from
+  // the page's load instead, and called a window that came in 33 ms one of 2 to 4 s.)
+  if (seen?.menuGone == null) {
+    walked(info, `${line}: there before the menu was gone`);
+    return 0;
+  }
+  return Math.max(0, Math.round((seen.came ?? 0) - seen.menuGone));
 }
 
 test("a person's ⋯: each window comes, the cursor is in it, Cancel changes nothing", async ({
