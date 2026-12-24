@@ -6,7 +6,9 @@ import { cn } from "@/core/lib/utils";
 import { markLive, VIEW_LINK_ATTRIBUTE } from "@/core/ui/navigation/attributes";
 
 const ROW = "flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left text-sm";
-const RING = "focus-visible:ring-ring rounded-xl outline-none focus-visible:ring-2";
+/** Inside the line: a card cuts off what is drawn outside its lines. */
+const RING =
+  "focus-visible:ring-ring rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-inset";
 
 /**
  * One setting on one line (Me, v7.5): its name, its value on the right, and › when it opens
