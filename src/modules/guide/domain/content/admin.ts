@@ -102,7 +102,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Retry never makes a second copy. If you were adding something (a task, a suggestion, a client, a contact, a project, a deliverable, an expense claim or a chat message) and it was saved before the signal dropped, Retry finds it instead of adding it again. If you changed something in between, MaxOff says it was already saved with the first details: close the form and check it there. Most forms that got no answer say “It may already be saved” when you close them, and the list behind is read again. If it still looks old, pull it down to read it again.",
+              text: "Retry never makes a second copy. If you were adding something (a task, a suggestion, a client, a contact, a project, a deliverable, an expense claim or a chat message) and it was saved before the signal dropped, Retry finds it instead of adding it again. If you changed something in between, MaxOff says it was already saved with the first details: close the form and check it there. Most forms that got no answer say “It may already be saved” when you close them, and the list behind is read again. If it still looks old, pull it down on a phone, or reload the page on a laptop.",
             },
             {
               kind: "note",

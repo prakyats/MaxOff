@@ -324,6 +324,8 @@ test.describe("a create whose reply is lost, as Crew", () => {
       }
 
       // Taken off the task while writing: the database refuses the message, and the words are kept.
+      // The page's own re-read, which then finds the task gone, waits until that is seen.
+      const letIn = await holdReReads(page, `/tasks/${taskId}`);
       const helper = await memberIdOf(`task-helper-${info.project.name}@maxoff.local`);
       expect(helper).not.toBe(staffId);
       await field.fill("Is the venue booked?");
@@ -335,6 +337,7 @@ test.describe("a create whose reply is lost, as Crew", () => {
       await send.click();
       await expect(field).toHaveValue("Is the venue booked?");
       await expect(sending).toHaveCount(0);
+      letIn();
     } finally {
       await removeTasksTitled(prefix);
     }

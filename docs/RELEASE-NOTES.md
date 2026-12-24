@@ -35,7 +35,7 @@ gate and the Owner's walk (`docs/handoff/v7.0-owner-walk-script.md`).
   contact and the billing sheets: "Discard this claim?", with Keep editing. It works with no connection too: until now New task and
   the other long forms could not be closed offline once something was typed.
 - **Most forms that got no answer say "It may already be saved"** when you close them, instead of "has not been saved", and the list
-  behind is read again. If it still looks old, pull it down to read it again. While a form is being sent, nothing closes it.
+  behind is read again. If it still looks old, pull it down on a phone, or reload the page on a laptop. While a form is being sent, nothing closes it.
 - **Two quick backs always count as two.** On a busy phone the second one was sometimes lost, and the app stayed one screen
   short.
 - **Back no longer seems to do nothing** after you left a task while it was still opening. On a busy phone the task was

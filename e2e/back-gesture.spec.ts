@@ -69,6 +69,7 @@ test.describe("overlays close on back", () => {
     // popping per overlay made the closing sheet's asynchronous back() swallow the dialog's
     // entry, and the dialog disappeared the instant it opened.
     await page.goto("/people");
+    await pageLive(page);
     await page.getByRole("button", { name: "More for Local Staff" }).click();
     const sheet = page.locator('[data-slot="detail-sheet"]');
     await expect(sheet).toBeVisible();
