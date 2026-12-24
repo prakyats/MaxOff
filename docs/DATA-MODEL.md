@@ -451,15 +451,11 @@ session_events       id, member_id, kind ('login'|'logout'), at, user_agent (≤
                      -- RLS: own rows; all for attendance.view_all
 access_refusals      member_id → members (cascade), org_id → organizations (cascade), day date (IST),
                      refusals int (> 0, default 1), first_at, last_at, noted_at null; pk (member_id, day)
-                     -- v7.5 Q6 (owner 2026-11-26, migration v75_access_refusals): how often a member was
-                     -- refused FORBIDDEN on an IST day. Written only by access_refusal_note() (the server
-                     -- calls it for each refusal it answers a signed-in member: a page's bounce to
-                     -- /forbidden in requirePermission, an action a person sent ending FORBIDDEN in
-                     -- action(), never what the app sends by itself; no
-                     -- argument, so a member counts only against themselves) and access_refusals_daily()
-                     -- (sets noted_at). RLS on with no policy and no API grant: service_role only. A
-                     -- security record, kept 1 year like sign-in records (docs/PRIVACY.md); no audit
-                     -- trigger (every write is a count going up).
+                     -- NOT USED, and empty: the count of refusals ("No access") of v7.5 Q6 was taken back
+                     -- before it was live (owner 2026-12-24). The app writes nothing here, the morning job
+                     -- access_refusals_daily is off the schedule (migration v75_refusals_not_counted), and the
+                     -- functions access_refusal_note() and access_refusals_daily() stay uncalled. RLS on with
+                     -- no policy and no API grant: service_role only.
 push_subscriptions   id, member_id (default auth.uid(), cascade), endpoint unique, p256dh, auth, user_agent,
                      created_at, last_seen_at,
                      platform ('android'|'ios'|'desktop'|'other'), is_standalone bool (PWA installed),
@@ -2350,9 +2346,8 @@ notification_kinds   kind pk, actionable bool, always_email bool, description   
                      -- message (public.digest_daily(); since v3.1 with one push delivery, and since
                      -- 23 Dec 2026 a push only: always_email false, migration morning_message_push_only),
                      -- and owner_digest_weekly (6.5, public.digest_weekly(); always_email true, no push).
-                     -- access_refusals (v7.5 Q6, migration v75_access_refusals): actionable false,
-                     -- always_email false, in_app true. One row a morning to the Owner naming whoever was
-                     -- refused more than 20 times the day before (access_refusals_daily, 08:11 IST).
+                     -- access_refusals (v7.5 Q6): never sent, taken back before it was live (owner
+                     -- 2026-12-24); the kind stays.
 notifications        id, org_id, recipient_id → members (cascade), actor_id null → members (set null),
                      kind → notification_kinds, title (≤ 200), body null (≤ 2000), link null (an app route,
                      '/…', ≤ 500), entity null, entity_id null (together or neither), payload jsonb

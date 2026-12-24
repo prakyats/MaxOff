@@ -38,7 +38,6 @@ lateral regexp_matches(p.prosrc, '(?:insert\s+into|update|delete\s+from)\s+publi
 select results_eq(
   $$ select jobname::text, schedule::text, command::text from cron.job order by jobname collate "C" $$,
   $$ values ('absent_check', '29 18 * * *', 'select app.absent_check()'),
-            ('access_refusals_daily', '41 2 * * *', 'select public.access_refusals_daily(now())'),
             ('approval_reminders', '*/5 * * * *', 'select app.approval_reminders(now())'),
             ('attendance_hours_tick', '*/5 * * * *', 'select app.attendance_hours_tick(now())'),
             ('client_work_alerts', '30-55/5 2 * * *', 'select app.client_work_alerts()'),

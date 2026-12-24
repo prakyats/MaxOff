@@ -98,7 +98,7 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   upload_looks_finished: "other",
   upload_space_held: "other",
   upload_daily_limit: "other",
-  // v7.5 Q6: someone opened pages they can't see, more than 20 times yesterday (the Owner's morning note).
+  // v7.5 Q6: never sent (taken back 24 Dec 2026); named so the map stays complete.
   access_refusals: "other",
   // 6.5: the Owner's end-of-day report is ready (its own group: a report, not a nudge).
   eod_report_ready: "reports",

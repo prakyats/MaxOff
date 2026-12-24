@@ -3203,22 +3203,6 @@ export const OWNER_GUIDE: Guide = {
           keywords: ["alerts", "unread", "mark all read"],
         },
         {
-          id: "owner-no-access-note",
-          title: "When someone keeps opening pages they can't see",
-          summary: "A morning note names anyone who did, more than 20 times the day before.",
-          blocks: [
-            text(
-              "MaxOff counts each time someone is sent to “No access”, or taps something that isn't theirs. More than 20 in a day, and you get one note the next morning, after the morning summary.",
-            ),
-            text(
-              "For one person it reads “Ravi Kumar was refused 24 times yesterday” and opens their profile. For several, it lists each with their count and opens People.",
-            ),
-            note("Often an old link or a bookmark. Worth asking."),
-          ],
-          link: { href: "/notifications", label: "Open Alerts" },
-          keywords: ["no access", "refused", "old link", "bookmark", "security"],
-        },
-        {
           id: "owner-push",
           title: "Turn on push notifications",
           summary: "Set it up once on each device, from Me.",

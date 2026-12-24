@@ -6,7 +6,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ## v4.22.1: Windows come at once (`small-fixes`)
 
-**Not released yet.** After v4.22.0. No migration, no new screen.
+**Not released yet.** Together with v4.22.0. No new screen. One small migration (`v75_refusals_not_counted`): it takes a morning job
+off the schedule that never ran live.
 
 - **"Edit task" and the other windows behind a ⋯ come at once.** The first time on a page the menu went, and for up to half a
   second nothing was on the screen. Now the window is there before the menu is gone: a task's, a person's, a client's, a project's
@@ -41,8 +42,6 @@ nothing about how anybody signs in.
   Keep the key it shows you: a lost phone needs it. Each Admin chooses for themselves, in Me.
 - **A person's page → ⋯ → Reset two-step sign-in,** once they have set up a code: for a lost phone. Their old code stops working,
   and they are signed out on every device, alerts too. Only their password signs them in until they turn it on again.
-- **An alert the next morning when MaxOff said no to somebody more than 20 times in a day,** to pages they opened or buttons they
-  tapped: who, and how often. Often it is an old link.
 - **Your old links to Attendance and Claims** open Approvals, or Everyone today, instead of "No access".
 
 ### What Admins will notice

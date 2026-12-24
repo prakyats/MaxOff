@@ -33,7 +33,7 @@ describe("the privacy notice (v7.5)", () => {
     });
     expect(section("How long").full.join(" ")).toContain(
       "Attendance, leave and claims: 8 years. Tasks and chat: 3 years. " +
-        "Sign-ins, and how often MaxOff says no: 1 year. Screen times: 30 days. Error reports: at most 90 days.",
+        "Sign-ins: 1 year. Screen times: 30 days. Error reports: at most 90 days.",
     );
   });
 
