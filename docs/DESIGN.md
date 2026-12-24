@@ -610,6 +610,9 @@ the table lists every screen using it and what V5a changed (before → after).
 - **Windows, panels, sheets, questions, menus:** in and out, the veil with them, also where their owner takes them
   away whole. **Tabs:** the plate glides, the part under it comes in. **Folds, "Show all", Edit:** what is under them
   glides to its new place. **Lists:** a line that leaves fades, the rest closes up; a new one comes in.
+- **A window on its way out** is whole to the end, before its own veil, and takes no tap: the next one is for what is
+  under it. Only the second tap of a double tap (120 ms, the same spot) is held back.
+- **Never moved:** a block that holds something fixed to the screen (a phone's bar at the foot would go with it).
 - **It decides how, never when.** The new state is whole and tappable from its first frame; a finger or a key ends
   every movement. Only `transform` and `opacity`. Read places at finger-down, never at the click (a slow machine works
   the page's styles out twice otherwise, +200 ms).
