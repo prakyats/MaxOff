@@ -26,7 +26,9 @@ node scripts/page-inventory.mjs read --studio studio.json --base http://localhos
 node scripts/page-inventory.mjs compare --live live --new new --out table.md
 ```
 
-`--role`, `--width`, `--only '^/today$'` (paths) and `--log yes` narrow a reading and show its progress. The rows'
+`--role`, `--width`, `--only '^/today$'` (paths) and `--log yes` narrow a reading and show its progress. A page only the new
+build has goes to both readings as `--also "/clients/:client/about=owner,admin"`: without it its words are read, but nothing
+on it is opened. The rows'
 times are set from the moment they are made: read both builds within two hours of it. A reading in which a page answered
 with an error ends in red, and is not compared.
 

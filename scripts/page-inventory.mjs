@@ -7,6 +7,7 @@
 //   node scripts/page-inventory.mjs rows --studio studio.json [--scene <name>]             # its rows
 //   node scripts/page-inventory.mjs read --studio studio.json --base http://localhost:3201 \
 //        --source <checkout> --out <folder> [--scene <name>] [--role owner,admin,staff]
+//        [--also "<page>=<role>,<role>;…"]
 //        [--width 1280,375] [--only <regex>] [--tabs 2]
 //   node scripts/page-inventory.mjs compare --live <folder> --new <folder> [--out table.md]
 //   node scripts/page-inventory.mjs save      # `pnpm inventory`: writes e2e/inventory/ from this checkout
@@ -90,7 +91,18 @@ if (mode === "studio") {
   const widths = (args.width ?? WIDTHS.join(",")).split(",").map(Number);
   mkdirSync(out, { recursive: true });
   let broken = 0;
-  const listed = new Set(PAGES.map(([path]) => path.replace(/\?.*/, "").replace(/:\w+/g, "[id]")));
+  // Pages only one of the two builds has: --also "/clients/:client/about=owner,admin;/x=staff".
+  const every = [
+    ...PAGES,
+    ...(args.also ?? "")
+      .split(";")
+      .filter(Boolean)
+      .map((each) => {
+        const [page = "", roles = ""] = each.split("=");
+        return /** @type {typeof PAGES[number]} */ ([page, roles.split(",")]);
+      }),
+  ];
+  const listed = new Set(every.map(([path]) => path.replace(/\?.*/, "").replace(/:\w+/g, "[id]")));
   const missing = routesOf(source).filter(
     (route) =>
       !listed.has(route.replace(/\[\w+\]/g, "[id]")) &&
@@ -115,9 +127,9 @@ if (mode === "studio") {
               ? pagesFor(
                   known,
                   ids,
-                  PAGES.filter(([page]) => scene.pages.test(page)),
+                  every.filter(([page]) => scene.pages.test(page)),
                 )
-              : pagesFor(known, ids),
+              : pagesFor(known, ids, every),
             words,
             canOpen,
             // Each as many as its share of the pages, so all three are done at about the same time.
