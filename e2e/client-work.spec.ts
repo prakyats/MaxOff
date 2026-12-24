@@ -11,8 +11,12 @@ import {
   expectNoHorizontalScroll,
   expectSettled,
   expectSheetAboveKeyboard,
+  cycleRing,
   hydrated,
+  itemPanel,
+  itemRow,
   memberIdOf,
+  openItem,
   removeClientFixture,
   rowAction,
   rpcAs,
@@ -40,9 +44,9 @@ import { NETWORK_ERROR_CREATE_MESSAGE } from "../src/core/ui/action/network-erro
 /**
  * Client work (phase 7, unit 7B: tasks 7.3 and 7.4; PRODUCT §4.5, §4.7, §4.8, §4.16; WORKFLOWS §5;
  * kickoff 7 decisions 16–26, amendments A–D, issue #56 Q1): an Admin's own new client (amendment
- * B), the Projects tab and New project, the project page (Mark done with its Undo, which approves
+ * B), New project from the client's Work, the project page (Mark done with its Undo, which approves
  * at once (D3), an item's own stages and its "Edit stages" (D2), the bulk "Mark N done" and "Tick
- * ‹stage› on N", the Admin's Reopen and the Owner's Send back, the progress line), no client items
+ * ‹stage› on N", the Admin's Reopen and the Owner's Send back, the progress ring), no client items
  * in anyone's Approvals, the Activity panel (pages, chips) and an item's History, the cross-client
  * list and the Owner's Today count grouped by Admin, the carry screen, Settings → Stage presets,
  * the calendar's client items (never Crew's), Realtime holding RLS for items, and the back order of
@@ -127,14 +131,26 @@ async function itemState(id: string): Promise<string | undefined> {
   return row?.state;
 }
 
-/** The cycle's progress line under its ring (6b.11 (5)): stages ticked, then deliverables done. */
-const progress = (page: Page) => page.locator('[data-slot="cycle-meter-line"]');
+/** What the ring says (6b.11 (5)): its percent, the stages ticked, then the deliverables done. */
+async function expectProgress(page: Page, line: string): Promise<void> {
+  await expect(cycleRing(page)).toHaveAccessibleName(new RegExp(`^\\d+%: ${line}$`));
+}
+const percent = (page: Page) =>
+  page.locator('[data-slot="cycle-percent"]').filter({ visible: true });
 
-/** Opens the collapsed "Done and closed (N)" group (a view control: it adds no history). */
+/** Opens the finished deliverables' line ("2 done · 1 closed"; a view control: no history). */
 async function showFinished(page: Page): Promise<void> {
-  const toggle = page.locator('[data-slot="finished-toggle"]');
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const fold = page.locator('[data-slot="finished-deliverables"] details');
+  if ((await fold.getAttribute("open")) === null) await fold.locator("summary").click();
+  await expect(fold).toHaveAttribute("open", "");
+}
+
+/** One of the panel's ⋯ actions (Edit stages, Mark done…, Group stages…). */
+async function panelAction(page: Page, title: string, action: string): Promise<void> {
+  await itemPanel(page)
+    .getByRole("button", { name: `More for ${title}` })
+    .click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
 }
 
 /** The values of some inputs, in order (a list of stage names). */
@@ -145,18 +161,14 @@ const valuesOf = (inputs: Locator) =>
 async function createFromDialog(_page: Page, dialog: Locator): Promise<void> {
   await createFromNewProject(dialog);
 }
-const itemRow = (page: Page, title: string) =>
-  page.locator('[data-slot="item-row"]', { hasText: title });
 
 /**
- * Mark done from the row's ⋯, where it waits until every stage is ticked (unit U); with a stage
+ * Mark done from the panel's ⋯, where it waits until every stage is ticked (unit U); with a stage
  * left it asks first, naming it (PP-sheet-2), and the confirmation's Mark done sends it.
  */
-async function markDoneFromMenu(page: Page, title: string): Promise<void> {
-  await itemRow(page, title)
-    .getByRole("button", { name: `More for ${title}` })
-    .click();
-  await page.getByRole("menuitem", { name: "Mark done…" }).click();
+async function markDoneEarly(page: Page, title: string): Promise<void> {
+  await openItem(page, title);
+  await panelAction(page, title, "Mark done…");
   const ask = page.getByRole("alertdialog", { name: `Mark ${title} done?` });
   await expect(ask).toContainText(/\d+ stages? (isn't|aren't) ticked\./);
   await expect(ask.getByRole("button", { name: "Keep it open" })).toBeVisible();
@@ -291,11 +303,15 @@ test("an Admin adds their own client: Active and theirs (amendment B)", async ({
     `clients?name=eq.${encodeURIComponent(name)}&select=state,admin_id`,
   );
   expect(row).toEqual({ state: "active", admin_id: await memberIdOf(admin.email) });
-  await expect(page.locator('[data-slot="client-tabs"]')).toContainText("Projects");
+  // It opens on Work, whose Projects are still to come.
+  await expect(page.locator('[data-slot="client-tabs"]')).toContainText("Work");
+  await expect(page.locator('[data-slot="client-projects-empty"]')).toContainText(
+    "No projects yet.",
+  );
   await removeClientFixture(name);
 });
 
-test("a project from the Projects tab: per-item stages, Mark done with Undo, Mark N done, Reopen", async ({
+test("a project from the client's Work: per-item stages, Mark done with Undo, Mark N done, Reopen", async ({
   page,
 }, info) => {
   const client = nameOf(info, "projects");
@@ -306,7 +322,7 @@ test("a project from the Projects tab: per-item stages, Mark done with Undo, Mar
   // form and its redirect took 6 of the test's 30 s and the walk ran out at its last check, X5),
   // and their day started as `signIn` leaves it.
   await ownSession(page, own.email, own.password);
-  await page.goto(`/clients/${clientId}/projects`);
+  await page.goto(`/clients/${clientId}`);
   await answerStartPrompt(page);
   await hydrated(page);
   await expect(page.getByText("No projects yet.")).toBeVisible();
@@ -346,37 +362,40 @@ test("a project from the Projects tab: per-item stages, Mark done with Undo, Mar
   await expect(page).toHaveURL(new RegExp(`/clients/${clientId}/projects/[0-9a-f-]{36}$`));
   await hydrated(page);
   // Amendment D3: one figure, done (= approved).
-  await expect(progress(page)).toHaveText("0 of 6 stages · 0 of 3 deliverables done");
+  await expectProgress(page, "0 of 6 stages · 0 of 3 deliverables done");
 
-  // The row's own controls (its ⋯, Next) take their taps over the row's stretched opener (X5+ H3).
-  const hits = await controlHits(itemRow(page, "Reel 1"), '[data-slot="item-open"]');
+  // The row's own button (Next) takes its tap over the row's stretched opener (X5+ H3).
+  const hits = await controlHits(itemRow(page, "Reel 1"), "button.pressable-row");
   expect(hits.length, "the row has controls (not vacuous)").toBeGreaterThan(0);
   expect(
     hits.filter((hit) => hit.endsWith("covered")),
     "no control under the opener",
   ).toEqual([]);
 
-  // One row's Mark done: instant with the 6-second Undo, then it counts. Its stages are not all
-  // ticked, so it waits in the row's ⋯ (unit U).
-  await markDoneFromMenu(page, "Reel 1");
+  // One deliverable's Mark done: instant with the 6-second Undo, then it counts. Its stages are not
+  // all ticked, so it waits in its panel's ⋯ (unit U).
+  await markDoneEarly(page, "Reel 1");
   await expect(page.getByText("Marked Reel 1 done")).toBeVisible();
   await expect(itemRow(page, "Reel 1")).toHaveAttribute("data-held", "");
   await flushSends(page);
   // Done counts its stages too: the ring moves by Reel 1's two.
-  await expect(progress(page)).toHaveText("2 of 6 stages · 1 of 3 deliverables done");
+  await expectProgress(page, "2 of 6 stages · 1 of 3 deliverables done");
 
-  // The item sheet: its own stages (the defaults to start), a tick, and a stage of its own (D2).
-  const sheet = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Reel 2" });
-  await itemRow(page, "Reel 2").locator('[data-slot="item-open"]').click();
+  // The panel: its own stages (the defaults to start), a tick, and a stage of its own (D2).
+  const sheet = await openItem(page, "Reel 2");
   const script = sheet.getByRole("checkbox", { name: "Script" });
   await expect(script).toHaveAttribute("aria-checked", "false");
   await script.click();
   await expect(script).toHaveAttribute("aria-checked", "true");
-  // PP-sheet-1: short, "Last change · ‹who› ticked Script · 21 Oct" (the sheet is Reel 2's own).
-  await expect(sheet.locator('[data-slot="item-last-change"]')).toHaveText(
-    /^Last change · .+ ticked Script · \d{1,2} [A-Z][a-z]{2}$/,
+  // Its clock says who ticked it (the deliverable's own history).
+  await sheet.getByRole("button", { name: "History" }).click();
+  const history = page.getByRole("dialog", { name: "History of Reel 2" });
+  await expect(history.locator('[data-slot="activity-line"]').first()).toContainText(
+    "ticked Script",
   );
-  await sheet.getByRole("button", { name: "Edit stages" }).click();
+  await page.goBack();
+  await expect(history).toBeHidden();
+  await panelAction(page, "Reel 2", "Edit stages");
   const stages = page.getByRole("dialog", { name: "Stages of Reel 2" });
   await stages.getByLabel("Add a stage", { exact: true }).fill("Colour");
   await stages.getByRole("button", { name: "Add the stage", exact: true }).click();
@@ -391,8 +410,7 @@ test("a project from the Projects tab: per-item stages, Mark done with Undo, Mar
   await page.goBack();
   await expect(sheet).toBeHidden();
   // Only that item has it.
-  await itemRow(page, "Reel 3").locator('[data-slot="item-open"]').click();
-  const third = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Reel 3" });
+  const third = await openItem(page, "Reel 3");
   await expect(third.getByRole("checkbox", { name: "Edit" })).toBeVisible();
   await expect(third.getByRole("checkbox", { name: "Colour" })).toHaveCount(0);
   await page.goBack();
@@ -418,23 +436,51 @@ test("a project from the Projects tab: per-item stages, Mark done with Undo, Mar
   await page.getByRole("button", { name: "Mark 2 done" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Mark 2 deliverables done?" });
   await confirm.getByRole("button", { name: "Mark 2 deliverables done" }).click();
-  await expect(progress(page)).toHaveText("7 of 7 stages · 3 of 3 deliverables done");
+  await expectProgress(page, "7 of 7 stages · 3 of 3 deliverables done");
   await page.getByRole("button", { name: "Done", exact: true }).click();
 
-  // The client's Admin reopens a done item with a reason: it no longer counts. Done ones wait in
-  // the collapsed "Done and closed" group (6b.11 (1)).
+  // The client's Admin reopens a done item with a reason: it no longer counts. Done ones wait under
+  // the line that counts them (6b.11 (1)); their stages, one ✓ line, only read.
   await showFinished(page);
-  await itemRow(page, "Reel 3").locator('[data-slot="item-open"]').click();
+  await openItem(page, "Reel 3");
+  await third.getByRole("button", { name: /^Stages 2\/2/ }).click();
   await expect(third.getByRole("checkbox", { name: "Edit" })).toBeDisabled();
   await third.getByRole("button", { name: "Reopen…" }).click();
   const reopen = page.getByRole("dialog", { name: "Reopen Reel 3?" });
   await reopen.getByLabel("What needs to change").fill("The client asked for a new cut");
   await reopen.getByRole("button", { name: "Reopen", exact: true }).click();
   // Its ticks stay: only its done share leaves the ring.
-  await expect(progress(page)).toHaveText("6 of 7 stages · 2 of 3 deliverables done");
+  await expectProgress(page, "6 of 7 stages · 2 of 3 deliverables done");
   await expect(itemRow(page, "Reel 3").locator('[data-slot="item-row-sent-back"]')).toHaveText(
     /^Reopened by .+, \d{1,2} [A-Z][a-z]{2}: The client asked for a new cut$/,
   );
+  await removeClientFixture(client);
+});
+
+test("one marked done on its row and reopened in the same visit comes back whole, with its button", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === "mobile-lg", "the 375 and desktop runs cover the flow");
+  const client = nameOf(info, "comes back");
+  const clientId = await workClient(client);
+  const projectId = await makeProject(clientId, "Reopened reels", { items: ["Reel 1", "Reel 2"] });
+  await page.goto(`/clients/${clientId}/projects/${projectId}`);
+  await hydrated(page);
+  const row = itemRow(page, "Reel 1");
+  await row.getByRole("button", { name: /^Mark done/ }).click();
+  await expect(row).toHaveAttribute("data-held", "");
+  await flushSends(page);
+  await expectProgress(page, "1 of 2 deliverables done");
+
+  await showFinished(page);
+  const sheet = await openItem(page, "Reel 1");
+  await sheet.getByRole("button", { name: "Reopen…" }).click();
+  const reopen = page.getByRole("dialog", { name: "Reopen Reel 1?" });
+  await reopen.getByLabel("What needs to change").fill("One more cut");
+  await reopen.getByRole("button", { name: "Reopen", exact: true }).click();
+  await expectProgress(page, "0 of 2 deliverables done");
+  await expect(row).not.toHaveAttribute("data-held", "");
+  await expect(row.getByRole("button", { name: /^Mark done/ })).toBeEnabled();
   await removeClientFixture(client);
 });
 
@@ -465,15 +511,14 @@ test("done is approved: no client deliverables in Approvals; the Owner sends bac
   await expect(ownerPage.getByText(nameOf(info, "cut"))).toHaveCount(0);
   await ownerPage.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(ownerPage);
-  await expect(progress(ownerPage)).toHaveText("1 of 1 deliverable done");
+  await expectProgress(ownerPage, "1 of 1 deliverable done");
   await showFinished(ownerPage);
-  await itemRow(ownerPage, nameOf(info, "cut")).locator('[data-slot="item-open"]').click();
-  const sheet = ownerPage.locator('[data-slot="review-sheet"]');
+  const sheet = await openItem(ownerPage, nameOf(info, "cut"));
   await sheet.getByRole("button", { name: "Send back…" }).click();
   const dialog = ownerPage.getByRole("dialog", { name: `Send back ${nameOf(info, "cut")}?` });
   await dialog.getByLabel("What needs to change").fill("The logo is wrong");
   await dialog.getByRole("button", { name: "Send back", exact: true }).click();
-  await expect(progress(ownerPage)).toHaveText("0 of 1 deliverable done");
+  await expectProgress(ownerPage, "0 of 1 deliverable done");
   await expect.poll(() => itemState(id)).toBe("open");
   const adminId = await memberIdOf(admin.email);
   const told = await serviceSelect<{ title: string }>(
@@ -510,7 +555,7 @@ test("⋯ Deliverables list: a new line starts next month; this month's delivera
   await page.getByRole("menuitem", { name: "Deliverables list" }).click();
   const list = page.locator('[data-slot="review-sheet"]', { hasText: "Deliverables list" });
   await expect(list).toContainText(
-    `Every month starts with these, from ${next}. To add something to ${current}, use + Add deliverable on the project page.`,
+    `Every month starts with these, from ${next}. To add something to ${current}, use Add deliverable on the project page.`,
   );
 
   // A line added "From ‹next month›" (v1.9 W1: the add asks "Also add …?" first): the toast names
@@ -683,7 +728,7 @@ test("the Admin's Today: Client work with Mark done and its Undo, a sent-back it
   await removeClientFixture(client);
 });
 
-test("the deliverable sheet from Today: the footer fits inside the sheet at every width, Planned reads once, Edit stages sits on the Stages row (owner walk 23 Oct)", async ({
+test("the deliverable's panel from Today: its first line says when and which project, and the footer fits inside it at every width (owner walk 23 Oct)", async ({
   page,
 }, info) => {
   const client = nameOf(info, "fit");
@@ -719,35 +764,23 @@ test("the deliverable sheet from Today: the footer fits inside the sheet at ever
     });
     await expect(sheet).toBeVisible();
 
-    // The project first: Today's row names the client only (owner 22 Dec 2026).
-    await expect(sheet.locator("dl > div").first()).toHaveText("ProjectFit reels");
-    // (2) The label says Planned; the value is the date alone.
-    await expect(sheet.locator("dl > div").nth(1)).toHaveText("PlannedToday");
-
-    // (3) Edit stages on the Stages heading row, beside the count; a 44 px target on a phone
-    // (a laptop's pointer keeps the system's button height, as before).
-    const heading = sheet.locator('[data-slot="item-stages-heading"]');
-    await expect(heading.locator('[data-slot="item-stage-group-heading"]')).toHaveText(
-      "Stages0/1 stages ticked",
-    );
-    const edit = heading.getByRole("button", { name: "Edit stages" });
-    await expect(edit).toBeVisible();
-    // Both boxes from one frame: the sheet is still sliding up (slide-in-from-bottom), so two
-    // separate `boundingBox()` reads land a frame apart and differ by the sheet's own movement.
-    const boxes = await heading.evaluate((row) => {
-      const button = row.querySelector('[data-slot="item-stages-edit"]');
-      const own = row.getBoundingClientRect();
-      const edit = button?.getBoundingClientRect();
-      return {
-        row: { top: own.top, bottom: own.bottom },
-        edit: edit ? { top: edit.top, bottom: edit.bottom, height: edit.height } : null,
-      };
-    });
-    expect(boxes.edit).not.toBeNull();
-    if (width < 768) expect(boxes.edit!.height).toBeGreaterThanOrEqual(44);
-    expect(boxes.edit!.top).toBeGreaterThanOrEqual(boxes.row.top);
-    expect(boxes.edit!.bottom).toBeLessThanOrEqual(boxes.row.bottom);
+    // Under the name: when, then the project (Today's row names the client only; owner 22 Dec 2026).
+    await expect(sheet.locator('[data-slot="item-when"]')).toHaveText("Planned today · Fit reels");
+    // Its one group of stages, opened at the next one; Edit stages waits in ⋯.
     await expect(sheet.locator('[data-slot="item-stage-group-heading"]')).toHaveCount(1);
+    await expect(sheet.getByRole("checkbox", { name: "Posted" })).toHaveAttribute("data-next", "");
+    const tools = sheet.locator('[data-slot="item-tools"]');
+    for (const [name, control] of [
+      ["Edit details", tools.getByRole("button", { name: "Edit details" })],
+      ["History", tools.getByRole("button", { name: "History" })],
+      ["⋯", tools.locator('[data-slot="item-more"]')],
+      ["the stage", sheet.getByRole("checkbox", { name: "Posted" })],
+    ] as const) {
+      await expect(control, name).toBeVisible();
+      if (width < 768) {
+        expect((await control.boundingBox())!.height, name).toBeGreaterThanOrEqual(43.99);
+      }
+    }
 
     // (1) Every footer action whole and inside the sheet: never cut (the truncation rule).
     const footer = sheet.locator('[data-slot="review-sheet-actions"]');
@@ -1028,7 +1061,7 @@ async function pageProject(
   return { projectId, ids };
 }
 
-test("the project page (6b.11): open first, Planned words, stage chips, the reopened note, the ring moving with a tick, and the miniatures", async ({
+test("the project page (6b.11): open first, when and how late, the next step, the reopened note, the ring moving with a tick, and the miniatures", async ({
   page,
 }, info) => {
   const client = nameOf(info, "page");
@@ -1040,76 +1073,55 @@ test("the project page (6b.11): open first, Planned words, stage chips, the reop
   const here = `/clients/${clientId}/projects/${projectId}`;
   await page.goto(here);
   await hydrated(page);
+  const laptop = (page.viewportSize()?.width ?? 1280) >= 768;
 
-  // (1) Open ones first, the overdue at the top, then by date, undated last; done and closed
-  // collapsed at the end with their count.
+  // (1) Open ones first, the late one at the top, then by date, undated last; the finished ones under
+  // one line that counts them.
   await expect(page.locator('[data-slot="cycle-items"] > [data-slot="item-row"]')).toHaveText([
     /Late item/,
     /Soon item/,
     /Reopened item/,
   ]);
-  const toggle = page.locator('[data-slot="finished-toggle"]');
-  await expect(toggle).toHaveText("Done and closed (2)");
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator('[data-slot="finished-items"]')).toHaveCount(0);
-  await toggle.click();
-  await expect(page.locator('[data-slot="finished-items"] > [data-slot="item-row"]')).toHaveText([
-    /Closed item/,
-    /Done item/,
-  ]);
+  const fold = page.locator('[data-slot="finished-deliverables"]');
+  await expect(fold.locator("summary")).toHaveText("1 done · 1 closed");
+  await expect(fold.locator('[data-slot="item-row"]').first()).toBeHidden();
+  await fold.locator("summary").click();
+  await expect(fold.locator('[data-slot="item-row"]')).toHaveText([/Closed item/, /Done item/]);
   // A view control: the address stays as it was.
   await expect(page).toHaveURL(new RegExp(`${here}$`));
-  await toggle.click();
-  await expect(page.locator('[data-slot="finished-items"]')).toHaveCount(0);
+  await fold.locator("summary").click();
+  await expect(fold.locator('[data-slot="item-row"]').first()).toBeHidden();
   await expectNoHorizontalScroll(page);
 
-  // (2) Planned: late in the overdue tone, planned, and "Not planned" muted.
-  const planned = (title: string) =>
-    itemRow(page, title).locator('[data-slot="item-planned"]:visible');
-  // A laptop's Planned column drops the word (the approved sample): "15 Oct · 1 day late".
-  const word = (page.viewportSize()?.width ?? 1280) >= 1024 ? "" : "Planned ";
-  await expect(planned("Late item")).toHaveText(
-    `${word}${shortOf(addDays(today(), -2))} · 2 days late`,
-  );
-  await expect(planned("Late item")).toHaveAttribute("data-tone", "danger");
-  // The lateness is a red chip, never red text alone (the design gate, 23 Oct).
-  await expect(planned("Late item").locator('[data-slot="badge"][data-tone="danger"]')).toHaveText(
-    "2 days late",
-  );
-  await expect(planned("Soon item")).toHaveText(`${word}${shortOf(addDays(today(), 3))}`);
-  await expect(planned("Reopened item")).toHaveText("Not planned");
-  await expect(planned("Reopened item")).toHaveAttribute("data-planned", "none");
+  // (2) When, in the quiet line; how late in red words with their dot, "No date" in amber.
+  const wrong = (title: string) =>
+    itemRow(page, title).locator('[data-slot="approval-waiting"]').filter({ visible: true });
+  await expect(itemRow(page, "Late item")).toContainText(shortOf(addDays(today(), -2)));
+  await expect(wrong("Late item")).toHaveText("2 days late");
+  await expect(wrong("Late item")).toHaveAttribute("data-tone", "danger");
+  await expect(itemRow(page, "Soon item")).toContainText(shortOf(addDays(today(), 3)));
+  await expect(wrong("Soon item")).toHaveCount(0);
+  await expect(wrong("Reopened item")).toHaveText("No date");
+  await expect(wrong("Reopened item")).toHaveAttribute("data-tone", "attention");
 
-  // (3) V3 (the long-stage-list fixes A-C, F): the row is collapsed: one bar over every stage,
-  // "1/3", with "Next: Stage 2"; the bar opens the row in place (a view control, the address
-  // unchanged) to its checklist: ticked, next (bold, outlined), later.
+  // (3) How far it is and the next step: the bar on a laptop, "1/3" in the quiet line on a phone.
   const soon = itemRow(page, "Soon item");
-  const strip = soon.locator('[data-slot="item-progress"]');
-  await expect(strip).toHaveCount(1);
-  // The approved sample: a line per group (here the untitled "Stages"), its n/m.
-  await expect(strip).toHaveText("Stages1/3 ticked");
-  await expect(soon.locator('[data-slot="item-progress-bar"]')).toHaveAttribute("data-done", "1");
-  await expect(soon.locator('[data-slot="item-progress-bar"]')).toHaveAttribute("data-next", "1");
-  await expect(soon.locator('[data-slot="item-progress-bar"]')).toHaveAttribute("data-total", "3");
-  await expect(soon.locator('[data-slot="item-next"]:visible')).toHaveText("Next: Stage 2");
-  await expect(soon.locator('[data-slot="stage-check"]')).toHaveCount(0);
-  await strip.click();
-  await expect(strip).toHaveAttribute("aria-expanded", "true");
-  const chips = soon.locator('[data-slot="stage-check"]');
-  await expect(chips).toHaveText(["Stage 1, ticked", "Stage 2, next", "Stage 3, to do"]);
-  expect(await chips.evaluateAll((nodes) => nodes.map((node) => node.dataset.check))).toEqual([
-    "ticked",
-    "next",
-    "later",
-  ]);
-  // One untitled group: no group heading.
-  await expect(soon.locator('[data-slot="item-stage-group-label"]')).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`${here}$`));
-  await strip.click();
-  await expect(chips).toHaveCount(0);
-  // Nothing ticked in full yet: Mark done waits in the row's ⋯ (unit U), not on the row.
-  await expect(soon.locator('[data-slot="item-row-done"]')).toHaveCount(0);
-  await expect(soon.getByRole("button", { name: "More for Soon item" })).toBeVisible();
+  if (laptop) {
+    await expect(soon.getByRole("img", { name: "1 of 3 stages done" })).toBeVisible();
+    // Green is progress only: the bar's own track is neutral.
+    const [track, fill] = await soon
+      .locator('[data-slot="group-bar-part"]')
+      .first()
+      .evaluate((part) => [
+        getComputedStyle(part).backgroundColor,
+        getComputedStyle(part.firstElementChild!).backgroundColor,
+      ]);
+    expect(track).not.toBe(fill);
+  } else {
+    await expect(soon).toContainText("1/3");
+  }
+  await expect(soon.getByRole("button", { name: "Tick Stage 2" })).toHaveText("Next:Stage 2");
+  await expect(soon.getByRole("button", { name: "Mark done" })).toHaveCount(0);
 
   // (4) The reopened note: who, when and why, muted with its icon.
   await expect(
@@ -1119,20 +1131,12 @@ test("the project page (6b.11): open first, Planned words, stage chips, the reop
   );
 
   // (5) The ring: every stage across the cycle (the done one whole, the closed one left out).
-  const line = page.locator('[data-slot="cycle-meter-line"]');
-  const percent = page.locator('[data-slot="cycle-percent"]');
-  const ring = page.locator('[data-slot="cycle-ring"]');
-  await expect(line).toHaveText("4 of 12 stages · 1 of 4 deliverables done");
-  await expect(percent).toHaveText("33%");
+  const ring = cycleRing(page);
+  await expectProgress(page, "4 of 12 stages · 1 of 4 deliverables done");
+  await expect(percent(page)).toHaveText("33%");
   await expect(ring).toHaveAttribute("data-done", "4");
   await expect(ring).toHaveAttribute("data-total", "12");
-  await expect(page.locator('[data-slot="cycle-pace"]')).toHaveText("1 behind plan");
-  await expect(page.locator('[data-slot="cycle-pace"]')).toHaveAttribute("data-tone", "danger");
-  // A chip (the design gate, 23 Oct); and green is progress only: the ring's other segments, the
-  // open deliverables' next stages and the rest, are grey.
-  await expect(
-    page.locator('[data-slot="cycle-pace"] [data-slot="badge"][data-tone="danger"]'),
-  ).toHaveText("1 behind plan");
+  // Green is progress only: the rest of the ring is grey.
   const greens = await ring.locator("circle").evaluateAll((circles) => {
     const stroke = (tone: string) =>
       circles
@@ -1142,68 +1146,46 @@ test("the project page (6b.11): open first, Planned words, stage chips, the reop
     return [...stroke("next"), ...stroke("rest")].filter((value) => value === done).length;
   });
   expect(greens, "only the done segments are green").toBe(0);
-  // The deliverables' bars too: a not-done segment is the ring's neutral next or rest, never green.
-  const neutral = await ring
-    .locator("circle")
-    .evaluateAll((circles) =>
-      circles
-        .filter((circle) => circle.getAttribute("data-tone") !== "done")
-        .map((circle) => getComputedStyle(circle).stroke),
-    );
-  const barTints = await page
-    .locator('[data-slot="item-progress-bar"]:visible > span:not([data-tone="done"])')
-    .evaluateAll((segments) =>
-      segments.map((segment) => getComputedStyle(segment).backgroundColor),
-    );
-  expect(barTints.length, "the bars have open segments").toBeGreaterThan(0);
-  expect(
-    barTints.filter((tint) => !neutral.includes(tint)),
-    "the bars' open segments",
-  ).toEqual([]);
 
   // A tick moves it at once, and after a reload.
-  await itemRow(page, "Soon item").locator('[data-slot="item-open"]').click();
-  const sheet = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Soon item" });
+  const sheet = await openItem(page, "Soon item");
   const second = sheet.getByRole("checkbox", { name: "Stage 2" });
   await second.click();
   await expect(second).toHaveAttribute("aria-checked", "true");
   await page.goBack();
   await expect(sheet).toBeHidden();
-  await expect(line).toHaveText("5 of 12 stages · 1 of 4 deliverables done");
-  await expect(percent).toHaveText("42%");
+  await expectProgress(page, "5 of 12 stages · 1 of 4 deliverables done");
+  await expect(percent(page)).toHaveText("42%");
   await page.reload();
   await hydrated(page);
-  await expect(line).toHaveText("5 of 12 stages · 1 of 4 deliverables done");
-  await expect(percent).toHaveText("42%");
+  await expectProgress(page, "5 of 12 stages · 1 of 4 deliverables done");
+  await expect(percent(page)).toHaveText("42%");
 
-  // The miniature on the Projects tab: the same figure.
-  await page.goto(`/clients/${clientId}/projects`);
+  // The project's line on the client's Work: how many of its month's deliverables are done.
+  await page.goto(`/clients/${clientId}`);
   await hydrated(page);
-  const projectRow = page.locator('[data-slot="project-row"]', { hasText: "Page work" });
-  await expect(projectRow.locator('[data-slot="project-percent"]')).toHaveText("42%");
-  await expect(projectRow.locator('[data-slot="project-meter-bar"]')).toHaveAttribute(
-    "data-done",
-    "5",
-  );
+  const projectRow = page.locator('[data-slot="client-project"]', { hasText: "Page work" });
+  await expect(projectRow.getByRole("img", { name: "1 of 4 deliverables done" })).toBeVisible();
 
   // Today's Client work: the deliverable, its client and when (owner 22 Dec 2026). Its project and
   // how many stages are done are one tap in, in its panel, moving with a tick made elsewhere; back
-  // closes the panel over the same Today. The cross-client list has the stages in miniature.
+  // closes the panel over the same Today. All deliverables has the stages in miniature.
   await page.goto("/today");
   await hydrated(page);
   const todayRow = page.locator('[data-slot="today-client-item"]', { hasText: "Late item" });
   await expect(todayRow).toContainText(`Planned ${shortOf(addDays(today(), -2))} · 2 days late`);
   await expect(todayRow).toContainText(client);
   await expect(todayRow).not.toContainText("Page work");
-  const panel = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Late item" });
+  const panel = itemPanel(page);
   const openPanel = async (done: string) => {
     await expect(page.locator('[data-slot="today-client-work-rows"]')).toHaveAttribute(
       "data-ready",
       "",
     );
     await todayRow.getByRole("button").first().click();
+    await expect(panel).toContainText("Late item");
     await expect(panel).toContainText("Page work");
-    await expect(panel.locator('[data-slot="item-stages-heading"]')).toContainText(done);
+    await expect(panel.locator('[data-slot="item-stage-group-heading"]')).toContainText(done);
     await page.goBack();
     await expect(panel).toBeHidden();
     await expect(page).toHaveURL(/\/today$/);
@@ -1219,8 +1201,14 @@ test("the project page (6b.11): open first, Planned words, stage chips, the reop
   await page.goto(`/clients/items?client=${clientId}`);
   await hydrated(page);
   const listRow = page.locator('[data-slot="item-list-row"]', { hasText: "Soon item" });
-  await expect(listRow.locator('[data-slot="item-list-meter"]')).toHaveAttribute("data-done", "2");
-  await expect(listRow.locator('[data-slot="item-list-meter"]')).toHaveAttribute("data-total", "3");
+  await expect(listRow).toContainText("2/3");
+  await expect(listRow).toContainText(/Next:\s*Stage 3/);
+  // Under when each needs them: late first; the finished ones are not here.
+  await expect(page.locator('[data-slot="item-group"]').first()).toHaveAttribute(
+    "data-group",
+    "late",
+  );
+  await expect(page.locator('[data-slot="item-list-row"]')).toHaveCount(3);
   await expectNoHorizontalScroll(page);
   await removeClientFixture(client);
 });
@@ -1236,40 +1224,35 @@ test("the cycle's 100% moment plays once per cycle on this device", async ({ pag
     stages: ["Stage 1"],
     items: ["Only item"],
   });
-  const [cycle] = await serviceSelect<{ label: string }>(
-    `project_cycles?project_id=eq.${projectId}&select=label`,
-  );
   await page.context().clearCookies();
   await signIn(page, own.email, own.password);
   await page.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(page);
-  await expect(page.locator('[data-slot="cycle-percent"]')).toHaveText("0%");
+  await expect(percent(page)).toHaveText("0%");
   await expect(page.locator('[data-slot="cycle-complete"]')).toHaveCount(0);
 
-  await markDoneFromMenu(page, "Only item");
+  await markDoneEarly(page, "Only item");
   await flushSends(page);
-  await expect(page.locator('[data-slot="cycle-percent"]')).toHaveText("100%");
+  await expect(percent(page)).toHaveText("100%");
   const moment = page.locator('[data-slot="cycle-complete"]');
-  await expect(moment).toHaveText(`${cycle!.label} complete`);
+  await expect(moment).toHaveText("All done");
   await expect(moment).toHaveAttribute("data-celebrated", "now");
-  await expect(page.locator('[data-slot="cycle-meter-line"]')).toHaveText(
-    "1 of 1 stage · 1 of 1 deliverable done",
-  );
+  await expectProgress(page, "1 of 1 stage · 1 of 1 deliverable done");
 
   // Once: back on the page it still says so, without playing again.
   await page.reload();
   await hydrated(page);
-  await expect(moment).toHaveText(`${cycle!.label} complete`);
+  await expect(moment).toHaveText("All done");
   await expect(moment).toHaveAttribute("data-celebrated", "before");
   await removeClientFixture(client);
 });
 
-test.describe("the project page's Done and closed group, installed (ARCHITECTURE §14.2)", () => {
+test.describe("the project page's finished deliverables, installed (ARCHITECTURE §14.2)", () => {
   test.beforeEach(({}, info) => {
     test.skip(info.project.name === "desktop", "the phone widths, 375 and 430");
   });
 
-  test("opening and closing the group adds no history; back leaves the page", async ({
+  test("opening and closing their line adds no history; back leaves the page", async ({
     page,
   }, info) => {
     const client = nameOf(info, "finished back");
@@ -1284,26 +1267,23 @@ test.describe("the project page's Done and closed group, installed (ARCHITECTURE
     await page.goto("/today");
     await page.goto(`/clients/${clientId}`);
     await hydrated(page);
-    await page.locator('[data-slot="client-tabs"]').getByRole("link", { name: "Projects" }).click();
-    // L6 (V3): the Overview lists the active projects too; take the row on the Projects tab.
-    await expect(page).toHaveURL(new RegExp(`/clients/${clientId}/projects$`));
     await page
-      .locator('[data-slot="client-projects"] [data-slot="project-row"]', {
-        hasText: "Finished reels",
-      })
+      .locator('[data-slot="client-project"]', { hasText: "Finished reels" })
+      .getByRole("link")
       .click();
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
     await hydrated(page);
-    const toggle = page.locator('[data-slot="finished-toggle"]');
+    const toggle = page.locator('[data-slot="finished-deliverables"] summary');
+    expect((await toggle.boundingBox())!.height, "a 44 px target").toBeGreaterThanOrEqual(44);
     await toggle.click();
     await expect(itemRow(page, "Reel done")).toBeVisible();
     await toggle.click();
-    await expect(itemRow(page, "Reel done")).toHaveCount(0);
+    await expect(itemRow(page, "Reel done")).toBeHidden();
     await toggle.click();
     await expect(itemRow(page, "Reel done")).toBeVisible();
     await expectNoHorizontalScroll(page);
     await expectBackStack(page, [
-      { url: new RegExp(`/clients/${clientId}/projects$`) },
+      { url: new RegExp(`/clients/${clientId}$`) },
       { url: /\/today$/ },
     ]);
     await removeClientFixture(client);
@@ -1315,7 +1295,7 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     test.skip(info.project.name === "desktop", "the phone widths, 375 and 430");
   });
 
-  test("Projects tab → a project → its item sheet; the cycle pager adds no history", async ({
+  test("Work → a project → a deliverable's panel, and Details; the month's pager adds no history", async ({
     page,
   }, info) => {
     const client = nameOf(info, "back");
@@ -1330,45 +1310,41 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     await page.goto("/today");
     await page.goto(`/clients/${clientId}`);
     await hydrated(page);
-    await page.locator('[data-slot="client-tabs"]').getByRole("link", { name: "Projects" }).click();
-    // L6 (V3): the Overview lists the active projects too; take the row on the Projects tab.
-    await expect(page).toHaveURL(new RegExp(`/clients/${clientId}/projects$`));
     await page
-      .locator('[data-slot="client-projects"] [data-slot="project-row"]', { hasText: "Back reels" })
+      .locator('[data-slot="client-project"]', { hasText: "Back reels" })
+      .getByRole("link")
       .click();
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
     await hydrated(page);
-    await itemRow(page, "Reel A").locator('[data-slot="item-open"]').click();
-    const sheet = page.locator('[data-slot="review-sheet"]');
-    await expect(sheet).toBeVisible();
+    const sheet = await openItem(page, "Reel A");
     await page.goBack();
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
+    // Details holds only what is filled in: this fixture has no client contact and no template.
+    await page.locator('[data-slot="project-details-row"]').getByRole("button").click();
+    const details = page.locator('[data-slot="project-details"]');
+    await expect(details).toHaveText(/^Repeats\s*Monthly$/);
+    await page.goBack();
+    await expect(details).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
 
-    // The pager is a view control: Previous, then Next, change `?cycle=` and add no history.
+    // The months are tabs (owner 21 Oct 2026), a view control: they change `?cycle=`, add no history.
     await page.getByRole("link", { name: "Previous: Last month" }).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}\\?cycle=${previous}$`));
     await expect(page.locator('[data-slot="cycle-label"]')).toHaveText("Last month");
-    // Months as tabs (V5a, the v1.8 sample): three cells (the first cycle has no previous tab,
-    // its cell kept empty), the shown one current; Details names the client contact and the
-    // template (this fixture has neither).
-    await expect(page.locator('[data-slot="cycle-switcher"] > *')).toHaveCount(3);
-    await expect(page.locator('[data-slot="cycle-switcher"] [aria-current="page"]')).toHaveText(
-      "Last month",
-    );
-    await expect(page.locator('[data-slot="detail-contact"] dd')).toHaveText("Not added");
-    await expect(page.locator('[data-slot="detail-template"] dd')).toHaveText("Not added");
+    // The first month has no tab before it.
+    await expect(page.getByRole("link", { name: /^Previous: / })).toHaveCount(0);
     await page.getByRole("link", { name: `Next: ${current!.label}` }).click();
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}\\?cycle=${current!.id}$`));
     await expect(page.locator('[data-slot="cycle-label"]')).toHaveText(current!.label);
     await expectBackStack(page, [
-      { url: new RegExp(`/clients/${clientId}/projects$`) },
+      { url: new RegExp(`/clients/${clientId}$`) },
       { url: /\/today$/ },
     ]);
     await removeClientFixture(client);
   });
 
-  test("the Projects tab, a project and its item sheet fit at 130% and 200% text", async ({
+  test("a client's Work and About, a project and a deliverable's panel fit at 130% and 200% text", async ({
     page,
   }, info) => {
     const client = nameOf(info, "large text");
@@ -1378,7 +1354,8 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
       stages: ["Script", "Shoot", "Edit", "Posted"],
     });
     for (const path of [
-      `/clients/${clientId}/projects`,
+      `/clients/${clientId}`,
+      `/clients/${clientId}/about`,
       `/clients/${clientId}/projects/${projectId}`,
     ]) {
       await page.goto(path);
@@ -1396,10 +1373,7 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
         document.documentElement.style.fontSize = "";
       });
     }
-    await itemRow(page, "An item with a rather long title")
-      .locator('[data-slot="item-open"]')
-      .click();
-    await expect(page.locator('[data-slot="review-sheet"]')).toBeVisible();
+    await openItem(page, "An item with a rather long title to wrap");
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "200%";
     });
@@ -1416,10 +1390,10 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
       items: ["Reel"],
       stages: ["Script"],
     });
-    const tab = new RegExp(`/clients/${clientId}/projects$`);
+    const tab = new RegExp(`/clients/${clientId}$`);
     const here = new RegExp(`/projects/${projectId}$`);
     await runInstalled(page);
-    await page.goto(`/clients/${clientId}/projects`);
+    await page.goto(`/clients/${clientId}`);
     await hydrated(page);
 
     // New project: nothing typed, one back closes it; typed, back asks "Discard this project?".
@@ -1440,7 +1414,7 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     );
 
     // Its steps (V5b PP-forms-7): each later step is a layer over the one before, so back returns
-    // one step at a time with what was typed intact, never leaving the tab; from step 1 it asks.
+    // one step at a time with what was typed intact, never leaving the client; from step 1 it asks.
     await page.getByRole("button", { name: "New project" }).click();
     await create.getByLabel("Project name").fill("Stepped");
     const onStep = create.locator('[data-slot="new-project-steps"] [aria-current="step"]');
@@ -1560,8 +1534,7 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     // The item sheet's Edit is a layer of its own (§14.2 f, owner's walk 2026-10-09): back asks
     // over the sheet, back on the confirmation keeps editing, Discard returns to the item's facts,
     // and one more back closes the sheet.
-    await itemRow(page, "Reel").locator('[data-slot="item-open"]').click();
-    const sheet = page.locator('[data-slot="review-sheet"]');
+    const sheet = await openItem(page, "Reel");
     await sheet.getByRole("button", { name: "Edit details", exact: true }).click();
     await sheet.getByLabel("Title").fill("Reel, retitled");
     const discard = page.getByRole("alertdialog", { name: "Discard your changes?" });
@@ -1587,7 +1560,7 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     await removeClientFixture(client);
   });
 
-  test("the item sheet's Edit is a layer: back and Cancel return to the facts, the sheet always opens on them, History stays on its row", async ({
+  test("the panel's Edit is a layer: back and Cancel return to the facts, the panel always opens on them, its tools stay on one row", async ({
     page,
   }, info) => {
     const client = nameOf(info, "item edit");
@@ -1598,14 +1571,11 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     });
     const here = new RegExp(`/projects/${projectId}$`);
     await runInstalled(page);
-    await page.goto(`/clients/${clientId}/projects`);
+    await page.goto(`/clients/${clientId}`);
     await page.goto(`/clients/${clientId}/projects/${projectId}`);
     await hydrated(page);
     const sheet = page.locator('[data-slot="review-sheet"]');
-    const open = async () => {
-      await itemRow(page, "Reel 1").locator('[data-slot="item-open"]').click();
-      await expect(sheet).toBeVisible();
-    };
+    const open = () => openItem(page, "Reel 1");
     const edit = sheet.getByRole("button", { name: "Edit details", exact: true });
     const title = sheet.getByLabel("Title");
     const discard = page.getByRole("alertdialog", { name: "Discard your changes?" });
@@ -1614,26 +1584,24 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
       await expect(edit, why).toBeVisible();
     };
 
-    // "Last change · …" and the History clock are one row (PP-sheet-1): the text wraps on its
-    // own, the clock (44 px, no word in the sentence) sits at the row's end on the text's line.
+    // Edit details, the History clock and ⋯ are one row, each a 44 px target. Measured once the
+    // panel has finished opening: mid-slide its transform leaves the clock a hair under 44 px
+    // (43.99997 at 430).
     await open();
-    const row = sheet.locator('[data-slot="item-last-change"]');
-    const history = row.getByRole("button", { name: "History" });
-    await expect(row.locator("p")).not.toContainText("History");
-    // Measured once the sheet has finished opening: mid-slide its transform leaves the clock a
-    // hair under 44 px (43.99997 at 430).
     await animationsSettled(page);
-    const rowBox = (await row.boundingBox())!;
-    const historyBox = (await history.boundingBox())!;
-    const textBox = (await row.locator("p").boundingBox())!;
-    expect(historyBox.height).toBeGreaterThanOrEqual(44);
-    expect(historyBox.width).toBeGreaterThanOrEqual(44);
-    expect(
-      Math.abs(historyBox.x + historyBox.width - (rowBox.x + rowBox.width)),
-    ).toBeLessThanOrEqual(1);
-    expect(historyBox.x).toBeGreaterThanOrEqual(textBox.x + textBox.width);
-    expect(historyBox.y, "History on the text's line").toBeLessThan(textBox.y + textBox.height);
-    expect(textBox.y).toBeLessThan(historyBox.y + historyBox.height);
+    const tools = sheet.locator('[data-slot="item-tools"]');
+    const boxes = await Promise.all(
+      [
+        edit,
+        tools.getByRole("button", { name: "History" }),
+        tools.getByRole("button", { name: "More for Reel 1" }),
+      ].map(async (control) => (await control.boundingBox())!),
+    );
+    for (const box of boxes) {
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(box.y - boxes[0]!.y), "one row").toBeLessThanOrEqual(1);
+    }
 
     // Back from Edit returns to the facts; a second back closes the sheet.
     await edit.click();
@@ -1723,7 +1691,7 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     await expectSheetAboveKeyboard(page, stages, stages.getByLabel("Add a stage", { exact: true }));
     await expectBackStack(page, [{ closes: stages, url: here }]);
 
-    await itemRow(page, "Reel 1").locator('[data-slot="item-open"]').click();
+    await openItem(page, "Reel 1");
     const sheet = page.locator('[data-slot="review-sheet"]');
     await sheet.getByRole("button", { name: "Edit details", exact: true }).click();
     await expectSheetAboveKeyboard(page, sheet, sheet.getByLabel("Notes"));
@@ -1791,7 +1759,7 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     await removeClientFixture(client);
   });
 
-  test("Mark done before every stage is ticked: the row's and the sheet's confirmations close on back; the sheet's action is Next (PP-sheet-2)", async ({
+  test("Mark done before every stage is ticked: the panel's action is Next, Mark done… waits in ⋯ and its question closes on back (PP-sheet-2)", async ({
     page,
   }, info) => {
     const client = nameOf(info, "early done back");
@@ -1806,15 +1774,15 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     await hydrated(page);
     const ask = page.getByRole("alertdialog", { name: "Mark Reel 1 done?" });
 
-    // The row's ⋯ → Mark done… → its confirmation: back closes it, then nothing is left open.
-    await itemRow(page, "Reel 1").getByRole("button", { name: "More for Reel 1" }).click();
-    await page.getByRole("menuitem", { name: "Mark done…" }).click();
+    // ⋯ → Mark done… → its question, which names how many stages are left: back closes it, and the
+    // panel under it stays.
+    const sheet = await openItem(page, "Reel 1");
+    await panelAction(page, "Reel 1", "Mark done…");
     await expect(ask).toContainText("2 stages aren't ticked.");
     await expectBackStack(page, [{ closes: ask, url: here }]);
+    await expect(sheet).toBeVisible();
 
-    // The sheet: Next ticks the stage it names; Mark done waits in its ⋯ behind the same question.
-    await itemRow(page, "Reel 1").locator('[data-slot="item-open"]').click();
-    const sheet = page.locator('[data-slot="review-sheet"]');
+    // Next ticks the stage it names; Mark done still waits in ⋯ behind the same question.
     await expect(sheet.getByRole("button", { name: "Mark done", exact: true })).toHaveCount(0);
     await sheet.getByRole("button", { name: "Next: Script" }).click();
     await expect(sheet.getByRole("checkbox", { name: "Script" })).toHaveAttribute(
@@ -1897,7 +1865,7 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
       hasText: nameOf(info, "sheet done"),
     });
     await showFinished(page);
-    await itemRow(page, nameOf(info, "sheet done")).locator('[data-slot="item-open"]').click();
+    await openItem(page, nameOf(info, "sheet done"));
     await doneSheet.getByRole("button", { name: "Reopen…" }).click();
     const reopen = page.getByRole("dialog", { name: `Reopen ${nameOf(info, "sheet done")}?` });
     await expect(reopen).toBeVisible();
@@ -1911,8 +1879,8 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
       has: page.locator('[data-slot="item-sheet"]'),
       hasText: nameOf(info, "sheet due"),
     });
-    await itemRow(page, nameOf(info, "sheet due")).locator('[data-slot="item-open"]').click();
-    await dueSheet.getByRole("button", { name: "Edit stages" }).click();
+    await openItem(page, nameOf(info, "sheet due"));
+    await panelAction(page, nameOf(info, "sheet due"), "Edit stages");
     const editor = page.getByRole("dialog", { name: `Stages of ${nameOf(info, "sheet due")}` });
     await expect(editor).toBeVisible();
     await expectBackStack(page, [{ closes: editor, url: here }]);
@@ -1972,7 +1940,7 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     await page.goto("/today");
     await page.goto("/clients");
     await hydrated(page);
-    await page.locator('[data-slot="client-items-link"]').click();
+    await page.locator('[data-slot="all-deliverables"]').getByRole("link").click();
     await expect(page).toHaveURL(/\/clients\/items$/);
     await hydrated(page);
     await expect(
@@ -1989,7 +1957,7 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
 test.describe("marking done on the project page, as the Owner (amendment D3; the 7B review's S1)", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("a row's Mark done and the sheet's have the 6-second Undo; Mark N done asks first", async ({
+  test("the panel's Mark done has the 6-second Undo on the row; Mark N done asks first", async ({
     page,
   }, info) => {
     test.skip(info.project.name === "mobile-lg", "the 375 and desktop runs cover the flow");
@@ -1999,11 +1967,17 @@ test.describe("marking done on the project page, as the Owner (amendment D3; the
     const projectId = await makeProject(clientId, "Done reels", { items: titles });
     await page.goto(`/clients/${clientId}/projects/${projectId}`);
     await hydrated(page);
-    await expect(progress(page)).toHaveText("0 of 4 deliverables done");
+    await expectProgress(page, "0 of 4 deliverables done");
 
-    // The row's Mark done: held with an Undo; Undo sends nothing.
+    // The panel's Mark done (his row only opens it): the panel closes, and the row is held with an
+    // Undo; Undo sends nothing.
     const first = await itemId(projectId, "Reel 1");
-    await itemRow(page, "Reel 1").getByRole("button", { name: "Mark done", exact: true }).click();
+    const mark = async (title: string) => {
+      const sheet = await openItem(page, title);
+      await sheet.getByRole("button", { name: "Mark done", exact: true }).click();
+      await expect(sheet).toBeHidden();
+    };
+    await mark("Reel 1");
     await expect(itemRow(page, "Reel 1")).toHaveAttribute("data-held", "");
     await expect(page.getByText("Marked Reel 1 done")).toBeVisible();
     await page.getByRole("button", { name: "Undo" }).click();
@@ -2011,23 +1985,20 @@ test.describe("marking done on the project page, as the Owner (amendment D3; the
     expect(await itemState(first)).toBe("open");
     // Kept: sent when the Undo window ends, or at once when the app goes to the background; it
     // is approved in the same step.
-    await itemRow(page, "Reel 1").getByRole("button", { name: "Mark done", exact: true }).click();
+    await mark("Reel 1");
     await flushSends(page);
     await expect.poll(() => itemState(first)).toBe("approved");
-    await expect(progress(page)).toHaveText("1 of 4 deliverables done");
-
-    // The sheet's Mark done: the sheet closes, the Undo is offered, then it is sent.
-    await itemRow(page, "Reel 2").locator('[data-slot="item-open"]').click();
-    const sheet = page.locator('[data-slot="review-sheet"]');
-    await sheet.getByRole("button", { name: "Mark done", exact: true }).click();
-    await expect(sheet).toBeHidden();
+    await expectProgress(page, "1 of 4 deliverables done");
+    await mark("Reel 2");
     await expect(page.getByText("Marked Reel 2 done")).toBeVisible();
     await flushSends(page);
     const second = await itemId(projectId, "Reel 2");
     await expect.poll(() => itemState(second)).toBe("approved");
 
-    // Mark N done (in Select mode, 6b.16 (e)): a trigger; the confirmation's red button names it.
-    await page.getByRole("button", { name: "Select", exact: true }).click();
+    // Mark N done (in Select mode, 6b.16 (e); his Select is in the project's ⋯): a trigger; the
+    // confirmation's button names it.
+    await page.getByRole("button", { name: "Actions for Done reels" }).click();
+    await page.getByRole("menuitem", { name: "Select deliverables" }).click();
     await itemRow(page, "Reel 3").getByRole("checkbox").click();
     await itemRow(page, "Reel 4").getByRole("checkbox").click();
     await page.getByRole("button", { name: "Mark 2 done", exact: true }).click();
@@ -2035,7 +2006,7 @@ test.describe("marking done on the project page, as the Owner (amendment D3; the
     await expect(confirm).toBeVisible();
     await confirm.getByRole("button", { name: "Mark 2 deliverables done" }).click();
     await expect(confirm).toBeHidden();
-    await expect(progress(page)).toHaveText("4 of 4 deliverables done");
+    await expectProgress(page, "4 of 4 deliverables done");
     await removeClientFixture(client);
   });
 
@@ -2136,11 +2107,12 @@ test("⋯ Complete (refused while items are left), Reopen, Cancel, and Reopen re
   await expect(cancel.getByRole("button", { name: "Keep project" })).toBeVisible();
   await cancel.getByRole("button", { name: "Cancel project" }).click();
   await expect(page.locator('[data-slot="project-read-only"]')).toContainText("Cancelled");
-  // B8: the progress says it was cancelled and what it holds (the done one stays done), never
-  // "No deliverables in this cycle".
-  await expect(page.locator('[data-slot="cycle-meter-line"]')).toHaveText(
-    /^Cancelled \d{1,2} [A-Z][a-z]{2} · 1 deliverable done$/,
+  // B8: the notice says when and why, and the ring that it was cancelled and what it holds (the done
+  // one stays done), never "No deliverables in this cycle".
+  await expect(page.locator('[data-slot="project-read-only"]')).toContainText(
+    /Cancelled \d{1,2} [A-Z][a-z]{2}: read-only\. The client stopped the film\./,
   );
+  await expectProgress(page, "Cancelled \\d{1,2} [A-Z][a-z]{2} · 1 deliverable done");
 
   // Q6: a closed client's project is not reopened; the refusal says why.
   await rpcAs(owner.email, owner.password, "client_close", { client_id: clientId });
@@ -2184,11 +2156,12 @@ test("a project template in today's shape starts a New project: its stages and d
 }, info) => {
   test.skip(info.project.name === "mobile-lg", "the 375 and desktop runs cover the flow");
   const name = nameOf(info, "template");
+  const client = nameOf(info, "from template");
+  // The client first: a project a stopped run left still points at the template.
+  const clientId = await workClient(client);
   await serviceRest(`project_templates?name=eq.${encodeURIComponent(name)}`, {
     method: "DELETE",
   });
-  const client = nameOf(info, "from template");
-  const clientId = await workClient(client);
   // A template as the team made them before groups: shared stages and an item list of names.
   const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
   await serviceInsert("project_templates", {
@@ -2200,7 +2173,7 @@ test("a project template in today's shape starts a New project: its stages and d
     created_by: await memberIdOf(admin.email),
   });
 
-  await page.goto(`/clients/${clientId}/projects`);
+  await page.goto(`/clients/${clientId}`);
   await hydrated(page);
   await page.getByRole("button", { name: "New project" }).click();
   const create = page.getByRole("dialog", { name: "New project" });
@@ -2219,7 +2192,7 @@ test("a project template in today's shape starts a New project: its stages and d
   await expect(create.locator('[data-slot="deliverable-title"]')).toHaveText(["Item 1", "Item 2"]);
   await createFromDialog(page, create);
   await expect(page).toHaveURL(new RegExp(`/clients/${clientId}/projects/[0-9a-f-]{36}$`));
-  await expect(progress(page)).toHaveText("0 of 4 stages · 0 of 2 deliverables done");
+  await expectProgress(page, "0 of 4 stages · 0 of 2 deliverables done");
   const projectId = await projectOf(clientId);
   const stages = await serviceSelect<{ name: string; group_label: string | null }>(
     `project_item_stage_list?item_id=eq.${await itemId(projectId, "Item 1")}&select=name,group_label&order=position`,
@@ -2302,4 +2275,39 @@ test.describe("Settings layers, installed (ARCHITECTURE §14.2)", () => {
       here,
     );
   });
+});
+
+test("an alert's link opens the deliverable with its client underneath, however slowly the client comes", async ({
+  page,
+}, info) => {
+  const client = nameOf(info, "deep link");
+  const clientId = await workClient(client);
+  const projectId = await makeProject(clientId, "Linked reels", { items: ["Reel 1"] });
+  const item = await itemId(projectId, "Reel 1");
+  try {
+    // A weak signal: the client's page, laid under the record, answers late. A parent that only
+    // redirects would land after the record and take its place (23 Dec 2026).
+    await page.route(
+      (url) => url.pathname.startsWith(`/clients/${clientId}`) && !url.pathname.includes(projectId),
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        await route.continue().catch(() => undefined);
+      },
+    );
+    const target = `/clients/${clientId}/projects/${projectId}?item=${item}`;
+    await page.goto(`/open?to=${encodeURIComponent(target)}`);
+    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}\\?item=${item}$`));
+    await expect(itemPanel(page)).toBeVisible();
+    await animationsSettled(page);
+    // It stays there: nothing that was laid under it lands on top afterwards.
+    await page.waitForTimeout(1500);
+    await expect(itemPanel(page)).toBeVisible();
+    await page.goBack();
+    await expect(itemPanel(page)).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}`));
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/clients/${clientId}$`));
+  } finally {
+    await removeClientFixture(client);
+  }
 });

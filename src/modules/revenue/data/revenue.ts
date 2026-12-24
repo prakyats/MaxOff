@@ -40,3 +40,15 @@ export const readRevenueMonths = cache(async (month: string | null): Promise<Mon
   if (error) throw error;
   return toMonthTotalsRows(data);
 });
+
+/**
+ * v4.16 (the calm Clients): one client's lines of this IST month, in the Revenue page's own shape,
+ * for the Owner's hidden line on that client (`revenue_client_month_read`). Read only when the Owner
+ * taps Show, after the `finance.view` check; the function refuses anyone else too.
+ */
+export async function readClientRevenueMonth(clientId: string): Promise<RevenueMonth> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("revenue_client_month_read", { client_id: clientId });
+  if (error) throw error;
+  return toRevenueMonth(data);
+}

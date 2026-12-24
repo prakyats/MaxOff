@@ -1070,18 +1070,19 @@ test("the Owner deletes a used project template: the confirm says what happens, 
   expect({ open: await shape(openId), closed: await shape(closedId) }).toEqual(before);
 
   // The project's Details read “‹name› (deleted)”; New project no longer offers it.
-  await ownerPage.goto(`/clients/${clientId}/projects/${openId}`);
-  await hydrated(ownerPage);
-  await expect(ownerPage.locator('[data-slot="detail-template"] dd')).toHaveText(
-    `${template} (deleted)`,
-  );
+  const templateIn = async (target: Page, projectId: string) => {
+    await target.goto(`/clients/${clientId}/projects/${projectId}`);
+    await hydrated(target);
+    await target.locator('[data-slot="project-details-row"]').getByRole("button").click();
+    const cell = target.locator('[data-slot="project-details"] > div').filter({
+      has: target.locator("dt", { hasText: /^Template$/ }),
+    });
+    await expect(cell.locator("dd")).toHaveText(`${template} (deleted)`);
+  };
+  await templateIn(ownerPage, openId);
   await context.close();
 
-  await page.goto(`/clients/${clientId}/projects/${closedId}`);
-  await hydrated(page);
-  await expect(page.locator('[data-slot="detail-template"] dd')).toHaveText(
-    `${template} (deleted)`,
-  );
+  await templateIn(page, closedId);
 
   await removeClientFixture(client);
   await removeTemplate(template);

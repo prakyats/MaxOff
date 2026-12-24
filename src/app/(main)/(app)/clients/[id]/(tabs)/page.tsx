@@ -1,67 +1,64 @@
-import {
-  ChevronRightIcon,
-  ExternalLinkIcon,
-  FolderKanbanIcon,
-  ListTodoIcon,
-  PhoneIcon,
-} from "lucide-react";
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Fragment, type ReactNode, Suspense } from "react";
 
-import { cn } from "@/core/lib/utils";
 import { checkThenRead, startEarly } from "@/core/lib/start-early";
 import { can } from "@/core/permissions";
 import { todayIST } from "@/core/time";
-import {
-  CARD_ROW_MIN_H,
-  CARD_ROW_PADDING,
-  CARD_ROW_TITLE,
-  CARD_ROW_TRAILING,
-} from "@/core/ui/composites/row-metrics";
-import { DrillLink } from "@/core/ui/composites/drill-link";
-import { PersonAvatar } from "@/core/ui/composites/person-avatar";
-import { StatusDot } from "@/core/ui/composites/status-badge";
-import { Button } from "@/core/ui/primitives/button";
-import { Card, CardContent } from "@/core/ui/primitives/card";
+import { ErrorText } from "@/core/ui/composites/error-text";
+import { FactRow, FactRowSkeleton, FoldedRows, MoreRow } from "@/core/ui/composites/fact-row";
+import { ListRows } from "@/core/ui/composites/list-row";
+import { PageSection, SectionCard } from "@/core/ui/composites/page-section";
+import { ReadAgain } from "@/core/ui/composites/read-again";
+import { MoreViewRow } from "@/core/ui/composites/view-row";
 import {
   clientUndated,
+  dueAlert,
+  type ItemView,
   itemView,
   listClientOpenItems,
   listClientProjects,
   listCurrentCycleMeters,
-  nextUpByProject,
+  otherMonth,
+  projectAlert,
+  projectFact,
   projectSummaries,
-  waitingWords,
-  type ClientOpenItem,
-  type ItemStage,
   type ProjectSummary,
+  sortByDue,
+  StageProgress,
+  waitingWords,
 } from "@/modules/client-work";
 import { ClientNeedsDates } from "@/modules/client-work/components/client-needs-dates";
-import type { ItemPermissions } from "@/modules/client-work/components/item-sheet";
-import { NextUpRow } from "@/modules/client-work/components/next-up-row";
-import type { TodayItem } from "@/modules/client-work/components/today-client-work";
-import { readClientOverview } from "@/modules/clients";
+import { ClientWorkRows } from "@/modules/client-work/components/client-work-rows";
+import { NewProjectButton } from "@/modules/client-work/components/new-project-button";
+import { type Client, type ClientContact, ContactRow, readClientOverview } from "@/modules/clients";
 import {
-  type ClientSummary,
   ClientDeliverablesSkeleton,
+  type ClientSummary,
   getClientSummary,
   getMyClientSummary,
+  monthFact,
   monthOf,
+  monthTitle,
   type Period,
   previousPeriod,
 } from "@/modules/reports";
-import { AddContactDialog } from "@/modules/clients/components/add-contact-dialog";
-import { ArchivedContacts } from "@/modules/clients/components/archived-contacts";
-import {
-  ClientDetails,
-  ClientNotes,
-  OwnerNotes,
-} from "@/modules/clients/components/client-details";
-import { AddClientFieldButton } from "@/modules/settings/components/add-client-field-button";
+import { ClientRevenueLine } from "@/modules/revenue";
 
 import { assertClientId, loadClient, loadPeople } from "../client";
-import { ProjectList } from "../project-list";
+import { ClientMonthRow } from "../client-month";
 import { ClientSummarySection } from "../client-summary";
+import { WORK_COLUMNS_CLASS, WORK_ROWS_SHOWN } from "../shape";
+
+/**
+ * **The page's order, in this one place** (owner 17 and 23 Dec 2026). The Owner reads the month's
+ * numbers first (`numbers`, their card); an Admin the missing dates, while there are any, then what is
+ * late and next. Two columns from `lg`; on a phone one, in this order.
+ */
+const COLUMNS = {
+  work: ["numbers", "dates", "deliverables", "projects"],
+  client: ["contact", "asked", "more"],
+} as const;
+type Section = (typeof COLUMNS)["work" | "client"][number];
 
 /**
  * The tab names the client ("Shetty · MaxOff") from `loadClient`, the layout's own read.
@@ -78,525 +75,406 @@ export async function generateMetadata({
 }
 
 /**
- * A client's Overview (3.4, PRODUCT §4.4). **First glance** (PRODUCT §2; L6, UX review
- * 2026-10-21): the **active projects with their progress** first (for whoever runs client work:
- * the Owner, the client's Admin), then who runs it, whom to call (the primary contact, one tap to
- * phone) and the Drive folder, then the contacts, then the details, requirements and notes through
- * the edit pattern, each listing only what is filled in (the empty fields fold into "Add details"), and the Owner's private notes for
- * the Owner only (never read for an Admin, PERMISSIONS §2). A contact opens one tap deeper. The
- * client's tasks are one line, "N open tasks labelled ‹client›", opening All tasks filtered to it
- * (kickoff 7 decision 20: no tasks tab; copy says "tasks").
+ * **A client's Work** (3.4, PRODUCT §4.4; the calm Clients, owner 23 Dec 2026). **First glance:** for
+ * the **Owner** the month's numbers card, then the five deliverables that matter most, late first, by
+ * name and one fact ("32 days late", "24 Dec"), and each project on one line. The client's **Admin**
+ * starts with the deliverables that need a date, while there are any (the Owner too, on a client they
+ * run, under the card), and also reads when and where a deliverable belongs, how far it is, its next
+ * step in one tap, and what the client asked for. Beside them whom to call, an Admin's month ("December
+ * · 1 of 6 done", the same numbers in a panel), the client's tasks and, for the Owner alone, the money
+ * line, hidden until Show. Everything to look up is on About.
+ *
+ * **No more reads than before:** the client, the people, its overview, its projects, their current
+ * cycles and its open deliverables, then the month's figures in a stream of their own; New project's
+ * lists are read as its button is reached, the money on Show.
  */
-export default async function ClientOverviewPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ClientWorkPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   // Everything is keyed by the client id in the URL, so it is read together with the client
   // and the session (ARCHITECTURE §19): RLS decides each read, `loadClient` still decides the
-  // page (404 for a client this viewer may not see), and an Admin's owner notes are dropped.
+  // page (404 for a client this viewer may not see).
   assertClientId(id);
-  // v2.0 X3: the contacts, the Owner's notes, the open labelled tasks and both sets of fields are
-  // one read (`client_overview()`), so the first wave is six.
+  // v2.0 X3: the contacts and the open labelled tasks are one read (`client_overview()`).
   const overview = readClientOverview(id);
   startEarly(overview);
   const today = todayIST();
-  const [
-    { viewer, client, canEdit },
-    [people, { contacts, clientFields, contactFields, openTasks }],
-  ] = await checkThenRead(loadClient(id), Promise.all([loadPeople(), overview]));
-  // The deliverable summary (owner 30 Nov 2026): read only after the permission check; it streams in its own boundary, so nothing here waits.
-  const summaryPeriod = monthOf(today);
-  const summaryBefore = previousPeriod(summaryPeriod);
-  // v3.14 (locked page 4: "An Admin sees this card for their own clients, without the money
-  // line"): an Admin's reads only the clients they run (`report_my_client_board`).
-  const summaryRead = can(viewer.role, "reports.all")
-    ? getClientSummary
-    : can(viewer.role, "reports.scoped")
-      ? getMyClientSummary
-      : null;
-  const summary = summaryRead
-    ? summaryRead(
-        id,
-        summaryPeriod.from,
-        summaryPeriod.to,
-        summaryBefore.from,
-        summaryBefore.to,
-      ).catch(() => null)
-    : null;
-  if (summary) startEarly(summary);
-  const manages = can(viewer.role, "projects.manage");
-  const [ownerNotes, active, work] = await Promise.all([
-    can(viewer.role, "clients.private_notes")
-      ? overview.then((read) => read.ownerNotes)
-      : Promise.resolve(null),
-    manages ? readActiveProjects(id, today) : Promise.resolve(null),
-    // The revised Overview (owner 17 Dec 2026): the client's open deliverables with their stages
-    // (one read, beside the active projects': the first wave stays six), for each project's next
-    // one and "Needs a date". RLS: the Owner, the client's Admin.
-    manages
-      ? listClientOpenItems(id).then(
-          (read) => openWork(read, today),
-          () => null,
-        )
-      : Promise.resolve(null),
+  const [{ viewer, client }, [people, { contacts, openTasks }]] = await checkThenRead(
+    loadClient(id),
+    Promise.all([loadPeople(), overview]),
+  );
+  const owner = viewer.role === "owner";
+  // The month (owner 30 Nov 2026): read only after the permission check; it streams in its own
+  // boundary, so nothing here waits. An Admin's reads only the clients they run (v3.14).
+  const month = monthOf(today);
+  const figures = readMonth(viewer.role, id, month);
+  if (figures) startEarly(figures);
+  const [projects, current, open] = await Promise.all([
+    listClientProjects(id),
+    listCurrentCycleMeters(today, id),
+    // This one read alone may fail: its place says so, and the rest of the page stands.
+    listClientOpenItems(id).catch(() => null),
   ]);
-  const ownerView = can(viewer.role, "reports.all");
-  // v3.16 "Needs a date": the client's Admin always; the Owner only on a client he runs (on an
-  // Admin's client the summary's No date count says it). Only an Active client is chased.
-  const runsIt = client.adminId === null || client.adminId === people.ownerId;
-  const needsRows =
-    work && client.state === "active" && (ownerView ? runsIt : client.adminId === viewer.id)
-      ? work.undated.map((item) => ({
+
+  const items = sortByDue(
+    (open?.items ?? []).map((item) => {
+      const view = itemView(item, {
+        today,
+        names: people.names,
+        ownerId: people.ownerId,
+        stages: open?.stages ?? [],
+        // The row opens the deliverable on its project page (its panel reads these there).
+        reviews: [],
+        cycleLabels: {},
+        cycleLabel: item.cycleLabel,
+        periodDate: item.cyclePeriodEnd ?? item.deliveryDate,
+        recurrence: item.recurrence,
+        held: item.projectHeldAt !== null,
+      });
+      return {
+        id: item.id,
+        title: item.title,
+        due: view.due,
+        plannedDate: item.plannedDate,
+        periodDate: item.cyclePeriodEnd ?? item.deliveryDate,
+        view,
+        project: item.projectName,
+        month: otherMonth(item.cycleLabel, today),
+        href: `/clients/${client.id}/projects/${item.projectId}?cycle=${item.cycleId}&item=${item.id}`,
+      };
+    }),
+  );
+  // v3.16 "Dates first": the client's Admin always; the Owner only on a client he runs. Only an
+  // Active client is chased.
+  const runsIt = owner
+    ? client.adminId === null || client.adminId === people.ownerId
+    : client.adminId === viewer.id;
+  const undated =
+    open && runsIt && client.state === "active"
+      ? clientUndated(open.items, today).map((item) => ({
           id: item.id,
           title: item.title,
           meta: `${item.projectName} · ${waitingWords(item.undatedSince, today)}`,
         }))
       : [];
-  const nextUp = work
-    ? Object.fromEntries(
-        work.next.map((item) => {
-          const view = itemView(item, {
-            today,
-            names: people.names,
-            ownerId: people.ownerId,
-            stages: work.stages,
-            // The row opens the deliverable on its project page (its sheet reads these there).
-            lastChanges: {},
-            reviews: [],
-            cycleLabels: {},
-            cycleLabel: item.cycleLabel,
-            recurrence: item.recurrence,
-          });
-          const entry: TodayItem = {
-            view,
-            where: item.projectName,
-            href: `/clients/${client.id}/projects/${item.projectId}?cycle=${item.cycleId}&item=${item.id}`,
-          };
-          return [item.projectId, entry] as const;
-        }),
-      )
-    : {};
-  const itemPermissions: ItemPermissions = {
-    manage: manages,
-    tick: can(viewer.role, "items.tick"),
-    reopen: can(viewer.role, "items.approve"),
-    owner: viewer.role === "owner",
-  };
   const live = contacts.filter((contact) => contact.archivedAt === null);
-  const archived = contacts.filter((contact) => contact.archivedAt !== null);
-  const primary = live.find((contact) => contact.isPrimary) ?? null;
-  // The Owner, when he runs it himself, reads "‹Name› (Owner)" (v3.0.1).
-  const adminName = client.adminId ? (people.runnerNames[client.adminId] ?? "An Admin") : null;
-  const adminFace = client.adminId ? people.faces[client.adminId] : undefined;
 
-  // "Key people" heads the client's column (the revised Overview, owner 17 Dec 2026).
-  const keyPeople = (
-    <>
-      {/* PP-client-3: "Key people", one compact two-column strip: who runs it and whom to call,
-          with Call and the Drive folder under them. */}
-      <section
-        aria-labelledby="key-people"
-        data-slot="client-glance"
-        className="border-border bg-card shadow-raised flex flex-col gap-3 rounded-lg border px-4 py-3 text-sm"
-      >
-        <h2 id="key-people" className="text-muted-foreground text-xs font-medium">
-          Key people
-        </h2>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-          <div className="flex min-w-0 flex-col gap-0.5" data-slot="key-admin">
-            <dt className="text-muted-foreground text-xs">Admin</dt>
-            <dd
-              className={cn(
-                "flex min-w-0 items-center gap-1.5",
-                adminName ? "font-medium" : "text-muted-foreground",
-              )}
-            >
-              {/* Their photo beside the name (#89); the name says who it is. */}
-              {adminFace ? <PersonAvatar person={adminFace} size={20} /> : null}
-              <span className="min-w-0 break-words">{adminName ?? "No Admin yet"}</span>
-            </dd>
-          </div>
-          <div className="flex min-w-0 flex-col gap-0.5" data-slot="key-contact">
-            <dt className="text-muted-foreground text-xs">Primary contact</dt>
-            {primary ? (
-              <dd className="flex min-w-0 flex-col">
-                <span className="font-medium break-words">{primary.name}</span>
-                {primary.designation ? (
-                  <span className="text-muted-foreground text-xs break-words">
-                    {primary.designation}
-                  </span>
-                ) : null}
-              </dd>
-            ) : (
-              <dd className="text-muted-foreground">No contacts yet</dd>
-            )}
-          </div>
-        </dl>
-        {primary?.phone || client.driveUrl ? (
-          <div className="flex flex-wrap gap-2">
-            {primary?.phone ? (
-              // A long name at large text wraps inside the button, never past the screen's edge.
-              <Button
-                variant="secondary"
-                className="h-auto max-w-full py-1.5 text-left break-words whitespace-normal"
-                asChild
-              >
-                <a href={`tel:${primary.phone.replace(/\s+/g, "")}`} data-slot="call-primary">
-                  <PhoneIcon aria-hidden />
-                  Call {primary.name}
-                </a>
-              </Button>
-            ) : null}
-            {client.driveUrl ? (
-              <Button variant="secondary" asChild>
-                <a
-                  href={client.driveUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  data-slot="drive-link"
-                  aria-label="Drive folder (opens in a new tab)"
-                >
-                  <ExternalLinkIcon aria-hidden />
-                  Drive folder
-                </a>
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-      </section>
-    </>
-  );
-  const summarySection = summary ? (
-    <Suspense fallback={<ClientDeliverablesSkeleton slot="client-deliverables-loading" />}>
-      <DeliverablesSummary
+  // How many are open in another month or week than the running one: said on the project's row.
+  const running = new Set(current.map((cycle) => cycle.id));
+  const elsewhere = new Map<string, number>();
+  for (const item of open?.items ?? []) {
+    if (running.has(item.cycleId)) continue;
+    elsewhere.set(item.projectId, (elsewhere.get(item.projectId) ?? 0) + 1);
+  }
+
+  const sections: Record<Section, ReactNode> = {
+    numbers:
+      owner && figures ? (
+        <Suspense fallback={<ClientDeliverablesSkeleton slot="client-deliverables-loading" />}>
+          <Numbers clientId={client.id} today={today} period={month} figures={figures} />
+        </Suspense>
+      ) : null,
+    dates: undated.length > 0 ? <ClientNeedsDates rows={undated} /> : null,
+    deliverables: (
+      <Deliverables
         clientId={client.id}
+        items={open ? items : null}
+        // The Owner has an Admin's rows, with their buttons, on a client they run (23 Dec 2026).
+        reading={owner && !runsIt}
+        canTick={can(viewer.role, "items.tick")}
+      />
+    ),
+    projects: (
+      <Projects
+        client={client}
+        projects={projectSummaries(projects, current)}
+        elsewhere={elsewhere}
+        owner={owner}
+        // Never on an Inactive client (kickoff 7 decision 1; its banner says so).
+        canCreate={can(viewer.role, "projects.manage") && client.state !== "inactive"}
         today={today}
-        period={summaryPeriod}
-        facts={summary}
-        stuckOpens={can(viewer.role, "reports.all")}
       />
-    </Suspense>
-  ) : null;
-  const needsSection = needsRows.length > 0 ? <ClientNeedsDates rows={needsRows} /> : null;
-  const activeSection = active ? (
-    <ActiveProjects
-      clientId={client.id}
-      projects={active}
-      below={(projectId) => {
-        const next = nextUp[projectId];
-        return next ? <NextUpRow item={next} permissions={itemPermissions} /> : null;
-      }}
-    />
-  ) : null;
-  const tasksLine = (
-    <ClientTasksLine clientId={client.id} clientName={client.name} count={openTasks} />
-  );
-  const contactsSection = (
-    <section aria-labelledby="contacts-title" className="flex flex-col gap-2">
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
-        <h2 id="contacts-title" className="text-sm font-medium">
-          Contacts
-        </h2>
-        {canEdit ? (
-          <AddContactDialog
-            clientId={client.id}
-            clientName={client.name}
-            definitions={contactFields}
-            members={people.options}
-          />
+    ),
+    contact: <Contact client={client} contacts={live} />,
+    asked:
+      !owner && client.requirements ? (
+        <PageSection title="What they asked for" slot="client-asked" level>
+          <SectionCard className="break-words whitespace-pre-wrap">
+            {client.requirements}
+          </SectionCard>
+        </PageSection>
+      ) : null,
+    more: (
+      <ListRows label="The month and the tasks" slot="client-more">
+        {figures && !owner ? (
+          <Suspense fallback={<FactRowSkeleton lead="none" />}>
+            <Month client={client} today={today} period={month} figures={figures} />
+          </Suspense>
         ) : null}
-      </div>
-      {live.length === 0 ? (
-        <p className="text-muted-foreground border-border rounded-lg border border-dashed px-4 py-6 text-center text-sm">
-          {archived.length === 0
-            ? "No contacts yet. The first one added becomes the primary contact."
-            : "No active contacts. The next one added becomes the primary contact."}
-        </p>
-      ) : (
-        <ul
-          data-slot="contact-list"
-          aria-label="Contacts"
-          className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border"
-        >
-          {live.map((contact) => (
-            <li key={contact.id}>
-              <DrillLink
-                href={`/clients/${client.id}/contacts/${contact.id}`}
-                data-slot="contact-row"
-                className={cn(
-                  "active:bg-muted/60 focus-visible:ring-ring flex flex-wrap items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-inset",
-                  CARD_ROW_MIN_H,
-                  CARD_ROW_PADDING,
-                )}
-              >
-                {/* The DataTable card metrics: at large text the chip wraps under the name. */}
-                <span className={cn("flex flex-col gap-0.5", CARD_ROW_TITLE)}>
-                  <span className="truncate text-sm font-medium">{contact.name}</span>
-                  <span className="text-muted-foreground truncate text-xs">
-                    {[contact.designation, contact.phone ?? contact.email]
-                      .filter(Boolean)
-                      .join(" · ") || "No details yet"}
-                  </span>
-                </span>
-                <span className={cn("flex items-center gap-3", CARD_ROW_TRAILING)}>
-                  {contact.isPrimary ? <StatusDot status="active" label="Primary" /> : null}
-                  <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                </span>
-              </DrillLink>
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* Archived contacts wait under the shared collapsed "Archived (n)", as on every list
-            with Archive: Restore for whoever edits the client, Delete for the Owner. */}
-      <ArchivedContacts
-        contacts={archived}
-        canRestore={canEdit}
-        canDelete={canEdit && viewer.role === "owner"}
-      />
-    </section>
-  );
-  const detailsCard = (
-    <Card>
-      <CardContent>
-        <ClientDetails
-          client={client}
-          definitions={clientFields}
-          members={people.options}
-          canEdit={canEdit}
-          addField={
-            // Whoever edits this client and defines fields (the Owner, its Admin) adds one
-            // here; every client is the Owner's (PERMISSIONS ²). Settings manages them all.
-            canEdit && can(viewer.role, "lists.manage") ? (
-              <AddClientFieldButton
-                client={{ id: client.id, name: client.name }}
-                canGlobal={viewer.role === "owner"}
-              />
-            ) : undefined
-          }
+        {/* Kickoff 7 decision 20: no tasks tab; the count opens All tasks, filtered to the client. */}
+        <FactRow
+          slot="client-tasks"
+          {...(openTasks > 0 ? { href: `/tasks/all?client=${client.id}` } : {})}
+          title="Tasks"
+          fact={openTasks > 0 ? `${openTasks} open` : "None open"}
         />
-      </CardContent>
-    </Card>
-  );
-  const notesCard = (
-    <Card>
-      <CardContent>
-        <ClientNotes client={client} canEdit={canEdit} />
-      </CardContent>
-    </Card>
-  );
-  const ownerNotesCard = (
-    <>
-      {can(viewer.role, "clients.private_notes") ? (
-        <Card>
-          <CardContent>
-            <OwnerNotes client={client} notes={ownerNotes} />
-          </CardContent>
-        </Card>
-      ) : null}
-    </>
-  );
-  // The revised Overview (owner 17 Dec 2026, on proposal B): two columns from lg, the work on the
-  // left and the client on the right; one column on a phone, in the order each role reads it.
-  // The Owner: the summary first, then (on a client he runs) what needs a date, then Active
-  // projects. The client's Admin: what needs a date, Active projects, then the summary.
-  const order = ownerView
-    ? { summary: 1, needs: 2, active: 3, key: 4, tasks: 5 }
-    : { needs: 1, active: 2, key: 3, summary: 4, tasks: 5 };
-  const workSections = ownerView
-    ? [
-        ["summary", summarySection],
-        ["needs", needsSection],
-        ["active", activeSection],
-        ["tasks", tasksLine],
-      ]
-    : [
-        ["needs", needsSection],
-        ["active", activeSection],
-        ["summary", summarySection],
-        ["tasks", tasksLine],
-      ];
+        {can(viewer.role, "finance.view") ? <ClientRevenueLine clientId={client.id} /> : null}
+      </ListRows>
+    ),
+  };
+
   return (
-    <div
-      className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start"
-      data-slot="client-overview"
-    >
-      <div
-        className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4"
-        data-slot="client-overview-work"
-      >
-        {workSections.map(([key, node]) =>
-          node ? (
-            <Placed key={key as string} order={order[key as keyof typeof order]}>
-              {node}
-            </Placed>
-          ) : null,
-        )}
-      </div>
-      <div
-        className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4"
-        data-slot="client-overview-client"
-      >
-        <Placed order={order.key}>{keyPeople}</Placed>
-        <Placed order={6}>{contactsSection}</Placed>
-        <Placed order={7}>{detailsCard}</Placed>
-        <Placed order={8}>{notesCard}</Placed>
-        {can(viewer.role, "clients.private_notes") ? (
-          <Placed order={9}>{ownerNotesCard}</Placed>
-        ) : null}
-      </div>
+    <div className={WORK_COLUMNS_CLASS} data-slot="client-work">
+      {(["work", "client"] as const).map((column) => (
+        <div
+          key={column}
+          className="flex min-w-0 flex-col gap-6"
+          data-slot={`client-work-${column}`}
+        >
+          {COLUMNS[column].map((section) => (
+            <Fragment key={section}>{sections[section]}</Fragment>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
 
-/** Tailwind needs the class names whole: a section's place on a phone (one column). */
-const ORDER: Record<number, string> = {
-  1: "order-1",
-  2: "order-2",
-  3: "order-3",
-  4: "order-4",
-  5: "order-5",
-  6: "order-6",
-  7: "order-7",
-  8: "order-8",
-  9: "order-9",
-};
-
-/** A section at its place in the phone's one column; in its column, in turn, from lg. */
-function Placed({ order, children }: { order: number; children: React.ReactNode }) {
-  return <div className={cn("min-w-0 lg:order-none", ORDER[order])}>{children}</div>;
+/** This client's month: the Owner's read, or an Admin's own clients'; null when the read failed. */
+function readMonth(
+  role: Parameters<typeof can>[0],
+  id: string,
+  month: Period,
+): Promise<ClientSummary | null> | null {
+  const read = can(role, "reports.all")
+    ? getClientSummary
+    : can(role, "reports.scoped")
+      ? getMyClientSummary
+      : null;
+  if (!read) return null;
+  const before = previousPeriod(month);
+  return read(id, month.from, month.to, before.from, before.to).catch(() => null);
 }
 
-/**
- * "3 open tasks labelled Sharma Weddings" → All tasks filtered to the client (kickoff 7 decision
- * 20). With none it stays a quiet line of the same height, so the page never moves.
- */
-function ClientTasksLine({
+type OpenRow = { view: ItemView; project: string; month: string | null; href: string };
+
+/** What needs them now, late first: five, then "All 7 open" on All deliverables. */
+function Deliverables({
   clientId,
-  clientName,
-  count,
+  items,
+  reading,
+  canTick,
 }: {
   clientId: string;
-  clientName: string;
-  count: number;
+  /** Null when that read failed: its place says so. */
+  items: readonly OpenRow[] | null;
+  /** The Owner's rows on a client an Admin runs: a name and one fact, no button. */
+  reading: boolean;
+  canTick: boolean;
 }) {
-  const text =
-    count === 0
-      ? `No open tasks labelled ${clientName}`
-      : `${count} open ${count === 1 ? "task" : "tasks"} labelled ${clientName}`;
-  const inner = (
-    <>
-      <ListTodoIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1 break-words">{text}</span>
-    </>
-  );
-  const box =
-    "border-border bg-card flex min-h-11 items-center gap-3 rounded-lg border px-4 py-2 text-sm";
-  return count === 0 ? (
-    <p data-slot="client-tasks-line" className={cn(box, "text-muted-foreground")}>
-      {inner}
-    </p>
-  ) : (
-    <DrillLink
-      href={`/tasks/all?client=${clientId}`}
-      data-slot="client-tasks-line"
-      className={cn(box, "font-medium")}
-    >
-      {inner}
-      <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-    </DrillLink>
-  );
-}
-
-/** The client's working projects with their current cycle's progress (L6), oldest state first. */
-async function readActiveProjects(clientId: string, today: string): Promise<ProjectSummary[]> {
-  const [projects, current] = await Promise.all([
-    listClientProjects(clientId),
-    listCurrentCycleMeters(today, clientId),
-  ]);
-  return projectSummaries(projects, current, today).filter((summary) => !summary.finished);
-}
-
-/**
- * The client's open deliverables for the revised Overview (owner 17 Dec 2026): what needs a date
- * (v3.16's one truth) and each working project's next deliverable, with its stages.
- */
-function openWork(read: { items: ClientOpenItem[]; stages: ItemStage[] }, today: string) {
-  const next = [...nextUpByProject(read.items).values()];
-  const ids = new Set(next.map((item) => item.id));
-  return {
-    undated: clientUndated(read.items, today),
-    next,
-    stages: read.stages.filter((stage) => ids.has(stage.itemId)),
-  };
-}
-
-/**
- * "Active projects" at the top of the Overview (L6): each working project's row as on the Projects
- * tab (its meter, percent and progress line), or one quiet line pointing to the Projects tab.
- */
-function ActiveProjects({
-  clientId,
-  projects,
-  below,
-}: {
-  clientId: string;
-  projects: readonly ProjectSummary[];
-  /** Each project's next deliverable, under its row (owner 17 Dec 2026). */
-  below: (projectId: string) => React.ReactNode;
-}) {
+  if (items === null) {
+    return (
+      <PageSection title="Deliverables" slot="client-open-items" level>
+        <SectionCard slot="client-open-items-error">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <ErrorText>Couldn&apos;t load the deliverables.</ErrorText>
+            <ReadAgain slot="client-open-items-retry" />
+          </div>
+        </SectionCard>
+      </PageSection>
+    );
+  }
+  // "All 7 open" takes a row's height itself, so it comes only when it hides two or more.
+  const shown = items.length > WORK_ROWS_SHOWN + 1 ? items.slice(0, WORK_ROWS_SHOWN) : items;
+  const more =
+    shown.length < items.length ? (
+      <MoreRow slot="client-open-items-all" href={`/clients/items?client=${clientId}`}>
+        All {items.length} open
+      </MoreRow>
+    ) : null;
   return (
-    <section
-      aria-labelledby="active-projects"
-      className="flex flex-col gap-2"
-      data-slot="client-active-projects"
-    >
-      <h2 id="active-projects" className="flex min-h-11 items-center text-sm font-medium">
-        Active projects
-      </h2>
-      {projects.length === 0 ? (
-        <DrillLink
-          href={`/clients/${clientId}/projects`}
-          data-slot="client-no-projects"
-          className="border-border bg-card text-muted-foreground flex min-h-11 items-center gap-3 rounded-lg border px-4 py-2 text-sm"
-        >
-          <FolderKanbanIcon className="size-4 shrink-0" aria-hidden />
-          <span className="min-w-0 flex-1 break-words">
-            No active projects. Projects lists the finished ones and starts a new one.
-          </span>
-          <ChevronRightIcon className="size-4 shrink-0" aria-hidden />
-        </DrillLink>
+    <PageSection title="Deliverables" slot="client-open-items" count={items.length} level>
+      {items.length === 0 ? (
+        <SectionCard slot="client-open-items-empty">
+          <span className="text-muted-foreground">Nothing open.</span>
+        </SectionCard>
+      ) : reading ? (
+        <ListRows label="Deliverables" slot="client-deliverable-rows">
+          {shown.map(({ view, month, href }) => {
+            const alert = dueAlert(view.due);
+            return (
+              <FactRow
+                key={view.id}
+                slot="client-deliverable"
+                tall
+                data={{ "data-item": view.id }}
+                href={href}
+                title={view.title}
+                note={month}
+                fact={alert ? undefined : (view.due.when ?? undefined)}
+                alert={alert}
+              />
+            );
+          })}
+          {more}
+        </ListRows>
       ) : (
-        <ProjectList
-          clientId={clientId}
-          projects={projects}
-          label="Active projects"
-          below={below}
+        <ClientWorkRows
+          items={shown.map(({ view, project, month, href }) => ({
+            view,
+            where: month ? `${project} · ${month}` : project,
+            href,
+          }))}
+          canTick={canTick}
+          more={more}
         />
       )}
-    </section>
+    </PageSection>
   );
 }
 
-/** The Owner's summary once its first read is in (`null`: that read failed; the section says so). */
-async function DeliverablesSummary({
+/** Each project on one line, how far its month is; the finished ones folded under them. */
+function Projects({
+  client,
+  projects,
+  elsewhere,
+  owner,
+  canCreate,
+  today,
+}: {
+  client: Client;
+  projects: readonly ProjectSummary[];
+  /** Open deliverables from another month or week, by project. */
+  elsewhere: ReadonlyMap<string, number>;
+  owner: boolean;
+  canCreate: boolean;
+  today: string;
+}) {
+  const working = projects.filter((project) => !project.finished);
+  const finished = projects.filter((project) => project.finished);
+  const row = (project: ProjectSummary) => (
+    <FactRow
+      key={project.id}
+      slot="client-project"
+      data={{ "data-project": project.id }}
+      href={`/clients/${client.id}/projects/${project.id}`}
+      title={project.name}
+      fact={projectFact(project, !owner, elsewhere.get(project.id))}
+      alert={projectAlert(project)}
+      trailing={
+        project.meter ? (
+          <StageProgress
+            done={project.meter.deliverables.done}
+            total={project.meter.deliverables.total}
+            what="deliverables"
+          />
+        ) : undefined
+      }
+    />
+  );
+  return (
+    <PageSection
+      title="Projects"
+      slot="client-projects"
+      action={
+        canCreate ? (
+          <NewProjectButton clientId={client.id} clientName={client.name} today={today} />
+        ) : undefined
+      }
+      level
+    >
+      {projects.length === 0 ? (
+        <SectionCard slot="client-projects-empty">
+          <span className="text-muted-foreground">
+            No projects yet. A project is a monthly or weekly retainer, or a one-time job.
+          </span>
+        </SectionCard>
+      ) : (
+        <ListRows label="Projects" slot="client-project-rows">
+          {working.map(row)}
+          {finished.length > 0 ? (
+            <FoldedRows
+              slot="client-projects-finished"
+              words={`${finished.length} finished`}
+              label="Finished projects"
+            >
+              {finished.map(row)}
+            </FoldedRows>
+          ) : null}
+        </ListRows>
+      )}
+    </PageSection>
+  );
+}
+
+/** Whom to call, one tap to phone, every other contact on About, and the client's Drive folder. */
+function Contact({ client, contacts }: { client: Client; contacts: readonly ClientContact[] }) {
+  const primary = contacts.find((contact) => contact.isPrimary) ?? contacts[0];
+  const about = `/clients/${client.id}/about`;
+  return (
+    <PageSection title="Contact" slot="client-contact" level>
+      <ListRows label="Contact" slot="client-contact-rows">
+        {primary ? <ContactRow contact={primary} /> : null}
+        {primary === undefined ? (
+          <MoreViewRow slot="client-contacts-all" href={about}>
+            No contacts yet
+          </MoreViewRow>
+        ) : contacts.length > 1 ? (
+          <MoreViewRow slot="client-contacts-all" href={about}>
+            All {contacts.length} contacts
+          </MoreViewRow>
+        ) : null}
+        {client.driveUrl ? (
+          <FactRow slot="client-drive" href={client.driveUrl} external title="Drive folder" />
+        ) : null}
+      </ListRows>
+    </PageSection>
+  );
+}
+
+/** The Owner's card of the month's numbers, once its read is in (as on the page since 30 Nov 2026). */
+async function Numbers({
   clientId,
   today,
   period,
-  facts,
-  stuckOpens,
+  figures,
 }: {
   clientId: string;
   today: string;
   period: Period;
-  facts: Promise<ClientSummary | null>;
-  stuckOpens: boolean;
+  figures: Promise<ClientSummary | null>;
 }) {
   return (
     <ClientSummarySection
       clientId={clientId}
       today={today}
       initialPeriod={period}
-      initial={await facts}
-      stuckOpens={stuckOpens}
+      initial={await figures}
+    />
+  );
+}
+
+/** An Admin's "December · 1 of 6 done" once its read is in; a tap opens the same numbers. */
+async function Month({
+  client,
+  today,
+  period,
+  figures,
+}: {
+  client: Client;
+  today: string;
+  period: Period;
+  figures: Promise<ClientSummary | null>;
+}) {
+  const initial = await figures;
+  return (
+    <ClientMonthRow
+      title={monthTitle(period, today)}
+      fact={monthFact(initial)}
+      clientId={client.id}
+      clientName={client.name}
+      today={today}
+      period={period}
+      initial={initial}
     />
   );
 }

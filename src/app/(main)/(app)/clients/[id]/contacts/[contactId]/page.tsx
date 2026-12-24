@@ -27,9 +27,10 @@ export async function generateMetadata({
 }
 
 /**
- * One contact of a client (3.4): a drill-down from the Overview (back returns there, §14.2 b),
- * two taps from the Clients tab. Read-only first, Edit for the Owner and the client's Admin; the
- * ⋯ holds Make primary, Archive and Restore (kickoff 3 decision 4).
+ * One contact of a client (3.4): a drill-down from the client's About, or from Work for the one to
+ * call (back returns to whichever it was, §14.2 b and k), two taps from the Clients tab. Read-only
+ * first, Edit for the Owner and the client's Admin; the ⋯ holds Make primary, Archive and Restore
+ * (kickoff 3 decision 4).
  */
 export default async function ContactPage({
   params,
@@ -54,7 +55,12 @@ export default async function ContactPage({
       <PageHeader
         title={contact.name}
         description={client.name}
-        back={{ href: `/clients/${client.id}`, label: client.name }}
+        // Opened from Work's contact row, back is Work; from anywhere else, About (§14.2 k).
+        back={{
+          href: `/clients/${client.id}/about`,
+          label: client.name,
+          from: [{ path: `/clients/${client.id}`, label: client.name }],
+        }}
         menu={
           canEdit ? (
             <ContactMenu contact={contact} others={others} canDelete={viewer.role === "owner"} />

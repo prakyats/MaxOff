@@ -7,12 +7,14 @@ import { toast } from "sonner";
 import type { FieldDefinition } from "@/core/custom-fields";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
+import { requestEdit } from "@/core/ui/edit/edit-requests";
 
 import type { ItemListPeriods } from "../domain/periods";
 import type { ProjectState, Recurrence } from "../domain/types";
 
 import type { StagePresetOption } from "@/core/ui/stage-groups/editing";
 
+import { deliverablesKey } from "./deliverables-requests";
 import type { GroupedStageRow } from "./grouped-stages-sheet";
 import type { MenuEntry } from "./project-menu-dropdown";
 import type { ProjectResumeProps } from "./project-hold-banner";
@@ -46,6 +48,8 @@ type Layer = MenuLayer | null;
  * project template, the project unchanged) for `projects.manage`; **Complete** (refused while anything is
  * open or done: the dialog says what is left), **Cancel** with a reason (it closes the open and
  * done items) and **Reopen** with a reason (refused on an Inactive client) for `projects.complete`.
+ * For the Owner **Add deliverable** and **Select deliverables** come first (`deliverables`): his page
+ * shows no controls, and the list answers them (the calm Clients, 23 Dec 2026).
  * **Copy schedule as text** (6b.16 (g), in any state) puts the shown cycle's deliverables on the
  * clipboard as plain text for WhatsApp (`scheduleText`, built on the server), with a toast.
  * Each opens its own layer; back closes it (§14.2 a). The function behind each decides again.
@@ -62,9 +66,12 @@ export function ProjectMenu({
   nextCycleLabel,
   itemList,
   schedule = null,
+  deliverables = null,
   held = false,
   resume = null,
 }: {
+  /** The Owner's: what the shown cycle's list may be asked for; null where the list has its own. */
+  deliverables?: { cycleId: string; add: boolean; select: boolean } | null;
   /** On hold (v1.9 W8): "Resume…" instead of "Put on hold…", and no next cycle. */
   held?: boolean;
   /** The resume sheet's facts (held, and the viewer may resume); null otherwise. */
@@ -91,12 +98,18 @@ export function ProjectMenu({
   const [wanted, setWanted] = useState(false);
   const working = project.state === "open" || project.state === "in_progress";
   const recurring = project.recurrence !== "one_time";
-  const pick = (key: MenuLayer) => {
+  const pick = (key: MenuEntry["key"]) => {
+    if (key === "add" || key === "select") {
+      if (deliverables) requestEdit(deliverablesKey(deliverables.cycleId, key));
+      return;
+    }
     setUsed(true);
     setLayer(key);
   };
 
   const entries = [
+    deliverables?.add ? { key: "add", label: "Add deliverable" } : null,
+    deliverables?.select ? { key: "select", label: "Select deliverables" } : null,
     canManage && working ? { key: "edit", label: "Edit details" } : null,
     canManage && working ? { key: "stages", label: "Default stages" } : null,
     canManage && working && recurring ? { key: "items", label: "Deliverables list" } : null,

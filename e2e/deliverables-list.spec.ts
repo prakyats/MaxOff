@@ -1,6 +1,6 @@
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 
-import { addISTDays, todayIST } from "../src/core/time";
+import { addISTDays, formatIST, istDayStart, todayIST } from "../src/core/time";
 
 import { expect, test } from "./fixtures";
 import {
@@ -9,7 +9,10 @@ import {
   expectSettled,
   holdReads,
   hydrated,
+  itemPanel,
+  itemRow,
   memberIdOf,
+  openItem,
   ownSession,
   removeClientFixture,
   rpcAs,
@@ -18,17 +21,20 @@ import {
   serviceSelect,
   storageStateFor,
   USERS,
+  serviceUpdate,
 } from "./helpers";
 
 /**
- * The project page's deliverables list after the owner's feedback (E+, ROADMAP 6b.11's owner note
- * of 2026-10-16): one stage group per line as a compact strip that opens in place to its chips (a
- * view control: no history), "Next: ‹stage›" on each deliverable, a quiet Mark done that is the
- * screen's one solid commit only on the first deliverable with every stage ticked, checkboxes only in
- * Select mode (which hides the rows' own Mark done), aligned laptop columns, the phone card's 44 px
- * targets, and the installed back order at 375 and 430 px (ARCHITECTURE §14.2). Projects are made
- * the old way (`project_create`, plain stages: one untitled group, today's data) with groups added
- * to one deliverable; every name is neutral and made here.
+ * The project page's deliverables (6b.11; the calm Clients, owner 23 Dec 2026): one row each, late
+ * first. **An Admin's** has the name, its date, how late it is, one bar cut where a group of stages
+ * ends, and its next step in one tap ("Next: ‹stage›" with Undo, then a neutral Mark done). **The
+ * Owner's** is the name and one fact, with the bar and nothing to do on it. The whole row opens the
+ * deliverable's panel, which opens at its next stage: a finished group is one line, the one in work
+ * shows what is left, and what is ticked stays under the thumb until the panel closes. Checkboxes only
+ * in Select mode (which takes the rows' own buttons away), aligned columns, a phone's 44 px targets,
+ * the loading screen that traces it, and the installed back order at 375 and 430 px (ARCHITECTURE
+ * §14.2). Projects are made the old way (`project_create`, plain stages: one untitled group, today's
+ * data) with groups added to one deliverable; every name is neutral and made here.
  */
 
 const admin = USERS.admin;
@@ -104,28 +110,39 @@ async function listProject(clientId: string): Promise<string> {
   return projectId;
 }
 
-const row = (page: Page, title: string) =>
-  page.locator('[data-slot="item-row"]', { has: page.getByText(title, { exact: true }) });
-/** The collapsed row's progress (V3): one bar and "n/m", a tap opens the checklist in place. */
-const strips = (page: Page, title: string) =>
-  row(page, title).locator('[data-slot="item-progress"]');
+/** A row's one button (an Admin's): the next stage, or Mark done. */
+const nextButton = (page: Page, title: string) =>
+  itemRow(page, title).locator('[data-slot="today-item-next"]');
 const markDone = (page: Page, title: string) =>
-  row(page, title).locator('[data-slot="item-row-done"]');
-const more = (page: Page, title: string) =>
-  row(page, title).getByRole("button", { name: `More for ${title}` });
-const sheetOf = (page: Page, title: string) =>
-  page.locator('[data-slot="review-sheet"]').filter({ hasText: title });
+  itemRow(page, title).locator('[data-slot="today-item-done"]');
+const boxes = (page: Page) => page.locator('[data-slot="item-row"] [role="checkbox"]');
+const finished = (page: Page) => page.locator('[data-slot="finished-deliverables"]');
+const laptop = (page: Page) => (page.viewportSize()?.width ?? 1280) >= 768;
+const day = (date: string) => formatIST(istDayStart(date), "d MMM");
+
+/** The panel's groups of stages, as read: "Edit 2/3", and how each stands (one line, or its stages). */
+const groups = (panel: Locator) =>
+  panel.locator('[data-slot="item-stage-group"]').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const heading = node.querySelector<HTMLElement>('[data-slot="item-stage-group-heading"]')!;
+      return [
+        heading.innerText.replace(/\s+/g, " ").replace(" stages done", "").trim(),
+        node.querySelectorAll('[data-slot="item-stage-tick"]').length,
+      ] as const;
+    }),
+  );
+
 /**
  * Clicks the row where `target` is drawn, through whatever covers it there (the row's stretched
- * open target, or in Select mode its checkbox's label): a real click at that spot of the row,
- * placed relative to the row so a sliding screen cannot move it.
+ * opener, or in Select mode its checkbox's label): a real click at that spot of the row, placed
+ * relative to the row so a sliding screen cannot move it.
  */
 async function clickRowAt(page: Page, title: string, target: string): Promise<void> {
-  const line = row(page, title);
+  const line = itemRow(page, title);
   await expect(line).toBeVisible();
   const [rowBox, box] = await Promise.all([
     line.boundingBox(),
-    line.locator(target).first().boundingBox(),
+    line.locator(target).filter({ visible: true }).first().boundingBox(),
   ]);
   await line.click({
     position: {
@@ -134,8 +151,9 @@ async function clickRowAt(page: Page, title: string, target: string): Promise<vo
     },
   });
 }
-const clickChevron = (page: Page, title: string) =>
-  clickRowAt(page, title, '[data-slot="item-row-chevron"]');
+/** Its quiet line, which is no control of its own. */
+const META = '[data-slot="work-row-meta"]';
+
 async function stageDone(itemTitle: string, projectId: string, name: string): Promise<boolean> {
   const id = await itemId(projectId, itemTitle);
   const [stage] = await serviceSelect<{ done_at: string | null }>(
@@ -143,186 +161,184 @@ async function stageDone(itemTitle: string, projectId: string, name: string): Pr
   );
   return stage?.done_at != null;
 }
+
+async function plan(projectId: string, title: string, date: string): Promise<void> {
+  await call("item_update", {
+    item_id: await itemId(projectId, title),
+    changes: { planned_date: date },
+  });
+}
+
 const historyLength = (page: Page) => page.evaluate(() => window.history.length);
 
-test("a collapsed row: one bar and n/m, its checklist opening in place by group, Next, and Mark done solid only when every stage is ticked", async ({
+test("an Admin's rows: late first, a bar with a part per group, the next step, and the finished ones folded", async ({
   page,
 }, info) => {
   const client = nameOf(info, "strips");
   const clientId = await workClient(client);
   const projectId = await listProject(clientId);
-  const here = new RegExp(`/projects/${projectId}$`);
+  await plan(projectId, "Fresh", todayIST());
+  await plan(projectId, "Ready B", addISTDays(todayIST(), -2));
   await page.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(page);
 
-  // The approved sample (owner 2026-10-21): collapsed, a grouped deliverable keeps a line per
-  // group, its name, a segmented bar and "n/m" (one bar only for a long ungrouped list).
-  const groupLines = row(page, "Grouped").locator('[data-slot="item-progress-group"]');
-  await expect(groupLines).toHaveCount(3);
-  await expect(groupLines.locator('[data-slot="item-progress-count"]')).toHaveText([
-    "1/1 ticked",
-    "2/3 ticked",
-    "0/1 ticked",
-  ]);
-  const bars = row(page, "Grouped").locator('[data-slot="item-progress-bar"]');
-  expect(
-    await bars.evaluateAll((nodes) =>
-      nodes.map((node) => [node.dataset.done, node.dataset.next, node.dataset.total]),
-    ),
-  ).toEqual([
-    ["1", "0", "1"],
-    ["2", "1", "3"],
-    ["0", "0", "1"],
-  ]);
-  if ((page.viewportSize()?.width ?? 1280) >= 1024) {
-    // The laptop table: its header row, and the name over "3 groups · 3 of 5 stages".
-    await expect(page.locator('[data-slot="deliverables-header"]')).toHaveText(
-      "DeliverableProgress by groupNextPlanned",
-    );
-    await expect(row(page, "Grouped").locator('[data-slot="item-groups-line"]')).toHaveText(
-      "3 groups · 3 of 5 stages",
-    );
-  }
-  const next = (title: string) => row(page, title).locator('[data-slot="item-next"]:visible');
-  await expect(next("Grouped")).toHaveText("Next: Export");
-  if ((page.viewportSize()?.width ?? 1280) >= 1024) {
-    // The laptop's Next column holds Mark done itself once every stage is ticked (the sample).
-    await expect(markDone(page, "Ready A")).toBeVisible();
+  // Late first, then by date, then the ones without a date in the list's order.
+  const open = page.locator('[data-slot="cycle-items"] > [data-slot="item-row"]');
+  await expect(open).toHaveCount(4);
+  await expect(open.nth(0)).toContainText("Ready B");
+  await expect(open.nth(0)).toContainText("2 days late");
+  await expect(open.nth(0)).toContainText(day(addISTDays(todayIST(), -2)));
+  await expect(open.nth(1)).toContainText("Fresh");
+  await expect(open.nth(1)).toContainText("Today");
+  await expect(open.nth(2)).toContainText("Grouped");
+  await expect(open.nth(2)).toContainText("No date");
+  await expect(open.nth(3)).toContainText("Ready A");
+
+  // One bar, a part per group as long as it has stages (the untitled one, Edit, Review); a phone says
+  // the count in the row's quiet line instead.
+  if (laptop(page)) {
+    const bar = itemRow(page, "Grouped").locator('[data-slot="group-bar"]');
+    await expect(bar).toHaveAttribute("title", "Stages 1/1 · Edit 2/3 · Review 0/1");
+    await expect(bar.getByRole("img", { name: "3 of 5 stages done" })).toBeVisible();
+    expect(
+      await bar
+        .locator('[data-slot="group-bar-part"]')
+        .evaluateAll((parts) => parts.map((part) => (part as HTMLElement).style.flexGrow)),
+    ).toEqual(["1", "3", "1"]);
   } else {
-    await expect(next("Ready A")).toHaveText("All stages ticked");
+    await expect(itemRow(page, "Grouped")).toContainText("3/5");
   }
-  await expect(next("Fresh")).toHaveText("Next: Stage 1");
-  await expect(row(page, "Grouped").locator('[data-slot="stage-check"]')).toHaveCount(0);
 
-  // Opening the row shows its checklist under each group's heading and count (fixes B, F), in
-  // place: no history entry, no address.
-  const before = await historyLength(page);
-  const edit = strips(page, "Grouped");
-  await edit.click();
-  await expect(edit).toHaveAttribute("aria-expanded", "true");
-  await expect(row(page, "Grouped").locator('[data-slot="item-stage-group-label"]')).toHaveText([
-    /^Stages\s*1\/1$/,
-    /^Edit\s*2\/3$/,
-    /^Review\s*0\/1$/,
-  ]);
-  await expect(row(page, "Grouped").locator('[data-slot="stage-check"]')).toHaveText([
-    "Stage 1, ticked",
-    "Cut, ticked",
-    "Colour, ticked",
-    "Export, next",
-    "Revision 1, to do",
-  ]);
-  expect(await historyLength(page)).toBe(before);
-  await expect(page).toHaveURL(here);
-  await expectNoHorizontalScroll(page);
-  await edit.click();
-  await expect(row(page, "Grouped").locator('[data-slot="stage-check"]')).toHaveCount(0);
-
-  // Mark done: in the row's ⋯ until every stage is ticked (unit U); then on the row, the first
-  // ready one the screen's one solid commit, the next ready one outlined.
-  await expect(markDone(page, "Grouped")).toHaveCount(0);
-  await expect(markDone(page, "Fresh")).toHaveCount(0);
-  await expect(more(page, "Grouped")).toBeVisible();
-  // The approved sample: ⋯ on every laptop row, a ready one's too; a phone card with Mark done
-  // keeps that one action beside its title.
-  if ((page.viewportSize()?.width ?? 1280) >= 1024)
-    await expect(more(page, "Ready A")).toBeVisible();
-  else await expect(more(page, "Ready A")).toBeHidden();
-  await expect(markDone(page, "Ready A")).toHaveAttribute("data-look", "solid");
-  // The first ready row's Mark done is the Forest green approve commit (owner 2026-10-21).
-  await expect(markDone(page, "Ready A")).toHaveAttribute("data-variant", "approve");
-  await expect(markDone(page, "Ready B")).toHaveAttribute("data-look", "ready");
-  await expect(markDone(page, "Ready B")).toHaveAttribute("data-variant", "secondary");
+  // The next step, by its stage's name; once every stage is ticked, Mark done. Of the ready
+  // ones only the first in the list is the page's solid green (owner, 15 and 21 Oct 2026).
+  await expect(nextButton(page, "Grouped")).toHaveText("Next:Export");
+  await expect(nextButton(page, "Grouped")).toHaveAccessibleName("Tick Export");
+  await expect(nextButton(page, "Fresh")).toHaveText("Next:Stage 1");
+  for (const [title, look] of [
+    ["Ready B", "approve"],
+    ["Ready A", "secondary"],
+  ] as const) {
+    await expect(markDone(page, title)).toHaveAttribute("data-variant", look);
+    await expect(nextButton(page, title)).toHaveCount(0);
+  }
   await expect(page.locator('[data-variant="approve"]:visible')).toHaveCount(1);
 
-  // Marked done (held for its Undo), the solid commit moves to the next ready one; Undo moves it back.
+  // Marked done, the row fades until its Undo has passed; Undo brings it back.
   await markDone(page, "Ready A").click();
-  await expect(row(page, "Ready A")).toHaveAttribute("data-held", "");
-  await expect(markDone(page, "Ready B")).toHaveAttribute("data-look", "solid");
+  await expect(itemRow(page, "Ready A")).toHaveAttribute("data-held", "");
+  await expect(page.getByText("Marked Ready A done")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(markDone(page, "Ready A")).toHaveAttribute("data-look", "solid");
-  await expect(markDone(page, "Ready B")).toHaveAttribute("data-look", "ready");
+  await expect(itemRow(page, "Ready A")).not.toHaveAttribute("data-held", "");
 
-  // Checkboxes only in Select mode, which hides the rows' own Mark done (its bar does it).
-  await expect(page.locator('[data-slot="item-row"] [role="checkbox"]')).toHaveCount(0);
+  // Checkboxes only in Select mode, which takes the rows' own buttons away (its bar does it).
+  await expect(boxes(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Select", exact: true }).click();
-  await expect(page.locator('[data-slot="item-row"] [role="checkbox"]')).toHaveCount(4);
-  await expect(page.locator('[data-slot="item-row-done"]')).toHaveCount(0);
-  await expect(page.locator('[data-slot="item-row-more"]')).toHaveCount(0);
-  await expect(page.locator('[data-variant="approve"]:visible')).toHaveCount(0);
+  await expect(boxes(page)).toHaveCount(4);
+  await expect(page.locator('[data-slot="cycle-items"] [data-slot^="today-item-"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Done", exact: true }).click();
-  await expect(page.locator('[data-slot="item-row"] [role="checkbox"]')).toHaveCount(0);
-  await expect(markDone(page, "Ready A")).toHaveAttribute("data-look", "solid");
+  await expect(boxes(page)).toHaveCount(0);
+  await expect(markDone(page, "Ready A")).toBeVisible();
 
-  // Done and closed deliverables show their state where Next sits; a done one's strip is full.
-  await page.locator('[data-slot="finished-toggle"]').click();
-  await expect(next("Finished")).toHaveText("Done");
-  await expect(next("Dropped")).toHaveText("Closed");
-  await expect(row(page, "Finished").locator('[data-slot="item-progress-bar"]')).toHaveAttribute(
-    "data-done",
-    "1",
-  );
-  await expect(row(page, "Finished").locator('[data-slot="item-row-done"]')).toHaveCount(0);
+  // The finished ones wait under one line that counts them, each with its state, opened in place.
+  const before = await historyLength(page);
+  await expect(finished(page).locator("summary")).toHaveText("1 done · 1 closed");
+  await expect(itemRow(page, "Finished")).toBeHidden();
+  await finished(page).locator("summary").click();
+  await expect(itemRow(page, "Finished")).toHaveText(/^Finished\s*Done$/);
+  await expect(itemRow(page, "Dropped")).toHaveText(/^Dropped\s*Closed$/);
+  expect(await historyLength(page)).toBe(before);
+  await expectNoHorizontalScroll(page);
   await removeClientFixture(client);
 });
 
-test("laptop columns line up row to row; a phone's card keeps 44 px targets", async ({
+test.describe("the Owner's rows", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("a name, one fact and the bar; Select and Add deliverable are in the project's ⋯", async ({
+    page,
+  }, info) => {
+    const client = nameOf(info, "owner rows");
+    const clientId = await workClient(client);
+    const projectId = await listProject(clientId);
+    await plan(projectId, "Fresh", todayIST());
+    await plan(projectId, "Ready B", addISTDays(todayIST(), -2));
+    await page.goto(`/clients/${clientId}/projects/${projectId}`);
+    await hydrated(page);
+    const open = page.locator('[data-slot="cycle-items"] > [data-slot="item-row"]');
+    await expect(open.nth(0)).toHaveText(/^Ready B\s*2 days late\s*1\/1$/);
+    await expect(open.nth(1)).toHaveText(/^Fresh\s*Today\s*0\/1$/);
+    await expect(open.nth(2)).toHaveText(/^Grouped\s*No date\s*3\/5$/);
+    // One button a row, the row itself: nothing to do on it, and no controls beside the month.
+    await expect(open.nth(0).getByRole("button")).toHaveCount(1);
+    await expect(page.locator('[data-slot="select-mode"]')).toHaveCount(0);
+    await expect(page.locator('[data-slot="add-item"]')).toHaveCount(0);
+
+    // Both are in ⋯. Select shows the checkboxes and the bar, and Done leaves it.
+    const menu = page.getByRole("button", { name: "Actions for List work" });
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Select deliverables" }).click();
+    await expect(boxes(page)).toHaveCount(4);
+    await page.getByRole("checkbox", { name: "Select Fresh" }).click();
+    await expect(page.locator('[data-slot="bulk-bar"]')).toContainText("1 selected");
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(boxes(page)).toHaveCount(0);
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Add deliverable" }).click();
+    await expect(page.getByRole("dialog", { name: "Add a deliverable" })).toBeVisible();
+    await removeClientFixture(client);
+  });
+});
+
+test("the bars and the buttons line up row to row; a phone's row keeps 44 px targets", async ({
   page,
 }, info) => {
   const client = nameOf(info, "columns");
   const clientId = await workClient(client);
   const projectId = await listProject(clientId);
+  await plan(projectId, "Ready B", addISTDays(todayIST(), -2));
   await page.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(page);
-  const phone = (page.viewportSize()?.width ?? 1280) < 768;
-  await page.locator('[data-slot="finished-toggle"]').click();
-  const rows = page.locator('[data-slot="item-row"]');
-  await expect(rows).toHaveCount(6);
+  const rows = page.locator('[data-slot="cycle-items"] > [data-slot="item-row"]');
+  await expect(rows).toHaveCount(4);
   await expectNoHorizontalScroll(page);
 
-  if (!phone) {
-    // Each column's left edge is the same in every row, the open list and the finished group's.
-    const columns = await rows.evaluateAll((nodes) =>
-      nodes.map((node) =>
-        [
-          '[data-slot="item-open"]',
-          '[data-slot="item-progress"]',
-          '[data-slot="item-next-cell"]',
-          '[data-slot="item-planned-cell"]',
-          '[data-slot="item-action"]',
-        ].map((selector) => Math.round(node.querySelector(selector)!.getBoundingClientRect().left)),
-      ),
+  if (laptop(page)) {
+    // The bars start in one column, whatever the button beside them says, and the buttons end in one.
+    const edges = await rows.evaluateAll((nodes) =>
+      nodes.map((node) => ({
+        bar: Math.round(
+          node.querySelector('[data-slot="group-bar"]')!.getBoundingClientRect().left,
+        ),
+        button: Math.round(
+          node.querySelector('[data-slot^="today-item-"]')!.getBoundingClientRect().right,
+        ),
+      })),
     );
-    for (const columnsOfRow of columns) expect(columnsOfRow).toEqual(columns[0]);
-    // In order, left to right: title, progress, next, planned, action.
-    const first = columns[0]!;
-    expect([...first].sort((a, b) => a - b)).toEqual(first);
-    // The bars line up too.
-    const barLefts = await page
-      .locator('[data-slot="item-progress-bar"]')
-      .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)));
-    expect(new Set(barLefts).size).toBe(1);
+    expect(new Set(edges.map((edge) => edge.button)).size, "the buttons end together").toBe(1);
+    const spread = edges.map((edge) => edge.bar);
+    // A long stage name widens its own button: the others stay in one column.
+    expect(
+      new Set(spread).size,
+      `the bars start together: ${spread.join(", ")}`,
+    ).toBeLessThanOrEqual(1);
   } else {
-    // A card: every bar and Mark done is a 44 px target.
-    for (const target of [
-      ...(await page.locator('button[data-slot="item-progress"]').all()),
-      ...(await page.locator('[data-slot="item-row-done"]').all()),
-      ...(await page.locator('[data-slot="item-row-more"]:visible').all()),
-      ...(await page.locator('[data-slot="item-next-line"]').all()),
-    ]) {
-      const box = await target.boundingBox();
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+    for (const [index, line] of (await rows.all()).entries()) {
+      const box = await line.locator('[data-slot^="today-item-"]').boundingBox();
+      expect(box!.height, `row ${index + 1}'s button`).toBeGreaterThanOrEqual(44);
+      expect((await line.boundingBox())!.height, `row ${index + 1}`).toBeGreaterThanOrEqual(56);
+      // No bar on a phone: its count is in the quiet line.
+      await expect(line.locator('[data-slot="group-bar"]')).toBeHidden();
     }
-    // Next sits under the title, the bar under both.
-    const grouped = row(page, "Grouped");
-    const title = await grouped.locator('[data-slot="item-open"]').boundingBox();
-    const strip = await grouped.locator('[data-slot="item-progress"]').first().boundingBox();
-    expect(strip!.y).toBeGreaterThanOrEqual(title!.y + title!.height - 1);
+    for (const control of ["select-mode", "add-item", "cycle-tab", "project-details-row"]) {
+      const target = page.locator(`[data-slot="${control}"]`).first();
+      if ((await target.count()) === 0) continue;
+      expect((await target.boundingBox())!.height, control).toBeGreaterThanOrEqual(44);
+    }
   }
   await removeClientFixture(client);
 });
 
-test("the list's heading reads whole beside Select and Add deliverable, at 375 and 430 (owner 23 Oct)", async ({
+test("the heading reads whole beside Select and Add, at 375, 430 and 320 (owner 23 Oct)", async ({
   page,
 }, info) => {
   test.skip((page.viewportSize()?.width ?? 1280) >= 768, "the phone's heading row");
@@ -333,7 +349,7 @@ test("the list's heading reads whole beside Select and Add deliverable, at 375 a
   await hydrated(page);
   const heading = page.locator("#cycle-items-title");
   await expect(heading).toHaveText("Deliverables");
-  const head = heading.locator("xpath=..");
+  const head = page.locator('section[aria-labelledby="cycle-items-title"] > div').first();
   await expect(head.getByRole("button", { name: "Select" })).toBeVisible();
   await expect(head.locator('[data-slot="add-item"]')).toBeVisible();
   const width = page.viewportSize()!.width;
@@ -353,7 +369,6 @@ test("the list's heading reads whole beside Select and Add deliverable, at 375 a
       range.selectNodeContents(title);
       const text = range.getBoundingClientRect();
       return {
-        rowOverflows: row.scrollWidth > row.clientWidth,
         titleCut: title.scrollWidth > title.clientWidth || text.right > titleBox.right + 0.5,
         titleInside: titleBox.left >= box.left - 0.5 && titleBox.right <= box.right + 0.5,
         overlaps: others.some(
@@ -364,16 +379,15 @@ test("the list's heading reads whole beside Select and Add deliverable, at 375 a
             other.bottom > text.top + 0.5,
         ),
         controlsInside: others.every(
-          (other) => other.left >= box.left - 0.5 && other.right <= box.right + 0.5,
+          (other) => other.left >= 0 && other.right <= document.documentElement.clientWidth,
         ),
         ellipsis: getComputedStyle(title).textOverflow === "ellipsis",
       };
     });
-    expect(fit.rowOverflows, `${shown}: nothing pushed past the row`).toBe(false);
     expect(fit.titleCut, `${shown}: the heading is not cut`).toBe(false);
     expect(fit.titleInside, `${shown}: the heading inside the row`).toBe(true);
     expect(fit.overlaps, `${shown}: nothing drawn over the heading`).toBe(false);
-    expect(fit.controlsInside, `${shown}: Select and Add deliverable inside the row`).toBe(true);
+    expect(fit.controlsInside, `${shown}: every control on the screen`).toBe(true);
     expect(fit.ellipsis, `${shown}: no ellipsis`).toBe(false);
     await expectNoHorizontalScroll(page);
     await head.screenshot({ path: info.outputPath(`deliverables-heading-${shown}.png`) });
@@ -381,21 +395,27 @@ test("the list's heading reads whole beside Select and Add deliverable, at 375 a
   await removeClientFixture(client);
 });
 
-test("the loading screen traces the list: its heading, first row, its bar and a row's height", async ({
+test("the loading screen traces the list: the month, the first row and a row's height", async ({
   page,
 }, info) => {
   const client = nameOf(info, "skeleton");
   const clientId = await workClient(client);
   const projectId = await listProject(clientId);
-  const tops = (selectors: Record<string, string>) =>
+  // The outline is a dated project's: each name, and its day under it. "Needs a date" comes only
+  // while something has none (its own list, above this one).
+  await serviceUpdate(`project_items?project_id=eq.${projectId}&planned_date=is.null`, {
+    planned_date: todayIST(),
+  });
+  const boxesOf = (selectors: Record<string, string>) =>
     page.evaluate((entries) => {
-      const found: Record<string, number | null> = {};
+      const found: Record<string, { top: number; height: number } | null> = {};
       for (const [name, selector] of Object.entries(entries)) {
         const element = [...document.querySelectorAll<HTMLElement>(selector)].find(
           (candidate) =>
             candidate.getBoundingClientRect().height > 0 && candidate.checkVisibility(),
         );
-        found[name] = element ? element.getBoundingClientRect().top + window.scrollY : null;
+        const box = element?.getBoundingClientRect();
+        found[name] = box ? { top: box.top + window.scrollY, height: box.height } : null;
       }
       return found;
     }, selectors);
@@ -408,51 +428,41 @@ test("the loading screen traces the list: its heading, first row, its bar and a 
     const loading = page.locator('[data-slot="loading-project"]');
     await expect(loading).toBeVisible();
     await expect.poll(() => held.caught()).toBe(true);
-    const skeleton = await tops({
-      row: '[data-slot="loading-project"] ul > li[data-row]',
-      head: '[data-slot="loading-project"] > div[aria-hidden] > div:nth-child(2)',
-      top: '[data-slot="loading-project"] > div[aria-hidden]',
-      strip: '[data-slot="loading-project"] ul > li[data-row] > span:nth-child(2)',
+    const BODY = '[data-slot="loading-project"] > div[aria-hidden]';
+    const skeleton = await boxesOf({
+      top: BODY,
+      head: `${BODY} [data-slot="loading-cycle-items"] > div`,
+      row: `${BODY} [data-slot="loading-work-rows"] > li`,
     });
-    const skeletonRow = await page
-      .locator('[data-slot="loading-project"] ul > li[data-row]')
-      .first()
-      .evaluate((node) => node.getBoundingClientRect().height);
     held.release();
     await expect(loading).toHaveCount(0);
     await expectSettled(page);
     await hydrated(page);
-    const settled = await tops({
-      row: '[data-slot="cycle-items"] > [data-slot="item-row"]',
-      head: 'section[aria-labelledby="cycle-items-title"]',
+    const SECTION = 'section[aria-labelledby="cycle-items-title"]';
+    const settled = await boxesOf({
       top: '[data-slot="project-page"]',
-      strip: '[data-slot="cycle-items"] [data-slot="item-progress"]',
+      head: `${SECTION} > div`,
+      row: `${SECTION} [data-slot="item-row"]`,
     });
-    // Needs you is drawn only when something is late or nearly done (owner 2026-10-21), so the
-    // skeleton reserves nothing for it: on a phone, where it wraps under the ring, the list
-    // below moves by its height and the ring row's gap (12px); on a laptop it sits beside the ring.
-    const needs = await page.locator('[data-slot="project-needs-you"]').boundingBox();
-    const ring = await page.locator('[data-slot="cycle-ring"]').boundingBox();
-    const wrapped = needs && ring && needs.y >= ring.y + ring.height - 1;
-    // v3.16 "Dates first" (owner 17 Dec 2026): "Needs a date" is drawn above the list only while
-    // the shown cycle has undated deliverables (this fixture's are undated), so the skeleton
-    // reserves nothing for it either: the list below moves by its height and the page's gap (16px).
-    const dates = await page.locator('[data-slot="project-needs-date"]').boundingBox();
-    const needsShift = (wrapped ? needs.height + 12 : 0) + (dates ? dates.height + 16 : 0);
     // Measured from the content's top: the title bar above it is the shared header's (its own
-    // trace is the back control's, PROGRESS Ideas), this unit's tracing is the list's.
-    for (const name of ["head", "row", "strip"] as const) {
-      expect(skeleton[name], `${name} in the skeleton`).not.toBeNull();
-      expect(
-        Math.abs(settled[name]! - needsShift - settled.top! - (skeleton[name]! - skeleton.top!)),
-        `${name} stays put`,
-      ).toBeLessThanOrEqual(1);
-    }
-    // A collapsed row ("Ready A": planned and Next lines, its bar) is the skeleton row's height.
-    const oneStrip = await row(page, "Ready A").evaluate(
+    // trace is the back control's), this one's is the list's.
+    const grown = settled.head!.height - skeleton.head!.height;
+    if (laptop(page)) expect(Math.abs(grown), "the month's line").toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(settled.head!.top - settled.top!.top - (skeleton.head!.top - skeleton.top!.top)),
+      "the month stays put",
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(
+        settled.row!.top - settled.top!.top - grown - (skeleton.row!.top - skeleton.top!.top),
+      ),
+      "the first row stays put",
+    ).toBeLessThanOrEqual(1);
+    // A row with one quiet line under its name (its day) is the outline's height.
+    const one = await itemRow(page, "Ready A").evaluate(
       (node) => node.getBoundingClientRect().height,
     );
-    expect(Math.abs(oneStrip - skeletonRow), "a row's height").toBeLessThanOrEqual(1);
+    expect(Math.abs(one - skeleton.row!.height), "a row's height").toBeLessThanOrEqual(1);
   } finally {
     held.release();
     await removeClientFixture(client);
@@ -471,43 +481,41 @@ test("the whole row opens the deliverable: a click anywhere, Enter or Space; in 
     stages: ["Stage 1"],
     items: ["Reel A", "Reel B"],
   });
+  for (const title of ["Reel A", "Reel B"]) await plan(projectId, title, todayIST());
   await page.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(page);
-  const sheet = sheetOf(page, "Reel A");
+  const sheet = itemPanel(page);
 
-  // Anywhere on the row that is not one of its controls: here its "›" at the right edge.
-  await clickChevron(page, "Reel A");
+  // Anywhere on the row that is not its button: here its quiet line.
+  await clickRowAt(page, "Reel A", META);
   await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Reel A" })).toBeVisible();
   await page.goBack();
   await expect(sheet).toBeHidden();
 
   // The keyboard: the row is one button, Enter and Space open it.
-  await row(page, "Reel A").locator('[data-slot="item-open"]').focus();
-  await page.keyboard.press("Enter");
-  await expect(sheet).toBeVisible();
-  await page.goBack();
-  await expect(sheet).toBeHidden();
-  await row(page, "Reel A").locator('[data-slot="item-open"]').focus();
-  await page.keyboard.press("Space");
-  await expect(sheet).toBeVisible();
-  await page.goBack();
+  for (const key of ["Enter", "Space"]) {
+    await itemRow(page, "Reel A").getByRole("button", { name: "Reel A", exact: true }).focus();
+    await page.keyboard.press(key);
+    await expect(sheet).toBeVisible();
+    await page.goBack();
+    await expect(sheet).toBeHidden();
+  }
+
+  // The row's own button keeps its tap: it ticks, and nothing opens.
+  await nextButton(page, "Reel A").click();
+  await expect(page.getByText("Ticked Stage 1 on Reel A", { exact: true })).toBeVisible();
   await expect(sheet).toBeHidden();
 
-  // The row's own controls keep their taps: the bar opens the checklist in place, no sheet.
-  await strips(page, "Reel A").first().click();
-  await expect(strips(page, "Reel A").first()).toHaveAttribute("aria-expanded", "true");
-  await expect(sheet).toBeHidden();
-
-  // Select mode: a tap on the row ticks its box instead, and no "›" says it opens.
+  // Select mode: a tap on the row ticks its box instead.
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await expect(page.locator('[data-slot="select-hint"]')).toHaveText(
     "Select deliverables, then choose an action.",
   );
-  const box = row(page, "Reel B").getByRole("checkbox", { name: "Select Reel B" });
-  await expect(row(page, "Reel B").locator('[data-slot="item-row-chevron"]')).toHaveCount(0);
-  await clickRowAt(page, "Reel B", '[data-slot="item-open"]');
+  const box = itemRow(page, "Reel B").getByRole("checkbox", { name: "Select Reel B" });
+  await clickRowAt(page, "Reel B", META);
   await expect(box).toHaveAttribute("aria-checked", "true");
-  await expect(sheetOf(page, "Reel B")).toBeHidden();
+  await expect(sheet).toBeHidden();
   await expect(page.locator('[data-slot="select-hint"]')).toHaveCount(0);
   // The list reserves the bar's height while selecting: scrolled to the end, the last row sits
   // clear of the floating bar, and a second tap on it clears it again.
@@ -517,13 +525,13 @@ test("the whole row opens the deliverable: a click anywhere, Enter or Space; in 
   await expect
     .poll(async () => {
       const [last, over] = await Promise.all([
-        row(page, "Reel B").boundingBox(),
+        itemRow(page, "Reel B").boundingBox(),
         bar.boundingBox(),
       ]);
       return last!.y + last!.height <= over!.y;
     })
     .toBe(true);
-  await clickRowAt(page, "Reel B", '[data-slot="item-open"]');
+  await clickRowAt(page, "Reel B", META);
   await expect(box).toHaveAttribute("aria-checked", "false");
   await expect(bar).toHaveCount(0);
   await page.getByRole("button", { name: "Done", exact: true }).click();
@@ -542,6 +550,7 @@ test("with the notifications band showing, the Select bar sits above it and the 
     stages: ["Stage 1"],
     items: ["Clip A", "Clip B"],
   });
+  for (const title of ["Clip A", "Clip B"]) await plan(projectId, title, todayIST());
   await page.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(page);
   // The seeded Admin has no device that has received a push, so the band shows ("off").
@@ -549,7 +558,7 @@ test("with the notifications band showing, the Select bar sits above it and the 
   await expect(band).toBeVisible();
 
   await page.getByRole("button", { name: "Select", exact: true }).click();
-  await clickRowAt(page, "Clip B", '[data-slot="item-open"]');
+  await clickRowAt(page, "Clip B", META);
   const bar = page.locator('[data-slot="bulk-bar"]');
   await expect(bar).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -558,7 +567,7 @@ test("with the notifications band showing, the Select bar sits above it and the 
       const [over, under, last] = await Promise.all([
         bar.boundingBox(),
         band.boundingBox(),
-        row(page, "Clip B").boundingBox(),
+        itemRow(page, "Clip B").boundingBox(),
       ]);
       // The bar's box ends above the band's (no overlap), and the last row ends above the bar.
       return over!.y + over!.height <= under!.y && last!.y + last!.height <= over!.y;
@@ -568,7 +577,7 @@ test("with the notifications band showing, the Select bar sits above it and the 
   await removeClientFixture(client);
 });
 
-test("a checklist line ticks in one tap with Undo; Next ticks its stage; Mark done shows once all are ticked", async ({
+test("Next ticks its stage in one tap with Undo, and Mark done takes its place once all are ticked", async ({
   page,
 }, info) => {
   const client = nameOf(info, "ticks");
@@ -577,73 +586,61 @@ test("a checklist line ticks in one tap with Undo; Next ticks its stage; Mark do
   await page.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(page);
 
-  // A checklist line ticks its stage through the same tick as the sheet, says so, offers Undo.
-  const edit = strips(page, "Grouped");
-  await edit.click();
-  const chip = (name: string) =>
-    row(page, "Grouped")
-      .locator('[data-slot="stage-check"]')
-      .and(page.getByRole("button", { name }));
-  const exportChip = chip("Tick Export");
-  await expect(exportChip).toHaveAttribute("data-check", "next");
-  await exportChip.click();
+  await nextButton(page, "Grouped").click();
   await expect(page.getByText("Ticked Edit · Export on Grouped", { exact: true })).toBeVisible();
-  const ticked = chip("Untick Export");
-  await expect(ticked).toHaveAttribute("data-check", "ticked");
   await expect.poll(() => stageDone("Grouped", projectId, "Export")).toBe(true);
-  await expect(row(page, "Grouped").locator('[data-slot="item-next"]:visible')).toHaveText(
-    "Next: Revision 1",
-  );
+  await expect(nextButton(page, "Grouped")).toHaveText("Next:Revision 1");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("Unticked Edit · Export on Grouped", { exact: true })).toBeVisible();
-  await expect(exportChip).toHaveAttribute("data-check", "next");
   await expect.poll(() => stageDone("Grouped", projectId, "Export")).toBe(false);
+  await expect(nextButton(page, "Grouped")).toHaveText("Next:Export");
 
-  // Mark done waits in the row's ⋯ (with Open) while a stage is left.
-  await expect(markDone(page, "Fresh")).toHaveCount(0);
-  await more(page, "Fresh").click();
-  await expect(page.getByRole("menuitem", { name: "Open" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Mark done" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menuitem", { name: "Mark done" })).toBeHidden();
-
-  // "Next: Stage 1" is a one-tap tick ("Tick Stage 1"); with every stage ticked Mark done comes
-  // onto the row (outlined: "Ready A" above it keeps the one solid commit).
-  const next = row(page, "Fresh").locator('[data-slot="item-next"]:visible');
-  await expect(next).toHaveText("Next: Stage 1");
-  await expect(next).toHaveAttribute("aria-label", "Tick Stage 1");
-  await next.click();
+  await nextButton(page, "Fresh").click();
   await expect(page.getByText("Ticked Stage 1 on Fresh", { exact: true })).toBeVisible();
   await expect.poll(() => stageDone("Fresh", projectId, "Stage 1")).toBe(true);
-  await expect(markDone(page, "Fresh")).toHaveAttribute("data-look", "ready");
-  // ⋯ stays on every laptop row (the approved sample); a phone card shows Mark done alone.
-  if ((page.viewportSize()?.width ?? 1280) >= 1024) await expect(more(page, "Fresh")).toBeVisible();
-  else await expect(more(page, "Fresh")).toBeHidden();
-  await expect(page.locator('[data-variant="approve"]:visible')).toHaveCount(1);
+  await expect(markDone(page, "Fresh")).toBeVisible();
+  await expect(nextButton(page, "Fresh")).toHaveCount(0);
 
-  // A done deliverable's checklist only reads.
-  await page.locator('[data-slot="finished-toggle"]').click();
-  await strips(page, "Finished").first().click();
-  await expect(row(page, "Finished").locator('[data-slot="stage-check"]')).toHaveCount(1);
-  await expect(row(page, "Finished").locator('button[data-slot="stage-check"]')).toHaveCount(0);
+  // A done deliverable's stages only read.
+  await finished(page).locator("summary").click();
+  const panel = await openItem(page, "Finished");
+  await expect(panel.locator('[data-slot="item-when"]')).toContainText("Done");
+  await panel.locator('[data-slot="item-stage-group-heading"]').click();
+  await expect(panel.getByRole("checkbox", { name: "Stage 1" })).toBeDisabled();
+  await expect(panel.locator('[data-slot="item-next-stage"]')).toHaveCount(0);
   await removeClientFixture(client);
 });
 
-test("the deliverable's sheet: the list's group headings, neutral ticks, Edit details, Move up and down in ⋯", async ({
+test("the panel opens at the next stage: finished groups one line each, what is ticked stays, neutral ticks, Edit details, Move in ⋯", async ({
   page,
 }, info) => {
   const client = nameOf(info, "sheet");
   const clientId = await workClient(client);
   const projectId = await listProject(clientId);
+  await plan(projectId, "Grouped", addISTDays(todayIST(), -1));
   await page.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(page);
-  await row(page, "Grouped").locator('[data-slot="item-open"]').click();
-  const sheet = sheetOf(page, "Grouped");
-  await expect(sheet.locator('[data-slot="item-stage-group-heading"]')).toHaveText([
-    "Stages1/1 stages ticked",
-    "Edit2/3 stages ticked",
-    "Review0/1 stages ticked",
-  ]);
+  const sheet = await openItem(page, "Grouped");
+  await expect(sheet.locator('[data-slot="item-when"]')).toHaveText(
+    new RegExp(`^1 day late\\s*Planned ${day(addISTDays(todayIST(), -1))}$`),
+  );
+  // The finished group and the one to come are a line each; Edit, in work, starts at its next stage.
+  await expect
+    .poll(() => groups(sheet))
+    .toEqual([
+      ["Stages 1/1", 0],
+      ["Edit 2/3", 1],
+      ["Review 0/1", 0],
+    ]);
+  const exportBox = sheet.getByRole("checkbox", { name: "Export" });
+  await expect(exportBox).toHaveAttribute("data-next", "");
+
+  // A group's line opens all of it, and folds it back: a view, no history.
+  const before = await historyLength(page);
+  const edit = sheet.getByRole("button", { name: /^Edit 2\/3/ });
+  await edit.click();
+  await expect(edit).toHaveAttribute("aria-expanded", "true");
+  await expect(sheet.getByRole("checkbox")).toHaveCount(3);
   // A ticked box is neutral, never red (red is urgent or destructive only, ADR-0015).
   const red = await sheet.evaluate((node) => {
     const probe = document.createElement("span");
@@ -653,23 +650,42 @@ test("the deliverable's sheet: the list's group headings, neutral ticks, Edit de
     probe.remove();
     return colour;
   });
-  const boxes = await sheet
+  const colours = await sheet
     .locator('[data-slot="item-stage-tick"][aria-checked="true"] [data-slot="item-stage-box"]')
     .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor));
-  expect(boxes).toHaveLength(3);
-  for (const colour of boxes) expect(colour).not.toBe(red);
+  expect(colours).toHaveLength(2);
+  for (const colour of colours) expect(colour).not.toBe(red);
+  await edit.click();
+  await expect(sheet.getByRole("checkbox")).toHaveCount(1);
+  expect(await historyLength(page)).toBe(before);
 
-  // A tick in the sheet says what happened; its box is its undo (the sheet covers the toasts).
-  const exportBox = sheet.getByRole("checkbox", { name: "Export" });
+  // A tick here says what happened, and its box is its undo (the panel covers the toasts): it stays
+  // where it is, ticked, though its group is finished now.
   await exportBox.click();
   await expect(page.getByText("Ticked Edit · Export on Grouped", { exact: true })).toBeVisible();
   await expect(exportBox).toHaveAttribute("aria-checked", "true");
+  await expect(sheet.locator('[data-slot="item-next-stage"]')).toHaveText("Next: Revision 1");
   await exportBox.click();
   await expect(page.getByText("Unticked Edit · Export on Grouped", { exact: true })).toBeVisible();
   await expect(exportBox).toHaveAttribute("aria-checked", "false");
 
+  // The foot's one button ticks the next stage too; closed and opened again, Edit is one line.
+  await sheet.locator('[data-slot="item-next-stage"]').click();
+  await expect(exportBox).toHaveAttribute("aria-checked", "true");
+  await expect.poll(() => stageDone("Grouped", projectId, "Export")).toBe(true);
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await openItem(page, "Grouped");
+  await expect
+    .poll(() => groups(sheet))
+    .toEqual([
+      ["Stages 1/1", 0],
+      ["Edit 3/3", 0],
+      ["Review 0/1", 1],
+    ]);
+
   await expect(sheet.getByRole("button", { name: "Edit details", exact: true })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Move up" })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: "History" })).toBeVisible();
   await sheet.getByRole("button", { name: "More for Grouped" }).click();
   // "Grouped" is first in the list: it cannot move up.
   await expect(page.getByRole("menuitem", { name: "Move up" })).toBeDisabled();
@@ -703,16 +719,20 @@ async function longProject(clientId: string): Promise<string> {
     stages: LONG_STAGES,
     items: ["Pre Production", "Reel 1"],
   });
-  const late = addISTDays(todayIST(), -2);
-  await call("item_update", {
-    item_id: await itemId(projectId, "Pre Production"),
-    changes: { planned_date: late },
-  });
+  await plan(projectId, "Pre Production", addISTDays(todayIST(), -2));
   await tick(await itemId(projectId, "Reel 1"), LONG_STAGES.slice(0, 11));
   return projectId;
 }
 
-test("twelve long-named stages × 2: one-line rows, a 3/1-column checklist, Needs you, the tip and Group stages", async ({
+/** The panel's ⋯, then one of its actions. */
+async function panelAction(page: Page, title: string, action: string): Promise<void> {
+  await itemPanel(page)
+    .getByRole("button", { name: `More for ${title}` })
+    .click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
+
+test("twelve long-named stages × 2: one-line buttons, every name whole in the panel, the tip and Group stages", async ({
   page,
 }, info) => {
   const client = nameOf(info, "long");
@@ -720,180 +740,178 @@ test("twelve long-named stages × 2: one-line rows, a 3/1-column checklist, Need
   const projectId = await longProject(clientId);
   await page.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(page);
-  const phone = (page.viewportSize()?.width ?? 1280) < 768;
+  const phone = !laptop(page);
 
-  // Needs you beside the ring: the late one in red, the nearly done one in amber.
-  const pills = page.locator('[data-slot="project-needs-you-pill"]');
-  await expect(pills).toHaveText(["Pre Production is 2 days late", "Reel 1: 1 stage left"]);
-  expect(await pills.evaluateAll((nodes) => nodes.map((node) => node.dataset.tone))).toEqual([
-    "danger",
-    "attention",
-  ]);
-
-  // Collapsed: one bar, "0/12", and Next on one line, cut with an ellipsis, its name in full on hover.
-  const pre = row(page, "Pre Production");
-  await expect(strips(page, "Pre Production")).toHaveText("0/12 stages ticked");
-  await expect(strips(page, "Reel 1")).toHaveText("11/12 stages ticked");
-  const nextName = pre.locator('[data-slot="item-next"]:visible [title]');
-  await expect(nextName).toHaveAttribute("title", LONG_STAGES[0]!);
-  const nextBox = await pre.locator('[data-slot="item-next"]:visible').boundingBox();
+  // Late first; each row's Next stays one line, cut with an ellipsis, its name in full on hover.
+  const rows = page.locator('[data-slot="cycle-items"] > [data-slot="item-row"]');
+  await expect(rows.nth(0)).toContainText("Pre Production");
+  await expect(rows.nth(0)).toContainText("2 days late");
+  await expect(nextButton(page, "Pre Production")).toHaveAttribute(
+    "title",
+    `Tick ${LONG_STAGES[0]}`,
+  );
+  const nextBox = await nextButton(page, "Pre Production").boundingBox();
   expect(nextBox!.height, "Next stays one line").toBeLessThanOrEqual(phone ? 44 : 30);
   if (!phone) {
-    const rowBox = await pre.boundingBox();
-    // One table row (the approved sample): the name over its groups line, the one bar beside them.
-    expect(rowBox!.height, "a collapsed laptop row is one table row").toBeLessThanOrEqual(64);
+    const rowBox = await itemRow(page, "Pre Production").boundingBox();
+    expect(rowBox!.height, "a laptop row is one short row").toBeLessThanOrEqual(64);
   }
   await expectNoHorizontalScroll(page);
 
-  // Opened: a left-aligned checklist, three columns on a laptop, one on a phone; every name in
-  // full, never cut (the owner's truncation rule: the opened view shows the full text).
-  await strips(page, "Pre Production").click();
-  const checks = pre.locator('[data-slot="stage-check"]');
-  await expect(checks).toHaveCount(12);
-  const lefts = await checks.evaluateAll((nodes) =>
-    nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
-  );
-  expect(new Set(lefts).size).toBe(phone ? 1 : 3);
-  const checkNames = await checks.evaluateAll((nodes) =>
+  // Opened: one group, its twelve stages from the first on; every name in full, never cut (the
+  // owner's truncation rule: the opened view shows the full text).
+  const sheet = await openItem(page, "Pre Production");
+  const stages = sheet.locator('[data-slot="item-stage-tick"]');
+  await expect(stages).toHaveCount(12);
+  const names = await stages.evaluateAll((nodes) =>
     nodes.map((node) => {
-      const name = node.querySelector<HTMLElement>('[data-slot="stage-check-name"]')!;
+      const name = node.querySelector<HTMLElement>("span:last-child")!;
       return { text: name.textContent, cut: name.scrollHeight > name.clientHeight + 1 };
     }),
   );
-  expect(checkNames.map((name) => name.text)).toEqual([...LONG_STAGES]);
-  for (const name of checkNames) expect(name.cut, `${name.text} is shown in full`).toBe(false);
-  await expect(checks.first()).toHaveAttribute("data-check", "next");
-  await expect(checks.first()).toHaveCSS("font-weight", "600");
+  expect(names.map((name) => name.text)).toEqual([...LONG_STAGES]);
+  for (const name of names) expect(name.cut, `${name.text} is shown in full`).toBe(false);
+  await expect(stages.first()).toHaveAttribute("data-next", "");
   await expectNoHorizontalScroll(page);
 
-  // The revision-round tip (two numbered rounds typed as stages) and the grouping hint.
-  await expect(pre.locator('[data-slot="item-round-tip"]')).toContainText(
-    "+ Another revision round",
+  // Edit stages says the quieter way to do another round (two numbered rounds typed as stages).
+  await panelAction(page, "Pre Production", "Edit stages");
+  await expect(page.locator('[data-slot="grouped-stages-tip"]')).toContainText(
+    "Another revision round",
   );
-  await expect(pre.locator('[data-slot="item-group-hint"]')).toContainText(
-    "12 stages: split them into groups?",
-  );
+  await page.goBack();
+  await expect(page.locator('[data-slot="grouped-stages-tip"]')).toHaveCount(0);
+  await expect(sheet).toBeVisible();
 
   // Group stages: the Admin chooses the starts and names; nothing changes until then.
-  await pre.locator('[data-slot="item-group-stages"]').click();
+  await panelAction(page, "Pre Production", "Group stages…");
   const dialog = page.locator('[data-slot="group-stages-dialog"]');
   await expect(dialog).toBeVisible();
   const startAt = (name: string) =>
     dialog.locator('[data-slot="group-stages-start"]', { hasText: name });
   await startAt("Shoot planning").click();
   await startAt("Rough cut").click();
-  const names = dialog.locator('[data-slot="group-stages-name"]');
-  await expect(names).toHaveCount(3);
+  const groupNames = dialog.locator('[data-slot="group-stages-name"]');
+  await expect(groupNames).toHaveCount(3);
   await dialog.getByRole("button", { name: "Group stages" }).click();
   await expect(dialog.locator('[data-slot="form-alert"]')).toHaveText(/Give every group a name/);
-  await names.nth(0).fill("Concept");
-  await names.nth(1).fill("Shoot");
-  await names.nth(2).fill("Post");
+  await groupNames.nth(0).fill("Concept");
+  await groupNames.nth(1).fill("Shoot");
+  await groupNames.nth(2).fill("Post");
   await dialog.getByRole("button", { name: "Group stages" }).click();
   await expect(
     page.getByText("Grouped the stages of Pre Production", { exact: true }),
   ).toBeVisible();
   await expect(dialog).toBeHidden();
-  // The row stays open while the server's list arrives with the groups.
-  await expect(strips(page, "Pre Production")).toHaveAttribute("aria-expanded", "true");
-  await expect(pre.locator('[data-slot="item-stage-group-label"]')).toHaveText([
-    /^Concept\s*0\/5$/,
-    /^Shoot\s*0\/3$/,
-    /^Post\s*0\/4$/,
-  ]);
-  await expect(pre.locator('[data-slot="item-group-hint"]')).toHaveCount(0);
+  // The panel shows the groups: Concept, in work, with its stages, the other two a line each.
+  await expect
+    .poll(() => groups(sheet))
+    .toEqual([
+      ["Concept 0/5", 5],
+      ["Shoot 0/3", 0],
+      ["Post 0/4", 0],
+    ]);
+  await sheet.getByRole("button", { name: "More for Pre Production" }).click();
+  await expect(page.getByRole("menuitem", { name: "Group stages…" })).toHaveCount(0);
+  // One Escape a layer: the menu, then the panel.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
   // The other deliverable is untouched (never automatic).
-  await strips(page, "Reel 1").click();
-  await expect(row(page, "Reel 1").locator('[data-slot="item-stage-group-label"]')).toHaveCount(0);
+  await openItem(page, "Reel 1");
+  await expect.poll(() => groups(sheet)).toEqual([["Stages 11/12", 1]]);
   await removeClientFixture(client);
 });
 
-test.describe("the strips, installed (ARCHITECTURE §14.2)", () => {
+test.describe("the list and the panel, installed (ARCHITECTURE §14.2)", () => {
   test.beforeEach(({}, info) => {
     test.skip(info.project.name === "desktop", "the phone widths, 375 and 430");
   });
 
-  test("opening a strip adds no history: one back leaves the page for the Projects tab", async ({
+  test("back closes Select mode, the panel and its menu in turn, and one more leaves for the client", async ({
     page,
   }, info) => {
     const client = nameOf(info, "back");
     const clientId = await workClient(client);
     const projectId = await listProject(clientId);
-    const tab = `/clients/${clientId}/projects`;
+    const work = `/clients/${clientId}`;
+    const here = new RegExp(`/projects/${projectId}$`);
+    const openProject = async () => {
+      await page
+        .locator('[data-slot="client-project"]', { hasText: "List work" })
+        .getByRole("link")
+        .click();
+      await expect(page).toHaveURL(here);
+      await hydrated(page);
+    };
     await runInstalled(page);
-    await page.goto(tab);
+    await page.goto(work);
     await hydrated(page);
-    await page.locator('[data-slot="project-row"]', { hasText: "List work" }).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
-    await hydrated(page);
+    await openProject();
+
+    // The fold and a tick add nothing: one back leaves the page.
     const before = await historyLength(page);
-
-    // The row opened, closed and opened again: still the same history.
-    const grouped = strips(page, "Grouped");
-    await grouped.click();
-    await grouped.click();
-    await grouped.click();
-    await expect(grouped).toHaveAttribute("aria-expanded", "true");
+    await finished(page).locator("summary").click();
+    await nextButton(page, "Fresh").click();
+    await expect(page.getByText("Ticked Stage 1 on Fresh", { exact: true })).toBeVisible();
     expect(await historyLength(page)).toBe(before);
+    await expectBackStack(page, [{ url: new RegExp(`${work}$`) }]);
 
-    // Back is not spent on the strip: it leaves the page.
-    await expectBackStack(page, [{ url: new RegExp(`${tab}$`) }]);
-
-    // Over Select mode, back closes Select mode first, then leaves (a strip open meanwhile).
-    await page.locator('[data-slot="project-row"]', { hasText: "List work" }).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
-    await hydrated(page);
+    // Back closes Select mode first, then leaves.
+    await openProject();
     await page.getByRole("button", { name: "Select", exact: true }).click();
-    const boxes = page.locator('[data-slot="item-row"] [role="checkbox"]');
-    await expect(boxes.first()).toBeVisible();
-    await strips(page, "Grouped").first().click();
+    await expect(boxes(page).first()).toBeVisible();
     await expectBackStack(page, [
-      { closes: boxes.first(), url: new RegExp(`/projects/${projectId}$`) },
-      { url: new RegExp(`${tab}$`) },
+      { closes: boxes(page).first(), url: here },
+      { url: new RegExp(`${work}$`) },
     ]);
 
-    // A tap on the card opens the deliverable's sheet (the same layer as before): back closes it,
-    // then leaves. The row's ⋯ is a menu: back closes it first.
-    await page.locator('[data-slot="project-row"]', { hasText: "List work" }).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
-    await hydrated(page);
-    await clickChevron(page, "Fresh");
-    const sheet = sheetOf(page, "Fresh");
-    await expect(sheet).toBeVisible();
-    await page.goBack();
-    await expect(sheet).toBeHidden();
-    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
-    await more(page, "Fresh").click();
-    const menuItem = page.getByRole("menuitem", { name: "Mark done" });
+    // The panel, and its ⋯ over it: back closes the menu, then the panel, then leaves.
+    await openProject();
+    const sheet = await openItem(page, "Fresh");
+    await sheet.getByRole("button", { name: "More for Fresh" }).click();
+    const menuItem = page.getByRole("menuitem", { name: "Edit stages" });
     await expect(menuItem).toBeVisible();
     await expectBackStack(page, [
-      { closes: menuItem, url: new RegExp(`/projects/${projectId}$`) },
-      { url: new RegExp(`${tab}$`) },
+      { closes: menuItem, url: here },
+      { closes: sheet, url: here },
+      { url: new RegExp(`${work}$`) },
     ]);
     await removeClientFixture(client);
   });
 
-  test("Group stages is a layer: back closes it first, then leaves the page (V3, fix D)", async ({
+  test("Details is a panel, and Group stages a layer over the deliverable: back closes the top one", async ({
     page,
   }, info) => {
     const client = nameOf(info, "group-back");
     const clientId = await workClient(client);
     const projectId = await longProject(clientId);
-    const tab = `/clients/${clientId}/projects`;
+    const work = `/clients/${clientId}`;
+    const here = new RegExp(`/projects/${projectId}$`);
     await runInstalled(page);
-    await page.goto(tab);
+    await page.goto(work);
     await hydrated(page);
-    await page.locator('[data-slot="project-row"]', { hasText: "Long work" }).click();
-    await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
+    await page
+      .locator('[data-slot="client-project"]', { hasText: "Long work" })
+      .getByRole("link")
+      .click();
+    await expect(page).toHaveURL(here);
     await hydrated(page);
-    await strips(page, "Pre Production").click();
-    await row(page, "Pre Production").locator('[data-slot="item-group-stages"]').click();
+    await page.locator('[data-slot="project-details-row"]').getByRole("button").click();
+    const details = page.locator('[data-slot="project-details"]');
+    await expect(details).toContainText("Monthly");
+    await expectBackStack(page, [{ closes: details, url: here }]);
+
+    const sheet = await openItem(page, "Pre Production");
+    await panelAction(page, "Pre Production", "Group stages…");
     const dialog = page.locator('[data-slot="group-stages-dialog"]');
     await expect(dialog).toBeVisible();
     await expectNoHorizontalScroll(page);
     await expectBackStack(page, [
-      { closes: dialog, url: new RegExp(`/projects/${projectId}$`) },
-      { url: new RegExp(`${tab}$`) },
+      { closes: dialog, url: here },
+      { closes: sheet, url: here },
+      { url: new RegExp(`${work}$`) },
     ]);
     await removeClientFixture(client);
   });

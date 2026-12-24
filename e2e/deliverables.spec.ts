@@ -7,6 +7,8 @@ import {
   expectBackStack,
   expectNoHorizontalScroll,
   hydrated,
+  itemRow,
+  openItem,
   insertAs,
   memberIdOf,
   newProjectStep,
@@ -185,7 +187,7 @@ test("New project: six deliverables × three preset groups, a drag, the preview,
   await preset(presets[1]!, ["B1", "B2"]);
   await preset(presets[2]!, ["C1"]);
   const clientId = await workClient(client);
-  await page.goto(`/clients/${clientId}/projects`);
+  await page.goto(`/clients/${clientId}`);
   await hydrated(page);
 
   await page.getByRole("button", { name: "New project" }).click();
@@ -230,10 +232,10 @@ test("New project: six deliverables × three preset groups, a drag, the preview,
   await hydrated(page);
   if (phone) {
     // Neither the Preview step's entry nor the dialog's is left under the new page: one back
-    // returns to the Projects tab.
+    // returns to the client.
     const created = page.url();
     await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`/clients/${clientId}/projects$`));
+    await expect(page).toHaveURL(new RegExp(`/clients/${clientId}$`));
     await page.goto(created);
     await hydrated(page);
   }
@@ -263,17 +265,14 @@ test("New project: six deliverables × three preset groups, a drag, the preview,
   const plain = [`${a} · A1`, `${a} · A2`, `${a} · A3`, `${b} · B1`, `${b} · B2`, `${c} · C1`];
   expect(await stagesOf(items[1]!.id)).toEqual(plain);
 
-  // The sheet shows each group under its heading with its own count.
-  await page
-    .locator('[data-slot="item-row"]', { hasText: "Item 1" })
-    .locator('[data-slot="item-open"]')
-    .click();
-  const sheet = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Item 1" });
+  // The panel shows each group on a line of its own with its count, opened at the first.
+  const sheet = await openItem(page, "Item 1");
   await expect(sheet.locator('[data-slot="item-stage-group-heading"]')).toHaveText([
-    `${a}0/3 stages ticked`,
-    `${b}0/2 stages ticked`,
-    `${c}0/1 stages ticked`,
+    `${a}0/3 stages done`,
+    `${b}0/2 stages done`,
+    `${c}0/1 stages done`,
   ]);
+  await expect(sheet.getByRole("checkbox")).toHaveCount(3);
   await page.goBack();
   await expect(sheet).toBeHidden();
 
@@ -347,20 +346,22 @@ test("today's shape: a group, a drag and a named default group keep every tick, 
 
   await page.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(page);
-  const row = (title: string) => page.locator('[data-slot="item-row"]', { hasText: title });
-  // The old rows are one untitled group: headed "Stages" with its count, as the list's strip.
-  await row("Item 1").locator('[data-slot="item-open"]').click();
-  const sheet = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Item 1" });
+  // The old rows are one untitled group, "Stages" with its count, opened at the next one; its line
+  // shows all of it, the ticked ones too.
+  const sheet = await openItem(page, "Item 1");
+  await expect(sheet.locator('[data-slot="item-stage-group-heading"]')).toHaveText([
+    "Stages1/2 stages done",
+  ]);
+  await expect(sheet.getByRole("checkbox", { name: "Edit" })).toHaveAttribute("data-next", "");
+  await sheet.locator('[data-slot="item-stage-group-heading"]').click();
   await expect(sheet.getByRole("checkbox", { name: "Script" })).toHaveAttribute(
     "aria-checked",
     "true",
   );
-  await expect(sheet.locator('[data-slot="item-stage-group-heading"]')).toHaveText([
-    "Stages1/2 stages ticked",
-  ]);
 
   // Edit stages: add a group, then drag Edit above Script; the tick stays shown.
-  await sheet.getByRole("button", { name: "Edit stages" }).click();
+  await sheet.getByRole("button", { name: "More for Item 1" }).click();
+  await page.getByRole("menuitem", { name: "Edit stages" }).click();
   const editor = page.getByRole("dialog", { name: "Stages of Item 1" });
   await editor.getByRole("button", { name: "Add a group" }).click();
   await editor.getByLabel("Name of the new group").fill("Phase A");
@@ -378,8 +379,8 @@ test("today's shape: a group, a drag and a named default group keep every tick, 
   await page.goBack();
   await expect(editor).toBeHidden();
   await expect(sheet.locator('[data-slot="item-stage-group-heading"]')).toHaveText([
-    "Stages1/2 stages ticked",
-    "Phase A0/2 stages ticked",
+    "Stages1/2 stages done",
+    "Phase A0/2 stages done",
   ]);
   await page.goBack();
   await expect(sheet).toBeHidden();
@@ -422,12 +423,11 @@ test("today's shape: a group, a drag and a named default group keep every tick, 
   const historyAfter = await serviceSelect<{ id: number }>(activity);
   expect(historyAfter.slice(0, historyBefore.length)).toEqual(historyBefore);
 
-  // Item 2 was never touched: still one untitled group, headed "Stages" as the list's strip.
-  await row("Item 2").locator('[data-slot="item-open"]').click();
-  const second = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Item 2" });
+  // Item 2 was never touched: still one untitled group, "Stages".
+  const second = await openItem(page, "Item 2");
   await expect(second.getByRole("checkbox", { name: "Script" })).toBeVisible();
   await expect(second.locator('[data-slot="item-stage-group-heading"]')).toHaveText([
-    /^Stages\d\/2 stages ticked$/,
+    /^Stages\d\/2 stages done$/,
   ]);
   await page.goBack();
   await expect(second).toBeHidden();
@@ -453,10 +453,10 @@ test.describe("the new layers, installed (ARCHITECTURE §14.2)", () => {
       stages: ["Script"],
       items: ["Item"],
     });
-    const tab = new RegExp(`/clients/${clientId}/projects$`);
+    const tab = new RegExp(`/clients/${clientId}$`);
     const here = new RegExp(`/projects/${projectId}$`);
     await runInstalled(page);
-    await page.goto(`/clients/${clientId}/projects`);
+    await page.goto(`/clients/${clientId}`);
     await hydrated(page);
 
     // New project's three steps are a stack (V5b PP-forms-7): each back returns to the step
@@ -513,13 +513,10 @@ test.describe("the new layers, installed (ARCHITECTURE §14.2)", () => {
       { closes: defaults, url: here },
     ]);
 
-    // A deliverable's Edit stages over its sheet.
-    await page
-      .locator('[data-slot="item-row"]', { hasText: "Item" })
-      .locator('[data-slot="item-open"]')
-      .click();
-    const sheet = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Item" });
-    await sheet.getByRole("button", { name: "Edit stages" }).click();
+    // A deliverable's Edit stages (its ⋯) over its panel.
+    const sheet = await openItem(page, "Item");
+    await sheet.getByRole("button", { name: "More for Item" }).click();
+    await page.getByRole("menuitem", { name: "Edit stages" }).click();
     const editor = page.getByRole("dialog", { name: "Stages of Item" });
     await expect(editor).toBeVisible();
     await expectLayerFits(page, editor);
@@ -638,11 +635,7 @@ test("a deliverable saved as a deliverable template, then used in another projec
 
   await page.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(page);
-  await page
-    .locator('[data-slot="item-row"]', { hasText: "Item 1" })
-    .locator('[data-slot="item-open"]')
-    .click();
-  const sheet = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Item 1" });
+  const sheet = await openItem(page, "Item 1");
   await sheet.getByRole("button", { name: "More for Item 1" }).click();
   await page.getByRole("menuitem", { name: "Save as template" }).click();
   const save = page.getByRole("dialog", { name: "Save as template" });
@@ -726,9 +719,9 @@ test("New project's template library: search, a preview that back closes, then U
     deliverables: [{ title: "Item", stage_groups: null }],
   });
   const clientId = await workClient(client);
-  const tab = new RegExp(`/clients/${clientId}/projects$`);
+  const tab = new RegExp(`/clients/${clientId}$`);
   await runInstalled(page);
-  await page.goto(`/clients/${clientId}/projects`);
+  await page.goto(`/clients/${clientId}`);
   await hydrated(page);
   await page.getByRole("button", { name: "New project" }).click();
   const create = page.getByRole("dialog", { name: "New project" });
@@ -815,11 +808,7 @@ test.describe("Save as template's layers, installed (ARCHITECTURE §14.2)", () =
     await expectLayerFits(page, save);
     await expectBackStack(page, [{ closes: save, url: here }]);
 
-    await page
-      .locator('[data-slot="item-row"]', { hasText: "Item 1" })
-      .locator('[data-slot="item-open"]')
-      .click();
-    const sheet = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Item 1" });
+    const sheet = await openItem(page, "Item 1");
     await sheet.getByRole("button", { name: "More for Item 1" }).click();
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
@@ -858,22 +847,18 @@ async function closedOf(projectId: string, title: string): Promise<ClosedRow | u
   return row;
 }
 
-/** Opens a deliverable's sheet from its row (a closed one from "Done and closed"). */
-async function openItem(page: Page, title: string): Promise<Locator> {
-  const toggle = page.locator('[data-slot="finished-toggle"]');
-  const row = page.locator('[data-slot="item-row"]', { hasText: title });
+/** Opens a deliverable's panel from its row; a closed one's waits under the finished ones' line. */
+async function openAny(page: Page, title: string): Promise<Locator> {
+  const fold = page.locator('[data-slot="finished-deliverables"] details');
   if (
-    !(await row.isVisible()) &&
-    (await toggle.count()) > 0 &&
-    (await toggle.getAttribute("aria-expanded")) !== "true"
+    !(await itemRow(page, title).isVisible()) &&
+    (await fold.count()) > 0 &&
+    (await fold.getAttribute("open")) === null
   ) {
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await fold.locator("summary").click();
+    await expect(fold).toHaveAttribute("open", "");
   }
-  await row.locator('[data-slot="item-open"]').click();
-  const sheet = page.locator('[data-slot="review-sheet"]').filter({ hasText: title });
-  await expect(sheet).toBeVisible();
-  return sheet;
+  return openItem(page, title);
 }
 
 /** The sheet's Close with a kind and a reason. */
@@ -905,7 +890,7 @@ test("Close asks why: each kind is kept, the closed sheet shows it, and an Admin
   await hydrated(page);
   const month = (await page.locator('[data-slot="cycle-label"]').textContent()) ?? "";
 
-  let sheet = await openItem(page, "Reel A");
+  let sheet = await openAny(page, "Reel A");
   await sheet.getByRole("button", { name: "Close deliverable…" }).click();
   const ask = page.getByRole("dialog", { name: "Close Reel A?" });
   await expect(ask).toContainText(`It stays in ${month} as closed, not done.`);
@@ -919,7 +904,7 @@ test("Close asks why: each kind is kept, the closed sheet shows it, and an Admin
       close_kind: "not_needed",
     });
 
-  sheet = await openItem(page, "Reel B");
+  sheet = await openAny(page, "Reel B");
   await closeWithKind(page, sheet, "Reel B", "Not delivered");
   await expect
     .poll(() => closedOf(projectId, "Reel B"))
@@ -932,7 +917,7 @@ test("Close asks why: each kind is kept, the closed sheet shows it, and an Admin
   // Admin (OPEN 4: the Owner's alone).
   await page.reload();
   await hydrated(page);
-  sheet = await openItem(page, "Reel B");
+  sheet = await openAny(page, "Reel B");
   await expect(sheet.locator('[data-slot="item-close-kind"]')).toHaveText("Not delivered");
   await expect(sheet.getByText("Closed: The client moved it")).toBeVisible();
   await sheet.getByRole("button", { name: "More for Reel B" }).click();
@@ -971,7 +956,7 @@ test.describe("the Owner's Set close kind (OPEN 4)", () => {
     await hydrated(page);
     await expect(page.locator('[data-slot="project-read-only"]')).toBeVisible();
 
-    let sheet = await openItem(page, "Reel 1");
+    let sheet = await openAny(page, "Reel 1");
     await expect(sheet.locator('[data-slot="item-close-kind"]')).toHaveCount(0);
     await sheet.getByRole("button", { name: "More for Reel 1" }).click();
     await page.getByRole("menuitem", { name: "Set close kind" }).click();
@@ -1008,7 +993,7 @@ test.describe("the Owner's Set close kind (OPEN 4)", () => {
       });
     await page.reload();
     await hydrated(page);
-    sheet = await openItem(page, "Reel 1");
+    sheet = await openAny(page, "Reel 1");
     await expect(sheet.locator('[data-slot="item-close-kind"]')).toHaveCount(0);
     await removeClientFixture(client);
   });
@@ -1132,8 +1117,8 @@ test('"Also add ‹title› to ‹this month›?": Add too adds the line and the
   // The project page shows this month's new deliverable once the list closes.
   await page.goBack();
   await expect(list).toBeHidden();
-  await expect(page.locator('[data-slot="item-row"]', { hasText: "Reel 5" })).toBeVisible();
-  await expect(page.locator('[data-slot="item-row"]', { hasText: "Reel 6" })).toHaveCount(0);
+  await expect(itemRow(page, "Reel 5")).toBeVisible();
+  await expect(itemRow(page, "Reel 6")).toHaveCount(0);
   await removeClientFixture(client);
 });
 
@@ -1168,7 +1153,7 @@ test.describe("the close kinds' layers, installed (ARCHITECTURE §14.2)", () => 
     await hydrated(page);
 
     // The Close with its kind: a bottom sheet over the item's sheet; back closes it, then the sheet.
-    let sheet = await openItem(page, "Open one");
+    let sheet = await openAny(page, "Open one");
     await sheet.getByRole("button", { name: "Close deliverable…" }).click();
     const close = page.getByRole("dialog", { name: "Close Open one?" });
     await expect(close.getByRole("radio", { name: /^Not delivered/ })).toBeVisible();
@@ -1179,7 +1164,7 @@ test.describe("the close kinds' layers, installed (ARCHITECTURE §14.2)", () => 
     ]);
 
     // Set close kind: back closes it, the closed deliverable's sheet stays, then it closes.
-    sheet = await openItem(page, "Closed one");
+    sheet = await openAny(page, "Closed one");
     await sheet.getByRole("button", { name: "More for Closed one" }).click();
     await page.getByRole("menuitem", { name: "Set close kind" }).click();
     const set = page.getByRole("dialog", { name: "Set close kind · Closed one" });

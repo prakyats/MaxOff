@@ -1,5 +1,10 @@
 "use client";
 
+// Not used here: this component is in the root layout, so Next's link code comes once, with it. The root's
+// not-found screen and the signed-in shell each use a link, and without this line each brought a copy of its
+// own to every page (16 KB in all with the error screen's, 24 Dec 2026).
+import "next/link";
+
 import { Loader2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";

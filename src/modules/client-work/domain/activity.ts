@@ -528,15 +528,6 @@ export function describeActivityLines(
   return lines;
 }
 
-/** "Last change: ‹what› by ‹who›, ‹when›" in the item sheet (the owner's preview feedback). */
-export function lastChangeOf(
-  entry: ActivityEntry,
-  context: ProjectActivityContext,
-): { text: string; by: string; at: string } | null {
-  const line = describeProjectActivity(entry, context);
-  return line ? { text: line.text, by: line.actor, at: line.at } : null;
-}
-
 /** The activity panel's filter chips (view state, never history). */
 export type ActivityKind = "all" | "items" | "stages" | "project";
 export const ACTIVITY_KINDS: readonly { value: ActivityKind; label: string }[] = [

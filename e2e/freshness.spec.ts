@@ -233,8 +233,11 @@ test.describe("another person's change", () => {
       client_id: client.id,
     });
     await noRealtime(page);
+    // Searched, so it is among the phone's first ten whatever other specs have added.
+    const search = page.locator('[data-slot="data-search"] input');
     await page.goto("/clients");
     await hydrated(page);
+    await search.fill(name);
     await expect(shown(page, name)).toBeVisible();
 
     await patchAs(USERS.admin.email, USERS.admin.password, `clients?id=eq.${client.id}`, {
@@ -242,6 +245,8 @@ test.describe("another person's change", () => {
     });
 
     await page.reload();
+    await hydrated(page);
+    await search.fill(name);
     await expect(shown(page, `${name} renamed`)).toBeVisible();
     await drillIn(page, `/clients/${client.id}`);
     await expect(page.getByRole("heading", { name: `${name} renamed` })).toBeVisible();

@@ -126,6 +126,8 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   carry_decided: "other",
   // 7A: the client's Admin decides unfinished items (issue #56 Q2): waiting for their decision.
   items_to_decide: "approvals",
+  // v4.16 (owner 23 Dec 2026): the client's Admin, 08:00 on a deliverable's planned day.
+  reminder_item_due_today: "reminders",
   reminder_item_overdue: "reminders",
   escalation_item_overdue: "reminders",
   escalation_cycle_undecided: "reminders",

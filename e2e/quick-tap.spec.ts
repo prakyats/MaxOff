@@ -228,7 +228,7 @@ test.describe("a page that has come is shown, whatever became of its loading scr
   }
 
   const taskPage = (page: Page) => page.locator('[data-slot="task-page"]:visible');
-  const clientPage = (page: Page) => page.locator('[data-slot="client-overview"]:visible');
+  const clientPage = (page: Page) => page.locator('[data-slot="client-work"]:visible');
   /** The tab, once the page has named it. */
   const tab = (name: string) => `${name} · MaxOff`;
   const row = (page: Page, to: string) => page.locator(`#main a[href="${to}"]:visible`).first();

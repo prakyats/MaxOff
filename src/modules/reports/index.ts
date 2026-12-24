@@ -30,7 +30,6 @@ export {
   comparedPeriod,
   comparedWords,
   workingShare,
-  summaryPeriodLabel,
   periodLabel,
   previousPeriod,
   rework,
@@ -192,17 +191,13 @@ export {
   type ClientSummary,
   isNothingPlanned,
   nothingPlannedCount,
-  projectKindWords,
   type ProjectPart,
   type ProjectRecurrence,
   rowKey,
-  sentBackWords,
-  stuckHereWords,
   summaryExtras,
   isSettled,
   onTimeWords,
   openCount,
-  outsideWords,
   overdueAll,
   paceStatus,
   percentOf,
@@ -223,6 +218,7 @@ export {
   type StageFact,
   type StageProject,
 } from "./domain/owner-reports";
+export { monthFact, monthTitle } from "./domain/client-month";
 export {
   AdminWorkSkeleton,
   CARD_GRID_CLASS,

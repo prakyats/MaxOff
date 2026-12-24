@@ -6,24 +6,23 @@ import { cn } from "@/core/lib/utils";
 import { ViewLink } from "@/core/ui/composites/view-link";
 
 /**
- * The views of a client's page (3.4, PRODUCT §4.4 "page sections"; kickoff 7 decision 20):
- * Overview (details, contacts, notes, the line to its labelled tasks), Projects (7.3), Brand. The
- * history is the header's History sheet (v1.8 consistency sweep), not a tab. No tasks tab: the Overview's line opens All tasks filtered to the client.
- * `ViewLink`s: a switch replaces the entry, so one back from any view returns to the list
- * (ARCHITECTURE §14.2 d).
+ * A client's two views (the calm Clients, owner 23 Dec 2026): **Work**, what is late and next, its
+ * projects and whom to call, and **About**, everything there is to look up. Tabs are view controls
+ * (ARCHITECTURE §14.2 d): they replace the URL, so back leaves the client. The client's history is the
+ * header's History sheet (v1.8 consistency sweep), and its tasks one line on Work that opens All tasks
+ * filtered to it (kickoff 7 decision 20). The old Projects and Brand addresses redirect here.
  */
 export function ClientTabs({ clientId }: { clientId: string }) {
   const pathname = usePathname();
   const tabs = [
-    { label: "Overview", href: `/clients/${clientId}` },
-    { label: "Projects", href: `/clients/${clientId}/projects` },
-    { label: "Brand", href: `/clients/${clientId}/brand` },
+    { label: "Work", href: `/clients/${clientId}` },
+    { label: "About", href: `/clients/${clientId}/about` },
   ];
   return (
     <nav
       aria-label="Client"
       data-slot="client-tabs"
-      className="bg-muted mb-4 grid grid-cols-3 gap-1 rounded-lg p-1 md:inline-grid md:w-[24rem]"
+      className="bg-muted mb-4 grid grid-cols-2 gap-1 rounded-lg p-1 md:inline-grid md:w-[16rem]"
     >
       {tabs.map(({ label, href }) => (
         <ViewLink

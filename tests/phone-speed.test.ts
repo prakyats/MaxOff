@@ -22,8 +22,15 @@ import {
  */
 describe("the timed screens", () => {
   const APP = join(process.cwd(), "src/app/(main)/(app)");
-  /** Not screens a person waits on: a pass-through, the refusal, and two old paths that redirect. */
-  const NOT_SCREENS = ["/open", "/forbidden", "/clients/:id/activity", "/settings/stage-presets"];
+  /** Not screens a person waits on: a pass-through, the refusal, and the old paths that redirect. */
+  const NOT_SCREENS = [
+    "/open",
+    "/forbidden",
+    "/clients/:id/activity",
+    "/clients/:id/brand",
+    "/clients/:id/projects",
+    "/settings/stage-presets",
+  ];
   /** A page's gate when it has no `requirePermission` of its own: the shared one it calls. */
   const GATES: readonly [call: string, file: string][] = [
     ["loadHistoryPerson(", "people/[id]/person.ts"],
@@ -76,7 +83,7 @@ describe("the timed screens", () => {
     const only = (screen: string) => screens.find((page) => page.screen === screen)?.roles;
     expect(only("/people/:id/month")).toEqual(["owner"]);
     expect(only("/reports/revenue")).toEqual(["owner"]);
-    expect(only("/clients/:id/projects")).toEqual(["owner", "admin"]);
+    expect(only("/clients/:id/about")).toEqual(["owner", "admin"]);
   });
 
   it("are every screen more than one role opens, and none of the Owner's own", () => {

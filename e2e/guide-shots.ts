@@ -2,7 +2,10 @@ import type { Locator, Page } from "@playwright/test";
 
 import { addISTDays, istWeekday, systemClock, todayIST } from "../src/core/time";
 import {
+  itemRow,
   memberIdOf,
+  openBilling,
+  openItem,
   openMoreOptions,
   rpcAs,
   serviceDelete,
@@ -271,32 +274,17 @@ async function openMenu(page: Page, trigger: string, item: string): Promise<void
 }
 
 const project = (demo: DemoIds) => `/clients/${demo.clientId}/projects/${demo.projectId}`;
-const projects = (demo: DemoIds) => `/clients/${demo.clientId}/projects`;
-
-async function openDeliverable(page: Page, title: string): Promise<void> {
-  await page.locator('[data-slot="item-open"]', { hasText: title }).first().click();
-  await layer(page).waitFor();
-}
-
-/** A deliverable's row on the project page's list (open ones; "Reel 2" never matches "Reel 20"). */
-const deliverableRow = (page: Page, title: string) =>
-  page
-    .locator('[data-slot="item-row"]')
-    .filter({ has: page.locator('[data-slot="item-open"]', { hasText: title }) })
-    .first();
-
-/** Reel 2's first stage line opened in place, its stage chips showing. */
-async function openStageLine(page: Page): Promise<void> {
-  await deliverableRow(page, "Reel 2").locator('[data-slot="item-progress"]').first().click();
-  await deliverableRow(page, "Reel 2").locator('[data-slot="item-stages"]').first().waitFor();
-}
+/** A client's Work: what is due, its projects and New project. */
+const clientWork = (demo: DemoIds) => `/clients/${demo.clientId}`;
 
 /** Select mode with Reel 3 and Reel 4 selected: the bar shows Mark 2 done, Tick a stage, Edit 2. */
 async function selectTwo(page: Page): Promise<void> {
   // The laptop's "turn on notifications" band would sit under the floating Select bar and cut it
   // from the crop; a device with notifications on has no band, so the picture shows that.
   await page.addStyleTag({ content: '[data-slot="push-banner"] { display: none !important; }' });
-  await slot(page, "select-mode").click();
+  // Select stands beside the month for an Admin, and in the project's ⋯ for the Owner.
+  if (await slot(page, "select-mode").count()) await slot(page, "select-mode").click();
+  else await openMenu(page, "Actions for Monthly retainer", "Select deliverables");
   for (const title of ["Reel 3", "Reel 4"]) {
     await page.getByRole("checkbox", { name: `Select ${title}` }).click();
   }
@@ -313,9 +301,9 @@ async function renameTwo(page: Page): Promise<void> {
   await slot(page, "rename-preview-row").first().waitFor();
 }
 
-/** A deliverable's sheet with its ⋯ open (Another revision round, Move up, Move down, …). */
+/** A deliverable's panel with its ⋯ open (Another revision round, Edit stages, Move up, …). */
 async function openDeliverableMenu(page: Page, title: string): Promise<void> {
-  await openDeliverable(page, title);
+  await openItem(page, title);
   await layer(page)
     .getByRole("button", { name: `More for ${title}` })
     .click();
@@ -339,6 +327,11 @@ async function newProjectWithDeliverables(page: Page): Promise<void> {
   await dialog.evaluate((root) => {
     for (const node of [root, ...root.querySelectorAll<HTMLElement>("*")]) node.scrollTop = 0;
   });
+}
+
+/** A project's Billing panel, slid in (the Owner's). */
+async function openBillingPanel(page: Page): Promise<void> {
+  await openBilling(page);
 }
 
 /** The task's ⋯ open (the Owner, or the Admin who created it, sees Put on hold…). */
@@ -562,11 +555,12 @@ function holdShots(role: "owner" | "admin"): GuideShot[] {
     },
     {
       // v2.1 (kickoff 9 R1): the demo's one-time project has one deliverable, so it is its last:
-      // Mark done (in its ⋯ while stages are left, which asks first) opens "Complete the project
-      // too?". Nothing is tapped in it: the demo stays as it is for the pictures after.
+      // Mark done (in its panel's ⋯ while stages are left, which asks first) opens "Complete the
+      // project too?". Nothing is tapped in it: the demo stays as it is for the pictures after.
       id: `${role}/complete-prompt`,
       path: (demo) => `/clients/${demo.clientId}/projects/${demo.oneTimeProjectId}`,
       prepare: async (page) => {
+        await openItem(page, "Launch film");
         await tap(page, "More for Launch film");
         await page.getByRole("menuitem", { name: "Mark done…" }).click();
         await page
@@ -616,28 +610,25 @@ function holdShots(role: "owner" | "admin"): GuideShot[] {
       alt: "A project On hold: the amber banner with the reason, its deliverables On hold, and Resume… highlighted.",
     },
     {
-      // v2.0 X1: a held project reads On hold on the client's Projects tab, never Open.
+      // v2.0 X1: a held project reads On hold on the client's Work, never its counts alone.
       id: `${role}/project-held-row`,
-      path: (demo) => `/clients/${demo.clientId}/projects`,
+      path: clientWork,
       highlight: (page) =>
-        page
-          .locator('[data-slot="project-row"]')
-          .filter({ has: page.locator('[data-status="on_hold"]') })
-          .first(),
+        page.locator('[data-slot="client-project"]').filter({ hasText: "On hold" }).first(),
       crop: main,
-      alt: "The client's Projects tab with the held project's row and its amber On hold chip highlighted.",
+      alt: "The client's Work with the held project's row, its amber dot and On hold, highlighted.",
     },
     {
       // v2.0 X1: a held project's deliverable says why its ticks wait as soon as it opens.
       id: `${role}/item-held-sheet`,
       path: heldProject,
       prepare: async (page) => {
-        await page.locator('[data-slot="item-open"]').first().click();
+        await page.locator('[data-slot="item-row"]').first().getByRole("button").first().click();
         await slot(page, "item-hold-note").waitFor();
       },
       highlight: (page) => slot(page, "item-hold-note"),
       crop: layer,
-      alt: "A held project's deliverable sheet: the On hold chip and the line saying ticks and Mark done wait until it is resumed, highlighted.",
+      alt: "A held project's deliverable, opened: On hold and the line saying ticks and Mark done wait until it is resumed, highlighted.",
     },
     {
       id: `${role}/project-resume-sheet`,
@@ -1018,7 +1009,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "admin/clients",
     path: "/clients",
-    highlight: (page) => page.getByRole("row", { name: /Sample Client/ }),
+    highlight: (page) => slot(page, "client-row").filter({ hasText: "Sample Client" }).first(),
     crop: main,
     alt: "Clients with the Sample Client row highlighted.",
   },
@@ -1032,14 +1023,14 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   },
   {
     id: "admin/client-page",
-    path: (demo) => `/clients/${demo.clientId}`,
+    path: clientWork,
     highlight: (page) => slot(page, "client-tabs"),
     crop: main,
-    alt: "A client's page with its tabs highlighted: Overview, Projects and Brand.",
+    alt: "A client's page with its two tabs highlighted: Work and About.",
   },
   {
     id: "admin/new-project",
-    path: projects,
+    path: clientWork,
     prepare: (page) => tap(page, "New project"),
     highlight: (page) => layer(page).getByRole("combobox", { name: "Repeats" }),
     crop: layer,
@@ -1047,7 +1038,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   },
   {
     id: "admin/project-preview",
-    path: projects,
+    path: clientWork,
     prepare: newProjectWithDeliverables,
     highlight: (page) => slot(page, "new-project-preview"),
     crop: layer,
@@ -1056,26 +1047,28 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "admin/project-page",
     path: project,
-    highlight: (page) => slot(page, "cycle-meter"),
+    highlight: (page) => slot(page, "cycle-ring"),
     crop: main,
     alt: "A project's page with this month's progress ring highlighted.",
   },
   {
     id: "admin/deliverable-sheet",
     path: project,
-    prepare: (page) => openDeliverable(page, "Reel 2"),
-    // PP-sheet-2: the sheet's one action, "Next: ‹stage›" until every stage is ticked, then Mark done.
+    prepare: async (page) => {
+      await openItem(page, "Reel 2");
+    },
+    // PP-sheet-2: the panel's one action, "Next: ‹stage›" until every stage is ticked, then Mark done.
     highlight: (page) =>
       layer(page).locator('[data-slot="item-next-stage"], [data-slot="item-mark-done"]'),
     crop: layer,
-    alt: "A deliverable's sheet with its stages and its next step highlighted.",
+    alt: "A deliverable opened at its next stage, with its next step highlighted.",
   },
   {
     id: "admin/edit-stages",
     path: project,
     prepare: async (page) => {
-      await openDeliverable(page, "Reel 2");
-      await tap(page, "Edit stages");
+      await openDeliverableMenu(page, "Reel 2");
+      await page.getByRole("menuitem", { name: "Edit stages" }).click();
     },
     highlight: (page) => layer(page).getByRole("combobox", { name: /preset/i }),
     crop: layer,
@@ -1084,11 +1077,12 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "admin/deliverable-rows",
     path: project,
-    prepare: openStageLine,
     highlight: (page) =>
-      deliverableRow(page, "Reel 2").locator('[data-slot="item-progress"]').first(),
+      itemRow(page, "Reel 2").locator(
+        '[data-slot="today-item-next"], [data-slot="today-item-done"]',
+      ),
     crop: (page) => slot(page, "cycle-items"),
-    alt: "The project's deliverables, with Reel 2's Video steps line opened to its stage chips and highlighted.",
+    alt: "The project's deliverables, each with its day, a bar of how far it is and one button, Reel 2's button highlighted.",
   },
   {
     id: "admin/revision-round",
@@ -1096,7 +1090,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     prepare: (page) => openDeliverableMenu(page, "Reel 2"),
     highlight: (page) => page.getByRole("menuitem", { name: "Another revision round" }),
     crop: layer,
-    alt: "Reel 2's sheet with its ⋯ menu open and Another revision round highlighted.",
+    alt: "Reel 2 opened, its ⋯ menu showing, with Another revision round highlighted.",
   },
   {
     id: "admin/select-edit",
@@ -1166,7 +1160,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     prepare: (page) => page.getByRole("combobox", { name: "State" }).click(),
     highlight: (page) => page.getByRole("option", { name: "Overdue" }),
     crop: main,
-    alt: "Client deliverables with the filter open and Overdue highlighted.",
+    alt: "All deliverables with the State filter open and Overdue highlighted.",
   },
   {
     id: "admin/settings",
@@ -1344,13 +1338,13 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/clients",
     path: "/clients",
-    highlight: (page) => button(page, "Actions for Sample Client"),
+    highlight: (page) => slot(page, "client-row").filter({ hasText: "Sample Client" }).first(),
     crop: main,
-    alt: "Clients with a row's actions button highlighted, where Change who runs it is.",
+    alt: "Clients with a client's row highlighted: its name, and what is late or when its next work is due.",
   },
   {
     id: "owner/client-states",
-    path: (demo) => `/clients/${demo.clientId}`,
+    path: clientWork,
     prepare: (page) => tap(page, "Actions for Sample Client"),
     highlight: (page) => page.getByRole("menuitem", { name: "Pause" }),
     crop: main,
@@ -1359,7 +1353,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     // v3.0.1: the Owner can run a client himself; the picker offers him first, "‹Name› (Owner)".
     id: "owner/client-runner",
-    path: (demo) => `/clients/${demo.clientId}`,
+    path: clientWork,
     prepare: async (page) => {
       await openMenu(page, "Actions for Sample Client", "Change who runs it");
       await layer(page).getByRole("combobox").click();
@@ -1370,7 +1364,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   },
   {
     id: "owner/new-project",
-    path: projects,
+    path: clientWork,
     prepare: (page) => tap(page, "New project"),
     highlight: (page) => layer(page).getByRole("button", { name: "Start from a template" }),
     crop: layer,
@@ -1378,7 +1372,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   },
   {
     id: "owner/project-preview",
-    path: projects,
+    path: clientWork,
     prepare: newProjectWithDeliverables,
     highlight: (page) => slot(page, "preview-tag").first(),
     crop: layer,
@@ -1387,18 +1381,17 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "owner/project-page",
     path: project,
-    highlight: (page) => slot(page, "cycle-meter"),
+    highlight: (page) => slot(page, "cycle-ring"),
     crop: main,
     alt: "A project's page with this month's progress ring highlighted.",
   },
   {
     id: "owner/deliverable-rows",
     path: project,
-    prepare: openStageLine,
     highlight: (page) =>
-      deliverableRow(page, "Reel 2").locator('[data-slot="item-progress"]').first(),
+      itemRow(page, "Reel 2").locator('[data-slot="group-bar"]').filter({ visible: true }),
     crop: (page) => slot(page, "cycle-items"),
-    alt: "The project's deliverables, with Reel 2's Video steps line opened to its stage chips and highlighted.",
+    alt: "The project's deliverables, each a name, its day and a bar of how far it is, Reel 2's bar highlighted.",
   },
   {
     id: "owner/revision-round",
@@ -1406,7 +1399,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     prepare: (page) => openDeliverableMenu(page, "Reel 2"),
     highlight: (page) => page.getByRole("menuitem", { name: "Another revision round" }),
     crop: layer,
-    alt: "Reel 2's sheet with its ⋯ menu open and Another revision round highlighted.",
+    alt: "Reel 2 opened, its ⋯ menu showing, with Another revision round highlighted.",
   },
   {
     id: "owner/select-edit",
@@ -1434,72 +1427,59 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   },
   ...holdShots("owner"),
   ...uploadShots("owner"),
-  // v2.1 (9.2): the Owner's Billing section, the project page's last. Owner pictures only.
+  // v2.1 (9.2): the Owner's Billing, one line on the project page that opens its panel (the calm
+  // Clients). Owner pictures only.
   {
     id: "owner/billing-amount",
     path: project,
+    prepare: openBillingPanel,
     highlight: (page) => slot(page, "billing-amount-set"),
     badge: 2,
     crop: (page) => slot(page, "project-billing"),
-    alt: "A monthly project's Billing section with the Set amount button highlighted.",
+    alt: "A monthly project's Billing, opened, with the Set amount button highlighted.",
   },
   {
     id: "owner/billing-advance",
     path: (demo) => `/clients/${demo.clientId}/projects/${demo.oneTimeProjectId}`,
-    // The section is the page's last: the page scrolled to its end, so the advance's row is in
-    // and clear of the band at the bottom edge.
-    prepare: (page) =>
-      page.evaluate(() =>
-        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
-      ),
+    prepare: openBillingPanel,
     highlight: (page) => slot(page, "billing-advance-record"),
     crop: (page) => slot(page, "project-billing"),
-    alt: "A one-time project's Billing section with one advance received and the Record advance button highlighted.",
+    alt: "A one-time project's Billing, opened, with one advance received and the Record advance button highlighted.",
   },
   {
     id: "owner/billing-price",
     path: (demo) => `/clients/${demo.clientId}/projects/${demo.pricedProjectId}`,
-    prepare: (page) =>
-      page.evaluate(() =>
-        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
-      ),
+    prepare: openBillingPanel,
     highlight: (page) => slot(page, "billing-price-set"),
     badge: 2,
     crop: (page) => slot(page, "project-billing"),
-    alt: "A monthly project's Billing section: under Added this month, Extra poster says Not priced and its Set price button is highlighted.",
+    alt: "A monthly project's Billing, opened: under Added this month, Extra poster says Not priced and its Set price button is highlighted.",
   },
   // v2.5 "Revenue every day": Billed, Adjust, the planned values, Billing history, Mark all
   // billed and the Today line. Owner pictures only; the demo's own projects.
   {
     id: "owner/billing-billed",
     path: (demo) => `/clients/${demo.clientId}/projects/${demo.oneTimeProjectId}`,
-    prepare: (page) =>
-      page.evaluate(() =>
-        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
-      ),
+    prepare: openBillingPanel,
     highlight: (page) => slot(page, "billing-mark-billed"),
     crop: (page) => slot(page, "project-billing"),
-    alt: "A one-time project's Billing section: the Billing row says Not billed and its Mark billed button is highlighted.",
+    alt: "A one-time project's Billing, opened: the Billing row says Not billed and its Mark billed button is highlighted.",
   },
   {
     id: "owner/billing-adjust",
     path: (demo) => `/clients/${demo.clientId}/projects/${demo.pricedProjectId}`,
-    prepare: (page) =>
-      page.evaluate(() =>
-        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
-      ),
+    prepare: openBillingPanel,
     highlight: (page) => slot(page, "billing-adjust-set"),
     crop: (page) => slot(page, "project-billing"),
-    alt: "A monthly project's Billing section: the Achieved row, as calculated from approved work, with its Adjust button highlighted.",
+    alt: "A monthly project's Billing, opened: the Achieved row, as calculated from approved work, with its Adjust button highlighted.",
   },
   {
     id: "owner/billing-planned",
     path: (demo) => `/clients/${demo.clientId}/projects/${demo.pricedProjectId}`,
     prepare: async (page) => {
+      await openBillingPanel(page);
       await slot(page, "billing-planned-toggle").click();
-      await page.evaluate(() =>
-        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
-      );
+      await slot(page, "billing-planned").scrollIntoViewIfNeeded();
     },
     highlight: (page) => slot(page, "billing-planned-set").nth(1),
     crop: (page) => slot(page, "billing-planned"),
@@ -1509,11 +1489,10 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     id: "owner/billing-history",
     path: (demo) => `/clients/${demo.clientId}/projects/${demo.pricedProjectId}`,
     prepare: async (page) => {
+      await openBillingPanel(page);
       await slot(page, "billing-history-toggle").click();
       await slot(page, "billing-history-rows").waitFor();
-      await page.evaluate(() =>
-        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }),
-      );
+      await slot(page, "billing-history").scrollIntoViewIfNeeded();
     },
     highlight: (page) => slot(page, "billing-history-rows"),
     crop: (page) => slot(page, "billing-history"),
@@ -1558,12 +1537,12 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     id: "owner/send-back",
     path: project,
     prepare: async (page) => {
-      await slot(page, "finished-toggle").click();
-      await openDeliverable(page, "Reel 1");
+      await slot(page, "finished-deliverables").locator("summary").click();
+      await openItem(page, "Reel 1");
     },
     highlight: (page) => layer(page).getByRole("button", { name: /^Send back/ }),
     crop: layer,
-    alt: "A done deliverable's sheet with the Send back button highlighted.",
+    alt: "A done deliverable, opened, with the Send back button highlighted.",
   },
   {
     id: "owner/templates",
@@ -1754,17 +1733,10 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   },
   {
     id: "owner/client-summary",
-    path: (demo) => `/clients/${demo.clientId}`,
-    // v3.4: the ring makes the section taller; it is centred so it is whole in the picture.
-    prepare: (page) =>
-      page
-        .locator('[data-slot="client-deliverables"]')
-        .evaluate((section) => section.scrollIntoView({ block: "center" })),
-    highlight: (page) => page.locator('[data-slot="client-deliverables"]'),
-    // The section alone: the Overview above it is taller than the picture.
-    crop: (page) => page.locator('[data-slot="client-deliverables"]'),
-    badge: 2,
-    alt: "A client's Deliverables summary: Custom range at the top, the month with its arrows, the ring of done of planned with Overdue, No date, On track and On hold beside it, the bar that adds up, one row per project, and the stuck and sent-back lines.",
+    path: clientWork,
+    highlight: (page) => slot(page, "client-month-row"),
+    crop: main,
+    alt: "A client's Work with the month's line highlighted: how many of its deliverables are done. It opens the month's numbers.",
   },
 ];
 

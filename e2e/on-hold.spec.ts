@@ -7,7 +7,9 @@ import { addISTDays, istInstant, todayIST } from "../src/core/time";
 import {
   expectNoHorizontalScroll,
   hydrated,
+  itemRow,
   memberIdOf,
+  openItem,
   removeClientFixture,
   removeTasksTitled,
   rpcAs,
@@ -381,20 +383,19 @@ test.describe("a project on hold", () => {
     const here = new RegExp(`/projects/${projectId}$`);
 
     await runInstalled(page);
-    await page.goto(`/clients/${clientId}/projects`);
+    await page.goto(`/clients/${clientId}`);
     await page.goto(`/clients/${clientId}/projects/${projectId}`);
     await hydrated(page);
-    // Before: Reel 3 is late, with Mark done on offer.
-    const rows = page.locator('[data-slot="item-row"]');
-    await expect(
-      rows.filter({ hasText: "Reel 3" }).locator('[data-planned="late"]:visible').first(),
-    ).toBeVisible();
+    // Before: Reel 3 is late, with its next stage on offer.
+    const reel3Row = itemRow(page, "Reel 3");
+    await expect(reel3Row).toContainText("1 day late");
+    await expect(reel3Row.getByRole("button", { name: "Tick Edit" })).toBeVisible();
 
     // X5+ L5 (as the task's menu above): every item of an open menu has the menu's own size,
-    // indent and slot; X1's own data-slots once replaced them (the item row's Open, the
+    // indent and slot; X1's own data-slots once replaced them (the deliverable's Edit stages, the
     // project's Copy schedule and Put on hold…).
     // `evaluateAll` does not wait: read the items only once the menu that was just opened shows
-    // them (CI 43068303493 read the row's menu before it opened: 0 items).
+    // them (CI 43068303493 read a menu before it opened: 0 items).
     const menuLooks = async () => {
       await expect(page.getByRole("menuitem").first()).toBeVisible();
       return page.getByRole("menuitem").evaluateAll((items) =>
@@ -404,17 +405,18 @@ test.describe("a project on hold", () => {
         }),
       );
     };
-    await rows
-      .filter({ hasText: "Reel 3" })
-      .getByRole("button", { name: "More for Reel 3" })
-      .click();
-    const rowMenu = await menuLooks();
-    expect(rowMenu.length, "the row's menu has items").toBeGreaterThan(1);
-    expect(new Set(rowMenu).size, `the row's menu items look alike: ${rowMenu.join(" | ")}`).toBe(
-      1,
-    );
-    await page.keyboard.press("Escape");
+    const panel = await openItem(page, "Reel 3");
+    await panel.getByRole("button", { name: "More for Reel 3" }).click();
+    const itemMenu = await menuLooks();
+    expect(itemMenu.length, "the deliverable's menu has items").toBeGreaterThan(1);
+    expect(
+      new Set(itemMenu).size,
+      `the deliverable's menu items look alike: ${itemMenu.join(" | ")}`,
+    ).toBe(1);
+    await page.goBack();
     await expect(page.getByRole("menuitem")).toHaveCount(0);
+    await page.goBack();
+    await expect(panel).toBeHidden();
 
     const menu = page.getByRole("button", { name: `Actions for ${name}` });
     await menu.click();
@@ -439,16 +441,20 @@ test.describe("a project on hold", () => {
     const banner = page.locator('[data-slot="project-hold-banner"]');
     await expect(banner).toContainText("On hold since");
     await expect(banner).toContainText("Client paused content for Diwali week");
-    // The ring claims no pace while held: the amber On hold chip, never On track (design pass).
-    await expect(page.locator('[data-slot="cycle-pace"]')).toHaveText("On hold");
-    await expect(page.locator('[data-slot="cycle-pace"]')).toHaveAttribute(
-      "data-tone",
-      "attention",
+    // The project says On hold beside its ring, in amber, and each deliverable too: never late, and
+    // nothing to do on it.
+    await expect(
+      page
+        .locator('[data-slot="project-page"], [data-slot="page-header"]')
+        .locator('[data-status="on_hold"]:visible'),
+    ).toHaveText("On hold");
+    const waiting = reel3Row.locator('[data-slot="approval-waiting"]').filter({ visible: true });
+    await expect(waiting).toHaveText("On hold");
+    await expect(waiting).toHaveAttribute("data-tone", "attention");
+    await expect(reel3Row).not.toContainText("late");
+    await expect(page.locator('[data-slot="cycle-items"] [data-slot^="today-item-"]')).toHaveCount(
+      0,
     );
-    const reel3Row = rows.filter({ hasText: "Reel 3" });
-    await expect(reel3Row.locator('[data-status="on_hold"]:visible').first()).toHaveText("On hold");
-    await expect(reel3Row.locator('[data-planned="late"]')).toHaveCount(0);
-    await expect(page.locator('[data-slot="item-row-done"]')).toHaveCount(0);
     // A fresh visit, once the toast has gone: the banner and chips fit the width.
     await page.goto(`/clients/${clientId}/projects/${projectId}`);
     await hydrated(page);
@@ -522,28 +528,23 @@ test.describe("a project on hold", () => {
     expect(told?.kind).toBe("project_held");
 
     await runInstalled(page);
-    // The client's Overview and Projects tab: the row reads On hold, never Open.
-    for (const path of [`/clients/${clientId}`, `/clients/${clientId}/projects`]) {
-      await page.goto(path);
-      await hydrated(page);
-      const row = page.locator('[data-slot="project-row"]').filter({ hasText: name });
-      await expect(row.locator('[data-status="on_hold"]')).toHaveText("On hold");
-      await expect(row.getByText("Open", { exact: true })).toHaveCount(0);
-    }
-    await page.locator('[data-slot="project-row"]').filter({ hasText: name }).click();
+    // The client's Work: the project's line says On hold, and so does its deliverable's.
+    await page.goto(`/clients/${clientId}`);
+    await hydrated(page);
+    const line = page.locator('[data-slot="client-project"]').filter({ hasText: name });
+    await expect(line).toContainText("On hold");
+    await expect(
+      page.locator('[data-slot="client-deliverable"]').filter({ hasText: "Reel 9" }),
+    ).toContainText("On hold");
+    await line.getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/projects/${projectId}$`));
     await hydrated(page);
     const banner = page.locator('[data-slot="project-hold-banner"]');
     await expect(banner).toContainText("On hold since");
     await expect(banner).toContainText(REASON);
 
-    // The deliverable's sheet says it at once: the chip, why the ticks wait, the tick off.
-    await page
-      .locator('[data-slot="item-row"]', { hasText: "Reel 9" })
-      .locator('[data-slot="item-open"]')
-      .click();
-    const sheet = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Reel 9" });
-    await expect(sheet).toBeVisible();
+    // The deliverable's panel says it at once: the chip, why the ticks wait, the tick off.
+    const sheet = await openItem(page, "Reel 9");
     await expect(sheet.locator('[data-status="on_hold"]')).toHaveText("On hold");
     await expect(sheet.locator('[data-slot="item-hold-note"]')).toHaveText(
       "The project is on hold: ticks and Mark done wait until it is resumed.",
@@ -616,11 +617,15 @@ test.describe("a project on hold", () => {
     await expect(page.getByText("₹")).toHaveCount(0);
     await row.getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/clients/${clientId}$`));
-    // The Admin's own client shows the Deliverables card (locked page 4), never money; its stuck
-    // line is words, since Where work is stuck is the Owner's page.
-    await expect(page.locator('[data-slot="summary-stuck"]')).toBeVisible();
-    await expect(page.locator('a[data-slot="summary-stuck"]')).toHaveCount(0);
+    // The Admin's own client has its month (locked page 4), whose panel counts what is held; never
+    // money.
+    await hydrated(page);
+    await page.locator('[data-slot="client-month-row"]').getByRole("button").click();
+    const month = page.locator('[data-slot="client-month"]');
+    await expect(month.locator('[data-part="on_hold"] dd')).toHaveText("2");
     await expect(page.getByText("₹")).toHaveCount(0);
+    await page.goBack();
+    await expect(month).toHaveCount(0);
     await page.goBack();
     await expect(page).toHaveURL(/\/reports$/);
 
@@ -681,7 +686,7 @@ test.describe("a one-time project resumed after its delivery date", () => {
     );
 
     await runInstalled(page);
-    await page.goto(`/clients/${clientId}/projects`);
+    await page.goto(`/clients/${clientId}`);
     await page.goto(`/clients/${clientId}/projects/${projectId}`);
     await hydrated(page);
     await page.locator('[data-slot="project-resume"]').click();

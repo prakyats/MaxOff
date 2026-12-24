@@ -1,277 +1,271 @@
 "use client";
 
-import { ChevronRightIcon, ListChecksIcon } from "lucide-react";
+import { ListChecksIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
-import { DrillLink } from "@/core/ui/composites/drill-link";
+import type { DataTableFilter, DataTableView } from "@/core/ui/composites/data-table-view";
+import { applyView } from "@/core/ui/composites/data-table-view";
 import { EmptyState } from "@/core/ui/composites/empty-state";
-import { ON_HOLD_CHIP, StatusDot } from "@/core/ui/composites/status-badge";
-import { ProgressBar } from "@/core/ui/progress/segmented-meter";
+import { FactRow } from "@/core/ui/composites/fact-row";
+import { ListRows } from "@/core/ui/composites/list-row";
+import { ListToolbar, NoMatch } from "@/core/ui/composites/list-view";
+import { WorkRow } from "@/core/ui/composites/work-row";
 import { replaceViewAddress } from "@/core/ui/navigation/view-address";
 import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
-import { Button } from "@/core/ui/primitives/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/core/ui/primitives/select";
 
-import { ITEM_STATUS } from "../domain/types";
+import { dueAlert, dueGroups } from "../domain/due-words";
 import type { ItemRowView } from "../domain/views";
-import { PlannedWords } from "./planned-words";
 
-/** Amendment D3: done is approved at once, so the list holds open items (overdue or not). */
+import { StageProgress } from "./stage-progress";
+
+/** Amendment D3: done is approved at once, so the list holds open deliverables (late or not). */
 export type ItemListFilter = "live" | "overdue" | "on_hold";
 
-const FILTERS: readonly { value: ItemListFilter; label: string }[] = [
-  { value: "live", label: "Open" },
-  { value: "overdue", label: "Overdue" },
-  // v1.9 W8: a held project's deliverables, apart (the Reports' "On hold · n deliverables").
-  { value: "on_hold", label: "On hold" },
-];
 const ALL = "all";
+/** The Owner's own clients, one choice (v3.0.1): no Admin, or run by the Owner. */
+const YOURS = "none";
 
-type View = { filter: ItemListFilter; client: string; project: string };
-
-function matches(row: ItemRowView, view: View): boolean {
-  if (view.client !== ALL && row.clientId !== view.client) return false;
-  if (view.project !== ALL && row.projectId !== view.project) return false;
-  // A held project's deliverables show with their On hold chip; never Overdue (their clock is
-  // stopped, `plannedLine`), and apart under On hold.
-  if (view.filter === "on_hold") return row.onHold;
-  return view.filter === "overdue" ? row.planned?.overdue === true : true;
-}
-
-function addressOf(view: View): string {
-  const params = new URLSearchParams();
-  if (view.filter !== "live") params.set("filter", view.filter);
-  if (view.client !== ALL) params.set("client", view.client);
-  if (view.project !== ALL) params.set("project", view.project);
-  const query = params.toString();
-  return `${window.location.pathname}${query ? `?${query}` : ""}`;
-}
+export type ItemListAdmin = { id: string; name: string };
 
 /**
- * The cross-client item list (7.3 / 7.4; PRODUCT §4.7 "Client work on Today", kickoff 7 decision
- * 19, amendment C E1, amendment D3): every open item the viewer may see, with the state (`?filter=`:
- * overdue is where the E1 escalation lands), client and project filters as **view controls** (the
- * address is replaced, never pushed: one back leaves the list, §14.2 d). **For the Owner it is
- * grouped by the client's Admin**, his own clients last under one "Yours" group (no Admin, or run
- * by him: v3.0.1). A row opens the project on the item's
- * cycle (one tap deeper); each row carries its own stages in miniature (6b.11 (5)).
+ * All deliverables (7.3 / 7.4; PRODUCT §4.7, kickoff 7 decision 19, amendments C E1 and D3; the calm
+ * Clients, owner 23 Dec 2026): every open deliverable the viewer may see, **under when it needs
+ * them**: Late, This week, Later, No date, On hold. The Owner reads a name, the client (another month's
+ * says which) and how late, with who runs it, or when; an Admin also the project, how far it is and the step it waits for. A tap opens the
+ * deliverable.
+ *
+ * The search and the filters are **view controls** (the address is replaced, never pushed: one back
+ * leaves the list, §14.2 d): Open, Overdue (`?filter=overdue`, where the overdue notice and the weekly
+ * digest land) or On hold; the client; for the Owner whose client; and the project.
  */
 export function ItemList({
   rows,
-  grouped,
-  adminNames,
+  owner,
+  admins,
   ownerId = null,
   initial,
 }: {
+  /** In the order they are read: what matters first (`sortByDue`). */
   rows: readonly ItemRowView[];
-  /** The Owner's view: grouped by Admin. */
-  grouped: boolean;
-  adminNames: Readonly<Record<string, string>>;
-  /** The Owner's id: a client he runs is his own, in "Yours" (v3.0.1). */
+  owner: boolean;
+  /** The Owner's: whose clients. */
+  admins: readonly ItemListAdmin[];
+  /** The Owner's id: a client the Owner runs is in "Yours" (v3.0.1). */
   ownerId?: string | null;
-  initial: View;
+  initial: { filter: ItemListFilter; client: string; admin: string; project: string };
 }) {
-  const [view, setView] = useState<View>(initial);
-  const latest = useRef<View>(initial);
-  const clients = useMemo(
-    () =>
-      [...new Map(rows.map((row) => [row.clientId, row.clientName])).entries()].sort((a, b) =>
-        a[1].localeCompare(b[1]),
-      ),
-    [rows],
-  );
-  const projects = useMemo(
-    () =>
-      [
-        ...new Map(
-          rows
-            .filter((row) => view.client === ALL || row.clientId === view.client)
-            .map((row) => [row.projectId, row.projectName]),
-        ).entries(),
-      ].sort((a, b) => a[1].localeCompare(b[1])),
-    [rows, view.client],
-  );
-  const shown = rows.filter((row) => matches(row, view));
-  const narrowed = view.filter !== "live" || view.client !== ALL || view.project !== ALL;
+  const [view, setView] = useState<DataTableView>({ query: "", filters: { ...initial } });
+  const latest = useRef(view);
+  const client = view.filters.client ?? ALL;
 
-  function change(next: Partial<View>) {
-    const merged = { ...view, ...next };
+  const filters = useMemo<DataTableFilter<ItemRowView>[]>(() => {
+    const named = (pairs: Iterable<readonly [string, string]>) =>
+      [...new Map(pairs).entries()]
+        .sort((a, b) => a[1].localeCompare(b[1]))
+        .map(([value, label]) => ({ value, label }));
+    return [
+      {
+        id: "filter",
+        label: "State",
+        options: [
+          { value: "live", label: "Open" },
+          { value: "overdue", label: "Overdue" },
+          // v1.9 W8: a held project's deliverables, apart (the Reports' "On hold · n deliverables").
+          { value: "on_hold", label: "On hold" },
+        ],
+        defaultValue: "live",
+        match: (row, value) =>
+          value === "live" || row.due.status === (value === "overdue" ? "late" : "on_hold"),
+      },
+      {
+        id: "client",
+        label: "Client",
+        options: [
+          { value: ALL, label: "Every client" },
+          ...named(rows.map((row) => [row.clientId, row.clientName] as const)),
+        ],
+        defaultValue: ALL,
+        match: (row, value) => value === ALL || row.clientId === value,
+      },
+      ...(owner
+        ? [
+            {
+              id: "admin",
+              label: "Admin",
+              options: [
+                { value: ALL, label: "All Admins" },
+                { value: YOURS, label: "Yours" },
+                ...admins.map((admin) => ({ value: admin.id, label: admin.name })),
+              ],
+              defaultValue: ALL,
+              match: (row: ItemRowView, value: string) =>
+                value === ALL ||
+                (value === YOURS
+                  ? row.adminId === null || row.adminId === ownerId
+                  : row.adminId === value),
+            },
+          ]
+        : []),
+      {
+        id: "project",
+        label: "Project",
+        options: [
+          { value: ALL, label: "Every project" },
+          ...named(
+            rows
+              .filter((row) => client === ALL || row.clientId === client)
+              .map((row) => [row.projectId, row.projectName] as const),
+          ),
+        ],
+        defaultValue: ALL,
+        match: (row, value) => value === ALL || row.projectId === value,
+      },
+    ];
+  }, [rows, owner, admins, ownerId, client]);
+
+  // Whom to ask about a late one (owner 23 Dec 2026): an Admin's first name, never the Owner's own.
+  const firstNames = new Map(
+    admins
+      .filter((admin) => admin.id !== ownerId)
+      .map((admin) => [admin.id, admin.name.split(" ")[0]]),
+  );
+  const search = {
+    label: "Search deliverables",
+    placeholder: "Search",
+    text: (row: ItemRowView) => `${row.title} ${row.clientName} ${row.projectName}`,
+  };
+  const shown = applyView(rows, view, search, filters);
+  const narrowed =
+    view.query.trim() !== "" ||
+    filters.some((filter) => (view.filters[filter.id] ?? "") !== filter.defaultValue);
+
+  function change(next: DataTableView) {
+    const merged = { ...next, filters: { ...next.filters } };
     // A project of another client no longer applies.
-    if (next.client !== undefined && merged.project !== ALL) {
-      const still = rows.some(
+    const project = merged.filters.project ?? ALL;
+    if (
+      project !== ALL &&
+      !rows.some(
         (row) =>
-          row.projectId === merged.project &&
-          (merged.client === ALL || row.clientId === merged.client),
-      );
-      if (!still) merged.project = ALL;
+          row.projectId === project &&
+          (merged.filters.client === ALL || row.clientId === merged.filters.client),
+      )
+    ) {
+      merged.filters.project = ALL;
     }
+    const filtersChanged = filters.some(
+      (filter) => merged.filters[filter.id] !== latest.current.filters[filter.id],
+    );
     setView(merged);
     latest.current = merged;
+    // The search text never enters the address (ARCHITECTURE §18.2).
+    if (!filtersChanged) return;
     // A filter is chosen inside its open select, whose layer owns the current history entry:
     // that entry is backed out first, so the page's own entry keeps the view (as `DataTable`).
-    closeOverlaysThen(() => replaceViewAddress(addressOf(latest.current)));
+    closeOverlaysThen(() => replaceViewAddress(addressOf(latest.current, filters)));
   }
 
-  // The Owner's own clients (no Admin, or run by him) are one group, keyed "".
-  const groupKey = (row: ItemRowView) =>
-    row.adminId === null || row.adminId === ownerId ? "" : row.adminId;
-  const groups: { key: string; name: string | null; rows: ItemRowView[] }[] = grouped
-    ? [...new Set(shown.map(groupKey))]
-        .map((key) => ({
-          key,
-          name: key ? (adminNames[key] ?? "An Admin") : "Yours",
-          rows: shown.filter((row) => groupKey(row) === key),
-        }))
-        .sort((a, b) =>
-          a.key === "" ? 1 : b.key === "" ? -1 : (a.name ?? "").localeCompare(b.name ?? ""),
-        )
-    : [{ key: "all", name: null, rows: shown }];
+  const everything: DataTableView = {
+    query: "",
+    filters: Object.fromEntries(filters.map((filter) => [filter.id, filter.defaultValue])),
+  };
 
   return (
-    <div className="flex flex-col gap-3" data-slot="item-list">
-      <div
-        data-slot="item-filters"
-        className="grid grid-cols-1 gap-2 sm:grid-cols-3 md:flex md:flex-wrap"
-      >
-        <Select
-          value={view.filter}
-          onValueChange={(value) => change({ filter: value as ItemListFilter })}
-        >
-          <SelectTrigger aria-label="State" className="w-full md:w-44">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {FILTERS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={view.client} onValueChange={(value) => change({ client: value })}>
-          <SelectTrigger aria-label="Client" className="w-full md:w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Every client</SelectItem>
-            {clients.map(([id, name]) => (
-              <SelectItem key={id} value={id}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={view.project} onValueChange={(value) => change({ project: value })}>
-          <SelectTrigger aria-label="Project" className="w-full md:w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Every project</SelectItem>
-            {projects.map(([id, name]) => (
-              <SelectItem key={id} value={id}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {shown.length === 0 ? (
-        <EmptyState
-          icon={ListChecksIcon}
-          title={narrowed ? "Nothing matches." : "No open deliverables."}
-          description={
-            narrowed
-              ? "Nothing here under these filters."
-              : "Deliverables of every client's current work show here."
-          }
-          action={
-            narrowed ? (
-              <Button
-                variant="secondary"
-                onClick={() => change({ filter: "live", client: ALL, project: ALL })}
-              >
-                Show everything
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        groups.map((group) => (
+    <div className="flex flex-col gap-5" data-slot="item-list">
+      <ListToolbar search={search} filters={filters} view={view} onChange={change} shape="grid" />
+      {shown.length > 0 ? (
+        dueGroups(shown).map((group) => (
           <section
             key={group.key}
-            aria-label={group.name ?? "Deliverables"}
+            aria-labelledby={`items-${group.key}`}
             data-slot="item-group"
-            className="flex flex-col gap-1.5"
+            data-group={group.key}
+            className="flex min-w-0 flex-col gap-2"
           >
-            {group.name !== null ? (
-              <h2 className="text-muted-foreground flex items-baseline justify-between text-xs font-medium">
-                <span>{group.name}</span>
-                <span className="tabular-nums">{group.rows.length}</span>
-              </h2>
-            ) : null}
-            <ul className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border">
-              {group.rows.map((row) => (
-                <li key={row.id}>
-                  <DrillLink
-                    href={row.href}
-                    data-slot="item-list-row"
-                    className="flex min-h-14 items-center gap-3 px-4 py-2.5"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-sm font-medium break-words">{row.title}</span>
-                      <span className="text-muted-foreground text-xs break-words">
-                        {row.projectName} · {row.clientName}
-                        {row.cycleLabel ? ` · ${row.cycleLabel}` : ""}
-                      </span>
-                      <span className="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
-                        {row.onHold ? (
-                          // v1.9 W8: a held project's deliverable reads On hold (amber).
-                          <StatusDot
-                            status={ON_HOLD_CHIP.status}
-                            tone={ON_HOLD_CHIP.tone}
-                            label={ON_HOLD_CHIP.label}
-                          />
-                        ) : (
-                          <StatusDot status={ITEM_STATUS[row.state]} label={row.stateLabel} />
-                        )}
-                        {row.planned ? (
-                          <span data-slot="item-list-planned">
-                            <PlannedWords planned={row.planned} />
-                          </span>
-                        ) : null}
-                      </span>
-                      {row.meter ? (
-                        // The deliverable's own stages in miniature (6b.11 (5)).
-                        <span className="mt-0.5 flex items-center gap-2 text-xs">
-                          <ProgressBar
-                            counts={row.meter}
-                            label={`Stages ${row.meter.done} of ${row.meter.total} ticked`}
-                            slot="item-list-meter"
-                            className="w-20 shrink-0"
-                          />
-                          <span className="text-muted-foreground tabular-nums">
-                            {row.meter.done}/{row.meter.total}
-                          </span>
-                        </span>
-                      ) : null}
-                    </span>
-                    <ChevronRightIcon
-                      className="text-muted-foreground size-4 shrink-0"
-                      aria-hidden
-                    />
-                  </DrillLink>
-                </li>
-              ))}
-            </ul>
+            <h2 id={`items-${group.key}`} className="text-sm font-semibold">
+              {group.label}
+              <span className="text-muted-foreground font-normal"> · {group.rows.length}</span>
+            </h2>
+            <ListRows label={group.label} slot="item-list-rows">
+              {group.rows.map((row) =>
+                owner ? (
+                  <OwnerItem key={row.id} row={row} admin={firstNames.get(row.adminId ?? "")} />
+                ) : (
+                  <AdminItem key={row.id} row={row} />
+                ),
+              )}
+            </ListRows>
           </section>
         ))
+      ) : narrowed ? (
+        <NoMatch title="No deliverables match" onShowEverything={() => change(everything)} />
+      ) : (
+        <EmptyState
+          icon={ListChecksIcon}
+          title="No open deliverables."
+          description="Deliverables of every client's current work show here."
+        />
       )}
     </div>
   );
+}
+
+/** What is wrong, said once: a group named No date or On hold has said it for its rows. */
+function alertOf(row: ItemRowView) {
+  return row.due.status === "late" ? dueAlert(row.due) : null;
+}
+
+/** The Owner's: the name, the client and another month's name, and when, or who runs it and how late. */
+function OwnerItem({ row, admin }: { row: ItemRowView; admin: string | undefined }) {
+  const alert = alertOf(row);
+  const last = alert ? admin : row.due.when;
+  return (
+    <FactRow
+      slot="item-list-row"
+      href={row.href}
+      title={row.title}
+      fact={[row.clientName, row.month, last].filter(Boolean).join(" · ")}
+      alert={alert}
+    />
+  );
+}
+
+/** An Admin's: the name, when and where it belongs, how far it is and the step it waits for. */
+function AdminItem({ row }: { row: ItemRowView }) {
+  const step = row.nextStage ? `Next:\u00a0${row.nextStage}` : null;
+  const where = [row.due.when, row.clientName, row.projectName, row.month];
+  return (
+    <WorkRow
+      slot="item-list-row"
+      href={row.href}
+      title={row.title}
+      alert={alertOf(row)}
+      meta={where.filter(Boolean).join(" · ")}
+      metaNarrow={[...where, row.meter ? `${row.meter.done}/${row.meter.total}` : null, step]
+        .filter(Boolean)
+        .join(" · ")}
+      trailing={
+        step || row.meter ? (
+          <span className="flex items-center gap-3">
+            {step ? <span className="text-muted-foreground text-sm">{step}</span> : null}
+            {row.meter ? (
+              <StageProgress done={row.meter.done} next={row.meter.next} total={row.meter.total} />
+            ) : null}
+          </span>
+        ) : null
+      }
+    />
+  );
+}
+
+/** The address of a view: the defaults left out, whatever else the address says left alone. */
+function addressOf(view: DataTableView, filters: readonly DataTableFilter<ItemRowView>[]): string {
+  const params = new URLSearchParams(window.location.search);
+  for (const filter of filters) {
+    const value = view.filters[filter.id] ?? filter.defaultValue;
+    if (value === filter.defaultValue) params.delete(filter.id);
+    else params.set(filter.id, value);
+  }
+  const query = params.toString();
+  return `${window.location.pathname}${query ? `?${query}` : ""}`;
 }

@@ -122,3 +122,6 @@ export const historySchema = z.object({
   oneTime: z.enum(["0", "1"]).transform((value) => value === "1"),
 });
 export type HistoryInput = z.input<typeof historySchema>;
+
+/** The Owner's money line on one client (v4.16): whose month. */
+export const clientMonthSchema = z.object({ client: z.uuid() });

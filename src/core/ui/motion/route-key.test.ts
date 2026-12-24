@@ -19,6 +19,8 @@ describe("routeKey (ARCHITECTURE §14.2 j)", () => {
     expect(routeKey(`${PERSON}/attendance`)).toBe(PERSON);
     expect(routeKey(`${PERSON}/leave`)).toBe(PERSON);
     expect(routeKey(`${PERSON}/month`)).toBe(PERSON);
+    expect(routeKey(`${CLIENT}/about`)).toBe(CLIENT);
+    // The old tabs' addresses redirect to the two (the calm Clients, 23 Dec 2026).
     expect(routeKey(`${CLIENT}/brand`)).toBe(CLIENT);
     expect(routeKey(`${CLIENT}/activity`)).toBe(CLIENT);
     expect(routeKey(`${CLIENT}/projects`)).toBe(CLIENT);
@@ -30,7 +32,7 @@ describe("routeKey (ARCHITECTURE §14.2 j)", () => {
     expect(routeKey("/settings")).not.toBe(routeKey("/settings/company"));
     expect(routeKey("/clients")).not.toBe(routeKey(CLIENT));
     expect(routeKey(`${CLIENT}/contacts/abc`)).not.toBe(routeKey(CLIENT));
-    // A project's page (7.3) is a drill-down from the Projects tab.
+    // A project's page (7.3) is a drill-down from the client's Work.
     expect(routeKey(`${CLIENT}/projects/abc`)).not.toBe(routeKey(CLIENT));
   });
 
@@ -50,10 +52,11 @@ describe("routeKey (ARCHITECTURE §14.2 j)", () => {
     expect(leaveTabs).toContain('"/leave/expenses"');
     expect(personNav).toContain("/attendance`");
     expect(personNav).toContain("/leave`");
-    expect(clientNav).toContain("/brand`");
-    // The Activity tab left in the v1.8 sweep (History is the header's sheet); its old path
-    // redirects, and routeKey still keys it to the client.
+    expect(clientNav).toContain("/about`");
+    // The Activity tab left in the v1.8 sweep (History is the header's sheet), Projects and Brand
+    // with the calm Clients; their old paths redirect, and routeKey still keys them to the client.
     expect(clientNav).not.toContain("/activity`");
-    expect(clientNav).toContain("/projects`");
+    expect(clientNav).not.toContain("/projects`");
+    expect(clientNav).not.toContain("/brand`");
   });
 });

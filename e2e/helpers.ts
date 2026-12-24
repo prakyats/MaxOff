@@ -1162,7 +1162,10 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
         })
         .filter((el, _, all) => !all.some((other) => other !== el && other.contains(el)))
         .slice(0, 5)
-        .map((el) => `${el.tagName.toLowerCase()}${el.dataset.slot ? `[${el.dataset.slot}]` : ""}`),
+        .map(
+          (el) =>
+            `${el.tagName.toLowerCase()}${el.dataset.slot ? `[${el.dataset.slot}]` : ` "${(el.textContent ?? "").trim().slice(0, 40)}"`}`,
+        ),
     };
   });
   expect(overflow.wide, "nothing reaches past either edge").toEqual([]);
@@ -1855,6 +1858,43 @@ export async function templatesTab(
   const tab = tabs.locator(`#tab-${key}`);
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
+/** A deliverable's row on its project's page, by its exact name ("Reel 1", never "Reel 10"). */
+export const itemRow = (page: Page, title: string): Locator =>
+  page.locator('[data-slot="item-row"]').filter({ has: page.getByText(title, { exact: true }) });
+
+/** The deliverable's panel, once open. */
+export const itemPanel = (page: Page): Locator =>
+  page.locator('[data-slot="review-sheet"]:has([data-slot="item-sheet"])');
+
+/**
+ * Opens a deliverable from its row (the calm Clients, owner 23 Dec 2026): the whole row opens its
+ * panel; an Admin's row has one button beside that, so the opener is the row's first. Returned once
+ * the panel has slid in: on a laptop it comes from the right, and mid-slide it reaches past the edge.
+ */
+export async function openItem(page: Page, title: string): Promise<Locator> {
+  await itemRow(page, title).getByRole("button").first().click();
+  const panel = itemPanel(page);
+  await expect(panel).toBeVisible();
+  await animationsSettled(page);
+  return panel;
+}
+
+/** What the project's ring says ("50%: 1 of 2 deliverables done"): by the name, or by the month on a phone. */
+export const cycleRing = (page: Page): Locator =>
+  page.locator('[data-slot="cycle-ring"]').filter({ visible: true });
+
+/** The Owner's project Billing (9.2; one line since the calm Clients): its line, then its panel. */
+export const billingRow = (page: Page): Locator =>
+  page.locator('[data-slot="project-billing-row"]');
+export const billingPanel = (page: Page): Locator => page.locator('[data-slot="project-billing"]');
+
+export async function openBilling(page: Page): Promise<Locator> {
+  await billingRow(page).getByRole("button").click();
+  await expect(billingPanel(page)).toBeVisible();
+  await animationsSettled(page);
+  return billingPanel(page);
 }
 
 /**

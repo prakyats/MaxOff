@@ -1,8 +1,17 @@
 import { groupRows } from "@/core/lib/stage-groups";
 import { formatIST, type ISODate } from "@/core/time";
 
-import { activeStages, carriedFromLabel, ITEM_RULES, type PlannedLine, plannedLine } from "./items";
+import {
+  activeStages,
+  carriedFromLabel,
+  ITEM_RULES,
+  type PlannedLine,
+  plannedLine,
+  shortDate,
+} from "./items";
 import { type CloseKind, closeKindLabel } from "./close-kinds";
+import { dueGroupOf, dueOf, otherMonth } from "./due";
+import type { Due, DueGroupKey } from "./due-words";
 import { readyToMarkDone } from "./deliverable";
 import { itemMeter } from "./progress";
 import {
@@ -51,9 +60,6 @@ export function stageGroupViews(stages: readonly ItemStageView[]): ItemStageGrou
   }));
 }
 
-/** "Last change: marked Reel 1 done by Ravi, 8 Oct, 4:10 pm" (the owner's preview feedback). */
-export type LastChange = { text: string; by: string; at: string };
-
 export type ItemView = {
   id: string;
   projectId: string;
@@ -65,6 +71,10 @@ export type ItemView = {
   stateLabel: string;
   /** "Overdue · 6 Oct", "Due today", "Planned 10 Oct". */
   planned: PlannedLine | null;
+  /** When it is due as every count says it (`domain/due.ts`): late, dated, no date, on hold. */
+  due: Due;
+  /** The day it is planned for as a date ("8 Oct"), whatever its state; null with none. */
+  planDay: string | null;
   /** "Carried from September" on a carried-in item. */
   carriedFrom: string | null;
   /** The item's own active stages, in order, each ticked or not (amendment D2). */
@@ -90,8 +100,6 @@ export type ItemView = {
     /** The whole note: "Reopened by Ravi, 9 Oct: the logo". */
     text: string;
   } | null;
-  /** The item's latest history line, for the sheet. */
-  lastChange: LastChange | null;
   /** A closed (cancelled) item's reason. */
   closedReason: string | null;
   /**
@@ -124,14 +132,14 @@ export type ItemViewContext = {
   ownerId: string | null;
   /** The items' own stages (every item's; each view keeps its own active ones). */
   stages: readonly ItemStage[];
-  /** Each item's latest history line, by item id. */
-  lastChanges?: Readonly<Record<string, LastChange>>;
   /** Each item's reviews, newest first. */
   reviews: readonly Review[];
   /** Cycle labels by id (a carried-in item's origin). */
   cycleLabels: Readonly<Record<string, string | null>>;
   /** The label of the cycle the item is in. */
   cycleLabel: string | null;
+  /** That cycle's end, or a one-time project's delivery date: what an undated item is due by. */
+  periodDate?: ISODate | null;
   /** The project's repeat (v1.9 W1: "Not needed this month" / "this week" / "Not needed"). */
   recurrence: Recurrence;
   /**
@@ -182,6 +190,16 @@ export function itemView(item: Item, context: ItemViewContext): ItemView {
     state: item.state,
     stateLabel: ITEM_STATE_LABELS[item.state],
     planned: plannedLine(item, context.today, held),
+    due: dueOf(
+      {
+        state: item.state,
+        plannedDate: item.plannedDate,
+        periodDate: context.periodDate ?? null,
+        held,
+      },
+      context.today,
+    ),
+    planDay: item.plannedDate === null ? null : shortDate(item.plannedDate),
     carriedFrom:
       item.carriedFromItemId !== null && item.originCycleId !== item.cycleId
         ? carriedFromLabel(context.cycleLabels[item.originCycleId] ?? null, context.cycleLabel)
@@ -198,7 +216,6 @@ export function itemView(item: Item, context: ItemViewContext): ItemView {
             formatIST(latest.at, WHEN),
           )
         : null,
-    lastChange: context.lastChanges?.[item.id] ?? null,
     closedReason: item.state === "cancelled" ? item.cancelledReason : null,
     closed:
       item.state === "cancelled"
@@ -228,7 +245,7 @@ export function itemView(item: Item, context: ItemViewContext): ItemView {
   };
 }
 
-/** An item in a list that crosses projects and clients (the cross-client list, the carry screen). */
+/** An item in a list that crosses projects and clients (All deliverables). */
 export type ItemRowView = {
   id: string;
   title: string;
@@ -241,12 +258,21 @@ export type ItemRowView = {
   adminId: string | null;
   cycleId: string;
   cycleLabel: string | null;
+  /** "November" when it belongs to another month than this one (`otherMonth`). */
+  month: string | null;
   state: ItemState;
   stateLabel: string;
-  planned: PlannedLine | null;
+  /** When it is due as every count says it (`domain/due.ts`). */
+  due: Due;
+  /** Where All deliverables lists it; null once finished. */
+  group: DueGroupKey | null;
   plannedDate: string | null;
+  /** Its month's or week's end, or its project's delivery date: what an undated one is due by. */
+  periodDate: string | null;
   /** The deliverable's own stages as a miniature (6b.11 (5)); null when it has none. */
   meter: { done: number; next: number; total: number } | null;
+  /** The stage it waits for ("Captions"); null when every one is ticked or it has none. */
+  nextStage: string | null;
   /** Its project is On hold (v1.9 W8): the "On hold" chip, never overdue. */
   onHold: boolean;
 };
@@ -258,17 +284,22 @@ export function itemRowView(
     clientName: string;
     adminId: string | null;
     cycleLabel: string | null;
+    cyclePeriodEnd: string | null;
+    deliveryDate: string | null;
     projectHeldAt?: string | null;
   },
   today: ISODate,
-  /** The deliverable's own stages (active ones, ticked or not), for its miniature. */
-  stages: readonly { done: boolean }[] = [],
+  /** The deliverable's own stages (active ones, in order, ticked or not), for its miniature. */
+  stages: readonly { done: boolean; name?: string }[] = [],
 ): ItemRowView {
   const meter = itemMeter({ state: row.state, stages });
+  const held = Boolean(row.projectHeldAt);
+  const periodDate = row.cyclePeriodEnd ?? row.deliveryDate;
+  const due = dueOf({ state: row.state, plannedDate: row.plannedDate, periodDate, held }, today);
   return {
     id: row.id,
     title: row.title,
-    href: `/clients/${row.clientId}/projects/${row.projectId}?cycle=${row.cycleId}`,
+    href: `/clients/${row.clientId}/projects/${row.projectId}?cycle=${row.cycleId}&item=${row.id}`,
     projectId: row.projectId,
     projectName: row.projectName,
     clientId: row.clientId,
@@ -276,42 +307,60 @@ export function itemRowView(
     adminId: row.adminId,
     cycleId: row.cycleId,
     cycleLabel: row.cycleLabel,
+    month: otherMonth(row.cycleLabel, today),
     state: row.state,
     stateLabel: ITEM_STATE_LABELS[row.state],
-    planned: plannedLine(row, today, Boolean(row.projectHeldAt)),
+    due,
+    group: dueGroupOf({ due, plannedDate: row.plannedDate }, today),
     plannedDate: row.plannedDate,
+    periodDate,
     meter: meter.total > 0 ? meter : null,
-    onHold: Boolean(row.projectHeldAt) && (row.state === "open" || row.state === "done"),
+    nextStage: row.state === "open" ? (stages.find((stage) => !stage.done)?.name ?? null) : null,
+    onHold: held && (row.state === "open" || row.state === "done"),
   };
 }
 
 /**
- * The project page's order (6b.11 (1)): the **open** deliverables first, the overdue ones at the
- * top, then by planned date (none last), then in the list's own order; done, closed and carried
- * ones apart, for the collapsed "Done and closed (N)" group at the end, in the list's order.
- * `items` arrive in the list's order (`sortItems`); the sort is stable.
+ * The project page's order (6b.11 (1)): the **open** deliverables first, the late ones at the top
+ * (`due`: past their date, or with none past their month's end), then by planned date (none last),
+ * then in the list's own order; done, closed and carried ones apart, folded at the end, in the list's
+ * order. `items` arrive in the list's order (`sortItems`); the sort is stable.
  */
-export function orderDeliverables<
-  T extends Pick<ItemView, "state" | "plannedDate"> & { planned: { overdue: boolean } | null },
->(items: readonly T[]): { open: T[]; finished: T[] } {
+export function orderDeliverables<T extends Pick<ItemView, "state" | "plannedDate" | "due">>(
+  items: readonly T[],
+): { open: T[]; finished: T[] } {
   const open = items.filter((item) => item.state === "open");
   const finished = items.filter((item) => item.state !== "open");
-  const rank = (item: T) => (item.planned?.overdue ? 0 : item.plannedDate !== null ? 1 : 2);
-  open.sort(
-    (a, b) => rank(a) - rank(b) || (a.plannedDate ?? "").localeCompare(b.plannedDate ?? ""),
-  );
+  const rank = (item: T) => (item.due.status === "late" ? 0 : item.plannedDate !== null ? 1 : 2);
+  // A late one with no date is late since the month's end: after the ones whose own day has passed.
+  const date = (item: T) => item.plannedDate ?? "9999";
+  open.sort((a, b) => rank(a) - rank(b) || date(a).localeCompare(date(b)));
   return { open, finished };
+}
+
+/** "1 done", "2 done · 1 closed": the folded line of a project's finished deliverables. */
+export function finishedWords(items: readonly Pick<ItemView, "state">[]): string {
+  const count = (states: readonly ItemState[]) =>
+    items.filter((item) => states.includes(item.state)).length;
+  return [
+    [count(["done", "approved"]), "done"] as const,
+    [count(["cancelled"]), "closed"] as const,
+    [count(["carried"]), "carried"] as const,
+  ]
+    .filter(([many]) => many > 0)
+    .map(([many, word]) => `${many} ${word}`)
+    .join(" · ");
 }
 
 /**
  * A row's one quick action on Today and a client's page (N5, UX review 2026-10-21): **the next stage**
  * to tick while stages are left, **Mark done** ("done") once every one is ticked or when there are
- * none, or null where neither is offered.
+ * none, or null where neither is offered: a held project's deliverable waits, whichever it would be.
  */
 export function rowAction(
   view: Pick<ItemView, "state" | "stages" | "nextStageId" | "rules">,
 ): ItemStageView | "done" | null {
-  if (view.stages.length === 0 || readyToMarkDone(view)) return "done";
+  if (view.stages.length === 0 || readyToMarkDone(view)) return view.rules.markDone ? "done" : null;
   const next = view.stages.find((stage) => stage.id === view.nextStageId);
   return next && view.rules.ticks ? next : null;
 }

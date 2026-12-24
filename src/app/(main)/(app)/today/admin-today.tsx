@@ -19,7 +19,6 @@ import {
   clientProgressLine,
   dueThisWeek,
   itemView,
-  lastChangeOf,
   progressByClient,
   undatedByClient,
 } from "@/modules/client-work";
@@ -243,23 +242,16 @@ export async function AdminToday({
     readItemDetails(shownItems.map((row) => row.id)),
   ]);
   const fullNames = Object.fromEntries(directory.map((member) => [member.id, member.fullName]));
-  const titles = Object.fromEntries(shownItems.map((row) => [row.id, row.title]));
-  const lastChanges = Object.fromEntries(
-    details.lastChanges.flatMap((entry) => {
-      const change = lastChangeOf(entry, { names: fullNames, items: titles, stages: {} });
-      return change ? [[entry.entityId, change] as const] : [];
-    }),
-  );
   const clientWork = shownItems.map((row) => ({
     view: itemView(row, {
       today,
       names: fullNames,
       ownerId: directory.find((member) => member.role === "owner")?.id ?? null,
       stages: details.stages,
-      lastChanges,
       reviews: details.reviews,
       cycleLabels: {},
       cycleLabel: row.cycleLabel,
+      periodDate: row.cyclePeriodEnd ?? row.deliveryDate,
       recurrence: row.recurrence,
     }),
     where: row.clientName,

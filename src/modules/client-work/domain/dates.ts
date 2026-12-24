@@ -94,7 +94,6 @@ export function picksByDate(
  */
 export type ClientOpenItem = ItemRow & {
   projectState: ProjectState;
-  deliveryDate: ISODate | null;
   undatedSince: ISODate;
 };
 
@@ -114,19 +113,6 @@ function byPlan(a: ClientOpenItem, b: ClientOpenItem): number {
   return a.position < b.position ? -1 : a.position > b.position ? 1 : a.id < b.id ? -1 : 1;
 }
 
-/**
- * Each working, not held project's **next** deliverable (the client Overview's Active projects,
- * owner 17 Dec 2026): its open one with the earliest planned date, the undated ones after the
- * dated ones (then the list's order). Keyed by project.
- */
-export function nextUpByProject(items: readonly ClientOpenItem[]): Map<string, ClientOpenItem> {
-  const next = new Map<string, ClientOpenItem>();
-  for (const item of [...items].filter(working).sort(byPlan)) {
-    if (!next.has(item.projectId)) next.set(item.projectId, item);
-  }
-  return next;
-}
-
 /** A client's deliverables that need a date (`needsDate`), the longest undated first. */
 export function clientUndated(items: readonly ClientOpenItem[], today: ISODate): ClientOpenItem[] {
   return items
@@ -142,7 +128,7 @@ export function clientUndated(items: readonly ClientOpenItem[], today: ISODate):
     );
 }
 
-/** "waiting 6 days" (since it became undated), "waiting today" on the day itself. */
+/** "waiting 6 days" (since it became undated), "waiting since today" on the day itself. */
 export function waitingWords(since: ISODate, today: ISODate): string {
   const days = Math.round(
     (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${since}T00:00:00Z`)) / 86_400_000,
@@ -151,7 +137,7 @@ export function waitingWords(since: ISODate, today: ISODate): string {
   return `waiting ${days} ${days === 1 ? "day" : "days"}`;
 }
 
-/** The client Overview's heading: "3 deliverables need a date". */
+/** A client's Work, the missing dates' heading: "3 deliverables need a date". */
 export function needDateTitle(count: number): string {
   return `${count} ${count === 1 ? "deliverable needs" : "deliverables need"} a date`;
 }

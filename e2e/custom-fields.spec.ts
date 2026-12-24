@@ -297,10 +297,8 @@ test.describe("Admin", () => {
  */
 const shortcutClient = (info: TestInfo, role: string) =>
   `Field Shortcut ${role} (${info.project.name})`;
-const details = (page: Page) =>
-  page.locator('[data-slot="editable-record"]', {
-    has: page.getByRole("heading", { name: "Details", exact: true }),
-  });
+/** A client's Details, on About. */
+const details = (page: Page) => page.locator('[data-slot="client-details"]');
 const saveConfirmation = (page: Page) =>
   page.getByRole("alertdialog", { name: "Save these changes?" });
 
@@ -317,7 +315,7 @@ async function seedShortcutClient(name: string, adminEmail?: string): Promise<st
 
 /** The client page, its Details in edit mode, and the city typed in (the form is dirty). */
 async function editDetails(page: Page, id: string, name: string, city?: string) {
-  await page.goto(`/clients/${id}`);
+  await page.goto(`/clients/${id}/about`);
   await expect(pageHeader(page)).toContainText(name);
   await hydrated(page);
   await details(page).locator('[data-slot="edit-record"]').click();
@@ -375,7 +373,7 @@ test.describe("Add a field from a client's Edit form: the Owner", () => {
     await editDetails(page, clientId, shortcutClient(info, "Owner"));
     await details(page).getByRole("button", { name: "Add a field for this client" }).click();
     await expect(addDialog(page)).toBeVisible();
-    const url = new RegExp(`/clients/${clientId}$`);
+    const url = new RegExp(`/clients/${clientId}/about$`);
     await expectBackStack(page, [
       { closes: addDialog(page), url },
       { closes: details(page).locator('[data-slot="save-record"]'), url },

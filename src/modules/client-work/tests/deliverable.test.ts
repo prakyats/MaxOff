@@ -4,16 +4,11 @@ import {
   groupStrips,
   itemProgress,
   LONG_STAGE_LIST,
-  markDonePlace,
-  nextStep,
   readyToMarkDone,
-  solidMarkDoneId,
-  groupsLine,
-  lastChangeLine,
-  untickedWords,
-  progressShape,
+  stageGroupLook,
   suggestsGrouping,
   typesNumberedRounds,
+  untickedWords,
   UNTITLED_GROUP_LABEL,
   type RowItem,
 } from "../domain/deliverable";
@@ -79,66 +74,71 @@ describe("a deliverable's strips (E+)", () => {
   });
 });
 
-describe("a deliverable's Next (E+)", () => {
-  it("names the first unticked stage in order while open", () => {
-    const item = deliverable("open", [stage("a", true), stage("b", false), stage("c", false)]);
-    expect(nextStep(item)).toEqual({ kind: "stage", name: "Stage b" });
+describe("what a group of the panel shows (the calm Clients)", () => {
+  const stages = [stage("a", true), stage("b", true), stage("c", false), stage("d", false)];
+  const before = new Set(["a", "b"]);
+
+  it("opens the group in work at its next stage, the ticked ones folded away", () => {
+    expect(stageGroupLook(stages, "c", before)).toEqual({
+      kind: "rest",
+      working: true,
+      shown: ["c", "d"],
+    });
   });
 
-  it("is ticked when every stage is, none without stages, and a finished one's state", () => {
-    expect(nextStep(deliverable("open", [stage("a", true)]))).toEqual({ kind: "ticked" });
-    expect(nextStep(deliverable("open", []))).toEqual({ kind: "none" });
-    expect(nextStep(deliverable("approved", [stage("a", false)]))).toEqual({
-      kind: "finished",
-      state: "approved",
+  it("keeps a finished group, and one still to come, to its line", () => {
+    const finished = [stage("a", true), stage("b", true)];
+    expect(stageGroupLook(finished, "c", before)).toMatchObject({ kind: "closed", shown: [] });
+    const later = [stage("x", false), stage("y", false)];
+    expect(stageGroupLook(later, "c", before)).toMatchObject({ kind: "closed", working: false });
+  });
+
+  it("shows all of a group in work that nothing was ticked in", () => {
+    const fresh = [stage("c", false), stage("d", false)];
+    expect(stageGroupLook(fresh, "c", new Set())).toMatchObject({ kind: "all", shown: ["c", "d"] });
+  });
+
+  it("leaves what was ticked since the panel opened where it is, the next group opening under it", () => {
+    // "c" ticked just now: still there, checked; "d" next.
+    const now = [stage("a", true), stage("b", true), stage("c", true), stage("d", false)];
+    expect(stageGroupLook(now, "d", before)).toMatchObject({ kind: "rest", shown: ["c", "d"] });
+    // The last one ticked too: the group stays open though the work moved on.
+    const whole = now.map((one) => ({ ...one, done: true }));
+    expect(stageGroupLook(whole, "z", before)).toEqual({
+      kind: "rest",
+      working: false,
+      shown: ["c", "d"],
     });
-    expect(nextStep(deliverable("cancelled", [stage("a", false)]))).toEqual({
-      kind: "finished",
-      state: "cancelled",
+  });
+
+  it("shows a stage unticked again, though it was ticked when the panel opened", () => {
+    const undone = [stage("a", false), stage("b", true), stage("c", false), stage("d", false)];
+    expect(stageGroupLook(undone, "a", before).shown).toEqual(["a", "c", "d"]);
+  });
+
+  it("follows the viewer's own tap: all of it, then folded back to where it rests", () => {
+    expect(stageGroupLook(stages, "c", before, true)).toMatchObject({
+      kind: "all",
+      shown: ["a", "b", "c", "d"],
     });
+    expect(stageGroupLook(stages, "c", before, false).kind).toBe("rest");
+    const fresh = [stage("c", false), stage("d", false)];
+    expect(stageGroupLook(fresh, "c", new Set(), false).kind).toBe("closed");
+    expect(stageGroupLook([stage("a", true)], "c", before, true).kind).toBe("all");
+    expect(stageGroupLook([stage("a", true)], "c", before, false).kind).toBe("closed");
   });
 });
 
-describe("Mark done's emphasis (E+)", () => {
+describe("ready to be marked done", () => {
   it("is ready only when open and every stage is ticked", () => {
     expect(readyToMarkDone(deliverable("open", [stage("a", true), stage("b", true)]))).toBe(true);
     expect(readyToMarkDone(deliverable("open", [stage("a", true), stage("b", false)]))).toBe(false);
     expect(readyToMarkDone(deliverable("open", []))).toBe(false);
     expect(readyToMarkDone(deliverable("done", [stage("a", true)]))).toBe(false);
   });
-
-  it("gives the solid commit to the first ready row that may be marked, and to none when not allowed", () => {
-    const notReady = deliverable("open", [stage("a", false)]);
-    const first = deliverable("open", [stage("b", true)]);
-    const second = deliverable("open", [stage("c", true)]);
-    const items = [notReady, first, second];
-    expect(solidMarkDoneId(items, () => true, true)).toBe(first.id);
-    expect(solidMarkDoneId(items, (item) => item.id !== first.id, true)).toBe(second.id);
-    expect(solidMarkDoneId(items, () => true, false)).toBeNull();
-    expect(solidMarkDoneId([notReady], () => true, true)).toBeNull();
-  });
 });
 
-describe("where a row's Mark done is (unit U)", () => {
-  it("is on the row once every stage is ticked, in the row's ⋯ while stages are left", () => {
-    expect(markDonePlace(deliverable("open", [stage("a", true)]), true, false)).toBe("row");
-    expect(
-      markDonePlace(deliverable("open", [stage("a", true), stage("b", false)]), true, false),
-    ).toBe("menu");
-  });
-
-  it("is on the row for a deliverable without stages (nothing to tick)", () => {
-    expect(markDonePlace(deliverable("open", []), true, false)).toBe("row");
-  });
-
-  it("is nowhere in Select mode or for whoever may not mark it done", () => {
-    const ready = deliverable("open", [stage("a", true)]);
-    expect(markDonePlace(ready, true, true)).toBeNull();
-    expect(markDonePlace(ready, false, false)).toBeNull();
-  });
-});
-
-describe("the long-stage-list row (V3, fixes A, C, D, E)", () => {
+describe("a long stage list (V3, fixes A, C, D, E)", () => {
   const twelve = (done: number, group: (i: number) => string | null = () => null) =>
     Array.from({ length: 12 }, (_, i) => stage(String.fromCharCode(97 + i), i < done, group(i)));
 
@@ -167,28 +167,6 @@ describe("the long-stage-list row (V3, fixes A, C, D, E)", () => {
     expect(suggestsGrouping(deliverable("done", twelve(12)))).toBe(false);
   });
 
-  it("collapses to a line per group, the one bar only for a long ungrouped list (the approved sample)", () => {
-    expect(progressShape(deliverable("open", twelve(0)))).toBe("bar");
-    expect(progressShape(deliverable("open", twelve(0).slice(0, 8)))).toBe("groups");
-    expect(
-      progressShape(
-        deliverable(
-          "open",
-          twelve(0, (i) => (i < 6 ? "Pre" : "Post")),
-        ),
-      ),
-    ).toBe("groups");
-  });
-
-  it('says "3 groups · 1 of 9 stages" under the name', () => {
-    const grouped = deliverable(
-      "open",
-      twelve(1, (i) => (i < 3 ? "Pre-shoot" : i < 6 ? "Edit" : "Publish")).slice(0, 9),
-    );
-    expect(groupsLine(grouped)).toBe("3 groups · 1 of 9 stages");
-    expect(groupsLine(deliverable("open", []))).toBe("No stages");
-  });
-
   it("shows the revision-round tip when two or more stages are typed as numbered rounds", () => {
     const named = (names: string[]) =>
       deliverable(
@@ -203,22 +181,6 @@ describe("the long-stage-list row (V3, fixes A, C, D, E)", () => {
     expect(typesNumberedRounds(named(["Edit", "R1", "R2"]))).toBe(true);
     expect(typesNumberedRounds(named(["Edit", "Revision round 1", "Posted"]))).toBe(false);
     expect(typesNumberedRounds(named(["Around 1", "Ground 2"]))).toBe(false);
-  });
-});
-
-describe("lastChangeLine (PP-sheet-1)", () => {
-  it("names who and what, without the deliverable's own title, then the day", () => {
-    expect(
-      lastChangeLine(
-        { text: "ticked Shoot Planning on Reel 2", by: "Prishit", at: "2026-10-21T09:30:00Z" },
-        "Reel 2",
-      ),
-    ).toBe("Last change · Prishit ticked Shoot Planning · 21 Oct");
-  });
-  it("keeps a sentence that names something else", () => {
-    expect(
-      lastChangeLine({ text: "added Reel 3", by: "Ravi", at: "2026-10-08T10:40:00Z" }, "Reel 2"),
-    ).toBe("Last change · Ravi added Reel 3 · 8 Oct");
   });
 });
 
