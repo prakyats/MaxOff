@@ -26,7 +26,7 @@ import { addISTDays, istInstant, todayIST } from "../src/core/time";
  *
  * Every screen with a `PageHeader` `back`, as the Owner (who reaches all of them), arrived:
  * (a) by drilling in from its parent; (b) by a direct load (a new tab); (c) from Today, which is
- * not its parent; (d) after an overlay was opened and closed by hand (where the owner's no-op came
+ * not its parent, and from another screen that opens it, if one does; (d) after an overlay was opened and closed by hand (where the owner's no-op came
  * from: the More sheet's ✕ on a phone, which since the v3.5 walk backs its entry out as back
  * would, and the account menu dismissed by a click outside on a laptop, which still leaves its
  * entry spent); and on the screens with a view control, (e) after a view change. Then (f) without
@@ -50,6 +50,8 @@ type Screen = {
   parent: string;
   /** Where one tap lands when the screen was opened from Today (the parent, unless Today is one of the screens it returns to). */
   fromToday?: string;
+  /** Another screen that opens it: one tap returns there. */
+  alsoFrom?: string;
   /** A view control on the screen: one tap that replaces its address. */
   view?: (page: Page) => Promise<void>;
 };
@@ -66,6 +68,8 @@ const STATIC_SCREENS: Screen[] = [
     // Nothing on Today opens Thresholds since the emails held back moved to Notifications (23 Dec 2026).
     "thresholds",
   ].map((section) => ({ path: `/settings/${section}`, parent: "/settings" })),
+  // The Owner's "Two-step sign-in" in Me opens it too: back to Me from there (v7.5).
+  { path: "/settings/sign-in", parent: "/settings", alsoFrom: "/me" },
   // Attention on the Owner's Today opens it: back to Today from there (owner 22 Dec 2026).
   { path: "/settings/notifications", parent: "/settings", fromToday: "/today" },
   { path: "/tasks/all", parent: "/tasks" },
@@ -262,6 +266,13 @@ async function sweep(page: Page, screen: Screen, phone: boolean, fresh: () => Pr
     await page.goBack();
     await expect(page).toHaveURL(exactly("/today"));
     await hydrated(page);
+  }
+
+  // (c2) from the other screen that opens it: back there.
+  if (screen.alsoFrom) {
+    await open(page, screen.alsoFrom);
+    await drillTo(page, screen.path);
+    await tapBack(page, screen.alsoFrom, `${screen.path} (c2) from there`, screen.parent);
   }
 
   // (d) an overlay opened and closed by hand first: still one tap (the owner's no-op).

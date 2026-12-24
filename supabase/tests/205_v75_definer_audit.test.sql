@@ -38,6 +38,11 @@ create temporary table api_public (name text primary key) on commit drop;
 insert into api_public values
   -- v7.5 Q6: a refusal counted against the caller (migration v75_access_refusals).
   ('access_refusal_note'),
+  -- v7.5: two-step sign-in (migration v75_two_step_switch): the caller's own sign-in, the Owner's switch and
+  -- reset, an Admin's own choice, and two fields of a member's row: one answers the Owner only, one an Admin on
+  -- their own.
+  ('sign_in_status'), ('second_step_switch'), ('second_step_choose'), ('second_step_reset'), ('two_step_set_up'),
+  ('two_step_offered'),
   -- v2.0.1 (main 0214c60, migration split_leave_days): a split leave request, the caller's own.
   ('leave_submit_split'),
   ('app_open_report'), ('attendance_ask_leave_early'), ('attendance_choose_leave_today'),

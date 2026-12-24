@@ -164,6 +164,20 @@ describe("memberActions", () => {
     expect(memberActions({ id: "x", canManage: false }, member({})).changeEmail).toBe(false);
   });
 
+  it("offers to reset two-step sign-in to whoever has set a code up, never the Owner's own (v7.5)", () => {
+    const reset = (over: Parameters<typeof member>[0]) =>
+      memberActions(viewer, member(over)).resetTwoStep;
+    expect(reset({ role: "admin", twoStepSetUp: true })).toBe(true);
+    // They kept it while two-step sign-in is off, or since they were made Crew.
+    expect(reset({ role: "staff", twoStepSetUp: true, twoStep: false })).toBe(true);
+    expect(reset({ role: "admin", twoStepSetUp: false })).toBe(false);
+    expect(reset({ role: "admin" })).toBe(false);
+    expect(reset({ id: "owner-id", role: "owner", twoStepSetUp: true })).toBe(false);
+    expect(
+      memberActions({ id: "x", canManage: false }, member({ twoStepSetUp: true })).resetTwoStep,
+    ).toBe(false);
+  });
+
   it("never lets the Owner deactivate themselves or change their own role", () => {
     const actions = memberActions(viewer, member({ id: "owner-id", role: "owner" }));
     // Their own name and phone are edited on /me (3.4, kickoff 3).

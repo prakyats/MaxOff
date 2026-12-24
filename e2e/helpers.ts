@@ -329,6 +329,15 @@ export async function acceptFixtureInvite(
   await rpcAs(email, password, "member_accept_invite", {});
 }
 
+/** Removes the authenticator apps a spec set up for somebody (two-step sign-in, v7.5). */
+export async function removeAuthenticators(userId: string): Promise<void> {
+  const factors = (await serviceAuth(`users/${userId}/factors`, { method: "GET" })) as
+    { id: string }[] | null;
+  for (const { id } of factors ?? []) {
+    await serviceAuth(`users/${userId}/factors/${id}`, { method: "DELETE" });
+  }
+}
+
 /** Puts a fixture person's password back after a spec changed it. */
 export async function setPasswordFor(userId: string, password: string): Promise<void> {
   await serviceAuth(`users/${userId}`, { method: "PUT", body: JSON.stringify({ password }) });

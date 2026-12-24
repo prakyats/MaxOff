@@ -3,14 +3,13 @@
 import { headers } from "next/headers";
 import { redirect, RedirectType } from "next/navigation";
 
-import { createServerSupabase, type ServerSupabase } from "@/core/db/server";
+import { createServerSupabase } from "@/core/db/server";
 import { AppError, action, ok, type Result } from "@/core/errors";
-import { readOwnOnboarding } from "@/core/notifications/onboarding";
-import type { MemberRole } from "@/core/permissions";
-import { homeFor } from "@/core/ui/shell/nav";
 
 import { verifyAuthLink } from "./links";
-import { LOGIN_PATH, safeNextPath, signInLanding, WELCOME_PATH } from "./paths";
+import { LOGIN_PATH, secondStepPath, WELCOME_PATH } from "./paths";
+import { SET_PASSWORD_PATH } from "./second-step-paths";
+import { INACTIVE_MESSAGE, landingFor, recordSignIn } from "./record-sign-in";
 import {
   type ConfirmLinkInput,
   confirmLinkSchema,
@@ -23,8 +22,10 @@ import {
   type SetPasswordInput,
   setPasswordSchema,
 } from "./schemas";
-import { setHomeHint } from "./server";
+import { isSessionOver } from "./second-step";
+import { leaveEndedSession, setHomeHint } from "./server";
 import { sessionMetaArgs } from "./session-meta";
+import { readSignInStatus } from "./sign-in-status";
 
 /**
  * The sign-in, sign-out and password actions (ARCHITECTURE §4.2: zod → Supabase Auth →
@@ -33,48 +34,6 @@ import { sessionMetaArgs } from "./session-meta";
  * migrations); nothing here writes a table directly.
  */
 
-const INACTIVE_MESSAGE = "This account is not active. Ask the Owner.";
-
-/** The caller's own status, whatever it is (RLS shows the row only to active members). */
-async function memberStatus(supabase: ServerSupabase) {
-  const { data, error } = await supabase.rpc("member_self_status");
-  if (error) throw error;
-  return data;
-}
-
-/** The caller's own role (RLS shows an active member their own row). */
-async function ownRole(supabase: ServerSupabase, userId: string): Promise<MemberRole> {
-  const { data, error } = await supabase.from("members").select("role").eq("id", userId).single();
-  if (error) throw error;
-  return data.role;
-}
-
-/**
- * Records the login and refuses (ending the session) anyone who is not an active member.
- * Returns the role, and sets the home hint from it (2.7): the caller redirects straight to the
- * role's home, and the next cold start's `/` is answered by the proxy.
- */
-async function recordLoginOrSignOut(supabase: ServerSupabase, userId: string): Promise<MemberRole> {
-  if ((await memberStatus(supabase)) !== "active") {
-    await supabase.auth.signOut({ scope: "local" });
-    throw new AppError("FORBIDDEN", INACTIVE_MESSAGE);
-  }
-  const { error } = await supabase.rpc("session_login", await sessionMetaArgs());
-  if (error) {
-    await supabase.auth.signOut({ scope: "local" });
-    throw error;
-  }
-  const role = await ownRole(supabase, userId);
-  await setHomeHint(userId, role);
-  return role;
-}
-
-/** Whether the caller is a new joiner whose walkthrough is still open (5.5, owner 2026-10-06, 2). */
-async function walkthroughUnfinished(): Promise<boolean> {
-  const onboarding = await readOwnOnboarding();
-  return onboarding !== null && !onboarding.finished;
-}
-
 export const login = action(async (input: LoginInput): Promise<Result<never>> => {
   const { email, password, next } = loginSchema.parse(input);
   const supabase = await createServerSupabase();
@@ -82,18 +41,11 @@ export const login = action(async (input: LoginInput): Promise<Result<never>> =>
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
 
-  const role = await recordLoginOrSignOut(supabase, data.user.id);
-  // Straight to the role's home (not through `/`, one hop fewer, 2.7); the optional `next`
-  // wins when it is a safe path; a new joiner with an unfinished walkthrough lands on the
-  // welcome screen, on any device (owner 2026-10-06; before, only in the installed iPhone app).
+  const role = await recordSignIn(supabase, data.user.id);
+  // Two-step sign-in (ADR-0019): the code first, then where they were going.
   // Replace, never push: a server action's redirect adds history by default, and sign-in is a
   // one-time screen that must not sit under home (§14.2 e).
-  const target = signInLanding({
-    next,
-    home: homeFor(role),
-    walkthroughUnfinished: safeNextPath(next) === null && (await walkthroughUnfinished()),
-  });
-  redirect(target, RedirectType.replace);
+  redirect(role ? await landingFor(role, next) : secondStepPath(next), RedirectType.replace);
 });
 
 /**
@@ -152,35 +104,35 @@ export const setPassword = action(async (input: SetPasswordInput): Promise<Resul
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
   if (!userId) throw new AppError("UNAUTHENTICATED", "This link has expired. Ask for a new one.");
-  const status = await memberStatus(supabase);
-  if (status !== "active" && status !== "invited") {
+  const own = await readSignInStatus(supabase);
+  const codeFirst = secondStepPath(SET_PASSWORD_PATH);
+  // Two-step sign-in (ADR-0019): the code comes before a new password.
+  if (own?.status === "owed") redirect(codeFirst, RedirectType.replace);
+  // Saved on another device already: Auth ended this session then. Signed in again, not switched off.
+  if (own?.status === "ended") return leaveEndedSession();
+  if (own?.status !== "active" && own?.status !== "invited") {
     await supabase.auth.signOut({ scope: "local" });
     throw new AppError("FORBIDDEN", INACTIVE_MESSAGE);
   }
 
   const { error } = await supabase.auth.updateUser({ password });
+  // Auth itself changes no password without the code of somebody who has one, on or off.
+  if (error?.code === "insufficient_aal") redirect(codeFirst, RedirectType.replace);
+  if (error && isSessionOver(error)) return leaveEndedSession();
   if (error) throw error;
 
-  if (status === "invited") {
+  if (own.status === "invited") {
     const { error: acceptError } = await supabase.rpc("member_accept_invite");
     if (acceptError) throw acceptError;
-    await recordLoginOrSignOut(supabase, userId);
-    redirect(WELCOME_PATH, RedirectType.replace);
+    const role = await recordSignIn(supabase, userId);
+    redirect(role ? WELCOME_PATH : secondStepPath(WELCOME_PATH), RedirectType.replace);
   }
 
-  const role = await ownRole(supabase, userId);
-  await setHomeHint(userId, role);
+  await setHomeHint(userId, own.role);
   // A reset password signs in too: a new joiner with an unfinished walkthrough lands on the
   // welcome screen (owner 2026-10-06), everyone else home. Replace: the set-password screen is
   // one-time and never stays in the back stack (§14.2 e).
-  redirect(
-    signInLanding({
-      next: null,
-      home: homeFor(role),
-      walkthroughUnfinished: await walkthroughUnfinished(),
-    }),
-    RedirectType.replace,
-  );
+  redirect(await landingFor(own.role, null), RedirectType.replace);
 });
 
 /**

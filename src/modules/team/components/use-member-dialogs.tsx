@@ -21,6 +21,10 @@ const ChangeEmailDialog = dynamic(
   () => import("./change-email-dialog").then((module) => module.ChangeEmailDialog),
   { ssr: false },
 );
+const ResetTwoStepDialog = dynamic(
+  () => import("./reset-two-step-dialog").then((module) => module.ResetTwoStepDialog),
+  { ssr: false },
+);
 const DeactivateMemberDialog = dynamic(
   () => import("./deactivate-member-dialog").then((module) => module.DeactivateMemberDialog),
   { ssr: false },
@@ -46,6 +50,7 @@ type DialogState =
   | { kind: "none" }
   | { kind: "email"; member: TeamMember }
   | { kind: "link"; member: TeamMember; state: InviteLinkState }
+  | { kind: "two-step"; member: TeamMember }
   | { kind: "deactivate"; member: TeamMember }
   | { kind: "coordinator"; member: TeamMember }
   | { kind: "invite-employee"; member: TeamMember }
@@ -53,10 +58,10 @@ type DialogState =
 
 /**
  * The Owner's member actions that open a dialog or run at once (1.3, 1.4), shared by the People
- * list and a person's ⋯ menu (3.4): change the sign-in email, copy an invite link, reactivate,
- * revoke an invite or deactivate; for a freelancer (ADR-0013, 4C) change the coordinator, invite
- * them as an employee, and reactivate behind a coordinator. Edit is not here: it is the person
- * page's `EditableRecord`.
+ * list and a person's ⋯ menu (3.4): change the sign-in email, reset two-step sign-in (their page
+ * only, v7.5), copy an invite link, reactivate, revoke an invite or deactivate; for a freelancer
+ * (ADR-0013, 4C) change the coordinator, invite them as an employee, and reactivate behind a
+ * coordinator. Edit is not here: it is the person page's `EditableRecord`.
  */
 export function useMemberDialogs() {
   const [dialog, setDialog] = useState<DialogState>({ kind: "none" });
@@ -106,6 +111,9 @@ export function useMemberDialogs() {
       {dialog.kind === "email" ? (
         <ChangeEmailDialog key={dialog.member.id} member={dialog.member} onClose={close} />
       ) : null}
+      {dialog.kind === "two-step" ? (
+        <ResetTwoStepDialog member={dialog.member} onClose={close} />
+      ) : null}
       {dialog.kind === "deactivate" ? (
         <DeactivateMemberDialog member={dialog.member} onClose={close} />
       ) : null}
@@ -126,6 +134,7 @@ export function useMemberDialogs() {
 
   return {
     changeEmail: (member: TeamMember) => setDialog({ kind: "email", member }),
+    resetTwoStep: (member: TeamMember) => setDialog({ kind: "two-step", member }),
     deactivate: (member: TeamMember) => setDialog({ kind: "deactivate", member }),
     changeCoordinator: (member: TeamMember) => setDialog({ kind: "coordinator", member }),
     inviteAsEmployee: (member: TeamMember) => setDialog({ kind: "invite-employee", member }),

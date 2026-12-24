@@ -158,7 +158,8 @@ describe("sw.js", () => {
     // v11: the tree's "inside-shared-layout" marks left out of the key (V5b integration).
     // v12: one kept task skeleton for every task, its id put back per answer (V5b integration).
     // v13: Tasks' foot links, /tasks/all and /tasks/requests, kept (ADR-0014 amendment 2026-10-24).
-    expect(sw).toMatch(/VERSION = "v13"/);
+    // v14: /second-step joins the signed-out pages, so reaching it drops the kept skeletons (v7.5).
+    expect(sw).toMatch(/VERSION = "v14"/);
     expect(sw).toContain('addEventListener("push"');
     expect(sw).toContain("self.registration.showNotification(message.title");
     // The tap lands on the record with its list underneath (ARCHITECTURE §14.2 h).

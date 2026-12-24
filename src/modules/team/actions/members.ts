@@ -274,6 +274,15 @@ export const reactivateMember = action(
   },
 );
 
+/** Their lost phone (v7.5, ADR-0019): the authenticator app goes, and every device is signed out. */
+export const resetMemberTwoStep = action(async (input: MemberIdInput): Promise<Result<null>> => {
+  const { memberId } = memberIdSchema.parse(input);
+  await assertPermission("team.manage");
+  await repo.rpcResetTwoStep(memberId);
+  revalidateScreens();
+  return ok(null);
+});
+
 /** "Add person → Freelancer" (PRODUCT §4.17, ADR-0013): no invite, no sign-in, a coordinator. */
 export const addFreelancer = action(
   async (input: AddFreelancerInput): Promise<Result<{ memberId: string }>> => {

@@ -30,6 +30,8 @@ const overviewSchema = z
     work_start_time: z.string(),
     work_end_time: z.string(),
     late_grace_minutes: count,
+    /** Two-step sign-in is on (the Owner's switch, Settings → Sign-in). */
+    two_step: z.boolean(),
   })
   .partial();
 export type SettingsOverview = z.output<typeof overviewSchema>;

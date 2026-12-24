@@ -2774,8 +2774,12 @@ export type Database = {
           org_id: string;
           phone: string | null;
           role: Database["public"]["Enums"]["member_role"];
+          second_step_since: string | null;
+          signed_out_at: string | null;
           status: Database["public"]["Enums"]["member_status"];
           updated_at: string;
+          two_step_offered: boolean | null;
+          two_step_set_up: boolean | null;
         };
         Insert: {
           avatar_file_id?: string | null;
@@ -2791,6 +2795,8 @@ export type Database = {
           org_id?: string;
           phone?: string | null;
           role: Database["public"]["Enums"]["member_role"];
+          second_step_since?: string | null;
+          signed_out_at?: string | null;
           status?: Database["public"]["Enums"]["member_status"];
           updated_at?: string;
         };
@@ -2808,6 +2814,8 @@ export type Database = {
           org_id?: string;
           phone?: string | null;
           role?: Database["public"]["Enums"]["member_role"];
+          second_step_since?: string | null;
+          signed_out_at?: string | null;
           status?: Database["public"]["Enums"]["member_status"];
           updated_at?: string;
         };
@@ -8539,6 +8547,9 @@ export type Database = {
         };
         Returns: string;
       };
+      second_step_choose: { Args: { p_on: boolean }; Returns: undefined };
+      second_step_reset: { Args: { p_member_id: string }; Returns: undefined };
+      second_step_switch: { Args: { p_on: boolean }; Returns: undefined };
       session_bundle: {
         Args: never;
         Returns: {
@@ -8564,6 +8575,7 @@ export type Database = {
         Returns: string;
       };
       settings_overview: { Args: never; Returns: Json };
+      sign_in_status: { Args: never; Returns: Json };
       task_acknowledge: {
         Args: { on_behalf_of?: string; task_id: string };
         Returns: string;
@@ -8722,6 +8734,18 @@ export type Database = {
         Returns: Json;
       };
       templates_library: { Args: never; Returns: Json };
+      two_step_offered: {
+        Args: { "": Database["public"]["Tables"]["members"]["Row"] };
+        Returns: {
+          error: true;
+        } & "the function public.two_step_offered with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache";
+      };
+      two_step_set_up: {
+        Args: { "": Database["public"]["Tables"]["members"]["Row"] };
+        Returns: {
+          error: true;
+        } & "the function public.two_step_set_up with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache";
+      };
       unused_delete: {
         Args: { kind: string; target_id: string };
         Returns: undefined;

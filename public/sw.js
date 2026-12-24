@@ -37,7 +37,7 @@
  *
  * Bump VERSION when the caching rules or the handlers change; the old cache is deleted on activate.
  */
-const VERSION = "v13";
+const VERSION = "v14";
 const CACHE = `maxoff-${VERSION}`;
 const SHELL_CACHE = `maxoff-shell-${VERSION}`;
 const OFFLINE_URL = "/offline";
@@ -280,7 +280,7 @@ const SHELL_REFRESH_MS = 60 * 60 * 1000;
 const SHELL_VIEWER_MESSAGE = "maxoff-shell-viewer";
 const SHELL_VIEWERS = new Set(["owner", "admin", "staff"]);
 /** Pages only a signed-out visitor sees: reaching one drops every kept skeleton. */
-const SIGNED_OUT_PAGES = new Set(["/login", "/forgot-password", "/set-password"]);
+const SIGNED_OUT_PAGES = new Set(["/login", "/forgot-password", "/set-password", "/second-step"]);
 /** undefined: not read yet this worker's life; null: not known (nothing is answered). */
 let shellViewer;
 /** Counts the drops: a skeleton fetched before one is never kept after it. */

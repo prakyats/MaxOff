@@ -39,6 +39,7 @@ const OWNER = {
   work_start_time: "10:00:00",
   work_end_time: "18:00:00",
   late_grace_minutes: 15,
+  two_step: false,
   unreachable: 2,
   emails_held_today: 0,
   job_titles: 5,
@@ -85,6 +86,7 @@ describe("settingsLines (owner-approved 23 Dec 2026)", () => {
       thresholds: "10 am – 6 pm · late after 15 min",
       notifications: "2 can’t be reached",
       "job-titles": "5 titles",
+      "sign-in": "Two-step sign-in is off",
       expenses: "Receipt above ₹500 · pay day the 1st",
       "task-types": "7 types",
       "custom-fields": "2 on clients · 1 on contacts · 1 on tasks",
@@ -93,7 +95,7 @@ describe("settingsLines (owner-approved 23 Dec 2026)", () => {
     });
   });
 
-  it("has a line for every section of the menu, the Owner's ten and an Admin's four", () => {
+  it("has a line for every section of the menu, the Owner's eleven and an Admin's four", () => {
     expect(Object.keys(lines()).sort()).toEqual(SETTINGS_SECTIONS.map((s) => s.key).sort());
     const admin = settingsLines(toSettingsOverview(ADMIN), {
       today: TODAY,
@@ -107,6 +109,11 @@ describe("settingsLines (owner-approved 23 Dec 2026)", () => {
         .sort(),
     );
     expect(admin.notifications).toEqual({ text: "1 can’t be reached", needs: true });
+  });
+
+  it("says whether two-step sign-in is on, and never in amber: off is a choice", () => {
+    expect(line("sign-in", { two_step: true })).toEqual({ text: "Two-step sign-in is on" });
+    expect(line("sign-in")).toEqual({ text: "Two-step sign-in is off" });
   });
 
   it("is amber only where somebody must act", () => {

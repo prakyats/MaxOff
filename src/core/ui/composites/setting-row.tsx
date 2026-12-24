@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { markLive, VIEW_LINK_ATTRIBUTE } from "@/core/ui/navigation/attributes";
 
 const ROW = "flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left text-sm";
 const RING = "focus-visible:ring-ring rounded-xl outline-none focus-visible:ring-2";
@@ -17,6 +18,7 @@ export function SettingRow({
   value,
   trailing,
   href,
+  replace,
   onOpen,
   slot,
   icon,
@@ -26,6 +28,11 @@ export function SettingRow({
   /** A control of its own at the row's end: instead of ›, or beside it when the row opens something too. */
   trailing?: ReactNode;
   href?: string;
+  /**
+   * A one-time step (§14.2 e): it takes this page's place in the history, also for a tap made before the
+   * page is live (§14.2 l). From a client component only: the link marks itself live.
+   */
+  replace?: boolean;
   onOpen?: () => void;
   slot: string;
   /** Instead of › when the row acts at once (Reload app). */
@@ -51,7 +58,12 @@ export function SettingRow({
   );
   if (href) {
     return (
-      <Link href={href} data-slot={slot} className={cn(ROW, "pressable-row", RING)}>
+      <Link
+        href={href}
+        {...(replace ? { replace, ref: markLive, [VIEW_LINK_ATTRIBUTE]: "" } : {})}
+        data-slot={slot}
+        className={cn(ROW, "pressable-row", RING)}
+      >
         {body}
       </Link>
     );

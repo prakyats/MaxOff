@@ -173,6 +173,9 @@ export function settingsLines(
       text: o.job_titles === 0 ? "None yet" : many(o.job_titles, "title", "titles"),
     };
   }
+  if (o.two_step !== undefined) {
+    lines["sign-in"] = { text: `Two-step sign-in is ${o.two_step ? "on" : "off"}` };
+  }
   if (o.receipt_above !== undefined && o.pay_day !== undefined) {
     const receipt =
       o.receipt_above === 0

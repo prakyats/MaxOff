@@ -29,6 +29,22 @@ describe("describeMemberActivity (PP-person-1)", () => {
     expect(text({ action: "reactivated" })).toBe("reactivated them");
     expect(text({ action: "freelancer_added" })).toBe("added them as a freelancer");
   });
+  it("says what happened to two-step sign-in, once (v7.5)", () => {
+    expect(text({ action: "second_step_on", actorId: "m" })).toBe("turned two-step sign-in on");
+    expect(text({ action: "second_step_off", actorId: "m" })).toBe("turned two-step sign-in off");
+    // An Admin made Crew: the Owner's doing, on their row.
+    expect(text({ action: "second_step_off" })).toBe("turned their two-step sign-in off");
+    // Off for everybody already: what went is the app they had kept.
+    const kept = { old: { second_step_since: null }, action: "second_step_off" };
+    expect(text(kept)).toBe("removed their code for two-step sign-in");
+    expect(text({ ...kept, actorId: "m" })).toBe("removed their code for two-step sign-in");
+    expect(text({ action: "second_step_reset" })).toBe("reset their two-step sign-in");
+    expect(text({ action: "second_step_recovered", actorId: null })).toBe(
+      "turned two-step sign-in off, for a lost phone",
+    );
+    // The Owner's switch also lands on the row of every Admin who chose it: nothing a reader of theirs needs.
+    expect(text({ new: { second_step_since: "x" } })).toBeUndefined();
+  });
   it("names what an edit changed, and a new role", () => {
     expect(text({ new: { role: "admin" } })).toBe("changed the role to Admin");
     expect(text({ new: { full_name: "A", phone: "1", job_title_id: "x" } })).toBe(

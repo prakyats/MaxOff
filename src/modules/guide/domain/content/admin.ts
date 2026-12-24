@@ -65,7 +65,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "The bell sits in the title bar on a phone and in the top bar on a laptop. Your own Attendance and Claims are in the sidebar on a laptop and under More on a phone (and on Me). Me is your own page, one line each: you (tap your name for your sign-in email, phone, Edit profile and photo), Attendance and Claims, Your freelancers when you coordinate one, Notifications (tap it to turn them on here, see Your devices and send a test), Theme, How MaxOff works (this guide), Your information and Reload app, then Sign out of this device with the app's version under it. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More → Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
+              text: "The bell sits in the title bar on a phone and in the top bar on a laptop. Your own Attendance and Claims are in the sidebar on a laptop and under More on a phone (and on Me). Me is your own page, one line each: you (tap your name for your sign-in email, phone, Edit profile and photo), Attendance and Claims, Your freelancers when you coordinate one, Notifications (tap it to turn them on here, see Your devices and send a test), Two-step sign-in (On or Off, your own choice once the Owner has turned it on), Theme, How MaxOff works (this guide), Your information and Reload app, then Sign out of this device with the app's version under it. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More → Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
             },
             {
               kind: "steps",
@@ -86,6 +86,39 @@ export const ADMIN_GUIDE: Guide = {
           ],
           link: { href: "/me", label: "Open Me" },
           keywords: ["profile", "bell", "alerts", "me", "appearance", "dark", "theme"],
+        },
+        {
+          id: "admin-two-step",
+          title: "Add a code to your sign-in",
+          summary: "Two-step sign-in: your own choice, once the Owner has turned it on.",
+          blocks: [
+            {
+              kind: "text",
+              text: "With it on, you enter a 6-digit code from an authenticator app on your phone after your password. Turn it on in Me, if you want it. Until the Owner has turned it on in Settings, the line in Me says Off and opens nothing.",
+            },
+            {
+              kind: "steps",
+              steps: [
+                "Open Me and tap Two-step sign-in.",
+                "On a laptop, scan the picture with Google Authenticator. On a phone, tap “Open the app”, or “Copy the key” and paste it there.",
+                "Enter the 6 digits the app shows and tap “Turn on”. The code changes every 30 seconds.",
+              ],
+            },
+            {
+              kind: "next",
+              text: "Me says On. Every new sign-in asks for the newest code after your password, and so does choosing a new password. Your other devices ask you to sign in again.",
+            },
+            {
+              kind: "note",
+              text: "Lost your phone? Ask the Owner to reset it. Your password alone signs you in then; turn it on again in Me.",
+            },
+            {
+              kind: "text",
+              text: "To turn it off: in Me, tap Two-step sign-in and enter a code. Then only your password signs you in. If the Owner turns it off for everybody, keep MaxOff in your authenticator app: the code is asked again once it is back on, and before a new password meanwhile.",
+            },
+          ],
+          link: { href: "/me", label: "Open Me" },
+          keywords: ["two-step", "2fa", "code", "authenticator", "lost phone", "sign in"],
         },
       ],
     },
