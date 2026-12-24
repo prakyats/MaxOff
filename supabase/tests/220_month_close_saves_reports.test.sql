@@ -476,6 +476,10 @@ insert into public.project_item_stage_list (org_id, project_id, item_id, name, p
 select m.org_id, m.project_id, m.id, s.name, s.position, case when s.position = '0' then now() - interval '10 days' end,
   case when s.position = '0' then pg_temp.fx('admin') end
 from many m, (values ('Stage 0', '0'), ('Stage 1', '1')) s(name, position);
+-- Planned at its month's start, as live: work made later in a cycle waits from its own day (v4.25).
+update public.project_items i set created_at = app.ist_day_start(y.period_start)
+from public.project_cycles y
+where y.id = i.cycle_id and y.period_start is not null and i.org_id = pg_temp.fx('org');
 alter table public.clients enable trigger user;
 alter table public.projects enable trigger user;
 alter table public.project_cycles enable trigger user;

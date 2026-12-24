@@ -686,10 +686,34 @@ describe("the item KPIs (7.4, PRODUCT §4.13)", () => {
     const now = new Date("2026-10-08T06:30:00Z");
     const rows = sitLongest({
       items: [
-        { id: "a", cycleId: "c", state: "open", createdAt: "2026-10-01T00:00:00Z" },
-        { id: "b", cycleId: "c", state: "open", createdAt: "2026-10-01T00:00:00Z" },
-        { id: "c", cycleId: "c", state: "approved", createdAt: "2026-10-01T00:00:00Z" },
-        { id: "d", cycleId: "c", state: "open", createdAt: "2026-10-01T00:00:00Z" },
+        {
+          id: "a",
+          cycleId: "c",
+          state: "open",
+          createdAt: "2026-09-30T18:30:00Z",
+          carriedFromItemId: null,
+        },
+        {
+          id: "b",
+          cycleId: "c",
+          state: "open",
+          createdAt: "2026-09-30T18:30:00Z",
+          carriedFromItemId: null,
+        },
+        {
+          id: "c",
+          cycleId: "c",
+          state: "approved",
+          createdAt: "2026-09-30T18:30:00Z",
+          carriedFromItemId: null,
+        },
+        {
+          id: "d",
+          cycleId: "c",
+          state: "open",
+          createdAt: "2026-09-30T18:30:00Z",
+          carriedFromItemId: null,
+        },
       ],
       stages: [...own("a", null), ...own("b", "2026-10-06T06:30:00Z"), ...own("c", null)],
       cycles: [{ id: "c", periodStart: "2026-10-01" }],
@@ -708,12 +732,48 @@ describe("the item KPIs (7.4, PRODUCT §4.13)", () => {
     );
   });
 
+  it("where items sit longest: work added later counts from its own day, carried work from its cycle (24 Dec 2026)", () => {
+    const now = new Date("2026-12-23T06:30:00Z");
+    const waited = (
+      createdAt: string,
+      carriedFromItemId: string | null,
+      periodStart: string | null,
+    ) =>
+      sitLongest({
+        items: [{ id: "a", cycleId: "c", state: "open", createdAt, carriedFromItemId }],
+        stages: [stage({ id: "a1", itemId: "a", name: "Idea", position: "a0" })],
+        cycles: [{ id: "c", periodStart }],
+        now,
+      })[0]!.longestDays;
+    // Made with its cycle, or ahead of it: since the cycle began, as before.
+    expect(Math.floor(waited("2026-11-30T18:30:00Z", null, "2026-12-01"))).toBe(22);
+    expect(Math.floor(waited("2026-11-20T06:30:00Z", null, "2026-12-01"))).toBe(22);
+    // Added on the 21st: two days, not 22.
+    expect(waited("2026-12-21T06:30:00Z", null, "2026-12-01")).toBe(2);
+    // Carried on into this cycle on the 21st: the row is new, the work isn't.
+    expect(Math.floor(waited("2026-12-21T06:30:00Z", "old", "2026-12-01"))).toBe(22);
+    // A one-time project's cycle has no start.
+    expect(waited("2026-12-21T06:30:00Z", null, null)).toBe(2);
+  });
+
   it("where items sit longest: one row per stage name, ignoring case (v3.0, R7)", () => {
     const now = new Date("2026-10-08T06:30:00Z");
     const rows = sitLongest({
       items: [
-        { id: "a", cycleId: "c", state: "open", createdAt: "2026-10-01T00:00:00Z" },
-        { id: "b", cycleId: "c", state: "open", createdAt: "2026-10-01T00:00:00Z" },
+        {
+          id: "a",
+          cycleId: "c",
+          state: "open",
+          createdAt: "2026-10-01T00:00:00Z",
+          carriedFromItemId: null,
+        },
+        {
+          id: "b",
+          cycleId: "c",
+          state: "open",
+          createdAt: "2026-10-01T00:00:00Z",
+          carriedFromItemId: null,
+        },
       ],
       stages: [
         stage({ id: "a1", itemId: "a", name: "Edit", position: "a0" }),
