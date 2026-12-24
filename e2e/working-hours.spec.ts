@@ -25,6 +25,7 @@ import {
   hideAndShow,
   withoutLiveUpdates,
 } from "./helpers";
+import { clearApprovals } from "./calm-day";
 import { dayHours, END_MARGIN, hhmm, LAST_MINUTE } from "./working-hours-day";
 
 /**
@@ -1202,6 +1203,8 @@ test("Clear Late: another panel stays open, Back leaves the page, a lost Undo is
 }, info) => {
   const email = person("staff", info);
   const other = person("half", info);
+  // Rows other checks left would push this one to the window's foot, under the message about the lost signal.
+  await clearApprovals();
   await resetAttendanceAndLeaveOf(other);
   const { id, dayId } = await lateWithNote(email);
   await rpcAs(other, PASSWORD, "attendance_start_day", {});

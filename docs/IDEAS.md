@@ -225,6 +225,8 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
+- **(Fixed 24 Dec 2026, `small-after-walk3`.)** **`working-hours.spec.ts` "Clear Late: another panel stays open, Back leaves the page, a lost Undo is offered again".** Red when it ran after refresh, windows-at-once, notifications, dashboards, task-page and lost-answer on one database (main 85b45bb5 and last-repairs 8cadeab5 alike); green by itself and on a fresh database. Rows those checks leave in Approvals push its row to the foot of the window, where the message "Couldn't reach MaxOff" lies over its Clear Late, and the mouse on the message keeps it there. The test now starts from an empty list (`clearApprovals`).
+
 - **(Fixed 24 Dec 2026, `reports-names`.)** **`owner-reports.spec.ts:45` [mobile] "the buttons above a report stand in one row": 0 buttons, 4 expected (local, 7 of 30 on `main` 15e57054, 6 of 30 on the branch).** They were counted and measured while the page was still being revealed (`expectSettled` now).
 - **(Fixed 24 Dec 2026, `your-answers`.)** **`where-work-is-stuck.spec.ts:252` [desktop] "a project unfolds its stages…": no "quick" steps.** Its Script, ticked after 30 minutes, was counted with the Script of the tests beside it in the same file, which took days: 2 of 2 with three workers, 0 with one. It has a stage name of its own now.
 - **(Fixed 24 Dec 2026, `small-fixes`; found by Soft's builder.)** **`drive-settings.spec.ts:288` "asks for one reconnect…": Google's access renewed twice, once expected.** The app: the daily check's second half used the account as read before the first had renewed it; only with received files waiting, which other tests left behind or not.
