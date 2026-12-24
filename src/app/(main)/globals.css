@@ -4,11 +4,18 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* A laptop as ARCHITECTURE §14.3 means it (`finePointer()`): a pointer that can rest on a thing, and no touch
-   anywhere, at a laptop's width. For what shows only on the row it points at; on a touch-screen laptop, a tablet
-   and a phone everything stays shown, since a finger can't point. */
+/* A laptop whose pointer is a mouse or a trackpad, with a touchscreen or without (owner 24 Dec 2026): for what
+   shows only on the row it points at (Settings' rows). On a tablet and a phone everything stays shown, since a
+   finger can't point. The keyboard's rules mean a laptop without touch (`finePointer()`, ARCHITECTURE §14.3). */
 @custom-variant pointing {
-  @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) and (min-width: 48rem) {
+  @media (hover: hover) and (pointer: fine) and (min-width: 48rem) {
+    @slot;
+  }
+}
+
+/* The same laptop when it has a touchscreen: a finger needs a button where the mouse needs none. */
+@custom-variant touch-laptop {
+  @media (hover: hover) and (pointer: fine) and (any-pointer: coarse) and (min-width: 48rem) {
     @slot;
   }
 }

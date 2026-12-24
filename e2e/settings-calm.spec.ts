@@ -19,6 +19,7 @@ import {
   USERS,
 } from "./helpers";
 import { wallClock } from "./run-state";
+import { fingerTap, touchLaptop } from "./touch-laptop";
 
 /**
  * The calm Settings (owner 23 Dec 2026):
@@ -236,7 +237,103 @@ test.describe("a list's rows", () => {
       await expect(icons).toHaveCSS("opacity", "1");
       await expect(icons).toHaveCSS("pointer-events", "auto");
       await expect(page.locator('[data-slot="row-sign"]').first()).toBeHidden();
+      await expect(page.locator('[data-slot="row-menu"]').first()).toBeHidden();
       await context.close();
+    });
+
+    test("a laptop with a touchscreen: quiet for the mouse, a ⋯ for a finger, all of it for the keyboard", async ({
+      playwright,
+      launchOptions,
+      baseURL,
+    }, info) => {
+      test.skip(info.project.name !== "desktop", "one check is enough");
+      const browser = await touchLaptop(playwright.chromium, launchOptions);
+      try {
+        const context = await browser.newContext({
+          baseURL: baseURL ?? "",
+          storageState: storageStateFor("owner"),
+          viewport: { width: 1280, height: 900 },
+        });
+        const page = await context.newPage();
+        const tap = (target: Locator, at?: { x: number }) => fingerTap(page, target, at);
+
+        await page.goto("/settings/task-types");
+        await hydrated(page);
+        expect(
+          await page.evaluate(
+            () =>
+              matchMedia("(hover: hover) and (pointer: fine) and (any-pointer: coarse)").matches,
+          ),
+        ).toBe(true);
+        const row = page.locator('li:has([data-slot="row-open"])').nth(1);
+        const opens = row.locator('[data-slot="row-open"]');
+        const name = ((await opens.getAttribute("aria-label")) ?? "").replace(/^Edit /, "");
+        const icons = row.locator('[data-slot="row-icons"]');
+        const menu = row.getByRole("button", { name: `Actions for ${name}` });
+        const archive = row.getByRole("button", { name: `Archive ${name}` });
+        const form = page.getByRole("dialog", { name: `Edit ${name}` });
+        const sheet = page.getByRole("dialog", { name, exact: true });
+        const closed = async () => {
+          await page.goBack();
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          await expect(page.getByRole("alertdialog")).toHaveCount(0);
+          await expect(page).toHaveURL(/\/settings\/task-types$/);
+        };
+
+        // Quiet, with a ⋯ of a finger's size where the icons are.
+        await page.mouse.move(2, 2);
+        await expect(icons).toHaveCSS("opacity", "0");
+        await expect(menu).toBeVisible();
+        expect(await menu.boundingBox()).toMatchObject({ width: 44, height: 44 });
+
+        // A finger: the ⋯ has the five actions; anywhere else is the row, never an icon nobody saw.
+        await tap(menu);
+        for (const action of ["Move up", "Move down", "Edit", "Archive", "Delete"]) {
+          const button = sheet.getByRole("button", { name: action, exact: true });
+          await expect(button).toBeVisible();
+          expect((await button.boundingBox())?.height, action).toBeGreaterThanOrEqual(44);
+        }
+        await closed();
+        const hidden = await archive.boundingBox();
+        await tap(row, { x: (hidden?.x ?? 0) + 8 });
+        await expect(form).toBeVisible();
+        await expect(page.getByRole("alertdialog")).toHaveCount(0);
+        await closed();
+        await tap(menu);
+        await sheet.getByRole("button", { name: "Edit", exact: true }).click();
+        await expect(form).toBeVisible();
+        await closed();
+
+        // The mouse: the icons under it, in the ⋯'s place; a finger may press the one it then sees.
+        await page.mouse.move(2, 2);
+        await row.hover({ position: { x: 20, y: 20 } });
+        await expect(icons).toHaveCSS("opacity", "1");
+        await expect(menu).toHaveCSS("opacity", "0");
+        await tap(archive);
+        await expect(page.getByRole("alertdialog")).toContainText(name);
+        await closed();
+
+        // The keyboard: the row, then its icons, then the next row; the ⋯ is no stop of its own.
+        await tap(page.getByRole("heading", { level: 1 }));
+        await opens.focus();
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Tab");
+        await expect(opens).toBeFocused();
+        await expect(icons).toHaveCSS("opacity", "1");
+        for (const label of ["Move %s up", "Move %s down", "Archive %s", "Delete %s"]) {
+          await page.keyboard.press("Tab");
+          await expect(
+            row.getByRole("button", { name: label.replace("%s", name), exact: true }),
+          ).toBeFocused();
+          await expect(icons).toHaveCSS("opacity", "1");
+        }
+        await page.keyboard.press("Tab");
+        await expect(
+          page.locator('li:has([data-slot="row-open"])').nth(2).locator('[data-slot="row-open"]'),
+        ).toBeFocused();
+      } finally {
+        await browser.close();
+      }
     });
   });
 
