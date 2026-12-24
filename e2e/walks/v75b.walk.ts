@@ -271,11 +271,9 @@ test("two-step sign-in, from off to off", async ({ page, browser }, info) => {
       );
       if (failed) left.push(name);
     };
-    await step("the switch", () =>
-      service
-        .from("members")
-        .update({ second_step_since: null })
-        .not("second_step_since", "is", null),
+    // These two alone: anybody else's is their own.
+    await step("their two-step sign-in", () =>
+      service.from("members").update({ second_step_since: null }).in("id", [owner.id, adminId]),
     );
     await step("the Owner's authenticator", () => removeApp(owner.id));
     await step("the walk's Admin's authenticator", () => removeApp(adminId));
