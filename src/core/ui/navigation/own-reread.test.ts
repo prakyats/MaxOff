@@ -255,6 +255,33 @@ describe("a re-read MaxOff starts by itself", () => {
     expect([here1.mock.calls.length, next.mock.calls.length]).toEqual([0, 1]);
   });
 
+  it("a signal that keeps hanging is asked a handful of times, and at once when it is back", async () => {
+    let back = false;
+    vi.stubGlobal("fetch", () => {
+      asked += 1;
+      if (back) return Promise.resolve(Response.json({ id: "local" }));
+      // Every question hangs until it is given up on, as `rereadPage` does after 8 s.
+      return new Promise((_, reject) => setTimeout(() => reject(new Error("given up")), 8_000));
+    });
+    const refresh = vi.fn();
+    rereadByItself(refresh);
+    await pass(120_000);
+    expect(asked).toBeGreaterThan(3);
+    expect(asked).toBeLessThanOrEqual(12);
+    // Back while two of them still hang.
+    rereadByItself(refresh);
+    await pass(ASK_AGAIN_MS + 1_000);
+    const before = asked;
+    back = true;
+    events.dispatchEvent(new Event("online"));
+    events.dispatchEvent(new Event("focus"));
+    await pass(0);
+    expect([asked - before, refresh.mock.calls.length]).toEqual([1, 1]);
+    // The old ones give up, and nothing more is asked.
+    await pass(60_000);
+    expect([asked - before, refresh.mock.calls.length]).toEqual([1, 1]);
+  });
+
   it("two at once are one, and the newest is the one made", async () => {
     const [first, second] = [vi.fn(), vi.fn()];
     rereadByItself(first);

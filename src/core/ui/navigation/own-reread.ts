@@ -33,9 +33,10 @@ type Options = {
 
 let owed: Owed | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
-/** Questions on their way, and when the last one left. */
+/** Questions on their way since the last return, and when the last one left. */
 let asks = 0;
 let askedAt = 0;
+let round = 0;
 let wait = 0;
 let looked = false;
 
@@ -45,8 +46,9 @@ const FIRST_LOOK_MS = 250;
 /** After no answer: 5 s, then twice as long each time, at most a minute. */
 export const NO_ANSWER_MS = 5_000;
 const NO_ANSWER_MAX_MS = 60_000;
-/** A question that hangs (a phone that fell asleep on it) doesn't hold up the read: another goes out beside it. */
+/** A question that hangs (a phone that fell asleep on it) doesn't hold up the read: one more goes out beside it. */
 export const ASK_AGAIN_MS = 2_000;
+const SAME_MOMENT_MS = 100;
 
 export function rereadByItself(refresh: () => void, options: Options = {}): void {
   if (!owed) {
@@ -77,6 +79,11 @@ export function useOwnReread({ overForms = false, everywhere = false }: Options 
 function soon(): void {
   if (document.visibilityState !== "visible") return;
   wait = 0;
+  // Those that still hang left on a signal that was gone. (A return says it twice: visible, and focus.)
+  if (performance.now() - askedAt > SAME_MOMENT_MS) {
+    round += 1;
+    asks = 0;
+  }
   void pay();
 }
 
@@ -104,11 +111,14 @@ async function pay(): Promise<void> {
   if (heldBack(owed)) return lookAgain();
   const since = performance.now() - askedAt;
   if (asks > 0 && since < ASK_AGAIN_MS) return again(ASK_AGAIN_MS - since);
+  // Two hang: whichever ends goes on from there, with the growing wait.
+  if (asks >= 2) return;
   asks += 1;
   askedAt = performance.now();
   // Whichever question is answered first makes the read; then nothing is owed, and the others end here.
   again(ASK_AGAIN_MS);
   const { page } = owed;
+  const mine = round;
   let held = false;
   const answer = await rereadPage(() => {
     if (!owed) return;
@@ -120,8 +130,9 @@ async function pay(): Promise<void> {
     settle();
     refresh();
   });
-  asks -= 1;
-  if (!owed) return;
+  if (mine === round) asks -= 1;
+  // Paid by another; or one from before the last return gave up, which says nothing about now.
+  if (!owed || (mine !== round && answer === "no-answer")) return;
   if (held) return lookAgain();
   // Another page meanwhile, with a re-read of its own.
   if (owed.page !== page) return pay();
