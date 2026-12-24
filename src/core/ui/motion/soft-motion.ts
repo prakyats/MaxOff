@@ -27,8 +27,9 @@ const ANSWER_MS = 150;
 /** Past this a list or a page is too much to look at piece by piece: it changes as before. */
 const MANY = 80;
 
-let still: MediaQueryList;
-const calm = () => still.matches;
+/** Less motion is asked for. Kept, not asked each time: asking makes the browser bring its styles up to date. */
+let less = false;
+const calm = () => less;
 
 /* ── What is moving now ─────────────────────────────────────────────────────────────────────── */
 
@@ -100,11 +101,14 @@ function keepOldPage(): void {
   const start = (arg?: ViewTransitionUpdateCallback | StartViewTransitionOptions | null) => {
     const update = typeof arg === "function" ? arg : arg?.update;
     // The installed app's own slide has its names and its time (`slide.ts`).
-    if (calm() || root.hasAttribute("data-nav-slide") || !update) return real(arg as never);
+    // So has the change between light and dark (`theme-fade.ts`).
+    const named = root.hasAttribute("data-nav-slide") || root.hasAttribute("data-theme-fade");
+    if (calm() || named || !update) return real(arg as never);
     if (oldPage !== null) return atOnce(update);
     const from = document.querySelector(ROUTE);
     // Hidden under the outline a tap drew: there is no old page to look at any more.
-    if (from?.checkVisibility() !== true) return atOnce(update);
+    if (from?.checkVisibility() !== true || document.querySelector(TAP_OUTLINE) !== null)
+      return atOnce(update);
     root.setAttribute(OLD_PAGE, "");
     const transition = real(() => {
       root.removeAttribute(OLD_PAGE);
@@ -116,7 +120,7 @@ function keepOldPage(): void {
     const stood = transition.ready.then(
       () =>
         void Promise.resolve().then(() => {
-          const to = document.querySelector(TAP_OUTLINE) ?? document.querySelector(ROUTE);
+          const to = document.querySelector(ROUTE);
           if (to === null || to === from || oldPage !== transition) {
             transition.skipTransition();
             return;
@@ -168,6 +172,8 @@ interface Words {
   at: number;
 }
 let tapped: Words | null = null;
+/** A laptop's width, kept as `less` is. */
+let wide = false;
 
 /** The words of a link that open a page of that name: read at the tap, before anything changes. */
 function wordsOf(link: Element): Words | null {
@@ -190,7 +196,7 @@ function wordsOf(link: Element): Words | null {
 
 /** The new page's title starts where its words were tapped, a laptop's only (a phone slides). */
 function fly(within: ParentNode): void {
-  if (tapped === null || !window.matchMedia("(width >= 48rem)").matches) return;
+  if (tapped === null || !wide) return;
   const gone = performance.now() - tapped.at;
   const title = within.querySelector("h1");
   if (title === null || gone > 1_500 || title.textContent?.trim() !== tapped.text) return;
@@ -351,30 +357,57 @@ function glide(places: Place[], scrolled = 0): void {
   }
 }
 
+const CONTROL = "a[href], button, summary, label, [role='tab']";
+/** What the finger is on, and where everything stood when it went down. */
+let pressed: { control: Element; words: Words | null; below: Place[]; scroll: number } | null =
+  null;
+
+/**
+ * Read when the finger goes down, not at the click: nothing has changed since the last picture then, so
+ * the browser has every place at hand. At the click the press itself has made the page's styles stale,
+ * and reading made a slow machine work them out twice before it could answer (measured, +200 ms).
+ */
+function onPress(event: PointerEvent): void {
+  const busy = moving.size > 0 || leaving.size > 0 || oldPage !== null;
+  land();
+  pressed = null;
+  if (calm() || busy || !event.isPrimary || event.button !== 0) return;
+  const control = event.target instanceof Element ? event.target.closest(CONTROL) : null;
+  if (control === null) return;
+  const link = control.closest("a[href]");
+  // A link takes the whole page with it, or a tab's part: nothing under it has a place to come from.
+  pressed = {
+    control,
+    words: link === null ? null : wordsOf(link),
+    below: link === null ? placesOf(following(control)) : [],
+    scroll: window.scrollY,
+  };
+}
+
 function onClick(event: MouseEvent): void {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-    return;
-  const target = event.target instanceof Element ? event.target : null;
-  const control = target?.closest("a[href], button, summary, label, [role='tab']") ?? null;
+  const down = pressed;
+  pressed = null;
   tap = null;
   tapped = null;
-  if (calm() || control === null) return;
-  const link = control.closest("a[href]");
-  if (link !== null) tapped = wordsOf(link);
-  if (control.closest("[aria-haspopup]") !== null) return;
+  if (down === null || calm() || event.defaultPrevented) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const control = event.target instanceof Element ? event.target.closest(CONTROL) : null;
+  if (control !== down.control) return;
+  tapped = down.words === null ? null : { ...down.words, at: performance.now() };
   const now = {
     at: performance.now(),
     path: window.location.pathname,
-    scroll: window.scrollY,
-    below: placesOf(following(control)),
+    scroll: down.scroll,
+    below: down.below,
   };
   tap = now;
+  const fold = control.closest("summary") === null ? null : control.closest("details");
+  if (now.below.length === 0 && fold === null) return;
   // React answers a tap before the next frame: what moved by then moved because of it.
   requestAnimationFrame(() => {
     if (tap !== now || calm() || window.location.pathname !== now.path) return;
     glide(now.below, window.scrollY - now.scroll);
-    const fold = control.closest("details");
-    if (control.closest("summary") !== null && fold?.open === true) {
+    if (fold?.open === true) {
       for (const part of fold.children) if (part.tagName !== "SUMMARY") fadeIn(part);
     }
   });
@@ -527,9 +560,10 @@ function onChange(records: MutationRecord[]): void {
   if (tabs.size > 1 && tabs.size <= MANY) glidePlate(tabs);
   const main = document.getElementById("main");
   for (const [target, { gone, came }] of places) {
-    // Moved, not gone.
-    for (const node of [...gone.keys()]) if (node.isConnected) gone.delete(node);
-    const here = came.filter((node) => node.isConnected && node.parentNode === target);
+    // Moved, not gone and not new (a line dragged to its place has its own movement).
+    const moved = new Set([...gone.keys()].filter((node) => node.isConnected));
+    for (const node of moved) gone.delete(node);
+    const here = came.filter((node) => node.parentNode === target && !moved.has(node));
     if (target === document.body) {
       for (const node of gone.keys()) seeOut(node);
       continue;
@@ -557,6 +591,8 @@ function change(target: Element, gone: Map<HTMLElement, Node | null>, came: HTML
     const drawn = lost.find((node) => node.dataset["slot"] === "tap-skeleton")?.firstElementChild;
     const page = document.querySelector(ROUTE)?.firstElementChild;
     if (drawn && page) reveal([drawn], [page]);
+    // That outline itself comes at once, as it did: it is there because the router was slow, and
+    // keeping the list in sight behind it cost a slow machine another 180 ms.
     return;
   }
   if (outlines.length > 0 && came.length > 0) return reveal(lost, came);
@@ -579,8 +615,15 @@ let installed = false;
 export function installSoftMotion(): void {
   if (installed || typeof Element.prototype.animate !== "function") return;
   installed = true;
-  still = window.matchMedia(REDUCED_MOTION_QUERY);
-  still.addEventListener("change", land);
+  const query = window.matchMedia(REDUCED_MOTION_QUERY);
+  less = query.matches;
+  query.addEventListener("change", () => {
+    less = query.matches;
+    land();
+  });
+  const laptop = window.matchMedia("(width >= 48rem)");
+  wide = laptop.matches;
+  laptop.addEventListener("change", () => (wide = laptop.matches));
   keepOldPage();
   watcher = new MutationObserver(onChange);
   watcher.observe(document.body, {
@@ -589,7 +632,8 @@ export function installSoftMotion(): void {
     attributes: true,
     attributeFilter: CHOSEN,
   });
-  for (const type of ["pointerdown", "keydown", "wheel"] as const) {
+  window.addEventListener("pointerdown", onPress, { capture: true, passive: true });
+  for (const type of ["keydown", "wheel"] as const) {
     window.addEventListener(type, land, { capture: true, passive: true });
   }
   document.addEventListener("click", onClick, { capture: true });

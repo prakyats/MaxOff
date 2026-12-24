@@ -160,18 +160,9 @@ function show(): void {
   if (heading) heading.textContent = title;
   node.append(copy);
   drawn = { node, origin: now.from, scrollY: window.scrollY };
-  const put = () => {
-    if (drawn?.node !== node) return;
-    main.append(node);
-    main.setAttribute("data-tap-skeleton", "");
-    window.scrollTo(0, 0);
-  };
-  // The screen tapped from fades above it as above any new page (`core/ui/motion/soft-motion.ts`,
-  // once that is loaded); never in place of the installed app's own slide.
-  const { dataset } = document.documentElement;
-  if (dataset["motion"] === "ready" && dataset["navSlide"] === undefined) {
-    document.startViewTransition(put);
-  } else put();
+  main.append(node);
+  main.setAttribute("data-tap-skeleton", "");
+  window.scrollTo(0, 0);
   cap = window.setTimeout(capReached, TASK_TAP_SKELETON_MAX_MS);
 }
 
