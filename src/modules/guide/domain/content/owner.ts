@@ -3264,11 +3264,11 @@ export const OWNER_GUIDE: Guide = {
         missingButtonTopic(
           "Almost every button is yours as the Owner. If one is missing, it usually depends on the step the item is at. A completed project is read-only until you Reopen it. Mark done is inside an open deliverable: at its foot once every stage is ticked, in its ⋯ before that. Add deliverable and Select deliverables are in the project's ⋯, or on its page when you run the client. Approve on a task appears only after the primary owner marks it done. On the client side, there is no New project on an Inactive client, and Activate appears only once an Admin is assigned. If the button should be there and is not, reload the app from Me.",
         ),
+        ...COMMON_HELP_TOPICS,
         twoStepTopic(
           "Your own phone broke, and nobody else can have it: add the key you kept to an authenticator app on the new one, and enter its code. If the key is gone too, or somebody may have the phone, one written step in Supabase signs you out everywhere and lets you in with your password. It is in MaxOff's two-step sign-in runbook: keep that page with the key, since this guide needs you signed in.",
           ['Tap "Copy the key" and keep it where you keep your passwords. A lost phone needs it.'],
         ),
-        ...COMMON_HELP_TOPICS,
       ],
     },
   ],

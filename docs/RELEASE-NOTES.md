@@ -4,7 +4,7 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## The next small release: Two-step sign-in is each person's own (`two-step-own`)
+## v4.27.0: Two-step sign-in is each person's own (`two-step-own`)
 
 **Not released yet.** One expand-only migration, of functions only. No new screen, no new permission. Two-step sign-in is off
 for everybody until they turn it on themselves: the release changes nothing about how anybody signs in.

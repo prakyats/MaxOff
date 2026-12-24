@@ -100,7 +100,6 @@ export const PAGES = [
   ["/settings/templates", LEADS],
   ["/settings/custom-fields", LEADS],
   ["/settings/drive", LEADS],
-  ["/settings/sign-in", ["owner"]],
   ["/notifications", ALL],
   ["/me", ALL],
   ["/me/guide", ALL],
@@ -112,7 +111,7 @@ export const PAGES = [
  * upload page, a refusal, and an old address that only leads to a page on the list.
  */
 export const NOT_LISTED =
-  /^\/($|login|second-step|forgot-password|set-password|auth|offline|upload|forbidden|open|\[\.\.\.|clients\/\[\w+\]\/(brand|projects)$)/;
+  /^\/($|login|second-step|forgot-password|set-password|auth|offline|upload|forbidden|open|\[\.\.\.|settings\/sign-in$|clients\/\[\w+\]\/(brand|projects)$)/;
 
 /**
  * The pages the permanent test keeps an eye on (`e2e/z-nothing-lost.spec.ts`): every address once for

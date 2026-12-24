@@ -1,6 +1,6 @@
-# two-step-own: handoff (the next small release)
+# two-step-own: handoff (v4.27.0)
 
-Branch `two-step-own`, on `your-answers` (v4.25.0). Nothing pushed. The owner on the walk of v4.22.0, 24 Dec 2026: "I don't want it
+Branch `two-step-own`, on `nothing-lost` (ee982384, with v4.26.0 in it). Nothing pushed. The owner on the walk of v4.22.0, 24 Dec 2026: "I don't want it
 to be like that. Everyone should be able to turn it off, on or off … it should be specific to them", and "Yes, Crew too". ADR-0019 is
 amended; WORKFLOWS §1c has the rule.
 

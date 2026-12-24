@@ -2545,8 +2545,8 @@ export const ADMIN_GUIDE: Guide = {
         missingButtonTopic(
           "Some buttons are the Owner’s: client states, assigning an Admin, deciding attendance, leave and expenses, final task approval, Task types and Thresholds. Others depend on the step: Approve appears only after the primary owner marks a task done; Edit task and Cancel task appear only on tasks you created or approve; a completed project is read-only until it is reopened; a deliverable’s button says Mark done only once every stage is ticked (sooner, it is in the deliverable’s own ⋯); Edit N in Select mode counts only open deliverables; and there is no New project on an Inactive client.",
         ),
-        twoStepTopic(),
         ...COMMON_HELP_TOPICS,
+        twoStepTopic(),
       ],
     },
   ],

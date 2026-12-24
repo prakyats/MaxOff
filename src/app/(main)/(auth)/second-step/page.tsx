@@ -14,8 +14,8 @@ export const metadata: Metadata = { title: "Two-step sign-in" };
 /**
  * The code of two-step sign-in (v7.5, ADR-0019): asked for once an authenticator app is set up, else the
  * app is set up here first. Three people come here: whoever's sign-in owes it (from anywhere,
- * `requireMember()`), whoever turns it on for themselves (`?setup=1`, from Me), and somebody with an app who sets a new password (Auth changes none without the code).
- * Anybody else goes home.
+ * `requireMember()`), whoever turns it on for themselves (`?setup=1`, from Me), and somebody with an app
+ * who sets a new password (Auth changes none without the code). Anybody else goes home.
  */
 export default async function SecondStepPage({
   searchParams,
