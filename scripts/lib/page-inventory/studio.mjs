@@ -35,6 +35,8 @@ const TEAM = /** @type {const} */ ([
   ["stayed", "Mishti Vaz", "staff"],
   ["onTime", "Nakul Gaitonde", "staff"],
   ["onTimeToo", "Ojas Mhatre", "staff"],
+  ["noSignal", "Parth Kunder", "staff"],
+  ["lateCleared", "Reva Salian", "staff"],
 ]);
 
 /** What is written by nobody in particular is written in the Owner's name. */

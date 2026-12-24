@@ -95,6 +95,30 @@ export async function makeDays(studio, { missed }) {
   await day(ids.absent, 0, { ...proposed, state: "approved", final_status: "absent", ...decided });
   await day(ids.proposed, 0, proposed);
   await day(ids.overtime, 0, { ...waiting, overtime_flag: true, overtime_reason: "Backups" });
+  // Late because the phone had no signal at ten: one still to be cleared, one cleared by the Owner.
+  const noSignal = {
+    ...waiting,
+    started_at: iso(-276),
+    late_minutes: 24,
+    offline_tried_at: iso(-303),
+    offline_clock_off_seconds: 0,
+    offline_in_time: true,
+  };
+  await day(ids.noSignal, 0, noSignal).catch(missed("a late start with no signal"));
+  await day(ids.lateCleared, 0, noSignal)
+    .then((late) => db.rpc(owner, "attendance_clear_late", { day_id: late.id }))
+    .catch(missed("a cleared late start"));
+  // Asked to stay late, on the first day ahead that takes it.
+  for (const ahead of [3, 4, 5, 6, 7]) {
+    const plan = await db
+      .rpc(owner, "attendance_stay_plan_set", {
+        member_id: ids.staff,
+        work_date: istDay(ahead),
+        until: istAt(istDay(ahead), "20:00"),
+      })
+      .catch(missed("a later day to stay on"));
+    if (plan) break;
+  }
   // One person with several days proposed absent: one line on the Owner's Today.
   for (const back of [1, 2, 3]) if (!isOff(-back)) await day(ids.proposed, -back, proposed);
 
