@@ -105,8 +105,20 @@ describe("Tick ‹stage› on N with groups (6b)", () => {
   it("keeps the same name in two groups apart where an item waits longest", () => {
     const rows = sitLongest({
       items: [
-        { id: "i1", cycleId: "c", state: "open", createdAt: "2026-10-01T00:00:00Z" },
-        { id: "i2", cycleId: "c", state: "open", createdAt: "2026-10-01T00:00:00Z" },
+        {
+          id: "i1",
+          cycleId: "c",
+          state: "open",
+          createdAt: "2026-10-01T00:00:00Z",
+          carriedFromItemId: null,
+        },
+        {
+          id: "i2",
+          cycleId: "c",
+          state: "open",
+          createdAt: "2026-10-01T00:00:00Z",
+          carriedFromItemId: null,
+        },
       ],
       stages: [
         stage({ id: "1", itemId: "i1", name: "Edit", groupLabel: "Phase A", groupPosition: "a" }),

@@ -484,7 +484,7 @@ Only **client project items** carry revenue. Staff tasks never do.
 
 Plus two lists: **who is loaded this week** (open and overdue tasks per person, from visible tasks only — workload, never a rating) and **where items sit longest** (the slowest stage, e.g. "8 reels waiting at Edit").
 
-**The item KPIs are built in 7.4** (owner decision 2026-10-01, kickoff 7 decision 25; 6.3 built the task KPIs): **On time** and **Cycle progress** as defined above, and **where items sit longest** = the open items grouped by their **first unticked stage**, each with a count and the median days waiting (since the previous stage's tick, or the cycle's start). Items without stages are left out of that list.
+**The item KPIs are built in 7.4** (owner decision 2026-10-01, kickoff 7 decision 25; 6.3 built the task KPIs): **On time** and **Cycle progress** as defined above, and **where items sit longest** = the open items grouped by their **first unticked stage**, each with a count and the median days waiting (since the previous stage's tick; with none, since the cycle's start or since it was made, whichever is later, work carried on since the cycle's start: owner, 24 Dec 2026). Items without stages are left out of that list.
 
 **Not in an Admin's report, ever:** money, attendance, leave, anyone's history outside their scope, saved snapshots, and the AI export. An Admin sees **work**; the Owner sees **people and money**. Attendance and leave are the Owner's decision, so handing an Admin that record would give them a judgement they have no authority over.
 
