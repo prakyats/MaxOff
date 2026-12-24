@@ -138,6 +138,19 @@ html[data-theme-fade] {
   }
 }
 
+/* A band that comes to the foot of the screen (no connection, a new version). */
+@media (prefers-reduced-motion: no-preference) {
+  :is([data-slot="offline-banner"], [data-slot="app-updated"], [data-slot="signed-out-notice"]) {
+    animation: band-in var(--motion-base) var(--motion-soft);
+  }
+}
+@keyframes band-in {
+  from {
+    opacity: 0;
+    translate: 0 50%;
+  }
+}
+
 /* A message at the foot. */
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
   transition-duration: var(--motion-slow);

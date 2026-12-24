@@ -299,7 +299,25 @@ interface Place {
   top: number;
   left: number;
 }
-let tap: { at: number; path: string; scroll: number; below: Place[] } | null = null;
+let tap: {
+  at: number;
+  path: string;
+  /** The view it was made on: another one in the address is this tap's own answer, however late. */
+  search: string;
+  answered: number;
+  scroll: number;
+  below: Place[];
+} | null = null;
+
+/** Whether what changes now is what the last tap asked for. */
+function answersTap(): boolean {
+  if (tap === null || window.location.pathname !== tap.path) return false;
+  const now = performance.now();
+  if (now - tap.at < ANSWER_MS) return true;
+  if (window.location.search === tap.search) return false;
+  if (tap.answered === 0) tap.answered = now;
+  return now - tap.answered < ANSWER_MS;
+}
 
 /** Everything that follows `from`, level by level, up to the page or the window it stands in. */
 function following(from: Element): Element[] {
@@ -397,6 +415,8 @@ function onClick(event: MouseEvent): void {
   const now = {
     at: performance.now(),
     path: window.location.pathname,
+    search: window.location.search,
+    answered: 0,
     scroll: down.scroll,
     below: down.below,
   };
@@ -597,7 +617,7 @@ function change(target: Element, gone: Map<HTMLElement, Node | null>, came: HTML
   }
   if (outlines.length > 0 && came.length > 0) return reveal(lost, came);
   if (target.matches("ul, ol") && lost.length + came.length > 0) return relist(target, gone, came);
-  const answers = tap !== null && performance.now() - tap.at < ANSWER_MS;
+  const answers = answersTap();
   // A tab's page: the old part gave way to a new one, or to its outline.
   if (lost.length > 0 && came.length > 0 && (fresh.length > 0 || answers)) {
     came
