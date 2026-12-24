@@ -16,6 +16,7 @@ import {
   storageStateFor,
   taskTypeId,
   USERS,
+  withoutLiveUpdates,
 } from "./helpers";
 
 /**
@@ -188,6 +189,9 @@ async function noTapFetches(
   /** This one's lines, first in its ⋯, that open no window here though they do elsewhere. */
   inPlace: readonly string[] = [],
 ): Promise<void> {
+  // Only its own requests count: a live update from whatever runs beside it reads the screen again, and its links'
+  // files come ahead with that.
+  await withoutLiveUpdates(page);
   await open(page, path);
   const asked: string[] = [];
   page.on("request", (request) => {

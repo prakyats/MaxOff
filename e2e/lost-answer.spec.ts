@@ -475,6 +475,8 @@ test.describe("back while it is being sent", () => {
 
 test.describe("Me's profile", () => {
   test.use({ storageState: storageStateFor("staff") });
+  // One person's one phone number: side by side, each took the other's away.
+  test.describe.configure({ mode: "default" });
 
   test("in its sheet, closed with the cross after a lost save: Me is read again and shows what there is", async ({
     page,

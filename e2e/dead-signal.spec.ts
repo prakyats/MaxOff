@@ -7,7 +7,7 @@ import {
   answerStartPrompt,
   chooseTaskType,
   hideAndShow,
-  hydrated,
+  pageLive,
   resetAttendanceAndLeave,
   signIn,
   startPrompt,
@@ -77,7 +77,8 @@ const FORMS = [
 for (const [name, signal] of Object.entries(DEAD)) {
   for (const { role, path, opens, field } of FORMS) {
     test.describe(`${opens}, ${name}`, () => {
-      test.use({ storageState: storageStateFor(role) });
+      // Its requests are counted: held up by the app's service worker, one can go unseen.
+      test.use({ storageState: storageStateFor(role), serviceWorkers: "block" });
 
       test("coming back to MaxOff leaves the page and the words, and reads it again later", async ({
         page,
@@ -87,7 +88,7 @@ for (const [name, signal] of Object.entries(DEAD)) {
         await page.clock.install();
         await page.goto(path);
         await answerStartPrompt(page);
-        await hydrated(page);
+        await pageLive(page);
         await mark(page);
         await page.getByRole("button", { name: opens }).filter({ visible: true }).first().click();
         const form = page.getByRole("dialog", { name: opens });
@@ -145,7 +146,7 @@ test.describe("My Day before Start day", () => {
           day: "stop",
         });
         await page.goto("/my-day");
-        await hydrated(page);
+        await pageLive(page);
         await mark(page);
         const start = startPrompt(page).locator('[data-slot="start-day"]');
         await expect(start).toBeVisible();
@@ -171,7 +172,7 @@ test.describe("My Day before Start day", () => {
 
 /** MaxOff was updated while this tab was put away: it answers, and with another version. */
 test.describe("back with a signal, on a newer MaxOff", () => {
-  test.use({ storageState: storageStateFor("owner") });
+  test.use({ storageState: storageStateFor("owner"), serviceWorkers: "block" });
 
   test("nothing typed: it is read as ever; with typed words the page stays, and the notice offers the reload", async ({
     page,
@@ -180,7 +181,7 @@ test.describe("back with a signal, on a newer MaxOff", () => {
     await page.clock.install();
     await page.goto("/clients");
     await answerStartPrompt(page);
-    await hydrated(page);
+    await pageLive(page);
     await mark(page);
     const notice = page.locator('[data-slot="app-updated"]');
     await page.route("**/api/deployment", (route) =>
@@ -236,7 +237,7 @@ test.describe("after a lost answer, a phone shows the line with its Retry, and t
           await page.setViewportSize({ width: 375, height });
           await page.goto("/tasks");
           await answerStartPrompt(page);
-          await hydrated(page);
+          await pageLive(page);
           await page.getByRole("button", { name: "New task" }).click();
           const form = page.locator('[data-slot="task-form-dialog"]');
           await chooseTaskType(page, form, "Normal");
@@ -262,7 +263,7 @@ test.describe("after a lost answer, a phone shows the line with its Retry, and t
           await page.setViewportSize({ width: 375, height });
           await page.goto("/leave");
           await answerStartPrompt(page);
-          await hydrated(page);
+          await pageLive(page);
           await page.getByRole("button", { name: "Request leave" }).first().click();
           const form = page.getByRole("dialog", { name: "Request leave" });
           await form.getByLabel("Reason (optional)").fill("Never sent");
