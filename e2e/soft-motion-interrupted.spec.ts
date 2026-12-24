@@ -58,7 +58,10 @@ async function nothingLeft(page: Page) {
   await expect
     .poll(() =>
       page.evaluate(
-        () => document.getAnimations().filter((one) => one.constructor === Animation).length,
+        () =>
+          document
+            .getAnimations()
+            .filter((one) => one.constructor === Animation && one.playState === "running").length,
       ),
     )
     .toBe(0);
@@ -128,4 +131,28 @@ test("a panel: closed while it still comes in, and opened again", async ({ page 
   await expect(page, "one step back, never two").toHaveURL(/\/people\/[0-9a-f-]+$/);
   await history.click();
   await expect(panel).toBeVisible();
+});
+
+test("a button that is still on its way takes the click that meets it", async ({ page }) => {
+  await open(page, "/settings");
+  // A part that opens above a button, as a date field does above Save: 60 px of way.
+  await page.evaluate(() => {
+    const scene = document.createElement("div");
+    scene.innerHTML = `<button id="opens" type="button">Opens</button>
+      <div id="part" hidden style="height:60px"></div>
+      <button id="below" type="button" style="display:block;height:24px;width:200px">Below</button>`;
+    document.querySelector("#main")!.prepend(scene);
+    const find = (id: string) => document.getElementById(id)!;
+    find("opens").addEventListener("click", () => find("part").removeAttribute("hidden"));
+    find("below").addEventListener("click", () => find("below").setAttribute("data-hit", ""));
+  });
+  await page.locator("#opens").click();
+  await inTheMiddle(page);
+  const box = (await page.locator("#below").boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(120);
+  await page.mouse.up();
+  await expect(page.locator("#below")).toHaveAttribute("data-hit", "");
+  await nothingLeft(page);
 });

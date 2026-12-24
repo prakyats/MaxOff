@@ -69,14 +69,45 @@ const FAR_PX = 240;
 const fadeIn = (element: Element, duration: number = MOTION.base) =>
   move(element, [{ opacity: 0 }, {}], duration);
 
-/** Every movement is over: the screen is what it was going to be. */
-function land(): void {
+/** What moves under a finger stands still there until it lifts: `let go` puts it in its place. */
+const held = new Set<Animation>();
+let lifting: number | undefined;
+
+/** The click has been made where the finger was: what stood still for it goes to its place. */
+function letGo(): void {
+  window.clearTimeout(lifting);
+  for (const animation of held) {
+    if (animation instanceof CSSAnimation) animation.finish();
+    else animation.cancel();
+  }
+  held.clear();
+}
+
+const carries = (animation: Animation, pressed: Element | null) =>
+  pressed !== null &&
+  animation.effect instanceof KeyframeEffect &&
+  animation.effect.pseudoElement === null &&
+  animation.effect.target?.contains(pressed) === true &&
+  // A fade doesn't move anything from under a finger: it is simply over.
+  animation.effect.getKeyframes().some((frame) => "transform" in frame);
+
+/**
+ * Every movement is over: the screen is what it was going to be. All but what the finger is on: moved
+ * away from under it, its click would land beside it (25 Dec 2026, "Save" in Set dates, 3 of 10).
+ */
+function land(pressed: Element | null = null): void {
+  letGo();
   if (oldPage !== null && !stands) hurried = true;
   else {
     oldPage?.skipTransition();
     oldPage = null;
   }
-  for (const animation of [...moving]) animation.cancel();
+  for (const animation of [...moving]) {
+    if (carries(animation, pressed)) {
+      animation.pause();
+      held.add(animation);
+    } else animation.cancel();
+  }
   moving.clear();
   for (const element of [...leaving]) element.remove();
   leaving.clear();
@@ -399,7 +430,7 @@ let pressed: { control: Element; words: Words | null; below: Place[]; scroll: nu
  */
 function onPress(event: PointerEvent): void {
   const busy = moving.size > 0 || leaving.size > 0 || oldPage !== null;
-  land();
+  land(event.target instanceof Element ? event.target : null);
   settleWindow(event);
   pressed = null;
   if (calm() || busy || !event.isPrimary || event.button !== 0) return;
@@ -512,10 +543,15 @@ function settleWindow(event: PointerEvent): void {
     .flatMap((node) => node.getAnimations())
     .filter((one) => one instanceof CSSAnimation && one.playState === "running");
   if (coming.length === 0) return;
-  for (const animation of coming) animation.finish();
   const inside =
     event.target instanceof Element &&
     event.target.closest('[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]');
+  for (const animation of coming) {
+    if (inside) {
+      animation.pause();
+      held.add(animation);
+    } else animation.finish();
+  }
   if (!inside) event.stopImmediatePropagation();
 }
 
@@ -700,8 +736,19 @@ export function installSoftMotion(): void {
   });
   window.addEventListener("pointerdown", onPress, { capture: true, passive: true });
   for (const type of ["keydown", "wheel"] as const) {
-    window.addEventListener(type, land, { capture: true, passive: true });
+    window.addEventListener(type, () => land(), { capture: true, passive: true });
   }
+  // A finger's click comes a moment after it lifts; without one (a scroll, a swipe) it is over too.
+  for (const type of ["pointerup", "pointercancel"] as const) {
+    window.addEventListener(
+      type,
+      () => {
+        if (held.size > 0) lifting = window.setTimeout(letGo, 60);
+      },
+      { capture: true, passive: true },
+    );
+  }
+  window.addEventListener("click", letGo, { capture: true });
   // The browser's own Back in the middle of a page change. Not before the page stands: that step back is
   // the change itself (`slideBack`); nor a window on its way out: closing it steps back too.
   window.addEventListener("popstate", () => {

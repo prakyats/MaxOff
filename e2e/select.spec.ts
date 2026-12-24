@@ -3,6 +3,7 @@ import { type Page } from "@playwright/test";
 import { addISTDays, istInstant, todayIST } from "../src/core/time";
 import { expect, test } from "./fixtures";
 import {
+  animationsSettled,
   hydrated,
   memberIdOf,
   removeTasksTitled,
@@ -89,6 +90,8 @@ test.describe("on a phone: a nested bottom sheet", () => {
     const sheet = page.locator('[data-slot="select-sheet"]');
     const title = sheet.getByRole("heading", { name: "Kind of leave" });
     await expect(title).toBeVisible();
+    // It comes up from the foot of the phone: the title's place is read once it stands.
+    await animationsSettled(page);
 
     // A short slow pull springs back.
     const start = (await title.boundingBox())!;
@@ -110,6 +113,8 @@ test.describe("on a phone: a nested bottom sheet", () => {
     // ...and from a row, which it never picks.
     await trigger.click();
     const row = sheet.getByRole("option", { name: "Half day", exact: true });
+    await expect(row).toBeVisible();
+    await animationsSettled(page);
     const at = (await row.boundingBox())!;
     await touchDrag(page, at.x + at.width / 2, at.y + at.height / 2, 200);
     await expect(sheet).toBeHidden();
