@@ -19,7 +19,10 @@ const HOLE = "¤";
  *   whose buttons named by data ("Lamp reel two") are all proved
  */
 
-/** Methods that stay in the browser: JavaScript's own, the page's, the router's and the table's. */
+/**
+ * Methods that stay in the browser: JavaScript's own, the page's, the router's and the table's, and
+ * `ahead` (core/ui/lazy/tap-part.tsx), which only fetches a window's code before the tap.
+ */
 const METHODS = new Set(
   (
     "map filter find findIndex findLast some every includes indexOf lastIndexOf slice splice push pop shift unshift concat join sort toSorted reverse " +
@@ -31,7 +34,7 @@ const METHODS = new Set(
     "addEventListener removeEventListener requestAnimationFrame cancelAnimationFrame setTimeout clearTimeout matchMedia getComputedStyle " +
     "getItem setItem removeItem back forward refresh prefetch replaceState pushState " +
     "previousPage nextPage setPageIndex setPageSize setSorting setGlobalFilter toggleSorting getToggleSortingHandler getColumn setFilterValue getFilterValue getState " +
-    "abort bind call apply isInteger isFinite checkVisibility randomUUID"
+    "abort bind call apply isInteger isFinite checkVisibility randomUUID ahead"
   ).split(" "),
 );
 /** Bare names of the browser and of React that stay in the browser. */

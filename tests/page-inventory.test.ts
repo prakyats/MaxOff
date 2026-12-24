@@ -629,12 +629,14 @@ describe("buttons proved to only change the screen", () => {
 import { approve } from "./actions";
 import { look, save } from "./save";
 import { Line, Risky, Row, Told, Twice } from "./ui";
+const Later = tapPart(() => import("./later"));
 export function Screen({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   const show = () => { look(); setOpen(true); };
   return (<div>
     <button onClick={() => setOpen(true)}>Edit details</button>
     <button onClick={show}>Review</button>
+    <button onClick={() => { setOpen(true); Later.ahead(); }}>New project</button>
     <button onClick={() => { setOpen(false); approve(id); }}>Approve</button>
     <button onClick={() => save()}>Keep it</button>
     <button onClick={() => { setOpen(true); }} type="submit">Send in</button>
@@ -658,6 +660,7 @@ export function Screen({ id }: { id: string }) {
   it("presses what only sets the screen's state, through a function, a prop or a read", () => {
     expect(named("Edit details")).toBe(true);
     expect(named("Review")).toBe(true);
+    expect(named("New project")).toBe(true);
     expect(named("Look", "row-open")).toBe(true);
     expect(named("Lamp reel two", undefined, "line")).toBe(true);
   });

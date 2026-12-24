@@ -248,6 +248,12 @@ export async function makeRows(studio, { log = () => {} } = {}) {
       reason: "The logo is the old one",
     })
     .catch(missed("deliverable sent back"));
+  // A deliverable waits at its stage from the day it was made (or its month began): these were made
+  // five weeks ago, or nothing would ever be stuck.
+  const long = istAt(istDay(-35), "10:00");
+  for (const id of [ids.project, ids.projectOwn, ids.projectHeld]) {
+    await db.update(`project_items?project_id=eq.${id}`, { created_at: long });
+  }
   // Late, today, this week, later; five to eight have no date (the "needs a date" card).
   const planned = /** @type {const} */ ([
     ["Lamp reel two", -2],
