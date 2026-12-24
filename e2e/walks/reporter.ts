@@ -39,10 +39,14 @@ export function clean(text: string): string {
   return scrubString(own(first.replace(/^Expect "([\w. ]+)"/, "Expect $1"))).slice(0, 200);
 }
 
-/** The deepest failed step of the test's own. */
-export function failedStep(steps: readonly TestStep[]): TestStep | undefined {
-  const failed = steps.find((step) => step.error !== undefined && step.category !== "hook");
-  return failed ? (failedStep(failed.steps) ?? failed) : undefined;
+/** Where a test failed: the deepest step of each failure of its own, a soft one too. */
+export function failedSteps(steps: readonly TestStep[]): TestStep[] {
+  return steps
+    .filter((step) => step.error !== undefined && step.category !== "hook")
+    .flatMap((step) => {
+      const deeper = failedSteps(step.steps);
+      return deeper.length > 0 ? deeper : [step];
+    });
 }
 
 export default class WalkReporter implements Reporter {
@@ -74,10 +78,13 @@ export default class WalkReporter implements Reporter {
     const where = `[${test.parent.project()?.name ?? ""}] › ${relative(this.root, test.location.file)}:${test.location.line}`;
     this.say(`  ${mark}  ${where} › ${test.title} (${(result.duration / 1000).toFixed(1)}s)`);
     if (outcome !== "failed") return;
-    const step = failedStep(result.steps);
-    const at = step?.location ?? result.error?.location;
-    this.say(`       stopped at: ${step ? clean(step.title) : result.status}`);
-    if (at) this.say(`       ${relative(this.root, at.file)}:${at.line}`);
+    const steps = failedSteps(result.steps);
+    for (const { title, location } of steps.length > 0
+      ? steps
+      : [{ title: result.status, location: result.error?.location }]) {
+      this.say(`       stopped at: ${clean(title)}`);
+      if (location) this.say(`       ${relative(this.root, location.file)}:${location.line}`);
+    }
   }
 
   onError(error: { message?: string }): void {
