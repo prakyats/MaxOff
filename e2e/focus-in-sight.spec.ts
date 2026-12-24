@@ -114,3 +114,16 @@ test("Shift+Tab up a long page and the task page: never under the top bar or Wor
   expect(moved.filter((by) => by !== 0)).toEqual([]);
   await removeTasksTitled(title);
 });
+
+test("a 1280 px laptop at 200 %: Tab never stops behind the bottom bar or what floats over it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 400 });
+  for (const url of ["/calendar?view=month", "/me/guide", "/tasks"]) {
+    await page.goto(url);
+    await hydrated(page);
+    const down = await covered(page, "Tab", 60);
+    expect(down.met, url).toBeGreaterThan(5);
+    expect(down.hidden, url).toEqual([]);
+  }
+});
