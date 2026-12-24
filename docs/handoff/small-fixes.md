@@ -1,6 +1,6 @@
 # small-fixes: handoff (24 Dec 2026)
 
-Branch `small-fixes` (built as `steady-tests`), v4.22.1, on security C (v4.22.0) and `walk-quiet`. Tests that turned red by chance, each measured on `main` first (30 rounds, Chrome 153, one worker). Two were the app's own small faults; two more come from the Owner's walk of v4.17.1. No migration.
+Branch `small-fixes` (built as `steady-tests`), v4.22.1, on security C (v4.22.0) and `walk-quiet`. Tests that turned red by chance, each measured on `main` first (30 rounds, Chrome 153, one worker). Two were the app's own small faults; two more come from the Owner's walk of v4.17.1. One migration, security C's (`v75_refusals_not_counted`: it takes a morning job off the schedule).
 
 **App changes (six):**
 1. **The daily Drive check renews Google's access once** (`core/drive/server.ts`). Its second half, the files received by upload link, used the account as read before the first half had renewed it, and renewed it again, once a batch of 200. It reads the account once files are due, and only for files of that very account. Harmless before (a renewal never replaces the long-lived key), but an account replaced in those seconds could have had its predecessor's files marked "Removed in Drive". One database read more a batch, only when files are due.
