@@ -1223,11 +1223,34 @@ export async function dockTop(page: Page): Promise<number> {
 export async function animationsSettled(page: Page): Promise<void> {
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => {
+      // One that follows the page's scroll, not the clock, has no end to wait for (Soft's fade
+      // under the bell).
+      if (animation.timeline !== document.timeline) return true;
       const iterations = animation.effect?.getComputedTiming().iterations;
       return iterations === Infinity || animation.playState !== "running";
     }),
   );
 }
+
+/** Whether this window has Soft, the laptop's look (ADR-0021): there the menu and the bell float. */
+export const inSoft = (page: Page): Promise<boolean> =>
+  page.evaluate(
+    () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-gap")) > 0,
+  );
+
+/**
+ * What a quiet button's fill draws as on this spot: nothing in the look phones and tablets have,
+ * a light see-through fill in the laptop's (Soft, ADR-0021). Never the solid of a commit.
+ */
+export const quietFill = (button: Locator): Promise<string> =>
+  button.evaluate((element) => {
+    const probe = document.createElement("span");
+    probe.style.backgroundColor = "var(--button-fill)";
+    element.parentElement?.append(probe);
+    const fill = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return fill;
+  });
 
 /** Where the page is scrolled to, once it has stood still for ten frames. */
 export const scrollPlace = (page: Page): Promise<number> =>
@@ -2181,4 +2204,26 @@ export async function loseCode(page: Page, mark: string) {
       lose = false;
     },
   };
+}
+
+type Clip = { x: number; y: number; width: number; height: number };
+/** A picture of the window, or a part of it, as red, green and blue, read in the page itself (no image library). */
+export async function pixels(page: Page, clip?: Clip): Promise<Uint8Array> {
+  const png = (await page.screenshot({ animations: "allow", ...(clip && { clip }) })).toString(
+    "base64",
+  );
+  const read = await page.evaluate(async (png) => {
+    const image = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${png}`)).blob(),
+    );
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const draw = canvas.getContext("2d")!;
+    draw.drawImage(image, 0, 0);
+    const { data } = draw.getImageData(0, 0, image.width, image.height);
+    let text = "";
+    for (let at = 0; at < data.length; at += 4)
+      text += String.fromCharCode(data[at]!, data[at + 1]!, data[at + 2]!);
+    return btoa(text);
+  }, png);
+  return new Uint8Array(Buffer.from(read, "base64"));
 }

@@ -52,8 +52,11 @@ export default function Loading() {
             <Skeleton className="size-4 shrink-0" />
           </div>
         ))}
-        <div aria-hidden className="flex justify-end">
-          <Skeleton className="rounded-control h-11 w-full md:h-8 md:w-36" />
+        <div
+          aria-hidden
+          className="soft:border soft:border-transparent soft:p-1.5 flex justify-end"
+        >
+          <Skeleton className="rounded-control h-11 w-full md:h-(--button-h) md:w-36" />
         </div>
         <span className="sr-only">Loading Thresholds</span>
       </div>

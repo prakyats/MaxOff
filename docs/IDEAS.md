@@ -556,3 +556,10 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **24 Dec 2026, from v7.2's look at large text (not built; on main too), a phone set to 200 %:**
   1. **A message's icon lies over its first letter**, and its words stay small (the toasts, everywhere).
   2. **"Live" and "Not decided" run a few pixels past their day's box** in End of day's and a person's calendar.
+
+## Soft, v4.26.0 (24 Dec 2026)
+- **The laptop's styles wait for no phone:** `soft.css` and the `soft:` classes are 6 KB of the one stylesheet, so a phone reads them too (first paint 10 to 30 ms later on a phone made six times slower, until the file is stored). A file of its own with the laptop's `media` would take that away.
+- **A task's title of about 40 to 48 letters** takes two lines at 1280 px in Soft (30 px letters) while its loading outline draws one, so the page moves down 36 px as the task comes in. Without Soft the same happens from about 48 letters. The list that opens the task knows the title: the outline could take its line count from there.
+- **The green Approve under the mouse, in light:** it gets paler, and its words read at 4.4 to 1 instead of 4.5 (the same without Soft). A darker green under the mouse would do.
+- **A very low window** (under about 460 px, or a laptop at 175 %): the menu scrolls, and its scrollbar cuts "Approvals" beside a number of two digits (the same without Soft).
+- **Client work, By Admin, at 1280 px:** with "· 2 from earlier" the first count breaks: its dot stands alone above "2 Overdue", and "On track" reaches 5 px into the card's edge room. Older than Soft, the same in both looks. The four counts could stand two by two there.

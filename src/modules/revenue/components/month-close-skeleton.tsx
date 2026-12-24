@@ -75,7 +75,7 @@ export function MonthCloseSkeleton() {
         </div>
       </div>
       <StickyActions>
-        <Skeleton aria-hidden className="h-11 w-full rounded-lg md:h-8 md:w-60" />
+        <Skeleton aria-hidden className="h-11 w-full rounded-lg md:h-(--button-h) md:w-60" />
       </StickyActions>
       <span className="sr-only">Loading the month</span>
     </div>

@@ -134,7 +134,7 @@ export function TemplateManager({
               return (
                 <li key={template.id} data-slot="task-template" className={SETTINGS_ROW}>
                   <div className={cn("flex min-w-0 flex-col gap-0.5", CARD_ROW_TITLE)}>
-                    <span className="text-sm font-medium break-words">{template.name}</span>
+                    <span className="text-name break-words">{template.name}</span>
                     <span className="text-muted-foreground text-xs break-words">
                       {line(template)}
                     </span>

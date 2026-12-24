@@ -68,14 +68,17 @@ export function OwnClaimsList({
     >
       <span className="flex min-w-0 flex-1 flex-col @min-[38rem]/list:contents">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 font-medium break-words">{claim.note}</span>
+          <span className="text-name min-w-0 break-words">{claim.note}</span>
           {claim.state === "submitted" ? <WaitingSign /> : null}
         </span>
-        <span data-slot="claim-detail" className="text-muted-foreground min-w-0 break-words">
+        <span
+          data-slot="claim-detail"
+          className="text-muted-foreground min-w-0 text-(length:--fact-size) leading-(--fact-line) break-words"
+        >
           {ownClaimDetail(claim, today)}
         </span>
       </span>
-      <span data-slot="claim-amount" className="shrink-0 text-right font-medium tabular-nums">
+      <span data-slot="claim-amount" className="text-name shrink-0 text-right tabular-nums">
         {formatRupees(claim.amount)}
       </span>
     </PlainRow>

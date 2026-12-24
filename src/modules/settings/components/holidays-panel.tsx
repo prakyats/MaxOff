@@ -48,7 +48,7 @@ export function HolidaysPanel({ holidays, today }: { holidays: Holiday[]; today:
               <h2 className="text-muted-foreground text-sm font-medium">{year.year}</h2>
               <ul
                 data-slot="holiday-list"
-                className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border"
+                className="border-border divide-border bg-card shadow-raised rounded-tile divide-y border"
               >
                 {year.holidays.map((holiday) => (
                   <li
@@ -57,7 +57,7 @@ export function HolidaysPanel({ holidays, today }: { holidays: Holiday[]; today:
                     className="flex min-h-14 items-center justify-between gap-3 px-4 py-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium break-words">{holiday.name}</p>
+                      <p className="text-name break-words">{holiday.name}</p>
                       <p className="text-muted-foreground text-xs">
                         {holiday.day}
                         {isUpcoming(holiday, today) ? "" : " · past"}

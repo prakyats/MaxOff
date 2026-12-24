@@ -182,7 +182,7 @@ export function ItemList({
             data-group={group.key}
             className="flex min-w-0 flex-col gap-2"
           >
-            <h2 id={`items-${group.key}`} className="text-sm font-semibold">
+            <h2 id={`items-${group.key}`} className="text-group font-semibold">
               {group.label}
               <span className="text-muted-foreground font-normal"> · {group.rows.length}</span>
             </h2>

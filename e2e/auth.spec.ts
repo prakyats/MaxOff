@@ -279,10 +279,12 @@ test("signed out with a form open over the page: the notice closes nothing, and 
   await notice.getByText("You're signed out").click();
   await expect(name).toHaveValue("Typed before");
 
-  // Back from another app a minute later, the page asks for nothing by itself: the words stay.
+  // Back from another app a minute later, the page asks for nothing by itself: the words stay. A read ahead of
+  // a link is not that, and on a busy machine the last ones leave as late as here.
   const asked: string[] = [];
   page.on("request", (request) => {
-    if (request.headers().rsc === "1") asked.push(request.url());
+    const { rsc, "next-router-prefetch": ahead } = request.headers();
+    if (rsc === "1" && !ahead) asked.push(request.url());
   });
   await page.clock.fastForward(60_000);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));

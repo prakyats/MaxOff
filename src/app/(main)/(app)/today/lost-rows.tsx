@@ -69,7 +69,7 @@ export function LostRows<P extends object>({
       <Button
         type="button"
         variant="secondary"
-        className={cn("h-11 md:h-8", APPROVAL_ROW_BUTTON)}
+        className={cn("h-11 md:h-(--button-h)", APPROVAL_ROW_BUTTON)}
         pending={loading}
         pendingLabel="Loading…"
         onClick={() => lostGroups.forEach((load) => load())}

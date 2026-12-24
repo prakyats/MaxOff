@@ -431,8 +431,10 @@ describe("sample fidelity (V5b SCOPE §6)", () => {
       "--elevation-1: 0 1px 0 0 rgb(255 255 255 / 0.03), 0 6px 18px 0 rgb(0 0 0 / 0.35);",
     );
     expect(css).toContain("--radius: 0.625rem;");
-    expect(css).toContain("--radius-control: 0.375rem;");
-    expect(css).toContain("--radius-sheet: 0.875rem;");
+    expect(css).toContain("--radius-control: var(--control-radius);");
+    expect(css).toContain("--control-radius: 0.375rem;");
+    expect(css).toContain("--radius-sheet: var(--card-radius-lg);");
+    expect(css).toContain("--card-radius-lg: 0.875rem;");
   });
 });
 

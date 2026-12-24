@@ -13,9 +13,9 @@ export default function Loading() {
         aria-hidden
         className="mb-3 flex min-h-11 items-center justify-between gap-2 md:justify-start md:gap-1"
       >
-        <Skeleton className="size-11 rounded-md md:size-8" />
+        <Skeleton className="size-11 rounded-md md:size-(--button-h)" />
         <Skeleton className="h-4 w-28" />
-        <Skeleton className="size-11 rounded-md md:size-8" />
+        <Skeleton className="size-11 rounded-md md:size-(--button-h)" />
       </div>
       <OwnAttendanceDaysSkeleton />
       <div aria-hidden className="mt-3 flex h-4 items-center">

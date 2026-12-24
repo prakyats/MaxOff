@@ -126,7 +126,7 @@ export function MemberMonthClaims({
                   <Button
                     variant="secondary"
                     size="sm"
-                    className="-my-1 h-11 shrink-0 md:my-0 md:h-8"
+                    className="-my-1 h-11 shrink-0 md:my-0 md:h-(--button-h)"
                     onClick={() => open([claim])}
                     data-slot="month-claim-mark-paid"
                   >

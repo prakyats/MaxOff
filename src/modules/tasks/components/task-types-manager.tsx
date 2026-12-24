@@ -140,7 +140,7 @@ export function TaskTypesManager({
                       className="size-3 shrink-0 rounded-full"
                       style={{ backgroundColor: type.color }}
                     />
-                    <span className="truncate text-sm font-medium">{type.name}</span>
+                    <span className="text-name soft:whitespace-normal truncate">{type.name}</span>
                   </span>
                   <span className="text-muted-foreground text-xs">
                     {taskTypeLine(type)} · {taskTypeColorLabel(type.color)}
@@ -336,7 +336,7 @@ function TaskTypeDialog({
                 <label
                   key={option}
                   className={cn(
-                    "border-border flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm",
+                    "border-border rounded-tile flex min-h-11 cursor-pointer items-start gap-3 border p-3 text-sm",
                     kind === option && "border-foreground",
                   )}
                 >
@@ -395,7 +395,7 @@ function TaskTypeDialog({
                   key={option.value}
                   data-color={option.value}
                   className={cn(
-                    "flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-2 border-transparent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2",
+                    "soft:rounded-control flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-2 border-transparent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2",
                     color === option.value && "border-foreground",
                   )}
                 >
@@ -436,7 +436,7 @@ function TaskTypeDialog({
               surface reaches 2 px past its edge (the dialog clips it): at 150 % on Windows the
               footer and the dialog end on a third of a pixel, and a 1 px line of the colour dots
               painted below Cancel and Save where the two rounded apart (the Owner's re-check). */}
-          <DialogFooter className="md:bg-popover after:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-0.5 after:content-[''] md:bottom-[-1rem] md:py-2">
+          <DialogFooter className="md:bg-popover after:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-0.5 after:content-[''] md:bottom-[calc(-1*var(--dialog-p))] md:py-2">
             <Button
               type="button"
               variant="secondary"

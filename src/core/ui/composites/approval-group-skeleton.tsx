@@ -105,7 +105,9 @@ export function ApprovalRowSkeletons({
 }) {
   const each: readonly (ApprovalRowWords | null)[] =
     typeof rows === "number" ? Array.from({ length: rows }, () => null) : rows;
-  const photo = avatars ? <Skeleton className="size-7 shrink-0 rounded-full" /> : null;
+  const photo = avatars ? (
+    <Skeleton className="soft:size-8.5 size-7 shrink-0 rounded-full" />
+  ) : null;
   return each.map((words, i) => (
     <li
       key={i}
@@ -152,14 +154,16 @@ export function ApprovalRowSkeletons({
           className={cn(
             buttonVariants(),
             "bg-muted text-transparent motion-safe:animate-pulse",
-            "h-11 border-transparent md:h-8",
+            "h-11 border-transparent md:h-(--button-h)",
             APPROVAL_ROW_BUTTON,
           )}
         >
           {words.button}
         </span>
       ) : (
-        <Skeleton className={cn("h-11 w-21 rounded-lg md:h-8 md:w-18", APPROVAL_ROW_BUTTON)} />
+        <Skeleton
+          className={cn("h-11 w-21 rounded-lg md:h-(--button-h) md:w-18", APPROVAL_ROW_BUTTON)}
+        />
       )}
     </li>
   ));
@@ -201,8 +205,8 @@ export function ApprovalGroupSkeleton({ rows }: { rows: number }) {
             <div className="flex shrink-0 flex-wrap items-center gap-2 *:flex-1 md:*:flex-none">
               {/* The state chip (V5b: the one row anatomy's chips, then the actions). */}
               <Skeleton className="h-5 w-24 flex-none! self-center rounded-full" />
-              <Skeleton className="h-11 rounded-md md:h-8 md:w-20" />
-              <Skeleton className="h-11 rounded-md md:h-8 md:w-20" />
+              <Skeleton className="h-11 rounded-md md:h-(--button-h) md:w-20" />
+              <Skeleton className="h-11 rounded-md md:h-(--button-h) md:w-20" />
             </div>
           </li>
         ))}

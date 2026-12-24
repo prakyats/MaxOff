@@ -39,7 +39,7 @@ export function ChatFeedSkeleton() {
             own ? "flex-row-reverse self-end" : "self-start",
           )}
         >
-          {own ? null : <Skeleton className="size-7 shrink-0 rounded-full" />}
+          {own ? null : <Skeleton className="soft:size-8.5 size-7 shrink-0 rounded-full" />}
           <div className={cn("flex min-w-0 flex-col gap-0.5", own && "items-end")}>
             {own ? null : (
               <div className="mb-0.5 ml-2.5 flex h-4 items-center">
@@ -74,8 +74,8 @@ export function ChatHeadSkeleton() {
   return (
     <div className="border-border flex min-w-0 items-center gap-2.5 border-b py-1.5 pr-1.5 pl-4">
       <div className="flex shrink-0 -space-x-1.5">
-        <Skeleton className="ring-card size-7 rounded-full ring-2" />
-        <Skeleton className="ring-card size-7 rounded-full ring-2" />
+        <Skeleton className="ring-card soft:size-8.5 size-7 rounded-full ring-2" />
+        <Skeleton className="ring-card soft:size-8.5 size-7 rounded-full ring-2" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-5 items-center">

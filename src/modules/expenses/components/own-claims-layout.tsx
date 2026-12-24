@@ -29,7 +29,7 @@ export function OwnClaimsListSkeleton() {
       <PlainGroupSkeleton
         rows={2}
         title="w-28"
-        action={<Skeleton className="h-11 w-28 rounded-lg md:h-8" />}
+        action={<Skeleton className="h-11 w-28 rounded-lg md:h-(--button-h)" />}
         inColumns
       >
         <RowBars />

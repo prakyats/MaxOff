@@ -8,7 +8,7 @@ export function BrandMark({ className }: { className?: string }) {
     <span
       aria-hidden
       className={cn(
-        "bg-logo text-logo-foreground flex size-7 items-center justify-center rounded-md text-xs font-semibold",
+        "bg-logo text-logo-foreground rounded-mark flex size-7 items-center justify-center text-xs font-semibold",
         className,
       )}
     >

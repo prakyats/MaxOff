@@ -291,7 +291,7 @@ export function DataTable<TData>({
           <caption className="sr-only">{caption}</caption>
           <TableHeader
             data-slot="data-table-header"
-            className="bg-card hairline-b z-10 lg:sticky lg:top-(--app-top-bar-h)"
+            className="bg-card-solid hairline-b soft:[&_tr]:border-b-0 z-10 lg:sticky lg:top-(--app-top-bar-h)"
           >
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>

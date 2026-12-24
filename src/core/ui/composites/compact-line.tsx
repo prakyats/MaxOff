@@ -33,6 +33,7 @@ export function WaitingWords({
       className={cn(
         "inline-flex items-center gap-1.5 text-xs whitespace-nowrap",
         waiting.tone === "muted" ? "text-muted-foreground" : "text-foreground",
+        // Soft: a state is a tinted pill, its word in the state's own colour (soft.css, by this slot).
         className,
       )}
     >
@@ -114,7 +115,7 @@ export function CompactLine({
       >
         <span
           data-slot="approval-title"
-          className="line-clamp-2 min-w-0 text-sm font-medium break-words @max-[10rem]/line:line-clamp-none @min-[26rem]/line:line-clamp-1"
+          className="text-name soft:@min-[26rem]/line:line-clamp-2 line-clamp-2 min-w-0 break-words @max-[10rem]/line:line-clamp-none @min-[26rem]/line:line-clamp-1"
         >
           {title}
         </span>
@@ -123,7 +124,7 @@ export function CompactLine({
       {kind || hasWhat ? (
         <span
           className={cn(
-            "text-muted-foreground min-w-0 text-sm break-words @max-[10rem]/line:line-clamp-none @min-[26rem]/line:shrink-0 @min-[26rem]/line:text-right",
+            "text-muted-foreground min-w-0 text-(length:--fact-size) leading-(--fact-line) break-words @max-[10rem]/line:line-clamp-none @min-[26rem]/line:shrink-0 @min-[26rem]/line:text-right",
             // Two lines before an ellipsis (owner, v3.4). A person's name is short and their fact ends
             // in its day: four lines hold the longest on a 320 px phone.
             person ? "line-clamp-4" : "line-clamp-2",
@@ -189,7 +190,7 @@ export function RowMark({ children }: { children: ReactNode }) {
     <span
       aria-hidden
       data-slot="row-mark"
-      className="bg-muted text-muted-foreground grid size-7 shrink-0 place-items-center rounded-full"
+      className="bg-muted text-muted-foreground soft:size-8.5 grid size-7 shrink-0 place-items-center rounded-full"
     >
       {children}
     </span>

@@ -386,6 +386,16 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
         // Whoever didn't end yesterday comes first, when anyone didn't.
         settled: '[data-slot="board-yesterday-row"], [data-slot="board-row"]',
       },
+      // Its photo and its name stand in the middle of the row, so a row of another height or a photo of
+      // another size shows here.
+      "first person's photo": {
+        held: '[data-slot="loading-today-people"] li > :first-child',
+        settled: ':is([data-slot="board-yesterday-row"], [data-slot="board-row"]) > :first-child',
+      },
+      "first person's name": {
+        held: '[data-slot="loading-today-people"] li > :nth-child(2)',
+        settled: ':is([data-slot="board-yesterday-row"], [data-slot="board-row"]) > :nth-child(2)',
+      },
     },
   },
   // A person's page (owner 23 Dec 2026), the seeded Admin's: the card under what waits (most have one line

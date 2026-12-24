@@ -400,7 +400,7 @@ export function NewProjectDialog({
                   role="status"
                   aria-label="Loading the templates"
                   data-slot="new-project-lists-loading"
-                  className="h-11 w-48 max-w-full rounded-lg md:h-8"
+                  className="h-11 w-48 max-w-full rounded-lg md:h-(--button-h)"
                 />
               ) : lists === "failed" ? (
                 <div

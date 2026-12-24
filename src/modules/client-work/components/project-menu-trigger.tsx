@@ -19,7 +19,7 @@ export function ProjectMenuTrigger({
       variant="ghost"
       size="icon"
       aria-label={`Actions for ${name}`}
-      className="size-11 md:size-8"
+      className="size-11 md:size-(--button-h)"
       {...props}
       // After the spread: Radix's trigger passes its own `data-slot`, and this one is the button's.
       data-slot="project-menu"

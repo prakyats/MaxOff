@@ -154,7 +154,7 @@ export function adminCardId(group: Pick<BoardGroup, "adminId">): string {
 
 export function FactBox({ value, label }: { value: ReactNode; label: ReactNode }) {
   return (
-    <div className="bg-muted/60 text-muted-foreground min-w-0 rounded-lg px-2.5 py-2 text-xs">
+    <div className="bg-muted/60 text-muted-foreground rounded-tile min-w-0 px-2.5 py-2 text-xs">
       <b className="text-foreground block text-base leading-tight font-semibold tabular-nums">
         {value}
       </b>

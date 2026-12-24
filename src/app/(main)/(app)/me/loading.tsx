@@ -30,7 +30,7 @@ function Line({ width }: { width: string }) {
 /** One `SettingRow`: its name, and its value where it has one. */
 function Row({ name, value }: { name: string; value?: string }) {
   return (
-    <div className="flex min-h-12 items-center gap-3 px-4">
+    <div className="soft:min-h-(--row-h) flex min-h-12 items-center gap-3 px-4">
       <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
         <Line width={name} />
         {value ? <Line width={value} /> : null}
@@ -43,10 +43,10 @@ function Row({ name, value }: { name: string; value?: string }) {
 /** The guide's row: its line drops under its name where the page's does, so its own words set the width. */
 function GuideRow() {
   return (
-    <div className="flex min-h-12 items-center gap-3 px-4 py-2.5 text-sm">
+    <div className="soft:min-h-(--row-h) flex min-h-12 items-center gap-3 px-4 py-2.5 text-sm">
       <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
-        <Unseen className="font-medium">How MaxOff works</Unseen>
-        <Unseen>{GUIDE_LINE}</Unseen>
+        <Unseen className="text-name">How MaxOff works</Unseen>
+        <Unseen className="text-(length:--fact-size) leading-(--fact-line)">{GUIDE_LINE}</Unseen>
       </span>
       <Skeleton className="size-4 shrink-0 rounded-sm" />
     </div>
@@ -111,7 +111,7 @@ export default async function Loading() {
           <Separator />
           <Row name="w-20" />
         </Card>
-        <Skeleton aria-hidden className="h-11 w-full rounded-lg md:h-8 md:w-48" />
+        <Skeleton aria-hidden className="h-11 w-full rounded-lg md:h-(--button-h) md:w-48" />
         <span aria-hidden className="flex h-4 items-center">
           <Skeleton className="h-3 w-24" />
         </span>

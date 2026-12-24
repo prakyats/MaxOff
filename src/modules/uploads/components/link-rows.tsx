@@ -36,7 +36,7 @@ export function LinkRow({
           data-slot="uploads-copy-row"
           data-copied={link.copied ? "" : undefined}
           onClick={onCopy}
-          className="pressable text-muted-foreground focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm text-sm outline-none focus-visible:ring-2 md:min-h-8"
+          className="pressable text-muted-foreground focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm text-sm outline-none focus-visible:ring-2 md:min-h-(--button-h)"
         >
           {copyWord(link)}
           {link.copied ? (

@@ -115,7 +115,7 @@ export function TaskHoldLine({
             type="button"
             variant={solid ? "primary" : "secondary"}
             commits
-            className={cn("min-h-11 w-full md:min-h-8 md:w-auto")}
+            className={cn("min-h-11 w-full md:min-h-(--button-h) md:w-auto")}
             pending={resume.action.pending}
             pendingLabel="Resuming…"
             data-slot="task-resume"

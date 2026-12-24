@@ -246,7 +246,7 @@ export function TaskStages({
                   ref={editRef}
                   type="button"
                   variant="ghost"
-                  className="text-muted-foreground h-11 px-2 md:h-8"
+                  className="text-muted-foreground h-11 px-2 md:h-(--button-h)"
                   data-slot="task-stages-edit"
                   onClick={() => setEdit(true)}
                 >
@@ -282,7 +282,7 @@ export function TaskStages({
                 ref={editRef}
                 type="button"
                 variant="ghost"
-                className="text-muted-foreground h-auto min-h-11 px-2 whitespace-normal md:h-8 md:min-h-0"
+                className="text-muted-foreground h-auto min-h-11 px-2 whitespace-normal md:h-(--button-h) md:min-h-0"
                 aria-pressed={editing}
                 data-slot="task-stages-edit"
                 onClick={() => setEdit(!editing)}

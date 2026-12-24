@@ -64,7 +64,7 @@ export function WeekTable({
 }) {
   return (
     <div data-slot="calendar-week-view" className="flex min-w-0 flex-col gap-3">
-      <div className="border-border overflow-hidden rounded-xl border">
+      <div className="border-border soft:bg-card soft:border-edge soft:shadow-raised overflow-hidden rounded-xl border">
         <table
           aria-label={`Week of ${label}`}
           data-slot="calendar-week-table"

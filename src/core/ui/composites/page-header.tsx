@@ -95,7 +95,7 @@ export function PageHeader({
           labelWidth={back.labelWidth}
           variant="text"
           // On a phone the chevron lives inside the title bar below; this is the desktop one.
-          className="text-muted-foreground hover:text-foreground mb-4 hidden items-center gap-1 text-sm md:inline-flex"
+          className="text-muted-foreground hover:text-foreground soft:mb-9 soft:self-start mb-4 hidden items-center gap-1 text-sm md:inline-flex"
         />
       ) : null}
 
@@ -108,7 +108,9 @@ export function PageHeader({
           // of the viewport.
           "border-border bg-background sticky top-0 z-20 -mx-4 mb-4 flex min-h-11 items-center gap-1 border-b px-2 pt-[var(--app-safe-top)]",
           // Desktop: the title block it has always been.
-          "md:static md:mx-0 md:mb-6 md:min-h-0 md:items-start md:gap-3 md:border-0 md:px-0 md:pt-0",
+          "soft:bg-transparent md:static md:mx-0 md:mb-6 md:min-h-0 md:items-start md:gap-3 md:border-0 md:px-0 md:pt-0",
+          // Soft: the title sits beside the bell, so its own buttons stop short of it.
+          !back && "soft:pr-(--app-top-controls-w)",
           className,
         )}
       >
@@ -128,7 +130,7 @@ export function PageHeader({
           <div className="flex min-w-0 items-center gap-3">
             <h1
               className={cn(
-                "min-w-0 text-base font-semibold tracking-tight break-words md:text-2xl",
+                "md:text-title min-w-0 text-base font-semibold tracking-tight break-words",
                 titleLines === "whole"
                   ? "line-clamp-1 md:line-clamp-none"
                   : titleLines === 1
@@ -183,7 +185,7 @@ export function PageHeader({
               // `md:z-auto`: on a laptop it scrolls with the page, under the sticky top bar (a flex
               // item keeps its z-index even when static: at z-30 it painted over the bell and the
               // photo, owner's v6.0 walk, 20 Dec 2026).
-              "md:static md:z-auto md:shrink-0 md:flex-wrap md:*:h-8 md:*:rounded-lg md:*:px-2.5 md:*:shadow-none",
+              "md:*:rounded-button md:static md:z-auto md:shrink-0 md:flex-wrap md:*:h-(--button-h) md:*:px-(--button-px) md:*:shadow-none",
             )}
           >
             {actions}

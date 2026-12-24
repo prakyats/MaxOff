@@ -51,7 +51,7 @@ export function ReachabilityList({
           )}
         >
           <div className={cn("flex flex-col gap-1", CARD_ROW_TITLE)}>
-            <span className="truncate text-sm font-medium">{row.fullName}</span>
+            <span className="text-name truncate">{row.fullName}</span>
             <StatusDot
               status={row.state}
               tone={row.state === "ok" ? "success" : "attention"}
@@ -98,7 +98,7 @@ export function ReachabilityListSkeleton({ rows }: { rows: number }) {
           )}
         >
           <div className={cn("flex flex-col gap-1", CARD_ROW_TITLE)}>
-            <span className="flex h-5 items-center">
+            <span className="flex h-(--name-line) items-center">
               <Skeleton className="h-3.5 w-32 max-w-full" />
             </span>
             <span className="flex h-4 items-center">
