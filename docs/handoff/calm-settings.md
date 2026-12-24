@@ -22,7 +22,11 @@ see nothing of it. Local only until the advisor approves the push.
 - " today" after "3 emails held back" is left out on a line too narrow for it (375 px); the page it opens says it.
 - "Sat and Sun" for two days off; "9 fields" when naming each kind would not fit a phone; "Receipt for every claim" when the amount is 0.
 - Google Drive's line is amber when it asks to reconnect; the Notifications line also when the server's own settings are missing.
-- On a touch-screen laptop and a tablet the icons stay on every row: a finger can't point.
+- On a tablet the icons stay on every row: a finger can't point.
+- **A laptop with a touchscreen** (the owner's; seen on the walk of 24 Dec, decided "B, as approved" the same night) has the quiet rows too:
+  the icons under the mouse or the keyboard, and the ⋯ a real button for a finger, with the phone's sheet. A browser shows what `hover`
+  shows before it decides what a tap pressed, so without a mark a finger at the end of a quiet row pressed its bin; `finger-mark.ts` tells
+  the two apart. Test: `settings-calm.spec.ts`, in a browser told it has both (`e2e/touch-laptop.ts`), and a step of the walk.
 
 ## Database
 Migration `settings_overview`: two functions, nothing altered. pgTAP 236 and 237, per role.

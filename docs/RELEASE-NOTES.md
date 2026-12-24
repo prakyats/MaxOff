@@ -6,7 +6,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ## v4.20.0: The calm People pages (`calm-people`)
 
-**Not released yet.** After v4.19.0, the calm Attendance. It ships on its own tag after its PR run, speed gate and the Owner's walk.
+**Not released yet.** After v4.19.1. It ships on its own tag after its PR run, speed gate and the Owner's walk.
 
 **What ships (the Owner's approved pictures, 23 Dec 2026), for the Owner and the Admins:**
 - **People:** a status is said only when someone is not active. The list can be put in order by name, status or joining day. To an
@@ -23,6 +23,17 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 **What the Crew will notice:** nothing.
 
 **After the release, on its own:** nothing runs. One migration, two new reads for the Owner; no data changes.
+
+## v4.19.1: Settings' quiet rows on a laptop with a touchscreen (`calm-settings-touch-laptop`)
+
+**Not released yet.** As approved on 23 December, now on a touchscreen laptop too (your choice of 24 December). No migration.
+
+### What the Owner and Admins will notice
+- **On a laptop with a touchscreen** the rows of Task types, Job titles, Expenses, Custom fields and Templates are quiet too: the icons
+  show on the row under the mouse. With a finger, tap the row's ⋯ for the same actions. Tablets and phones are as they were.
+
+### What the Crew will notice
+- Nothing.
 
 ## v4.19.0: The calm Attendance, Claims and Alerts (`calm-attendance`)
 

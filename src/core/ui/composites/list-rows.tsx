@@ -24,6 +24,7 @@ import {
   SheetTrigger,
 } from "@/core/ui/primitives/sheet";
 
+import { useFingerMark } from "./finger-mark";
 import { CARD_ROW_TRAILING } from "./row-metrics";
 
 const Archive = ICONS.archive;
@@ -94,7 +95,17 @@ export type ListRowMove = {
  * the keyboard on it. Not to be pressed while they can't be seen, so nothing lands on a bin nobody saw.
  */
 const QUIET_ICONS =
-  "pointing:pointer-events-none pointing:opacity-0 transition-opacity group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-has-focus-visible/row:pointer-events-auto group-has-focus-visible/row:opacity-100";
+  "pointing:pointer-events-none pointing:opacity-0 transition-opacity in-[html:not([data-finger])]:group-hover/row:pointer-events-auto in-[html:not([data-finger])]:group-hover/row:opacity-100 group-has-[:focus-visible:not([data-slot=row-menu])]/row:pointer-events-auto group-has-[:focus-visible:not([data-slot=row-menu])]/row:opacity-100";
+
+/**
+ * The ⋯ on a laptop with a touchscreen: the quiet sign as a real button for a finger, in the icons' place at the
+ * row's end, and gone while they show (`useFingerMark` tells a finger from the mouse). The keyboard has the icons.
+ */
+const TOUCH_LAPTOP_MENU =
+  "touch-laptop:absolute touch-laptop:inset-y-0 touch-laptop:right-0 touch-laptop:my-auto touch-laptop:inline-flex touch-laptop:size-11 touch-laptop:text-muted-foreground touch-laptop:in-[html:not([data-finger])]:group-hover/row:pointer-events-none touch-laptop:in-[html:not([data-finger])]:group-hover/row:opacity-0 touch-laptop:group-has-[:focus-visible:not([data-slot=row-menu])]/row:invisible";
+
+/** One action of the ⋯'s sheet: a finger's size on a laptop too, where only a finger opens it. */
+const SHEET_ACTION = "w-full justify-start touch-laptop:min-h-11";
 
 /**
  * A Settings row's actions (C3, C4, P2; the calm rows, owner 23 Dec 2026). **The row itself opens** what
@@ -105,7 +116,8 @@ const QUIET_ICONS =
  * **Laptop** (`md` up): grey icon buttons, Move up and Move down (when the list has an order), Edit (or
  * Rename), Archive and the Owner's Delete. Where there is a pointer they show on the row it points at and on
  * the one that has the keyboard, and every other row shows a quiet ⋯ in their place: a sign, not a button.
- * Where there is none (a touch laptop, a tablet) they stay on every row. The pencil is the row's own twin for
+ * On a laptop with a touchscreen too the ⋯ is a button for a finger, which opens the phone's sheet (owner
+ * 24 Dec 2026). Where nothing can point (a tablet) the icons stay on every row. The pencil is the row's own twin for
  * the pointer: the keyboard and a screen reader have the row, once.
  *
  * **Phone**: one 44 px ⋯ that opens a bottom sheet with the same actions as full-width rows, so a 375 px row
@@ -156,6 +168,7 @@ export function ListRowActions({
   onDelete?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  useFingerMark();
   function choose(then: () => void) {
     setOpen(false);
     then();
@@ -285,7 +298,8 @@ export function ListRowActions({
                 variant="ghost"
                 size="icon"
                 aria-label={`Actions for ${name}`}
-                className="md:hidden"
+                data-slot="row-menu"
+                className={cn("md:hidden", edit && TOUCH_LAPTOP_MENU)}
               >
                 <MoreHorizontalIcon aria-hidden />
               </Button>
@@ -293,7 +307,7 @@ export function ListRowActions({
             <SheetContent
               side="bottom"
               data-slot={slot}
-              className="rounded-t-sheet gap-3 pb-[calc(1.5rem+var(--app-safe-bottom))]"
+              className="rounded-t-sheet touch-laptop:mx-auto touch-laptop:max-w-md gap-3 pb-[calc(1.5rem+var(--app-safe-bottom))]"
             >
               <div
                 aria-hidden
@@ -308,7 +322,7 @@ export function ListRowActions({
                   <>
                     <Button
                       variant="secondary"
-                      className="w-full justify-start"
+                      className={SHEET_ACTION}
                       disabled={move.first || move.disabled}
                       onClick={() => move.onMove("up")}
                     >
@@ -317,7 +331,7 @@ export function ListRowActions({
                     </Button>
                     <Button
                       variant="secondary"
-                      className="w-full justify-start"
+                      className={SHEET_ACTION}
                       disabled={move.last || move.disabled}
                       onClick={() => move.onMove("down")}
                     >
@@ -329,7 +343,7 @@ export function ListRowActions({
                 {edit ? (
                   <Button
                     variant="secondary"
-                    className="w-full justify-start"
+                    className={SHEET_ACTION}
                     onClick={() => choose(edit.onSelect)}
                   >
                     <PencilIcon aria-hidden />
@@ -339,7 +353,7 @@ export function ListRowActions({
                 {onArchive ? (
                   <Button
                     variant="secondary"
-                    className="w-full justify-start"
+                    className={SHEET_ACTION}
                     onClick={() => choose(onArchive)}
                   >
                     <Archive aria-hidden />
@@ -349,7 +363,7 @@ export function ListRowActions({
                 {onDelete ? (
                   <Button
                     variant="secondary"
-                    className="w-full justify-start"
+                    className={SHEET_ACTION}
                     onClick={() => choose(onDelete)}
                   >
                     <Trash2Icon aria-hidden />
@@ -365,7 +379,7 @@ export function ListRowActions({
         <MoreHorizontalIcon
           aria-hidden
           data-slot="row-sign"
-          className="text-muted-foreground pointing:block pointer-events-none absolute top-1/2 right-5.5 hidden size-4 -translate-y-1/2 group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0"
+          className="text-muted-foreground pointing:block touch-laptop:hidden pointer-events-none absolute top-1/2 right-5.5 hidden size-4 -translate-y-1/2 group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0"
         />
       ) : null}
     </>

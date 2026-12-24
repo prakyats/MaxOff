@@ -392,9 +392,10 @@ Approve / Mark done / Grant → `approve`, a red "Cancel …" never dismissed by
   anywhere on the row opens its form** (Edit or Rename), at every width, only for whoever may change it. From
   `md` up, grey icon buttons (Move up / Move down when the list has an order, Edit or Rename, Archive), **in view
   on the row under the pointer or the keyboard**; every other row shows a quiet ⋯ in their place, a sign and not a
-  button. That is for a laptop only (the `pointing` variant, `globals.css`: a fine pointer that hovers and no touch
-  anywhere, ARCHITECTURE §14.3); on a touch-screen laptop or a tablet the icons stay on every row, so nothing is
-  hover-only. The keyboard has the row once (the pencil is the pointer's twin). On a phone one 44 px ⋯ opens a bottom
+  button. That is for a laptop only (the `pointing` variant, `globals.css`: a fine pointer that hovers, with a
+  touchscreen or without). **With a touchscreen** (`touch-laptop`; owner 24 Dec 2026, "B, as approved") the ⋯ is a 44 px
+  button for a finger that opens the phone's sheet, and a finger's tap never shows or presses an icon out of view
+  (`useFingerMark`). On a tablet the icons stay on every row, so nothing is hover-only. The keyboard has the row once (the pencil is the pointer's twin). On a phone one 44 px ⋯ opens a bottom
   sheet with the same actions as full-width rows (Move up / Move down keep it open). **The Owner's
   Delete** (templates and stage presets, V5a 6b, owner 2026-10-22) is last: permanent, so red before
   its confirmation too (`destructive`: a red outline bin on a laptop, a red outline "Delete" row in
