@@ -102,3 +102,38 @@ test("less motion: every change is plain", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await moved()).toEqual([]);
 });
+
+test("a second tap while a window still comes in never closes it", async ({ page }) => {
+  await withoutLiveUpdates(page);
+  await page.goto("/tasks");
+  await ready(page);
+  await slowly(page);
+  await page.locator('[data-slot="new-task"]').click();
+  const form = page.getByRole("dialog");
+  await expect(form).toBeAttached();
+  // Beside it, where only the veil is; then again once it stands, which closes it as ever.
+  await page.mouse.click(8, 8);
+  await expect
+    .poll(() =>
+      form.evaluate((node) => node.getAnimations().every((one) => one.playState !== "running")),
+    )
+    .toBe(true);
+  await expect(form).toBeVisible();
+  await page.mouse.click(8, 8);
+  await expect(form).toHaveCount(0);
+});
+
+test("a tab's plate is there from the moment it has arrived", async ({ page }) => {
+  await withoutLiveUpdates(page);
+  await page.goto("/calendar?view=month");
+  await ready(page);
+  const week = page.locator("#main").getByRole("link", { name: "Week", exact: true });
+  test.skip(!(await week.isVisible()), "a phone's calendar has no such tabs");
+  await week.click();
+  await expect(week).toHaveAttribute("aria-current", /.+/);
+  await nothingLeft(page);
+  const plate = () => week.evaluate((node) => getComputedStyle(node).backgroundColor);
+  const first = await plate();
+  await page.waitForTimeout(200);
+  expect(await plate(), "it never comes in a second time").toBe(first);
+});

@@ -1,5 +1,6 @@
 import { comingIn } from "./blend";
 import { REDUCED_MOTION_QUERY } from "./nav-types";
+import { canSlide } from "./slide";
 import { MOTION, MOTION_EASE } from "./values";
 
 /**
@@ -36,7 +37,12 @@ const calm = () => less;
 const moving = new Set<Animation>();
 const leaving = new Set<Element>();
 let oldPage: ViewTransition | null = null;
+/** The new page stands: from here on the picture may be taken away. Before it, React would hear of a failure. */
+let stands = false;
+/** Something was touched while the change was being made: it is then shown with no movement. */
+let hurried = false;
 
+/** The last frame is left out where a thing ends as it is (a dimmed line ends dimmed). */
 function move(
   target: Element,
   frames: Keyframe[],
@@ -61,12 +67,15 @@ function move(
 const FAR_PX = 240;
 
 const fadeIn = (element: Element, duration: number = MOTION.base) =>
-  move(element, [{ opacity: 0 }, { opacity: 1 }], duration);
+  move(element, [{ opacity: 0 }, {}], duration);
 
 /** Every movement is over: the screen is what it was going to be. */
 function land(): void {
-  oldPage?.skipTransition();
-  oldPage = null;
+  if (oldPage !== null && !stands) hurried = true;
+  else {
+    oldPage?.skipTransition();
+    oldPage = null;
+  }
   for (const animation of [...moving]) animation.cancel();
   moving.clear();
   for (const element of [...leaving]) element.remove();
@@ -102,7 +111,9 @@ function keepOldPage(): void {
     const update = typeof arg === "function" ? arg : arg?.update;
     // The installed app's own slide has its names and its time (`slide.ts`).
     // So has the change between light and dark (`theme-fade.ts`).
-    const named = root.hasAttribute("data-nav-slide") || root.hasAttribute("data-theme-fade");
+    const typed = typeof arg === "object" && [...(arg?.types ?? [])].length > 0 && canSlide();
+    const named =
+      typed || root.hasAttribute("data-nav-slide") || root.hasAttribute("data-theme-fade");
     if (calm() || named || !update) return real(arg as never);
     if (oldPage !== null) return atOnce(update);
     const from = document.querySelector(ROUTE);
@@ -115,13 +126,16 @@ function keepOldPage(): void {
       return update();
     });
     oldPage = transition;
+    stands = false;
+    hurried = false;
     // React hears of `ready` after this and gathers the transition's animations then, to cancel them
     // once it is over: the picture's own fade starts right after that, so it isn't one of them.
     const stood = transition.ready.then(
       () =>
         void Promise.resolve().then(() => {
           const to = document.querySelector(ROUTE);
-          if (to === null || to === from || oldPage !== transition) {
+          stands = true;
+          if (to === null || to === from || oldPage !== transition || hurried) {
             transition.skipTransition();
             return;
           }
@@ -140,7 +154,8 @@ function keepOldPage(): void {
     return {
       ready: transition.ready,
       updateCallbackDone: transition.updateCallbackDone,
-      finished: stood.then(() => undefined),
+      // Never before the change itself is made: `slideBack` takes no second back until then.
+      finished: Promise.allSettled([stood, transition.updateCallbackDone]).then(() => undefined),
       skipTransition: () => transition.skipTransition(),
       types: transition.types,
     } as ViewTransition;
@@ -211,12 +226,9 @@ function fly(within: ParentNode): void {
   title.style.transformOrigin = `${box.left - own.left}px ${box.top + box.height / 2 - own.top}px`;
   tapped = null;
   const over = () => (title.style.transformOrigin = "");
-  move(
-    title,
-    [{ transform: `translate(${x}px, ${y}px) scale(${scale})` }, { transform: "none" }],
-    MOTION.slow,
-    { after: over },
-  );
+  move(title, [{ transform: `translate(${x}px, ${y}px) scale(${scale})` }, {}], MOTION.slow, {
+    after: over,
+  });
 }
 
 /* ── The outline turns into the page ────────────────────────────────────────────────────────── */
@@ -234,11 +246,13 @@ interface Box {
 /** What the outline looks like on the screen, read once it stands: it can't be read when it is gone. */
 let drawing: { boxes: Box[]; scroll: number } = { boxes: [], scroll: 0 };
 
-function draw(): void {
-  const boxes: Box[] = [];
-  const all = document.querySelectorAll("#main *");
+function draw(outlines: Element[]): void {
+  // What an outline drawn earlier still shows, read again only if the page has moved under it.
+  const known = drawing.scroll === window.scrollY ? drawing.boxes : [];
+  const boxes = known.filter(({ of }) => of.isConnected);
   drawing = { boxes, scroll: window.scrollY };
-  if (all.length > 2_500) return;
+  const all = outlines.flatMap((outline) => [outline, ...outline.querySelectorAll("*")]);
+  if (all.length > 1_500) return;
   for (const element of all) {
     const box = element.getBoundingClientRect();
     if (box.width < 4 || box.height < 4) continue;
@@ -367,11 +381,7 @@ function glide(places: Place[], scrolled = 0): void {
       if (seen) fadeIn(step.element);
       continue;
     }
-    move(
-      step.element,
-      [{ transform: `translateY(${step.y}px)` }, { transform: "none" }],
-      MOTION.base,
-    );
+    move(step.element, [{ transform: `translateY(${step.y}px)` }, {}], MOTION.base);
   }
 }
 
@@ -388,6 +398,7 @@ let pressed: { control: Element; words: Words | null; below: Place[]; scroll: nu
 function onPress(event: PointerEvent): void {
   const busy = moving.size > 0 || leaving.size > 0 || oldPage !== null;
   land();
+  settleWindow(event);
   pressed = null;
   if (calm() || busy || !event.isPrimary || event.button !== 0) return;
   const control = event.target instanceof Element ? event.target.closest(CONTROL) : null;
@@ -407,7 +418,8 @@ function onClick(event: MouseEvent): void {
   pressed = null;
   tap = null;
   tapped = null;
-  if (down === null || calm() || event.defaultPrevented) return;
+  // A key's click has no finger: what an earlier one read says nothing about now.
+  if (down === null || event.detail === 0 || calm() || event.defaultPrevented) return;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const control = event.target instanceof Element ? event.target.closest(CONTROL) : null;
   if (control !== down.control) return;
@@ -480,6 +492,30 @@ function relist(list: Element, gone: Map<HTMLElement, Node | null>, came: Elemen
 /* ── A window that is simply gone ───────────────────────────────────────────────────────────── */
 
 const WINDOW = '[role="dialog"], [role="alertdialog"], [data-slot$="-overlay"]';
+/** How far the parts of a window are scrolled: a window taken away and put back starts at its top. */
+const scrolled = new WeakMap<Element, number>();
+
+function onScroll({ target }: Event): void {
+  if (target instanceof Element && target.closest('[role="dialog"], [role="alertdialog"]'))
+    scrolled.set(target, target.scrollTop);
+}
+
+/**
+ * A finger while a window still comes in ends its movement too. Beside the window it does no more: the
+ * second tap of a double tap would otherwise close what the first one opened.
+ */
+function settleWindow(event: PointerEvent): void {
+  const coming = [...document.querySelectorAll<HTMLElement>(WINDOW)]
+    .filter((node) => node.dataset["state"] === "open")
+    .flatMap((node) => node.getAnimations())
+    .filter((one) => one instanceof CSSAnimation && one.playState === "running");
+  if (coming.length === 0) return;
+  for (const animation of coming) animation.finish();
+  const inside =
+    event.target instanceof Element &&
+    event.target.closest('[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]');
+  if (!inside) event.stopImmediatePropagation();
+}
 
 /**
  * Many windows are closed by their owner taking them away whole, so their own way out never played.
@@ -493,7 +529,12 @@ function seeOut(node: HTMLElement): void {
   node.removeAttribute("role");
   node.removeAttribute("id");
   node.setAttribute("data-leaving", "");
-  document.body.append(node);
+  // Under a window that has taken its place already.
+  document.body.insertBefore(node, document.body.querySelector(`:scope > :is(${WINDOW})`));
+  for (const scroller of [node, ...node.querySelectorAll("*")]) {
+    const top = scrolled.get(scroller);
+    if (top !== undefined) scroller.scrollTop = top;
+  }
   const [animation] = node.getAnimations().filter((one) => one instanceof CSSAnimation);
   if (animation === undefined) return node.remove();
   leaving.add(node);
@@ -542,6 +583,9 @@ function glidePlate(changed: Set<Element>): void {
     moving.add(animation);
     const over = () => {
       moving.delete(animation);
+      // Its own plate back while nothing on it may ease, or `pressable` would fade it in anew.
+      to.setAttribute("data-plate", "read");
+      void getComputedStyle(to).backgroundColor;
       to.removeAttribute("data-plate");
       to.style.removeProperty("--plate");
       to.style.removeProperty("--plate-shadow");
@@ -602,7 +646,7 @@ function change(target: Element, gone: Map<HTMLElement, Node | null>, came: HTML
   // An outline is read once it stands on the screen.
   if (fresh.length > 0) {
     requestAnimationFrame(() => {
-      if (fresh.some((outline) => outline.isConnected)) draw();
+      draw(fresh.filter((outline) => outline.isConnected));
     });
   }
   // The page itself: `keepOldPage` has it. The outline a tap drew over it (`TaskTapSkeleton`) gives
@@ -657,5 +701,6 @@ export function installSoftMotion(): void {
     window.addEventListener(type, land, { capture: true, passive: true });
   }
   document.addEventListener("click", onClick, { capture: true });
+  document.addEventListener("scroll", onScroll, { capture: true, passive: true });
   document.documentElement.setAttribute("data-motion", "ready");
 }

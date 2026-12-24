@@ -21,8 +21,10 @@ export function fadeTheme(change: () => void): void {
     return;
   }
   root.setAttribute(THEME_FADE, "");
-  document.startViewTransition(() => {
+  const fade = document.startViewTransition(() => {
     flushSync(change);
     root.removeAttribute(THEME_FADE);
   });
+  // Skipped (another change began, the window is hidden): the look has changed all the same.
+  fade.ready.catch(() => undefined);
 }

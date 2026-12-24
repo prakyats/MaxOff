@@ -582,33 +582,36 @@
   @supports selector(::-webkit-scrollbar) {
     /* A window's and a panel's too: its scrollbar ends before the round corners. */
     html[data-look="soft"],
-    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"]) {
+    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"], [data-leaving]) {
       scrollbar-color: auto;
     }
     html[data-look="soft"] body,
-    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"]) > * {
+    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"], [data-leaving]) > * {
       scrollbar-color: color-mix(in oklch, var(--foreground) 20%, transparent) transparent;
     }
     html[data-look="soft"]::-webkit-scrollbar,
-    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"])::-webkit-scrollbar {
+    html[data-look="soft"]
+      :is([role="dialog"], [role="alertdialog"], [data-leaving])::-webkit-scrollbar {
       width: 0.875rem;
     }
     html[data-look="soft"]::-webkit-scrollbar-track {
       background: var(--ground-gutter) var(--background);
     }
-    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"])::-webkit-scrollbar-track {
+    html[data-look="soft"]
+      :is([role="dialog"], [role="alertdialog"], [data-leaving])::-webkit-scrollbar-track {
       margin-block: var(--panel-radius);
       background: transparent;
     }
     html[data-look="soft"]::-webkit-scrollbar-thumb,
-    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"])::-webkit-scrollbar-thumb {
+    html[data-look="soft"]
+      :is([role="dialog"], [role="alertdialog"], [data-leaving])::-webkit-scrollbar-thumb {
       border: 0.25rem solid transparent;
       border-radius: 62.5rem;
       background: color-mix(in oklch, var(--foreground) 24%, transparent) padding-box;
     }
     html[data-look="soft"]::-webkit-scrollbar-thumb:hover,
     html[data-look="soft"]
-      :is([role="dialog"], [role="alertdialog"])::-webkit-scrollbar-thumb:hover {
+      :is([role="dialog"], [role="alertdialog"], [data-leaving])::-webkit-scrollbar-thumb:hover {
       background-color: color-mix(in oklch, var(--foreground) 40%, transparent);
     }
     html[data-look="soft"] [data-slot="app-shell"] {
