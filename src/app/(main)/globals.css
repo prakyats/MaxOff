@@ -61,6 +61,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
+  --color-day-in: var(--day-in);
   --color-faint: var(--faint);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -224,6 +225,8 @@
   --danger-soft: #fdecec;
   --neutral: #62626a;
   --neutral-soft: #efefef;
+  /* The word "In" on a month's green day: the quiet grey is under 4.5:1 on that green. */
+  --day-in: #5a535f;
   --brand: #c42126;
   --brand-soft: #fdecec;
   /* Holiday green (DESIGN.md §4): 5:1 on the page and the card, so the date number reads. */
@@ -297,6 +300,7 @@
   --secondary-foreground: #ededee;
   --muted: #1f1f23;
   --muted-foreground: #9d9da5;
+  --day-in: #c4bec5;
   --accent: #1f1f23;
   --accent-foreground: #ededee;
   --brand-foreground: #0b0b0c;
