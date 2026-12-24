@@ -341,7 +341,7 @@ export async function startWalk({
       // A listed page is opened whatever its pattern: the same page with a record in another state.
       if (!asked && seen.has(pattern)) return;
       seen.add(pattern);
-      if (only && !only.test(path)) return;
+      if (only && !only.test(path) && !only.test(asked || pattern)) return;
       queue.push({ path, page: asked || pattern });
     };
     /** @type {Set<string>} */

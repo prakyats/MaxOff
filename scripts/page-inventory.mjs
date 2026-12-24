@@ -91,6 +91,7 @@ if (mode === "studio") {
   const widths = (args.width ?? WIDTHS.join(",")).split(",").map(Number);
   mkdirSync(out, { recursive: true });
   let broken = 0;
+  let opened = 0;
   // Pages only one of the two builds has: --also "/clients/:client/about=owner,admin;/x=staff".
   const every = [
     ...PAGES,
@@ -145,6 +146,7 @@ if (mode === "studio") {
               .map((place) => ({ ...place, page: `${place.page} (${args.scene})` }));
           }
           broken += inventory.warnings.filter(isBroken).length;
+          opened += inventory.places.length;
           writeFileSync(
             join(
               out,
@@ -166,6 +168,10 @@ if (mode === "studio") {
   if (broken > 0) {
     // The database or the server went away: what is missing here is missing from the reading.
     say(`Not a reading: ${broken} pages answered with an error (their names are in "warnings").`);
+    process.exitCode = 1;
+  }
+  if (args.only && opened === 0) {
+    say(`Not a reading: no page is called ${args.only}.`);
     process.exitCode = 1;
   }
   if (lock.refused.length > 0) say(`Refused by the lock: ${[...new Set(lock.refused)].join(", ")}`);
