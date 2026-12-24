@@ -161,7 +161,7 @@
     --app-top-controls-w: 10rem;
     /* A row photo is 34 px and not 28: a table with a fixed name column gives the name its room back. */
     --photo-grow: 6px;
-    --report-name-share: 1.1fr;
+    --report-name-share: 1.17fr;
   }
 
   html[data-look="soft"].dark {
