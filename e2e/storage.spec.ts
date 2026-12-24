@@ -7,6 +7,7 @@ import {
   expectBackStack,
   hydrated,
   memberIdOf,
+  openMyProfile,
   pageHeader,
   patchAs,
   runInstalled,
@@ -176,7 +177,7 @@ test.describe("A member's photo", () => {
     await signIn(page, email, PASSWORD);
     await page.goto("/me");
     await expect(pageHeader(page)).toContainText("Me");
-    await hydrated(page);
+    const profile = await openMyProfile(page);
 
     await page.getByRole("button", { name: "Add photo" }).click();
     await expect(sheet(page)).toBeVisible();
@@ -201,9 +202,13 @@ test.describe("A member's photo", () => {
     await sheet(page).getByRole("button", { name: "Save photo" }).click();
     await expect(page.getByText("Your photo saved")).toBeVisible();
     // The shared photo at 64 px over the initials (V5b-D), its 512 px preview.
-    const avatar = page.locator('[data-slot="me-identity"] [data-slot="person-avatar"] img');
+    const avatar = profile.locator('[data-slot="person-avatar"] img');
     await expect(avatar).toBeVisible();
     await expect(avatar).toHaveAttribute("src", /\?variant=preview$/);
+    // Me's first row has it at 40 px, the list thumbnail.
+    await expect(
+      page.locator('[data-slot="me-identity"] [data-slot="person-avatar"] img'),
+    ).toHaveAttribute("src", /\?variant=thumb$/);
     const fileId = await fileIdFrom((await avatar.getAttribute("src")) ?? "");
     const [row] = await serviceSelect<{ avatar_file_id: string | null }>(
       `members?id=eq.${memberId}&select=avatar_file_id`,
@@ -257,7 +262,7 @@ test.describe("A member's photo", () => {
     await signIn(page, email, PASSWORD);
     await page.goto("/me");
     await expect(pageHeader(page)).toContainText("Me");
-    await hydrated(page);
+    await openMyProfile(page);
 
     await page.getByRole("button", { name: "Add photo" }).click();
     await expect(sheet(page)).toBeVisible();

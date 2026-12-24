@@ -92,12 +92,14 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-me",
           title: "Use Me",
-          summary: "Your own page: profile, notifications, appearance and help.",
+          summary: "Your own page: one line each, and the rest one tap in.",
           blocks: [
             text(
-              "Me opens with who you are: your photo, name, role and sign-in email, with Edit profile beside them. Then come Notifications (turn them on for this device, Your devices, and Send a test notification), Appearance (Light, Dark or System) and Help (this guide and Reload app). Sign out of this device is last, and the app's version sits at the very bottom. On a laptop, click your photo at the top right. On a phone, open Me from More. More also has Appearance: tap it, then tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
+              "The first line is you: tap your name for your sign-in email, your phone, Edit profile and your photo. Notifications says whether they are on for this device; tap it to turn them on, see Your devices and send a test. Theme is Light, Dark or System. Then come How MaxOff works (this guide), Your information and Reload app. Sign out of this device is last, with the app's version under it.",
             ),
-            text("You do not mark attendance or take leave, so Me has no My work rows for you."),
+            text(
+              "On a laptop, click your photo at the top right. On a phone, open Me from More. More also has Appearance: tap it, then tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
+            ),
           ],
           link: { href: "/me", label: "Open Me" },
           keywords: ["profile", "account", "settings", "appearance", "dark", "theme"],
@@ -244,7 +246,9 @@ export const OWNER_GUIDE: Guide = {
             next(
               "Original records are never overwritten: a correction is kept beside the original.",
             ),
-            note("You do not mark your own attendance. The Owner has no Start day or End day."),
+            note(
+              "You do not mark your own attendance. The Owner has no Start day or End day. A link to My Day or to the team's Leave screens opens your own Today or Approvals instead.",
+            ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
           keywords: ["attendance", "present", "correct", "approve day"],
@@ -3160,18 +3164,34 @@ export const OWNER_GUIDE: Guide = {
           keywords: ["alerts", "unread", "mark all read"],
         },
         {
+          id: "owner-no-access-note",
+          title: "When someone keeps opening pages they can't see",
+          summary: "A morning note names anyone who did, more than 20 times the day before.",
+          blocks: [
+            text(
+              "MaxOff counts each time someone is sent to “No access”, or taps something that isn't theirs. More than 20 in a day, and you get one note the next morning, after the morning summary.",
+            ),
+            text(
+              "For one person it reads “Ravi Kumar was refused 24 times yesterday” and opens their profile. For several, it lists each with their count and opens People.",
+            ),
+            note("Often an old link or a bookmark. Worth asking."),
+          ],
+          link: { href: "/notifications", label: "Open Alerts" },
+          keywords: ["no access", "refused", "old link", "bookmark", "security"],
+        },
+        {
           id: "owner-push",
           title: "Turn on push notifications",
           summary: "Set it up once on each device, from Me.",
           blocks: [
             steps(
-              "Open Me.",
-              'Under "Notifications", tap "Turn on" (or "Turn on here").',
+              'Open Me and tap "Notifications".',
+              'Tap "Turn on" (or "Turn on here").',
               "Allow notifications when your phone asks.",
             ),
             next('It then says "Notifications are on for this device".'),
             note(
-              'On an iPhone, add MaxOff to your Home Screen first. Me shows the steps. "Your devices" lists where your notifications go.',
+              'On an iPhone, add MaxOff to your Home Screen first. The same screen shows the steps. "Your devices" lists where your notifications go.',
             ),
           ],
           link: { href: "/me", label: "Open Me" },

@@ -84,6 +84,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The dependency-audit gate (v7.5): a critical advisory in the production dependencies fails the
+      # check unless scripts/audit-allowlist.json says why it does not apply, until its date. A high one
+      # is named in the run's summary.
+      - run: pnpm audit:gate
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check

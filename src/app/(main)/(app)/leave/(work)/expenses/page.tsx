@@ -10,6 +10,9 @@ import { getClaimSetup, listOwnClaims } from "@/modules/expenses";
 import { AddExpense, AddExpenseButton } from "@/modules/expenses/components/add-expense-button";
 import { OwnClaimsList } from "@/modules/expenses/components/own-claims-list";
 
+/** The Owner has no day: an old link opens the Owner's own screen (v7.5 G5). */
+const OWNER_INSTEAD = { owner: "/approvals" } as const;
+
 export const metadata: Metadata = { title: "Claims" };
 
 /**
@@ -21,7 +24,7 @@ export const metadata: Metadata = { title: "Claims" };
 export default async function ExpensesPage() {
   // Keyed by the session's id, so it starts with the session read (ARCHITECTURE §19).
   const [, claims] = await checkThenRead(
-    requirePermission("attendance.self"),
+    requirePermission("attendance.self", OWNER_INSTEAD),
     withSessionUserId(listOwnClaims),
   );
   const today = todayIST();

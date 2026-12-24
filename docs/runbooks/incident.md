@@ -143,7 +143,7 @@ during the window needs a second look.
    If it is in the bell, the app worked; only the delivery is missing.
 2. **Quiet hours.** Push is held from 22:00 to 07:00 IST and summed up at 07:00 (PRODUCT, kickoff 5).
 3. **Push, on that person's phone:** Me → "Your devices": is this phone listed, and does it say why one
-   stopped? Me → Help & troubleshooting → **Send a test notification** (once per 30 s). On iPhone, push
+   stopped? Me → Notifications → **Send a test notification** (once per 30 s). On iPhone, push
    works only in the installed app (README "Installing on a phone").
 4. **Email:** only actionable kinds are emailed, at most 20 per person and 90 for the organisation a day
    (`skipped_cap` above that). Resend dashboard → Emails: was it sent, delivered, bounced?
@@ -218,8 +218,7 @@ locked?
 2. **Reactivate** them when they have a safe device. They sign in again with their password.
 3. If the **password** may be known: before they sign in again, they use "Forgot your password?" on
    `/login` and choose a new one (the link lasts 24 h, once).
-4. **Notifications to the lost phone:** on their new device, Me → "Your devices" → **Remove** the lost
-   phone, so push stops going to it.
+4. **Notifications to the lost phone** ended with step 1. On their new device they turn them on again.
 
 **Fix: the Owner's own account**
 

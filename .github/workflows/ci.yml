@@ -234,6 +234,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
         if: needs.changes.outputs.tested != 'true'
+      # The dependency-audit gate (v7.5): a critical advisory in the production dependencies fails the
+      # check unless scripts/audit-allowlist.json says why it does not apply, until its date. A high one
+      # is named in the run's summary.
+      - run: pnpm audit:gate
+        if: needs.changes.outputs.tested != 'true'
       - run: pnpm typecheck
         if: needs.changes.outputs.tested != 'true'
       - run: pnpm lint

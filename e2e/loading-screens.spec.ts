@@ -271,16 +271,13 @@ const TASK_MEETING: Record<string, Point> = {
 const ME: Record<string, Point> = {
   "profile card": {
     held: '[aria-label="Loading Me"] > [data-slot="card"]',
-    // V5b: the identity block is its own card (`me-identity`), the first on the page.
-    settled: 'main [data-slot="me-identity"]',
+    settled: 'main [data-slot="card"]:has([data-slot="me-identity"])',
   },
+  settings: { held: '[data-slot="loading-me-settings"]', settled: '[data-slot="me-settings"]' },
+  help: { held: '[data-slot="loading-me-help"]', settled: '[data-slot="me-help"]' },
 };
 
-/**
- * Whoever marks attendance: the rows of their own pages under the profile (5B decision 3). Help &
- * troubleshooting (decision 4) is not traced: the device card above it says what this device's
- * notifications are once it has looked, one line or three, which no skeleton can know.
- */
+/** Whoever marks attendance: the rows of their own pages under the profile (5B decision 3). */
 const ME_WITH_PAGES: Record<string, Point> = {
   ...ME,
   "own pages": {
@@ -2001,6 +1998,18 @@ const GUIDE: Record<string, Point> = {
   },
 };
 
+/** Me → Your information (v7.5): the five closed lines, their own words drawn unseen. */
+const PRIVACY: Record<string, Point> = {
+  "first line": {
+    held: '[data-slot="privacy-notice-loading"] > details:nth-of-type(1)',
+    settled: '[data-slot="privacy-notice"] > details:nth-of-type(1)',
+  },
+  "last line": {
+    held: '[data-slot="privacy-notice-loading"] > details:last-of-type',
+    settled: '[data-slot="privacy-notice"] > details:last-of-type',
+  },
+};
+
 const HELD_AT_NAVIGATION: readonly HeldAtNavigation[] = [
   ...(["owner", "admin"] as const).map((role) => ({
     role,
@@ -2015,6 +2024,13 @@ const HELD_AT_NAVIGATION: readonly HeldAtNavigation[] = [
     path: "/me/guide",
     marker: 'data-slot="guide-loading"',
     trace: GUIDE,
+  })),
+  ...(["owner", "admin", "staff"] as const).map((role) => ({
+    role,
+    from: "/me",
+    path: "/me/privacy",
+    marker: 'data-slot="privacy-loading"',
+    trace: PRIVACY,
   })),
 ];
 

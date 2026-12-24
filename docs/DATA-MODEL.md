@@ -94,6 +94,7 @@ What a write may hold is checked by triggers that look only at the columns it ch
 ## 0a. Base schema (task 0.2)
 Extensions: `pg_cron` (in `pg_catalog`, jobs from 2.5), `pg_net` (in `extensions`). pgTAP is created by the test runner only, never in production.
 Schema **`app`** holds the helpers every module uses. It's not exposed through the API. `authenticated` and `service_role` have usage and execute; `anon` has nothing. Every function in `app` (and every `security definer` function later) gets an explicit `revoke all ... from public` + `grant execute ... to authenticated, service_role`, because Postgres grants EXECUTE to PUBLIC on creation and a per-schema default privilege can't undo it. Consequence: a policy or default that calls `app.*` raises `42501` for `anon` instead of returning no rows, so no table may be readable by `anon` (fine: clients never log in).
+**v7.5 (the definer audit, pgTAP 205):** every `security definer` function in `app` and `public` sets `search_path = ''`, and EXECUTE is an explicit choice: the API role (`authenticated`) may run only the functions named in pgTAP 205's two lists (`api_app`: the helpers policies, views, invoker functions, defaults and checks call as the caller; `api_public`: the app's RPCs); every other definer is **service_role only** (`revoke execute ... from public, anon, authenticated`). Migration `v75_definer_grants` moved 13 `app` helpers that nothing calls as the caller (`admin_client_ids`, `attendance_require_decider`, `directory_visible`, `expenses_require_decider`, `field_definition_has_values`, `is_approving_admin`, `is_working_day`, `lock_client_for_edit`, `project_visible`, `push_endpoint_valid`, `require_client_manager`, `require_team_manager`, `stage_group_label`) and the 16 definer trigger functions to service_role only; `v75_definer_grants_handin` (22 Dec 2026) did the same for v5.0's six (`handin_can_add`, `handin_file_for_change`, `handin_on_submission`, `handin_open_version`, `handin_own_file`, `task_type_has_handin`), while `upload_manager` keeps the API grant because the `activity_log` policy reads it. The definer functions that use them run as the owner and are unaffected. A branch that adds a definer function the API role must call adds its name to the list in the same change. **Exception (merged from `main` into v7.5, 10 and 22 Dec 2026):** the reports' reads, `export_record` / `export_state`, Drive's connection functions, an Admin's own clients' reports and undated deliverables, and the upload link's member side (v3.0 to v4.5) are deliberately **authenticated only, never service_role** (their own pgTAP files assert it); pgTAP 205 names them in its `api_only` list, and any other definer without service_role still fails.
 ```
 app.set_updated_at()            BEFORE UPDATE row trigger: every table with updated_at attaches it
 app.to_ist_date(timestamptz)    -> date in Asia/Kolkata (stable, strict; null in -> null out)
@@ -428,6 +429,17 @@ session_events       id, member_id, kind ('login'|'logout'), at, user_agent (≤
                      -- session_sign_out() (3b.1). ip_hash = salted SHA-256 of the client IP
                      -- (SESSION_IP_HASH_SALT) or null; never the IP, never an unsalted hash.
                      -- RLS: own rows; all for attendance.view_all
+access_refusals      member_id → members (cascade), org_id → organizations (cascade), day date (IST),
+                     refusals int (> 0, default 1), first_at, last_at, noted_at null; pk (member_id, day)
+                     -- v7.5 Q6 (owner 2026-11-26, migration v75_access_refusals): how often a member was
+                     -- refused FORBIDDEN on an IST day. Written only by access_refusal_note() (the server
+                     -- calls it for each refusal it answers a signed-in member: a page's bounce to
+                     -- /forbidden in requirePermission, an action a person sent ending FORBIDDEN in
+                     -- action(), never what the app sends by itself; no
+                     -- argument, so a member counts only against themselves) and access_refusals_daily()
+                     -- (sets noted_at). RLS on with no policy and no API grant: service_role only. A
+                     -- security record, kept 1 year like sign-in records (docs/PRIVACY.md); no audit
+                     -- trigger (every write is a count going up).
 push_subscriptions   id, member_id (default auth.uid(), cascade), endpoint unique, p256dh, auth, user_agent,
                      created_at, last_seen_at,
                      platform ('android'|'ios'|'desktop'|'other'), is_standalone bool (PWA installed),
@@ -2316,6 +2328,9 @@ notification_kinds   kind pk, actionable bool, always_email bool, description   
                      -- message (public.digest_daily(); since v3.1 with one push delivery, and since
                      -- 23 Dec 2026 a push only: always_email false, migration morning_message_push_only),
                      -- and owner_digest_weekly (6.5, public.digest_weekly(); always_email true, no push).
+                     -- access_refusals (v7.5 Q6, migration v75_access_refusals): actionable false,
+                     -- always_email false, in_app true. One row a morning to the Owner naming whoever was
+                     -- refused more than 20 times the day before (access_refusals_daily, 08:11 IST).
 notifications        id, org_id, recipient_id → members (cascade), actor_id null → members (set null),
                      kind → notification_kinds, title (≤ 200), body null (≤ 2000), link null (an app route,
                      '/…', ≤ 500), entity null, entity_id null (together or neither), payload jsonb

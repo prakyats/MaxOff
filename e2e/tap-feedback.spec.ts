@@ -9,8 +9,10 @@ import {
   animationsSettled,
   approvalRowOf,
   hydrated,
+  layerAtCentre,
   memberIdOf,
   openApprovals,
+  openMyProfile,
   openReview,
   pageHeader,
   removeTasksTitled,
@@ -527,7 +529,7 @@ test.describe("a commit button shows it is working", () => {
     await serviceUpdate(`members?id=eq.${person.id}`, { phone: null });
     await signIn(page, person.email, PASSWORD);
     await page.goto("/me");
-    await hydrated(page);
+    await openMyProfile(page);
     await page.getByRole("button", { name: "Edit profile" }).click();
   }
 
@@ -636,12 +638,10 @@ test.describe("a commit button shows it is working", () => {
     await expect(commit).toBeDisabled();
     await expect(commit).toHaveAttribute("aria-describedby", "offline-banner");
     if (isMobile) {
-      // The band (two lines on a phone) never covers the sticky bar's Save: the bar sits above it.
+      // The band (two lines on a phone) never covers the Save under it: a sheet lies over the band.
+      // A page's own bar sits above it (`sticky-actions.spec.ts`).
       await animationsSettled(page);
-      const bar = await page.locator('[data-slot="sticky-actions"]').boundingBox();
-      const band = await banner.boundingBox();
-      expect(bar && band, "both on screen").toBeTruthy();
-      expect(bar!.y + bar!.height).toBeLessThanOrEqual(band!.y + 0.5);
+      expect(await layerAtCentre(commit), "what is on top at Save").toBe("alertdialog");
     }
 
     await page.context().setOffline(false);

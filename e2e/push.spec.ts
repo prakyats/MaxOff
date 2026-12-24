@@ -8,6 +8,7 @@ import {
   expectBackStack,
   hydrated,
   memberIdOf,
+  openMyNotifications,
   pageHeader,
   runInstalled,
   serviceDelete,
@@ -160,6 +161,10 @@ test.describe("Web Push", () => {
     });
     await second.goto("/me");
     await expect(second.locator('[data-slot="push-banner"]')).toHaveCount(0);
+    await expect(second.locator('[data-slot="me-notifications-value"]')).toHaveText(
+      "Not on this device",
+    );
+    await openMyNotifications(second);
     const row = second.locator('[data-slot="push-device-row"]');
     await expect(row).toHaveAttribute("data-state", "elsewhere");
     await expect(
@@ -180,9 +185,13 @@ test.describe("Web Push", () => {
       receiver,
     });
     await page.goto("/me");
-    const row = page.locator('[data-slot="push-device-row"]');
-    await expect(row).toHaveAttribute("data-state", "here");
-    await expect(row.getByText("Notifications are on for this device.")).toBeVisible();
+    await expect(page.locator('[data-slot="me-notifications-value"]')).toHaveText("On");
+    await openMyNotifications(page);
+    // On here: the list marks this device, and nothing asks to turn it on.
+    await expect(page.locator('[data-slot="device-row"][data-here="true"]')).toContainText(
+      "This device",
+    );
+    await expect(page.locator('[data-slot="push-device-row"]')).toHaveCount(0);
 
     const before = service.received.length;
     await page.locator('[data-slot="push-test"]').click();
@@ -226,10 +235,8 @@ test.describe("Web Push", () => {
     });
     await page.goto("/me");
     // Permission granted, no row on the server: PushSync stores this device on load.
-    await expect(page.locator('[data-slot="push-device-row"]')).toHaveAttribute(
-      "data-state",
-      "here",
-    );
+    await expect(page.locator('[data-slot="me-notifications-value"]')).toHaveText("On");
+    await openMyNotifications(page);
     await page.locator('[data-slot="push-test"]').click();
     await expect(page.locator('[data-slot="push-test-outcome"]')).toHaveText(
       "No device accepted it. Check the device's notification settings, then try again.",
@@ -248,10 +255,7 @@ test.describe("Web Push", () => {
     });
     await page.goto("/me");
     // Permission granted and no row for this browser: PushSync stores it on load.
-    await expect(page.locator('[data-slot="push-device-row"]')).toHaveAttribute(
-      "data-state",
-      "here",
-    );
+    await expect(page.locator('[data-slot="me-notifications-value"]')).toHaveText("On");
     await expect
       .poll(async () =>
         (
@@ -334,12 +338,13 @@ test.describe("Web Push", () => {
     await hydrated(page);
     await page.locator("[data-slot='bottom-nav']").getByRole("link", { name: "Me" }).click();
     await expect(page).toHaveURL(/\/me$/);
+    const sheet = await openMyNotifications(page);
     const row = page.locator('[data-slot="push-device-row"]');
     await expect(row).toHaveAttribute("data-state", "elsewhere");
     // The list below has looked for this device too: the other one offers its Remove.
     await expect(page.locator('[data-slot="device-remove"]')).toBeVisible();
     await row.locator('[data-slot="push-enable"]').click();
-    await expect(row).toHaveAttribute("data-state", "here");
+    await expect(row).toHaveCount(0);
     // It joins the list as this device at once, never as one to remove.
     const mine = page.locator('[data-slot="device-row"][data-here="true"]');
     await expect(mine).toContainText("This device");
@@ -347,8 +352,12 @@ test.describe("Web Push", () => {
     await page.locator('[data-slot="push-test"]').click();
     await expect(page.locator('[data-slot="push-test-outcome"]')).toHaveText("Sent to 2 devices");
     await expect(page).toHaveURL(/\/me$/);
-    // Me is a tab above home: back returns to My Day, the next back leaves.
-    await expectBackStack(page, [{ url: /\/my-day$/ }, { url: /^about:blank$/ }]);
+    // Back closes the sheet; Me is a tab above home: the next returns to My Day, then leaves.
+    await expectBackStack(page, [
+      { closes: sheet, url: /\/me$/ },
+      { url: /\/my-day$/ },
+      { url: /^about:blank$/ },
+    ]);
     await serviceDelete(`push_subscriptions?member_id=eq.${staffId}`);
   });
 
@@ -370,6 +379,8 @@ test.describe("Web Push", () => {
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await page.goto("/me");
+    await expect(page.locator('[data-slot="me-notifications-value"]')).toHaveText("Blocked here");
+    await openMyNotifications(page);
     await expect(page.locator('[data-slot="push-device-row"]')).toHaveAttribute(
       "data-state",
       "blocked",

@@ -773,6 +773,24 @@ export async function calendarReady(page: Page): Promise<void> {
   await expect(page.locator("[data-people-part]:not([data-live])")).toHaveCount(0);
 }
 
+/** Me's "Your profile" (v7.5): the sheet its first row opens, with Edit profile and the photo. */
+export async function openMyProfile(page: Page): Promise<Locator> {
+  await hydrated(page);
+  await page.locator('[data-slot="me-identity"]').click();
+  const sheet = page.getByRole("dialog", { name: "Your profile" });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Me's Notifications sheet (v7.5): this device, the member's devices and the test. */
+export async function openMyNotifications(page: Page): Promise<Locator> {
+  await hydrated(page);
+  await page.locator('[data-slot="me-notifications"]').click();
+  const sheet = page.getByRole("dialog", { name: "Notifications" });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
 export async function hydrated(page: Page): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-chrome", /.+/);
 }
@@ -1101,6 +1119,18 @@ export async function scrollByHand(page: Page, target: Locator): Promise<number>
     if (now === at) return at;
     at = now;
   }
+}
+
+/**
+ * What a person touches at the middle of `target`: the role of the layer on top there ("dialog",
+ * "alertdialog"), or null when the page, or a band over it, is.
+ */
+export async function layerAtCentre(target: Locator): Promise<string | null> {
+  return target.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const top = document.elementFromPoint(x + width / 2, y + height / 2);
+    return top?.closest('[role="dialog"], [role="alertdialog"]')?.getAttribute("role") ?? null;
+  });
 }
 
 /**
@@ -1980,4 +2010,29 @@ export async function revenueMonthsClient(name: string): Promise<void> {
     await serviceUpdate(`item_billing?item_id=eq.${item.id}`, { added: false });
     end = addISTDays(start, -1);
   }
+}
+
+/**
+ * Loses the one code file that holds `mark` on its way to the page, until told otherwise: what a tap meets
+ * when the connection dropped after the page. Needs `serviceWorkers: "block"`: the app's own service worker
+ * answers for its code past a route.
+ */
+export async function loseCode(page: Page, mark: string) {
+  let lose = true;
+  let lost = 0;
+  await page.route(/\/_next\/static\/chunks\/[^?]*\.js(\?|$)/, async (route) => {
+    const answer = await route.fetch();
+    if (!lose || !(await answer.text()).includes(mark)) return route.fulfill({ response: answer });
+    lost += 1;
+    return route.abort();
+  });
+  return {
+    /** Asked for and lost at least once. */
+    asked: () =>
+      expect.poll(() => lost, { message: "asked for after the page" }).toBeGreaterThan(0),
+    /** The connection is back. */
+    arrive: () => {
+      lose = false;
+    },
+  };
 }

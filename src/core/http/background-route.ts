@@ -44,10 +44,13 @@ function answer(result: Result<unknown>): Response {
 }
 
 async function asMember<T>(run: () => Promise<T>): Promise<Response> {
-  const result = await action(async (): Promise<Result<T>> => {
-    if (!(await getCurrentMember())) throw new AppError("UNAUTHENTICATED");
-    return ok(await run());
-  })();
+  const result = await action(
+    async (): Promise<Result<T>> => {
+      if (!(await getCurrentMember())) throw new AppError("UNAUTHENTICATED");
+      return ok(await run());
+    },
+    { byItself: true },
+  )();
   return answer(result);
 }
 

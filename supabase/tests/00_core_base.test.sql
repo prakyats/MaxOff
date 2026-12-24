@@ -206,6 +206,20 @@ insert into app_internal values
   -- v3.5 U6: the reminder's months and words, called only inside month_close_reminder() and the weekly
   -- digest (migration v35_month_reminder, pgTAP 167)
   ('month_close_reminder'), ('month_close_reminder_line'),
+  -- v7.5 definer audit (migration v75_definer_grants, pgTAP 205): helpers only definer functions
+  -- call, and the definer trigger functions
+  ('admin_client_ids'), ('attendance_require_decider'), ('directory_visible'),
+  ('expenses_require_decider'), ('field_definition_has_values'), ('is_approving_admin'),
+  ('is_working_day'), ('lock_client_for_edit'), ('project_visible'), ('push_endpoint_valid'),
+  ('require_client_manager'), ('require_team_manager'), ('stage_group_label'),
+  ('audit_row_change'), ('client_work_custom_fields_guard'), ('clients_after_insert'),
+  ('create_org_settings'), ('field_definitions_guard'), ('files_archive_replaced'),
+  ('member_coordinators_task_route'), ('members_client_admin_guard'), ('members_job_title_guard'),
+  ('members_task_route'), ('seed_org_lists'), ('seed_org_stage_presets'), ('seed_org_task_types'),
+  ('task_comments_notify'), ('task_custom_fields_guard'), ('tasks_template_check'),
+  -- the same audit over v5.0's helpers (migration v75_definer_grants_handin, pgTAP 205)
+  ('handin_can_add'), ('handin_file_for_change'), ('handin_on_submission'), ('handin_open_version'),
+  ('handin_own_file'), ('task_type_has_handin'),
   -- Month close keeps every report (22 Dec 2026): the three saved reports' builder and who moved since the
   -- close, called only inside month_close, month_correct and month_close_read (migration
   -- month_close_saves_reports, pgTAP 220)
@@ -263,7 +277,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 187::bigint,
+             and p.proname in (select name from app_internal)), 222::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

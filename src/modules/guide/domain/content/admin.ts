@@ -65,19 +65,19 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "The bell sits in the title bar on a phone and in the top bar on a laptop. Your own Attendance and Claims are in the sidebar on a laptop and under More on a phone (and on Me). Me holds your own page, in this order: who you are (photo, name, sign-in email, Edit profile), My work (Attendance, Claims), Your freelancers when you coordinate one, Notifications (this device, Your devices, Send a test notification), Appearance, Help (this guide and Reload app), then Sign out of this device and the app's version at the very bottom. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More → Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
+              text: "The bell sits in the title bar on a phone and in the top bar on a laptop. Your own Attendance and Claims are in the sidebar on a laptop and under More on a phone (and on Me). Me is your own page, one line each: you (tap your name for your sign-in email, phone, Edit profile and photo), Attendance and Claims, Your freelancers when you coordinate one, Notifications (tap it to turn them on here, see Your devices and send a test), Theme, How MaxOff works (this guide), Your information and Reload app, then Sign out of this device with the app's version under it. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More → Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
             },
             {
               kind: "steps",
               steps: [
                 "Tap the bell to open Alerts.",
                 "Tap Me (in the More sheet on a phone; on a laptop, your photo at the top right).",
-                "Under My work, pick the row you need, for example Attendance.",
+                "Tap the line you need, for example Attendance.",
               ],
             },
             {
               kind: "next",
-              text: "The bell shows how many alerts are unread. The row you picked opens its screen.",
+              text: "The bell shows how many alerts are unread. The line you tapped opens its screen.",
             },
             {
               kind: "note",
@@ -2477,14 +2477,14 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Push notifications are set up per device. Your devices shows where your notifications go.",
+              text: "Push notifications are set up per device. The list of your devices says where your notifications go.",
             },
             {
               kind: "steps",
               steps: [
                 "On an iPhone, first add MaxOff to the Home Screen and open it from there.",
-                "Open Me.",
-                "Under Notifications, tap Turn on (or Turn on here).",
+                "Open Me and tap Notifications.",
+                "Tap Turn on (or Turn on here).",
                 "Allow notifications when asked.",
               ],
             },

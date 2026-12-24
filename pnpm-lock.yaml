@@ -225,9 +225,6 @@ importers:
       server-only:
         specifier: ^0.0.1
         version: 0.0.1
-      shadcn:
-        specifier: ^4.21.0
-        version: 4.21.0(supports-color@7.2.0)(typescript@6.0.3)
       sonner:
         specifier: ^2.0.8
         version: 2.0.8(patch_hash=43f6ebc077f345c27facf8f9f066a5af0aebace1c9e6c6d233426ca96ea91623)(@types/react@19.3.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -277,6 +274,9 @@ importers:
       prettier-plugin-tailwindcss:
         specifier: ^0.8
         version: 0.8.1(prettier@3.9.8)
+      shadcn:
+        specifier: ^4.21.0
+        version: 4.21.0(supports-color@7.2.0)(typescript@6.0.3)
       supabase:
         specifier: ^2.117.0
         version: 2.117.0

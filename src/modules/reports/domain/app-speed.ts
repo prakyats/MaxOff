@@ -30,6 +30,7 @@ export const SCREEN_NAMES: Readonly<Record<string, string>> = {
   "/leave/extra-work": "Extra work",
   "/me": "Me",
   "/me/guide": "How MaxOff works",
+  "/me/privacy": "Your information",
   "/my-day": "My Day",
   "/notifications": "Alerts",
   "/people": "People",

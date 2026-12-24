@@ -30,6 +30,7 @@ function subscribe(onChange: () => void): () => void {
 export function ReviewSheet({
   open,
   onOpenChange,
+  onEscapeKeyDown,
   title,
   description,
   children,
@@ -37,6 +38,8 @@ export function ReviewSheet({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Runs before Escape closes the sheet; `preventDefault` keeps it open (`Sheet`). */
+  onEscapeKeyDown?: ((event: KeyboardEvent) => void) | undefined;
   title: ReactNode;
   description?: ReactNode;
   children: ReactNode;
@@ -54,6 +57,7 @@ export function ReviewSheet({
       <SheetContent
         side={side}
         data-slot="review-sheet"
+        {...(onEscapeKeyDown ? { onEscapeKeyDown } : {})}
         className={cn(
           "gap-4 overflow-y-auto",
           bottom && "rounded-t-sheet max-h-[85dvh] pb-[calc(1.5rem+var(--app-safe-bottom))]",

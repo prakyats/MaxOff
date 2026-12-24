@@ -140,7 +140,9 @@ a Dark/Light toggle).
    (Admin, Crew); Your freelancers (an Admin who coordinates one); Notifications (Turn on here,
    Your devices each with Remove, Send a test notification); Appearance (Light / Dark / System);
    Help (How MaxOff works, Reload app); Sign out of this device last, a red outline button with a
-   confirm (nothing is destroyed); the version in small muted text at the very bottom.
+   confirm (nothing is destroyed); the version in small muted text at the very bottom. **Shorter since
+   v7.5** (owner 22 Dec 2026): a name and how it stands on each line, the rest one tap in; Your
+   information follows How MaxOff works.
 4. **Light-theme depth, the same on every screen** (many of the team use light; it must not feel
    too bright): a warm cream page (about `#F6F5F2`), white cards with a hairline border and a soft
    shadow, the sidebar one tone darker, **no pure `#FFFFFF` page background anywhere**; every
