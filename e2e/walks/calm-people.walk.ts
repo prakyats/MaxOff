@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
-import { addISTDays, todayIST } from "../../src/core/time";
+import { addISTDays, formatIST, istInstant, todayIST } from "../../src/core/time";
 import { animationsSettled, expectNoHorizontalScroll, expectSettled, hydrated } from "../helpers";
 import { asMember } from "./as-member";
 import { justLooking } from "./role";
@@ -9,8 +9,9 @@ import { justLooking } from "./role";
  * The calm People pages (owner, 23 Dec 2026), walked as a person does on their branch preview, as the walk's
  * role (`WALK_ROLE`: `owner`, `admin` or `staff`), at the laptop width and at 375 px with real taps on the
  * phone. `calm-people-items` first: a Crew member has two days of leave waiting and a shoot tomorrow. At the
- * laptop width the Owner approves one and cancels it again; everything else only reads. It says what it met
- * in kinds and counts only: CI's logs are public.
+ * laptop width the Owner approves one and cancels it again; everything else only reads. Another walk's
+ * requests may stand beside its own, so it finds its own by their name and never takes "the first" one. It
+ * says what it met in kinds and counts only: CI's logs are public.
  */
 const ROLE = process.env.WALK_ROLE ?? "owner";
 const like = encodeURIComponent("WALK people*");
@@ -43,6 +44,17 @@ async function theirId(page: Page): Promise<string> {
   );
   expect(asked, "run calm-people-items first, as staff and as owner").toBeDefined();
   return asked!.member_id;
+}
+
+/** The walk's own request that waits, and the day a row says for it ("5 Mar"). */
+async function ownWaiting(page: Page): Promise<{ id: string; day: RegExp }> {
+  const api = await asMember(page);
+  const [asked] = await api<{ id: string; start_date: string }[]>(
+    `leave_requests?reason=like.${like}&state=eq.submitted&select=id,start_date&order=start_date&limit=1`,
+  );
+  expect(asked, "a request of this walk waits: run calm-people-items as staff").toBeDefined();
+  const day = formatIST(istInstant(asked!.start_date, "12:00"), "d MMM");
+  return { id: asked!.id, day: new RegExp(`(?<!\\d)${day}`) };
 }
 
 // A page the browser throws away and draws again loses the tap in that moment.
@@ -126,8 +138,12 @@ test("a person: what needs the Owner first, their card, their leave decided ther
   });
   await open(page, `/people/${id}`);
   await expectNoHorizontalScroll(page);
-  const needs = page.locator('[data-slot="person-need"]').filter({ hasText: "Leave" });
-  await expect(needs.first()).toBeVisible();
+  const own = await ownWaiting(page);
+  const needs = page
+    .locator('[data-slot="person-need"]')
+    .filter({ hasText: "Leave" })
+    .filter({ hasText: own.day });
+  await expect(needs).toBeVisible();
   await expect(page.locator('[data-slot="person-leave"]')).toContainText("Comp leave:");
 
   // Edit in the card opens the form; Cancel closes it and nothing changed.
@@ -137,14 +153,13 @@ test("a person: what needs the Owner first, their card, their leave decided ther
   await press(info, page.getByRole("button", { name: "Cancel", exact: true }));
   await expect(card.getByLabel("Full name")).toHaveCount(0);
 
-  await press(info, needs.first());
+  await press(info, needs);
   await arrived(page, /\/leave$/);
   await expect(page).toHaveTitle(/ · Leave · MaxOff$/);
   const waiting = page.locator('[data-slot="approval-group"][data-group="leave"]');
-  const rows = waiting.locator('[data-slot="approval-row"]');
-  const before = await rows.count();
+  const row = waiting.locator('[data-slot="approval-row"]').filter({ hasText: own.day });
   const panel = page.locator('[data-slot="review-sheet"]');
-  await press(info, rows.first().locator('[data-slot="approval-row-open"]'));
+  await press(info, row.locator('[data-slot="approval-row-open"]'));
   await expect(panel).toContainText("WALK people");
   await expect(panel.getByRole("button", { name: "Reject…" })).toBeVisible();
   await animationsSettled(page);
@@ -152,19 +167,19 @@ test("a person: what needs the Owner first, their card, their leave decided ther
   await expect(panel).toBeHidden();
   if (!phone(info)) {
     // Approved there (after its Undo), then cancelled again from the leave a tap opens.
-    await rows.first().getByRole("button", { name: "Approve" }).click();
-    await expect(rows).toHaveCount(before - 1, { timeout: 15_000 });
-    const coming = page.locator('[data-slot="leave-row"]').filter({ hasText: "Approved" });
-    await expect(coming.first()).toBeVisible({ timeout: 15_000 });
-    const approved = await coming.count();
-    await coming.last().click();
+    await row.getByRole("button", { name: "Approve" }).click();
+    await expect(row).toHaveCount(0, { timeout: 15_000 });
+    const coming = page.locator(`[data-slot="leave-row"][data-hold-tap="leave-row:${own.id}"]`);
+    await expect(coming).toContainText("Approved", { timeout: 15_000 });
+    await coming.click();
+    await expect(panel).toContainText("WALK people");
     await panel.getByRole("button", { name: "Cancel leave" }).click();
     const dialog = page.locator('[data-slot="dialog-content"]');
     await dialog.getByLabel("Reason").fill("The walk is over");
     await dialog.getByRole("button", { name: "Cancel leave" }).click();
     await expect(dialog).toBeHidden();
     await expect(panel).toBeHidden();
-    await expect(coming).toHaveCount(approved - 1);
+    await expect(coming).toContainText("Cancelled");
     walked(info, "a day of leave approved and cancelled on the person's page");
   }
   await expectNoHorizontalScroll(page);

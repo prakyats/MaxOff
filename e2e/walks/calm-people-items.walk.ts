@@ -33,9 +33,10 @@ test("the test Crew member's two days of leave wait for the Owner", async ({ pag
   const waiting = async () =>
     (await api<{ id: string }[]>(`leave_requests?reason=like.${like}&state=eq.submitted&select=id`))
       .length;
-  // Far enough ahead to disturb nothing; a day that is refused gives way to the next.
+  // Far enough ahead to disturb nothing, another walk's leave for this same person included (theirs stand
+  // within ten weeks); a day that is refused gives way to the next.
   let refused = "";
-  for (let day = 35; day < 75 && (await waiting()) < 2; day += 1) {
+  for (let day = 70; day < 110 && (await waiting()) < 2; day += 1) {
     const date = addISTDays(todayIST(), day);
     await api("rpc/leave_submit", {
       type: "leave",
