@@ -26,7 +26,7 @@ describe("what of a new page comes in, and what stands still", () => {
     const back = () => part("back", "Tasks");
     const outline = part("page", "", back(), part("title", "", bar()));
     const page = part("page", "", back(), part("title", "", part("words", "Launch film")));
-    expect(slots(comingIn(page, outline))).toEqual(["words"]);
+    expect(slots(comingIn(page, outline))).toEqual(["title"]);
   });
   it("a frame that is in both stands still, only its words come in", () => {
     const outline = part("card", "", part("head", "", bar()), part("write", "", bar()));
