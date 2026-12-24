@@ -14,6 +14,7 @@ amended; WORKFLOWS §1c has the rule.
 | Me's line, the same for every role | `two-step-row.tsx`, `me/page.tsx`, `me/loading.tsx` | `two-step.spec.ts` at 1280, 375 and 430 px |
 | Settings' Sign-in goes; its address opens Me | `settings/sign-in/page.tsx`, `nav.ts`, `settings/list.ts` | `two-step.spec.ts`, unit |
 | A session that ended while a page was open says "Please sign in again." | `core/auth/server.ts` | `two-step.spec.ts` "Crew's lost phone" |
+| A new joiner who opens it from their welcome comes back to that welcome, after "Not now" and once it is on | `setUpPath()`, `second-step/page.tsx`, `second-step-actions.ts` | `two-step.spec.ts` "Crew: invited", unit |
 | From the walk of v4.22.1: "Copy the key" on a laptop for everybody (was "Can't scan it?" but for the Owner); Theme's whole line opens its menu; a freelancer's sheet starts with a capital | `second-step-form.tsx`, `me/rows.tsx` | `two-step.spec.ts`, `me-focus.spec.ts` |
 
 **Reads:** none more. Me makes one read less (whether it is offered). The checks in the database ask the same row as before.

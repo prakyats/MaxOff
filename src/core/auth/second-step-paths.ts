@@ -10,5 +10,8 @@
 export const SECOND_STEP_PATH = "/second-step";
 /** Turning it on, from Me. */
 export const SECOND_STEP_SETUP_PATH = `${SECOND_STEP_PATH}?setup=1`;
+/** The same, and back to that page after it: a new joiner's Me has a welcome (`WELCOME_PATH`). */
+export const setUpPath = (back?: string): string =>
+  back ? `${SECOND_STEP_SETUP_PATH}&next=${encodeURIComponent(back)}` : SECOND_STEP_SETUP_PATH;
 export const SET_PASSWORD_PATH = "/set-password";
 export const ME_PATH = "/me";

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 // Direct, not via the barrel: see the note in login/page.tsx.
 import { SecondStepForm } from "@/core/auth/components/second-step-form";
-import { safeNextPath } from "@/core/auth/paths";
+import { safeNextPath, WELCOME_PATH } from "@/core/auth/paths";
 import { ME_PATH, SET_PASSWORD_PATH } from "@/core/auth/second-step-paths";
 import { getSessionState, NOT_A_MEMBER_PATH, SIGN_OUT_ENDED_PATH } from "@/core/auth/server";
 import { readOwnSignIn, readOwnTwoStep } from "@/core/auth/sign-in-status";
@@ -45,14 +45,15 @@ export default async function SecondStepPage({
   const [own, on] = await Promise.all([readOwnSignIn(), turningOn ? readOwnTwoStep(id) : false]);
   if (own?.status === "ended") redirect(SIGN_OUT_ENDED_PATH);
   // Theirs is on: nothing to turn on.
-  if (on) redirect(ME_PATH);
+  if (on) redirect(target === WELCOME_PATH ? WELCOME_PATH : ME_PATH);
   if (forPassword && !own?.code) redirect(SET_PASSWORD_PATH);
   return (
     <SecondStepForm
       mode={own?.code ? "verify" : "setup"}
       why={turningOn ? "turn-on" : "password"}
       owner={owner}
-      next={target}
+      // From Me: back to the Me it was, and nowhere else.
+      next={turningOn && target !== WELCOME_PATH ? undefined : target}
     />
   );
 }

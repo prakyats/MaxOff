@@ -17,10 +17,15 @@ export const KEY_GONE_MESSAGE =
 
 /**
  * Authenticator apps are switched off for the Supabase project: said plainly instead of a generic error, so
- * nobody is left trying again (docs/runbooks/two-step-sign-in.md).
+ * nobody is left trying again (docs/runbooks/two-step-sign-in.md). The Owner is who can switch them on.
  */
-export const TOTP_OFF_MESSAGE =
-  "Codes can't be used right now. Tell the Owner: authenticator apps are switched off in Supabase (Authentication, then Multi-Factor).";
+export function totpOffMessage(owner: boolean): string {
+  const why =
+    "authenticator apps are switched off in Supabase (Authentication, then Multi-Factor).";
+  return owner
+    ? `Codes can't be used right now: ${why}`
+    : `Codes can't be used right now. Tell the Owner: ${why}`;
+}
 
 export function totpSwitchedOff(code: string | undefined): boolean {
   return code === "mfa_totp_enroll_not_enabled" || code === "mfa_totp_verify_not_enabled";

@@ -112,7 +112,8 @@ smoke step failed, Sentry errors spike with the new release tag, UptimeRobot ale
     on again in Me once the newer version is back. **Run it once more when the older version is live:** somebody may have
     turned theirs on in between.
   - **Back to v4.22.0 itself** needs none of it: it asks for the code. Its Me has no such line for Crew, so if one of them wants
-    theirs off there, reset it on their page (⋯).
+    theirs off there, reset it on their page (⋯). From v4.22.0 to v4.26.0 the Owner's "Turn off" in Settings → Sign-in is, on
+    this database, only the Owner's own: off for everybody is `select app.second_step_all_off();`, as above.
   - **Google Drive (v5.5, ADR-0020).** Settings → Google Drive says "Through the studio's own Google app"
     once the Owner has moved to it. From then on, **don't roll back to a deployment from before the one that
     first carried the two `GOOGLE_PERSONAL_*` values**, the release that brought the second app included: a

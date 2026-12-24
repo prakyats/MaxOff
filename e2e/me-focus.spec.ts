@@ -6,9 +6,9 @@ import { hydrated, storageStateFor } from "./helpers";
  * ring is drawn inside it. The line with your own name is alone in its card and showed none at all.
  */
 test.use({ storageState: storageStateFor("owner") });
-test.skip(({ isMobile }) => Boolean(isMobile), "a laptop's keyboard");
 
-test("every line of Me shows its whole focus ring", async ({ page }) => {
+test("every line of Me shows its whole focus ring", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a laptop's keyboard");
   await page.goto("/me");
   await hydrated(page);
   const met: string[] = [];

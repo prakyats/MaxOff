@@ -369,15 +369,19 @@ test("Crew: invited, they join with a password, and turn theirs on in Me", async
   await expect(line(page)).toHaveText("Two-step sign-inOff");
   expect(await asked()).not.toContain(email);
 
-  await meSays(page, "Off");
   await line(page).click();
   await codeScreen(page, "Set up two-step sign-in");
   // The Owner can reset theirs, so the key is not theirs to keep.
   await expect(page.getByText("Keep the key.")).toHaveCount(0);
   await expectNoHorizontalScroll(page);
+  // Back in the welcome they left, with its steps still to do: after "Not now", and once it is on.
+  const welcome = page.locator('[data-slot="welcome"]');
   await page.getByRole("link", { name: "Not now" }).click();
-  await expect(page).toHaveURL(/\/me$/);
+  await expect(page).toHaveURL(/\/me\?welcome=1$/);
+  await expect(welcome).toBeVisible();
   phones.set(email, await turnOnFromMe(page));
+  await expect(page).toHaveURL(/\/me\?welcome=1$/);
+  await expect(welcome).toBeVisible();
   expect(await asked(), "each their own").toEqual(
     [USERS.owner.email, adminOf(info).email, email].sort(),
   );

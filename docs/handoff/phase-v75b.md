@@ -1,5 +1,8 @@
 # Handoff: phase-v75b (v4.22.0; v7.5, the visible part)
 
+**Two-step sign-in is each person's own since v4.27.0:** what this file says of the one switch, and its walk below, is replaced by
+`docs/handoff/two-step-own.md`.
+
 Builder of the second half: session_015vyzMSACXFDocGrosVjHsq. The first half (`v75-protections`) is on `main`, as v4.10.3.
 The phone timings are on `main` since 23 Dec (#250): what Your information says of screen times and error reports is true with them.
 Private notes, pictures and the approved samples are in the private repository.

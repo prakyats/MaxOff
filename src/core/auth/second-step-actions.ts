@@ -8,14 +8,14 @@ import { AppError, action, ok, type Result } from "@/core/errors";
 import { revalidateScreens } from "@/core/lib/revalidate-screens";
 import { homeFor } from "@/core/ui/shell/nav";
 
-import { safeNextPath } from "./paths";
+import { safeNextPath, WELCOME_PATH } from "./paths";
 import { ME_PATH } from "./second-step-paths";
 import { landingFor, recordSignIn } from "./record-sign-in";
 import {
   authenticatorIssuer,
   isSessionOver,
   KEY_GONE_MESSAGE,
-  TOTP_OFF_MESSAGE,
+  totpOffMessage,
   totpSwitchedOff,
   WRONG_CODE_MESSAGE,
   WRONG_SETUP_CODE_MESSAGE,
@@ -51,7 +51,11 @@ export type VerifySecondStepInput = z.input<typeof verifySchema>;
 async function refusal(error: { name?: string; code?: string | undefined }): Promise<unknown> {
   if (isSessionOver(error)) return leaveEndedSession();
   // Authenticator apps are switched off for the project (docs/runbooks/two-step-sign-in.md): said plainly.
-  return totpSwitchedOff(error.code) ? new AppError("INVALID_STATE", TOTP_OFF_MESSAGE) : error;
+  if (!totpSwitchedOff(error.code)) return error;
+  const state = await getSessionState();
+  const role =
+    state.kind === "owed" ? state.role : state.kind === "member" ? state.member.role : null;
+  return new AppError("INVALID_STATE", totpOffMessage(role === "owner"));
 }
 
 /** On or off, for themselves, once the code has passed. */
@@ -191,7 +195,8 @@ export const verifySecondStep = action(
 
     if (turnOn && state.kind === "member") {
       await turn(supabase, true);
-      redirect(ME_PATH, RedirectType.replace);
+      // Back to Me as they left it: a new joiner's welcome has its own steps still open.
+      redirect(next === WELCOME_PATH ? WELCOME_PATH : ME_PATH, RedirectType.replace);
     }
     // Theirs still when it was turned off meanwhile: this is the sign-in, whatever it asked for.
     if (state.kind === "owed" || signIn) {

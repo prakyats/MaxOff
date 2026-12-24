@@ -133,8 +133,8 @@ function AddToTheApp({
 /**
  * The code at sign-in, and setting the authenticator app up (v7.5, ADR-0019): as few words as say what
  * to do. `why` is what the code is for: a sign-in that owes it, somebody turning two-step sign-in on
- * from Me ("Not now" goes back there), or a new password for somebody who has
- * an app set up.
+ * from Me ("Not now" goes back there, to `next` when it was a new joiner's), or a new password for somebody
+ * who has an app set up.
  * On success the action redirects, so only a refusal ever comes back.
  */
 export function SecondStepForm({
@@ -271,7 +271,7 @@ export function SecondStepForm({
         {why === "turn-on" ? (
           // Replace: this screen is a one-time step and never stays under Me (§14.2 e).
           <Button asChild variant="ghost" className="w-full">
-            <Link href={ME_PATH} replace>
+            <Link href={next ?? ME_PATH} replace>
               Not now
             </Link>
           </Button>

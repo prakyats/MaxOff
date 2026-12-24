@@ -165,11 +165,18 @@ describe("setting the app up", () => {
   });
 
   it("says plainly when apps are switched off for the project", async () => {
-    state.current = owed();
     auth.apps = [];
     auth.enrolError = { __isAuthError: true, code: "mfa_totp_enroll_not_enabled", message: "x" };
-    const result = await startSecondStepSetup();
-    expect(result.ok ? "" : result.error.message).toContain("switched off in Supabase");
+    for (const who of [owed, member]) {
+      for (const role of ROLES) {
+        state.current = who(role);
+        const result = await startSecondStepSetup();
+        const said = result.ok ? "" : result.error.message;
+        expect(said).toContain("switched off in Supabase");
+        // The Owner is not sent to the Owner.
+        expect(said.includes("Tell the Owner"), role).toBe(role !== "owner");
+      }
+    }
   });
 });
 
@@ -275,6 +282,20 @@ describe("the code", () => {
         goesTo("/me"),
       );
       expect(log).toEqual(["code 123456 for app", "second_step_choose(true)", "screens re-read"]);
+    }
+  });
+
+  it("goes back to a new joiner's welcome when they left it for this, and to no other page", async () => {
+    state.current = member("staff");
+    for (const [next, back] of [
+      ["/me?welcome=1", "/me?welcome=1"],
+      ["/tasks", "/me"],
+      ["https://elsewhere.example/me", "/me"],
+    ] as const) {
+      await expect(
+        verifySecondStep({ code: "123456", turnOn: true, next }),
+        next,
+      ).rejects.toMatchObject(goesTo(back));
     }
   });
 

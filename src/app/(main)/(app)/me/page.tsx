@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { checkThenRead } from "@/core/lib/start-early";
 import { LogoutButton } from "@/core/auth/components/logout-button";
 import { TwoStepRow } from "@/core/auth/components/two-step-row";
+import { WELCOME_PATH } from "@/core/auth/paths";
 import { requireMember, withSessionUserId } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { EditableRecord } from "@/core/ui/composites/editable-record";
@@ -257,7 +258,7 @@ export default async function MePage({
             devices={deviceRowsOf(subscriptions, systemClock())}
           />
           <Separator />
-          <TwoStepRow on={own?.twoStep === true} />
+          <TwoStepRow on={own?.twoStep === true} back={isWelcome ? WELCOME_PATH : undefined} />
           <Separator />
           <ThemeRow />
         </Card>

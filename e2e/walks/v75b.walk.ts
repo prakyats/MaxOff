@@ -20,7 +20,7 @@ import {
 import { justLooking } from "./role";
 
 /**
- * v7.5, second part, walked on its branch preview as the walk's role (docs/handoff/phase-v75b.md): Me in
+ * v7.5, second part, walked on its branch preview as the walk's role (docs/handoff/two-step-own.md): Me in
  * its short form, Your information and the guide; and as the Owner, two-step sign-in from off to off, with
  * a person of the walk's own, an Admin and then Crew.
  *
