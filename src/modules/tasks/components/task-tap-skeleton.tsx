@@ -8,6 +8,7 @@ import { ownHistoryWrite } from "@/core/ui/navigation/history-writes";
 import { NAV_PENDING, type TaskTap, taskBackLabel, taskTapTarget } from "../domain/tap";
 import { TASK_VIEWS, type TaskView } from "../domain/views";
 import { TaskPageSkeleton } from "./task-page-skeleton";
+import { rememberTapped, tappedTitle } from "./tapped-title";
 
 /**
  * How long after a tap the router has to show the task page (its own loading screen or the page)
@@ -153,11 +154,24 @@ function show(): void {
       if (text.nodeType === Node.TEXT_NODE && text.textContent?.trim()) text.textContent = label;
     }
   }
+  // Its title is the tapped line's own (`TappedTitle`, which a drawing made earlier can't know).
+  const title = tappedTitle(now.pathname);
+  const heading = title === null ? null : copy.querySelector("h1");
+  if (heading) heading.textContent = title;
   node.append(copy);
   drawn = { node, origin: now.from, scrollY: window.scrollY };
-  main.append(node);
-  main.setAttribute("data-tap-skeleton", "");
-  window.scrollTo(0, 0);
+  const put = () => {
+    if (drawn?.node !== node) return;
+    main.append(node);
+    main.setAttribute("data-tap-skeleton", "");
+    window.scrollTo(0, 0);
+  };
+  // The screen tapped from fades above it as above any new page (`core/ui/motion/soft-motion.ts`,
+  // once that is loaded); never in place of the installed app's own slide.
+  const { dataset } = document.documentElement;
+  if (dataset["motion"] === "ready" && dataset["navSlide"] === undefined) {
+    document.startViewTransition(put);
+  } else put();
   cap = window.setTimeout(capReached, TASK_TAP_SKELETON_MAX_MS);
 }
 
@@ -227,6 +241,7 @@ function onClick(event: MouseEvent): void {
   const target = taskTapTarget(link.getAttribute("href") ?? "", window.location.origin);
   if (!target || target.pathname === window.location.pathname) return;
   clear();
+  rememberTapped(target.pathname, link);
   tap = {
     ...target,
     from: window.location.pathname,
