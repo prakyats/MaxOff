@@ -34,6 +34,7 @@ other way … don't remove anything explicitly without asking me." A test tool; 
 - **Mended that night**, found by the two-step session on the first heads:
   - Every part that is folded away is read, also inside another one. Before, four of a kind: 58 of the Owner's 129 Help
     topics stood in the lists. Every kind of ⋯ menu as well ("Copy invite link", "Reactivate").
+    None is skipped for its name ("Save…", "Install…"); a unit test holds that every topic of Help is in the lists.
   - The rows hold at any hour: the Stay until was refused from 20:45, the shoot no longer ended after the working day from
     20:48, an upload that had stopped was not "Stuck" until 00:25.
   - A project's page is told, not judged, from seven days before the next month ("Start January", and what to carry over).
@@ -41,8 +42,8 @@ other way … don't remove anything explicitly without asking me." A test tool; 
     minutes they send the Owner alerts, and the 20th, "A wedding", fell off the page.
   - Tried for the months ahead: a lone "May" or "Mar" is a month too, and a line about somebody that leaves one list is no
     longer taken for another line about them.
-- **Tried** with the stack's clock moved: on the lists as they are now, 27 days and hours: every month from January to
-  December, every weekday, 25, 26 and 31 December, 1 and 25 January, and 00:20, 20:50, 22:43 and 23:40.
+- **Tried** with the stack's clock moved to 27 days and hours: every month from January to December, every weekday, 25, 26
+  and 31 December, 1 and 25 January, and 00:20, 20:50, 22:43 and 23:40. The last five Help topics came after that: four.
 - **As CI runs it:** shard 15 from its sign-ins to its end, the jobs on, a pull request's build name, this test last: green.
   Two-step sign-in's own specs could not run there: a code needs the real clock, and the stack's was moved to daytime.
 - **From 23:50 to midnight it does not hold:** today's deadlines pass one by one then. A run in CI takes 11 to 15
