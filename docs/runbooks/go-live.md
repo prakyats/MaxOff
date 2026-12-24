@@ -322,7 +322,7 @@ notifications at all.
   installed, not reaching them). The person should not be on it the next time you look.
 - Anyone who has open tasks and can't be reached also shows on your **Today → Overdue and risks**
   ("<name> can't be reached"). That row is the reminder to sit with them again.
-- Later, anyone can re-check at **Me → Help & troubleshooting → Send a test notification**.
+- Later, anyone can re-check at **Me → Notifications → Send a test notification**.
 
 **The staff guide:** "Your first day with MaxOff" (`docs/guide/first-day.html`, section 2 "Turn on
 notifications") carries the same steps for the person; send its PDF with the invite (step 7).

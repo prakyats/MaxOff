@@ -20,8 +20,8 @@ import { useMemberDialogs } from "./use-member-dialogs";
 
 /**
  * The ⋯ menu in a person's page header (3.4, owner decision 2026-09-25): **Edit** and
- * **Deactivate**, and the rest of the Owner's member actions (change the sign-in email, copy an
- * invite link, reactivate, revoke an invite; a freelancer's coordinator and "Invite as employee",
+ * **Deactivate**, and the rest of the Owner's member actions (change the sign-in email, reset
+ * two-step sign-in for somebody who lost their phone, copy an invite link, reactivate, revoke an invite; a freelancer's coordinator and "Invite as employee",
  * 4C). A layer like every menu (§14.2 a). Edit starts the
  * Profile's edit pattern; from the Leave or Attendance tab it switches to Profile first with a
  * replace (the tabs are views of one screen, §14.2 d).
@@ -36,6 +36,7 @@ export function PersonMenu({ member, viewerId }: { member: TeamMember; viewerId:
     inviteAsEmployee,
     issueLink,
     reactivate,
+    resetTwoStep,
     dialogs,
   } = useMemberDialogs();
   const actions = memberActions({ id: viewerId, canManage: true }, member);
@@ -69,6 +70,11 @@ export function PersonMenu({ member, viewerId }: { member: TeamMember; viewerId:
           {actions.changeEmail ? (
             <DropdownMenuItem onSelect={() => changeEmail(member)}>
               Change sign-in email
+            </DropdownMenuItem>
+          ) : null}
+          {actions.resetTwoStep ? (
+            <DropdownMenuItem onSelect={() => resetTwoStep(member)}>
+              Reset two-step sign-in
             </DropdownMenuItem>
           ) : null}
           {actions.changeCoordinator ? (

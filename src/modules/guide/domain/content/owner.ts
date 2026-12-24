@@ -92,12 +92,14 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-me",
           title: "Use Me",
-          summary: "Your own page: profile, notifications, appearance and help.",
+          summary: "Your own page: one line each, and the rest one tap in.",
           blocks: [
             text(
-              "Me opens with who you are: your photo, name, role and sign-in email, with Edit profile beside them. Then come Notifications (turn them on for this device, Your devices, and Send a test notification), Appearance (Light, Dark or System) and Help (this guide and Reload app). Sign out of this device is last, and the app's version sits at the very bottom. On a laptop, click your photo at the top right. On a phone, open Me from More. More also has Appearance: tap it, then tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
+              "The first line is you: tap your name for your sign-in email, your phone, Edit profile and your photo. Notifications says whether they are on for this device; tap it to turn them on, see the list of your devices and send a test. Two-step sign-in says whether it is on, and opens its switch in Settings. Theme is Light, Dark or System. Then come How MaxOff works (this guide), Your information and Reload app. Sign out of this device is last, with the app's version under it.",
             ),
-            text("You do not mark attendance or take leave, so Me has no My work rows for you."),
+            text(
+              "On a laptop, click your photo at the top right. On a phone, open Me from More. More also has Appearance: tap it, then tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
+            ),
           ],
           link: { href: "/me", label: "Open Me" },
           keywords: ["profile", "account", "settings", "appearance", "dark", "theme"],
@@ -244,7 +246,9 @@ export const OWNER_GUIDE: Guide = {
             next(
               "Original records are never overwritten: a correction is kept beside the original.",
             ),
-            note("You do not mark your own attendance. The Owner has no Start day or End day."),
+            note(
+              "You do not mark your own attendance. The Owner has no Start day or End day. A link to My Day or to the team's Leave screens opens your own Today or Approvals instead.",
+            ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
           keywords: ["attendance", "present", "correct", "approve day"],
@@ -1020,7 +1024,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "What needs you about them, then Profile, Leave, Attendance and Month.",
           blocks: [
             text(
-              'Open a person to see one line about their day ("Today: In since 9:52 am") and four tabs: Profile, Leave, Attendance and Month. A status is beside the name only when they are not active. The header\'s clock opens their History (invited, joined, role and job title changes, deactivated); your own changes read "You". The ⋯ menu has Edit, Change sign-in email, Change coordinator, Invite as employee, Copy invite link, Reactivate, and Deactivate or Revoke invite.',
+              'Open a person to see one line about their day ("Today: In since 9:52 am") and four tabs: Profile, Leave, Attendance and Month. A status is beside the name only when they are not active. The header\'s clock opens their History (invited, joined, role and job title changes, deactivated); your own changes read "You". The ⋯ menu has Edit, Change sign-in email, Reset two-step sign-in (once they have set up a code), Change coordinator, Invite as employee, Copy invite link, Reactivate, and Deactivate or Revoke invite.',
             ),
             text(
               'Profile opens with "Needs you": the days and the leave of theirs that wait for you, a line each, as many as in Approvals. Tap one to open the tab where you decide it. Under it are their leave this month (a half day counts as ½) and their comp leave with its last day. One card holds their phone, sign-in email, role and joining date; "Edit" in it changes their name, role or job title. A freelancer\'s Coordinator is in a card under it.',
@@ -2948,17 +2952,56 @@ export const OWNER_GUIDE: Guide = {
               "Notifications: who cannot be reached by push, and why, and the emails held back by the daily limit.",
               "Expenses: expense categories, when a claim needs a receipt photo, and your pay day.",
               "Job titles: the titles people can be given.",
+              "Sign-in: two-step sign-in, on or off.",
               "Task types: the kinds of task, their order and what each asks for.",
               "Custom fields: extra fields on clients and contacts.",
               "Templates: stage presets, deliverable, project and task templates, on one page.",
               "Google Drive: the studio's Google account client work is archived to, and its space.",
             ),
             text(
-              "The sections sit in groups named by what they hold: Company and working days; Team (Notifications, Job titles); Lists, templates and integrations. Each row says in one line what is set now, such as “Sunday · next Fri 25 Dec, Christmas”. A line in amber waits for you: someone can't be reached, emails were held back today, or Google Drive needs reconnecting. Help opens How MaxOff works: beside the lists on a laptop, at the foot on a phone. Admins can open Notifications, Job titles, Custom fields and Templates. The rest are yours alone.",
+              "The sections sit in groups named by what they hold: Company and working days; Team (Notifications, Job titles, Sign-in); Lists, templates and integrations. Each row says in one line what is set now, such as “Sunday · next Fri 25 Dec, Christmas”. A line in amber waits for you: someone can't be reached, emails were held back today, or Google Drive needs reconnecting. Help opens How MaxOff works: beside the lists on a laptop, at the foot on a phone. Admins can open Notifications, Job titles, Custom fields and Templates. The rest are yours alone.",
             ),
           ],
           link: { href: "/settings", label: "Open Settings" },
           keywords: ["settings", "company", "configure"],
+        },
+        {
+          id: "owner-two-step",
+          title: "Ask for a code at sign-in",
+          summary: "Two-step sign-in. Off until you turn it on; each Admin chooses in Me.",
+          blocks: [
+            text(
+              `Off, everybody signs in with a password. On, you also enter a 6-digit code from an authenticator app on your phone, at each new sign-in. Each Admin chooses for themselves, in Me. ${CREW} are never asked.`,
+            ),
+            steps(
+              'Open Settings, then Sign-in, and tap "Turn on".',
+              'Tap "Set up my code". On a laptop, scan the picture with Google Authenticator. On a phone, tap "Open the app", or "Copy the key" and paste it there.',
+              'Tap "Copy the key" and keep it where you keep your passwords. A lost phone needs it.',
+              'Enter the 6 digits the app shows and tap "Turn on".',
+            ),
+            next(
+              "Your own other devices ask you to sign in again, with the code. An Admin signs in as before, until they turn it on for themselves in Me.",
+            ),
+            note(
+              'An Admin lost their phone: open their page, tap ⋯, then "Reset two-step sign-in". Their old code stops working, and they are signed out on every device, alerts too. Only their password signs them in then, so ask them to choose a new one first ("Forgot your password?" when signing in). They turn it on again in Me.',
+            ),
+            note(
+              "Your own phone broke, and nobody else can have it: add the key you kept to an authenticator app on the new one, and enter its code. If the key is gone too, or somebody may have the phone, one written step in Supabase signs you out everywhere and lets you in with your password. It is in MaxOff's two-step sign-in runbook: keep that page with the key, since this guide needs you signed in.",
+            ),
+            text(
+              'To turn it off, for your Admins too: Settings, Sign-in, "Turn off", with a code. Everybody keeps the code they set up, and until you turn it on again it is asked for only before a new password. Turn it on again, and you and every Admin who has one are asked for it at the next sign-in. Whoever is signed in then carries on: if somebody may know an Admin\'s password, reset that Admin first.',
+            ),
+          ],
+          link: { href: "/settings/sign-in", label: "Open Sign-in" },
+          keywords: [
+            "two-step",
+            "2fa",
+            "code",
+            "authenticator",
+            "lost phone",
+            "sign in",
+            "security",
+          ],
         },
         {
           id: "owner-thresholds",
@@ -3160,18 +3203,34 @@ export const OWNER_GUIDE: Guide = {
           keywords: ["alerts", "unread", "mark all read"],
         },
         {
+          id: "owner-no-access-note",
+          title: "When someone keeps opening pages they can't see",
+          summary: "A morning note names anyone who did, more than 20 times the day before.",
+          blocks: [
+            text(
+              "MaxOff counts each time someone is sent to “No access”, or taps something that isn't theirs. More than 20 in a day, and you get one note the next morning, after the morning summary.",
+            ),
+            text(
+              "For one person it reads “Ravi Kumar was refused 24 times yesterday” and opens their profile. For several, it lists each with their count and opens People.",
+            ),
+            note("Often an old link or a bookmark. Worth asking."),
+          ],
+          link: { href: "/notifications", label: "Open Alerts" },
+          keywords: ["no access", "refused", "old link", "bookmark", "security"],
+        },
+        {
           id: "owner-push",
           title: "Turn on push notifications",
           summary: "Set it up once on each device, from Me.",
           blocks: [
             steps(
-              "Open Me.",
-              'Under "Notifications", tap "Turn on" (or "Turn on here").',
+              'Open Me and tap "Notifications".',
+              'Tap "Turn on" (or "Turn on here").',
               "Allow notifications when your phone asks.",
             ),
             next('It then says "Notifications are on for this device".'),
             note(
-              'On an iPhone, add MaxOff to your Home Screen first. Me shows the steps. "Your devices" lists where your notifications go.',
+              "On an iPhone, add MaxOff to your Home Screen first. The same screen shows the steps. The list of your devices says where your notifications go.",
             ),
           ],
           link: { href: "/me", label: "Open Me" },

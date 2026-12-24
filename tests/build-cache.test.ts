@@ -23,7 +23,7 @@ describe("main's build cache", () => {
       "          path: .next/cache",
       "          path: .next/cache",
     ]);
-    const build = "run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54331 pnpm build\n";
+    const build = "run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:24331 pnpm build\n";
     expect(e2e).toContain(build);
     expect(save).toContain(build);
     // The save uses the lookup's own key, so the two can't drift apart.

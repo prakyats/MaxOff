@@ -3,6 +3,23 @@ import type { GuideTopic } from "../types";
 /** Help and troubleshooting topics every role's guide ends with (ROADMAP 6b.14). */
 export const COMMON_HELP_TOPICS: readonly GuideTopic[] = [
   {
+    id: "help-privacy",
+    title: "How MaxOff uses your information",
+    summary: "What it keeps about you, who can see it, and for how long.",
+    blocks: [
+      {
+        kind: "text",
+        text: 'Me → "Your information" shows the studio\'s privacy notice: what MaxOff keeps about you, why, who can see it, how long it is kept, and what you can ask for.',
+      },
+      {
+        kind: "steps",
+        steps: ["Open Me.", 'Tap "Your information".', "Tap a line to read the rest of it."],
+      },
+    ],
+    link: { href: "/me/privacy", label: "Open Your information" },
+    keywords: ["privacy", "data", "information", "retention", "dpdp", "rights"],
+  },
+  {
     id: "help-reload",
     title: "Nothing changed after an edit",
     summary: "Pull down to refresh, or reload the app.",
@@ -15,8 +32,7 @@ export const COMMON_HELP_TOPICS: readonly GuideTopic[] = [
         kind: "steps",
         steps: [
           "Pull down on the screen to refresh it, or close it and open it again.",
-          'Still stuck? Open Me and scroll to "Help".',
-          'Tap "Reload app". MaxOff starts again from the beginning.',
+          'Still stuck? Open Me and tap "Reload app". MaxOff starts again from the beginning.',
         ],
       },
       {
@@ -89,16 +105,16 @@ export const COMMON_HELP_TOPICS: readonly GuideTopic[] = [
     blocks: [
       {
         kind: "text",
-        text: 'Notifications are turned on for each device separately. Open Me and look at the "Notifications" section: this device first, then Your devices, then a test.',
+        text: 'Notifications are turned on for each device separately. Open Me and tap "Notifications": you turn them on for this device there, see the list of your devices and send a test.',
       },
       {
         kind: "steps",
         steps: [
-          'On Me, tap "Turn on". If it says "Turn on here", your phone has them on but this app does not yet.',
+          'On Me, tap "Notifications", then "Turn on". If it says "Turn on here", your phone has them on but this app does not yet.',
           "If the message says they are blocked, allow notifications for MaxOff in your browser or phone, then come back.",
-          'In the same "Notifications" section, find "Send a test notification" and tap "Send test".',
+          'On the same screen, find "Send a test notification" and tap "Send test". It goes to every device you turned on, also in quiet hours.',
           'Wait for the question "Did it arrive?" and answer it.',
-          'Check "Your devices", just above it. Tap "Remove" next to a device you no longer use, then confirm.',
+          'Check the list of your devices, just above it. Tap "Remove" next to a device you no longer use, then confirm.',
         ],
       },
       {
@@ -121,7 +137,7 @@ export const COMMON_HELP_TOPICS: readonly GuideTopic[] = [
       {
         kind: "steps",
         steps: [
-          "Open Me.",
+          "Open Me and tap your name.",
           'Tap "Add photo" (or "Change photo"), choose a picture and tap "Save photo".',
         ],
       },

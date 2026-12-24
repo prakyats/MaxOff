@@ -10,7 +10,7 @@ vi.mock("@/core/observability/capture", () => ({
   flushCaptured: async () => {},
 }));
 
-import { AppError } from "@/core/errors";
+import { AppError, onRefusal } from "@/core/errors";
 
 import { backgroundGet, backgroundPost, statusOf } from "./background-route";
 
@@ -54,6 +54,18 @@ describe("background route handlers (core/http/background-route)", () => {
         statusOf({ ok: false, error: { code: code as keyof typeof codes, message: "" } }),
       ).toBe(status);
     }
+  });
+
+  it("a refusal of what the app sent by itself isn't counted against the person", async () => {
+    const record = vi.fn(async () => undefined);
+    onRefusal(record);
+    const refused = async () => {
+      throw new AppError("FORBIDDEN");
+    };
+    expect((await backgroundPost(refused)(post({ id: ID }))).status).toBe(403);
+    expect((await backgroundGet(refused)(new Request(`${ORIGIN}/api/x`))).status).toBe(403);
+    expect(record).not.toHaveBeenCalled();
+    onRefusal(async () => undefined);
   });
 
   describe("GET", () => {

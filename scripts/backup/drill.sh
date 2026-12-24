@@ -44,7 +44,7 @@ export PG_DUMP="docker run --rm --network host $DB_IMAGE pg_dump"
 export PG_RESTORE="docker run --rm --network host -v $work:/drill $DB_IMAGE pg_restore"
 export PSQL="docker run --rm -i --network host $DB_IMAGE psql"
 
-export BACKUP_DATABASE_URL="${DRILL_SOURCE_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+export BACKUP_DATABASE_URL="${DRILL_SOURCE_URL:-postgresql://postgres:postgres@127.0.0.1:24322/postgres}"
 export BACKUP_S3_ENDPOINT="${S3_ENDPOINT:-http://127.0.0.1:9000}"
 export BACKUP_S3_BUCKET="${S3_BUCKET:-maxoff}"
 export BACKUP_S3_ACCESS_KEY_ID="${S3_ACCESS_KEY_ID:-maxoff}"

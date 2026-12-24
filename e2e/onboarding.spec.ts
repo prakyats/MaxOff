@@ -5,10 +5,12 @@ import { systemClock } from "../src/core/time";
 import { expect, test } from "./fixtures";
 import {
   acceptFixtureInvite,
+  animationsSettled,
   answerStartPrompt,
   followAuthLink,
   hydrated,
   inviteFixturePerson,
+  openMyNotifications,
   removeFixturePerson,
   runInstalled,
   serviceDelete,
@@ -363,6 +365,7 @@ test.describe("onboarding for reachability", () => {
     await stubPush(page, { permission: "granted", endpoint: here, receiver });
     await signIn(page, email, PASSWORD);
     await page.goto("/me");
+    const sheet = await openMyNotifications(page);
     const list = page.locator('[data-slot="device-list"]');
     // This browser is stored on load (PushSync), then listed as this device.
     await expect(list.locator('[data-slot="device-row"]')).toHaveCount(3);
@@ -377,7 +380,7 @@ test.describe("onboarding for reachability", () => {
     await expect(mine).toContainText("No notification yet");
     await expect(mine.locator('[data-slot="device-remove"]')).toHaveCount(0);
     // Never an endpoint or an id on screen.
-    const words = await page.locator("main").innerText();
+    const words = await sheet.innerText();
     expect(words).not.toContain("127.0.0.1");
     expect(words).not.toContain(id);
 
@@ -407,13 +410,18 @@ test.describe("onboarding for reachability", () => {
       { endpoint: here, disabled_reason: null },
     ]);
 
-    // Help → Send a test → "Did it arrive?": nothing stored either way.
+    // Send a test → "Did it arrive?": nothing stored either way.
     await page.locator('[data-slot="push-test"]').click();
     await expect(page.locator('[data-slot="push-test-outcome"]')).toHaveText("Sent to 1 device");
     const arrived = page.locator('[data-slot="push-test-row"] [data-slot="did-it-arrive"]');
     await arrived.locator('[data-slot="arrived-no"]').click();
-    await expect(page.locator('[data-slot="troubleshooting-sheet"]')).toBeVisible();
+    const steps = page.locator('[data-slot="troubleshooting-sheet"]');
+    await expect(steps).toBeVisible();
+    // Escape belongs to the upper sheet once it has opened: only that one closes.
+    await animationsSettled(page);
     await page.keyboard.press("Escape");
+    await expect(steps).toHaveCount(0);
+    await expect(sheet).toBeVisible();
     await arrived.locator('[data-slot="arrived-yes"]').click();
     await expect(arrived).toHaveText("Good: notifications reach you.");
     await removeFixturePerson(email);
@@ -473,6 +481,7 @@ test.describe("onboarding for reachability", () => {
       await device(id, `${service.url}/down/help-test-${info.project.name}`, receiver);
       await signIn(page, email, PASSWORD);
       await page.goto("/me");
+      await openMyNotifications(page);
       const outcome = page.locator('[data-slot="push-test-outcome"]');
       await page.locator('[data-slot="push-test"]').click();
       await expect(outcome).toHaveText(
@@ -484,7 +493,7 @@ test.describe("onboarding for reachability", () => {
       await device(id, `${service.url}/ok/help-test-${info.project.name}`, receiver);
       await serviceUpdate(`push_subscriptions?member_id=eq.${id}`, { last_test_at: null });
       await page.reload();
-      await hydrated(page);
+      await openMyNotifications(page);
       await page.locator('[data-slot="push-test"]').click();
       await expect(outcome).toHaveText("Sent to 1 device");
       await expect.poll(() => onboardingOf(id)).toEqual([{ finished_via: "test" }]);
@@ -532,6 +541,7 @@ test.describe("onboarding for reachability", () => {
       // The laptop (no notifications of its own) removes the phone.
       await signIn(page, email, PASSWORD);
       await page.goto("/me");
+      await openMyNotifications(page);
       const list = page.locator('[data-slot="device-list"]');
       await list.getByRole("button", { name: "Remove Chrome on Android" }).click();
       await page
@@ -551,6 +561,7 @@ test.describe("onboarding for reachability", () => {
       const refusedOnMe = automaticAttempt();
       await tab.goto("/me");
       await refusedOnMe;
+      await openMyNotifications(tab);
       await expect(tab.locator('[data-slot="push-device-row"]')).toHaveAttribute(
         "data-state",
         "none",
@@ -559,6 +570,7 @@ test.describe("onboarding for reachability", () => {
       expect(await rowsOf()).toEqual([{ id: phoneId, disabled_reason: "removed" }]);
 
       // The way back: "Turn on" tapped on the phone, in the band's sheet. The same row.
+      await tab.goBack();
       await band.click();
       await tab.locator('[data-slot="push-sheet"] [data-slot="push-enable"]').click();
       await expect(band).toHaveAttribute("data-reason", "unconfirmed");
@@ -566,7 +578,7 @@ test.describe("onboarding for reachability", () => {
 
       // Removed again; Me's own "Turn on" brings it back too.
       await page.reload();
-      await hydrated(page);
+      await openMyNotifications(page);
       await list.getByRole("button", { name: "Remove Chrome on Android" }).click();
       await page
         .getByRole("alertdialog", { name: "Remove Chrome on Android?" })
@@ -576,10 +588,11 @@ test.describe("onboarding for reachability", () => {
       const refusedAgain = automaticAttempt();
       await tab.reload();
       await refusedAgain;
+      await openMyNotifications(tab);
       const row = tab.locator('[data-slot="push-device-row"]');
       await expect(row).toHaveAttribute("data-state", "none");
       await row.locator('[data-slot="push-enable"]').click();
-      await expect(row).toHaveAttribute("data-state", "here");
+      await expect(tab.locator('[data-slot="me-notifications-value"]')).toHaveText("On");
       expect(await rowsOf()).toEqual([{ id: phoneId, disabled_reason: null }]);
     } finally {
       await phone.close();
@@ -624,7 +637,8 @@ test.describe("installed: the new layers close on back, the steps add no history
     await page.locator("[data-slot='bottom-nav']").getByRole("link", { name: "Me" }).click();
     await expect(page).toHaveURL(/\/me$/);
 
-    // The Remove confirmation is a layer.
+    // The Remove confirmation is a layer over the Notifications sheet.
+    const mine = await openMyNotifications(page);
     await page.getByRole("button", { name: "Remove Firefox on Android" }).click();
     const dialog = page.getByRole("alertdialog", { name: "Remove Firefox on Android?" });
     await expect(dialog).toBeVisible();
@@ -641,7 +655,10 @@ test.describe("installed: the new layers close on back, the steps add no history
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/\/me$/);
 
-    // Me is a tab above home: back returns to My Day.
+    // Back closes the Notifications sheet; Me is a tab above home: the next returns to My Day.
+    await page.goBack();
+    await expect(mine).toBeHidden();
+    await expect(page).toHaveURL(/\/me$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/my-day$/);
     await removeFixturePerson(email);

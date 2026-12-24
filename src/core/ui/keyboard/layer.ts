@@ -1,5 +1,7 @@
 "use client";
 
+import * as React from "react";
+
 import { noteDismiss } from "@/core/ui/overlay/overlay-history";
 
 import { firstField } from "./dom";
@@ -82,4 +84,52 @@ export function onLayerOpenFocus(
   }
   event.preventDefault();
   container.focus({ preventScroll: true });
+}
+
+/**
+ * Where focus goes when a dialog or sheet closes (v7.5 keyboard audit K1): back to what had it
+ * when the layer opened, so Tab carries on from the row or button that opened it. Radix returns
+ * focus only to a `*Trigger`; most of MaxOff's layers open from state (a ⋯ menu item, a row's
+ * Approve), and focus fell to `<body>`, the top of the page.
+ * The opener is read on the render that opens the layer (`opening`, `modal-opening.ts`), before
+ * anything is committed: a field with `autoFocus` takes focus during the commit, before Radix's
+ * own open-focus event (which then never fires). What it returns runs as the layer closes; the
+ * caller's own handler runs first and may take it (`preventDefault`). An opener that left the
+ * page meanwhile (the row was decided) leaves Radix's own choice standing.
+ */
+export function useLayerReturnFocus(
+  opening: number,
+  callerHandler: ((event: Event) => void) | undefined,
+): (event: Event) => void {
+  // A layer mounted already open (rendered only while open) reads it on its first render.
+  const [origin, setOrigin] = React.useState(() => originOf(opening));
+  // Derived from the previous render, as `useModalOpening` does: this render opens the layer.
+  if (origin.opening !== opening) setOrigin(originOf(opening));
+  const target = origin.element;
+  return (event) => {
+    callerHandler?.(event);
+    if (event.defaultPrevented || !target?.isConnected) return;
+    // On touch what takes text is left alone: focusing it would open the on-screen keyboard.
+    if (!finePointer() && target.matches(":read-write")) return;
+    event.preventDefault();
+    target.focus({ preventScroll: true });
+  };
+}
+
+/** What has focus as this opening renders; nothing before the first, nor on the server. */
+const originOf = (opening: number) => ({
+  opening,
+  element: opening && typeof document === "object" ? focusOrigin(document.activeElement) : null,
+});
+
+/**
+ * The element a layer should hand focus back to. A ⋯ menu's item is gone once its menu closes,
+ * so the menu's own trigger stands in (Radix labels the menu with its trigger's id).
+ */
+export function focusOrigin(active: Element | null): HTMLElement | null {
+  const menu = active?.closest('[role="menu"]');
+  const origin = menu
+    ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "")
+    : active;
+  return origin instanceof HTMLElement && origin !== document.body ? origin : null;
 }

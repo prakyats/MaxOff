@@ -4,6 +4,38 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.22.0: A shorter Me, Your information, and two-step sign-in (`phase-v75b`)
+
+**Not released yet.** Expand-only migrations. Two-step sign-in is **off** until the Owner turns it on: the release changes
+nothing about how anybody signs in.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **Me is a short list:** a name and how it stands on each line, and the rest one tap in. Your photo, sign-in email, phone and
+  Edit profile open from your name; the list of your devices and the test open from Notifications.
+- **Me → Your information:** what MaxOff keeps about you, why, who sees it, how long, and what you can ask for. Five lines, each
+  opening to the rest.
+
+### What the Owner will notice
+- **Settings → Sign-in:** two-step sign-in, off until you turn it on. On, each new sign-in of yours asks for a code from an
+  authenticator app after the password. You set up your own code first; your other devices then ask you to sign in again.
+  Keep the key it shows you: a lost phone needs it. Each Admin chooses for themselves, in Me.
+- **A person's page → ⋯ → Reset two-step sign-in,** once they have set up a code: for a lost phone. Their old code stops working,
+  and they are signed out on every device, alerts too. Only their password signs them in until they turn it on again.
+- **An alert the next morning when MaxOff said no to somebody more than 20 times in a day,** to pages they opened or buttons they
+  tapped: who, and how often. Often it is an old link.
+- **Your old links to Attendance and Claims** open Approvals, or Everyone today, instead of "No access".
+
+### What Admins will notice
+- **Two-step sign-in** on Me says On or Off. Once the Owner has turned it on you may turn it on for yourself there, and off
+  again with a code. You are asked for a code only if you did. When you turn it on, your other devices ask you to sign in again.
+
+**What the Crew will notice:** the shorter Me, and Your information. Crew are never asked for a code.
+
+### What happens on its own
+- The libraries MaxOff is built on are checked for known problems on every change, and once a week.
+- From this release each browser reports what the page's safety rules would stop. It is a report only: nothing is stopped. The
+  reports are read on 31 December.
+
 ## v4.21.0: The calm Clients (`calm-clients`)
 
 **Not released yet.** Release candidate: `calm-clients` at the head named in the READY FOR OWNER

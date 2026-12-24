@@ -10,7 +10,7 @@ import type { ShellRole } from "@/core/ui/shell/viewer";
 
 /**
  * The Settings groups, named by what the reader sees in them (PP-admin-9, owner 2026-10-22): the
- * company and its working days, the team (who can't be reached, job titles), then the lists,
+ * company and its working days, the team (who can't be reached, job titles, how they sign in), then the lists,
  * fields and templates, and the integrations. A group that would hold one section for the role
  * folds into its neighbour (`FOLDED_LABEL` names the two together).
  */
@@ -20,7 +20,7 @@ const GROUPS: readonly { key: string; label: string; sections: readonly string[]
     label: "Company and working days",
     sections: ["company", "days-off", "thresholds"],
   },
-  { key: "team", label: "Team", sections: ["notifications", "job-titles"] },
+  { key: "team", label: "Team", sections: ["notifications", "job-titles", "sign-in"] },
   {
     key: "lists",
     label: "Lists, fields and templates",
@@ -84,7 +84,7 @@ export function settingsGroupsFor(
 /** The header line for the reader's role: the Owner's control centre, or an Admin's lists. */
 export function settingsDescription(role: ShellRole): string {
   return role === "owner"
-    ? "Everything configurable lives here: company, days off, thresholds, notifications, lists, fields, templates and integrations."
+    ? "Everything configurable lives here: company, days off, thresholds, notifications, sign-in, lists, fields, templates and integrations."
     : "The lists and templates you may edit, and who on your tasks can't be reached. Company settings, days off, thresholds and the team are the Owner's.";
 }
 

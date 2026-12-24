@@ -23,6 +23,14 @@ export type TeamMember = {
   invitedAt: string | null;
   joinedAt: string | null;
   createdAt: string;
+  /**
+   * Two-step sign-in (v7.5, ADR-0019), on a member's own row and on a person's page only: whether it is on for
+   * them (never for Crew), whether they may turn it on themselves (an Admin's own row, while the Owner has it on),
+   * and, for the Owner, whether this person has an authenticator app set up.
+   */
+  twoStep?: boolean;
+  twoStepOffered?: boolean;
+  twoStepSetUp?: boolean | null;
 };
 
 export const STATUS_LABELS: Record<MemberStatus, string> = {
@@ -49,6 +57,8 @@ export type MemberActions = {
   editRole: boolean;
   /** Moving the sign-in itself (1.4): never on a closed one, never a freelancer's (none exists). */
   changeEmail: boolean;
+  /** Their lost phone (v7.5): offered once they have an authenticator app, never on the Owner's own. */
+  resetTwoStep: boolean;
   copyInviteLink: boolean;
   revokeInvite: boolean;
   deactivate: boolean;
@@ -63,6 +73,7 @@ const NONE: MemberActions = {
   edit: false,
   editRole: false,
   changeEmail: false,
+  resetTwoStep: false,
   copyInviteLink: false,
   revokeInvite: false,
   deactivate: false,
@@ -77,7 +88,8 @@ const NONE: MemberActions = {
  */
 export function memberActions(
   viewer: { id: string; canManage: boolean },
-  member: Pick<TeamMember, "id" | "role" | "status"> & Partial<Pick<TeamMember, "engagement">>,
+  member: Pick<TeamMember, "id" | "role" | "status"> &
+    Partial<Pick<TeamMember, "engagement" | "twoStepSetUp">>,
 ): MemberActions {
   if (!viewer.canManage) return NONE;
   const self = member.id === viewer.id;
@@ -88,6 +100,7 @@ export function memberActions(
     editRole: member.status !== "deactivated" && !owner && !freelance,
     // The Owner's own row included: they are the only one who can do it (PERMISSIONS §3).
     changeEmail: member.status !== "deactivated" && !freelance,
+    resetTwoStep: member.twoStepSetUp === true && !owner,
     copyInviteLink: member.status === "invited",
     revokeInvite: member.status === "invited" && !self,
     deactivate: member.status === "active" && !self && !owner,

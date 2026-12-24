@@ -82,7 +82,7 @@ select pg_temp.as_system();
 select pg_temp.as_member('owner');
 select is((select array_agg(k order by k) from jsonb_object_keys(public.settings_overview()) k),
   array['company', 'drive', 'emails_held_today', 'fields', 'job_titles', 'late_grace_minutes', 'next_holiday', 'pay_day',
-        'receipt_above', 'stage_presets', 'task_types', 'templates', 'unreachable', 'weekly_off_days', 'work_end_time',
+        'receipt_above', 'stage_presets', 'task_types', 'templates', 'two_step', 'unreachable', 'weekly_off_days', 'work_end_time',
         'work_start_time', 'working_hours_on'],
   'the Owner: every section''s facts, nothing else');
 select pg_temp.as_member('admin1');

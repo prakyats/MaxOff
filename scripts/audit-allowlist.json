@@ -1,0 +1,29 @@
+{
+  "$comment": "Advisories about a dependency that do not apply to MaxOff, each with why, looked at again by its date (scripts/audit-gate.mjs). Adding or renewing one is the advisor's or the owner's decision.",
+  "advisories": [
+    {
+      "id": "GHSA-2464-fhr4-w9xw",
+      "module": "next",
+      "expires": "2027-01-31",
+      "reason": "About the image optimizer, which is closed here on both runtimes (ARCHITECTURE §18.3)"
+    },
+    {
+      "id": "GHSA-673q-mjm6-r5xr",
+      "module": "next",
+      "expires": "2027-01-31",
+      "reason": "About \"use cache\", which MaxOff does not use"
+    },
+    {
+      "id": "GHSA-vcvr-r3jv-pc5j",
+      "module": "next",
+      "expires": "2027-01-31",
+      "reason": "About next/og, which MaxOff does not use"
+    },
+    {
+      "id": "GHSA-jg5c-8mvg-5wph",
+      "module": "pnpm",
+      "expires": "2027-01-07",
+      "reason": "About pnpm's global virtual store, which is off here (its default). pnpm installs the packages and is no part of the app; it moves to 12.10 or later in a change of its own"
+    }
+  ]
+}

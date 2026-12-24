@@ -12,6 +12,9 @@ import { OwnNotesList } from "@/modules/attendance/components/own-notes-list";
 import { getCompBalance, listCredits } from "@/modules/leave";
 import { CompLeaveLine } from "@/modules/leave/components/comp-leave-line";
 
+/** The Owner has no day: an old link opens the Owner's own screen (v7.5 G5). */
+const OWNER_INSTEAD = { owner: "/approvals" } as const;
+
 export const metadata: Metadata = { title: "Claims" };
 
 /**
@@ -24,7 +27,7 @@ export default async function ExtraWorkPage() {
   const today = todayIST();
   // Keyed by the session's id, so they start with the session read (ARCHITECTURE §19).
   const [, [balance, credits, notes, noteDays]] = await checkThenRead(
-    requirePermission("attendance.self"),
+    requirePermission("attendance.self", OWNER_INSTEAD),
     Promise.all([
       withSessionUserId(getCompBalance),
       withSessionUserId(listCredits),

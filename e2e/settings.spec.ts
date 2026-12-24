@@ -492,6 +492,7 @@ test.describe("Admin", () => {
       "Days off & holidays",
       "Thresholds",
       "Google Drive",
+      "Sign-in",
       "Task types",
     ]) {
       await expect(page.getByText(ownerOnly, { exact: true })).toHaveCount(0);
@@ -501,6 +502,7 @@ test.describe("Admin", () => {
       "/settings/company",
       "/settings/days-off",
       "/settings/thresholds",
+      "/settings/sign-in",
       "/settings/task-types",
     ]) {
       await page.goto(path);
@@ -539,6 +541,7 @@ test.describe("Staff", () => {
       "/settings",
       "/settings/company",
       "/settings/job-titles",
+      "/settings/sign-in",
       "/settings/thresholds",
     ]) {
       await page.goto(path);
