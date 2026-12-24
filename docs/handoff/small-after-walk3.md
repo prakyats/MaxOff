@@ -15,3 +15,11 @@ Base: `nothing-lost` ee982384, on main b0c56c0b (v4.26.0). Pictures, brief and t
   "+ Date" on a client's page on a laptop.
 - **Two texts (owner, 24 Dec 2026: "Yes, all of it"):** Help says where "Who to ask" stands on a laptop and on a phone;
   in Month, " · Approvals" keeps its dot after names that are cut short.
+
+## The nothing-lost lists
+- Only Alerts and Help are written anew (25 Dec, 00:50 IST); nothing else on them moved. They were not written whole on
+  purpose: from the 25th a project's page offers "Start January", and in January that would read as gone.
+- The tool itself, for `nothing-lost`: from about 20:45 IST its "stay until" row can't be made; before about 05:00 IST a
+  file it expects to be stuck still says Uploading; from the 25th the project pages say more; a build that has a commit's
+  name says another version on Me than "Version local". `main`'s build ee982384 shows the middle two alike.
+- Once in five readings "A wedding" was missing in the Owner's Alerts. Not explained, not seen again.

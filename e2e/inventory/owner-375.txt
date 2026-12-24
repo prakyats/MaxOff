@@ -2126,6 +2126,12 @@ title Alerts
   text “<date>, Travel” [notification-several] in a row
   text “<time>” [notification-row] of /open?n=:id in a row
   text “<time>” [notification-several] in a row
+  text “Auto to the shoot” [notification-several] in a row
+  text “Courier to the client” [notification-row] of /open?n=:id in a row
+  text “Parking at the mall” [notification-several] in a row
+  text “Props for the lamp” [notification-several] in a row
+  text “Snacks” [notification-several] in a row
+  text “Tape” [notification-several] in a row
   text “Travel” [notification-row] of /open?n=:id in a row
   text “Travel” [notification-several] in a row
   text “Waiting” [notification-row] of /open?n=:id in a row only heard
@@ -2138,7 +2144,7 @@ title Alerts
   text “{person} sent #+ leave requests” [notification-several] in a row
   row Tara: “<date> to <date>, …” + “<time>” + “{person} sent #+ leave requests” [notification-several]
     heard in it “[Unread:]”
-  row Tara: “<date>” + “<date>, Travel” + “<time>” + “Travel” + “{person} added # expense claim” [notification-several]
+  row Tara: “<date>” + “<date>, Travel” + “<time>” + “Auto to the shoot” + “Parking at the mall” + “Props for the lamp” + “Snacks” + “Tape” + “Travel” + “{person} added # expense claim” [notification-several]
     heard in it “Waiting”
     heard in it “[Unread:]”
   row Tara: “<date>” + “<time>” + “{person} added # extra work note” [notification-several]
@@ -2147,7 +2153,7 @@ title Alerts
   row Tara: “<date> to <date>” + “<time>” + “{person} asked to change their leave” → /open?n=:id [notification-row]
     heard in it “Unread:”
     heard in it “Waiting”
-  row Devan: “<date>” + “<time>” + “Travel” + “{person} added an expense claim” → /open?n=:id [notification-row]
+  row Devan: “<date>” + “<time>” + “Courier to the client” + “Travel” + “{person} added an expense claim” → /open?n=:id [notification-row]
     heard in it “Unread:”
     heard in it “Waiting”
   row Tara: “<date>” + “<time>” + “{person} asked to cancel their leave” → /open?n=:id [notification-row]
