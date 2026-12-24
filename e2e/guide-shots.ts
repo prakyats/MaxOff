@@ -825,11 +825,19 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     alt: "The Request leave form for a full day of ½ comp + ½ leave, with Comp half and its Comp in the morning and Comp in the afternoon cards highlighted.",
   },
   {
+    // No line has a button (owner 23 Dec 2026): the request is opened first.
     id: "staff/leave-list",
     path: "/leave",
-    highlight: (page) => button(page, "Withdraw"),
-    crop: main,
-    alt: "Leave requests with a waiting request and its Withdraw button highlighted.",
+    prepare: async (page) => {
+      const waiting = page
+        .locator('[data-slot="leave-row"]')
+        .filter({ has: page.locator('[data-slot="waiting-sign"]') });
+      await waiting.first().click();
+      await layer(page).waitFor();
+    },
+    highlight: (page) => layer(page).getByRole("button", { name: "Withdraw", exact: true }),
+    crop: layer,
+    alt: "A waiting leave request opened, with its Withdraw button highlighted.",
   },
   {
     id: "staff/attendance-tab",

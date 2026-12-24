@@ -159,6 +159,20 @@ export function formatShortDay(date: ISODate, today: ISODate): string {
   return formatIST(istDayStart(date), sameMonth ? "EEE d" : "EEE d MMM");
 }
 
+/**
+ * Whether a date is a year or more from today, before or after: its day and month alone would then read as
+ * the nearer one ("Wed 23 Dec" for last year's), so a list says its year.
+ */
+export function isYearAway(date: ISODate, today: ISODate): boolean {
+  const sameDay = (years: number) => `${Number(today.slice(0, 4)) + years}${today.slice(4)}`;
+  return date <= sameDay(-1) || date >= sameDay(1);
+}
+
+/** A date in a list that runs over months: `Mon 14 Dec`, `Mon 3 Nov 2025` once it is a year away. */
+export function formatListDay(date: ISODate, today: ISODate): string {
+  return formatIST(istDayStart(date), isYearAway(date, today) ? "EEE d MMM yyyy" : "EEE d MMM");
+}
+
 /** An instant's IST date and time: `19 Oct, 6 pm` (the date part is any date-only pattern). */
 export function formatDateTime(instant: Instant, datePattern = "d MMM"): string {
   return `${formatIST(instant, datePattern)}, ${formatTime(instant)}`;

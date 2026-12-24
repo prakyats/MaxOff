@@ -1,18 +1,20 @@
 "use client";
 
-import { ReceiptIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
-import { cn } from "@/core/lib/utils";
+import { fileUrl } from "@/core/storage";
+import { FileImage } from "@/core/storage/components/file-image";
+import { formatListDay } from "@/core/time";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
-import { EmptyState } from "@/core/ui/composites/empty-state";
 import {
-  CARD_ROW_MIN_H,
-  CARD_ROW_PADDING,
-  CARD_ROW_TITLE,
-  CARD_ROW_TRAILING,
-} from "@/core/ui/composites/row-metrics";
+  FoldRow,
+  PlainCard,
+  PlainGroup,
+  PlainRow,
+  WaitingSign,
+} from "@/core/ui/composites/plain-list";
+import { ReviewFacts, ReviewSheet } from "@/core/ui/composites/review-sheet";
 import { StatusDot } from "@/core/ui/composites/status-badge";
 import { Button } from "@/core/ui/primitives/button";
 import { toastResult } from "@/core/ui/toast";
@@ -25,73 +27,129 @@ import {
   type ExpenseClaim,
   formatRupees,
 } from "../domain/claims";
+import { ownClaimDetail, ownClaimGroups } from "../domain/own-claims";
+
+import { OWN_CLAIMS_COLUMNS } from "./own-claims-layout";
 
 /**
- * The member's own claims, newest expense first (Attendance & leave → Expenses, 3b.3): what and
- * when, the amount, the note, and where it stands in their words ("Waiting for the Owner",
- * "Approved · not paid yet", "Paid on 3 Oct 2026", "Rejected" with the Owner's reason).
- * **Withdraw** while it waits, with a named confirmation. Cards at every width.
+ * The member's own claims by where they stand (Claims → Expenses, 3b.3; owner 23 Dec 2026): **To be paid**
+ * with its sum, then waiting, rejected, paid, each saying how many; the ones they took back folded into a last
+ * line of their own. A row says
+ * what it was, what for, which day and how much; it opens its panel, which holds the receipt and, while the
+ * claim waits, **Withdraw** with a named confirmation. Only the member's own (`listOwnClaims`): money is the
+ * Owner's, and a person's own claims are the one exception.
  */
-export function OwnClaimsList({ claims }: { claims: ExpenseClaim[] }) {
+export function OwnClaimsList({
+  claims,
+  today,
+  action,
+}: {
+  claims: ExpenseClaim[];
+  /** The IST date. */
+  today: string;
+  /** Add expense, beside the first group. */
+  action: ReactNode;
+}) {
   const router = useRouter();
+  const [openId, setOpenId] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState<ExpenseClaim | null>(null);
+  const [folded, setFolded] = useState(true);
+  const open = claims.find((claim) => claim.id === openId) ?? null;
+  const { groups, withdrawn } = ownClaimGroups(claims);
 
-  if (claims.length === 0) {
-    return (
-      <EmptyState
-        icon={ReceiptIcon}
-        title="No expense claims yet"
-        description="Spent your own money on work? Add it here or when you end your day, and the Owner pays it back."
-      />
-    );
-  }
+  const row = (claim: ExpenseClaim) => (
+    <PlainRow
+      key={claim.id}
+      slot="expense-claim"
+      id={claim.id}
+      onOpen={() => setOpenId(claim.id)}
+      inColumns
+    >
+      <span className="flex min-w-0 flex-1 flex-col @min-[38rem]/list:contents">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0 font-medium break-words">{claim.note}</span>
+          {claim.state === "submitted" ? <WaitingSign /> : null}
+        </span>
+        <span data-slot="claim-detail" className="text-muted-foreground min-w-0 break-words">
+          {ownClaimDetail(claim, today)}
+        </span>
+      </span>
+      <span data-slot="claim-amount" className="shrink-0 text-right font-medium tabular-nums">
+        {formatRupees(claim.amount)}
+      </span>
+    </PlainRow>
+  );
+
+  const takenBack =
+    withdrawn.length > 0 ? (
+      <>
+        <FoldRow
+          slot="claims-withdrawn"
+          open={!folded}
+          onToggle={() => setFolded((value) => !value)}
+        >
+          {withdrawn.length} withdrawn
+        </FoldRow>
+        {folded ? null : withdrawn.map(row)}
+      </>
+    ) : null;
+
   return (
     <>
-      <ul
-        data-slot="expense-claims"
-        className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border"
+      {groups.map((group, index) => (
+        <PlainGroup
+          key={group.id}
+          id={group.id}
+          title={group.title}
+          note={group.note}
+          action={index === 0 ? action : undefined}
+          columns={OWN_CLAIMS_COLUMNS}
+        >
+          {group.id === "claims-all" ? takenBack : group.claims.map(row)}
+        </PlainGroup>
+      ))}
+      {/* A card of its own: a claim they took back is not to be paid, whichever group stands last. */}
+      {takenBack && groups[0]?.id !== "claims-all" ? (
+        <PlainCard
+          slot="claims-taken-back"
+          label="Claims you took back"
+          columns={OWN_CLAIMS_COLUMNS}
+        >
+          {takenBack}
+        </PlainCard>
+      ) : null}
+
+      <ReviewSheet
+        open={open !== null}
+        onOpenChange={(next) => (next ? undefined : setOpenId(null))}
+        title={open?.note ?? ""}
+        description={
+          open ? (
+            open.state === "submitted" ? (
+              <WaitingSign words="Waiting for the Owner" />
+            ) : (
+              <StatusDot
+                status={claimOutcome(open).status}
+                label={claimOutcome(open).text}
+                className="text-sm"
+              />
+            )
+          ) : undefined
+        }
+        actions={
+          open && claimActions(open).withdraw ? (
+            <Button variant="destructive" onClick={() => setWithdrawing(open)}>
+              Withdraw
+            </Button>
+          ) : null
+        }
       >
-        {claims.map((claim) => {
-          const outcome = claimOutcome(claim);
-          return (
-            <li
-              key={claim.id}
-              data-slot="expense-claim"
-              data-state={claim.state}
-              className={cn(
-                "flex flex-wrap items-start gap-x-3 gap-y-1",
-                CARD_ROW_MIN_H,
-                CARD_ROW_PADDING,
-              )}
-            >
-              <div className={cn("flex flex-col gap-0.5", CARD_ROW_TITLE)}>
-                <span className="font-medium">{claimTitle(claim)}</span>
-                <span className="text-muted-foreground text-sm break-words">{claim.note}</span>
-              </div>
-              <div className={cn("flex flex-col items-end gap-0.5", CARD_ROW_TRAILING)}>
-                <span className="font-medium tabular-nums">{formatRupees(claim.amount)}</span>
-                <StatusDot status={outcome.status} label={outcome.text} className="text-sm" />
-              </div>
-              {claim.state === "rejected" && claim.decisionReason ? (
-                <p className="text-muted-foreground w-full text-sm break-words">
-                  The Owner: {claim.decisionReason}
-                </p>
-              ) : null}
-              {claimActions(claim).withdraw ? (
-                <div className="flex w-full justify-end">
-                  <Button variant="destructive" size="sm" onClick={() => setWithdrawing(claim)}>
-                    Withdraw
-                  </Button>
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+        {open ? <ClaimPanel claim={open} today={today} /> : null}
+      </ReviewSheet>
       <ConfirmDialog
         destructive
         open={withdrawing !== null}
-        onOpenChange={(open) => (open ? null : setWithdrawing(null))}
+        onOpenChange={(next) => (next ? null : setWithdrawing(null))}
         title="Withdraw this claim?"
         description={
           withdrawing
@@ -102,9 +160,50 @@ export function OwnClaimsList({ claims }: { claims: ExpenseClaim[] }) {
         onConfirm={async () => {
           if (!withdrawing) return;
           const result = await withdrawExpenseClaim({ claimId: withdrawing.id });
-          if (toastResult(result, { success: "Claim withdrawn" })) router.refresh();
+          if (!toastResult(result, { success: "Claim withdrawn" })) return;
+          // Taken back: its row goes behind the fold, and its panel closes with the question.
+          setOpenId(null);
+          router.refresh();
         }}
       />
     </>
+  );
+}
+
+/** A claim opened: how much, which day, what for, the Owner's reason, and the receipt. */
+function ClaimPanel({ claim, today }: { claim: ExpenseClaim; today: string }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <ReviewFacts
+        facts={[
+          { label: "Amount", value: formatRupees(claim.amount) },
+          { label: "Spent on", value: formatListDay(claim.expenseDate, today) },
+          { label: "Category", value: claim.categoryName },
+          ...(claim.state === "rejected" && claim.decisionReason
+            ? [{ label: "The Owner", value: claim.decisionReason }]
+            : []),
+        ]}
+      />
+      {claim.receiptFileId ? (
+        <a
+          href={fileUrl(claim.receiptFileId, "original")}
+          target="_blank"
+          rel="noreferrer"
+          data-slot="receipt-link"
+          className="pressable-row focus-visible:ring-ring self-start rounded-lg outline-none focus-visible:ring-2"
+        >
+          <FileImage
+            fileId={claim.receiptFileId}
+            alt="Your receipt"
+            className="border-border max-h-64 w-auto max-w-full rounded-lg border"
+          />
+          <span className="text-muted-foreground mt-1 block text-xs">
+            Tap to open the full photo
+          </span>
+        </a>
+      ) : (
+        <p className="text-muted-foreground">No receipt photo.</p>
+      )}
+    </div>
   );
 }

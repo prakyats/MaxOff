@@ -184,3 +184,9 @@ Every "Kickoff N decisions" block that was in PROGRESS.md, unchanged, with its s
   - (4) **Holidays read "Fri 25 Dec"**, as everywhere else.
   - (5) **The emails held back move from the Owner's Today to Settings** ("Move it to Settings"), today's and yesterday's, with the limit that held them. **Replaces kickoff 6 decision 23** (a row on Today). Yesterday's is never on Today.
   - Company, Thresholds and Google Drive don't change.
+- **23 Dec 2026: the calm Attendance, Claims and Alerts (owner, in chat, through the advisor; the sample is a real render with made-up data, kept outside this repo; branch `calm-attendance`):** approved with its three picks, each the new way.
+  - (1) **Alerts, the Owner and the Admins:** one person's alerts of one kind on one day are one line ("Asha added 5 projects"); a tap opens them in place, and each opens its own record. One step further than 1 Oct (by day, several about one record on one line). The Crew's alerts keep their whole text.
+  - (2) **Leave requests, the Admins and the Crew:** what is coming up, the nearest first, then what is past, by date; the ones taken back fold into the last line. It replaces the one asked last on top.
+  - (3) **Expenses, the Admins and the Crew:** To be paid with its sum, then Waiting, Rejected and Paid; it replaces one list by date. An Admin still never sees another person's claim.
+  - Everything else as on the pictures: a line a day with its times, no button on a line (a tap opens the rest and its actions), comp leave said once, the receipt in its claim, the hourglass on what still waits, first names for the Owner and the Admins, the page's sentence in Help.
+  - **What the pictures simply did not show was not given up:** a fact, a count or a button of the live page stays, in a fitting place.

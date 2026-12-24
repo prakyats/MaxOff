@@ -4,6 +4,33 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.19.0: The calm Attendance, Claims and Alerts (`calm-attendance`)
+
+**Not released yet.** After Uploads, Settings and the small repairs. Release candidate: `calm-attendance` at the head named in
+the READY FOR OWNER post. The Owner tags it after the walk (`docs/handoff/calm-attendance-owner-walk-script.md`).
+
+**What ships (the Owner's approved pictures, 23 Dec 2026):**
+- **Alerts, for the Owner and the Admins: a line an alert.** Who did what, by first name, then the one thing worth reading.
+  One person's alerts of one kind on one day are one line ("Asha added 5 projects"): a tap opens them in place, and each opens
+  its own record. Different answers never share a line. The amber hourglass stands on what still waits for you, until you decide
+  it; a leave request's alert then says why it was asked for.
+- **Alerts, for everyone:** All, Unread with its number, and Mark all read are one row. The two lines of an alert no longer run
+  into each other. The Crew's alerts say their whole text.
+- **Attendance › Leave requests (Admins, Crew):** what is coming up, the nearest first; then what is past; all the ones taken back
+  are one line at the end. A tap opens a request, with Change, Ask to cancel or Withdraw.
+- **Attendance › Attendance (Admins, Crew):** a line a day with its start and end, on the phone too, and a word only when the day
+  was not an ordinary one. **On a laptop, too, a day of the last week now takes an overtime note.**
+- **Claims › Extra work (Admins, Crew):** what they did comes first. Comp leave is one line; a tap lists each day granted.
+- **Claims › Expenses (Admins, Crew):** To be paid first, with its sum, then Waiting, Rejected and Paid, each saying how many. A
+  claim opens with its receipt. Everyone sees only their own claims, as before.
+- The Owner's view of one person's leave and days is as it was.
+
+**What the Crew will notice:** their leave, days and claims are shorter and in the order they need them. Withdraw, Change and Ask to
+cancel are in the request or claim they open. They can look at a receipt they sent.
+
+**After the release, on its own:** nothing runs. Three migrations, which only add. The Owner's end-of-day report, on the phone
+too, says "1 task completed", "1 deliverable done" and "1 waits for you" when there is one.
+
 ## v4.18.0: One Uploads place, and the task page's new layout (`uploads-one-place`)
 
 **Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's walk

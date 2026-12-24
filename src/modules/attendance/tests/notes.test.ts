@@ -5,9 +5,10 @@ import {
   DURATION_OPTIONS,
   durationLabel,
   type ExtraWorkNote,
+  noteAnswer,
+  noteDay,
   noteDays,
   noteDetail,
-  noteOutcome,
   noteTitle,
 } from "../domain/notes";
 import { decideNoteSchema, endDaySchema } from "../domain/schemas";
@@ -71,36 +72,48 @@ describe("extra work notes (PRODUCT §4.3a, kickoff 3b decisions 10-13)", () => 
     ).toBe("Worked on a day off · Sun 27");
   });
 
-  it("gives the outcome in the member's words (decision 13)", () => {
-    expect(noteOutcome(note({}))).toEqual({ text: "Waiting for the Owner", status: "submitted" });
-    expect(noteOutcome(note({}), "owner").text).toBe("Waiting for you");
+  it("writes the member's own row: the kind, the day, how long", () => {
+    const today = "2026-09-28";
+    expect(noteDay(note({ durationMinutes: 90 }), today)).toBe("Overtime · Wed 23 Sep · 1½ h");
+    expect(noteDay(note({ durationMinutes: null }), today)).toBe("Overtime · Wed 23 Sep");
     expect(
-      noteOutcome(
+      noteDay(note({ kind: "day_off", workDate: "2026-09-27", durationMinutes: null }), today),
+    ).toBe("Worked on a day off · Sun 27 Sep");
+    expect(noteDay(note({ workDate: "2025-09-23" }), today)).toBe(
+      "Overtime · Tue 23 Sep 2025 · 2 h",
+    );
+  });
+
+  it("gives the Owner's answer in the member's words, short and whole (decision 13)", () => {
+    expect(noteAnswer(note({}))).toBeNull();
+    expect(
+      noteAnswer(
         note({
           state: "reviewed",
           decision: "granted",
           credit: { days: 1, expiresOn: "2026-10-31" },
         }),
       ),
-    ).toEqual({ text: "1 comp leave granted · use by 31 Oct", status: "approved" });
+    ).toEqual({
+      short: "1 comp leave granted",
+      full: "1 comp leave granted · use by 31 Oct",
+      granted: true,
+    });
     expect(
-      noteOutcome(
+      noteAnswer(
         note({
           state: "reviewed",
           decision: "granted",
           credit: { days: 0.5, expiresOn: "2026-09-30" },
-          dayMarkedWorked: true,
         }),
-      ).text,
-    ).toBe("½ comp leave granted · use by 30 Sep · Counted as a day worked");
-    expect(noteOutcome(note({ state: "reviewed", decision: "no_comp_leave" }))).toEqual({
-      text: "Reviewed by the Owner",
-      status: "none",
+      )?.full,
+    ).toBe("½ comp leave granted · use by 30 Sep");
+    // Neutral on purpose: no comp leave is not a refusal.
+    expect(noteAnswer(note({ state: "reviewed", decision: "no_comp_leave" }))).toEqual({
+      short: "Reviewed by the Owner",
+      full: "Reviewed by the Owner",
+      granted: false,
     });
-    expect(
-      noteOutcome(note({ state: "reviewed", decision: "no_comp_leave", dayMarkedWorked: true }))
-        .text,
-    ).toBe("Reviewed by the Owner · Counted as a day worked");
   });
 
   it("the Owner's decision needs a choice; the day-off mark and note are optional", () => {

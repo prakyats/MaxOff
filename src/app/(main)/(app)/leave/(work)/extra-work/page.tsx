@@ -6,17 +6,19 @@ import { withSessionUserId } from "@/core/auth/server";
 import { requirePermission } from "@/core/permissions/server";
 import { todayIST } from "@/core/time";
 import { EmptyState } from "@/core/ui/composites/empty-state";
-import { ExtraWorkNotesList, getNoteDays, listOwnNotes } from "@/modules/attendance";
+import { getNoteDays, listOwnNotes } from "@/modules/attendance";
 import { AddNote, AddNoteButton } from "@/modules/attendance/components/add-note-button";
-import { CompLeaveCard, getCompBalance, listCredits } from "@/modules/leave";
+import { OwnNotesList } from "@/modules/attendance/components/own-notes-list";
+import { getCompBalance, listCredits } from "@/modules/leave";
+import { CompLeaveLine } from "@/modules/leave/components/comp-leave-line";
 
 export const metadata: Metadata = { title: "Claims" };
 
 /**
- * The member's extra work (PRODUCT §4.3a, 3b.2), the first view of Extra work & expenses (5B; the layout
- * holds the header and the tabs): the comp leave balance and credits first (the one figure that
- * matters), then the notes, newest first, each with the Owner's outcome, and **Add note** for
- * overtime or a day off worked in the last 7 days. Only whoever marks attendance opens it.
+ * The member's extra work (PRODUCT §4.3a, 3b.2), the first view of Claims (5B; the layout holds the header
+ * and the tabs): comp leave in one line that opens to each day granted (owner 23 Dec 2026), then the notes,
+ * newest first, each with the Owner's answer, and **Add note** for overtime or a day off worked in the last
+ * 7 days. Only whoever marks attendance opens it.
  */
 export default async function ExtraWorkPage() {
   const today = todayIST();
@@ -33,7 +35,7 @@ export default async function ExtraWorkPage() {
 
   return (
     <AddNote days={noteDays}>
-      <CompLeaveCard balance={balance} credits={credits} today={today} />
+      <CompLeaveLine balance={balance} credits={credits} today={today} />
       {notes.length === 0 ? (
         // FINAL 7 (V5b): the empty list teaches and offers its one action inside it, with no
         // heading row of its own.
@@ -44,15 +46,11 @@ export default async function ExtraWorkPage() {
           action={<AddNoteButton days={noteDays} variant="strong" place="empty" />}
         />
       ) : (
-        <>
-          <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-            <h2 className="text-muted-foreground text-sm font-medium">
-              Extra work <span className="tabular-nums">{notes.length}</span>
-            </h2>
-            <AddNoteButton days={noteDays} place="list" />
-          </div>
-          <ExtraWorkNotesList notes={notes} />
-        </>
+        <OwnNotesList
+          notes={notes}
+          today={today}
+          action={<AddNoteButton days={noteDays} place="list" />}
+        />
       )}
     </AddNote>
   );

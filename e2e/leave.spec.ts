@@ -3,17 +3,24 @@ import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 // The app's own IST clock (ADR-0008), so "today" here is the database's `app.today_ist()`.
-import { addISTDays, todayIST } from "../src/core/time";
+import { addISTDays, formatIST, istDayStart, systemClock, todayIST } from "../src/core/time";
 import { monthLabel, monthOf } from "../src/modules/attendance/domain/months";
+import { ownLeaveDates } from "../src/modules/leave/domain/own-list";
 import { leaveDates } from "../src/modules/leave/domain/requests";
 
 import {
   animationsSettled,
   approvalRowOf,
+  expectBackStack,
+  expectNoHorizontalScroll,
+  hydrated,
   openApprovals,
+  openPanel,
   openReview,
   resetAttendanceAndLeave,
   rpcAs,
+  runInstalled,
+  serviceInsert,
   serviceSelect,
   signIn,
   storageStateFor,
@@ -37,6 +44,8 @@ const MEMBER_IDS: Record<string, string> = {
   "mobile-lg": "20000000-0000-4000-8000-000000000015",
 };
 
+const OWNER_ID = "10000000-0000-4000-8000-000000000001";
+
 const person = (info: TestInfo) => `leave-self-${info.project.name}@maxoff.local`;
 const memberId = (info: TestInfo) => MEMBER_IDS[info.project.name] as string;
 const isPhone = (info: TestInfo) => info.project.name.startsWith("mobile");
@@ -49,22 +58,17 @@ test.beforeAll(async ({}, info) => {
   await resetAttendanceAndLeave(memberId(info));
 });
 
-/** A request's row: a table row on desktop, a card on a phone. */
-function row(page: Page, info: TestInfo, ...texts: string[]): Locator {
-  let found = isPhone(info) ? page.locator('[data-slot="data-card"]') : page.locator("tbody tr");
+/** A request's row, at every width: its dates, what it is, where it stands. */
+function row(page: Page, ...texts: string[]): Locator {
+  let found = page.locator('[data-slot="leave-row"]');
   for (const text of texts) found = found.filter({ hasText: text });
   return found.first();
 }
 
-/** Runs a row action: the row's own button on desktop, the detail sheet's on a phone. */
-async function act(page: Page, info: TestInfo, action: string, ...texts: string[]) {
-  const target = row(page, info, ...texts);
-  if (isPhone(info)) {
-    await target.click();
-    await page.locator('[data-slot="detail-sheet"]').getByRole("button", { name: action }).click();
-  } else {
-    await target.getByRole("button", { name: action }).click();
-  }
+/** Opens a request and uses one of its panel's buttons (no row has one). */
+async function act(page: Page, action: string, ...texts: string[]) {
+  const panel = await openPanel(row(page, ...texts));
+  await panel.getByRole("button", { name: action, exact: true }).click();
 }
 
 /** The home screen's attendance strip opens today's history; the Requests tab is one tap on. */
@@ -119,10 +123,12 @@ test("request a range and a half day, the refusals, and withdraw", async ({ page
   await expect(page.getByText("No leave requests yet")).toBeVisible();
   // It leads with the balance strip (PP-crew-1, V5b): nothing taken this month, no comp leave.
   const balance = page.locator('[data-slot="leave-balance"]');
-  await expect(balance.locator('[data-slot="leave-taken"]')).toContainText(
-    "Leave taken this month0 days",
+  await expect(balance.locator('[data-slot="leave-taken"]')).toHaveText(
+    `Taken in ${formatIST(istDayStart(todayIST()), "MMMM")}, to today:0 days`,
   );
-  await expect(balance.locator('[data-slot="comp-leave-balance"]')).toContainText("None");
+  await expect(balance.locator('[data-slot="comp-leave-balance"]')).toHaveText(
+    "Comp leave:None · granted for extra work",
+  );
   // One page of requests: no pager.
   await expect(page.locator('[data-slot="leave-pager"]')).toHaveCount(0);
   if (isPhone(info)) await expectFitsThePhone(page);
@@ -133,7 +139,7 @@ test("request a range and a half day, the refusals, and withdraw", async ({ page
   await fillLeave(dialog, { first: inDays(10), last: inDays(12), reason: "Family trip" });
   await dialog.getByRole("button", { name: "Request leave" }).click();
   await expect(dialog).toBeHidden();
-  await expect(row(page, info, "Leave · 3 days")).toContainText("Waiting");
+  await expect(row(page, "Leave · 3 days")).toContainText("Waiting");
 
   // The form's own checks: a start in the past, a last day before the first.
   await page.getByRole("button", { name: "Request leave" }).click();
@@ -166,10 +172,16 @@ test("request a range and a half day, the refusals, and withdraw", async ({ page
   await fillLeave(dialog, { kind: "Half day", first: inDays(20) });
   await dialog.getByRole("button", { name: "Request half day" }).click();
   await expect(dialog).toBeHidden();
-  await expect(row(page, info, "Half day")).toContainText("Waiting");
-  await act(page, info, "Withdraw", "Half day");
+  await expect(row(page, "Half day")).toContainText("Waiting");
+  await act(page, "Withdraw", "Half day");
   await page.getByRole("alertdialog").getByRole("button", { name: "Withdraw request" }).click();
-  await expect(row(page, info, "Half day")).toContainText("Withdrawn");
+  // Taken back: its panel closes, and it goes behind the last line, which opens in place.
+  await expect(page.locator('[data-slot="review-sheet"]')).toBeHidden();
+  await expect(page.locator('[data-slot="leave-row"]')).toHaveCount(1);
+  const fold = page.locator('[data-slot="leave-withdrawn"]');
+  await expect(fold).toHaveText("1 withdrawn");
+  await fold.click();
+  await expect(row(page, "Half day")).toContainText("Withdrawn");
 });
 
 test("approved leave can be changed or cancelled; a refusal shows the Owner's reason", async ({
@@ -183,20 +195,25 @@ test("approved leave can be changed or cancelled; a refusal shows the Owner's re
 
   await signIn(page, person(info), PASSWORD);
   await openLeave(page);
-  await expect(row(page, info, "Leave · 3 days")).toContainText("Approved");
+  await expect(row(page, "Leave · 3 days")).toContainText("Approved");
 
   // Ask for one more day.
-  await act(page, info, "Change", "Leave · 3 days", "Approved");
-  const dialog = page.getByRole("dialog");
+  await act(page, "Change", "Leave · 3 days", "Approved");
+  const dialog = page.getByRole("dialog", { name: "Change this leave" });
   await expect(dialog.getByLabel("Last day")).toHaveValue(inDays(12));
   await dialog.getByLabel("Last day").fill(inDays(13));
   await dialog.getByRole("button", { name: "Send change" }).click();
   await expect(dialog).toBeHidden();
-  await expect(row(page, info, "Leave · 4 days")).toContainText("Waiting");
+  // Sent: the panel closes with its form, and the list says what waits.
+  const panel = page.locator('[data-slot="review-sheet"]');
+  await expect(panel).toBeHidden();
+  await expect(row(page, "Leave · 4 days")).toContainText("Waiting");
   // One open change per request: the approved leave offers nothing while it waits.
-  if (!isPhone(info)) {
-    await expect(row(page, info, "Leave · 3 days", "Approved").getByRole("button")).toHaveCount(0);
-  }
+  await openPanel(row(page, "Leave · 3 days", "Approved"));
+  await expect(panel).toContainText("A change to this leave is waiting for the Owner.");
+  await expect(panel.locator('[data-slot="review-sheet-actions"]')).toHaveCount(0);
+  await page.goBack();
+  await expect(panel).toBeHidden();
 
   // The Owner refuses it, with a reason the member sees.
   const change = await requestId(info, `state=eq.submitted&supersedes_id=eq.${range}`);
@@ -206,30 +223,29 @@ test("approved leave can be changed or cancelled; a refusal shows the Owner's re
     reason: "Shoot that week",
   });
   await page.reload();
-  const refused = row(page, info, "Leave · 4 days");
+  const refused = row(page, "Leave · 4 days");
   await expect(refused).toContainText("Not approved");
-  if (isPhone(info)) {
-    await refused.click();
-    await expect(page.locator('[data-slot="leave-decision-note"]')).toHaveText(
-      "The Owner's reason: Shoot that week",
+  // On a laptop the row says why; its panel does at every width.
+  // Beside it on a laptop: which leave it would have changed, and the Owner's reason.
+  if (!isPhone(info))
+    await expect(refused.locator('[data-slot="leave-row-state"]')).toHaveText(
+      /^Not approved · Change of leave on .+ · Shoot that week$/,
     );
-    await page.keyboard.press("Escape");
-    // The sheet closes through history (overlay-history); let it finish before the next tap.
-    await expect(page.locator('[data-slot="detail-sheet"]')).toBeHidden();
-  } else {
-    await expect(refused).toContainText("The Owner's reason: Shoot that week");
-  }
+  await openPanel(refused);
+  await expect(page.locator('[data-slot="leave-decision-note"]')).toHaveText(
+    "The Owner's reason: Shoot that week",
+  );
+  await page.keyboard.press("Escape");
+  // The panel closes through history (overlay-history); let it finish before the next tap.
+  await expect(panel).toBeHidden();
 
   // Then ask to cancel the leave altogether.
-  await act(page, info, "Ask to cancel", "Leave · 3 days", "Approved");
+  await act(page, "Ask to cancel", "Leave · 3 days", "Approved");
   const confirm = page.getByRole("alertdialog");
   await confirm.getByLabel("Reason (optional)").fill("Trip called off");
   await confirm.getByRole("button", { name: "Ask to cancel" }).click();
   await expect(confirm).toBeHidden();
-  if (!isPhone(info)) {
-    await expect(row(page, info, "Cancellation of this leave")).toContainText("Waiting");
-  }
-  await expect(row(page, info, "Leave · 3 days", "Waiting")).toBeVisible();
+  await expect(row(page, "Leave · 3 days", "Cancellation of this leave")).toContainText("Waiting");
 });
 
 test("the attendance history says how the day was recorded, in the member's words", async ({
@@ -256,17 +272,11 @@ test("the attendance history says how the day was recorded, in the member's word
   );
   await expect(page.getByRole("link", { name: "Next month" })).toHaveCount(0);
 
-  const day = isPhone(info)
-    ? page.locator('[data-slot="data-card"]').first()
-    : page.locator("tbody tr").first();
+  // A line a day: today's says Leave, and opens to how it came to that.
+  const day = page.locator('[data-slot="own-day"]').first();
+  await expect(day).toContainText("Today");
   await expect(day).toContainText("Leave");
-  await expect(day).toContainText("Your leave was approved");
-
-  if (isPhone(info)) {
-    await day.click();
-  } else {
-    await day.getByRole("button").first().click();
-  }
+  await openPanel(day);
   const timeline = page.locator('[data-slot="day-timeline"]').last();
   await expect(timeline).toContainText("You started your day");
   await expect(timeline).toContainText("Changed to leave: your leave request was approved");
@@ -309,30 +319,31 @@ test("a change says which leave it changes, on the new request alone; a plain re
   });
   const changed = `on ${leaveDates(inDays(40), inDays(42))}`;
 
-  // The member's own list: the words are on the change's card, and on no other.
+  // The member's own list: the words are on the change's row and in its panel, and on no other.
   await signIn(page, as, PASSWORD);
   await page.goto("/leave");
+  const panel = page.locator('[data-slot="review-sheet"]');
   const says = async (texts: [string, string]) => {
-    const target = row(page, info, ...texts);
-    if (!isPhone(info)) return target.innerText();
-    await target.click();
-    const sheet = page.locator('[data-slot="detail-sheet"]');
-    await expect(sheet).toBeVisible();
-    const words = await sheet.innerText();
+    const target = row(page, ...texts);
+    const onRow = await target.innerText();
+    await openPanel(target);
+    const words = await panel.innerText();
     await page.goBack();
-    await expect(sheet).toBeHidden();
-    return words;
+    await expect(panel).toBeHidden();
+    return [onRow, words];
   };
-  expect(await says(["Half day", "Waiting"])).toContain(`Change of leave ${changed}`);
-  expect(await says(["Leave · 4 days", "Waiting"])).toContain("Cancellation of this leave");
+  for (const words of await says(["Half day", "Waiting"]))
+    expect(words).toContain(`Change of leave ${changed}`);
+  for (const words of await says(["Leave · 4 days", "Waiting"]))
+    expect(words).toContain("Cancellation of this leave");
   for (const [title, state] of [
     ["Leave · 3 days", "Approved"],
     ["Leave · 2 days", "Waiting"],
     ["Leave · 4 days", "Approved"],
   ] as [string, string][]) {
-    expect(await says([title, state]), `${title}, ${state}`).not.toMatch(
-      /Change of|Cancellation of/,
-    );
+    for (const words of await says([title, state])) {
+      expect(words, `${title}, ${state}`).not.toMatch(/Change of|Cancellation of/);
+    }
   }
 
   // The Owner: what each asks for on its row, and in its panel the leave it changes or cancels.
@@ -360,6 +371,229 @@ test("a change says which leave it changes, on the new request alone; a plain re
     await expect(sheet).toBeHidden();
   }
   await context.close();
+  await resetAttendanceAndLeave(memberId(info));
+});
+
+test("a refused change and leave the Owner set say so: beside where they stand on a laptop, and in their panel", async ({
+  page,
+}, info) => {
+  await resetAttendanceAndLeave(memberId(info));
+  const as = person(info);
+  const approved = async (from: number, to: number) => {
+    const id = await rpcAs<string>(as, PASSWORD, "leave_submit", {
+      type: "leave",
+      start_date: inDays(from),
+      end_date: inDays(to),
+    });
+    await rpcAs(USERS.owner.email, USERS.owner.password, "leave_decide", {
+      request_id: id,
+      decision: "approve",
+    });
+    return id;
+  };
+  const change = await rpcAs<string>(as, PASSWORD, "leave_request_change", {
+    request_id: await approved(40, 41),
+    type: "leave",
+    start_date: inDays(40),
+    end_date: inDays(43),
+  });
+  await rpcAs(USERS.owner.email, USERS.owner.password, "leave_decide", {
+    request_id: change,
+    decision: "reject",
+    reason: "Two shoots on the last day",
+  });
+  await rpcAs(USERS.owner.email, USERS.owner.password, "leave_owner_edit", {
+    request_id: await approved(50, 51),
+    type: "leave",
+    start_date: inDays(50),
+    end_date: inDays(50),
+    reason: "One day is enough cover",
+  });
+  await signIn(page, as, PASSWORD);
+  await page.goto("/leave");
+  const about = `Change of leave on ${leaveDates(inDays(40), inDays(41))}`;
+  const panel = page.locator('[data-slot="review-sheet"]');
+  for (const [of, note, inPanel] of [
+    [["Leave · 4 days", "Not approved"], [about, "Two shoots on the last day"], "Two shoots on"],
+    [["Leave · 1 day", "Approved"], ["Set by the Owner", "One day is enough cover"], "One day is"],
+  ] as [string[], string[], string][]) {
+    const target = row(page, ...of);
+    const beside = target.locator('[data-slot="leave-row-note"]');
+    for (const words of note) await expect(beside).toContainText(words);
+    await expect(beside).toBeVisible({ visible: !info.project.name.startsWith("mobile") });
+    await openPanel(target);
+    await expect(panel).toContainText(note[0]!);
+    await expect(panel).toContainText(`The Owner's reason: ${inPanel}`);
+    await page.goBack();
+    await expect(panel).toBeHidden();
+  }
+  // On a phone the row itself still says which leave the refused change was about.
+  await expect(row(page, "Leave · 4 days", "Not approved")).toContainText(about);
+  await expectNoHorizontalScroll(page);
+  // A small tablet or a narrow window: no room beside, so the same words stand under the dates.
+  if (!isPhone(info)) {
+    await page.setViewportSize({ width: 800, height: 900 });
+    const under = (of: string) =>
+      row(page, of, of === "Leave · 4 days" ? "Not approved" : "Approved").locator(
+        '[data-slot="leave-row-more"]',
+      );
+    await expect(under("Leave · 4 days")).toBeVisible();
+    await expect(under("Leave · 4 days")).toHaveText(" · Two shoots on the last day");
+    await expect(under("Leave · 1 day")).toBeVisible();
+    await expect(under("Leave · 1 day")).toHaveText(
+      " · Set by the Owner · One day is enough cover",
+    );
+    await expect(page.locator('[data-slot="leave-row-note"]:visible')).toHaveCount(0);
+    await expectNoHorizontalScroll(page);
+  }
+  await resetAttendanceAndLeave(memberId(info));
+});
+
+test("by date: what is coming, the nearest first, then what is past; the ones taken back fold", async ({
+  page,
+}, info) => {
+  await resetAttendanceAndLeave(memberId(info));
+  // Asked for in an order that has nothing to do with the dates (past leave can't be asked for).
+  const asked = async (from: number, to: number, state: string, reason: string | null = null) => {
+    const decided = state !== "submitted" && state !== "withdrawn";
+    await serviceInsert("leave_requests", {
+      member_id: memberId(info),
+      type: "leave",
+      start_date: inDays(from),
+      end_date: inDays(to),
+      state,
+      source: "form",
+      decided_by: decided ? OWNER_ID : null,
+      decided_at: decided ? systemClock().toISOString() : null,
+      decision_reason: reason,
+    });
+  };
+  await asked(30, 31, "approved");
+  await asked(-40, -38, "approved");
+  await asked(12, 12, "withdrawn");
+  await asked(6, 6, "submitted");
+  await asked(-9, -9, "rejected", "Too many out that day");
+  await asked(-1, 1, "approved");
+  await asked(-20, -20, "withdrawn");
+
+  await signIn(page, person(info), PASSWORD);
+  await openLeave(page);
+  const groups = page.locator("main section");
+  await expect(groups.locator("h2")).toHaveText(["Coming up", "Past"]);
+  const dates = (group: number) =>
+    groups.nth(group).locator('[data-slot="leave-row-dates"]').allInnerTexts();
+  const listed = (...days: [number, number][]) =>
+    days.map(([from, to]) => ownLeaveDates(inDays(from), inDays(to)));
+  // Leave being taken now is still coming up; an ordinary past one says nothing after what it was.
+  expect(await dates(0)).toEqual(listed([-1, 1], [6, 6], [30, 31]));
+  expect(await dates(1)).toEqual(listed([-9, -9], [-40, -38]));
+  await expect(row(page, "Leave · 1 day", "Not approved")).toBeVisible();
+  await expect(groups.nth(1).locator('[data-slot="leave-row-state"]').last()).toHaveText("");
+
+  // The fold is a view: it opens in place and adds no history.
+  const before = await page.evaluate(() => history.length);
+  const fold = page.locator('[data-slot="leave-withdrawn"]');
+  await expect(fold).toHaveText("2 withdrawn");
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  expect(await dates(1)).toEqual(listed([-9, -9], [-40, -38], [12, 12], [-20, -20]));
+  await fold.click();
+  await expect(row(page, "Withdrawn")).toHaveCount(0);
+  expect(await page.evaluate(() => history.length)).toBe(before);
+  if (isPhone(info)) await expectFitsThePhone(page);
+
+  // Past leave offers nothing: only the Owner can correct it, and its panel says so.
+  const panel = await openPanel(groups.nth(1).locator('[data-slot="leave-row"]').last());
+  await expect(panel).toContainText("Ask the Owner to correct it");
+  await expect(panel.locator('[data-slot="review-sheet-actions"]')).toHaveCount(0);
+  await page.goBack();
+  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL(/\/leave$/);
+  await resetAttendanceAndLeave(memberId(info));
+});
+
+test("more than a page of leave: every page ends with all that was taken back, however many it holds", async ({
+  page,
+}, info) => {
+  await resetAttendanceAndLeave(memberId(info));
+  const put = (day: number, state: "approved" | "withdrawn") =>
+    serviceInsert("leave_requests", {
+      member_id: memberId(info),
+      type: "leave",
+      start_date: inDays(day),
+      end_date: inDays(day),
+      state,
+      source: "form",
+      decided_by: state === "approved" ? OWNER_ID : null,
+      decided_at: state === "approved" ? systemClock().toISOString() : null,
+    });
+  // Twenty-one ahead and one past, so the first page has no Past; three taken back, one of a day ahead.
+  await Promise.all([
+    ...Array.from({ length: 21 }, (_, index) => put(index + 2, "approved")),
+    put(-12, "approved"),
+    put(30, "withdrawn"),
+    put(-5, "withdrawn"),
+    put(-25, "withdrawn"),
+  ]);
+  await signIn(page, person(info), PASSWORD);
+  await page.goto("/leave");
+  await hydrated(page);
+  const rows = page.locator('[data-slot="leave-row"]');
+  const fold = page.locator('[data-slot="leave-withdrawn"]');
+  await expect(page.getByText("Page 1 of 2")).toBeVisible();
+  await expect(rows).toHaveCount(20);
+  // Not under "Past": nothing past is on this page, and one of them was for a day still to come.
+  await expect(page.locator("main section h2")).toHaveText(["Coming up"]);
+  await expect(fold).toHaveText("3 withdrawn");
+  await fold.click();
+  await expect(rows).toHaveCount(23);
+  await expect(rows.filter({ hasText: "Withdrawn" })).toHaveCount(3);
+  await expect(page.getByRole("link", { name: "Previous page" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Next page" }).click();
+  await expect(page).toHaveURL(/\/leave\?page=2$/);
+  await expect(page.locator("main section h2")).toHaveText(["Coming up", "Past"]);
+  await expect(rows).toHaveCount(2);
+  await expect(fold).toHaveText("3 withdrawn");
+  await fold.click();
+  await expect(rows).toHaveCount(5);
+  await page.getByRole("link", { name: "Previous page" }).click();
+  await expect(page).toHaveURL(/\/leave$/);
+  await resetAttendanceAndLeave(memberId(info));
+});
+
+test("installed: back closes the question, then the panel, then leaves Attendance", async ({
+  page,
+}, info) => {
+  await resetAttendanceAndLeave(memberId(info));
+  await rpcAs(person(info), PASSWORD, "leave_submit", {
+    type: "leave",
+    start_date: inDays(5),
+    end_date: inDays(5),
+  });
+  await runInstalled(page);
+  await signIn(page, person(info), PASSWORD);
+  const home = new URL(page.url()).pathname;
+  await page.goto("/leave");
+  await hydrated(page);
+  const panel = await openPanel(row(page, "Waiting"));
+  await panel.getByRole("button", { name: "Withdraw", exact: true }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toBeVisible();
+  await expectBackStack(page, [
+    { closes: question, url: /\/leave$/ },
+    { closes: panel, url: /\/leave$/ },
+    { url: new RegExp(`${home}$`) },
+  ]);
+
+  // A day's panel the same.
+  await page.goto("/leave/attendance");
+  await hydrated(page);
+  const day = await openPanel(page.locator('[data-slot="own-day"]').first());
+  await expectBackStack(page, [
+    { closes: day, url: /\/leave\/attendance$/ },
+    { url: new RegExp(`${home}$`) },
+  ]);
   await resetAttendanceAndLeave(memberId(info));
 });
 

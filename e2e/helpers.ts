@@ -870,6 +870,17 @@ export async function openReview(row: Locator): Promise<Locator> {
   return row.page().locator('[data-slot="review-sheet"]');
 }
 
+/**
+ * A row of the member's own calm lists (leave, days, notes, claims) opens its panel, where its actions are
+ * (owner 23 Dec 2026): the same tap at every width.
+ */
+export async function openPanel(row: Locator): Promise<Locator> {
+  await row.click();
+  const panel = row.page().locator('[data-slot="review-sheet"]');
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
 /** One back press: what it must close (if anything), and where the page must be afterwards. */
 export type BackStep = { closes?: Locator; url: RegExp };
 

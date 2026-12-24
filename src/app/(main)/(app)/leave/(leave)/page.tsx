@@ -10,22 +10,23 @@ import {
   LeaveBalanceStrip,
   leaveTakenThisMonth,
   listApprovedLeaveBetween,
-  listRequests,
+  listOwnLeave,
   readOwnCompLeave,
 } from "@/modules/leave";
-import { LeaveRequestList } from "@/modules/leave/components/leave-request-list";
+import { OwnLeaveList } from "@/modules/leave/components/own-leave-list";
 
 import { LeavePager } from "../leave-nav";
 
 export const metadata: Metadata = { title: "Attendance" };
 
 /**
- * The member's own leave requests, newest first, 20 at a time (the layout holds the header and
- * the tabs). Only whoever marks attendance (`attendance.self`, Admins and Staff) opens it; the
- * Owner's view of people is 2.4. The pager appears only when there is more than one page. It leads
- * with the balance strip (PP-crew-1, V5b): the leave taken this month (the approved leave My Day
- * reads, `listApprovedLeaveBetween`) and the comp leave there is to take, with its use-by date
- * (5B decision 2). Both are this page's own reads, never the shared layout's.
+ * The member's own leave requests by their dates, 20 at a time (the layout holds the header and the
+ * tabs): coming up, the nearest first, then past; all the withdrawn ones folded into every page's last line
+ * (owner 23 Dec 2026). Only whoever marks attendance (`attendance.self`, Admins and Staff) opens it; the Owner's view of
+ * people is 2.4. The pager appears only when there is more than one page. It leads with the balance
+ * (PP-crew-1, V5b): the leave taken this month (the approved leave My Day reads,
+ * `listApprovedLeaveBetween`) and the comp leave there is to take, with its use-by date (5B decision 2).
+ * Both are this page's own reads, never the shared layout's.
  */
 export default async function LeaveRequestsPage({
   searchParams,
@@ -35,12 +36,12 @@ export default async function LeaveRequestsPage({
   const { page: requested } = await searchParams;
   const page =
     typeof requested === "string" && /^[1-9]\d{0,4}$/.test(requested) ? Number(requested) : 1;
-  // The list is keyed by the session's id, so it starts with the session read (§19).
+  // The caller's own rows, so every read starts with the session read (§19).
   const today = todayIST();
   const [, [listing, balance, approved]] = await checkThenRead(
     requirePermission("attendance.self"),
     Promise.all([
-      withSessionUserId((id) => listRequests(id, page)),
+      listOwnLeave(page),
       // The layout's one comp-leave read (v2.0 X3, `own_comp_leave()`).
       readOwnCompLeave().then((own) => own.balance),
       withSessionUserId((id) => listApprovedLeaveBetween(id, `${today.slice(0, 7)}-01`, today)),
@@ -63,11 +64,12 @@ export default async function LeaveRequestsPage({
           label={`Page ${page} of ${pages}`}
           previous={page > 1 ? (page === 2 ? "/leave" : `/leave?page=${page - 1}`) : null}
           next={page < pages ? `/leave?page=${page + 1}` : null}
-          previousLabel="Newer requests"
-          nextLabel="Older requests"
+          previousLabel="Previous page"
+          nextLabel="Next page"
         />
       ) : null}
-      <LeaveRequestList requests={requests} today={today} />
+      {/* Every page starts anew: nothing opened or unfolded on another one. */}
+      <OwnLeaveList key={page} requests={requests} today={today} />
     </>
   );
 }

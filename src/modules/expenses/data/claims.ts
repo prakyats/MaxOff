@@ -58,18 +58,35 @@ function toClaim(row: ClaimRow): ExpenseClaim {
   };
 }
 
-/** One member's claims, newest expense first (their Expenses tab; 100 is months of claims). */
+/** A member's own list holds the newest hundred: months of claims. */
+const OWN_LIMIT = 100;
+
+/**
+ * One member's claims (their Expenses tab), the newest expense first: the newest hundred. Only somebody with
+ * more is asked for a second time, for the ones behind them that still wait or are still to be paid, so the
+ * sum under "To be paid" can't miss an old claim (23 Dec 2026). Nothing else goes past the hundred.
+ */
 export async function listOwnClaims(memberId: string): Promise<ExpenseClaim[]> {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase
-    .from("expense_claims")
-    .select(CLAIM_COLUMNS)
-    .eq("member_id", memberId)
-    .order("expense_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(100);
-  if (error) throw error;
-  return (data as unknown as ClaimRow[]).map(toClaim);
+  const newest = () =>
+    supabase
+      .from("expense_claims")
+      .select(CLAIM_COLUMNS)
+      .eq("member_id", memberId)
+      .order("expense_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(OWN_LIMIT);
+  const first = await newest();
+  if (first.error) throw first.error;
+  const claims = (first.data as unknown as ClaimRow[]).map(toClaim);
+  if (claims.length < OWN_LIMIT) return claims;
+  const unpaid = await newest().in("state", ["submitted", "approved"]);
+  if (unpaid.error) throw unpaid.error;
+  const listed = new Set(claims.map((claim) => claim.id));
+  const behind = (unpaid.data as unknown as ClaimRow[])
+    .map(toClaim)
+    .filter((claim) => !listed.has(claim.id));
+  return [...claims, ...behind];
 }
 
 /** At most this many waiting claims are listed; nobody decides more in one sitting. */
