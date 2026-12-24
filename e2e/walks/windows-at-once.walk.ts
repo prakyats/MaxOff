@@ -148,6 +148,22 @@ test("a project's and a client's ⋯", async ({ page }, info) => {
   walked(info, `a project's Edit details, nothing on the screen: ${gap} ms`);
 });
 
+test("All tasks' State filter on a laptop: no line breaks in two", async ({ page }, info) => {
+  test.skip(phone(info), "a phone has its sheet");
+  await open(page, "/tasks/all");
+  const filter = page.getByRole("combobox", { name: "State" });
+  if ((await filter.count()) === 0) return walked(info, "State filter: 0");
+  await press(info, filter);
+  const lines = page.getByRole("option");
+  await expect(lines.first()).toBeVisible();
+  const heights = await lines.evaluateAll((all) =>
+    all.map((line) => Math.round(line.getBoundingClientRect().height)),
+  );
+  expect(new Set(heights).size, "one height").toBe(1);
+  await page.keyboard.press("Escape");
+  walked(info, `the State filter's lines, all of one height: ${heights.length}`);
+});
+
 test("Settings › Google Drive says what it said", async ({ page }, info) => {
   test.skip(ROLE !== "owner", "the Owner's");
   await open(page, "/settings/drive");
