@@ -1691,6 +1691,8 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       expect(await page.evaluate(() => history.length)).toBe(entries + 1);
       await summary.click();
       await expect(rows).toHaveCount(0);
+      // What stood below glides back up: the form's height once it stands.
+      await animationsSettled(page);
       expect(await dialog.evaluate((element) => element.scrollHeight)).toBe(closedHeight);
       await summary.click();
       await expect(rows).toHaveCount(3);
