@@ -307,8 +307,10 @@ function PersonRow({
           person={{ id: group.memberId, name: first.memberName, avatarFileId }}
         />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-medium">{first.memberName}</span>
-          {/* Wraps, never cut short: it says an amount. */}
+          {/* Both wrap, never cut short: a name, and an amount. */}
+          <span className="font-medium wrap-break-word" data-slot="month-expenses-name">
+            {first.memberName}
+          </span>
           <span className="text-muted-foreground text-xs break-words tabular-nums">
             {formatRupees(group.paise / 100)} · {claimsLabel(group.claims.length)}
           </span>
