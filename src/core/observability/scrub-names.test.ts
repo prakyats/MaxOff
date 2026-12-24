@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import type * as SentryNext from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { systemClock } from "@/core/time";
 import { replaceViewAddress } from "@/core/ui/navigation/view-address";
 
 import { sentryOptions } from "./options";
@@ -76,10 +77,44 @@ function namedErrors(): unknown[] {
   ];
 }
 
-function expectNoNames(): string {
-  const all = sent.join("\n");
-  for (const name of NAMES) expect(all, name).not.toContain(name);
-  return all;
+const DAY_MS = 86_400_000;
+const isId = (value: unknown) => typeof value === "string" && /^(?:[0-9a-f]{16}){1,2}$/.test(value);
+const isNow = (value: unknown) =>
+  typeof value === "number" && Math.abs(value * 1000 - systemClock().getTime()) < DAY_MS;
+/**
+ * What the SDK itself draws or reads off the clock: other digits in every report, so now and then those of
+ * `NAMES` (24 Dec 2026: an `event_id` with "98765" in it). Known by its key **and** its exact form; anything
+ * else under such a key, and the same digits anywhere else, is looked at like the rest.
+ */
+const BY_CHANCE: Record<string, (value: unknown) => boolean> = {
+  event_id: isId,
+  trace_id: isId,
+  span_id: isId,
+  parent_span_id: isId,
+  sid: isId,
+  timestamp: isNow,
+  start_timestamp: isNow,
+  sample_rand: (value) => typeof value === "string" && /^0\.\d+$/.test(value),
+};
+
+/** The names that stand in `reports`. `origin`: the test's own server, whose port is any free one. */
+function namesIn(reports: string[], origin?: string): string[] {
+  const text = reports
+    .map((report) =>
+      JSON.stringify(
+        JSON.parse(report, (key, value: unknown) =>
+          Object.hasOwn(BY_CHANCE, key) && BY_CHANCE[key]!(value) ? "by chance" : value,
+        ),
+      ),
+    )
+    .join("\n");
+  const looked = origin ? text.replaceAll(`${origin}/`, "http://test-server/") : text;
+  return NAMES.filter((name) => looked.includes(name));
+}
+
+function expectNoNames(origin?: string): string {
+  expect(namesIn(sent, origin)).toEqual([]);
+  return sent.join("\n");
 }
 
 beforeEach(() => {
@@ -94,6 +129,53 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+describe("the look for names itself", () => {
+  const report = (values: object) => [JSON.stringify([{ breadcrumbs: [values] }])];
+  const now = () => systemClock().getTime() / 1000;
+
+  it("passes over the ids, the times and the port that hold a number's digits by chance", () => {
+    const chance = { event_id: "e7a59799c6f2444db1987655a5bc3c7c", sample_rand: "0.9876543210123" };
+    expect(namesIn(report(chance))).toEqual([]);
+    for (const key of ["trace_id", "sid"])
+      expect(namesIn(report({ [key]: "43210799c6f2444db1987655a5bc3c7c" })), key).toEqual([]);
+    for (const key of ["span_id", "parent_span_id"])
+      expect(namesIn(report({ [key]: "83f9876543210abc" })), key).toEqual([]);
+    // For seventeen minutes on 1 January 2027 every report's time holds "98765".
+    vi.useFakeTimers({ now: 1_798_765_432_100 });
+    try {
+      for (const key of ["timestamp", "start_timestamp"])
+        expect(namesIn(report({ [key]: now() })), key).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+    const url = "http://127.0.0.1:43210/rest/v1/members";
+    expect(namesIn(report({ url }), "http://127.0.0.1:43210")).toEqual([]);
+  });
+
+  it("catches a number anywhere else, also in a longer text and under an id's own key", () => {
+    const id = "e7a59799c6f2444db1987655a5bc3c7c";
+    for (const caught of [
+      { message: "Call 98765 on Monday" },
+      { message: `report ${id}` },
+      { event: id },
+      { event_id: "98765 43210" },
+      { event_id: "9876543210" },
+      { event_id: `${id} 98765` },
+      { trace_id: { note: "98765" } },
+      { span_id: ["98765"] },
+      { timestamp: 9_876_543_210 },
+      { timestamp: "98765 43210" },
+      { sample_rand: "98765 43210" },
+      { sample_rand: 98765 },
+      { data: { 98765: "a key" } },
+      { url: "http://127.0.0.1:80/rest/v1/members?phone=9876543210" },
+    ])
+      expect(namesIn(report(caught), "http://127.0.0.1:80"), JSON.stringify(caught)).toContain(
+        "98765",
+      );
+  });
 });
 
 /** An element as the SDK reads one: its tag, its attributes and what it sits in. */
@@ -198,7 +280,7 @@ describe("a report from the server", () => {
       }
       await sdk.flush(500);
 
-      const all = expectNoNames();
+      const all = expectNoNames(origin);
       expect(sent.length).toBeGreaterThanOrEqual(5);
       for (const kept of ["clients_name_key", "23505", `${origin}/rest/v1/members`, TASK]) {
         expect(all, kept).toContain(kept);
