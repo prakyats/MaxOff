@@ -3,6 +3,7 @@
 import { AlertTriangleIcon, ChevronDownIcon, Loader2Icon, PlusIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
+  type MouseEvent,
   type ReactNode,
   Suspense,
   use,
@@ -191,6 +192,29 @@ export type ConvertedRequest = {
   approverId: string | null;
 };
 
+/**
+ * A laptop: a wide screen with a mouse or a trackpad. A phone or a tablet would throw its keyboard up. Not
+ * `finePointer()` (§14.3), which leaves out a laptop with a touchscreen: the owner's is one, and it was asked for there.
+ */
+const onLaptop = () =>
+  window.matchMedia("(width >= 48rem) and (hover: hover) and (pointer: fine)").matches;
+
+/** What a press is meant for. Anything else in the form is an empty place. */
+const PRESSED = "a, button, input, textarea, label, [role], [tabindex]";
+
+/**
+ * On a laptop a press on an empty place of the form leaves the cursor in Title while Title is empty: the
+ * form grows as the type is chosen, so a click aimed where Title just stood lands on nothing, and what is
+ * typed next was lost (the owner's walk, 23 Dec 2026).
+ */
+function keepEmptyTitle(event: MouseEvent<HTMLElement>): void {
+  const at = document.activeElement;
+  if (!(at instanceof HTMLInputElement) || at.name !== "title" || at.value !== "") return;
+  if (!onLaptop()) return;
+  const pressed = event.target instanceof Element ? event.target.closest(PRESSED) : null;
+  if (pressed === null || pressed === event.currentTarget) event.preventDefault();
+}
+
 const NO_CLIENT = "__none__";
 const NO_TEMPLATE = "__no_template__";
 const OWNER_APPROVES = "__owner__";
@@ -271,6 +295,7 @@ export function TaskFormDialog({
         <DialogContent
           className={typed ? "md:max-w-4xl" : "md:max-w-xl"}
           data-slot="task-form-dialog"
+          onMouseDown={keepEmptyTitle}
         >
           <DialogHeader>
             <DialogTitle>
@@ -601,6 +626,10 @@ function TaskForm({
       ),
     [pickerPeople],
   );
+
+  const titleInput = useRef<HTMLInputElement>(null);
+  /** Set by the choice of the first type, read as the list of types closes. */
+  const toTitle = useRef(false);
 
   // One request per tap, "Creating…" / "Saving…" at once, a slow or lost connection said under
   // the form (ARCHITECTURE §14.1). New task carries a request key, so its Retry never makes the
@@ -1026,7 +1055,11 @@ function TaskForm({
             {(control) => (
               <Select
                 value={type?.id ?? ""}
-                onValueChange={(value) =>
+                onOpenChange={(open) => {
+                  if (open) toTitle.current = false;
+                }}
+                onValueChange={(value) => {
+                  toTitle.current = !type && draft.title === "";
                   switchType(value, [
                     "taskTypeId",
                     "dueDate",
@@ -1036,8 +1069,8 @@ function TaskForm({
                     "eventEnd",
                     "location",
                     "purpose",
-                  ])
-                }
+                  ]);
+                }}
               >
                 <SelectTrigger
                   id={control.id}
@@ -1050,7 +1083,16 @@ function TaskForm({
                     {type ? <TypeName type={type} /> : null}
                   </SelectValue>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent
+                  // The first type chosen on a laptop: on with Title, without reaching for the mouse.
+                  onCloseAutoFocus={(event) => {
+                    const go = toTitle.current && onLaptop();
+                    toTitle.current = false;
+                    if (!go) return;
+                    event.preventDefault();
+                    titleInput.current?.focus();
+                  }}
+                >
                   {types.map((option) => (
                     <SelectItem
                       key={option.id}
@@ -1084,6 +1126,7 @@ function TaskForm({
             {(control) => (
               <Input
                 {...control}
+                ref={titleInput}
                 name="title"
                 value={draft.title}
                 maxLength={TITLE_MAX}
