@@ -45,6 +45,9 @@ describe("words that hold for any data", () => {
     ["Wed 30 Dec 2026 – Sat 2 Jan 2027", ["<date>"]],
     ["Fri, 8 Jan – Sat, 9 Jan 2027", ["<date>"]],
     ["No revenue Nov 2026–Jan 2027", ["No revenue <month>"]],
+    ["none by now in Mar", ["none by now in <month>"]],
+    ["May so far", ["<month> so far"]],
+    ["May not be shared", ["May not be shared"]],
     ["2 days late", ["<length> late"]],
     ["16 h late", ["<length> late"]],
     ["December 2026 · ₹1,20,000 of ₹2 lakh", ["<month>", "₹# of ₹#"]],
@@ -499,6 +502,36 @@ describe("what became of each thing", () => {
     ]);
   });
 
+  it("never takes another list's line about the same record for the one that went", () => {
+    // A person's day in the week's strip; the same person's booking of today stays.
+    const strip = { part: "Week", slot: "calendar-day", says: ["#", "[#]"] };
+    const crew = {
+      part: "Crew",
+      slot: "calendar-booking",
+      about: "Devan",
+      says: ["<time>", "{person}"],
+    };
+    const calendar = (whose: string[]) =>
+      inventory([
+        {
+          page: "/calendar",
+          items: [
+            { name: "#", part: "Week", row: true },
+            { name: "{person}", part: "Crew", row: true },
+          ],
+          rows: [...whose.map((about) => ({ ...strip, about })), crew],
+          whose: { Week: whose.map((name) => [name]), Crew: [["Devan"]] },
+        },
+        {
+          page: "/reports/month",
+          rows: [{ part: "", about: "Devan", says: ["#", "{person}"] }],
+        },
+      ]);
+    expect(compare(calendar(["Devan", "Tara"]), calendar(["Tara"])).findings).toMatchObject([
+      { status: "line", what: "Devan" },
+    ]);
+  });
+
   it("knows a sheet by its title when the button that opens it changed", () => {
     const sheet = (name: string) => ({
       page: "/today",
@@ -693,6 +726,17 @@ export function Screen({ id }: { id: string }) {
 });
 
 describe("the saved inventory", () => {
+  it("keeps the version's line and not the build's own name", () => {
+    const line = (name: string) =>
+      readable([{ kind: "text", name, at: [], row: 0, slot: "app-version" }], {
+        words,
+        base: "http://localhost:3201",
+      }).items.map((item) => item.name);
+    expect(line("Version local")).toEqual(["Version <build>"]);
+    expect(line("Version 277/merge · 36b4b95")).toEqual(["Version <build>"]);
+    expect(line("Version v4.27.0")).toEqual(["Version <build>"]);
+  });
+
   it("reads back all it wrote", () => {
     const saved = inventory([
       {
@@ -727,13 +771,20 @@ describe("the saved inventory", () => {
     const read = fromText(toText(saved, "note"));
     expect(read.role).toBe("admin");
     expect(read.width).toBe(1280);
+    // A page that isn't read again keeps its place in the file.
+    expect(toText({ ...saved, places: [...saved.places].reverse() }, "note")).toBe(
+      toText(saved, "note"),
+    );
+    const inOrder = [...saved.places].sort((a, b) =>
+      JSON.stringify([a.page, a.opened]) < JSON.stringify([b.page, b.opened]) ? -1 : 1,
+    );
     const sorted = (places: Inventory["places"]) =>
       places.map((place) => ({
         ...place,
         items: [...place.items].sort((a, b) => a.name.localeCompare(b.name)),
         rows: [...place.rows].sort((a, b) => a.part.localeCompare(b.part)),
       }));
-    expect(sorted(read.places)).toEqual(sorted(saved.places));
+    expect(sorted(read.places)).toEqual(sorted(inOrder));
     expect(compare({ ...saved, ...read }, saved).findings).toEqual([]);
   });
 
@@ -776,7 +827,11 @@ describe("the list of pages", () => {
     const judged = (day: string, hour: number) =>
       KEPT.map(([page]) => page).filter((page) => !inMotion(day, hour)(page));
     expect(judged("2026-12-24", 11)).toHaveLength(KEPT.length);
-    expect(judged("2026-12-26", 11)).toHaveLength(KEPT.length);
+    // A project's page asks about the next month from seven days before it.
+    expect(judged("2026-12-25", 11)).toHaveLength(KEPT.length - 2);
+    expect(judged("2026-12-25", 11)).not.toContain("/clients/:client/projects/:project");
+    expect(judged("2026-11-23", 11)).toHaveLength(KEPT.length);
+    expect(judged("2026-11-24", 11)).toHaveLength(KEPT.length - 2);
     expect(judged("2027-01-06", 20)).toHaveLength(KEPT.length);
     expect(judged("2026-12-27", 11)).not.toContain("/clients/:client");
     expect(judged("2027-01-05", 11)).not.toContain("/reports/close/:lastMonth");

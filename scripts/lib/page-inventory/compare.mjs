@@ -676,6 +676,9 @@ export function compare(live, fresh) {
         }
         // The whole row went: said above thing by thing, or below as one record's line.
         if (!best || (!byName && best.score < 2)) continue;
+        // Another list's line about the same record, with nothing in common, is not this one: a day of the week's
+        // strip and that person's booking of today.
+        if (byName && inList.length === 0 && best.missing.length === facts.length) continue;
         const missing = best.missing;
         for (const index of missing) {
           const fact = row.says[index] ?? "";

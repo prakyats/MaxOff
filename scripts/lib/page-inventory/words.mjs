@@ -40,14 +40,8 @@ const RULES = /** @type {readonly (readonly [RegExp, string])[]} */ ([
   [new RegExp(`\\b${MONTH}(?: \\d{4})?\\s?[–-]\\s?${MONTH}(?: \\d{4})?\\b`, "g"), "<month>"],
   [new RegExp(`\\b${MONTH} \\d{4}\\b`, "g"), "<month>"],
   [new RegExp(`\\b${WEEKDAY}\\b(?: \\d{1,2}\\b)?`, "g"), "<date>"],
-  [
-    new RegExp(
-      // "May" and "Mar" alone may be another word.
-      `\\b(?:Jan(?:uary)?|Feb(?:ruary)?|March|Apr(?:il)?|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\b`,
-      "g",
-    ),
-    "<month>",
-  ],
+  // On its own; "May" is also the word a question or a permission begins with.
+  [new RegExp(`\\b(?!May (?:I|you|we|be|not|also|only)\\b)${MONTH}\\b`, "g"), "<month>"],
   [new RegExp(`\\b\\d+(?:\\.\\d+)?½?\\s?${UNIT}\\b(?:\\s\\d+\\s?${UNIT}\\b)*`, "g"), "<length>"],
   [/\b(?:just now|a moment ago)\b/g, "<length> ago"],
   [/\d+(?:,\d+)*(?:\.\d+)?½?|½/g, "#"],
