@@ -17,6 +17,9 @@ Branch `weak-signal-clear-late` (v4.24.0), one commit on the weak signal (v7.0);
 ## The review of 24 Dec 2026 (27 points)
 All mended, each with a test (the list is in the private notes). One word of its own: an unused day's left button is "Take it back", not "Cancel", or such a day could not be taken back any more.
 
+## A start whose answer was lost (24 Dec 2026, from a red in PR #272's second run)
+The start is saved, the phone isn't told, and the page re-reads itself (a live update, or a return to the app): the day has started, so "Started working?" goes, and an open late sheet with it. That is right, but the phone's first try stayed on the phone, and the Owner saw a Late without "no network". **Add a reason** on the strip now starts from it ("From your phone") and takes it along (`LateReasonButton`, `addLateReason`); nothing is sent without that tap. A reason somebody had typed in the sheet that went is typed again there.
+
 ## Known, on purpose
 - **Correct… leaves the minutes**, as before: a day approved as late stays late in the month. So does a late start on a half day (its leave approved it already, so there is no Clear Late).
 - A person's Attendance tab has "Approve as present" on a waiting day and no Clear Late there.

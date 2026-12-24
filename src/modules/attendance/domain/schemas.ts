@@ -49,6 +49,16 @@ export const chooseLeaveTodaySchema = z
 export type ChooseLeaveTodayInput = z.input<typeof chooseLeaveTodaySchema>;
 
 /**
+ * v7.2: when this phone first tried today with no network, and its clock as this is sent. Only a
+ * note: one that makes no sense is dropped, it never stands in the way of a start or a reason.
+ */
+const offlineTrySchema = z
+  .object({ triedAt: z.iso.datetime(), phoneNow: z.iso.datetime() })
+  .nullish()
+  .transform((value) => value ?? null)
+  .catch(null);
+
+/**
  * Start day (v1.9 W4): the tap is the start; a late start may carry its one-line reason, sent with
  * it (sample §1: the late sheet's Start day). Empty means none: it never blocks.
  */
@@ -59,15 +69,7 @@ export const startDaySchema = z.object({
     .max(LATE_REASON_MAX_LENGTH, `Keep it to one line (${LATE_REASON_MAX_LENGTH} characters).`)
     .optional()
     .transform((value) => (value ? value : null)),
-  /**
-   * v7.2: when this phone first tried today with no network, and its clock as this is sent. Only a
-   * note: one that makes no sense is dropped, it never stands in the way of a start.
-   */
-  offlineTry: z
-    .object({ triedAt: z.iso.datetime(), phoneNow: z.iso.datetime() })
-    .nullish()
-    .transform((value) => value ?? null)
-    .catch(null),
+  offlineTry: offlineTrySchema,
 });
 export type StartDayInput = z.input<typeof startDaySchema>;
 
@@ -78,6 +80,8 @@ export const lateReasonSchema = z.object({
     .trim()
     .min(1, "Add a short reason.")
     .max(LATE_REASON_MAX_LENGTH, `Keep it to one line (${LATE_REASON_MAX_LENGTH} characters).`),
+  /** The start was saved and its answer lost: the phone's first try goes with the reason instead. */
+  offlineTry: offlineTrySchema,
 });
 export type LateReasonInput = z.input<typeof lateReasonSchema>;
 

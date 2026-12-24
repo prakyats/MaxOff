@@ -8,7 +8,7 @@ import {
   startTry,
   type TryStorage,
 } from "../domain/offline-tries";
-import { startDaySchema } from "../domain/schemas";
+import { lateReasonSchema, startDaySchema } from "../domain/schemas";
 
 const ist = (text: string) => new Date(`${text}+05:30`);
 
@@ -135,6 +135,17 @@ describe("what goes with the start", () => {
       offlineTry,
     });
     expect(startDaySchema.parse({})).toEqual({ lateReason: null, offlineTry: null });
+  });
+
+  it("goes with a reason added later too, when the saved start didn't bring it", () => {
+    expect(lateReasonSchema.parse({ reason: " Rain ", offlineTry })).toEqual({
+      reason: "Rain",
+      offlineTry,
+    });
+    expect(lateReasonSchema.parse({ reason: "Rain" }).offlineTry).toBeNull();
+    expect(
+      lateReasonSchema.parse({ reason: "Rain", offlineTry: "x" as never }).offlineTry,
+    ).toBeNull();
   });
 
   it("drops a try that makes no sense: it never stands in the way of a start", () => {

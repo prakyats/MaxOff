@@ -140,7 +140,7 @@ export async function TodayAttendanceStrip({
           {stayAhead}
         </p>
       ) : null}
-      <HoursRow facts={facts} hours={hours} workDate={today.workDate} />
+      <HoursRow facts={facts} hours={hours} memberId={memberId} workDate={today.workDate} />
       {facts.refreshAt ? <RefreshAt at={facts.refreshAt} /> : null}
     </div>
   );
@@ -235,10 +235,12 @@ const EARLY_TONE = {
 function HoursRow({
   facts,
   hours,
+  memberId,
   workDate,
 }: {
   facts: HoursStrip;
   hours: OwnHours | null;
+  memberId: string;
   workDate: string;
 }) {
   if (!facts.late && !facts.endLine && !facts.early) return null;
@@ -258,6 +260,7 @@ function HoursRow({
                 </span>
               ) : hours?.lateMinutes != null ? (
                 <LateReasonButton
+                  memberId={memberId}
                   minutes={hours.lateMinutes}
                   suggestion={hours.lateReasonSuggestion}
                 />

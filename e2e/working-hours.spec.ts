@@ -22,6 +22,8 @@ import {
   signIn,
   startPrompt,
   storageStateFor,
+  hideAndShow,
+  withoutLiveUpdates,
 } from "./helpers";
 import { dayHours, END_MARGIN, hhmm, LAST_MINUTE } from "./working-hours-day";
 
@@ -1049,24 +1051,64 @@ test("a start that got no answer: kept while it waits, and Retry past the grace 
   await expect.poll(async () => (await lateOf(email)).offline_in_time).toBe(true);
 });
 
-test("a start that was saved, its answer lost: Retry is refused, and the note is kept all the same", async ({
-  page,
-}, info) => {
-  const email = person("half", info);
-  const { prompt, inTime, start } = await lateMorning(page, email);
-  await inTime();
+/** The start arrived and is Late, and the phone was never told: it keeps its first try, in time by its clock. */
+async function savedAnswerLost(page: Page, email: string) {
+  const morning = await lateMorning(page, email);
+  await morning.inTime();
   await page.route("**/*", async (route) => {
     if (!isWrite(route)) return route.fallback();
     await route.fetch();
     return route.abort();
   });
-  await start.click();
-  await expect(prompt.locator('[data-slot="action-failed"]')).toBeVisible();
+  await morning.start.click();
+  await expect(morning.prompt.locator('[data-slot="action-failed"]')).toBeVisible();
   await page.unrouteAll({ behavior: "ignoreErrors" });
   const saved = await lateOf(email);
   expect(saved.late_minutes, "the first request was saved, Late").not.toBeNull();
   expect(saved.offline_in_time, "with no note").toBeNull();
   await page.clock.setFixedTime(systemClock());
+  return morning;
+}
+
+test("a start that was saved, its answer lost, and the day read again under the late sheet: Add a reason takes the note along", async ({
+  page,
+}, info) => {
+  await withoutLiveUpdates(page);
+  const email = person("half", info);
+  const { prompt } = await savedAnswerLost(page, email);
+  await prompt.getByRole("button", { name: "Retry" }).click();
+  const sheet = page.locator('[data-slot="late-sheet"]');
+  await expect(sheet).toBeVisible();
+  // The app put away and opened again: the day has started, so its question goes, late sheet and all.
+  await page.clock.setFixedTime(systemClock().getTime() + 31_000);
+  await hideAndShow(page);
+  await expect(sheet).toBeHidden();
+  await expect(prompt).toBeHidden();
+
+  await strip(page).getByRole("button", { name: "Add a reason" }).click();
+  await expect(sheet).toContainText("From your phone");
+  await expect(sheet.getByLabel("Reason (optional)")).toHaveValue(FIRST_TRIED);
+  await sheet.getByRole("button", { name: "Save reason" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(strip(page).locator('[data-slot="attendance-late-reason"]')).toContainText(
+    "No network. First tried",
+  );
+  await expect.poll(async () => (await lateOf(email)).offline_in_time).toBe(true);
+  // Used up: the phone keeps nothing for another day or another sheet.
+  expect(
+    await page.evaluate(() =>
+      Object.keys(localStorage).filter((key) => key.startsWith("maxoff:start-day-try:")),
+    ),
+  ).toEqual([]);
+});
+
+test("a start that was saved, its answer lost: Retry is refused, and the note is kept all the same", async ({
+  page,
+}, info) => {
+  // A live update would read the day again and take the question away first: that is the next test.
+  await withoutLiveUpdates(page);
+  const email = person("half", info);
+  const { prompt } = await savedAnswerLost(page, email);
   await prompt.getByRole("button", { name: "Retry" }).click();
   const sheet = page.locator('[data-slot="late-sheet"]');
   await sheet.getByRole("button", { name: "Start day" }).click();

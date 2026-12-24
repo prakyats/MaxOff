@@ -46,7 +46,7 @@ type StartWithReason = (reason: string) => ReturnType<typeof startDay>;
  * "You're starting 22 minutes late" (sample §1). With `onStart`: Start day was tapped after the
  * start time and the grace; the sheet's **Start day** records the start with the reason (empty is
  * fine: it never blocks). Without it: the day has started Late with no reason yet; **Save
- * reason** adds it. The reason starts from "Shoot at ‹time›" when a shoot is later today (OPEN 3), or
+ * reason** adds it, and takes the phone's first try along when the saved start didn't. The reason starts from "Shoot at ‹time›" when a shoot is later today (OPEN 3), or
  * from the phone's first try with no network (v7.2: "No network. First tried 9:52 am (phone time)").
  */
 export function LateSheet({
@@ -105,7 +105,12 @@ function LateForm({
   const [reason, setReason] = useState(triedAt ? offlineTryReason(triedAt) : (suggestion ?? ""));
   const [error, setError] = useState<ResultError | null>(null);
   const action = useAction(async () => {
-    const result = onStart ? await onStart(reason) : await addLateReason({ reason });
+    const result = onStart
+      ? await onStart(reason)
+      : await addLateReason({
+          reason,
+          ...(triedAt ? { offlineTry: { triedAt, phoneNow: systemClock().toISOString() } } : {}),
+        });
     if (result.ok) {
       toastResult(result, {
         success: onStart ? "Your day has started" : "Reason added for the Owner",

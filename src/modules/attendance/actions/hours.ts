@@ -2,6 +2,7 @@
 
 import { revalidateScreens } from "@/core/lib/revalidate-screens";
 import { action, ok, type Result } from "@/core/errors";
+import { captureException } from "@/core/observability/capture";
 import { dispatchPushSoon } from "@/core/notifications/push/dispatch";
 import { assertPermission } from "@/core/permissions/server";
 import { istInstant, todayIST } from "@/core/time";
@@ -36,10 +37,14 @@ function revalidateHours(): void {
   revalidateScreens();
 }
 
-/** The one-line reason for today's late start. */
+/**
+ * The one-line reason for today's late start; with it when their phone first tried, if the start that was
+ * saved didn't bring that (v7.2). The note goes first and never stands in the reason's way, as in `startDay`.
+ */
 export const addLateReason = action(async (input: LateReasonInput): Promise<Result<null>> => {
   const data = lateReasonSchema.parse(input);
   await assertPermission("attendance.self");
+  if (data.offlineTry) await repo.rpcNoteOfflineTry(data.offlineTry).catch(captureException);
   await repo.rpcLateReason(data.reason);
   revalidateHours();
   return ok(null);
