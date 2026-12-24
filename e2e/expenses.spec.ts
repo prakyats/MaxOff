@@ -217,6 +217,16 @@ test("the Owner approves one and rejects one; the member reads them and withdraw
     "Waiting for the Owner · 1",
     "Rejected · 1",
   ]);
+  if (!info.project.name.startsWith("mobile")) {
+    // In a small window too the groups share their columns, however long a group's amounts are.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const lefts = await claimRows(page)
+      .locator('[data-slot="claim-detail"]')
+      .evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().left)));
+    expect(new Set(lefts).size, `the claims' second column stands at ${lefts.join(", ")}`).toBe(1);
+    if (size) await page.setViewportSize(size);
+  }
   const approved = claimRows(page).filter({ hasText: "Gaffer tape and gels" });
   await expect(approved).toContainText("₹1,200.50");
   const panel = await openPanel(approved);
