@@ -293,7 +293,7 @@ describe("stale-while-revalidate for the viewer's role", () => {
       worker.network[index]!.resolve(answers[index]!);
       await worker.settle();
     }
-    const kept = [...(worker.caches.stores.get("maxoff-shell-v13")?.keys() ?? [])];
+    const kept = [...(worker.caches.stores.get("maxoff-shell-v14")?.keys() ?? [])];
     expect(kept.filter((key) => !key.includes("__maxoff"))).toEqual([]);
   });
 });
@@ -405,7 +405,7 @@ describe("one kept copy whichever page asked", () => {
     response.headers.set("vary", "rsc, next-router-state-tree, next-url");
     worker.network[0]!.resolve(response);
     await worker.settle();
-    const kept = [...(worker.caches.stores.get("maxoff-shell-v13")?.keys() ?? [])];
+    const kept = [...(worker.caches.stores.get("maxoff-shell-v14")?.keys() ?? [])];
     expect(kept.filter((key) => !key.includes("__maxoff"))).toEqual([]);
   });
 });
@@ -447,7 +447,7 @@ describe("one viewer, one deployment: everything else is dropped", () => {
     const worker = await withKeptSkeleton("owner");
     await worker.tell(null);
     expect(await answeredAtOnce(worker)).toBe(false);
-    expect(worker.caches.stores.has("maxoff-shell-v13")).toBe(false);
+    expect(worker.caches.stores.has("maxoff-shell-v14")).toBe(false);
   });
 
   it("an unknown viewer counts as none", async () => {
@@ -457,7 +457,13 @@ describe("one viewer, one deployment: everything else is dropped", () => {
   });
 
   it("a signed-out page (sign-out, sign-in, an auth link) drops them before anyone signs in", async () => {
-    for (const page of ["/login", "/forgot-password", "/set-password", "/auth/confirm?x=1"]) {
+    for (const page of [
+      "/login",
+      "/forgot-password",
+      "/set-password",
+      "/second-step?next=%2Ftoday",
+      "/auth/confirm?x=1",
+    ]) {
       const worker = await withKeptSkeleton("owner");
       worker.dispatch("fetch", {
         request: {
@@ -489,7 +495,7 @@ describe("one viewer, one deployment: everything else is dropped", () => {
     expect(await answeredAtOnce(worker, next)).toBe(false);
     worker.network[1]!.resolve(payload("new build", `${ORIGIN}/tasks?_rsc=abc`));
     await worker.settle();
-    const kept = [...(worker.caches.stores.get("maxoff-shell-v13")?.keys() ?? [])].filter(
+    const kept = [...(worker.caches.stores.get("maxoff-shell-v14")?.keys() ?? [])].filter(
       (key) => !key.includes("__maxoff"),
     );
     expect(kept).toEqual([`${ORIGIN}/tasks?segment=&tree=&dpl=def456-2-1`]);
@@ -517,7 +523,7 @@ describe("one viewer, one deployment: everything else is dropped", () => {
     await worker.settle();
     expect(await (await answer).text()).toBe(`0:["id","${other}","d"] loading ${other}`);
     expect(worker.network).toHaveLength(1);
-    const kept = [...(worker.caches.stores.get("maxoff-shell-v13")?.keys() ?? [])].filter((key) =>
+    const kept = [...(worker.caches.stores.get("maxoff-shell-v14")?.keys() ?? [])].filter((key) =>
       key.includes("/tasks/"),
     );
     expect(kept).toHaveLength(1);
@@ -539,7 +545,7 @@ describe("one viewer, one deployment: everything else is dropped", () => {
       worker.network.at(-1)!.resolve(payload("task skeleton", `${ORIGIN}/tasks/${id(n)}?_rsc=abc`));
       await worker.settle();
     }
-    const kept = [...(worker.caches.stores.get("maxoff-shell-v13")?.keys() ?? [])];
+    const kept = [...(worker.caches.stores.get("maxoff-shell-v14")?.keys() ?? [])];
     const tasks = kept.filter((key) => key.includes("/tasks/:id"));
     expect(tasks).toHaveLength(60);
     expect(tasks[0]).toContain("seg-5");

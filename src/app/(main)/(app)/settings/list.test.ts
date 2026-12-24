@@ -15,7 +15,7 @@ describe("settingsGroupsFor (PP-admin-9)", () => {
   it("folds the Owner's one-section Integrations into its neighbour", () => {
     expect(shape("owner")).toEqual([
       ["Company and working days", ["Company", "Days off & holidays", "Thresholds"]],
-      ["Team", ["Notifications", "Job titles"]],
+      ["Team", ["Notifications", "Job titles", "Sign-in"]],
       [
         "Lists, templates and integrations",
         ["Expenses", "Task types", "Custom fields", "Templates", "Google Drive"],

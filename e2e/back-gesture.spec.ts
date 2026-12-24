@@ -12,6 +12,8 @@ import {
   followAuthLink,
   hydrated,
   memberIdOf,
+  openBilling,
+  openItem,
   recoveryLinkFor,
   removeClientFixture,
   resetAttendanceAndLeave,
@@ -1274,8 +1276,7 @@ test.describe("installed: the Owner's Billing sheets on a project (v2.1, 9.2)", 
     await page.goto("/today");
     await page.goto(path);
     await hydrated(page);
-    const billing = page.locator('[data-slot="project-billing"]');
-    await expect(billing).toBeVisible();
+    const billing = await openBilling(page);
 
     await billing.getByRole("button", { name: "Set amount" }).click();
     const amount = page.getByRole("dialog", { name: "Set the amount" });
@@ -1290,8 +1291,12 @@ test.describe("installed: the Owner's Billing sheets on a project (v2.1, 9.2)", 
     await billing.getByRole("button", { name: "Set price of Added reel" }).click();
     const price = page.getByRole("dialog", { name: "Set the price" });
     await expect(price).toBeVisible();
-    // Nothing was saved by backing out, and the next back leaves the project.
-    await expectBackStack(page, [{ closes: price, url: here }, { url: /\/today$/ }]);
+    // Nothing was saved by backing out; the next back closes Billing, and one more leaves.
+    await expectBackStack(page, [
+      { closes: price, url: here },
+      { closes: billing, url: here },
+      { url: /\/today$/ },
+    ]);
     const read = await rpcAs<{ billing: { cycle_amount: number | null; category: string } }>(
       USERS.owner.email,
       USERS.owner.password,
@@ -1335,16 +1340,16 @@ test.describe("installed: the Owner's Billing sheets on a project (v2.1, 9.2)", 
     await page.goto("/today");
     await page.goto(there);
     await hydrated(page);
-    const billing = page.locator('[data-slot="project-billing"]');
-    await expect(billing).toBeVisible();
+    const billing = await openBilling(page);
 
     await billing.getByRole("button", { name: "Set this month's amount" }).click();
     const amount = page.getByRole("dialog", { name: "Set this month's amount" });
     await expect(amount).toBeVisible();
     await amount.getByLabel("Amount (₹)").fill("25000");
-    // Backing out saves nothing, and the next back leaves the project.
+    // Backing out saves nothing; the next back closes Billing, and one more leaves the project.
     await expectBackStack(page, [
       { closes: amount, url: new RegExp(`cycle=${earlier.id}$`) },
+      { closes: billing, url: new RegExp(`cycle=${earlier.id}$`) },
       { url: /\/today$/ },
     ]);
     const read = await rpcAs<{ cycle: { amount: number | null } }>(
@@ -1383,8 +1388,7 @@ test.describe("installed: the Owner's Billing sheets on a project (v2.1, 9.2)", 
     await page.goto("/today");
     await page.goto(path);
     await hydrated(page);
-    const billing = page.locator('[data-slot="project-billing"]');
-    await expect(billing).toBeVisible();
+    const billing = await openBilling(page);
 
     await billing.getByRole("button", { name: "Record advance" }).click();
     const record = page.getByRole("dialog", { name: "Record an advance" });
@@ -1394,7 +1398,11 @@ test.describe("installed: the Owner's Billing sheets on a project (v2.1, 9.2)", 
     await billing.getByRole("button", { name: "Mark returned: the advance of ₹20,000" }).click();
     const returned = page.getByRole("dialog", { name: "Mark the advance returned" });
     await expect(returned).toBeVisible();
-    await expectBackStack(page, [{ closes: returned, url: here }, { url: /\/today$/ }]);
+    await expectBackStack(page, [
+      { closes: returned, url: here },
+      { closes: billing, url: here },
+      { url: /\/today$/ },
+    ]);
     // Backing out recorded and returned nothing.
     const read = await rpcAs<{ advances: { returned_on: string | null }[] }>(
       USERS.owner.email,
@@ -1445,10 +1453,9 @@ test.describe("installed: a one-time project's last deliverable (v2.1, kickoff 9
     await page.goto(path);
     await hydrated(page);
 
-    await page
-      .locator('[data-slot="item-row"]', { hasText: "Final cut" })
-      .getByRole("button", { name: "Mark done", exact: true })
-      .click();
+    // The Owner's Mark done is in the deliverable: the panel gives way to the question.
+    const panel = await openItem(page, "Final cut");
+    await panel.getByRole("button", { name: "Mark done", exact: true }).click();
     const ask = page.getByRole("dialog", { name: "Complete the project too?" });
     await expect(ask).toBeVisible();
     await expectBackStack(page, [{ closes: ask, url: here }, { url: /\/today$/ }]);

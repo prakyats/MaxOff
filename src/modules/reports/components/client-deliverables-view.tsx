@@ -2,6 +2,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { markLive } from "@/core/ui/navigation/attributes";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { COMPACT_COUNTS, RING_SIZE } from "./glance";
@@ -54,7 +55,10 @@ export function SummaryFrame({
 export const RANGE_LINK_CLASS =
   "text-primary focus-visible:ring-ring -mr-2 inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium outline-none focus-visible:ring-2 disabled:cursor-default";
 
-/** The pager row: back, the period's words, forward (each arrow only where it leads somewhere). */
+/**
+ * The pager row: back, the period's words, forward (each arrow only where it leads somewhere). The card
+ * streams in and is live after the page around it, so a tap in between is held (§14.2 l).
+ */
 export function SummaryPager({
   label,
   previousLabel,
@@ -76,6 +80,8 @@ export function SummaryPager({
         // pending: none — a view control.
         <button
           type="button"
+          ref={markLive}
+          data-hold-tap="summary-previous"
           aria-label={previousLabel}
           className={cn("pressable", arrow)}
           onClick={onPrevious}
@@ -92,6 +98,8 @@ export function SummaryPager({
         // pending: none — a view control.
         <button
           type="button"
+          ref={markLive}
+          data-hold-tap="summary-next"
           aria-label={nextLabel}
           className={cn("pressable", arrow)}
           onClick={onNext}

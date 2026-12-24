@@ -171,7 +171,7 @@ test.describe("every list with Archive keeps what it archived (V5b-0 item 9)", (
 });
 
 /**
- * A client's contacts (advisor audit, v1.8): an archived contact leaves the Overview's list for
+ * A client's contacts (advisor audit, v1.8): an archived contact leaves About's list for
  * the same collapsed "Archived (n)", where Restore brings it back and the Owner's Delete (its
  * confirmation checks that nothing ever pointed at it) removes it for good. Archived through
  * `client_contact_archive`, as the contact's own ⋯ does.
@@ -208,7 +208,7 @@ test.describe("a client's archived contacts", () => {
       });
     try {
       await archiveIt();
-      await page.goto(`/clients/${clientId}`);
+      await page.goto(`/clients/${clientId}/about`);
       await hydrated(page);
       const live = page.locator('[data-slot="contact-row"]', { hasText: name });
       await expect(live).toHaveCount(0);

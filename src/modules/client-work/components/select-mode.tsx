@@ -44,11 +44,18 @@ export function useSelectMode(): SelectMode {
   return { selectMode, selected, enter, exit, onToggle, setSelected };
 }
 
-/**
- * The list's "Select" control, and while selecting "Select all" and "Done" (which leaves Select
- * mode). Neutral, never red (§14.1): it changes the view, not the data.
- */
-export function SelectToggle({
+/** The list's "Select" (its icon alone on a phone). Neutral, never red: it changes the view (§14.1). */
+export function SelectButton({ onSelect }: { onSelect: () => void }) {
+  return (
+    <Button variant="ghost" data-slot="select-mode" className="max-md:px-3" onClick={onSelect}>
+      <ListChecksIcon aria-hidden />
+      <span className="max-md:sr-only">Select</span>
+    </Button>
+  );
+}
+
+/** While selecting, in its place: "Select all", and "Done", which leaves Select mode. */
+export function SelectControls({
   mode,
   selectableIds,
 }: {
@@ -56,19 +63,6 @@ export function SelectToggle({
   /** The rows that can be selected now, in the list's order. */
   selectableIds: readonly string[];
 }) {
-  if (!mode.selectMode) {
-    return (
-      <Button
-        variant="ghost"
-        data-slot="select-mode"
-        disabled={selectableIds.length === 0}
-        onClick={mode.enter}
-      >
-        <ListChecksIcon aria-hidden />
-        Select
-      </Button>
-    );
-  }
   const all = selectableIds.length > 0 && selectableIds.every((id) => mode.selected.has(id));
   return (
     <span className="flex flex-wrap items-center gap-1" data-slot="select-mode-on">

@@ -6,6 +6,7 @@ import {
   expectNoHorizontalScroll,
   hydrated,
   memberIdOf,
+  openItem,
   removeClientFixture,
   rpcAs,
   runInstalled,
@@ -94,8 +95,6 @@ async function stagesOf(id: string): Promise<string[]> {
 
 const rows = (page: Page) => page.locator('[data-slot="item-row"]');
 const boxes = (page: Page) => page.locator('[data-slot="item-row"] [role="checkbox"]');
-const row = (page: Page, title: string) =>
-  page.locator('[data-slot="item-row"]', { has: page.getByText(title, { exact: true }) });
 
 test("+ Another revision round names the next round after the deliverable's own, ticks kept", async ({
   page,
@@ -117,8 +116,7 @@ test("+ Another revision round names the next round after the deliverable's own,
 
   await page.goto(`/clients/${clientId}/projects/${projectId}`);
   await hydrated(page);
-  await row(page, "Item 1").locator('[data-slot="item-open"]').click();
-  const sheet = page.locator('[data-slot="review-sheet"]').filter({ hasText: "Item 1" });
+  const sheet = await openItem(page, "Item 1");
   await sheet.getByRole("button", { name: "More for Item 1" }).click();
   await page.getByRole("menuitem", { name: "Another revision round" }).click();
   await expect(page.getByText("Added Revision 2")).toBeVisible();

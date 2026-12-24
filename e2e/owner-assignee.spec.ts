@@ -20,8 +20,8 @@ import { todayIST } from "../src/core/time";
 /**
  * v3.0.1, the Owner as a client's assignee (owner decision 2026-11-30, #89 7275905224): every
  * picker that names who runs a client offers the Owner, "‹Name› (Owner)", to the Owner alone. He
- * chooses himself, the client activates, and he is never told about his own move; his client
- * reads "‹Name› (yours)" and sits under "Yours" in the list's filter. An Admin never sees him as a
+ * chooses himself, the client activates, and he is never told about his own move; his client's page
+ * says "You run it" and it sits under "Yours" in the list's filter. An Admin never sees him as a
  * choice, nor his client. The menu reads "Choose who runs it" / "Change who runs it". On a phone
  * every row offered is a 44 px target (ARCHITECTURE §14.1).
  */
@@ -94,7 +94,10 @@ test.describe("the Owner", () => {
     if (isMobile) await expectTapTarget(page, confirm);
     await confirm.click();
     await expect(page.getByText(`You run ${name} now`)).toBeVisible();
-    await expect(page.locator('[data-slot="key-admin"]')).toContainText(`${me} (yours)`);
+    // The page's own line under the name (the calm Clients).
+    await expect(
+      page.locator('[data-slot="client-header-runner"]').filter({ visible: true }),
+    ).toHaveText("You run it");
 
     // He runs it, so it activates.
     await menu(page, name).click();
@@ -113,7 +116,7 @@ test.describe("the Owner", () => {
     );
     expect(told).toHaveLength(0);
 
-    // The list: his client reads "‹Name› (yours)" and the filter's "Yours" finds it.
+    // The list: the filter's "Yours" finds his client, and only a client's name is on its row.
     await page.goto("/clients");
     await hydrated(page);
     await page.locator('[data-slot="data-search"] input').fill(name);
@@ -122,11 +125,7 @@ test.describe("the Owner", () => {
     if (isMobile) await expectTapTarget(page, yours);
     await expect(page.getByRole("option", { name: `${me} (Owner)` })).toHaveCount(0);
     await yours.click();
-    const list = page.locator(
-      info.project.name === "desktop" ? "table" : '[data-slot="data-cards"]',
-    );
-    await expect(list).toContainText(name);
-    await expect(list).toContainText(`${me} (yours)`);
+    await expect(page.locator('[data-slot="client-row"]').filter({ hasText: name })).toBeVisible();
     await removeClientFixture(name);
   });
 

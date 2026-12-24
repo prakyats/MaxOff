@@ -29,7 +29,7 @@ export default async function globalSetup(): Promise<void> {
   if (!url || !key) {
     throw new Error("NEXT_PUBLIC_SUPABASE_URL and _PUBLISHABLE_KEY are needed (.env.local or CI)");
   }
-  const mailpit = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+  const mailpit = process.env.MAILPIT_URL ?? "http://127.0.0.1:24324";
 
   await waitFor("GoTrue", async () => {
     const response = await fetch(`${url}/auth/v1/health`, { headers: { apikey: key } });

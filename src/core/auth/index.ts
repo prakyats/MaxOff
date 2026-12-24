@@ -11,9 +11,9 @@ export {
   isSignedOutOnlyPath,
   LOGIN_PATH,
   safeNextPath,
-  SET_PASSWORD_PATH,
   WELCOME_PATH,
 } from "./paths";
+export { SET_PASSWORD_PATH } from "./second-step-paths";
 export {
   type LoginInput,
   loginSchema,

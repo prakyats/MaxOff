@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import { unlessSignedOut } from "@/core/auth/signed-out";
 import { cn } from "@/core/lib/utils";
+import { markLive } from "@/core/ui/navigation/attributes";
 import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Button } from "@/core/ui/primitives/button";
@@ -71,16 +72,10 @@ export function ClientDeliverablesSummary({
   initialPeriod,
   initial,
   onSentBack,
-  stuckOpens = true,
 }: {
   clientId: string;
   today: string;
   initialPeriod: Period;
-  /**
-   * v3.14: the stuck line opens Where work is stuck, the Owner's page (`reports.all`); for an
-   * Admin's own client it is a line of words (an Admin never reaches that page).
-   */
-  stuckOpens?: boolean;
   /** The first period's figures, or null when that read failed. */
   initial: ClientSummary | null;
   /**
@@ -99,6 +94,8 @@ export function ClientDeliverablesSummary({
     setPeriod(next);
     startTransition(async () => {
       const prior = previousPeriod(next);
+      // A connection lost on the way rejects: it says so here, with Try again. Unanswered, it would
+      // take the whole page to its error screen.
       const result = await unlessSignedOut(
         readClientDeliverables({
           clientId,
@@ -107,7 +104,7 @@ export function ClientDeliverablesSummary({
           prevFrom: prior.from,
           prevTo: prior.to,
         }),
-      );
+      ).catch(() => null);
       if (result?.ok && result.data) {
         setSummary(result.data);
         setFailed(false);
@@ -131,6 +128,8 @@ export function ClientDeliverablesSummary({
         <button
           type="button"
           className={cn("pressable", RANGE_LINK_CLASS)}
+          ref={markLive}
+          data-hold-tap="summary-range"
           onClick={() => setSheet(true)}
           data-slot="summary-custom-open"
         >
@@ -169,7 +168,6 @@ export function ClientDeliverablesSummary({
           phrase={periodPhrase(period, today)}
           periodWords={summaryPeriodLabel(period, today)}
           clientId={clientId}
-          stuckOpens={stuckOpens}
           onSentBack={
             onSentBack
               ? () =>
@@ -277,7 +275,6 @@ function SummaryBody({
   periodWords,
   clientId,
   onSentBack,
-  stuckOpens,
 }: {
   summary: ClientSummary;
   phrase: string;
@@ -285,7 +282,6 @@ function SummaryBody({
   periodWords: string;
   clientId: string;
   onSentBack: (() => void) | null;
-  stuckOpens: boolean;
 }) {
   const facts = summary.client;
   const outside = outsideWords(facts);
@@ -343,31 +339,20 @@ function SummaryBody({
             ))}
           </ul>
         )}
-        {stuckOpens ? (
-          <FootRow
-            href="/reports/stages"
-            text={stuck.text}
-            quiet={stuck.quiet}
-            to="Where work is stuck"
-            slot="summary-stuck"
-          />
-        ) : (
-          <p
-            data-slot="summary-stuck"
-            className={cn(
-              FOOT_ROW_CLASS,
-              "border-border border-b",
-              stuck.quiet ? "text-muted-foreground" : "font-medium",
-            )}
-          >
-            {stuck.text}
-          </p>
-        )}
+        <FootRow
+          href="/reports/stages"
+          text={stuck.text}
+          quiet={stuck.quiet}
+          to="Where work is stuck"
+          slot="summary-stuck"
+        />
         {onSentBack ? (
           // pending: none — it opens the Sent back sheet over the card (a layer back closes); the
           // card keeps its period.
           <button
             type="button"
+            ref={markLive}
+            data-hold-tap="summary-sent-back"
             data-slot="summary-sent-back"
             onClick={onSentBack}
             className={cn(

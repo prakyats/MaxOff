@@ -1,13 +1,10 @@
-import { formatIST } from "@/core/time";
-
 import type { ItemState } from "./types";
 
 /**
- * What one deliverable's row on the project page reads at a glance (ROADMAP 6b.11, the owner's
- * feedback of 2026-10-16, unit E+): one compact strip per stage group, "Next: ‹stage›", and whether
- * Mark done is the moment's commit action. Pure, unit-tested (`tests/deliverable.test.ts`); works on
- * the team's existing data as it is (a stage list from before groups is one untitled group, which
- * reads as one strip "Stages").
+ * What a deliverable's row and panel read of its stages (ROADMAP 6b.11; the calm Clients, 23 Dec 2026):
+ * one strip per stage group, how far it is in all, and which of its stages the panel shows. Pure,
+ * unit-tested (`tests/deliverable.test.ts`); works on the team's existing data as it is (a stage list
+ * from before groups is one untitled group, which reads as one strip "Stages").
  */
 
 type RowStage = { id: string; name: string; done: boolean };
@@ -59,26 +56,6 @@ export function groupStrips(item: RowItem): GroupStrip[] {
     });
 }
 
-/**
- * The row's "Next" (the first unticked stage in order while open):
- * - `stage`: "Next: Colour";
- * - `ticked`: open, every stage ticked: ready to be marked done;
- * - `none`: open with no stages (Mark done is its only step);
- * - `finished`: done, closed or carried, shown with its state word instead of a next stage.
- */
-export type NextStep =
-  | { kind: "stage"; name: string }
-  | { kind: "ticked" }
-  | { kind: "none" }
-  | { kind: "finished"; state: Exclude<ItemState, "open"> };
-
-export function nextStep(item: RowItem): NextStep {
-  if (item.state !== "open") return { kind: "finished", state: item.state };
-  if (item.stages.length === 0) return { kind: "none" };
-  const next = item.stages.find((stage) => stage.id === item.nextStageId);
-  return next ? { kind: "stage", name: next.name } : { kind: "ticked" };
-}
-
 /** Every stage ticked and still open: Mark done is what is left (the owner's "prominent" case). */
 export function readyToMarkDone(item: Pick<RowItem, "state" | "stages">): boolean {
   return (
@@ -87,38 +64,35 @@ export function readyToMarkDone(item: Pick<RowItem, "state" | "stages">): boolea
 }
 
 /**
- * Which ready row carries the layer's one solid Mark done (ARCHITECTURE §14.1: one commit
- * action per layer, a list never repeats a solid button): the first ready one in the list's order
- * that may be marked done; the other ready ones get the outlined look. None when `allowed` is false
- * (Select mode, or another solid control on the screen).
+ * What one group of the panel shows (the calm Clients, 23 Dec 2026):
+ * - `closed`: its line alone, a finished group or one still to come;
+ * - `rest`: the group in work, from where it stands: what was already ticked when the panel opened
+ *   (`before`) is folded away; what was ticked since stays, checked, so nothing folds under the thumb;
+ * - `all`: every stage: the viewer opened it (`chosen`), or nothing of it was ticked before.
+ *
+ * `chosen` is the viewer's own tap on its line: true opens all of it, false folds it back.
  */
-export function solidMarkDoneId<T extends Pick<RowItem, "state" | "stages"> & { id: string }>(
-  items: readonly T[],
-  canMark: (item: T) => boolean,
-  allowed: boolean,
-): string | null {
-  if (!allowed) return null;
-  return items.find((item) => readyToMarkDone(item) && canMark(item))?.id ?? null;
+export function stageGroupLook(
+  stages: readonly RowStage[],
+  nextStageId: string | null,
+  before: ReadonlySet<string>,
+  chosen?: boolean,
+): { kind: "closed" | "rest" | "all"; working: boolean; shown: string[] } {
+  const working = stages.some((stage) => stage.id === nextStageId);
+  const ids = stages.map((stage) => stage.id);
+  const rest = stages.filter((stage) => !stage.done || !before.has(stage.id));
+  const active = working || stages.some((stage) => stage.done && !before.has(stage.id));
+  const whole = rest.length === stages.length;
+  if (chosen === true || (chosen === undefined && active && whole)) {
+    return { kind: "all", working, shown: ids };
+  }
+  if (active && !whole) return { kind: "rest", working, shown: rest.map((stage) => stage.id) };
+  return { kind: "closed", working, shown: [] };
 }
 
 /**
- * Where the row's Mark done is (unit U): **on the row** once every stage is ticked (its clear next
- * step) or when the deliverable has no stages (nothing to tick); **in the row's ⋯** while stages
- * are left; nowhere while selecting (the bar's "Mark N done" does it) or for whoever may not.
- */
-export function markDonePlace(
-  item: Pick<RowItem, "state" | "stages">,
-  allowed: boolean,
-  selecting: boolean,
-): "row" | "menu" | null {
-  if (!allowed || selecting) return null;
-  return readyToMarkDone(item) || item.stages.length === 0 ? "row" : "menu";
-}
-
-/**
- * The collapsed row's one bar and "n/m" (V3, the long-stage-list fix A/C): every stage of the
- * deliverable, however many groups, as one continuous bar; a done deliverable reads full, the open
- * one's next stage lighter (as the strips counted it).
+ * How far a deliverable is, "4/15" (V3, the long-stage-list fix A/C): every stage of it, however many
+ * groups; a done deliverable reads full, the open one's next stage apart (as the strips counted it).
  */
 export function itemProgress(item: RowItem): { done: number; next: number; total: number } {
   return groupStrips(item).reduce(
@@ -135,9 +109,8 @@ export function itemProgress(item: RowItem): { done: number; next: number; total
 export const LONG_STAGE_LIST = 9;
 
 /**
- * Whether the expanded row offers "n stages: split them into groups?" (fix D): an open deliverable
- * with a long list whose stages are all outside a group. Only ever a suggestion: nothing is grouped
- * until the Admin chooses where each group starts.
+ * Whether the panel's ⋯ offers "Group stages…" (fix D): an open deliverable with a long list whose
+ * stages are all outside a group. Nothing is grouped until the Admin chooses where each group starts.
  */
 export function suggestsGrouping(item: Pick<RowItem, "state" | "stages" | "groups">): boolean {
   return (
@@ -151,49 +124,15 @@ export function suggestsGrouping(item: Pick<RowItem, "state" | "stages" | "group
 const NUMBERED_ROUND = /\bround\s*\d+\b|\br\d+\b/i;
 
 /**
- * Whether the expanded row shows the revision-round tip (fix E): two or more stages typed as
- * numbered rounds ("… Round 1", "… Round 2"), where "+ Another revision round" adds the next one in
- * its place when it is needed.
+ * Whether Edit stages shows the revision-round tip (fix E): two or more stages typed as numbered
+ * rounds ("… Round 1", "… Round 2"), where "+ Another revision round" adds the next one in its place
+ * when it is needed.
  */
 export function typesNumberedRounds(item: Pick<RowItem, "state" | "stages">): boolean {
   return (
     item.state === "open" &&
     item.stages.filter((stage) => NUMBERED_ROUND.test(stage.name)).length >= 2
   );
-}
-
-/**
- * The collapsed row's progress shape (owner 2026-10-21, the approved sample): one line per group
- * (name · segmented bar · n/m) — an untitled short list is one "Stages" line — and the single
- * continuous bar only for one long ungrouped list (fix C, 9+ stages).
- */
-export function progressShape(item: Pick<RowItem, "stages" | "groups">): "bar" | "groups" {
-  return item.stages.length >= LONG_STAGE_LIST && item.groups.every((group) => group.label === null)
-    ? "bar"
-    : "groups";
-}
-
-/** The name's second line on a laptop row: "3 groups · 1 of 9 stages" (the approved sample). */
-export function groupsLine(item: RowItem): string {
-  const groups = item.groups.filter((group) => group.stages.length > 0).length;
-  const total = item.stages.length;
-  if (total === 0) return "No stages";
-  const done = isDone(item.state) ? total : item.stages.filter((stage) => stage.done).length;
-  return `${groups} ${groups === 1 ? "group" : "groups"} · ${done} of ${total} stages`;
-}
-
-/**
- * The deliverable sheet's last-change line, short (PP-sheet-1): "Last change · Prishit ticked
- * Shoot Planning · 21 Oct". The sheet is the deliverable's own, so a trailing "on ‹its title›" is
- * dropped; the time is in its History.
- */
-export function lastChangeLine(
-  change: { text: string; by: string; at: string },
-  title: string,
-): string {
-  const suffix = ` on ${title}`;
-  const text = change.text.endsWith(suffix) ? change.text.slice(0, -suffix.length) : change.text;
-  return `Last change · ${change.by} ${text} · ${formatIST(change.at, "d MMM")}`;
 }
 
 /** "1 stage isn't ticked.", "3 stages aren't ticked." (PP-sheet-2: Mark done before they are). */

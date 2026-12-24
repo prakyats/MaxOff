@@ -1,0 +1,28 @@
+# Weekly dependency check (v7.5): the CI `check` job's `pnpm audit:gate`, every Monday morning IST, so
+# news about a dependency is seen without waiting for the next pull request. It is red when something is
+# to be done, and GitHub mails that; nothing is posted. Reads only the package registry and this
+# repository.
+name: Dependency audit
+
+on:
+  schedule:
+    # Mondays 04:17 UTC = 09:47 IST.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: production dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # `pnpm audit` reads the lockfile only; nothing is installed beyond pnpm itself.
+      - run: node scripts/audit-gate.mjs

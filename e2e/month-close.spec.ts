@@ -9,6 +9,7 @@ import {
   holdReads,
   hydrated,
   memberIdOf,
+  openBilling,
   ownSession,
   removeClientFixture,
   removeFixturePerson,
@@ -419,6 +420,7 @@ test.describe("a closed month on the Revenue page (U5)", () => {
       // Before the close: the money sheet has no closed line, and Revenue reads live.
       await page.goto(projectPage);
       await hydrated(page);
+      await openBilling(page);
       await priceRow.getByRole("button", { name: "Set price of Extra poster" }).click();
       await expect(priceSheet).toBeVisible();
       await expect(priceSheet.locator('[data-slot="billing-closed-month"]')).toBeHidden();
@@ -513,6 +515,7 @@ test.describe("a closed month on the Revenue page (U5)", () => {
       // The money sheet of a closed month says so, and saving still works.
       await page.goto(projectPage);
       await hydrated(page);
+      await openBilling(page);
       await priceRow.getByRole("button", { name: "Set price of Extra poster" }).click();
       await expect(priceSheet.locator('[data-slot="billing-closed-month"]')).toHaveText(closedLine);
       await expectNoHorizontalScroll(page);
@@ -557,6 +560,7 @@ test.describe("a closed month on the Revenue page (U5)", () => {
       });
       await page.goto(projectPage);
       await hydrated(page);
+      await openBilling(page);
       await page
         .locator('[data-slot="billing-amount"]')
         .getByRole("button", { name: "Change the amount" })

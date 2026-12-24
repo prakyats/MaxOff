@@ -24,6 +24,9 @@ const NO_DATA = new Set([
   "settings/stage-presets",
   // The old client Activity tab: a redirect to the client with its History sheet open (V5a).
   "clients/[id]/activity",
+  // The old Projects and Brand tabs: redirects to Work and About (the calm Clients, 23 Dec 2026).
+  "clients/[id]/projects",
+  "clients/[id]/brand",
 ]);
 
 function routesWithPages(dir: string, prefix = ""): string[] {
@@ -201,7 +204,20 @@ describe("loading.tsx coverage", () => {
     expect(teamMonth).toContain("loading-leave-pager");
     // The list sits in a route group so its skeleton never wraps a person (2.9).
     expect(shapeOf("people/(list)")).toBe("cards");
-    expect(shapeOf("clients/(list)")).toBe("cards");
+    // The calm Clients (owner 23 Dec 2026): each screen in its own rows, the Owner's a name and one
+    // fact, an Admin's the working row, under the toolbar the list has.
+    for (const route of ["clients/(list)", "clients/items", "clients/[id]/(tabs)"]) {
+      expect(sourceOf(route), route).toContain("FactRowsSkeleton");
+      expect(sourceOf(route), route).toContain("WorkRowsSkeleton");
+    }
+    expect(sourceOf("clients/(list)")).toContain("ListToolbarSkeleton");
+    expect(sourceOf("clients/items")).toContain(
+      '<ListToolbarSkeleton filters={owner ? 4 : 3} shape="grid" />',
+    );
+    // A client's two views: the page's own columns (`shape.ts`), so neither can drift.
+    expect(sourceOf("clients/[id]/(tabs)")).toContain("WORK_COLUMNS_CLASS");
+    expect(sourceOf("clients/[id]/(tabs)")).toContain("WORK_ROWS_SHOWN");
+    expect(sourceOf("clients/[id]/(tabs)/about")).toContain("ABOUT_COLUMNS_CLASS");
     // Settings traces its own sections and Help block from the classes the page uses (`list.ts`).
     expect(shapeOf("settings"), "settings traces its own rows, not a shape").toBeUndefined();
     expect(sourceOf("settings")).toContain("settingsGroupsFor");

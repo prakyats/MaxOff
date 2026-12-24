@@ -209,15 +209,15 @@ describe("abReport", () => {
 
 describe("abProxyOptions", () => {
   it("takes flags first, then the environment, with a 150 ms default delay", () => {
-    const options = abProxyOptions(["--port", "8101", "--upstream", "http://127.0.0.1:54321"], {});
+    const options = abProxyOptions(["--port", "8101", "--upstream", "http://127.0.0.1:24321"], {});
     expect(options.port).toBe(8101);
-    expect(options.upstream.origin).toBe("http://127.0.0.1:54321");
+    expect(options.upstream.origin).toBe("http://127.0.0.1:24321");
     expect(options.delayMs).toBe(AB_PROXY_DELAY_MS);
     expect(AB_PROXY_DELAY_MS).toBe(150);
     expect(options.log).toBeNull();
     const fromEnv = abProxyOptions(["--delay", "0"], {
       AB_PROXY_PORT: "8102",
-      AB_PROXY_UPSTREAM: "http://127.0.0.1:54321",
+      AB_PROXY_UPSTREAM: "http://127.0.0.1:24321",
       AB_PROXY_DELAY_MS: "300",
       AB_PROXY_LOG: "head.log",
     });

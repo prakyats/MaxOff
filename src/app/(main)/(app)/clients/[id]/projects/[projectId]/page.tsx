@@ -1,20 +1,25 @@
 import { ChevronRightIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 
-import { cn } from "@/core/lib/utils";
 import {
   CustomFieldCells,
   CustomFieldsView,
 } from "@/core/custom-fields/components/custom-fields-view";
+import { describeValue } from "@/core/custom-fields";
 import { checkThenRead, startEarly } from "@/core/lib/start-early";
+import { cn } from "@/core/lib/utils";
 import { can } from "@/core/permissions";
 import { formatIST, todayIST } from "@/core/time";
 import { DrillLink } from "@/core/ui/composites/drill-link";
+import { FactRowSkeleton } from "@/core/ui/composites/fact-row";
+import { ListRows } from "@/core/ui/composites/list-row";
 import { DetailHeader } from "@/core/ui/composites/page-header";
+import { PanelRow } from "@/core/ui/composites/panel-row";
 import { OnHoldBadge, StatusBadge } from "@/core/ui/composites/status-badge";
 import { ViewLink } from "@/core/ui/composites/view-link";
+import { ProgressRing } from "@/core/ui/progress/segmented-meter";
 import {
   activeStages,
   currentCycle,
@@ -25,15 +30,13 @@ import {
   getProjectTitle,
   itemListPeriods,
   itemView,
-  lastChangeOf,
   listCyclesById,
   needsDate,
   listItems,
   listItemStages,
-  listLastChanges,
   listResumeRows,
   listReviews,
-  needsYouPills,
+  meterLine,
   nextStartable,
   readyToComplete,
   cycleMeter,
@@ -45,21 +48,15 @@ import {
   sortItems,
   readProjectPage,
 } from "@/modules/client-work";
+import { CycleCompleteMoment } from "@/modules/client-work/components/cycle-complete";
 import { CycleItems } from "@/modules/client-work/components/cycle-items";
-import { CycleProgress } from "@/modules/client-work/components/cycle-progress";
 import { KeepExtrasPrompt } from "@/modules/client-work/components/keep-extras-prompt";
-import { NeedsDateSection } from "@/modules/client-work/components/needs-date-section";
 import { ProjectHoldBanner } from "@/modules/client-work/components/project-hold-banner";
 import { ProjectActivityButton } from "@/modules/client-work/components/project-activity";
 import { ProjectMenu } from "@/modules/client-work/components/project-menu";
+import { NeedsDateSection } from "@/modules/client-work/components/needs-date-section";
 import { RecordReadReceipt } from "@/modules/notifications-center";
-import {
-  BillingSection,
-  BillingSkeleton,
-  oneTimeStatusExpected,
-  readClosedMonths,
-  readProjectBilling,
-} from "@/modules/revenue";
+import { BillingRow, readClosedMonths, readProjectBilling } from "@/modules/revenue";
 import { stagePresetsFrom } from "@/modules/settings";
 
 import { assertClientId, loadClientWork, loadPeople } from "../../client";
@@ -84,20 +81,20 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * A project's page (7.3; PRODUCT §4.5, WORKFLOWS §5, kickoff 7 decisions 3, 7–9, 12, 14, 16, 18,
- * 26; amendments A, C and D; Q5–Q7), a drill-down from the client's Projects tab, and where every
- * client-work notification lands (`/clients/<client>/projects/<project>`, 7A mechanics (4)).
- * `projects.manage` on a visible client: the Owner, the client's Admin (another Admin's client is
- * a 404, Crew are sent to /forbidden). **First glance** answers "where is this cycle?": the repeat
- * and state, the cycle with its pager (a view control: `?cycle=` replaces, never history), its
- * progress ring (6b.11 (5): every stage ticked across its deliverables, the pace from the planned
- * dates, the 100% moment), an ended cycle's "decide N unfinished items", then the deliverables, open
- * ones first, with their one action (Mark done, which is the approval since D3). Everything else is
- * under ⋯ (details, default stages, item list, next cycle, complete / cancel / reopen), the
- * header's **Activity** (the project's history in a panel, paged; never inline) or one tap deeper
- * (the item sheet: its own stages, send back / reopen, its last change and history). **Money is only in the
- * Owner-only Billing section** (9.2, v2.1), read from `modules/revenue` and drawn last: its read
- * starts only once the viewer is known to hold `finance.view`, so an Admin's page has neither the
- * section nor its request (invariant 2; amendment C keeps every amount out of the Admin's page).
+ * 26; amendments A, C and D; Q5–Q7; the calm Clients, owner 23 Dec 2026), a drill-down from the client,
+ * and where every client-work notification lands (`/clients/<client>/projects/<project>`, 7A mechanics
+ * (4)). `projects.manage` on a visible client: the Owner, the client's Admin (another Admin's client is
+ * a 404, Crew are sent to /forbidden). **First glance:** the small ring beside the name (6b.11 (5):
+ * every stage ticked across the month's deliverables), the month with its pager (a view control:
+ * `?cycle=` replaces, never history) and one row a deliverable, late first. The state is said only when
+ * it changes something (on hold, completed, cancelled, ready to complete), and a held project, an ended
+ * month still to decide and the month-end question keep their notices. An Admin's controls stand beside
+ * the month; the Owner's are in ⋯ with everything else (details, default stages, item list, next cycle,
+ * complete / cancel / reopen). The header's clock is the project's history, a row opens its panel, and
+ * **Details** and the Owner's **Billing** are one line each, a panel behind them. **Money is only in
+ * the Owner-only Billing** (9.2, v2.1), read from `modules/revenue`: its read starts only once the
+ * viewer is known to hold `finance.view`, so an Admin's page has neither the line nor its request
+ * (invariant 2; amendment C keeps every amount out of the Admin's page).
  */
 export default async function ProjectPage({
   params,
@@ -178,9 +175,9 @@ export default async function ProjectPage({
     ...asking.map((cycle) =>
       cycle.id === chosen?.id ? Promise.resolve(null) : listItems(cycle.id),
     ),
-  ]); // v3.6 (owner, 3 Dec 2026): a retainer's cycle says its On hold and Closed, not achieved apart from
-  // Remaining when the project is held or the cycle has a cancelled deliverable; known here without
-  // the money read, so the Billing skeleton draws the same line.
+  ]);
+  // v3.6 (owner, 3 Dec 2026): a retainer's cycle says its On hold and Closed, not achieved apart from
+  // Remaining when the project is held or the cycle has a cancelled deliverable.
   const billingParts =
     project.recurrence !== "one_time" &&
     chosen !== null &&
@@ -199,17 +196,15 @@ export default async function ProjectPage({
       items.flatMap((item) => (item.originCycleId !== item.cycleId ? [item.originCycleId] : [])),
     ),
   ];
-  const [itemStages, reviews, origins, unfinished, projectFields, changes, resumeRows] =
-    await Promise.all([
-      listItemStages(itemIds),
-      listReviews(itemIds),
-      listCyclesById(originIds),
-      unfinishedRead,
-      fieldsRead,
-      listLastChanges(itemIds),
-      // The resume sheet's list, read only while held and for whoever may resume (v1.9 W8).
-      held && canComplete ? listResumeRows(project.id) : Promise.resolve(null),
-    ]);
+  const [itemStages, reviews, origins, unfinished, projectFields, resumeRows] = await Promise.all([
+    listItemStages(itemIds),
+    listReviews(itemIds),
+    listCyclesById(originIds),
+    unfinishedRead,
+    fieldsRead,
+    // The resume sheet's list, read only while held and for whoever may resume (v1.9 W8).
+    held && canComplete ? listResumeRows(project.id) : Promise.resolve(null),
+  ]);
   const { contactName, templateName } = project;
 
   const permissions = {
@@ -224,36 +219,29 @@ export default async function ProjectPage({
   const presets = presetRows
     .filter((preset) => !preset.archived)
     .map((preset) => ({ id: preset.id, name: preset.name, stages: preset.stages }));
-  const activityContext = {
-    names: people.names,
-    items: Object.fromEntries(items.map((item) => [item.id, item.title])),
-    stages: Object.fromEntries(stages.map((stage) => [stage.id, stage.name])),
-  };
-  const lastChanges = Object.fromEntries(
-    changes.flatMap((entry) => {
-      const change = lastChangeOf(entry, activityContext);
-      return change ? [[entry.entityId, change] as const] : [];
-    }),
-  );
   const views = items.map((item) =>
     itemView(item, {
       today,
       names: people.names,
       ownerId: people.ownerId,
       stages: itemStages,
-      lastChanges,
       reviews,
       cycleLabels: Object.fromEntries(origins.map((cycle) => [cycle.id, cycle.label])),
       cycleLabel: chosen?.label ?? null,
+      periodDate: chosen?.periodEnd ?? project.deliveryDate,
       recurrence: project.recurrence,
       held,
     }),
   );
   const ended = chosen ? cycleEnded(chosen, today) : false;
-  // v3.16 "Dates first": the shown cycle's deliverables with no planned date, first above the list,
-  // for whoever may edit the project (never while it is held).
+  // v3.16 "Dates first": the shown cycle's deliverables with no planned date, a list of its own on top:
+  // the client's Admin always, the Owner on a client he runs (never while the project is held).
+  const owner = viewer.role === "owner";
+  const runsIt = !owner || client.adminId === null || client.adminId === people.ownerId;
+  // The same buttons on the page for whoever runs the client; the Owner reads the others' (23 Dec 2026).
+  const reading = !runsIt;
   const undated =
-    chosen && permissions.manage && !held
+    chosen && permissions.manage && !held && runsIt
       ? items
           .filter((item) =>
             needsDate(item, {
@@ -280,18 +268,33 @@ export default async function ProjectPage({
   );
   const definitions = projectFields.filter((definition) => definition.archivedAt === null);
   const base = `/clients/${client.id}/projects/${project.id}`;
-  // PP-client-2: a working one-time project with every deliverable done reads "Ready to complete".
+  // Said only when it changes something. PP-client-2: a working one-time project with every
+  // deliverable done reads "Ready to complete".
   const stateChip = held ? (
     <OnHoldBadge />
-  ) : working &&
-    readyToComplete(
+  ) : !working ? (
+    <StatusBadge status={project.state} label={PROJECT_STATE_LABELS[project.state]} />
+  ) : readyToComplete(
       project.recurrence,
       items.map((item) => item.state),
     ) ? (
     <StatusBadge status="ready" tone="attention" label="Ready to complete" />
-  ) : (
-    <StatusBadge status={project.state} label={PROJECT_STATE_LABELS[project.state]} />
-  );
+  ) : null;
+  const cancelled = project.state === "cancelled";
+  const meter = chosen ? cycleMeter(views) : null;
+  const ring =
+    meter && meter.units > 0 ? (
+      <ProgressRing
+        counts={{ done: meter.done, next: 0, total: meter.units }}
+        label={`${meter.percent}%: ${meterLine(meter, cancelled ? project.cancelledAt : null)}`}
+        slot="cycle-ring"
+        className="size-11 md:size-13"
+      >
+        <span data-slot="cycle-percent" className="text-xs font-semibold tabular-nums">
+          {meter.percent}%
+        </span>
+      </ProgressRing>
+    ) : null;
   const cycleHref = (cycleId: string) => `${base}?cycle=${cycleId}`;
   const resume =
     held && resumeRows
@@ -304,11 +307,15 @@ export default async function ProjectPage({
           deliveryDate: project.deliveryDate,
         }
       : null;
-  const meta = [
+  // Whose project it is and how it repeats: under the name on a laptop, the first line on a phone.
+  const whose = [
     client.name,
     RECURRENCE_LABELS[project.recurrence],
     project.deliveryDate ? `Delivery ${shortDate(project.deliveryDate)}` : null,
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const canAdd = working && !ended && client.state !== "inactive";
 
   return (
     <>
@@ -317,10 +324,17 @@ export default async function ProjectPage({
       </Suspense>
       <DetailHeader
         title={project.name}
-        description={meta.join(" · ")}
-        // FINAL 6: back · title · status chip (from md; a phone reads it on the glance line).
-        status={stateChip}
-        back={{ href: `/clients/${client.id}/projects`, label: client.name, from: PROJECT_ORIGINS }}
+        description={whose}
+        // From md, beside the title; a phone has both beside the month.
+        status={
+          ring || stateChip ? (
+            <span className="flex items-center gap-3">
+              {ring}
+              {stateChip}
+            </span>
+          ) : undefined
+        }
+        back={{ href: `/clients/${client.id}`, label: client.name, from: PROJECT_ORIGINS }}
         // Two header buttons (Activity and ⋯) beside the bell: at very large text (200%) the bell
         // wraps to a second row rather than pushing the bar past the screen's edge.
         className="flex-wrap"
@@ -359,6 +373,17 @@ export default async function ProjectPage({
               unfinished={unfinished.length}
               nextCycleLabel={nextCycle?.label ?? null}
               itemList={itemList}
+              // A page for reading (the Owner's, of a client an Admin runs) has Select and Add deliverable
+              // here, not on it.
+              deliverables={
+                reading && chosen
+                  ? {
+                      cycleId: chosen.id,
+                      add: canAdd && permissions.manage,
+                      select: permissions.manage && items.some((item) => item.state === "open"),
+                    }
+                  : null
+              }
               schedule={
                 chosen
                   ? scheduleText({ projectName: project.name, cycleLabel: chosen.label, items })
@@ -368,147 +393,99 @@ export default async function ProjectPage({
           </>
         }
       />
-      {/* One page grid (L1, the v1.8 sample (G)): every section shares the deliverables' width. */}
-      <div className="flex min-w-0 flex-col gap-4" data-slot="project-page">
-        <div className="flex min-w-0 flex-col gap-2" data-slot="project-glance">
-          {/* A phone's glance line: the state and "client · repeat" (the header's from md). */}
-          <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm md:hidden">
-            {stateChip}
-            <span>{meta.join(" · ")}</span>
+      <div className="flex min-w-0 flex-col gap-6" data-slot="project-page">
+        <p
+          className="text-muted-foreground -mb-3 text-sm break-words md:hidden"
+          data-slot="project-whose"
+        >
+          {whose}
+        </p>
+        {held && project.heldAt ? (
+          <ProjectHoldBanner
+            since={`On hold since ${formatIST(project.heldAt, "d MMM")}`}
+            reason={project.holdReason}
+            resume={resume}
+          />
+        ) : null}
+        {!working ? (
+          <p
+            role="status"
+            data-slot="project-read-only"
+            className="border-border bg-muted/50 rounded-lg border px-3 py-2.5 text-sm"
+          >
+            {project.state === "completed" ? "Completed" : "Cancelled"}
+            {cancelled && project.cancelledAt ? ` ${formatIST(project.cancelledAt, "d MMM")}` : ""}:
+            read-only.{project.cancelledReason ? ` ${project.cancelledReason}.` : ""}{" "}
+            <span className="text-muted-foreground">
+              {can(viewer.role, "projects.complete")
+                ? "Reopen it from ⋯ to change anything."
+                : "Only the Owner or the client's Admin can reopen it."}
+            </span>
           </p>
-          {held && project.heldAt ? (
-            <ProjectHoldBanner
-              since={`On hold since ${formatIST(project.heldAt, "d MMM")}`}
-              reason={project.holdReason}
-              resume={resume}
-            />
-          ) : null}
-          {!working ? (
-            <p
-              role="status"
-              data-slot="project-read-only"
-              className="border-border bg-muted/50 rounded-lg border px-3 py-2.5 text-sm"
-            >
-              {project.state === "completed" ? "Completed" : "Cancelled"}: read-only.
-              {project.cancelledReason ? ` ${project.cancelledReason}.` : ""}{" "}
-              <span className="text-muted-foreground">
-                {can(viewer.role, "projects.complete")
-                  ? "Reopen it from ⋯ to change anything."
-                  : "Only the Owner or the client's Admin can reopen it."}
-              </span>
-            </p>
-          ) : null}
-          {chosen && !previous && !next ? (
-            // PP-project-1 / PP-phone-7: a single cycle is a plain month label; the switcher
-            // shows only with two or more. It keeps the switcher's height (a 44 px tab inside its
-            // 4 px frame, 52 px), so the page below sits where the loading screen drew it.
-            <p className="flex min-h-13 items-center text-sm font-medium" data-slot="cycle-single">
-              <span className="break-words" data-slot="cycle-label">
-                {chosen.label ?? "The project's deliverables"}
-              </span>
-            </p>
-          ) : chosen ? (
-            // Months as tabs (the v1.8 sample, 08): the previous · this · the next cycle in one
-            // segmented control. A view control: each tab replaces the address (`?cycle=`),
-            // never adds history (§14.2).
-            <nav
-              aria-label="Cycles"
-              className="bg-muted rounded-control grid grid-cols-3 gap-1 p-1"
-              data-slot="cycle-switcher"
-            >
-              {previous ? (
-                <ViewLink
-                  href={cycleHref(previous.id)}
-                  scroll={false}
-                  aria-label={`Previous: ${previous.label ?? "cycle"}`}
-                  className={CYCLE_TAB}
-                  data-slot="cycle-tab"
-                >
-                  <span className="max-w-full truncate">
-                    {tabLabel(previous.label, chosen.label)}
-                  </span>
-                </ViewLink>
-              ) : (
-                <span aria-hidden className={CYCLE_TAB} />
-              )}
-              <span
-                aria-current="page"
-                className={cn(CYCLE_TAB, "bg-background text-foreground shadow-raised")}
-                data-slot="cycle-tab"
-              >
-                {/* The chosen tab opens nothing: its label wraps (the truncation rule). */}
-                <span className="max-w-full text-center break-words" data-slot="cycle-label">
-                  {chosen.label ?? "The project's deliverables"}
-                </span>
-              </span>
-              {next ? (
-                <ViewLink
-                  href={cycleHref(next.id)}
-                  scroll={false}
-                  aria-label={`Next: ${next.label ?? "cycle"}`}
-                  className={CYCLE_TAB}
-                  data-slot="cycle-tab"
-                >
-                  <span className="max-w-full truncate">{tabLabel(next.label, chosen.label)}</span>
-                </ViewLink>
-              ) : (
-                <span aria-hidden className={CYCLE_TAB} />
-              )}
-            </nav>
-          ) : (
-            <p className="text-muted-foreground border-border rounded-lg border border-dashed px-4 py-3 text-sm">
-              No cycle yet. The current period&apos;s cycle starts once the client is Active.
-            </p>
-          )}
-          {chosen ? (
-            <CycleProgress
-              cycleId={chosen.id}
-              label={chosen.label}
-              // A held project's clock is stopped: never "behind plan" (v1.9 W8).
-              meter={held ? { ...cycleMeter(views, today), behind: 0 } : cycleMeter(views, today)}
-              cancelledAt={project.state === "cancelled" ? project.cancelledAt : null}
-              held={held}
-              // Owner and Admin only (the page's roles); never Crew, who never see client work.
-              needsYou={working && canManage && !held ? needsYouPills(views, today) : null}
-            />
-          ) : null}
-          {toDecide > 0 && can(viewer.role, "cycles.carry_decide") ? (
-            <DrillLink
-              href={`/clients/items/decide?project=${project.id}`}
-              data-slot="cycle-decide"
-              className="border-border bg-card flex min-h-11 items-center gap-3 rounded-lg border px-4 py-2 text-sm font-medium"
-            >
-              <span className="min-w-0 flex-1">
-                {chosen?.label} has ended: {toDecide} unfinished{" "}
-                {toDecide === 1 ? "deliverable" : "deliverables"} to decide
-              </span>
-              <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-            </DrillLink>
-          ) : null}
-          {extrasOf ? (
-            <KeepExtrasPrompt
-              key={extrasOf.cycle.id}
-              cycleId={extrasOf.cycle.id}
-              question={extrasQuestion(project.recurrence, extrasOf.cycle.label)}
-              titles={extrasOf.extras.map((item) => item.title)}
-              from={itemList?.from ?? null}
-            />
-          ) : null}
-        </div>
+        ) : null}
+        {toDecide > 0 && can(viewer.role, "cycles.carry_decide") ? (
+          <DrillLink
+            href={`/clients/items/decide?project=${project.id}`}
+            data-slot="cycle-decide"
+            className="border-border bg-card flex min-h-11 items-center gap-3 rounded-lg border px-4 py-2 text-sm font-medium"
+          >
+            <span className="min-w-0 flex-1">
+              {chosen?.label} has ended: {toDecide} unfinished{" "}
+              {toDecide === 1 ? "deliverable" : "deliverables"} to decide
+            </span>
+            <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          </DrillLink>
+        ) : null}
+        {extrasOf ? (
+          <KeepExtrasPrompt
+            key={extrasOf.cycle.id}
+            cycleId={extrasOf.cycle.id}
+            question={extrasQuestion(project.recurrence, extrasOf.cycle.label)}
+            titles={extrasOf.extras.map((item) => item.title)}
+            from={itemList?.from ?? null}
+          />
+        ) : null}
 
+        {chosen && (previous || next) ? (
+          <CycleTabs chosen={chosen} previous={previous} next={next} href={cycleHref} />
+        ) : chosen ? (
+          // One month: its name, as tall as the tabs, so the page sits where the outline drew it.
+          <p className="flex min-h-13 items-center text-sm font-medium" data-slot="cycle-single">
+            <span className="break-words" data-slot="cycle-label">
+              {chosen.label ?? "The project's deliverables"}
+            </span>
+          </p>
+        ) : null}
         <NeedsDateSection rows={undated} />
 
         {chosen ? (
           <CycleItems
             cycleId={chosen.id}
+            heading={
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+                <h2 id="cycle-items-title" className="min-w-0 text-sm font-semibold break-words">
+                  Deliverables
+                </h2>
+                {ring || stateChip ? (
+                  <span className="flex items-center gap-2 md:hidden">
+                    {ring}
+                    {stateChip}
+                  </span>
+                ) : null}
+                {meter?.complete && !cancelled ? (
+                  <CycleCompleteMoment cycleId={chosen.id} words="All done" />
+                ) : null}
+              </span>
+            }
             items={views}
+            solidAllowed={!extrasOf}
             permissions={permissions}
-            canAdd={working && !ended && client.state !== "inactive"}
+            reading={reading}
+            canAdd={canAdd}
             defaultStages={active.length}
             presets={presets}
+            projectName={project.name}
             openItemId={items.some((item) => item.id === itemParam) ? (itemParam ?? null) : null}
-            // The Keep-extras card's solid Yes owns the screen's one solid button while it shows.
-            solidAllowed={!extrasOf}
             // Kickoff 9 R1: the last deliverable's "Mark done and complete project", for whoever
             // may complete the project (the Owner, the client's Admin). Client work, never money.
             completion={
@@ -522,114 +499,62 @@ export default async function ProjectPage({
                 : null
             }
           />
-        ) : null}
+        ) : (
+          <p className="text-muted-foreground border-border rounded-lg border border-dashed px-4 py-3 text-sm">
+            No cycle yet. The current period&apos;s cycle starts once the client is Active.
+          </p>
+        )}
 
-        {/* Details as the approved sample's full-width field grid (owner 2026-10-21): a cell a
-            field, its small label over its value; the project fields follow in the same card. */}
-        <section aria-labelledby="project-details" className="flex min-w-0 flex-col gap-2">
-          <h2 id="project-details" className="text-sm font-medium">
-            Details
-          </h2>
-          <div className="border-border bg-card shadow-raised overflow-hidden rounded-lg border text-sm">
-            <dl
-              data-slot="project-details-grid"
-              // Each cell draws its right and bottom hairline; the grid sits a pixel past the card's
-              // clipped edge, so only the lines between cells show, however the cells wrap.
-              className="-mr-px -mb-px grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))]"
+        <ListRows label="More about the project" slot="project-more">
+          {/* 9.2: the Owner's alone. Its read arrives on its own; never in `loading.tsx`. */}
+          {billing ? (
+            <Suspense fallback={<FactRowSkeleton lead="none" />}>
+              <BillingRow
+                projectName={project.name}
+                read={billing}
+                today={today}
+                closedMonths={closedMonths}
+                held={project.heldAt !== null}
+                parts={billingParts}
+              />
+            </Suspense>
+          ) : null}
+          <PanelRow
+            slot="project-details-row"
+            title="Details"
+            fact={contactName ?? undefined}
+            about={project.name}
+          >
+            <ProjectDetails
+              facts={[
+                ["Client contact", contactName],
+                ["Repeats", RECURRENCE_LABELS[project.recurrence]],
+                ["Delivery date", project.deliveryDate ? shortDate(project.deliveryDate) : null],
+                ["Template", templateName],
+              ]}
+              notes={project.description}
             >
-              <div className={DETAIL_CELL} data-slot="detail-contact">
-                <dt className="text-muted-foreground text-xs">Client contact</dt>
-                <dd className={cn("break-words", !contactName && "text-muted-foreground")}>
-                  {contactName ?? "Not added"}
-                </dd>
-              </div>
-              <div className={DETAIL_CELL}>
-                <dt className="text-muted-foreground text-xs">Repeats</dt>
-                <dd>{RECURRENCE_LABELS[project.recurrence]}</dd>
-              </div>
-              {project.deliveryDate ? (
-                <div className={DETAIL_CELL}>
-                  <dt className="text-muted-foreground text-xs">Delivery date</dt>
-                  <dd className="tabular-nums">{shortDate(project.deliveryDate)}</dd>
-                </div>
-              ) : null}
-              {/* A template the viewer may not read (RLS) leaves the cell out. */}
-              {templateName || !project.templateId ? (
-                <div className={DETAIL_CELL} data-slot="detail-template">
-                  <dt className="text-muted-foreground text-xs">Template</dt>
-                  <dd className={cn("break-words", !templateName && "text-muted-foreground")}>
-                    {templateName ?? "Not added"}
-                  </dd>
-                </div>
-              ) : null}
-              <div className={DETAIL_CELL}>
-                <dt className="text-muted-foreground text-xs">Notes</dt>
-                <dd
-                  className={cn(
-                    "break-words whitespace-pre-wrap",
-                    !project.description && "text-muted-foreground",
-                  )}
-                >
-                  {project.description ?? "Not added"}
-                </dd>
-              </div>
-              {/* PP-project-2: the project's fields flow into the same cells. */}
               <CustomFieldCells
-                definitions={projectFields}
+                definitions={projectFields.filter(
+                  (field) => describeValue(field, project.customFields[field.key]) !== null,
+                )}
                 values={project.customFields}
                 cellClassName={DETAIL_CELL}
               />
-            </dl>
-            {/* Archived fields that still hold a value stay apart, under the grid. */}
+            </ProjectDetails>
+            {/* Archived fields that still hold a value stay apart, under the cells. */}
             <CustomFieldsView
               definitions={projectFields}
               values={project.customFields}
               archivedOnly
-              className="border-border border-t px-4 py-3"
+              className="mt-4"
             />
-          </div>
-        </section>
-
-        {/* Billing (9.2): the Owner's alone, and the page's last section, so it only grows
-            downward when its read arrives behind its own skeleton. Never in `loading.tsx`. */}
-        {billing ? (
-          <Suspense
-            fallback={
-              <BillingSkeleton
-                retainer={project.recurrence !== "one_time"}
-                // A one-time project's Billed row needs its one cycle (v2.5); a retainer's figures,
-                // Billed, Adjust and planned list need a cycle in view.
-                cycle={project.recurrence === "one_time" ? ordered.length > 0 : chosen !== null}
-                completed={project.recurrence === "one_time" && project.state === "completed"}
-                parts={billingParts}
-                status={
-                  project.recurrence === "one_time" &&
-                  oneTimeStatusExpected({
-                    working,
-                    deliveryDate: project.deliveryDate,
-                    today,
-                    itemStates: items.map((item) => item.state),
-                  })
-                }
-              />
-            }
-          >
-            <BillingSection
-              read={billing}
-              today={today}
-              closedMonths={closedMonths}
-              held={project.heldAt !== null}
-              parts={billingParts}
-            />
-          </Suspense>
-        ) : null}
+          </PanelRow>
+        </ListRows>
       </div>
     </>
   );
 }
-
-/** A Details cell: its small label over its value (the approved field grid). */
-const DETAIL_CELL = "border-border flex min-w-0 flex-col gap-0.5 border-r border-b px-4 py-3";
 
 /** A month tab: the segmented control's cell, 44 px, one line (§14.1). */
 const CYCLE_TAB =
@@ -643,4 +568,94 @@ function tabLabel(label: string | null, chosenLabel: string | null): string {
   if (!label) return "Cycle";
   const year = /\s(\d{4})$/.exec(chosenLabel ?? "")?.[1];
   return year && label.endsWith(` ${year}`) ? label.slice(0, -5) : label;
+}
+
+/**
+ * **The months as tabs** (owner 21 Oct 2026, kept 23 Dec): the previous, this and the next in one
+ * segmented control, a view control (`?cycle=` replaces, never history, §14.2 d). A project with one
+ * month just names it in their place.
+ */
+function CycleTabs({
+  chosen,
+  previous,
+  next,
+  href,
+}: {
+  chosen: { label: string | null };
+  previous: { id: string; label: string | null } | undefined;
+  next: { id: string; label: string | null } | undefined;
+  href: (cycleId: string) => string;
+}) {
+  const other = (
+    cycle: { id: string; label: string | null } | undefined,
+    which: "Previous" | "Next",
+  ) =>
+    cycle ? (
+      <ViewLink
+        href={href(cycle.id)}
+        scroll={false}
+        aria-label={`${which}: ${cycle.label ?? "cycle"}`}
+        className={CYCLE_TAB}
+        data-slot="cycle-tab"
+      >
+        <span className="max-w-full truncate">{tabLabel(cycle.label, chosen.label)}</span>
+      </ViewLink>
+    ) : (
+      <span aria-hidden className={CYCLE_TAB} />
+    );
+  return (
+    <nav
+      aria-label="Cycles"
+      className="bg-muted rounded-control grid grid-cols-3 gap-1 p-1"
+      data-slot="cycle-switcher"
+    >
+      {other(previous, "Previous")}
+      <span
+        aria-current="page"
+        className={cn(CYCLE_TAB, "bg-background text-foreground shadow-raised")}
+        data-slot="cycle-tab"
+      >
+        {/* The chosen tab opens nothing: its label wraps (the truncation rule). */}
+        <span className="max-w-full text-center break-words" data-slot="cycle-label">
+          {chosen.label ?? "The project's deliverables"}
+        </span>
+      </span>
+      {other(next, "Next")}
+    </nav>
+  );
+}
+
+/** A Details cell: its small label over its value, as a client's About. */
+const DETAIL_CELL = "flex min-w-0 flex-col gap-0.5";
+
+/** The Details panel: only what is filled in, two to a line; the notes across both. */
+function ProjectDetails({
+  facts,
+  notes,
+  children,
+}: {
+  facts: readonly (readonly [string, string | null])[];
+  notes: string | null;
+  /** The project's own fields, as cells after these. */
+  children: ReactNode;
+}) {
+  return (
+    <dl data-slot="project-details" className="grid grid-cols-2 gap-x-4 gap-y-3">
+      {facts
+        .filter(([, value]) => value)
+        .map(([label, value]) => (
+          <div key={label} className={DETAIL_CELL}>
+            <dt className="text-muted-foreground text-xs">{label}</dt>
+            <dd className="break-words">{value}</dd>
+          </div>
+        ))}
+      {children}
+      {notes ? (
+        <div className={`${DETAIL_CELL} col-span-2`}>
+          <dt className="text-muted-foreground text-xs">Notes</dt>
+          <dd className="break-words whitespace-pre-wrap">{notes}</dd>
+        </div>
+      ) : null}
+    </dl>
+  );
 }

@@ -25,6 +25,7 @@ import {
   rpcAs,
   serviceDelete,
   serviceInsert,
+  serviceRest,
   serviceSelect,
   serviceUpdate,
   type SessionRole,
@@ -86,6 +87,7 @@ type Fixture =
   | "notification"
   | "own pages"
   | "client work"
+  | "client about"
   | "revenue"
   | "revenue months"
   | "saved day"
@@ -95,7 +97,7 @@ type LoadingScreen = {
   role: SessionRole;
   /**
    * The address; `:task` is the fixture's task (the task page's views), `:client` and `:project`
-   * the client-work fixture's client and its first project (X5+ M7).
+   * the client fixtures' client and its first project (X5+ M7).
    */
   path: string;
   /** The test's name when one path has two entries (its own skeleton held by its own read). */
@@ -269,16 +271,13 @@ const TASK_MEETING: Record<string, Point> = {
 const ME: Record<string, Point> = {
   "profile card": {
     held: '[aria-label="Loading Me"] > [data-slot="card"]',
-    // V5b: the identity block is its own card (`me-identity`), the first on the page.
-    settled: 'main [data-slot="me-identity"]',
+    settled: 'main [data-slot="card"]:has([data-slot="me-identity"])',
   },
+  settings: { held: '[data-slot="loading-me-settings"]', settled: '[data-slot="me-settings"]' },
+  help: { held: '[data-slot="loading-me-help"]', settled: '[data-slot="me-help"]' },
 };
 
-/**
- * Whoever marks attendance: the rows of their own pages under the profile (5B decision 3). Help &
- * troubleshooting (decision 4) is not traced: the device card above it says what this device's
- * notifications are once it has looked, one line or three, which no skeleton can know.
- */
+/** Whoever marks attendance: the rows of their own pages under the profile (5B decision 3). */
 const ME_WITH_PAGES: Record<string, Point> = {
   ...ME,
   "own pages": {
@@ -1155,6 +1154,23 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
+  // Settings → Sign-in (v7.5): one card, held by the page's own read (the shell's is session_early).
+  {
+    role: "owner",
+    path: "/settings/sign-in",
+    marker: 'data-slot="loading-state"',
+    hold: "/rest/v1/members",
+    trace: {
+      card: {
+        held: '[data-slot="loading-state"] > :first-child',
+        settled: '[data-slot="two-step"]',
+      },
+      button: {
+        held: '[data-slot="loading-state"] div > [data-slot="skeleton"]:last-child',
+        settled: '[data-slot="two-step-change"]',
+      },
+    },
+  },
   // 5.4: Settings → Notifications. The Owner always has someone the seed cannot reach; an
   // Admin's list depends on other specs' tasks, so theirs is traced to the heading.
   {
@@ -1194,86 +1210,149 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     fixture: "notification",
     trace: ALERTS,
   })),
-  // X5+ M7: the v2.0 X3 folds' screens, each held at its one read. A client's Overview (the
-  // Owner; the revised Overview, owner 17 Dec 2026): the deliverable summary first, the two active
-  // projects under it with their next deliverable, Key people and the contacts beside them.
-  {
-    role: "owner",
+  // The client list and All deliverables (the calm Clients, owner 23 Dec 2026), for the Owner and an
+  // Admin: the search with its filters, then the first row (All deliverables: under its heading). What
+  // follows a list of any length is not traced.
+  ...(["owner", "admin"] as const).flatMap((role): LoadingScreen[] => [
+    {
+      role,
+      path: "/clients",
+      marker: 'data-slot="loading-clients"',
+      hold: "/rest/v1/rpc/client_work_counts",
+      fixture: "client work",
+      trace: {
+        search: {
+          held: '[data-slot="loading-clients"] [data-slot="loading-toolbar"]',
+          settled: '[data-slot="data-toolbar"]',
+        },
+        "first client": {
+          held: '[data-slot="loading-clients"] li',
+          settled: '[data-slot="client-row"]',
+        },
+      },
+    },
+    {
+      role,
+      path: "/clients/items",
+      marker: 'data-slot="loading-items"',
+      hold: "/rest/v1/project_items",
+      fixture: "client work",
+      trace: {
+        search: {
+          held: '[data-slot="loading-items"] [data-slot="loading-toolbar"]',
+          settled: '[data-slot="data-toolbar"]',
+        },
+        "first group": {
+          held: '[data-slot="loading-items"] > div[aria-hidden] > :nth-child(2)',
+          settled: '[data-slot="item-group"]',
+        },
+        "first deliverable": {
+          held: '[data-slot="loading-items"] li',
+          settled: '[data-slot="item-list-row"]',
+        },
+      },
+    },
+  ]),
+  // X5+ M7: the v2.0 X3 folds' screens, each held at its one read. A client's Work (the calm Clients,
+  // owner 23 Dec 2026), for the Owner and its Admin: the Owner's numbers card, the five deliverables
+  // shown, the projects under them, then the contact and the last list (the Owner's ends with Revenue).
+  ...(["owner", "admin"] as const).map((role): LoadingScreen => ({
+    role,
     path: "/clients/:client",
-    marker: 'data-slot="loading-client-overview"',
+    marker: 'data-slot="loading-client-work"',
     hold: "/rest/v1/rpc/client_overview",
     fixture: "client work",
     trace: {
-      // The Owner's deliverable summary, first (locked drawing, page 4).
-      "deliverables summary": {
-        held: '[data-slot="loading-client-deliverables"]',
-        settled: '[data-slot="client-deliverables"]',
+      ...(role === "owner"
+        ? {
+            "the numbers": {
+              held: '[data-slot="loading-client-numbers-card"]',
+              settled: '[data-slot="client-deliverables"]',
+            },
+          }
+        : {}),
+      "first deliverable": {
+        held: '[data-slot="loading-client-items"] li',
+        settled: '[data-slot="client-deliverable"]',
       },
-      // The revised Overview (owner 17 Dec 2026): Active projects, each row with its next
-      // deliverable under it; Key people heads the client's column (after them on a phone).
-      "active projects": {
-        held: '[data-slot="loading-active-projects"]',
-        settled: '[data-slot="client-active-projects"]',
+      projects: {
+        held: '[data-slot="loading-client-projects"]',
+        settled: '[data-slot="client-projects"]',
       },
-      "next deliverable": {
-        held: '[data-slot="loading-active-projects"] li:first-child > div:last-child',
-        settled: '[data-slot="project-next-up"]',
+      "first project": {
+        held: '[data-slot="loading-client-projects"] li',
+        settled: '[data-slot="client-project"]',
       },
-      "key people": {
-        held: '[data-slot="loading-key-people"] > div:first-child',
-        settled: '[data-slot="client-glance"]',
+      contact: {
+        held: '[data-slot="loading-client-work"] > div > :nth-child(2) > :first-child li',
+        settled: '[data-slot="contact-row"]',
       },
-      contacts: {
-        held: '[data-slot="loading-contact-list"]',
-        settled: '[data-slot="contact-list"]',
+      "the last list's first line": {
+        held: '[data-slot="loading-client-more"] > li:first-child',
+        settled: '[data-slot="client-more"] > li:first-child',
+      },
+      "the last line": {
+        held: '[data-slot="loading-client-more"] > li:last-child',
+        settled: '[data-slot="client-more"] > li:last-child',
       },
     },
-  },
-  // The same Overview for the client's Admin (owner 17 Dec 2026): Active projects first, then
-  // the summary; Key people heads the client's column.
-  {
-    role: "admin",
-    path: "/clients/:client",
-    marker: 'data-slot="loading-client-overview"',
+  })),
+  // About: what is there to look up, each part with its Edit; the Owner's ends with his notes.
+  ...(["owner", "admin"] as const).map((role): LoadingScreen => ({
+    role,
+    path: "/clients/:client/about",
+    marker: 'data-slot="loading-client-about"',
     hold: "/rest/v1/rpc/client_overview",
-    fixture: "client work",
+    fixture: "client about",
     trace: {
-      "active projects": {
-        held: '[data-slot="loading-active-projects"]',
-        settled: '[data-slot="client-active-projects"]',
+      "first contact": {
+        held: '[data-slot="loading-client-about"] > div > :first-child li',
+        settled: '[data-slot="contact-row"]',
       },
-      "next deliverable": {
-        held: '[data-slot="loading-active-projects"] li:first-child > div:last-child',
-        settled: '[data-slot="project-next-up"]',
+      "what they asked for": {
+        held: '[data-slot="loading-client-about"] > div > :first-child > :nth-child(2)',
+        settled: '[data-slot="client-asked"]',
       },
-      "deliverables summary": {
-        held: '[data-slot="loading-client-deliverables"]',
-        settled: '[data-slot="client-deliverables"]',
+      brand: {
+        held: '[data-slot="loading-client-about"] > div > :nth-child(2) > :first-child',
+        settled: '[data-slot="client-brand"]',
       },
-      "key people": {
-        held: '[data-slot="loading-key-people"] > div:first-child',
-        settled: '[data-slot="client-glance"]',
+      details: {
+        held: '[data-slot="loading-client-about"] > div > :nth-child(2) > :nth-child(2)',
+        settled: '[data-slot="client-details"]',
       },
+      ...(role === "owner"
+        ? {
+            "your notes": {
+              held: '[data-slot="loading-client-about"] > div > :nth-child(2) > :nth-child(3)',
+              settled: '[data-slot="client-own-notes"]',
+            },
+          }
+        : {}),
     },
-  },
-  // A project's page (the Owner): the cycle's progress card, then the first deliverable.
-  {
-    role: "owner",
+  })),
+  // A project's page, for both: the month tabs (or its one month), the heading, the first deliverable.
+  ...(["owner", "admin"] as const).map((role): LoadingScreen => ({
+    role,
     path: "/clients/:client/projects/:project",
     marker: 'data-slot="loading-project"',
     hold: "/rest/v1/rpc/project_page",
     fixture: "client work",
     trace: {
-      progress: {
-        held: '[data-slot="loading-project"] > div[aria-hidden] > div:first-child > :nth-child(3)',
-        settled: '[data-slot="cycle-meter"]',
+      "the month": {
+        held: '[data-slot="loading-cycle-tabs"]',
+        settled: '[data-slot="cycle-switcher"], [data-slot="cycle-single"]',
+      },
+      "the list's heading": {
+        held: '[data-slot="loading-cycle-items"] > div',
+        settled: 'section[aria-labelledby="cycle-items-title"] > div',
       },
       "first deliverable": {
-        held: '[data-slot="loading-project"] li[data-row]',
+        held: '[data-slot="loading-cycle-items"] li',
         settled: '[data-slot="item-row"]',
       },
     },
-  },
+  })),
   // The Crew's leave (own comp leave in one read): the balance line, then the requests under it.
   {
     role: "staff",
@@ -1531,10 +1610,54 @@ async function makeFixture(
       ...(task.task ? { task: task.task } : {}),
     };
   }
+  if (fixture === "client about") {
+    // The Admin's active client with everything About draws (the outline's two contacts, what they
+    // asked for with a note, a brand of three colours, a font and a tone, two details, the Owner's
+    // notes): short words, so each stays the line the outline draws.
+    const tag = shortTag(prefix);
+    const name = `Ca${tag}`;
+    await removeClientFixture(name);
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const client = await serviceInsert<{ id: string }>("clients", {
+      org_id: org?.id,
+      name,
+      admin_id: await memberIdOf(admin.email),
+      requirements: "Four reels a month.",
+      notes: "Prefers mornings.",
+      website: "https://example.com",
+      city: "Udupi",
+    });
+    await rpcAs(owner.email, owner.password, "client_activate", { client_id: client.id });
+    for (const person of ["Asha", "Ravi"]) {
+      await serviceInsert("client_contacts", {
+        client_id: client.id,
+        name: `${person}${tag}`,
+        phone: "+91 98450 00000",
+      });
+    }
+    // Its row is made with the client.
+    await serviceUpdate(`client_brand?client_id=eq.${client.id}`, {
+      colors: [
+        { name: "Ink", hex: "#111111" },
+        { name: "Red", hex: "#E11D48" },
+        { name: "Sand", hex: "#E7D8B1" },
+      ],
+      fonts: [{ family: "Inter", usage: "headings" }],
+      tone_of_voice: "Warm and brief.",
+    });
+    const saved = await serviceRest("client_private?on_conflict=client_id", {
+      method: "POST",
+      headers: { "content-type": "application/json", prefer: "resolution=merge-duplicates" },
+      body: JSON.stringify({ client_id: client.id, owner_notes: "Pays on time." }),
+    });
+    expect(saved.ok, "the Owner's note is seeded").toBe(true);
+    return { remove: () => removeClientFixture(name), client: client.id };
+  }
   if (fixture === "client work") {
-    // The Admin's active client with a primary contact and two projects (the Overview's skeleton
-    // draws two active-project rows), each with two deliverables. Short names, so each row's lines
-    // stay one line at 375 px, as the skeleton traces them (the task page's title does the same).
+    // The Admin's active client with a primary contact and two projects (Work's outline draws two),
+    // with five deliverables between them (it draws five: `WORK_ROWS_SHOWN`). Short names, so each
+    // row's lines stay one line at 375 px, as the skeleton traces them (the task page's title does
+    // the same).
     const tag = shortTag(prefix);
     const name = `Cw${tag}`;
     await removeClientFixture(name);
@@ -1545,10 +1668,12 @@ async function makeFixture(
       admin_id: await memberIdOf(admin.email),
     });
     await rpcAs(owner.email, owner.password, "client_activate", { client_id: client.id });
-    // With a phone, as most clients' primary contact has (the skeleton draws the Call row).
+    // What they do and a phone, as most clients' primary contact has (the outline draws a quiet
+    // line under the name, and Call).
     await serviceInsert("client_contacts", {
       client_id: client.id,
       name: `Asha${tag}`,
+      designation: "Marketing",
       phone: "+91 98450 00000",
       is_primary: true,
     });
@@ -1560,10 +1685,14 @@ async function makeFixture(
           name: `Reels ${label}${tag}`,
           recurrence: "monthly",
           stages: ["Shoot", "Edit"],
-          items: [`Reel ${label}1${tag}`, `Reel ${label}2${tag}`],
+          items: [1, 2, ...(label === "a" ? [3] : [])].map((n) => `Reel ${label}${n}${tag}`),
         }),
       );
     }
+    // Dated, as the outline's rows are: a name and its day.
+    await serviceUpdate(`project_items?project_id=in.(${projects.join(",")})`, {
+      planned_date: todayIST(),
+    });
     // Planned for today, so the Owner's reports count them (v3.0 By Admin, the client summary).
     for (const project of projects) {
       await serviceUpdate(`project_items?project_id=eq.${project}`, { planned_date: todayIST() });
@@ -1886,6 +2015,18 @@ const GUIDE: Record<string, Point> = {
   },
 };
 
+/** Me → Your information (v7.5): the five closed lines, their own words drawn unseen. */
+const PRIVACY: Record<string, Point> = {
+  "first line": {
+    held: '[data-slot="privacy-notice-loading"] > details:nth-of-type(1)',
+    settled: '[data-slot="privacy-notice"] > details:nth-of-type(1)',
+  },
+  "last line": {
+    held: '[data-slot="privacy-notice-loading"] > details:last-of-type',
+    settled: '[data-slot="privacy-notice"] > details:last-of-type',
+  },
+};
+
 const HELD_AT_NAVIGATION: readonly HeldAtNavigation[] = [
   ...(["owner", "admin"] as const).map((role) => ({
     role,
@@ -1900,6 +2041,13 @@ const HELD_AT_NAVIGATION: readonly HeldAtNavigation[] = [
     path: "/me/guide",
     marker: 'data-slot="guide-loading"',
     trace: GUIDE,
+  })),
+  ...(["owner", "admin", "staff"] as const).map((role) => ({
+    role,
+    from: "/me",
+    path: "/me/privacy",
+    marker: 'data-slot="privacy-loading"',
+    trace: PRIVACY,
   })),
 ];
 

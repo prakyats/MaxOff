@@ -120,7 +120,7 @@ export function itemListCopy(periods: ItemListPeriods): {
   const every = `Every ${periods.unit} starts with these`;
   return periods.running
     ? {
-        description: `${every}, from ${periods.from}. To add something to ${periods.running}, use + Add deliverable on the project page.`,
+        description: `${every}, from ${periods.from}. To add something to ${periods.running}, use Add deliverable on the project page.`,
         added: (title) => `${title} added from ${periods.from}`,
         removeDescription: `${periods.from} starts without it. ${periods.running}'s deliverables don't change.`,
       }

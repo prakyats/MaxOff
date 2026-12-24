@@ -160,32 +160,37 @@ test.describe("a phone's menu opens by one tap, and that tap chooses nothing", (
     });
   }
 
-  test("a project's Select: Tick a stage and Edit show their choices", async ({ page }, info) => {
-    const client = `One tap bar ${info.project.name}`;
-    const { project, items } = await work(client);
-    await open(page, project);
-    await page.getByRole("button", { name: "Select", exact: true }).click();
-    const boxes = page.locator('[data-slot="item-row"] [role="checkbox"]');
-    for (let index = 0; index < 3; index += 1) await boxes.nth(index).click();
-    const before = await Promise.all(items.map(stageCount));
-    await onlyOpens(page, page.locator('[data-slot="bulk-tick"]'));
-    await onlyOpens(page, page.locator('[data-slot="bulk-edit"]'));
-    await onlyOpens(page, page.locator('[data-slot="bulk-edit"]'), { hold: 300 });
-    expect(await Promise.all(items.map(stageCount)), "nothing was ticked").toEqual(before);
+  test.describe("an Admin's", () => {
+    // Select stands on the Admin's page; the Owner's is behind ⋯ (the calm Clients).
+    test.use({ storageState: storageStateFor("admin") });
 
-    // The tap that is meant: on a line of the open menu it ticks that stage, once, where it waits.
-    await finger(page.locator('[data-slot="bulk-tick"]'));
-    const line = page.getByRole("menuitem", { name: /^Tick Edit on / });
-    await expect(line).toBeVisible();
-    await animationsSettled(page);
-    const meant = Number(/on (\d+)$/.exec(await line.innerText())?.[1]);
-    await finger(line);
-    await expect(page.getByText(/ticked Edit$/)).toBeVisible();
-    await expect(menu(page)).toHaveCount(0);
-    expect(await page.evaluate(() => (window as Chosen).__chosen?.length), "one choice").toBe(1);
-    const count = (all: boolean[][]) => all.flat().filter(Boolean).length;
-    expect(count(await Promise.all(items.map(stageCount))) - count(before)).toBe(meant);
-    await removeClientFixture(client);
+    test("a project's Select: Tick a stage and Edit show their choices", async ({ page }, info) => {
+      const client = `One tap bar ${info.project.name}`;
+      const { project, items } = await work(client);
+      await open(page, project);
+      await page.getByRole("button", { name: "Select", exact: true }).click();
+      const boxes = page.locator('[data-slot="item-row"] [role="checkbox"]');
+      for (let index = 0; index < 3; index += 1) await boxes.nth(index).click();
+      const before = await Promise.all(items.map(stageCount));
+      await onlyOpens(page, page.locator('[data-slot="bulk-tick"]'));
+      await onlyOpens(page, page.locator('[data-slot="bulk-edit"]'));
+      await onlyOpens(page, page.locator('[data-slot="bulk-edit"]'), { hold: 300 });
+      expect(await Promise.all(items.map(stageCount)), "nothing was ticked").toEqual(before);
+
+      // The tap that is meant: on a line of the open menu it ticks that stage, once, where it waits.
+      await finger(page.locator('[data-slot="bulk-tick"]'));
+      const line = page.getByRole("menuitem", { name: /^Tick Edit on / });
+      await expect(line).toBeVisible();
+      await animationsSettled(page);
+      const meant = Number(/on (\d+)$/.exec(await line.innerText())?.[1]);
+      await finger(line);
+      await expect(page.getByText(/ticked Edit$/)).toBeVisible();
+      await expect(menu(page)).toHaveCount(0);
+      expect(await page.evaluate(() => (window as Chosen).__chosen?.length), "one choice").toBe(1);
+      const count = (all: boolean[][]) => all.flat().filter(Boolean).length;
+      expect(count(await Promise.all(items.map(stageCount))) - count(before)).toBe(meant);
+      await removeClientFixture(client);
+    });
   });
 
   test("a deliverable's ⋯, low under long notes: a tap, a long press, a finger that slides off", async ({
@@ -276,46 +281,50 @@ test.describe("a phone's menu opens by one tap, and that tap chooses nothing", (
   });
 });
 
-test("a laptop's menu is as wide as its longest line: none breaks in two", async ({
-  page,
-}, info) => {
-  test.skip(phones(info), "the laptop's");
-  const client = `One tap width ${info.project.name}`;
-  const { project, items } = await work(client);
-  await page.goto(project);
-  await hydrated(page);
-  await expectSettled(page);
-  const broken = async () =>
-    page.getByRole("menuitem").evaluateAll((lines) =>
-      lines
-        .filter((line) => {
-          const words = document.createRange();
-          words.selectNodeContents(line);
-          const text = [...words.getClientRects()].filter(
-            (box) => box.width > 0 && box.height < 30,
-          );
-          const tops = text.map((box) => box.top + box.height / 2);
-          return Math.max(...tops) - Math.min(...tops) > 8;
-        })
-        .map((line) => line.textContent),
-    );
-  await page.getByRole("button", { name: "Select", exact: true }).click();
-  const boxes = page.locator('[data-slot="item-row"] [role="checkbox"]');
-  for (let index = 0; index < 2; index += 1) await boxes.nth(index).click();
-  for (const slot of ["bulk-tick", "bulk-edit"]) {
-    await page.locator(`[data-slot="${slot}"]`).click();
+test.describe("an Admin's Select, on a laptop", () => {
+  test.use({ storageState: storageStateFor("admin") });
+
+  test("a laptop's menu is as wide as its longest line: none breaks in two", async ({
+    page,
+  }, info) => {
+    test.skip(phones(info), "the laptop's");
+    const client = `One tap width ${info.project.name}`;
+    const { project, items } = await work(client);
+    await page.goto(project);
+    await hydrated(page);
+    await expectSettled(page);
+    const broken = async () =>
+      page.getByRole("menuitem").evaluateAll((lines) =>
+        lines
+          .filter((line) => {
+            const words = document.createRange();
+            words.selectNodeContents(line);
+            const text = [...words.getClientRects()].filter(
+              (box) => box.width > 0 && box.height < 30,
+            );
+            const tops = text.map((box) => box.top + box.height / 2);
+            return Math.max(...tops) - Math.min(...tops) > 8;
+          })
+          .map((line) => line.textContent),
+      );
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    const boxes = page.locator('[data-slot="item-row"] [role="checkbox"]');
+    for (let index = 0; index < 2; index += 1) await boxes.nth(index).click();
+    for (const slot of ["bulk-tick", "bulk-edit"]) {
+      await page.locator(`[data-slot="${slot}"]`).click();
+      await expect(menu(page)).toBeVisible();
+      expect(await broken(), slot).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(menu(page)).toHaveCount(0);
+    }
+    await page.goto(`${project}?item=${items[0]!}`);
+    await hydrated(page);
+    await page.locator('[data-slot="item-more"]').click();
     await expect(menu(page)).toBeVisible();
-    expect(await broken(), slot).toEqual([]);
-    await page.keyboard.press("Escape");
-    await expect(menu(page)).toHaveCount(0);
-  }
-  await page.goto(`${project}?item=${items[0]!}`);
-  await hydrated(page);
-  await page.locator('[data-slot="item-more"]').click();
-  await expect(menu(page)).toBeVisible();
-  expect(await broken(), "a deliverable's ⋯").toEqual([]);
-  await expectNoHorizontalScroll(page);
-  await removeClientFixture(client);
+    expect(await broken(), "a deliverable's ⋯").toEqual([]);
+    await expectNoHorizontalScroll(page);
+    await removeClientFixture(client);
+  });
 });
 
 test("from a laptop's width up a press opens the menu as it goes down", async ({ page }, info) => {

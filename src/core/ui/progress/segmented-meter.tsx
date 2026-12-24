@@ -132,7 +132,7 @@ export function ProgressRing({
 
 /**
  * The one progress bar (P4, UX review 2026-10-21: two bar designs sat side by side on a client's
- * Projects tab): a thin continuous bar, full width of its box, done solid, next lighter, the rest
+ * page): a thin continuous bar, full width of its box, done solid, next lighter, the rest
  * a quiet track, whatever the number of steps (the long-stage fix C: no row of dots to count).
  * The ring alone keeps segments. `label` is what assistive tech reads; omit it (`null`) where the
  * words beside it already say the same.

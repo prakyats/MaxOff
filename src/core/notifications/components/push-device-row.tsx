@@ -18,12 +18,11 @@ import {
 } from "../push/browser";
 
 /**
- * Me's device rows for notifications (task 5.2; WORKFLOWS "Settled at kickoff 5"; the owner's
- * 5A ask): **Notifications** says what this device is (on here; on for another device with
+ * This device's row in Me's Notifications sheet (task 5.2; WORKFLOWS "Settled at kickoff 5"; the
+ * owner's 5A ask): **This device** says what it is (on here; on for another device with
  * "Turn them on here too", the quiet row of decision 9; not on at all, which the banner also
  * says). One row always, so the card never changes height; only its words follow the device.
- * **Send a test notification** is its own row under "Help & troubleshooting" since 5B decision 4
- * (`PushTestRow`).
+ * **Send a test notification** is its own row (`PushTestRow`).
  */
 type Device =
   | "checking"
@@ -87,31 +86,31 @@ export function PushDeviceRow({
   });
 
   const words: Record<Device, { title: string; body: string; button: string | null }> = {
-    checking: { title: "Notifications", body: "Checking this device…", button: null },
-    here: { title: "Notifications", body: "Notifications are on for this device.", button: null },
+    checking: { title: "This device", body: "Checking this device…", button: null },
+    here: { title: "This device", body: "Notifications are on for this device.", button: null },
     elsewhere: {
-      title: "Notifications",
+      title: "This device",
       body: "Notifications are on for your phone. Turn them on here too.",
       button: "Turn on here",
     },
-    none: { title: "Notifications", body: "Not turned on on any device yet.", button: "Turn on" },
+    none: { title: "This device", body: "Not turned on on any device yet.", button: "Turn on" },
     blocked: {
-      title: "Notifications",
+      title: "This device",
       body: "Blocked on this device. Allow notifications for MaxOff in the browser's site settings.",
       button: null,
     },
     unavailable: {
-      title: "Notifications",
+      title: "This device",
       body: "Not available on this device or browser. On iPhone, add MaxOff to the Home Screen first.",
       button: null,
     },
     brave: {
-      title: "Notifications",
+      title: "This device",
       body: "Brave blocks notifications by default: Settings → Privacy and security → turn on “Use Google services for push messaging”, then try again.",
       button: "Try again",
     },
     failed: {
-      title: "Notifications",
+      title: "This device",
       body: "This browser couldn't turn on notifications. Try again, or use Chrome, Safari or the installed app.",
       button: "Try again",
     },

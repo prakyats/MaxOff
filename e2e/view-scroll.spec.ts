@@ -466,7 +466,7 @@ test.describe("a view switch fetches nothing and works offline", () => {
       await page.getByRole("option", { name: option, exact: true }).click();
       await expect(state).toHaveText(option);
       // The rows follow: the draft client shows under All states only.
-      const row = page.locator("main").getByText(name, { exact: true }).filter({ visible: true });
+      const row = page.locator('[data-slot="client-row"]').filter({ hasText: name });
       if (option === "All states") await expect(row).toBeVisible();
       else await expect(row).toHaveCount(0);
     };

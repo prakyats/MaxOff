@@ -30,7 +30,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: '"Claims" is in the laptop sidebar. On a phone it is on Me, under "My work", beside Attendance: "Note extra work and claim what you spent."',
+              text: '"Claims" is in the laptop sidebar. On a phone it is on Me, under Attendance.',
             },
             {
               kind: "text",
@@ -38,7 +38,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "text",
-              text: "Help (this guide) is in the Help section of Me, and on a laptop also at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click.",
+              text: "Help (this guide) is on Me, as How MaxOff works, and on a laptop also at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click.",
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
@@ -873,7 +873,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'On Me, under My work, "Your freelancers" lists them with a phone link each.',
+              text: 'On Me, "Your freelancers" lists them: tap the phone to call, or the name for their number and since when you look after them.',
             },
           ],
           link: { href: "/me", label: "Open Me" },
@@ -1132,7 +1132,7 @@ export const CREW_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 {
-                  text: 'Open Me and find the "Notifications" section (highlighted).',
+                  text: 'Open Me and tap "Notifications" (highlighted).',
                   shot: "staff/me-notifications",
                 },
                 'Tap "Turn on", or "Turn on here" if your phone already has them on.',
@@ -1158,14 +1158,14 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Me opens with who you are: your photo, name and sign-in email, with Edit profile beside them to change your name or phone. Then, in this order: My work (Attendance, Claims), Notifications (this device, Your devices and Send a test notification), Appearance, and Help (this guide and Reload app). Sign out of this device is the last button, and the app's version is the small line at the very bottom.",
+              text: "Me is a short list, and the rest is one tap in. The first line is you: tap your name for your sign-in email, your phone, Edit profile and your photo. Then come Attendance and Claims, Notifications (whether they are on for this device), Theme, How MaxOff works (this guide), Your information and Reload app. Sign out of this device is the last button, with the app's version under it.",
             },
             {
               kind: "steps",
               steps: [
                 "Tap Me in the bottom bar (on a laptop, in the sidebar, or click your photo at the top right).",
-                "Tap Edit profile to change your name or phone, then Save.",
-                "Tap a row under My work or Help to open it.",
+                "Tap your name, then Edit profile, to change your name or phone, then Save.",
+                "Tap any other line to open it.",
               ],
             },
           ],
@@ -1179,7 +1179,10 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "steps",
-              steps: ['Open Me and find "Appearance".', "Choose Light, Dark or System."],
+              steps: [
+                'Open Me and find "Theme".',
+                "Tap the button beside it and choose Light, Dark or System.",
+              ],
             },
             {
               kind: "note",

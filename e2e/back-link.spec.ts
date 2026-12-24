@@ -26,7 +26,7 @@ import { addISTDays, istInstant, todayIST } from "../src/core/time";
  *
  * Every screen with a `PageHeader` `back`, as the Owner (who reaches all of them), arrived:
  * (a) by drilling in from its parent; (b) by a direct load (a new tab); (c) from Today, which is
- * not its parent; (d) after an overlay was opened and closed by hand (where the owner's no-op came
+ * not its parent, and from another screen that opens it, if one does; (d) after an overlay was opened and closed by hand (where the owner's no-op came
  * from: the More sheet's ✕ on a phone, which since the v3.5 walk backs its entry out as back
  * would, and the account menu dismissed by a click outside on a laptop, which still leaves its
  * entry spent); and on the screens with a view control, (e) after a view change. Then (f) without
@@ -50,6 +50,8 @@ type Screen = {
   parent: string;
   /** Where one tap lands when the screen was opened from Today (the parent, unless Today is one of the screens it returns to). */
   fromToday?: string;
+  /** Another screen that opens it: one tap returns there. */
+  alsoFrom?: string;
   /** A view control on the screen: one tap that replaces its address. */
   view?: (page: Page) => Promise<void>;
 };
@@ -66,14 +68,18 @@ const STATIC_SCREENS: Screen[] = [
     // Nothing on Today opens Thresholds since the emails held back moved to Notifications (23 Dec 2026).
     "thresholds",
   ].map((section) => ({ path: `/settings/${section}`, parent: "/settings" })),
+  // The Owner's "Two-step sign-in" in Me opens it too: back to Me from there (v7.5).
+  { path: "/settings/sign-in", parent: "/settings", alsoFrom: "/me" },
   // Attention on the Owner's Today opens it: back to Today from there (owner 22 Dec 2026).
   { path: "/settings/notifications", parent: "/settings", fromToday: "/today" },
   { path: "/tasks/all", parent: "/tasks" },
   { path: "/tasks/requests", parent: "/tasks" },
   { path: "/today/people", parent: "/today" },
-  { path: "/clients/items", parent: "/today" },
+  // Under Clients; the Owner's and an Admin's Today open it too (the calm Clients, 23 Dec 2026).
+  { path: "/clients/items", parent: "/clients", fromToday: "/today" },
   { path: "/clients/items/decide", parent: "/today" },
   { path: "/me/guide", parent: "/me" },
+  { path: "/me/privacy", parent: "/me" },
   { path: "/reports/month", parent: "/reports" },
   { path: "/reports/end-of-day", parent: "/reports" },
   { path: `/reports/end-of-day/${todayIST()}`, parent: "/reports/end-of-day" },
@@ -150,7 +156,7 @@ async function recordScreen(kind: RecordKind, project: string): Promise<Screen> 
     );
     return {
       path: `/clients/${client.id}/projects/${projectId}`,
-      parent: `/clients/${client.id}/projects`,
+      parent: `/clients/${client.id}`,
       fromToday: "/today",
     };
   }
@@ -159,7 +165,10 @@ async function recordScreen(kind: RecordKind, project: string): Promise<Screen> 
     client_id: client.id,
     name: "Contact",
   });
-  return { path: `/clients/${client.id}/contacts/${contact.id}`, parent: `/clients/${client.id}` };
+  return {
+    path: `/clients/${client.id}/contacts/${contact.id}`,
+    parent: `/clients/${client.id}/about`,
+  };
 }
 
 const exactly = (path: string) => new RegExp(`^[^?#]*//[^/]+${path.replace(/[.?]/g, "\\$&")}$`);
@@ -205,7 +214,10 @@ async function tapBack(
  * backed out), on a laptop the theme menu by a click outside (its entry is left spent; the account
  * menu this used went in v3.4).
  */
-async function openAndDismissOverlay(page: Page, phone: boolean): Promise<void> {
+async function openAndDismissOverlay(page: Page, phone: boolean, parent: string): Promise<void> {
+  // This screen, not the one before it: a push changes the address first, and what is on screen
+  // until the new one arrives is settled too (red on a loaded machine, 23 Dec 2026).
+  await expect(backControl(page)).toHaveAttribute("href", parent);
   if (phone) {
     await page.locator('[data-slot="bottom-nav"] [data-nav="more"]').click();
     const sheet = page.locator('[data-slot="more-sheet"]');
@@ -256,10 +268,17 @@ async function sweep(page: Page, screen: Screen, phone: boolean, fresh: () => Pr
     await hydrated(page);
   }
 
+  // (c2) from the other screen that opens it: back there.
+  if (screen.alsoFrom) {
+    await open(page, screen.alsoFrom);
+    await drillTo(page, screen.path);
+    await tapBack(page, screen.alsoFrom, `${screen.path} (c2) from there`, screen.parent);
+  }
+
   // (d) an overlay opened and closed by hand first: still one tap (the owner's no-op).
   await open(page, screen.parent);
   await drillTo(page, screen.path);
-  await openAndDismissOverlay(page, phone);
+  await openAndDismissOverlay(page, phone, screen.parent);
   await tapBack(page, screen.parent, `${screen.path} (d) after an overlay`);
 
   // (e) a view changed first: a replace, so one tap still lands on the parent.
@@ -312,7 +331,7 @@ test.describe("without the Navigation API (an iPhone before Safari 26.2)", () =>
     await drillTo(page, "/settings/job-titles");
     await tapBack(page, "/settings", "no API: the parent");
     await drillTo(page, "/settings/job-titles");
-    await openAndDismissOverlay(page, phone);
+    await openAndDismissOverlay(page, phone, "/settings");
     await tapBack(page, "/settings", "no API, after an overlay: still one tap");
     // No overlay entry is left above the screen (the ✕ backed it out, or the back control did
     // first): the parent replaced the screen's own entry.

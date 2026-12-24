@@ -98,6 +98,8 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   upload_looks_finished: "other",
   upload_space_held: "other",
   upload_daily_limit: "other",
+  // v7.5 Q6: someone opened pages they can't see, more than 20 times yesterday (the Owner's morning note).
+  access_refusals: "other",
   // 6.5: the Owner's end-of-day report is ready (its own group: a report, not a nudge).
   eod_report_ready: "reports",
   // 6.5: the weekly digest is email only and never pushed; named so the map stays complete.
@@ -126,6 +128,8 @@ const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   carry_decided: "other",
   // 7A: the client's Admin decides unfinished items (issue #56 Q2): waiting for their decision.
   items_to_decide: "approvals",
+  // v4.16 (owner 23 Dec 2026): the client's Admin, 08:00 on a deliverable's planned day.
+  reminder_item_due_today: "reminders",
   reminder_item_overdue: "reminders",
   escalation_item_overdue: "reminders",
   escalation_cycle_undecided: "reminders",

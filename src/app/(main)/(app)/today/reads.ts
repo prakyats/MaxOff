@@ -10,7 +10,6 @@ import {
   listCurrentCycles,
   listItemRows,
   listItemStages,
-  listLastChanges,
   listMyUndated,
   listReviews,
   listSentBack,
@@ -119,14 +118,10 @@ export const readAdminClientWork = cache(async (today: ISODate, viewerId: string
   };
 });
 
-/** The own stages, reviews and last changes of the items Today shows (at most a handful). */
+/** The own stages and reviews of the items Today shows (at most a handful). */
 export async function readItemDetails(itemIds: string[]) {
-  const [stages, reviews, lastChanges] = await Promise.all([
-    listItemStages(itemIds),
-    listReviews(itemIds),
-    listLastChanges(itemIds),
-  ]);
-  return { stages, reviews, lastChanges };
+  const [stages, reviews] = await Promise.all([listItemStages(itemIds), listReviews(itemIds)]);
+  return { stages, reviews };
 }
 
 /**

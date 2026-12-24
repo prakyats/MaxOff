@@ -107,7 +107,7 @@ if (mode === "studio") {
   const missing = routesOf(source).filter(
     (route) =>
       !listed.has(route.replace(/\[\w+\]/g, "[id]")) &&
-      !/^\/($|login|forgot|set-password|auth|offline|upload|forbidden|open|\[\.\.\.)/.test(route),
+      !/^\/($|login|forgot|set-password|auth|offline|upload|forbidden|open|second-step|\[\.\.\.)/.test(route),
   );
   if (missing.length > 0) say(`Pages on nobody's list: ${missing.join(", ")}`);
   const browser = await chromium.launch();

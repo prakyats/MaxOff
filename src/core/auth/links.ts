@@ -4,8 +4,10 @@ import { createServerSupabase } from "@/core/db/server";
 
 import { sessionIpHashSalt } from "./env";
 import { parseAuthLinkParams } from "./link-params";
-import { LOGIN_PATH, SET_PASSWORD_PATH } from "./paths";
+import { LOGIN_PATH, secondStepPath } from "./paths";
+import { SET_PASSWORD_PATH } from "./second-step-paths";
 import { sessionMetaFrom } from "./request-meta";
+import { readSignInStatus } from "./sign-in-status";
 
 /**
  * Auth links (recovery, and invite since 1.3) land on `/auth/confirm?token_hash=…&type=…` and
@@ -44,19 +46,21 @@ export async function verifyAuthLink(params: {
   const userId = data.user?.id;
   if (error || !userId) return EXPIRED_LINK_PATH;
 
-  // RLS hides the row from anyone not active, so the status comes from member_self_status().
-  const { data: status, error: memberError } = await supabase.rpc("member_self_status");
-  if (memberError) throw memberError;
+  // RLS hides the row from anyone not active, so the status comes from sign_in_status().
+  const own = await readSignInStatus(supabase);
 
   // A link is the one way an invited person opens a session (WORKFLOWS §1a): no login row yet
   // (session_login() needs an active member); setPassword() accepts the invite and records the
   // login. A recovery link counts too: GoTrue confirms the auth user the first time any link is
   // opened, after which only recovery tokens can be issued, and "Forgot password" then works as
   // the self-serve way back to /set-password. Deactivated or unknown people stay out.
-  if (status === "invited") return SET_PASSWORD_PATH;
-  if (status !== "active") {
+  if (own?.status === "invited") return SET_PASSWORD_PATH;
+  // Two-step sign-in (ADR-0019): a link is no code. It is asked for first, and the login recorded then.
+  const codeFirst = secondStepPath(SET_PASSWORD_PATH);
+  if (own?.status === "owed") return codeFirst;
+  if (own?.status !== "active") {
     await supabase.auth.signOut({ scope: "local" });
-    return INACTIVE_LINK_PATH;
+    return own?.status === "ended" ? LOGIN_PATH : INACTIVE_LINK_PATH;
   }
 
   const { userAgent, ipHash } = await sessionMetaFrom(params.headers, sessionIpHashSalt());
@@ -69,5 +73,6 @@ export async function verifyAuthLink(params: {
     throw loginError;
   }
 
-  return SET_PASSWORD_PATH;
+  // Auth changes no password without the code of somebody who has one, on or off.
+  return own.code ? codeFirst : SET_PASSWORD_PATH;
 }

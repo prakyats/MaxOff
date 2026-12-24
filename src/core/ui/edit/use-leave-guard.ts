@@ -15,6 +15,7 @@ import { isLeavingClick } from "./leave-guard";
  * - **A reload or closing the tab:** the browser's own `beforeunload` prompt.
  * - **Log out:** its confirmation warns (`anyEditDirty()` in `logout-confirm.tsx`).
  * - **The back gesture** is the editor's own history layer (`useOverlayHistory`), not this hook.
+ * - **Closing the sheet the editor is in** (its ✕, the backdrop): `askUnsaved` (`ask-unsaved.ts`).
  */
 export function useLeaveGuard(dirty: boolean, onLeave: (resume: () => void) => void): void {
   const id = useId();
@@ -26,7 +27,7 @@ export function useLeaveGuard(dirty: boolean, onLeave: (resume: () => void) => v
   });
 
   useEffect(() => {
-    setEditDirty(id, dirty);
+    setEditDirty(id, dirty, (resume) => onLeaveRef.current(resume));
     if (!dirty) return;
 
     const onClick = (event: MouseEvent) => {

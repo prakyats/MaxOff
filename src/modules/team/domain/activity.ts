@@ -4,7 +4,10 @@ import { ROLE_LABELS } from "@/core/lib/role-labels";
 type ActivityEntry = {
   id: number;
   actorId: string | null;
+  /** The person whose History this is. */
+  entityId: string;
   action: string;
+  old: Record<string, unknown>;
   new: Record<string, unknown>;
   at: string;
 };
@@ -78,6 +81,23 @@ export function describeMemberActivity(
       return line("deactivated them");
     case "reactivated":
       return line("reactivated them");
+    case "second_step_on":
+      return line("turned two-step sign-in on");
+    case "second_step_off":
+      // The Owner had it off for everybody already: what went is the app they had kept.
+      if (entry.old.second_step_since === null) {
+        return line("removed their code for two-step sign-in");
+      }
+      // Their own doing, or the Owner's, who made them Crew.
+      return line(
+        entry.actorId === entry.entityId
+          ? "turned two-step sign-in off"
+          : "turned their two-step sign-in off",
+      );
+    case "second_step_reset":
+      return line("reset their two-step sign-in");
+    case "second_step_recovered":
+      return line("turned two-step sign-in off, for a lost phone");
     case "update": {
       const changed = Object.keys(entry.new);
       if (changed.includes("status")) {

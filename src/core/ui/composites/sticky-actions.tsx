@@ -26,6 +26,9 @@ const HEIGHT_VAR = "--app-sticky-actions-h";
  * order (Cancel, then Save). Before 2.9's review it kept `bg-background` there, which drew a
  * page-coloured band across the card behind the buttons (owner's check, 2026-09-26).
  *
+ * **In a sheet** (Me's "Your profile", v7.5) it is the form's last row on a phone too: the sheet
+ * sits over the bottom bar and has a bottom of its own.
+ *
  * **Room for it (phase 3 review, owner's phone walk):** while mounted it publishes its measured
  * height as `--app-sticky-actions-h` on `<html>`; below `md` the page reserves that height plus
  * the bottom bar and the safe area, and every field keeps the same scroll margin, so the last
@@ -73,6 +76,8 @@ export function StickyActions({
         "*:flex-1",
         "md:static md:z-auto md:justify-end md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none md:*:flex-none",
         "max-md:data-[keyboard=open]:hidden",
+        // In a sheet it is the form's last row on a phone too: the sheet has its own bottom.
+        "in-[[role=dialog]]:static in-[[role=dialog]]:border-0 in-[[role=dialog]]:bg-transparent in-[[role=dialog]]:p-0 in-[[role=dialog]]:shadow-none in-[[role=dialog]]:backdrop-blur-none",
         className,
       )}
     >

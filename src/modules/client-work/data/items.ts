@@ -23,7 +23,7 @@ import { allPages, byChunks, ITEM_COLUMNS, toItem } from "./projects";
  * 1000-row limit, 6A mechanics (1)); a count is a head request.
  */
 
-const ROW_SELECT = `${ITEM_COLUMNS}, project:projects!project_items_project_id_fkey!inner(name, recurrence, client_id, held_at, client:clients!projects_client_id_fkey!inner(name, admin_id, state)), cycle:project_cycles!project_items_cycle_id_fkey!inner(label, period_end)`;
+const ROW_SELECT = `${ITEM_COLUMNS}, project:projects!project_items_project_id_fkey!inner(name, recurrence, client_id, held_at, delivery_date, client:clients!projects_client_id_fkey!inner(name, admin_id, state)), cycle:project_cycles!project_items_cycle_id_fkey!inner(label, period_end)`;
 
 type Embedded = {
   project: {
@@ -31,6 +31,8 @@ type Embedded = {
     recurrence: Recurrence;
     client_id: string;
     held_at: string | null;
+    /** Absent from the project page's own read (`project_page()`), which knows its project. */
+    delivery_date?: string | null;
     client: { name: string; admin_id: string | null; state: ClientState };
   };
   cycle: { label: string | null; period_end: string | null };
@@ -47,6 +49,7 @@ function toRow(row: Parameters<typeof toItem>[0] & Embedded): ItemRow {
     clientState: row.project.client.state,
     cycleLabel: row.cycle.label,
     cyclePeriodEnd: row.cycle.period_end,
+    deliveryDate: row.project.delivery_date ?? null,
     projectHeldAt: row.project.held_at,
   };
 }
@@ -190,7 +193,7 @@ function order(a: string, b: string): number {
 
 type ClientOpenEmbedded = Embedded & {
   overdue_armed_at: string | null;
-  project: Embedded["project"] & { state: ProjectState; delivery_date: string | null };
+  project: Embedded["project"] & { state: ProjectState };
   stages: {
     id: string;
     item_id: string;
@@ -229,7 +232,6 @@ export async function listClientOpenItems(
     items: typed.map((row) => ({
       ...toRow(row),
       projectState: row.project.state,
-      deliveryDate: row.project.delivery_date,
       undatedSince: toISTDate(row.overdue_armed_at ?? row.created_at),
     })),
     // In the order `listItemStages` gives them: by group, then place.

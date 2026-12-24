@@ -3,8 +3,11 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import {
+  animationsSettled,
   hydrated,
+  layerAtCentre,
   memberIdOf,
+  openMyProfile,
   pageHeader,
   removeClientFixture,
   serviceInsert,
@@ -24,10 +27,12 @@ test.describe("the sticky save bar never covers the last field (§14.1)", () => 
   test.use({ storageState: storageStateFor("owner") });
   test.skip(({ isMobile }) => !isMobile, "the bar is fixed only below 768px");
 
+  /** A person's record, or a part of a client's About, by its heading. */
   const record = (page: Page, title: string) =>
-    page.locator('[data-slot="editable-record"]', {
-      has: page.getByRole("heading", { name: title, exact: true }),
-    });
+    page.locator(
+      '[data-slot="editable-record"], [data-slot="client-details"], [data-slot="client-own-notes"]',
+      { has: page.getByRole("heading", { name: title, exact: true }) },
+    );
 
   /** The last form control of the record, and the bar, after scrolling to the very end. */
   async function lastFieldClearsTheBar(page: Page, title: string, label: string) {
@@ -80,8 +85,52 @@ test.describe("the sticky save bar never covers the last field (§14.1)", () => 
     }).toPass();
   }
 
-  test("on /me", async ({ page }) => {
-    await check(page, "/me", "Profile");
+  test("on the welcome screen", async ({ page }) => {
+    await check(page, "/me?welcome=1", "Profile");
+  });
+
+  // Me's own profile is in a sheet (v7.5): the same row ends the form there, over no page.
+  test("in Me's profile sheet it is the form's last row, over the offline band", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/me");
+    const sheet = await openMyProfile(page);
+    await sheet.locator('[data-slot="edit-record"]').click();
+    const bar = sheet.locator('[data-slot="sticky-actions"]');
+    await expect(bar).toHaveCSS("position", "static");
+    const last = record(page, "Profile").locator("input:not([type=hidden])").last();
+    for (const scale of [100, 130, 200]) {
+      await page.evaluate((percent) => {
+        document.documentElement.style.fontSize = `${percent}%`;
+      }, scale);
+      await bar.scrollIntoViewIfNeeded();
+      await expect(async () => {
+        const [field, row, box] = await Promise.all([
+          last.boundingBox(),
+          bar.boundingBox(),
+          sheet.boundingBox(),
+        ]);
+        expect(field!.y + field!.height).toBeLessThanOrEqual(row!.y);
+        expect(row!.y + row!.height, "Save is on the sheet").toBeLessThanOrEqual(
+          box!.y + box!.height,
+        );
+      }).toPass();
+    }
+    await context.setOffline(true);
+    await expect(page.locator('[data-slot="offline-banner"]')).toBeVisible();
+    const save = sheet.locator('[data-slot="save-record"]');
+    await save.scrollIntoViewIfNeeded();
+    await animationsSettled(page);
+    expect(await layerAtCentre(save), "what is on top at Save").toBe("dialog");
+    // The sheet lies over the band, so it says why Save waits itself.
+    await expect(save).toBeDisabled();
+    await expect(sheet.locator('[data-slot="offline-line"]')).toHaveText(
+      "You're offline. Changes won't be saved until you're back online.",
+    );
+    await context.setOffline(false);
+    await expect(page.locator('[data-slot="offline-banner"]')).toHaveCount(0);
+    await expect(sheet.locator('[data-slot="offline-line"]')).toHaveCount(0);
   });
 
   test("on a person's Profile", async ({ page }, info) => {
@@ -123,6 +172,12 @@ test.describe("the sticky save bar never covers the last field (§14.1)", () => 
       await record(page, "Profile").locator('[data-slot="edit-record"]').click();
       await expect(bar(page)).toBeVisible();
     }
+    /** The bar's bottom minus the band's top (> 0: the band, two lines on a phone, covers Save). */
+    const underBand = (page: Page) =>
+      Promise.all([
+        bar(page).boundingBox(),
+        page.locator('[data-slot="offline-banner"]').boundingBox(),
+      ]).then(([barBox, band]) => barBox!.y + barBox!.height - band!.y);
     /** A person's scroll to the very end (wheel input, over real frames). */
     async function scrollToEnd(page: Page) {
       const atEnd = () =>
@@ -154,6 +209,7 @@ test.describe("the sticky save bar never covers the last field (§14.1)", () => 
         await frames(page);
         // Measured once, never scrolled again: what the person sees without touching the page.
         expect(await overlap(page), `${scale}: offline, still clear`).toBeLessThanOrEqual(0);
+        expect(await underBand(page), `${scale}: the bar above the band`).toBeLessThanOrEqual(0.5);
         await context.setOffline(false);
         await expect(page.locator('[data-slot="offline-banner"]')).toHaveCount(0);
       }
@@ -173,6 +229,7 @@ test.describe("the sticky save bar never covers the last field (§14.1)", () => 
         await frames(page);
         await scrollToEnd(page);
         expect(await overlap(page), `${scale}: offline, clear at the end`).toBeLessThanOrEqual(0);
+        expect(await underBand(page), `${scale}: the bar above the band`).toBeLessThanOrEqual(0.5);
       }
       await context.setOffline(false);
       await expect(page.locator('[data-slot="offline-banner"]')).toHaveCount(0);
@@ -196,7 +253,7 @@ test.describe("the sticky save bar never covers the last field (§14.1)", () => 
     });
   });
 
-  test("on a client's Details", async ({ page }, info) => {
+  test("on a client's About: Details, and Your notes at its very end", async ({ page }, info) => {
     const name = `Test Client Sticky (${info.project.name})`;
     await removeClientFixture(name);
     const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
@@ -204,7 +261,10 @@ test.describe("the sticky save bar never covers the last field (§14.1)", () => 
       org_id: org?.id,
       name,
       admin_id: await memberIdOf(USERS.admin.email),
+      // What they asked for, as most clients have: the notes under it start below the fold.
+      requirements: Array.from({ length: 8 }, (_, n) => `${n + 1}. Reel ${n + 1}`).join("\n"),
     });
-    await check(page, `/clients/${client.id}`, "Details");
+    await check(page, `/clients/${client.id}/about`, "Details");
+    await check(page, `/clients/${client.id}/about`, "Your notes");
   });
 });

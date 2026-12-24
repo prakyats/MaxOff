@@ -49,4 +49,4 @@ No read added, no migration, no permission change, no money. An Admin's page hol
 - The Owner's walk script, every step, as Owner, Admin and Crew, at the laptop width and at 375 px with real taps, and the read-only walk as each role, also with nobody's day started, as on staging.
 
 ## Next
-See PROGRESS for the one-line state.
+**Live 24 Dec 2026, 00:22 IST** (v4.15.0, #256, `main` 453e705e). The Owner's walk of 23 Dec: 13 of 13. The walk's own items on staging are taken back with `calm-calendar-clear`. Left over: Edit's form comes only at the click (0.4 s the first time, the same on live): its code asked for as the ⋯ opens, a small branch of its own.

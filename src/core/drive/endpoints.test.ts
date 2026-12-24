@@ -10,12 +10,12 @@ describe("Google's addresses (the e2e's fake Google is a local run's only)", () 
     expect(fakeGoogleOrigin({})).toBeNull();
   });
   it("a local run may name a fake on this machine", () => {
-    const env = { GOOGLE_API_ORIGIN_FOR_TESTS: "http://127.0.0.1:54340" };
+    const env = { GOOGLE_API_ORIGIN_FOR_TESTS: "http://127.0.0.1:24340" };
     expect(googleOrigins(env)).toEqual({
-      oauth: "http://127.0.0.1:54340",
-      api: "http://127.0.0.1:54340",
+      oauth: "http://127.0.0.1:24340",
+      api: "http://127.0.0.1:24340",
     });
-    expect(fakeGoogleOrigin(env)).toBe("http://127.0.0.1:54340");
+    expect(fakeGoogleOrigin(env)).toBe("http://127.0.0.1:24340");
   });
   it("staging and production never honour it; nor a fake elsewhere", () => {
     for (const appEnv of ["staging", "production"]) {

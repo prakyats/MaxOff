@@ -141,6 +141,7 @@ const SCREENS = [
   { path: "/settings/job-titles", role: "owner" },
   { path: "/settings/custom-fields", role: "owner" },
   { path: "/settings/expenses", role: "owner" },
+  { path: "/settings/sign-in", role: "owner" },
   { path: "/reports", role: "owner" },
   { path: "/reports/month", role: "owner" },
   // 6.5: the end-of-day reports, the list and today's live report.
@@ -231,6 +232,7 @@ const LARGE_TEXT_SCREENS = {
     "/settings/job-titles",
     "/settings/custom-fields",
     "/settings/expenses",
+    "/settings/sign-in",
     "/reports",
     "/reports/month",
     "/reports/exports",
@@ -1311,7 +1313,8 @@ test.describe("record screens meet the mobile standard (3.4)", () => {
       // 3b.4: the summary's lines and, for the Owner, the month's expense claims.
       `/people/${staff}/month`,
       `/clients/${client.id}`,
-      `/clients/${client.id}/brand`,
+      // Contacts, what they asked for, the brand, Details and the notes on one tab (the calm Clients).
+      `/clients/${client.id}/about`,
       // The client's History sheet (V5a: no Activity tab; its old path redirects here).
       `/clients/${client.id}?history=1`,
       `/clients/${client.id}/contacts/${contact.id}`,
@@ -1339,10 +1342,10 @@ test.describe("record screens meet the mobile standard (3.4)", () => {
     }
 
     // The brand's swatch and font editor (3B review), in edit mode, at 100/130/200%.
-    await page.goto(paths.find((path) => path.endsWith("/brand"))!);
+    await page.goto(paths.find((path) => path.endsWith("/about"))!);
     await expect(pageHeader(page)).toBeVisible();
     await page.waitForLoadState("networkidle");
-    await page.locator('[data-slot="edit-record"]').click();
+    await page.locator('[data-slot="client-brand"] [data-slot="edit-record"]').click();
     await expect(page.getByLabel("Colour 2 hex", { exact: true })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await expectTouchTargets(page);

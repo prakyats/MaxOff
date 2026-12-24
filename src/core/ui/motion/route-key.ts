@@ -18,8 +18,9 @@ const TAB_ROUTES: readonly { match: RegExp; key?: string }[] = [
   // A person's page (3.4, `person-nav.tsx`): Profile, and for the Owner Leave, Attendance and
   // Month (3b.4).
   { match: /^(\/people\/[^/]+)(?:\/(?:leave|attendance|month))?$/ },
-  // A client's page (3.4, `client-nav.tsx`): Overview, Projects (7.3), Brand, Activity.
-  { match: /^(\/clients\/[^/]+)(?:\/(?:projects|brand|activity))?$/ },
+  // A client's page (3.4, `client-nav.tsx`): Work and About (the calm Clients, 23 Dec 2026); the old
+  // Projects, Brand and Activity addresses redirect to it.
+  { match: /^(\/clients\/[^/]+)(?:\/(?:about|projects|brand|activity))?$/ },
 ];
 
 export function routeKey(pathname: string): string {

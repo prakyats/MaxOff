@@ -6,6 +6,7 @@ import { addISTDays, istInstant, istWeekday, todayIST } from "../src/core/time";
 
 import {
   expectBackStack,
+  hydrated,
   memberIdOf,
   pageHeader,
   removeFixturePerson,
@@ -14,6 +15,7 @@ import {
   rpcAs,
   runInstalled,
   serviceSelect,
+  serviceUpdate,
   signIn,
   storageStateFor,
   taskTypeId,
@@ -232,17 +234,31 @@ test.describe("freelancers around People, the flows", () => {
     await expect(page.locator('[data-slot="person-menu"]')).toHaveCount(0);
 
     // The new coordinator's /me lists them; the reason is never there (4A review S4).
+    await serviceUpdate(`members?id=eq.${id}`, { phone: "90000 00011" });
     await page.context().clearCookies();
     await signIn(page, who.coord2.email, PASSWORD);
     await page.goto("/me");
     const mine = page.locator('[data-slot="me-freelancers"]:visible');
     await expect(mine).toContainText(name);
     await expect(mine).not.toContainText("Pune");
+    await expect(mine.getByRole("link", { name: `Call ${name}` })).toHaveAttribute(
+      "href",
+      "tel:9000000011",
+    );
+    // The name opens since when, and the number to read; back closes it.
+    await hydrated(page);
+    await mine.getByRole("button", { name }).click();
+    const about = page.getByRole("dialog", { name });
+    await expect(about).toContainText(/since \d{1,2} [A-Z][a-z]{2} \d{4}/);
+    await expect(about.getByRole("link", { name: "90000 00011" })).toBeVisible();
+    await expect(about).toContainText("You note, update and hand in their tasks for them.");
+    await expect(about).not.toContainText("Pune");
+    await expectBackStack(page, [{ closes: about, url: /\/me$/ }]);
     // The one before looks after nobody now.
     await page.context().clearCookies();
     await signIn(page, who.coord.email, PASSWORD);
     await page.goto("/me");
-    await expect(page.getByRole("button", { name: "Edit profile" })).toBeVisible();
+    await expect(page.locator('[data-slot="me-identity"]')).toBeVisible();
     await expect(page.locator('[data-slot="me-freelancers"]')).toHaveCount(0);
   });
 

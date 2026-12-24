@@ -14,7 +14,7 @@ import type { DeviceRow } from "../push/device-list";
 /**
  * Me's device list (task 5.5, owner decision 2026-10-03, 5): every device of the member, by its
  * plain-words name, platform, last notification and, for one that stopped, why. **This device**
- * is marked and keeps "Sign out of this device" (the row above); every other device has
+ * is marked and keeps "Sign out of this device" (at the end of Me); every other device has
  * **Remove**, which stops notifications there without signing it out, behind a confirmation whose
  * red button names the device ("Remove Chrome on Android"). Never an endpoint or an id on the
  * screen: the endpoint only tells this device apart, in the browser.

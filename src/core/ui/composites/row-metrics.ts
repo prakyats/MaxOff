@@ -51,6 +51,13 @@ export const APPROVAL_ROW_WRAP = "flex-wrap";
 export const APPROVAL_ROW_WORDS = "min-w-[min(100%,10rem)] flex-1";
 export const APPROVAL_ROW_BUTTON = "ms-auto my-1.5 shrink-0 md:my-1";
 
+/**
+ * A button inside a row (Show, Call, beside Next: ‹stage›), with `size="sm"`: a 44 px target on a phone,
+ * the small control's own height from `md`. One place, so a row's buttons change together (the calm
+ * Clients, owner 23 Dec 2026).
+ */
+export const ROW_BUTTON = "h-11 shrink-0 md:h-7";
+
 /** A group on the Owner's Approvals: its heading's line, its card, and "Show all n" as its last row. */
 export const APPROVAL_LIST_HEADING =
   "flex min-h-11 flex-wrap items-center justify-between gap-3 md:mb-1 md:min-h-9";

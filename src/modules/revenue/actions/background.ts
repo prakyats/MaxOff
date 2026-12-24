@@ -3,10 +3,10 @@ import "server-only";
 import { assertPermission } from "@/core/permissions/server";
 
 import * as repo from "../data/billing";
-import { readRevenueMonth } from "../data/revenue";
+import { readClientRevenueMonth, readRevenueMonth } from "../data/revenue";
 import type { HistoryEntry } from "../domain/history";
 import { type MonthTotals, monthTotalsOf } from "../domain/today";
-import { historySchema } from "../domain/schemas";
+import { clientMonthSchema, historySchema } from "../domain/schemas";
 
 /** A page of the Billing history: its lines, and how many rows the read answered. */
 export type BillingHistoryPage = { rows: number; entries: HistoryEntry[] };
@@ -34,4 +34,16 @@ export async function readBillingHistoryPage(input: unknown): Promise<BillingHis
 export async function readTodayRevenue(): Promise<MonthTotals> {
   await assertPermission("finance.view");
   return monthTotalsOf(await readRevenueMonth(null));
+}
+
+/**
+ * One client's month for the Owner's hidden line on that client (v4.16, the calm Clients):
+ * `GET /api/revenue/client-month?client=…`, sent by Show, never with the page. zod →
+ * `assertPermission("finance.view")` (the Owner alone) → that client's lines of this month, added up
+ * by the Revenue page's own totals (one truth: the line says what the page says for the client).
+ */
+export async function readClientRevenue(input: unknown): Promise<MonthTotals> {
+  const { client } = clientMonthSchema.parse(input);
+  await assertPermission("finance.view");
+  return monthTotalsOf(await readClientRevenueMonth(client));
 }

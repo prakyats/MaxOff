@@ -133,7 +133,9 @@ test.describe("signed in", () => {
     await page.getByRole("button", { name: "Sign out" }).click();
     // Notifications stop on the device, so it asks first (task 1.5, reworded in 3b.1).
     const confirm = page.getByRole("alertdialog", { name: "Sign out of this device?" });
-    await expect(confirm).toContainText("Notifications stop reaching this device");
+    await expect(confirm).toContainText(
+      "For a lost or shared device. Notifications stop reaching this device",
+    );
     await confirm.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/login\?reason=signed_out$/);
     await expect(page.locator('[data-slot="form-alert"], [role="status"]').first()).toContainText(

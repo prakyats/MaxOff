@@ -44,7 +44,7 @@ export function LogoutDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Sign out of this device?"
-      description={`Notifications stop reaching this device until you sign in again, and you'll need your password.${hasWorkingDay ? " Your working day is not affected: End day is on your home screen." : ""}`}
+      description={`For a lost or shared device. Notifications stop reaching this device until you sign in again, and you'll need your password.${hasWorkingDay ? " Your working day is not affected: End day is on your home screen." : ""}`}
       confirmLabel="Sign out"
       onConfirm={async () => {
         // The confirmation has its own history entry (it is a layer, §14.2 a). Back it out

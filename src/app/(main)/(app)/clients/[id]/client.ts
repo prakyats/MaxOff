@@ -41,7 +41,7 @@ export const loadClient = cache(async (id: string) => {
 });
 
 /**
- * A client's work screens (7.3: the Projects tab and a project's page): the client as
+ * A client's work screens (7.3: a project's page, New project's lists): the client as
  * `loadClient` reads it, and `projects.manage` (the Owner, the client's Admin; PERMISSIONS
  * "Screens (phase 7)"). Cached per request.
  */
@@ -62,13 +62,6 @@ export const loadClientWork = cache(async (id: string) => {
 export const loadPeople = cache(async () => {
   const members = await listDirectory();
   const names = Object.fromEntries(members.map((member) => [member.id, member.fullName]));
-  // Each member's photo, from the same read (#89): the client's Admin on its page.
-  const faces = Object.fromEntries(
-    members.map((member) => [
-      member.id,
-      { id: member.id, name: member.fullName, avatarFileId: member.avatarFileId },
-    ]),
-  );
   // Only the Owner is ever shown these (`clients.manage`): a page passes them on for him alone.
   const assignees = clientAssignees(members);
   const options = members
@@ -76,9 +69,5 @@ export const loadPeople = cache(async () => {
     .map((member) => ({ id: member.id, name: member.fullName }));
   // The Owner's id: his send-back of a done item reads "Sent back", an Admin's "Reopened" (D3).
   const ownerId = members.find((member) => member.role === "owner")?.id ?? null;
-  // How a client's runner reads on the Owner's own screens: his name with "(yours)" (v3.0.1).
-  const runnerNames = ownerId
-    ? { ...names, [ownerId]: `${names[ownerId] ?? "You"} (yours)` }
-    : names;
-  return { names, faces, assignees, runnerNames, options, ownerId };
+  return { names, assignees, options, ownerId };
 });

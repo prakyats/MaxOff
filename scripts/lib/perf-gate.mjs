@@ -218,7 +218,7 @@ export const MEMBER_ROUTES = [
     roles: LEADS,
     landmark: ["template-search"],
   },
-  { name: "/me", path: "/me", roles: ALL, landmark: ["me-devices"] },
+  { name: "/me", path: "/me", roles: ALL, landmark: ["me-help"] },
   { name: "/notifications", path: "/notifications", roles: ALL, landmark: ["alerts-filter"] },
   {
     name: "a task",
@@ -234,7 +234,8 @@ export const MEMBER_ROUTES = [
     roles: LEADS,
     needs: ["client"],
     what: "client",
-    landmark: ["client-overview"],
+    // v4.21: a client's Work is "client-work"; "client-overview" stays for a baseline from before it.
+    landmark: ["client-work", "client-overview"],
   },
   {
     name: "a project",

@@ -72,6 +72,11 @@ const DRAWN_ONCE = new Set([
   "suggest-task", // one per screen: Tasks, requests, My Day, the calendar
   "add-expense", // Expenses: the empty state's or the list's, never both
   "request-leave", // the Leave header (page-actions)
+  // The client page's one summary card (checked 24 Dec 2026: its skeleton draws no button).
+  "summary-previous", // its pager, back
+  "summary-next", // its pager, forward
+  "summary-range", // its "Custom range"
+  "summary-sent-back", // its Sent back row, when it opens the sheet
 ]);
 
 /** Whether `at` sits inside a `.map(` call's parentheses in `source`. */

@@ -44,8 +44,26 @@ test.describe("production build", () => {
       for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
         expect(headers[name], `${route} ${name}`).toBe(value);
       }
+      // The full CSP, report-only for now (v7.5 Q7); its sources are unit-tested.
+      expect(headers["content-security-policy-report-only"], `${route} report-only CSP`).toMatch(
+        /^default-src 'self'; .*object-src 'none'; base-uri 'none'/,
+      );
     });
   }
+
+  test("the auth link page never carries the report-only CSP (its address holds a token)", async ({
+    request,
+  }) => {
+    // v7.5 review: a report's document-uri is the full address, token included.
+    const link = await request.get("/auth/confirm?token_hash=never-issued&type=recovery", {
+      maxRedirects: 0,
+    });
+    expect(link.headers()["content-security-policy-report-only"]).toBeUndefined();
+    expect(link.headers()["content-security-policy"]).toBe("frame-ancestors 'none'");
+    // Its neighbours still do.
+    const login = await request.get("/login", { maxRedirects: 0 });
+    expect(login.headers()["content-security-policy-report-only"]).toMatch(/^default-src 'self'/);
+  });
 
   test("/api/health reaches the database and answers ok, uncached (3c.1)", async ({ request }) => {
     const response = await request.get("/api/health", { maxRedirects: 0 });

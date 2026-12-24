@@ -4,6 +4,7 @@ import {
   followAuthLink,
   memberIdOf,
   onBaseURL,
+  openMyProfile,
   refreshTokenFrom,
   removeFixturePerson,
   signIn,
@@ -455,6 +456,7 @@ test.describe("Staff", () => {
     // Editing it is the edit pattern's own spec (2.9, e2e/edit-pattern.spec.ts), on people of
     // its own: this account is shared by every project.
     await page.goto("/me");
+    await openMyProfile(page);
     const profile = page.locator('[data-slot="editable-record"]');
     await expect(profile).toContainText("Local Staff");
     await expect(profile.getByRole("textbox")).toHaveCount(0);

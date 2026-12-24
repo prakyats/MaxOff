@@ -329,6 +329,15 @@ export async function acceptFixtureInvite(
   await rpcAs(email, password, "member_accept_invite", {});
 }
 
+/** Removes the authenticator apps a spec set up for somebody (two-step sign-in, v7.5). */
+export async function removeAuthenticators(userId: string): Promise<void> {
+  const factors = (await serviceAuth(`users/${userId}/factors`, { method: "GET" })) as
+    { id: string }[] | null;
+  for (const { id } of factors ?? []) {
+    await serviceAuth(`users/${userId}/factors/${id}`, { method: "DELETE" });
+  }
+}
+
 /** Puts a fixture person's password back after a spec changed it. */
 export async function setPasswordFor(userId: string, password: string): Promise<void> {
   await serviceAuth(`users/${userId}`, { method: "PUT", body: JSON.stringify({ password }) });
@@ -489,8 +498,8 @@ export async function resetAttendanceAndLeaveOf(email: string): Promise<void> {
   await resetAttendanceAndLeave((member as { id: string }).id);
 }
 
-/** The local stack's Mailpit (config.toml `[local_smtp]`, port 54324). */
-const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+/** The local stack's Mailpit (config.toml `[local_smtp]`, port 24324). */
+const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:24324";
 
 type MailpitSearch = { messages: Array<{ ID: string; Created: string }> };
 type MailpitMessage = { HTML: string; Text: string };
@@ -771,6 +780,24 @@ export async function calendarReady(page: Page): Promise<void> {
   // the server's HTML before their JavaScript; each part marks itself `data-live` once React owns
   // it, and until then a click on a pill or a Week row would meet no handler.
   await expect(page.locator("[data-people-part]:not([data-live])")).toHaveCount(0);
+}
+
+/** Me's "Your profile" (v7.5): the sheet its first row opens, with Edit profile and the photo. */
+export async function openMyProfile(page: Page): Promise<Locator> {
+  await hydrated(page);
+  await page.locator('[data-slot="me-identity"]').click();
+  const sheet = page.getByRole("dialog", { name: "Your profile" });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Me's Notifications sheet (v7.5): this device, the member's devices and the test. */
+export async function openMyNotifications(page: Page): Promise<Locator> {
+  await hydrated(page);
+  await page.locator('[data-slot="me-notifications"]').click();
+  const sheet = page.getByRole("dialog", { name: "Notifications" });
+  await expect(sheet).toBeVisible();
+  return sheet;
 }
 
 export async function hydrated(page: Page): Promise<void> {
@@ -1104,6 +1131,18 @@ export async function scrollByHand(page: Page, target: Locator): Promise<number>
 }
 
 /**
+ * What a person touches at the middle of `target`: the role of the layer on top there ("dialog",
+ * "alertdialog"), or null when the page, or a band over it, is.
+ */
+export async function layerAtCentre(target: Locator): Promise<string | null> {
+  return target.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const top = document.elementFromPoint(x + width / 2, y + height / 2);
+    return top?.closest('[role="dialog"], [role="alertdialog"]')?.getAttribute("role") ?? null;
+  });
+}
+
+/**
  * One tap from a list and back: `target` is tapped where it is, `opens` is where it leads, `shows`
  * checks the fact the row does not say, and Back lands on the same screen at the same place.
  */
@@ -1162,7 +1201,10 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
         })
         .filter((el, _, all) => !all.some((other) => other !== el && other.contains(el)))
         .slice(0, 5)
-        .map((el) => `${el.tagName.toLowerCase()}${el.dataset.slot ? `[${el.dataset.slot}]` : ""}`),
+        .map(
+          (el) =>
+            `${el.tagName.toLowerCase()}${el.dataset.slot ? `[${el.dataset.slot}]` : ` "${(el.textContent ?? "").trim().slice(0, 40)}"`}`,
+        ),
     };
   });
   expect(overflow.wide, "nothing reaches past either edge").toEqual([]);
@@ -1857,6 +1899,43 @@ export async function templatesTab(
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
+/** A deliverable's row on its project's page, by its exact name ("Reel 1", never "Reel 10"). */
+export const itemRow = (page: Page, title: string): Locator =>
+  page.locator('[data-slot="item-row"]').filter({ has: page.getByText(title, { exact: true }) });
+
+/** The deliverable's panel, once open. */
+export const itemPanel = (page: Page): Locator =>
+  page.locator('[data-slot="review-sheet"]:has([data-slot="item-sheet"])');
+
+/**
+ * Opens a deliverable from its row (the calm Clients, owner 23 Dec 2026): the whole row opens its
+ * panel; an Admin's row has one button beside that, so the opener is the row's first. Returned once
+ * the panel has slid in: on a laptop it comes from the right, and mid-slide it reaches past the edge.
+ */
+export async function openItem(page: Page, title: string): Promise<Locator> {
+  await itemRow(page, title).getByRole("button").first().click();
+  const panel = itemPanel(page);
+  await expect(panel).toBeVisible();
+  await animationsSettled(page);
+  return panel;
+}
+
+/** What the project's ring says ("50%: 1 of 2 deliverables done"): by the name, or by the month on a phone. */
+export const cycleRing = (page: Page): Locator =>
+  page.locator('[data-slot="cycle-ring"]').filter({ visible: true });
+
+/** The Owner's project Billing (9.2; one line since the calm Clients): its line, then its panel. */
+export const billingRow = (page: Page): Locator =>
+  page.locator('[data-slot="project-billing-row"]');
+export const billingPanel = (page: Page): Locator => page.locator('[data-slot="project-billing"]');
+
+export async function openBilling(page: Page): Promise<Locator> {
+  await billingRow(page).getByRole("button").click();
+  await expect(billingPanel(page)).toBeVisible();
+  await animationsSettled(page);
+  return billingPanel(page);
+}
+
 /**
  * New project's steps (V5b PP-forms-7: 1 Basics, 2 Deliverables & stages, 3 Preview & create):
  * Next until the dialog is on step `to`, each step waited for.
@@ -1940,4 +2019,29 @@ export async function revenueMonthsClient(name: string): Promise<void> {
     await serviceUpdate(`item_billing?item_id=eq.${item.id}`, { added: false });
     end = addISTDays(start, -1);
   }
+}
+
+/**
+ * Loses the one code file that holds `mark` on its way to the page, until told otherwise: what a tap meets
+ * when the connection dropped after the page. Needs `serviceWorkers: "block"`: the app's own service worker
+ * answers for its code past a route.
+ */
+export async function loseCode(page: Page, mark: string) {
+  let lose = true;
+  let lost = 0;
+  await page.route(/\/_next\/static\/chunks\/[^?]*\.js(\?|$)/, async (route) => {
+    const answer = await route.fetch();
+    if (!lose || !(await answer.text()).includes(mark)) return route.fulfill({ response: answer });
+    lost += 1;
+    return route.abort();
+  });
+  return {
+    /** Asked for and lost at least once. */
+    asked: () =>
+      expect.poll(() => lost, { message: "asked for after the page" }).toBeGreaterThan(0),
+    /** The connection is back. */
+    arrive: () => {
+      lose = false;
+    },
+  };
 }

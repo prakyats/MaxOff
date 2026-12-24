@@ -4,6 +4,80 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.22.0: A shorter Me, Your information, and two-step sign-in (`phase-v75b`)
+
+**Not released yet.** Expand-only migrations. Two-step sign-in is **off** until the Owner turns it on: the release changes
+nothing about how anybody signs in.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **Me is a short list:** a name and how it stands on each line, and the rest one tap in. Your photo, sign-in email, phone and
+  Edit profile open from your name; the list of your devices and the test open from Notifications.
+- **Me → Your information:** what MaxOff keeps about you, why, who sees it, how long, and what you can ask for. Five lines, each
+  opening to the rest.
+
+### What the Owner will notice
+- **Settings → Sign-in:** two-step sign-in, off until you turn it on. On, each new sign-in of yours asks for a code from an
+  authenticator app after the password. You set up your own code first; your other devices then ask you to sign in again.
+  Keep the key it shows you: a lost phone needs it. Each Admin chooses for themselves, in Me.
+- **A person's page → ⋯ → Reset two-step sign-in,** once they have set up a code: for a lost phone. Their old code stops working,
+  and they are signed out on every device, alerts too. Only their password signs them in until they turn it on again.
+- **An alert the next morning when MaxOff said no to somebody more than 20 times in a day,** to pages they opened or buttons they
+  tapped: who, and how often. Often it is an old link.
+- **Your old links to Attendance and Claims** open Approvals, or Everyone today, instead of "No access".
+
+### What Admins will notice
+- **Two-step sign-in** on Me says On or Off. Once the Owner has turned it on you may turn it on for yourself there, and off
+  again with a code. You are asked for a code only if you did. When you turn it on, your other devices ask you to sign in again.
+
+**What the Crew will notice:** the shorter Me, and Your information. Crew are never asked for a code.
+
+### What happens on its own
+- The libraries MaxOff is built on are checked for known problems on every change, and once a week.
+- From this release each browser reports what the page's safety rules would stop. It is a report only: nothing is stopped. The
+  reports are read on 31 December.
+
+## v4.21.0: The calm Clients (`calm-clients`)
+
+**Not released yet.** Release candidate: `calm-clients` at the head named in the READY FOR OWNER
+post. The Owner tags it after the phone walk (`docs/handoff/calm-clients-owner-walk-script.md`).
+
+**What ships (the Owner's approved pictures, 22 and 23 Dec 2026), for the Owner and the Admins:** the Owner reads a name and
+the one fact that decides it; an Admin reads the name, when and where, with the next step in one tap. Whatever a line leaves
+off is one tap in, with Back to the same place.
+- **Clients:** what is late comes first, then the nearest date. Each client is one line ("3 late", "Next 26 Dec"); an Admin
+  also reads how much is open and done. **All deliverables** stands under the list, with how many are late.
+- **A client has two tabs, Work and About.** The Owner's Work opens on the month's numbers, as today. Then what needs a date,
+  the five deliverables that matter most, late first, the projects, whom to call and the open tasks. An Admin's month is one
+  line ("December · 1 of 6 done", its numbers one tap in). About is everything to look up: contacts, what they asked for, the
+  brand, the details and, for the Owner, the private notes. What is empty waits under "Add details", which says how many are not added.
+- **The money, for the Owner only:** one line, "Revenue ₹ ••• of ₹ •••", hidden until Show. It always starts hidden.
+- **Nothing the live pages had is lost** (the Owner's rule, 23 Dec): a laptop's list still sorts by client, state, Admin,
+  deliverables and date, the missing dates have their own list, a project says whose it is and how it repeats, its months are tabs, and
+  finished work still says the day it was planned for.
+- **A project** is the month and one line a deliverable, late first, the finished ones folded away. Billing and Details are
+  one line each and open over the page. On an Admin's client the Owner's Select and Add deliverable are in ⋯; **on a client the
+  Owner runs, the next step, Select and Add deliverable stand on the page,** as an Admin has them.
+- **A deliverable opens at its next step:** its stage groups a line each, the one in work open, one tap ticks. Edit stages,
+  another revision round and the rest are in its ⋯.
+- **All deliverables** (it was "Client deliverables") is grouped by when they are due: Late, This week, Later, No date, On hold.
+- **New project opens at once,** and says so if its presets can't load.
+- **A reminder on the day.** At 08:00 on the day a deliverable is planned, its client's Admin gets one alert with all of that
+  day's ("3 deliverables are due today"), to mark each one done when it is delivered. It comes once, in the app and as a
+  notification, never by email. What stops it: done, closed, on hold, or the date moved. The next morning the overdue alert
+  follows, as before. For a client the Owner runs, nobody is reminded.
+- **Lighter pages:** every page of MaxOff brings 16 KB less code; the same code came three times.
+- **Fixed:** when the signed-in area itself couldn't load, "Go home" on that error screen left the person where they were; it opens
+  Today now. A deliverable marked done and reopened in the same visit came back grey, without its button, until the page was
+  read again. Back from All deliverables returns to the client it was opened from. A tap made while a page is still loading
+  opens the line it was on, and on the month's numbers it changes the month. The month's numbers say so, with Try again, when the connection drops (the whole page used to go).
+
+**What the Crew will notice:** nothing.
+
+**After the release, on its own:** the first reminders go at 08:00 the next morning, inside the job that already runs then.
+Migrations `v416_due_today_reminder` and `v416_client_month_revenue` (both expand-only: a new kind of notice, and one
+Owner-only read of one client's month; no table, column or job). Old addresses still open: a client's Projects opens Work,
+its Brand opens About.
+
 ## v4.20.0: The calm People pages (`calm-people`)
 
 **Not released yet.** After v4.19.1. It ships on its own tag after its PR run, speed gate and the Owner's walk.

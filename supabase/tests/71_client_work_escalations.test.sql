@@ -174,10 +174,11 @@ end;
 $$;
 -- v3.16 (owner 17 Dec 2026, "Dates first"): the 08:00 run also chases undated deliverables every working
 -- morning (deliverables_need_dates to the Admin, deliverables_undated_owner to the Owner after 2 working
--- days; pgTAP 153 and 184 test them). This suite's counts are of everything else the run sends.
+-- days; pgTAP 153 and 184 test them), and since v4.16 it reminds the Admin on a deliverable's planned day
+-- (reminder_item_due_today; pgTAP 225). This suite's counts are of everything else the run sends.
 create function pg_temp.dates_kinds() returns bigint language sql stable security definer as $$
   select count(*) from public.notifications
-  where kind in ('deliverables_need_dates', 'deliverables_undated_owner')
+  where kind in ('deliverables_need_dates', 'deliverables_undated_owner', 'reminder_item_due_today')
 $$;
 create function pg_temp.alerts_besides_dates(p_now timestamptz) returns integer language plpgsql security definer as $$
 declare
@@ -408,7 +409,7 @@ select is(pg_temp.n('owner'), 0::bigint, 'the Owner is not told yet: the Admin f
 
 -- E1. Then the Owner, at the first 08:00 IST 24 h after the notice ---------------------------------------------------
 select is(app.client_work_alerts(pg_temp.s(-11) - interval '1 minute'), 0, 'nothing at 07:59 IST the next day');
-select is(app.client_work_alerts(pg_temp.s(-11)), 1, 'at 08:00 IST, 24 h after the notice: the Owner');
+select is(pg_temp.alerts_besides_dates(pg_temp.s(-11)), 1, 'at 08:00 IST, 24 h after the notice: the Owner');
 select is(pg_temp.n('owner', 'escalation_item_overdue'), 0::bigint,
   'v3.1: the Owner is no longer sent the E1 escalation (the 08:00 morning message names who is behind)');
 select is((select (kind, recipient_id = pg_temp.fx('admin'), sent_at = pg_temp.s(-11))::text from public.client_work_alerts
@@ -542,7 +543,7 @@ update public.project_items set overdue_armed_at = now() - interval '30 days'
 where id in (pg_temp.fx('backr'), pg_temp.fx('backn'), pg_temp.fx('swap'));
 select pg_temp.clear();
 select is(app.client_work_alerts(pg_temp.s(-5)), 1, 'Back R and Back N: their Admin is told');
-select is(app.client_work_alerts(pg_temp.s(-4)), 1, 'and the Owner a day later');
+select is(pg_temp.alerts_besides_dates(pg_temp.s(-4)), 1, 'and the Owner a day later');
 select is(app.client_work_alerts(pg_temp.s(-3)), 1, 'Swap: its Admin (Other Admin) is told, not escalated yet');
 select is((pg_temp.last('admin2', 'reminder_item_overdue')).title, 'Overdue: Swap', 'about Swap');
 select app.cycle_create(pg_temp.project('pm'), (select old_month from t), 'schedule', null);

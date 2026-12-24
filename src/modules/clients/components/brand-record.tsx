@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 
 import { ImageUploadSheet } from "@/core/storage/components/image-upload-sheet";
@@ -30,17 +31,19 @@ import {
   BRAND_TONE_MAX,
 } from "../domain/limits";
 
+import { ClientLogo } from "./client-logo";
+import { LabelledText } from "./labelled-text";
+
 type Field = "toneOfVoice" | "brandNotes";
 
-const GROUP_LABEL = "text-muted-foreground text-sm";
-
 /**
- * A client's light brand kit (3.4, PRODUCT §4.4) through the edit pattern. **Colours are a
- * swatch list** (a chip, a name and the hex; tapping a row copies the hex) and **fonts a simple
- * list** (a name and an optional note), both edited as rows — a colour picker plus a hex field,
- * add, remove and reorder — in the same draft, Save and named-change confirmation as tone of
- * voice and brand notes (owner decision 2026-09-27, 3B review). These are the basics Staff see
- * on client-labelled tasks (`client_labels`, 4.1).
+ * A client's light brand kit (3.4, PRODUCT §4.4) through the edit pattern, one section of its About
+ * (the calm Clients, owner 23 Dec 2026): the logo with "Change logo", **the colours beside it** (a chip,
+ * a name and its code; a tap copies the code), the fonts on one line, then tone of voice and brand
+ * notes. Edit holds the logo's sheet too, and the colours and fonts as rows — a colour picker plus a hex field, add, remove and
+ * reorder — in the same draft, Save and named-change confirmation as tone of voice and brand notes
+ * (owner decision 2026-09-27, 3B review). These are the basics Staff see on client-labelled tasks
+ * (`client_labels`, 4.1).
  */
 export function BrandRecord({
   clientId,
@@ -59,16 +62,50 @@ export function BrandRecord({
     changes: (before, after) => brandChanges(possessive(clientName), before, after),
     owns: (key) => /^(colors|fonts)(\.|$)/.test(key),
     edit: ({ value, onChange, errors }) => (
-      <BrandListsEditor value={value} onChange={onChange} errors={errors} />
+      <>
+        <div className="flex flex-wrap items-center gap-4" data-slot="client-logo-editor">
+          <ClientLogo fileId={brand.logoFileId} name={clientName} size="lg" />
+          <ClientLogoEditor
+            clientId={clientId}
+            clientName={clientName}
+            hasLogo={brand.logoFileId !== null}
+          />
+        </div>
+        <BrandListsEditor value={value} onChange={onChange} errors={errors} />
+      </>
     ),
-    read: (value) => <BrandLists value={value} />,
+    read: () => null,
   };
+  const nothing =
+    brand.logoFileId === null &&
+    brand.colors.length + brand.fonts.length === 0 &&
+    !brand.toneOfVoice &&
+    !brand.brandNotes;
 
   return (
     <EditableRecord<Field, BrandDraft>
+      look="section"
+      slot="client-brand"
       title="Brand"
       subject={clientName}
       canEdit={canEdit}
+      empty={nothing && !canEdit ? "No logo, colours or fonts yet." : undefined}
+      read={
+        <BrandGlance
+          brand={brand}
+          clientName={clientName}
+          nothing={nothing}
+          logo={
+            canEdit ? (
+              <ClientLogoEditor
+                clientId={clientId}
+                clientName={clientName}
+                hasLogo={brand.logoFileId !== null}
+              />
+            ) : null
+          }
+        />
+      }
       savedMessage="Brand saved"
       extra={extra}
       fields={[
@@ -98,7 +135,7 @@ export function BrandRecord({
   );
 }
 
-async function copyHex(row: ColorRow) {
+async function copyHex(row: Pick<ColorRow, "name" | "hex">) {
   try {
     await navigator.clipboard.writeText(row.hex);
     toast.success(`Copied ${row.hex}`, { description: row.name });
@@ -107,54 +144,74 @@ async function copyHex(row: ColorRow) {
   }
 }
 
-/** Read mode: the swatch list (each row copies its hex) and the font list. */
-function BrandLists({ value }: { value: BrandDraft }) {
+/**
+ * Read mode: the logo with its own button, the colours with their codes (a tap copies one), the fonts,
+ * then the words under their labels.
+ */
+function BrandGlance({
+  brand,
+  clientName,
+  nothing,
+  logo,
+}: {
+  brand: ClientBrand;
+  clientName: string;
+  nothing: boolean;
+  /** "Change logo" / "Add logo", for whoever may edit. */
+  logo: ReactNode;
+}) {
+  const fonts = brand.fonts
+    .map((font) => (font.usage ? `${font.family} (${font.usage})` : font.family))
+    .join(", ");
   return (
-    <div className="flex flex-col gap-3 text-sm">
-      <div data-slot="brand-colors">
-        <p className={GROUP_LABEL}>Colours</p>
-        {value.colors.length === 0 ? (
-          <p className="text-muted-foreground">No colours yet</p>
-        ) : (
-          <ul className="mt-1 flex flex-col">
-            {value.colors.map((row) => (
-              <li key={row.key}>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="flex min-w-0 flex-wrap items-center gap-3">
+          <ClientLogo fileId={brand.logoFileId} name={clientName} size="lg" />
+          {logo}
+        </span>
+        {nothing ? (
+          <span className="text-muted-foreground">No logo, colours or fonts yet.</span>
+        ) : null}
+        {brand.colors.length > 0 ? (
+          <ul
+            data-slot="brand-colors"
+            aria-label="Colours"
+            className="flex min-w-0 flex-wrap gap-x-3 gap-y-1"
+          >
+            {brand.colors.map((row, index) => (
+              <li key={`${index}-${row.hex}`} className="min-w-0">
                 <button
                   type="button"
                   data-slot="brand-color"
                   aria-label={`${row.name} ${row.hex}. Copy the hex value`}
-                  onClick={() => copyHex(row)}
-                  className="pressable hover:bg-muted/60 focus-visible:ring-ring -mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-1.5 text-left outline-none focus-visible:ring-2"
+                  onClick={() => void copyHex(row)}
+                  className="pressable focus-visible:ring-ring flex min-h-11 max-w-full min-w-11 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 md:min-h-8"
                 >
                   <span
                     aria-hidden
                     data-slot="swatch"
-                    className="border-border size-8 shrink-0 rounded-md border"
+                    className="border-border size-7 shrink-0 rounded-full border"
                     style={{ backgroundColor: row.hex }}
                   />
-                  <span className="min-w-0 flex-1 font-medium break-words">{row.name}</span>
-                  <span className="text-muted-foreground shrink-0 font-mono">{row.hex}</span>
+                  <span className="flex min-w-0 flex-col text-xs">
+                    <span className="break-words">{row.name}</span>
+                    <span className="text-muted-foreground font-mono">{row.hex}</span>
+                  </span>
                 </button>
               </li>
             ))}
           </ul>
-        )}
+        ) : null}
       </div>
-      <div data-slot="brand-fonts">
-        <p className={GROUP_LABEL}>Fonts</p>
-        {value.fonts.length === 0 ? (
-          <p className="text-muted-foreground">No fonts yet</p>
-        ) : (
-          <ul className="mt-1 flex flex-col gap-2">
-            {value.fonts.map((row) => (
-              <li key={row.key} data-slot="brand-font" className="min-w-0 break-words">
-                <p className="font-medium">{row.family}</p>
-                {row.usage ? <p className="text-muted-foreground">{row.usage}</p> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {fonts ? (
+        <p data-slot="brand-fonts" className="break-words">
+          {fonts}
+          <span className="text-muted-foreground"> · fonts</span>
+        </p>
+      ) : null}
+      <LabelledText slot="brand-tone" label="Tone of voice" text={brand.toneOfVoice} />
+      <LabelledText slot="brand-notes" label="Brand notes" text={brand.brandNotes} />
     </div>
   );
 }
@@ -378,10 +435,10 @@ function BrandListsEditor({
 
 /**
  * The logo (3.3's upload protocol, kickoff 3 decision 11): ≤ 5 MB PNG / JPEG / WebP / SVG (an SVG
- * sanitised); the original is kept and the browser makes the preview lists show. Its own sheet,
- * so its red Save never sits beside the brand record's.
+ * sanitised); the original is kept and the browser makes the preview lists show. Its own sheet over
+ * the brand's Edit, saved at once by its own Save, so what was typed around it stays.
  */
-export function ClientLogoEditor({
+function ClientLogoEditor({
   clientId,
   clientName,
   hasLogo,
@@ -391,17 +448,15 @@ export function ClientLogoEditor({
   hasLogo: boolean;
 }) {
   return (
-    <div data-slot="client-logo-editor">
-      <ImageUploadSheet
-        purpose="logo"
-        title={`${clientName} logo`}
-        triggerLabel={hasLogo ? "Change logo" : "Add logo"}
-        saveLabel="Save logo"
-        removeLabel="Remove logo"
-        hasCurrent={hasLogo}
-        onSave={({ fileId }) => setClientLogo({ clientId, fileId })}
-        onRemove={() => removeClientLogo({ clientId })}
-      />
-    </div>
+    <ImageUploadSheet
+      purpose="logo"
+      title={`${clientName} logo`}
+      triggerLabel={hasLogo ? "Change logo" : "Add logo"}
+      saveLabel="Save logo"
+      removeLabel="Remove logo"
+      hasCurrent={hasLogo}
+      onSave={({ fileId }) => setClientLogo({ clientId, fileId })}
+      onRemove={() => removeClientLogo({ clientId })}
+    />
   );
 }

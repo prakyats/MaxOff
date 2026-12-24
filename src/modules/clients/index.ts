@@ -55,6 +55,7 @@ export {
   listContacts,
 } from "./data/clients";
 export { type ActivityLine, describeClientActivity } from "./domain/activity";
+export { ContactRow } from "./components/contact-row";
 export {
   activateClient,
   archiveContact,
