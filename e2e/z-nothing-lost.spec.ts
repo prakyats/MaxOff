@@ -99,6 +99,8 @@ test("a studio of its own, and its people signed in", async ({ browser, baseURL 
         menus: true,
         kinds: 1,
         deepest: 1,
+        // Half a test's time: a page that gets stuck is named, and the others are still read.
+        within: 15_000,
       }),
     ),
   );
@@ -129,11 +131,16 @@ test("nothing is gone without the owner's yes", () => {
   const moving = inMotion(istDay(), new Date(clock().getTime() + 330 * 60_000).getUTCHours());
   const removals = approvedRemovals(readFileSync(APPROVED, "utf8"));
   for (const { role, walk } of readers) {
+    const who = LABELS[role];
+    // A page this role is sent away from is on no list; once it was on one, it is gone.
+    const { warnings } = walk.found();
+    wrong.push(
+      ...warnings
+        .filter((warning) => !warning.includes(": answered with /"))
+        .map((warning) => `${who}, ${warning}`),
+    );
     for (const width of WIDTHS) {
-      const who = LABELS[role];
       const now = walk.found(width);
-      // A page this role is sent away from is on no list; once it was on one, it is gone.
-      wrong.push(...now.warnings.filter((warning) => !warning.includes(": answered with /")));
       const file = `${FOLDER}/${who}-${width}.txt`;
       const kept = existsSync(file) ? fromText(readFileSync(file, "utf8")) : { places: [] };
       const { findings, added, here } = compare({ ...now, ...kept, role, width }, now);

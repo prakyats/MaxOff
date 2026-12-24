@@ -27,13 +27,24 @@ other way … don't remove anything explicitly without asking me." A test tool; 
   the night is told, not judged (`inMotion`). Tried with the stack's clock moved to ten days and hours, every weekday
   among them: the lists are the same.
 
-## State (24 Dec 2026)
-- `pnpm check` green on main `8cdbc2f8d`; the permanent test green after it; `scripts/page-inventory.sh` run from start to
-  end on v4.10.3 against v4.11.0: the figure "My clients" had lost is found, the calendar button of Team today is not
-  reported.
+## State (24 Dec 2026, evening)
+- On main `7d6d93e9f` (v4.25.0 with its last repairs), its lists written there. Tried on fifteen days and hours with the
+  stack's clock moved, among them the first weeks of January: the same lists. The Soft look on top (`b5573ae5d`, before its
+  merge): nothing gone, only the guide's words differ.
+- Every version of the release line was read with the whole comparison, laptop and phone: nothing gone without the owner's yes.
+- The line in CLAUDE.md's Definition of Done: the owner's yes of 24 Dec 2026 ("Yes to all three", point 3, through the advisor).
+- **Goes in as the second small release of 25 Dec**, behind two-step sign-in as each person's own (advisor). On that head:
+  merge `main`, take `/settings/sign-in` out of `PAGES` (that release removes the page), `pnpm db:reset && pnpm inventory`,
+  look at the difference, `pnpm db:reset`, `pnpm check`, then ask for the push.
 - Any merge of `main` that changes a screen: `pnpm db:reset && pnpm inventory`, look at the difference, commit it,
   `pnpm db:reset`.
-- The line in CLAUDE.md's Definition of Done: the owner's yes of 24 Dec 2026 ("Yes to all three", point 3, through the advisor).
-- **Goes in after the release line** (advisor, 24 Dec), before the Soft look: merge `main`, write the lists once more, then `pnpm check`.
-- **Known fault:** the Uploads card's file and sender rows are not proved safe to press, so the big comparison lists them as
-  not opened.
+
+## Not explained
+- Once, 24 Dec, with the stack's clock moved to 9 Dec 09:30, the first group of pages ran over a test's 30 seconds, and
+  nothing said on which page. Not again since: ten whole runs and eight of that group at the same time of the same day, and
+  every other day tried. A stuck page now says its name and its step after 15 seconds: if it shows again, start there.
+
+## Known faults
+- The Uploads card's file and sender rows are not proved safe to press, so the big comparison lists them as not opened.
+- The big comparison, the calendar's Week: of two days that look alike ("8 overdue", "2 overdue") either is opened, so their
+  views can come as gone or new. By hand each opens its own day.

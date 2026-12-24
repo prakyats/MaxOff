@@ -102,6 +102,8 @@ files anybody can read, `owner`, `admin` and `crew` at 1280 and 375 px.
 - **Something is new on a page, moved or in other words:** red until the files are made again. `pnpm db:reset && pnpm inventory`,
   look at the difference, commit it, and `pnpm db:reset` once more. `pnpm inventory` refuses to write while something is
   gone without a yes. A file edited by hand to get past it shows in the pull request as deleted lines.
+- **A page got stuck** ("owner, /today: stuck for 15 seconds at coming to rest"): red, and the others are still read. The
+  step it names is where to look; a longer limit is no answer.
 - **Which pages:** every address of the app once, for every role that opens it (a unit test holds that), and of a task,
   a client and a project the states whose buttons differ most (`KEPT` in `routes.mjs`). Each is loaded once and read at
   both widths. The pages that open on this month are opened on last month or the last seven weeks, because on the 1st this

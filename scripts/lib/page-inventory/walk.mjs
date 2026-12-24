@@ -213,12 +213,13 @@ function partOf(/** @type {string[]} */ at, /** @type {{ read(text: string): str
  *   canOpen: (control: { own?: string | undefined, slot: string, name: string }) => boolean,
  *   tabs?: number, only?: RegExp | null, follow?: boolean, log?: (line: string) => void,
  *   most?: number, deepest?: number, sure?: number, kinds?: number, narrow?: number,
- *   menus?: boolean, cookies?: Record<string, string>,
+ *   menus?: boolean, cookies?: Record<string, string>, within?: number,
  * }} WalkOptions `follow`: open what the pages link to as well; `most`, `deepest`: presses a page may
  *   take and how deep; `sure`: on how many pages a sheet must say the same before it is taken to say it
  *   on the rest; `kinds`: behind the same button on many lines, so many kinds of line are opened;
  *   `menus`: only what opens a menu is pressed, and what folds a part of the page out, all of those at once; `narrow`: each page once more in a window that wide, without loading it again or pressing anything;
- *   `cookies`: what the device remembers from before ("maxoff-sidebar": "rail", the narrow menu)
+ *   `cookies`: what the device remembers from before ("maxoff-sidebar": "rail", the narrow menu);
+ *   `within`: the most ms one page may take, so that a stuck one is named with what it was at (0: no limit)
  * @typedef {{ path: string, page: string }} Listed
  */
 
@@ -258,6 +259,7 @@ export async function startWalk({
   narrow = 0,
   menus = false,
   cookies = {},
+  within = 0,
 }) {
   const phone = width < 768;
   const context = await browser.newContext({
@@ -382,6 +384,7 @@ export async function startWalk({
         async settled(calm, before) {
           const until = performance.now() + 9_000;
           while (performance.now() < until) {
+            if (page.isClosed()) throw new Error("the page is closed");
             const rest = await page
               .evaluate(comeToRest, {
                 calm,
@@ -402,12 +405,26 @@ export async function startWalk({
       for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
         const { path, page: name } = next;
         const tool = await newTool();
-        await visit(tool, path, name).catch((error) => {
+        const at = { step: "opening it" };
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let limit;
+        const read = visit(tool, path, name, at);
+        const late = new Promise((_, stop) => {
+          if (within > 0)
+            limit = setTimeout(
+              () => stop(new Error(`stuck for ${within / 1000} seconds at ${at.step}`)),
+              within,
+            );
+        });
+        await Promise.race([read, late]).catch((error) => {
           warnings.push(
             `${name}: ${String(error instanceof Error ? error.message : error).split("\n")[0]}`,
           );
         });
+        clearTimeout(limit);
         await tool.page.close();
+        // Its page is closed: a visit that was stuck ends here, and has said so above.
+        await read.catch(() => {});
       }
     };
 
@@ -569,10 +586,12 @@ export async function startWalk({
       /** @type {Tool} */ tool,
       /** @type {string} */ path,
       /** @type {string} */ where,
+      /** @type {{ step: string }} */ at,
     ) => {
       const { page } = tool;
       const started = performance.now();
       const answer = await page.goto(base + path, { waitUntil: "commit" });
+      at.step = "coming to rest";
       const mark = await tool.settled(150);
       const pattern = addressOf(path, base);
       addresses.set(where, pattern);
@@ -592,6 +611,7 @@ export async function startWalk({
         return;
       }
       // Parts that load once they come into view.
+      at.step = "scrolling through it";
       await page.evaluate(async () => {
         for (let y = 0; y < document.documentElement.scrollHeight; y += window.innerHeight) {
           window.scrollTo(0, y);
@@ -600,6 +620,7 @@ export async function startWalk({
         window.scrollTo(0, 0);
       });
       await tool.settled(100);
+      at.step = "reading it";
       const view = await readAtRest(tool, false, where);
       const shell = view.things.filter((thing) => thing.shell);
       const own = view.things.filter((thing) => !thing.shell);
@@ -615,6 +636,7 @@ export async function startWalk({
         own: new Set(spotsOf(view.things).values()),
         pressed: new Set(),
       };
+      at.step = "opening its menus";
       if (lookRound) await explore(tool, home, "every page", [], shell, [], budget);
       // A view found on the way is read; its buttons are the ones of the page it is a view of.
       const pressable = menus ? own.filter((thing) => !thing.fold) : own;
@@ -622,6 +644,7 @@ export async function startWalk({
       if (menus && listed.has(where) && (await foldOut(tool, where, view.things, places)))
         await foldIn(tool, home);
       if (narrow > 0) {
+        at.step = `reading it at ${narrow} px`;
         await page.setViewportSize({ width: narrow, height: 812 });
         await tool.settled(100);
         const small = await readAtRest(tool, false, where);
