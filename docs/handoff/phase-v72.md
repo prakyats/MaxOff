@@ -29,5 +29,8 @@ All mended, each with a test (the list is in the private notes). One word of its
 - v7.0's lint rule `maxoff/answered-action` passes as it is: the Undo of Clear Late goes through `answered()`, Start day catches a lost answer itself. **Start day must not go through `answered()`**: it tells "no answer" from an answer by the throw, and `answered()` turns it into a refusal, so the first try would be forgotten.
 - The calm People draws the Owner's days as lines (`dayLine` with his viewpoint): a cleared Late must read "Late cleared" there too, and `person-stay.tsx` keeps its place under today.
 
+## Equal reads of one page (24 Dec 2026, found by CI's speed check on PR #272)
+v7.0's 10 s limit gives every database request a signal, and Next shares no `fetch` that has one: `/calendar` read holidays, settings, the directory and the task types twice (its own, and the New task form's setup). Both use `tasks/reads.ts` now (`cache()`, once per request; `tests/shared-reads.test.ts`). Counted on every page as Owner, Admin and Crew: 153 loads, 4 with a repeated read before (all `/calendar`), 0 after. **New code:** what two parts of one page read goes through one shared reader.
+
 ## Tests
 Unit: `offline-tries`, `stay-plans`, `review`, `history`, `eod`, `day-calendar-contrast`. Browser: `eod-report.spec.ts` (a saved report's cleared Late) and `working-hours.spec.ts` (1280, 375, 430; it runs only in that project, and not between 23:56 and 00:01 IST).

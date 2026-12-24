@@ -2,14 +2,15 @@ import "server-only";
 
 import type { CurrentMember } from "@/core/auth/server";
 import { todayIST } from "@/core/time";
-import { getSettings, listHolidays } from "@/modules/settings";
 import { activeTemplates } from "@/modules/tasks";
 import type { TaskFormSetup } from "@/modules/tasks/components/task-form-dialog";
 
 import {
   readCoordinators,
   readDirectory,
+  readHolidays,
   readLabelClients,
+  readSettings,
   readTaskDefinitions,
   readTaskTemplates,
   readTaskTypes,
@@ -32,11 +33,11 @@ export async function loadTaskFormSetup(viewer: CurrentMember): Promise<TaskForm
       readCoordinators(),
       // Kickoff 4 decision 22: a label is an Active or Paused client (a draft may have no Admin).
       readLabelClients(),
-      getSettings(),
+      readSettings(),
       readTaskDefinitions(),
       readTaskTemplates(),
       // Who's on it? says when the day is a holiday (owner's walk, 19 Dec 2026).
-      listHolidays(),
+      readHolidays(),
     ]);
   const names = new Map(directory.map((member) => [member.id, member.fullName]));
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);

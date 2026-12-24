@@ -15,17 +15,16 @@ import {
   scopeFor,
 } from "@/modules/calendar";
 import { listItemRows } from "@/modules/client-work";
-import { listClientLabels } from "@/modules/clients";
 import { listLeaveBetween } from "@/modules/leave";
-import { getSettings, listHolidays } from "@/modules/settings";
-import {
-  listEventTasks,
-  listOpenTaskRowsDueBetween,
-  listTaskTypes,
-  taskTypeColor,
-} from "@/modules/tasks";
-import { listDirectory } from "@/modules/team";
+import { listEventTasks, listOpenTaskRowsDueBetween, taskTypeColor } from "@/modules/tasks";
 
+import {
+  readClientLabels,
+  readDirectory,
+  readHolidays,
+  readSettings,
+  readTaskTypes,
+} from "../tasks/reads";
 import { loadTaskFormSetup } from "../tasks/task-form-setup";
 
 import { CalendarClient } from "./calendar-client";
@@ -72,11 +71,11 @@ export default async function CalendarPage({
         istInstant(range.from, "00:00"),
         istInstant(addISTDays(range.to, 1), "00:00"),
       ),
-      listHolidays(),
-      getSettings(),
-      listDirectory(),
-      listTaskTypes(),
-      listClientLabels(),
+      readHolidays(),
+      readSettings(),
+      readDirectory(),
+      readTaskTypes(),
+      readClientLabels(),
       // The Owner reads everyone's leave; anyone else their own (RLS says the same).
       listLeaveBetween(range.from, range.to, scope === "owner" ? null : viewer.id),
       // An Admin's view of everyone; the person filter keeps the days to one person, but the

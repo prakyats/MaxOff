@@ -6,7 +6,7 @@ import { withSessionUserId } from "@/core/auth/server";
 import { listAllDefinitions } from "@/core/custom-fields/server";
 import type { ISODate } from "@/core/time";
 import { listClientLabels, listClients } from "@/modules/clients";
-import { getSettings } from "@/modules/settings";
+import { getSettings, listHolidays } from "@/modules/settings";
 import {
   countRequestsToDecide,
   listOpenTaskRows,
@@ -30,6 +30,13 @@ export const readOpenTasks = cache(listOpenTaskRows);
 export const readClientLabels = cache(listClientLabels);
 export const readOwnFreelancers = cache(listOwnFreelancerIds);
 export const readTaskTemplates = cache(listTaskTemplates);
+/**
+ * What the dialog's setup and the Calendar both read. Shared here, by name: Next no longer merges two
+ * equal reads of one page since every database request carries its 10 s limit (`core/db/timeout.ts`; a
+ * `fetch` with a signal is never shared).
+ */
+export const readSettings = cache(getSettings);
+export const readHolidays = cache(listHolidays);
 /** The week strip's one read (v2.0 X3, `own_week()`), once per request and window. */
 export const readWeekWindow = cache(listOwnWeek);
 /**
