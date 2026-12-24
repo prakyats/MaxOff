@@ -108,6 +108,13 @@ export const PAGES = [
 ];
 
 /**
+ * Pages with nothing of a role's own: signing in and its second step, the offline page, the client's
+ * upload page, a refusal, and an old address that only leads to a page on the list.
+ */
+export const NOT_LISTED =
+  /^\/($|login|second-step|forgot-password|set-password|auth|offline|upload|forbidden|open|\[\.\.\.|clients\/\[\w+\]\/(brand|projects)$)/;
+
+/**
  * The pages the permanent test keeps an eye on (`e2e/z-nothing-lost.spec.ts`): every address once for
  * every role that opens it, and of a task, a client and a project the states whose buttons differ most.
  */

@@ -6,7 +6,13 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { compare, likeness, table } from "../scripts/lib/page-inventory/compare.mjs";
 import { openerCheck, provedOpeners, routesOf } from "../scripts/lib/page-inventory/openers.mjs";
-import { inMotion, KEPT, PAGES, pagesFor } from "../scripts/lib/page-inventory/routes.mjs";
+import {
+  inMotion,
+  KEPT,
+  NOT_LISTED,
+  PAGES,
+  pagesFor,
+} from "../scripts/lib/page-inventory/routes.mjs";
 import { SCENES } from "../scripts/lib/page-inventory/scenes.mjs";
 import { approvedRemovals, fromText, toText } from "../scripts/lib/page-inventory/text.mjs";
 import {
@@ -741,10 +747,6 @@ describe("the saved inventory", () => {
 });
 
 describe("the list of pages", () => {
-  /** Pages with nothing of a role's own: signing in, the offline page, the client's upload page, a refusal. */
-  const NOT_LISTED =
-    /^\/($|login|forgot-password|set-password|auth|offline|upload|forbidden|open|\[\.\.\.)/;
-
   it("has every page of the app", () => {
     const listed = new Set(PAGES.map(([path]) => path.replace(/\?.*/, "").replace(/:\w+/g, "[]")));
     const missing = routesOf(process.cwd()).filter(

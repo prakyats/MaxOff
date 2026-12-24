@@ -21,7 +21,7 @@ import { compare, table } from "./lib/page-inventory/compare.mjs";
 import { startLock } from "./lib/page-inventory/lock.mjs";
 import { namesOf } from "./lib/page-inventory/names.mjs";
 import { openerCheck, provedOpeners, routesOf } from "./lib/page-inventory/openers.mjs";
-import { pagesFor, PAGES, ROLES, WIDTHS } from "./lib/page-inventory/routes.mjs";
+import { NOT_LISTED, pagesFor, PAGES, ROLES, WIDTHS } from "./lib/page-inventory/routes.mjs";
 import { makeRows } from "./lib/page-inventory/rows.mjs";
 import { SCENES } from "./lib/page-inventory/scenes.mjs";
 import { istDay } from "./lib/page-inventory/stack.mjs";
@@ -105,9 +105,7 @@ if (mode === "studio") {
   ];
   const listed = new Set(every.map(([path]) => path.replace(/\?.*/, "").replace(/:\w+/g, "[id]")));
   const missing = routesOf(source).filter(
-    (route) =>
-      !listed.has(route.replace(/\[\w+\]/g, "[id]")) &&
-      !/^\/($|login|forgot|set-password|auth|offline|upload|forbidden|open|second-step|\[\.\.\.)/.test(route),
+    (route) => !listed.has(route.replace(/\[\w+\]/g, "[id]")) && !NOT_LISTED.test(route),
   );
   if (missing.length > 0) say(`Pages on nobody's list: ${missing.join(", ")}`);
   const browser = await chromium.launch();
