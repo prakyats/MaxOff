@@ -1142,6 +1142,26 @@ html:has([data-slot="bulk-bar"]) {
   }
 }
 
+/* A laptop zoomed until it has the phone's layout (a 1280 px screen at 200 %): Tab stops clear of the
+ * title bar above, and of the bottom bar and what floats over it below. A mouse or a trackpad only: a
+ * phone's own keyboard and fields keep the rules above. */
+@layer base {
+  @media (max-width: 767px) and (hover: hover) and (pointer: fine) {
+    main :focus-visible {
+      scroll-margin-block: calc(var(--app-page-header-h, 2.75rem) + 0.5rem)
+        calc(
+          var(--app-bottom-nav-h) + var(--app-sticky-actions-h, 0rem) + 0.5rem +
+            var(--app-safe-bottom) + var(--app-bands-h, 0px)
+        );
+    }
+    main:has([data-slot="page-actions"]) :focus-visible {
+      scroll-margin-bottom: calc(
+        var(--app-bottom-nav-h) + 4.5rem + var(--app-safe-bottom) + var(--app-bands-h, 0px)
+      );
+    }
+  }
+}
+
 /* A screen that fits the viewport (the calendar; the owner's laptop changes and phone walk of
  * 2026-10-08). The screen marks the part that fits `data-fit-viewport="laptop"` (from `md` up: the
  * Week and Day) or `"phone"` (below `md`: every size of the phone calendar). `main` is then a
