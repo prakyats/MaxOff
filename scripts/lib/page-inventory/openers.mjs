@@ -787,42 +787,62 @@ export function provedOpeners(root) {
   const inside = new Set();
   /** @type {Set<string>} */
   const doubtfulInside = new Set();
-  const slotAround = (/** @type {ts.Node} */ el) => {
-    for (let up = el.parent?.parent; up; up = up.parent) {
-      if (!ts.isJsxElement(up)) continue;
-      const slot = attributes(up.openingElement).find(([name]) =>
-        /^(data-slot|slot)$/.test(name),
-      )?.[1];
-      if (typeof slot === "string") return slot;
-    }
-    return null;
-  };
-  /** The slots of a row whose component is told its slot: `slot="leave-row"`, wherever it is used. */
-  const slotsOf = (
-    /** @type {string} */ name,
-    /** @type {ts.Expression | string} */ value,
-    depth = 0,
-  ) => {
-    if (!/^(data-slot|slot|data-action)$/.test(name) || depth > 3) return [];
-    if (typeof value === "string") return [value];
-    if (!ts.isIdentifier(value)) return [];
+  /** The component's own prop a name stands for: `slot` in `function Row({ slot, onOpen })`. */
+  const propOf = (/** @type {ts.Expression | string | undefined} */ value) => {
+    if (value === undefined || typeof value === "string" || !ts.isIdentifier(value)) return null;
     const declaration = declarationOf(value.text, value);
     if (
       !declaration ||
       !ts.isBindingElement(declaration) ||
       !ts.isParameter(declaration.parent.parent)
     )
-      return [];
-    const component = ownerName(declaration);
-    const prop = (declaration.propertyName ?? declaration.name).getText();
-    /** @type {string[]} */
+      return null;
+    return {
+      component: ownerName(declaration),
+      prop: (declaration.propertyName ?? declaration.name).getText(),
+    };
+  };
+  /**
+   * Each slot a control can have, and whether its press there stays in the browser. A shared row is told
+   * its slot and what it opens (`<Row slot="leave-row" onOpen={…}>`), so every use is judged by its own.
+   * @type {(slot: ts.Expression | string, handlers: (ts.Expression | string)[], depth?: number) => [string, boolean][]}
+   */
+  const pressesAt = (slot, handlers, depth = 0) => {
+    if (typeof slot === "string")
+      return [[slot, handlers.every((each) => typeof each !== "string" && valueStays(each))]];
+    const told = propOf(slot);
+    if (!told || depth > 3) return [];
+    /** @type {[string, boolean][]} */
     const found = [];
     for (const use of elements) {
-      const given =
-        tagOf(use) === component && attributes(use).find(([each]) => each === prop)?.[1];
-      if (given) found.push(...slotsOf(name, given, depth + 1));
+      if (tagOf(use) !== told.component) continue;
+      const given = new Map(attributes(use));
+      const at = given.get(told.prop);
+      if (at === undefined) continue;
+      const theirs = handlers.map((each) => {
+        const handed = propOf(each);
+        return handed?.component === told.component ? given.get(handed.prop) : each;
+      });
+      // Nothing to open there: this use has no such button.
+      if (theirs.every((each) => each === undefined)) continue;
+      found.push(
+        ...pressesAt(
+          at,
+          theirs.filter((each) => each !== undefined),
+          depth + 1,
+        ),
+      );
     }
     return found;
+  };
+  /** The slot of the part a control stands in: `<li data-slot={slot}>`. */
+  const slotAround = (/** @type {ts.Node} */ el) => {
+    for (let up = el.parent?.parent; up; up = up.parent) {
+      if (!ts.isJsxElement(up)) continue;
+      const slot = attributes(up.openingElement).find(([name]) => /^(data-slot|slot)$/.test(name));
+      if (slot) return slot[1];
+    }
+    return null;
   };
   /** @type {Map<string, NamedOpener>} */
   const names = new Map();
@@ -835,15 +855,21 @@ export function provedOpeners(root) {
     why = "";
     const ok =
       !submits && handlers.every(([, value]) => typeof value !== "string" && valueStays(value));
-    for (const [name, value] of all)
-      for (const slot of slotsOf(name, value)) (ok ? slots : doubtful).add(slot);
+    const presses = handlers.map(([, value]) => value);
+    for (const [name, value] of all) {
+      if (!/^(data-slot|slot|data-action)$/.test(name)) continue;
+      for (const [slot, stays] of pressesAt(value, presses))
+        (stays && !submits ? slots : doubtful).add(slot);
+    }
     const labels = labelsOf(el);
     const hasSlot = all.some(
       ([name, value]) => /^(data-slot|slot|data-action)$/.test(name) && typeof value === "string",
     );
     if (labels.length === 0 && !hasSlot) {
       const around = slotAround(el);
-      if (around) (ok ? inside : doubtfulInside).add(around);
+      if (around !== null)
+        for (const [slot, stays] of pressesAt(around, presses))
+          (stays && !submits ? inside : doubtfulInside).add(slot);
     }
     for (const label of labels) {
       const known = names.get(label);

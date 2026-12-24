@@ -614,6 +614,7 @@ describe("buttons proved to only change the screen", () => {
     `export function Row({ onOpen }: { onOpen: () => void }) { return <button data-slot="row-open" onClick={onOpen}>Look</button>; }\n` +
       `export function Told({ slot, onOpen, children }) { return <button data-slot={slot} onClick={onOpen}>{children}</button>; }\n` +
       `export function Twice({ slot, onOpen, day }) { return <Told slot={slot} onOpen={onOpen}>{day}</Told>; }\n` +
+      `export function Line({ slot, onOpen, title }) { return <li data-slot={slot}><span><button onClick={onOpen}>{title}</button></span></li>; }\n` +
       `export function Risky({ slot, onOpen, name }) { return <button data-slot={slot} onClick={onOpen}>{name}</button>; }\n`,
   );
   file(
@@ -621,7 +622,7 @@ describe("buttons proved to only change the screen", () => {
     `import { useState } from "react";
 import { approve } from "./actions";
 import { look, save } from "./save";
-import { Risky, Row, Told, Twice } from "./ui";
+import { Line, Risky, Row, Told, Twice } from "./ui";
 export function Screen({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   const show = () => { look(); setOpen(true); };
@@ -636,6 +637,8 @@ export function Screen({ id }: { id: string }) {
     <Row onOpen={() => setOpen(true)} />
     <Told slot="claim" onOpen={() => setOpen(true)}>{id}</Told>
     <Twice slot="own-day" onOpen={() => setOpen(true)} day={id} />
+    <Line slot="item-row" onOpen={() => setOpen(true)} title={id} />
+    <Line slot="send-row" onOpen={() => approve(id)} title={id} />
     <Risky slot="opens" onOpen={() => setOpen(true)} name={id} />
     <Risky slot="approves" onOpen={() => approve(id)} name={id} />
   </div>);
@@ -656,9 +659,11 @@ export function Screen({ id }: { id: string }) {
   it("follows a row's slot through the components it is handed to", () => {
     expect(named("Parking at the mall", "claim")).toBe(true);
     expect(named("Fri 25 Dec", "own-day")).toBe(true);
-    // One use of the same row saves: none of them is pressed.
-    expect(named("Parking at the mall", "opens")).toBe(false);
+    // The same row, told to save elsewhere: only that one is left alone.
+    expect(named("Parking at the mall", "opens")).toBe(true);
     expect(named("Parking at the mall", "approves")).toBe(false);
+    expect(named("Lamp reel two", undefined, "item-row")).toBe(true);
+    expect(named("Lamp reel two", undefined, "send-row")).toBe(false);
   });
 
   it("never presses a server action, a request that writes, a submit or what it does not know", () => {
