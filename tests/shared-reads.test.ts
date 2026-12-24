@@ -39,4 +39,11 @@ describe("a page with the New task form reads nothing twice", () => {
   it.each(pages.map(({ file, text }) => [file, text]))("%s", (_, text) => {
     for (const name of plain) expect(text).not.toMatch(new RegExp(`\\b${name}\\(`));
   });
+
+  it("the Calendar reads the team once, whichever read of it: the form takes the page's own", () => {
+    const { text } = pages.find(({ file }) => file.endsWith(join("calendar", "page.tsx")))!;
+    expect(text.match(/\bread(Team|Directory)\(\)/g)).toEqual(["readTeam()", "readDirectory()"]);
+    expect(text).toMatch(/const team = scope === "owner" \? readTeam\(\) : readDirectory\(\);/);
+    expect(text).toContain("loadTaskFormSetup(viewer, team)");
+  });
 });

@@ -4,6 +4,7 @@ import type { CurrentMember } from "@/core/auth/server";
 import { todayIST } from "@/core/time";
 import { activeTemplates } from "@/modules/tasks";
 import type { TaskFormSetup } from "@/modules/tasks/components/task-form-dialog";
+import type { TeamMember } from "@/modules/team";
 
 import {
   readCoordinators,
@@ -25,11 +26,15 @@ import {
  * templates', the types' and the organisation's, from the same reads). Started by the page and handed to the dialog as a
  * promise, so the screen never waits for it.
  */
-export async function loadTaskFormSetup(viewer: CurrentMember): Promise<TaskFormSetup> {
+export async function loadTaskFormSetup(
+  viewer: CurrentMember,
+  /** The team as the page has read it already (the Owner's Calendar), so it is read once. */
+  team: Promise<readonly TeamMember[]> = readDirectory(),
+): Promise<TaskFormSetup> {
   const [types, directory, coordinators, clients, settings, definitions, templates, holidays] =
     await Promise.all([
       readTaskTypes(),
-      readDirectory(),
+      team,
       readCoordinators(),
       // Kickoff 4 decision 22: a label is an Active or Paused client (a draft may have no Admin).
       readLabelClients(),

@@ -14,7 +14,12 @@ import {
   listTaskTemplates,
   listTaskTypes,
 } from "@/modules/tasks";
-import { listCurrentCoordinators, listDirectory, listOwnFreelancerIds } from "@/modules/team";
+import {
+  listCurrentCoordinators,
+  listDirectory,
+  listMembers,
+  listOwnFreelancerIds,
+} from "@/modules/team";
 
 /**
  * The reads a task's page, the Tasks lists and the task dialog's setup share, once per request
@@ -24,6 +29,8 @@ import { listCurrentCoordinators, listDirectory, listOwnFreelancerIds } from "@/
  */
 export const readTaskTypes = cache(listTaskTypes);
 export const readDirectory = cache(listDirectory);
+/** The Owner's own read of the team (`members`): the directory's people, and when somebody left. */
+export const readTeam = cache(listMembers);
 export const readCoordinators = cache(listCurrentCoordinators);
 export const readTaskDefinitions = cache(() => listAllDefinitions("task"));
 export const readOpenTasks = cache(listOpenTaskRows);
