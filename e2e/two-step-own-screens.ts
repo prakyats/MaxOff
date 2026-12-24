@@ -43,15 +43,16 @@ export async function keyOnScreen(page: Page, press: Press = click): Promise<str
   return page.locator('[data-slot="second-step-key"]:visible').innerText();
 }
 
-/** Somebody on Me turns it on for themselves: a new key, its code, and back in Me. Returns the key. */
+/** Somebody on Me turns it on for themselves: a new key, its code, and back in the Me they left. Returns the key. */
 export async function turnOnFromMe(page: Page, press: Press = click): Promise<string> {
+  const me = page.url();
   await press(twoStepLine(page));
-  await expect(page).toHaveURL(/\/second-step\?setup=1$/);
+  await expect(page).toHaveURL(/\/second-step\?setup=1(&|$)/);
   await codeScreen(page, "Set up two-step sign-in");
   const key = await keyOnScreen(page, press);
   await codeBox(page).fill(codeFrom(key));
   await press(page.getByRole("button", { name: "Turn on" }));
-  await expect(page).toHaveURL(/\/me$/);
+  await expect(page).toHaveURL(me);
   await expect(twoStepLine(page)).toHaveText("Two-step sign-inOn");
   return key;
 }
