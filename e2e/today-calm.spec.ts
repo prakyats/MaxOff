@@ -193,9 +193,9 @@ test.describe("the Owner", () => {
     await tapAndBack(page, page.locator('[data-slot="today-attendance-row"] a'), {
       opens: /\/today\/people$/,
       shows: async () => {
-        await expect(
-          page.locator('[data-slot="board-row"]').filter({ hasText: PEOPLE.anika }),
-        ).toContainText("“Flat tyre on the bridge”");
+        // By their id: the row says the first name (owner 23 Dec 2026).
+        const anikas = page.locator(`[data-slot="people-board"] li[data-member="${ids.anika}"]`);
+        await expect(anikas).toContainText(/^A.*Anika.*Late \d/);
       },
     });
     await expectNoHorizontalScroll(page);
@@ -1113,7 +1113,8 @@ test.describe("a block of Today's whose file does not load", () => {
           end_date: addISTDays(today, from + 1),
         });
       }
-      const file = 'heading:"Leave"';
+      // The group's own words in the built file; its heading is chosen there (a person's page says "Needs you").
+      const file = 'id:"leave",heading';
       await openToday(page, info);
       await expect(approvalRow(page, "Chitra")).toBeVisible();
 

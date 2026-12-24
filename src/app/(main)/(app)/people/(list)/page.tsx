@@ -21,6 +21,7 @@ import { taskTypeColor } from "@/modules/tasks";
 
 import { readTaskTypes } from "../../tasks/reads";
 
+import { peopleHelp } from "./header";
 import { peopleDays } from "./people-days";
 
 export const metadata: Metadata = { title: "People" };
@@ -45,7 +46,7 @@ export default async function PeoplePage({
   startEarly(full, directory, titles, coordinatorIds);
   const [viewer, params] = await Promise.all([requirePermission("team.view"), searchParams]);
   const canManage = can(viewer.role, "team.manage");
-  // v6.5 S3 (plan unit 13, approved 20 Dec 2026): an Admin's Today in words and Next booked, from
+  // v6.5 S3 (plan unit 13, approved 20 Dec 2026): an Admin's Today and Next booked, from
   // member_availability() for today (as the Team today card), member_people_glance() (the next
   // booking however far ahead, and the day someone on leave is back) and the task types (a
   // booking's colour), read with the list in one wave (availability.view: never a title, client
@@ -95,16 +96,11 @@ export default async function PeoplePage({
     archived: archived_at !== null,
   }));
 
-  const description = canManage
-    ? "Add employees and freelancers, set roles and job titles, deactivate or reactivate."
-    : "Everyone on the team, with their role and job title.";
-
   return (
     <>
       <PageHeader
         title="People"
-        description={description}
-        help={description}
+        help={peopleHelp(canManage)}
         actions={
           canManage ? (
             <AddPersonDialog jobTitles={jobTitles} coordinators={coordinatorOptions(members)} />

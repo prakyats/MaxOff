@@ -20,7 +20,6 @@ export {
   listEarlyLeaveRequests,
 } from "./data/hours";
 export {
-  boardHoursDetail,
   canSetStayUntil,
   earlyLeavePreviewDetail,
   type EarlyLeaveRequest,
@@ -32,13 +31,12 @@ export {
 } from "./domain/hours";
 export { addMonths, historyMonth, monthLabel, monthOf, monthRange } from "./domain/months";
 export {
-  PeopleBoard,
-  PersonRowsSkeleton,
   PersonTodayLine,
   PersonTodayLineSkeleton,
   TodayAttendanceRow,
   TodayAttendanceRowSkeleton,
 } from "./components/today-board";
+export { PeopleBoard, PeopleBoardSkeleton } from "./components/people-board";
 export {
   countPendingDays,
   getTodayPeople,

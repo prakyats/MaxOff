@@ -9,6 +9,7 @@ import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
+import { APPROVAL_ROW_BUTTON } from "@/core/ui/composites/row-metrics";
 import { Button } from "@/core/ui/primitives/button";
 import {
   Dialog,
@@ -30,7 +31,8 @@ import { LEAVE_REASON_MAX_LENGTH } from "../domain/limits";
 /**
  * The Owner grants comp leave to a person at any time, independent of any note (PRODUCT §4.3a,
  * decision 14): ½ or 1 day, with an optional note the person sees. The credit expires at the end
- * of this month. `strong` opens the dialog; the commit inside is the layer's one red button.
+ * of this month. "Grant" stands on the comp leave line, which says what is granted, outlined: it opens the
+ * dialog, whose commit is the layer's one solid button.
  */
 export function GrantCompLeaveButton({ memberId, name }: { memberId: string; name: string }) {
   const router = useRouter();
@@ -89,13 +91,14 @@ export function GrantCompLeaveButton({ memberId, name }: { memberId: string; nam
   return (
     <>
       <Button
-        variant="approve"
+        variant="secondary"
         opens
-        size="sm"
         onClick={() => close(true)}
         data-slot="grant-comp-leave"
+        aria-label="Grant comp leave"
+        className={APPROVAL_ROW_BUTTON}
       >
-        Grant comp leave
+        Grant
       </Button>
       <Dialog open={open} onOpenChange={(next) => close(next)}>
         <DialogContent data-slot="grant-comp-leave-dialog">

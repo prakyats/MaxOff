@@ -1,63 +1,38 @@
 "use client";
 
-import { ClockIcon, ListChecksIcon } from "lucide-react";
+import { ClockIcon } from "lucide-react";
 
 import { cn } from "@/core/lib/utils";
 import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { formatTime, type ISODate } from "@/core/time";
 
-import { type CalendarDay, type CalendarScope, EMPTY_DAY, isEmptyDay } from "../domain/calendar";
-import { besideCrew, type CrewDay, crewSaysSomething, nothingBesideCrew } from "../domain/crew";
+import { type CalendarDay, EMPTY_DAY, isEmptyDay } from "../domain/calendar";
 import { agendaEvents, agendaTime } from "../domain/laptop";
 import { DoneTick, DUE_TONE, DueIcon, TypeDot, typeTint } from "./calendar-chip";
-import { ClientItemsList } from "./client-items-list";
-import { CrewSections } from "./crew-sections";
 import { AllDayChips, eventLink } from "./day-detail";
 
 /**
- * The laptop's day popup body (a Month day, a Week heading or a "Due · N"; the owner's
+ * The Crew's day in the laptop's popup (a Month day, a Week heading or a "Due · N"; the owner's
  * 2026-10-08 laptop changes to decision 25 D): no timeline, a compact agenda. The holiday, the
  * weekly off and leave on one line; the events in time order, one chip each in the month's look
  * (PP-calendar-8, V5b: `calendar-chip`, title first, "Brand reel · 11:49 am – 3:49 pm · Asha, Ravi ·
- * Acme", the client last so it is the first thing cut), each opening its task; "Due · N" and its
- * tasks as amber chips (red overdue); the day's deliverables as the same chips (done: dimmed, ✓); then, for the Owner and Admins since
- * v6.0, the Crew (`CrewSections`: "Busy · n" as a table of name · type · time · booked by, "On
- * leave" and "Free"; "Everyone is available" only when nobody is busy or on leave), with approved
- * leave said there once and only a leave request kept as a chip. The dialog pins the day's
- * buttons in its footer and scrolls this body only when the day is very full.
+ * Acme"), each opening its task; "Due · N" and its tasks as amber chips (red overdue). Every line in full,
+ * wrapped: the month's chips are cut to one line, the popup is where they are read whole. The dialog pins the
+ * day's buttons in its footer and scrolls this body only when the day is very full. The Owner and Admins have
+ * `CalmDay` there.
  */
-export function DayAgenda({
-  day,
-  today,
-  scope,
-  crew,
-}: {
-  day: CalendarDay;
-  today: ISODate;
-  scope: CalendarScope;
-  /** The Crew on the day (the Owner and Admins); null for Crew. */
-  crew: CrewDay | null;
-}) {
+export function DayAgenda({ day, today }: { day: CalendarDay; today: ISODate }) {
   const events = agendaEvents(day);
-  // With the Crew under it, approved leave is its "On leave"; a request keeps its chip.
-  const shown = crew ? besideCrew(day) : day;
-  const hasAllDay = day.holiday !== null || day.weeklyOff || shown.leave.length > 0;
+  const hasAllDay = day.holiday !== null || day.weeklyOff || day.leave.length > 0;
   const tone = day.date < today ? "overdue" : "due";
-  // The Owner's and Admins' popup is in two parts (SCOPE §6): "Tasks · n", then "Client work · n"
-  // grouped by client, then who is away; Crew's is unchanged. Every line in full, wrapped: the
-  // month's chips are cut to one line, the popup is where they are read whole.
-  const split = scope !== "staff";
-  const tasks = day.events.length + day.due.length;
   return (
     <section
       aria-label="The day"
       data-slot="calendar-agenda"
       data-date={day.date}
-      // Every part wraps to the popup's width and never widens it, except the Busy table, whose
-      // one-line rows set it (owner, 19 Dec 2026: the width follows the content, up to 720 px).
-      className="flex min-w-0 flex-col gap-3 [&>*]:[contain:inline-size] [&>[data-slot=calendar-bookings]]:[contain:none]"
+      className="flex min-w-0 flex-col gap-3"
     >
-      {(crew ? nothingBesideCrew(day) && !crewSaysSomething(crew) : isEmptyDay(day)) ? (
+      {isEmptyDay(day) ? (
         <p data-slot="calendar-empty-day" className="text-muted-foreground text-sm">
           {EMPTY_DAY}
         </p>
@@ -65,18 +40,8 @@ export function DayAgenda({
       {hasAllDay ? (
         <div data-slot="calendar-all-day" className="flex flex-wrap items-center gap-1.5">
           {/* Each person's photo beside their leave, as the day sheet's (V5b-D, #89). */}
-          <AllDayChips day={shown} today={today} dueAsChip={false} events={false} avatars />
+          <AllDayChips day={day} today={today} dueAsChip={false} events={false} avatars />
         </div>
-      ) : null}
-      {split && tasks > 0 ? (
-        <h3
-          id={`agenda-${day.date}-tasks`}
-          data-slot="calendar-tasks-title"
-          className="flex items-center gap-1.5 text-sm font-semibold"
-        >
-          <ListChecksIcon className="text-muted-foreground size-4" aria-hidden />
-          Tasks <span className="text-muted-foreground font-medium">· {tasks}</span>
-        </h3>
       ) : null}
       {events.length > 0 ? (
         <ul aria-label="Events" data-slot="calendar-agenda-events" className="flex flex-col gap-1">
@@ -106,19 +71,17 @@ export function DayAgenda({
       ) : null}
       {day.due.length > 0 ? (
         <section
-          aria-labelledby={split ? `agenda-${day.date}-tasks` : `agenda-${day.date}-due`}
+          aria-labelledby={`agenda-${day.date}-due`}
           data-slot="calendar-due-list"
           className="flex flex-col gap-1"
         >
-          {split ? null : (
-            <h3
-              id={`agenda-${day.date}-due`}
-              className="flex items-center gap-1.5 text-sm font-semibold"
-            >
-              <ClockIcon className="text-muted-foreground size-4" aria-hidden />
-              Due · {day.due.length}
-            </h3>
-          )}
+          <h3
+            id={`agenda-${day.date}-due`}
+            className="flex items-center gap-1.5 text-sm font-semibold"
+          >
+            <ClockIcon className="text-muted-foreground size-4" aria-hidden />
+            Due · {day.due.length}
+          </h3>
           <ul className="flex flex-col gap-1">
             {day.due.map((item) => (
               <li key={item.id} className="min-w-0">
@@ -146,22 +109,6 @@ export function DayAgenda({
             ))}
           </ul>
         </section>
-      ) : null}
-      {day.items.length > 0 ? (
-        <ClientItemsList
-          items={day.items}
-          headingId={`agenda-${day.date}-items`}
-          late={day.date < today}
-        />
-      ) : null}
-      {crew ? (
-        <CrewSections
-          crew={crew}
-          look="table"
-          headingId={`agenda-${day.date}-people`}
-          dayOff={day.weeklyOff ? "Weekly off" : day.holiday}
-          dayOffSaidAbove
-        />
       ) : null}
     </section>
   );

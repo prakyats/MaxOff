@@ -336,24 +336,23 @@ export function lateToday(rows: readonly HoursToday[]): number {
   return rows.filter((row) => row.rulesOn && row.lateMinutes !== null).length;
 }
 
-/** A board row's working-hours words: "Late 22 min · “Traffic”", "Stay until 8:00 pm". */
-export function boardHoursDetail(row: HoursToday | undefined): string | null {
-  if (!row || !row.rulesOn) return null;
-  const parts: string[] = [];
-  if (row.lateMinutes !== null) {
-    parts.push(
-      row.lateReason
-        ? `${lateChip(row.lateMinutes)} · “${row.lateReason}”`
-        : lateChip(row.lateMinutes),
-    );
-  }
-  if (row.stayUntil) parts.push(`Stay until ${timeOf(row.stayUntil)}`);
+/**
+ * A board row's working-hours words: what is worth a look (`marked`: "Late 22 min", "Asked to leave early"),
+ * and what is only so (`quiet`: "Stay until 8 pm", "Stayed past end time"). Why someone was late is on their
+ * day, one tap in.
+ */
+export function hoursWords(row: HoursToday | undefined): { quiet: string[]; marked: string[] } {
+  const quiet: string[] = [];
+  const marked: string[] = [];
+  if (!row || !row.rulesOn) return { quiet, marked };
+  if (row.lateMinutes !== null) marked.push(lateChip(row.lateMinutes));
+  if (row.stayUntil) quiet.push(`Stay until ${timeOf(row.stayUntil)}`);
   // Today no longer counts these (owner 22 Dec 2026): the person's own row says it.
-  if (row.endedAfterEnd) parts.push("Stayed past end time");
-  if (row.earlyLeaveState === "waiting") parts.push("Asked to leave early");
-  else if (row.earlyLeaveState === "left_unanswered") parts.push("Left early, not answered");
-  else if (row.earlyLeaveState === "approved") parts.push("Left early, approved");
-  return parts.length > 0 ? parts.join(" · ") : null;
+  if (row.endedAfterEnd) quiet.push("Stayed past end time");
+  if (row.earlyLeaveState === "waiting") marked.push("Asked to leave early");
+  else if (row.earlyLeaveState === "left_unanswered") marked.push("Left early, not answered");
+  else if (row.earlyLeaveState === "approved") quiet.push("Left early, approved");
+  return { quiet, marked };
 }
 
 /** Whether "Stay until" can be set for this person now: started, not ended, rules on. */

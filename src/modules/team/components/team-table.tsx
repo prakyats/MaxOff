@@ -1,8 +1,14 @@
 "use client";
 
-import type { ColumnDef } from "@tanstack/react-table";
-import { MoreHorizontalIcon, PencilIcon, UsersIcon } from "lucide-react";
-import { type MouseEvent, useMemo } from "react";
+import type { ColumnDef, Table } from "@tanstack/react-table";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  MoreHorizontalIcon,
+  PencilIcon,
+  UsersIcon,
+} from "lucide-react";
+import { Fragment, type MouseEvent, useMemo } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { KeepTogether } from "@/core/ui/composites/keep-together";
@@ -10,6 +16,7 @@ import { formatIST } from "@/core/time";
 import { DataTable, type MobileCard } from "@/core/ui/composites/data-table";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
+import { LeaveWaiting } from "@/core/ui/composites/leave-waiting";
 import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { StatusBadge, StatusDot } from "@/core/ui/composites/status-badge";
@@ -44,6 +51,13 @@ function faceOf(member: TeamMember): AvatarPerson {
   return { id: member.id, name: member.fullName, avatarFileId: member.avatarFileId };
 }
 
+/** The Name column's id. */
+const NAME = "fullName";
+
+function sinceOf(member: TeamMember): string {
+  return member.joinedAt ?? member.invitedAt ?? member.createdAt;
+}
+
 /** A freelancer was added, not invited or joined (ADR-0013: no login). */
 function sinceWord(member: TeamMember): string {
   if (member.engagement === "freelance") return "Added";
@@ -58,40 +72,56 @@ function editOnArrival(event: MouseEvent, memberId: string): void {
 
 /**
  * The Name cell's second line (PP-people-1): the job title and a freelancer's coordinator, or
- * nothing; never the role again (the Role column says it).
+ * nothing; never the role again (the Role column says it). In the order of joining, the day too
+ * ("Video Editor · joined 5 Oct 2026").
  */
-function nameLine(member: TeamRow): string | null {
+function nameLine(member: TeamRow, withDay: boolean): string | null {
   const parts = [
     member.jobTitle,
     member.coordinatorName ? `with ${member.coordinatorName}` : null,
+    withDay
+      ? `${sinceWord(member).toLowerCase()} ${formatIST(sinceOf(member), "d MMM yyyy")}`
+      : null,
   ].filter((part): part is string => Boolean(part));
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /**
- * An Admin's day for a person on People (v6.5 S3, approved 20 Dec 2026), worked out by the page:
- * Today in words ("Shoot 2 – 4 pm · booked by you" with its type's colour, "Free all day", "On
- * leave · back Wed 23", "Half day", "Leave requested") and Next booked ("Wed 23 · Shoot 11 am – 1
- * pm · booked by Owner"). Either may be absent: "—" in the table, left out on a
- * phone. A person with neither (a freelancer, owner 20 Dec 2026) has no entry.
+ * An Admin's day for a person on People (v6.5 S3, approved 20 Dec 2026; calmer since 23 Dec 2026), worked out
+ * by the page: Today in words ("2 – 4 pm · booked by you" with its type's colour, "Free all day", "On
+ * leave · back Wed 23", "Half day") and Next booked ("Wed 23 · 11 am – 1 pm · booked by Owner"). Either may be
+ * absent: "—" in the table, left out on a phone. `waiting`: they asked for leave today and the Owner has not
+ * decided it. A person with none of these (a freelancer, owner 20 Dec 2026) has no entry.
  */
 export type PeopleDay = {
   today: {
     text: string;
-    kind: "booked" | "free" | "away" | "requested";
+    kind: "booked" | "free" | "away";
     /** A booking's type colour, for its dot; null for anything else. */
     color: string | null;
+    /** The type itself, on hover and to a screen reader. */
+    typeName: string | null;
   } | null;
-  next: string | null;
+  next: { text: string; typeName: string | null } | null;
+  waiting: boolean;
 };
 
-/** The colour of a Today line: free in green, a waiting request in amber (v6.0), away muted. */
+/** The colour of a Today line: free in green, away muted. */
 const TODAY_TEXT: Record<NonNullable<PeopleDay["today"]>["kind"], string> = {
   booked: "text-foreground",
   free: "text-success",
   away: "text-muted-foreground",
-  requested: "text-attention",
 };
+
+/** A booking's words, its kind on hover and to a screen reader (owner 20 Dec 2026). */
+function BookingWords({ text, typeName }: { text: string; typeName: string | null }) {
+  return (
+    <span className="min-w-0" title={typeName ?? undefined}>
+      {typeName ? <span className="sr-only">{typeName} </span> : null}
+      <KeepTogether text={text} />
+    </span>
+  );
+}
 
 /** A Today line, wrapping, led by a booking's type-colour dot. */
 function TodayLine({ today }: { today: NonNullable<PeopleDay["today"]> }) {
@@ -108,9 +138,81 @@ function TodayLine({ today }: { today: NonNullable<PeopleDay["today"]> }) {
           style={{ backgroundColor: today.color }}
         />
       ) : null}
-      <span className="min-w-0">
-        <KeepTogether text={today.text} />
-      </span>
+      <BookingWords text={today.text} typeName={today.typeName} />
+    </span>
+  );
+}
+
+/** The orders the list has beside its own, by the column that sorts them. */
+const NAME_ORDER = "name";
+const STATUS_ORDER = "status";
+const JOINED_ORDER = "since";
+const SORT_ONLY = [NAME_ORDER, STATUS_ORDER, JOINED_ORDER];
+
+/**
+ * The Name heading's words (owner 23 Dec 2026): the Status and Since columns are gone from the table, and
+ * their orders stay as quiet words: "Name · Status · Joined". The one in use is plain, with its arrow; a
+ * second tap turns it round. **Name** is the list's own order (the Owner, then who is active, by name); from
+ * there it goes A to Z, then Z to A.
+ */
+function OrderWords({ table, joined }: { table: Table<TeamRow>; joined: boolean }) {
+  const [sorted] = table.getState().sorting;
+  const order = (id: string, label: string, firstDesc: boolean) => {
+    const on = sorted?.id === id;
+    return {
+      id,
+      label,
+      on,
+      desc: on && sorted.desc,
+      next: [{ id, desc: on ? !sorted.desc : firstDesc }],
+    };
+  };
+  const others = [
+    order(STATUS_ORDER, "Status", false),
+    // The newest first.
+    ...(joined ? [order(JOINED_ORDER, "Joined", true)] : []),
+  ];
+  const byName = order(NAME_ORDER, "Name", false);
+  const words = [
+    {
+      ...byName,
+      on: byName.on || !sorted,
+      // From another order (Role's own heading too), back to the list's own; past Z to A, too.
+      next: sorted && (!byName.on || byName.desc) ? [] : byName.next,
+      arrow: byName.on,
+    },
+    ...others.map((other) => ({ ...other, arrow: other.on })),
+  ];
+  return (
+    <span data-slot="people-order" className="inline-flex flex-wrap items-center gap-x-1.5">
+      {words.map(({ id, label, on, desc, next, arrow }, index) => (
+        <Fragment key={id}>
+          {index > 0 ? (
+            <span aria-hidden className="text-muted-foreground">
+              ·
+            </span>
+          ) : null}
+          <button
+            type="button"
+            aria-pressed={on}
+            aria-label={`Order by ${label.toLowerCase()}${arrow ? (desc ? ", descending" : ", ascending") : ""}`}
+            onClick={() => table.setSorting(next)}
+            className={cn(
+              "pressable-row hover:text-foreground focus-visible:ring-ring -mx-1 inline-flex items-center gap-1 rounded px-1 outline-none focus-visible:ring-2",
+              !on && "text-muted-foreground font-normal",
+            )}
+          >
+            {label}
+            {arrow ? (
+              desc ? (
+                <ArrowDownIcon className="size-3.5" aria-hidden />
+              ) : (
+                <ArrowUpIcon className="size-3.5" aria-hidden />
+              )
+            ) : null}
+          </button>
+        </Fragment>
+      ))}
     </span>
   );
 }
@@ -167,35 +269,46 @@ export function TeamTable({
   const columns = useMemo<ColumnDef<TeamRow>[]>(() => {
     const base: ColumnDef<TeamRow>[] = [
       {
-        accessorKey: "fullName",
-        header: "Name",
-        cell: ({ row }) => (
-          // PP-people-2: the name carries the weight; the line under it is muted. The person's
-          // photo leads the row (V5b-D). The name and its line wrap (`whitespace-normal`): the
-          // cells are `nowrap`, so a long name, a coordinator's line and the status chip's dot
-          // made the laptop table wider than its card, which clips it, and the row's ⋯ sat past
-          // the card's edge, out of reach (CI run 39889591399, team.spec).
-          <div className="flex min-w-0 items-center gap-3 whitespace-normal">
-            <PersonAvatar person={faceOf(row.original)} size={40} />
-            <div className="min-w-0">
-              {opensPersonPage(viewer, row.original) ? (
-                <DrillLink
-                  href={`/people/${row.original.id}`}
-                  className="block font-semibold break-words underline-offset-4 hover:underline"
-                >
-                  {row.original.fullName}
-                </DrillLink>
-              ) : (
-                <p className="font-semibold break-words">{row.original.fullName}</p>
+        id: NAME,
+        accessorFn: (member) => member.fullName,
+        // Its words sort, not the heading as a whole: a button each, never inside the table's own.
+        enableSorting: false,
+        header: ({ table }) => <OrderWords table={table} joined={viewer.canManage} />,
+        ...(days ? {} : { size: 360 }),
+        cell: ({ row, table }) => {
+          const line = nameLine(row.original, table.getState().sorting[0]?.id === JOINED_ORDER);
+          return (
+            // PP-people-2: the name carries the weight; the line under it is muted. The person's
+            // photo leads the row (V5b-D). The name and its line wrap (`whitespace-normal`): the
+            // cells are `nowrap`, so a long name, a coordinator's line and the status chip's dot
+            // made the laptop table wider than its card, which clips it, and the row's ⋯ sat past
+            // the card's edge, out of reach (CI run 39889591399, team.spec).
+            <div className="flex min-w-0 items-center gap-3 whitespace-normal">
+              <PersonAvatar person={faceOf(row.original)} size={40} />
+              <div className="min-w-0">
+                {opensPersonPage(viewer, row.original) ? (
+                  <DrillLink
+                    href={`/people/${row.original.id}`}
+                    className="block font-semibold break-words underline-offset-4 hover:underline"
+                  >
+                    {row.original.fullName}
+                    {days?.[row.original.id]?.waiting ? <LeaveWaiting /> : null}
+                  </DrillLink>
+                ) : (
+                  <p className="font-semibold break-words">{row.original.fullName}</p>
+                )}
+                {line ? <p className="text-muted-foreground text-xs break-words">{line}</p> : null}
+              </div>
+              {/* Only what is not ordinary: invited, or deactivated (owner 23 Dec 2026). */}
+              {row.original.status === "active" ? null : (
+                <StatusBadge
+                  status={row.original.status}
+                  label={STATUS_LABELS[row.original.status]}
+                />
               )}
-              {nameLine(row.original) ? (
-                <p className="text-muted-foreground text-xs break-words">
-                  {nameLine(row.original)}
-                </p>
-              ) : null}
             </div>
-          </div>
-        ),
+          );
+        },
       },
       {
         accessorKey: "role",
@@ -204,14 +317,12 @@ export function TeamTable({
         cell: ({ row }) => roleLabel(row.original),
         size: 110,
       },
+      { id: NAME_ORDER, accessorFn: (member) => member.fullName },
       {
-        accessorKey: "status",
-        header: "Status",
-        cell: ({ row }) => (
-          <StatusBadge status={row.original.status} label={STATUS_LABELS[row.original.status]} />
-        ),
-        size: 120,
+        id: STATUS_ORDER,
+        accessorFn: (member) => STATUS_LABELS[member.status],
       },
+      { id: JOINED_ORDER, accessorFn: sinceOf },
     ];
     if (days) {
       // The cells wrap (`whitespace-normal`): a long booking line never widens the table past its
@@ -229,19 +340,19 @@ export function TeamTable({
               </div>
             );
           },
-          size: 220,
+          size: 270,
         },
         {
           id: "next-booked",
           header: "Next booked",
-          accessorFn: (member) => days[member.id]?.next ?? "",
+          accessorFn: (member) => days[member.id]?.next?.text ?? "",
           cell: ({ row }) => {
             const next = days[row.original.id]?.next;
             return (
               <div className="break-words whitespace-normal" data-slot="people-next-cell">
                 {next ? (
                   <span data-slot="people-next">
-                    <KeepTogether text={next} />
+                    <BookingWords {...next} />
                   </span>
                 ) : (
                   <EmptyCell />
@@ -249,7 +360,7 @@ export function TeamTable({
               </div>
             );
           },
-          size: 260,
+          size: 320,
         },
       );
     }
@@ -263,21 +374,6 @@ export function TeamTable({
               {row.original.email ?? (row.original.engagement === "freelance" ? "No login" : "")}
             </span>
           ),
-        },
-        {
-          id: "since",
-          header: "Since",
-          accessorFn: (member) => member.joinedAt ?? member.invitedAt ?? member.createdAt,
-          cell: ({ row }) => {
-            const member = row.original;
-            const at = member.joinedAt ?? member.invitedAt ?? member.createdAt;
-            return (
-              <span className="text-muted-foreground whitespace-nowrap">
-                {sinceWord(member)} {formatIST(at, "d MMM yyyy")}
-              </span>
-            );
-          },
-          size: 150,
         },
         {
           id: "actions",
@@ -359,10 +455,17 @@ export function TeamTable({
   /**
    * The phone shape (ARCHITECTURE §14.1). A card shows who someone is and where they stand, and
    * opens their page (kickoff 3); the email, the date and every action live in the sheet behind
-   * ⋯. The Owner's own card has no person page (/me is theirs), so it opens the sheet.
+   * ⋯. The Owner's own card has no person page (/me is theirs), so it opens the sheet. An Admin has
+   * nothing to do there and nothing more to read, so their cards only open the person.
    */
+  const dayOf = (member: TeamRow) => (member.status === "active" ? days?.[member.id] : undefined);
   const mobile: MobileCard<TeamRow> = {
-    title: (member) => member.fullName,
+    title: (member) => (
+      <>
+        {member.fullName}
+        {dayOf(member)?.waiting ? <LeaveWaiting /> : null}
+      </>
+    ),
     leading: (member) => <PersonAvatar person={faceOf(member)} size={40} />,
     href: (member) => (opensPersonPage(viewer, member) ? `/people/${member.id}` : null),
     moreLabel: (member) => `More for ${member.fullName}`,
@@ -374,155 +477,146 @@ export function TeamTable({
         member.jobTitle,
       );
       // v6.5 S3: an Admin's card says the day under the role line, Today (text-sm) then "Next:
-      // …", each wrapping (never cut; the card's own line is `truncate`); an empty one is left out.
-      const day = member.status === "active" ? days?.[member.id] : undefined;
+      // …", each wrapping (never cut; the card's own line is `truncate`); an empty one is left out, and
+      // who is free says so at the right.
+      const day = dayOf(member);
       if (!day) return who;
       return (
         <>
           <span className="block truncate">{who}</span>
-          {day.today ? (
+          {day.today && day.today.kind !== "free" ? (
             <span className="mt-0.5 block text-sm whitespace-normal">
               <TodayLine today={day.today} />
             </span>
           ) : null}
           {day.next ? (
             <span className="block break-words whitespace-normal" data-slot="people-next">
-              Next: <KeepTogether text={day.next} />
+              Next: <BookingWords {...day.next} />
             </span>
           ) : null}
         </>
       );
     },
-    // The status, except on an Admin's card for an active person: the day lines replace it
-    // (S3). The Owner's cards keep it.
-    trailing: (member) =>
-      days && member.status === "active" ? null : (
-        <StatusDot status={member.status} label={STATUS_LABELS[member.status]} />
-      ),
-    detail: (member) => {
-      const at = member.joinedAt ?? member.invitedAt ?? member.createdAt;
-      // v6.5 S3: an Admin's sheet adds Today and Next booked, each only when present.
-      const day = member.status === "active" ? days?.[member.id] : undefined;
-      return (
-        <dl className="flex flex-col gap-3">
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Role</dt>
-            <dd className="text-right font-medium">{roleLabel(member)}</dd>
-          </div>
-          {member.engagement === "freelance" ? (
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Coordinator</dt>
-              <dd className="text-right">{member.coordinatorName ?? "Not added"}</dd>
-            </div>
-          ) : null}
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Job title</dt>
-            <dd className="text-right">{member.jobTitle ?? "Not added"}</dd>
-          </div>
-          {day?.today ? (
-            <div className="flex justify-between gap-4" data-slot="people-sheet-today">
-              <dt className="text-muted-foreground shrink-0">Today</dt>
-              <dd className="flex min-w-0 justify-end text-right">
-                <TodayLine today={day.today} />
-              </dd>
-            </div>
-          ) : null}
-          {day?.next ? (
-            <div className="flex justify-between gap-4" data-slot="people-sheet-next">
-              <dt className="text-muted-foreground shrink-0">Next booked</dt>
-              <dd className="min-w-0 text-right break-words">
-                <KeepTogether text={day.next} />
-              </dd>
-            </div>
-          ) : null}
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Status</dt>
-            <dd className="text-right">
-              <StatusBadge status={member.status} label={STATUS_LABELS[member.status]} />
-            </dd>
-          </div>
-          {member.email ? (
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground shrink-0">Email</dt>
-              <dd className="min-w-0 text-right break-all">{member.email}</dd>
-            </div>
-          ) : null}
-          {member.phone ? (
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Phone</dt>
-              <dd className="text-right">{member.phone}</dd>
-            </div>
-          ) : null}
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">{sinceWord(member)}</dt>
-            <dd className="text-right">{formatIST(at, "d MMM yyyy")}</dd>
-          </div>
-          {memberActions(viewer, member).edit ? (
-            // In the sheet body, not its actions: those close the sheet by state, and the link
-            // backs the sheet's entry out itself before opening the person (§14.2 a, b).
-            <div className="pt-1">
-              <Button variant="secondary" className="w-full" asChild>
-                <OverlayLink
-                  href={`/people/${member.id}`}
-                  onClick={(event) => editOnArrival(event, member.id)}
-                >
-                  <PencilIcon aria-hidden />
-                  Edit
-                </OverlayLink>
-              </Button>
-            </div>
-          ) : null}
-        </dl>
-      );
+    // Only what is not ordinary (owner 23 Dec 2026); on an Admin's card, who is free.
+    trailing: (member) => {
+      if (member.status !== "active")
+        return <StatusDot status={member.status} label={STATUS_LABELS[member.status]} />;
+      const today = dayOf(member)?.today;
+      return today?.kind === "free" ? (
+        <span data-slot="people-today" data-kind="free" className="text-success text-sm">
+          {today.text}
+        </span>
+      ) : null;
     },
-    actions: (member) => {
-      const actions = memberActions(viewer, member);
-      const any =
-        actions.changeEmail ||
-        actions.changeCoordinator ||
-        actions.inviteAsEmployee ||
-        actions.copyInviteLink ||
-        actions.reactivate ||
-        actions.revokeInvite ||
-        actions.deactivate;
-      if (!any) return null;
-      return (
-        <>
-          {actions.changeEmail ? (
-            <Button variant="secondary" onClick={() => changeEmail(member)}>
-              Change sign-in email
-            </Button>
-          ) : null}
-          {actions.changeCoordinator ? (
-            <Button variant="secondary" onClick={() => changeCoordinator(member)}>
-              Change coordinator
-            </Button>
-          ) : null}
-          {actions.inviteAsEmployee ? (
-            <Button variant="secondary" onClick={() => inviteAsEmployee(member)}>
-              Invite as employee
-            </Button>
-          ) : null}
-          {actions.copyInviteLink ? (
-            <Button variant="secondary" onClick={() => issueLink(member)}>
-              Copy invite link
-            </Button>
-          ) : null}
-          {actions.reactivate ? (
-            <Button variant="secondary" onClick={() => reactivate(member)}>
-              Reactivate
-            </Button>
-          ) : null}
-          {actions.revokeInvite || actions.deactivate ? (
-            // Destructive last, with the others between it and the thumb (§14.1).
-            <Button variant="destructive" onClick={() => deactivate(member)}>
-              {actions.revokeInvite ? "Revoke invite" : "Deactivate"}
-            </Button>
-          ) : null}
-        </>
-      );
-    },
+    ...(viewer.canManage ? { detail, actions } : {}),
   };
+
+  // The sheet behind ⋯ (the Owner's): the rest of what is known, and every action.
+  function detail(member: TeamRow) {
+    return (
+      <dl className="flex flex-col gap-3">
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted-foreground">Role</dt>
+          <dd className="text-right font-medium">{roleLabel(member)}</dd>
+        </div>
+        {member.engagement === "freelance" ? (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">Coordinator</dt>
+            <dd className="text-right">{member.coordinatorName ?? "Not added"}</dd>
+          </div>
+        ) : null}
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted-foreground">Job title</dt>
+          <dd className="text-right">{member.jobTitle ?? "Not added"}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted-foreground">Status</dt>
+          <dd className="text-right">
+            <StatusBadge status={member.status} label={STATUS_LABELS[member.status]} />
+          </dd>
+        </div>
+        {member.email ? (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground shrink-0">Email</dt>
+            <dd className="min-w-0 text-right break-all">{member.email}</dd>
+          </div>
+        ) : null}
+        {member.phone ? (
+          <div className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">Phone</dt>
+            <dd className="text-right">{member.phone}</dd>
+          </div>
+        ) : null}
+        <div className="flex justify-between gap-4">
+          <dt className="text-muted-foreground">{sinceWord(member)}</dt>
+          <dd className="text-right">{formatIST(sinceOf(member), "d MMM yyyy")}</dd>
+        </div>
+        {memberActions(viewer, member).edit ? (
+          // In the sheet body, not its actions: those close the sheet by state, and the link
+          // backs the sheet's entry out itself before opening the person (§14.2 a, b).
+          <div className="pt-1">
+            <Button variant="secondary" className="w-full" asChild>
+              <OverlayLink
+                href={`/people/${member.id}`}
+                onClick={(event) => editOnArrival(event, member.id)}
+              >
+                <PencilIcon aria-hidden />
+                Edit
+              </OverlayLink>
+            </Button>
+          </div>
+        ) : null}
+      </dl>
+    );
+  }
+
+  function actions(member: TeamRow) {
+    const actions = memberActions(viewer, member);
+    const any =
+      actions.changeEmail ||
+      actions.changeCoordinator ||
+      actions.inviteAsEmployee ||
+      actions.copyInviteLink ||
+      actions.reactivate ||
+      actions.revokeInvite ||
+      actions.deactivate;
+    if (!any) return null;
+    return (
+      <>
+        {actions.changeEmail ? (
+          <Button variant="secondary" onClick={() => changeEmail(member)}>
+            Change sign-in email
+          </Button>
+        ) : null}
+        {actions.changeCoordinator ? (
+          <Button variant="secondary" onClick={() => changeCoordinator(member)}>
+            Change coordinator
+          </Button>
+        ) : null}
+        {actions.inviteAsEmployee ? (
+          <Button variant="secondary" onClick={() => inviteAsEmployee(member)}>
+            Invite as employee
+          </Button>
+        ) : null}
+        {actions.copyInviteLink ? (
+          <Button variant="secondary" onClick={() => issueLink(member)}>
+            Copy invite link
+          </Button>
+        ) : null}
+        {actions.reactivate ? (
+          <Button variant="secondary" onClick={() => reactivate(member)}>
+            Reactivate
+          </Button>
+        ) : null}
+        {actions.revokeInvite || actions.deactivate ? (
+          // Destructive last, with the others between it and the thumb (§14.1).
+          <Button variant="destructive" onClick={() => deactivate(member)}>
+            {actions.revokeInvite ? "Revoke invite" : "Deactivate"}
+          </Button>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <>
@@ -533,6 +627,9 @@ export function TeamTable({
         pageSize={0}
         caption="The team"
         mobile={mobile}
+        // Everybody is in the list, nobody behind "Show more".
+        mobilePageSize={Infinity}
+        sortOnly={SORT_ONLY}
         emptyState={
           <EmptyState
             icon={UsersIcon}

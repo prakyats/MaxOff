@@ -20,11 +20,13 @@ import { DayLines } from "./day-lines";
 
 /**
  * The Owner's and Admins' day (the calm Calendar, owner 22 Dec 2026, the approved day in version 1),
- * on the laptop's Day and on the phone under its month: no hour timeline, no headings over what a line
+ * on the laptop's Day, on the phone under its month, and in the pop-up a day of the month or the week opens
+ * (owner 23 Dec 2026): no hour timeline, no headings over what a line
  * already says. The holiday or the weekly off; the day's lines (`DayLines`: when, what, who, then what
  * is due); "Client work · n"; then, on the phone, who booked whom, who is away and who is free
  * (`CrewLists`). The laptop's Day draws those in a card beside this (`DayView`), and its toolbar
- * already says the date, so the heading is the phone's.
+ * already says the date, so the heading is the phone's; the pop-up has its own title. The laptop's pop-up is
+ * narrow, so a task there is two lines, with its client after the people.
  */
 export function CalmDay({
   day,
@@ -33,6 +35,7 @@ export function CalmDay({
   nameOf,
   filtered,
   layout,
+  popup = false,
   headingId,
 }: {
   day: CalendarDay;
@@ -43,36 +46,40 @@ export function CalmDay({
   /** Any filter is on: an empty day is the filter's. */
   filtered: boolean;
   layout: "phone" | "laptop";
+  /** In the day's pop-up (`DaySheet`): its title says the day, and the people are under the lines. */
+  popup?: boolean;
   headingId: string;
 }) {
-  const phone = layout === "phone";
+  const titled = layout === "phone" && !popup;
+  // Who booked whom, who is away and who is free: under the day, but for the laptop's Day.
+  const lists = layout === "phone" || popup;
   // Every booking is in the lists beside or under this: one no event says is no line here. Two at the
-  // same time stand as in the month's pop-up of the day.
+  // same time stand as they do on the month.
   const lines = dayLines({ events: agendaEvents(day) }, crew, { every: false, nameOf });
   // Leave is said once, in the lists, asked or approved.
   const off = day.holiday !== null || day.weeklyOff;
   const empty = lines.length + day.due.length + day.items.length === 0;
   // "Nothing on this day." never stands beside someone away or asking for leave (owner's walk, 19 Dec
-  // 2026). A phone's lists are right under this, so it says none of the three while they say anything;
+  // 2026). The lists right under this (a phone, the pop-up) say it, so it says none of the three while they say anything;
   // the laptop's stand in a card beside it, so this column says whose day is empty and is never blank.
   const nothing = !crewSaysSomething(crew)
     ? filtered
       ? NO_MATCH
       : EMPTY_DAY
-    : phone
+    : lists
       ? null
       : filtered
         ? NO_MATCH
         : NOTHING_OF_YOURS;
   return (
     <section
-      aria-labelledby={phone ? headingId : undefined}
-      aria-label={phone ? undefined : dayHeading(day.date, today)}
+      aria-labelledby={titled ? headingId : undefined}
+      aria-label={titled ? undefined : dayHeading(day.date, today)}
       data-slot="calendar-detail"
       data-date={day.date}
       className="flex min-w-0 flex-col gap-3"
     >
-      {phone ? (
+      {titled ? (
         <h2 id={headingId} data-slot="calendar-day-title" className="text-sm font-semibold">
           {dayHeading(day.date, today)}
         </h2>
@@ -87,7 +94,13 @@ export function CalmDay({
           {nothing}
         </p>
       ) : null}
-      <DayLines day={day} lines={lines} today={today} nameOf={nameOf} />
+      <DayLines
+        day={day}
+        lines={lines}
+        today={today}
+        nameOf={nameOf}
+        short={popup && layout === "laptop"}
+      />
       {day.items.length > 0 ? (
         <ClientItemsList
           items={day.items}
@@ -95,7 +108,7 @@ export function CalmDay({
           late={day.date < today}
         />
       ) : null}
-      {phone ? (
+      {lists ? (
         <section
           aria-label={ROLE_LABELS.staff}
           className={cn((lines.length > 0 || day.due.length > 0) && "px-4 pt-1")}
@@ -105,6 +118,7 @@ export function CalmDay({
             nameOf={nameOf}
             dayOff={day.weeklyOff ? "Weekly off" : day.holiday}
             dayOffSaidAbove={off}
+            counted={popup}
           />
         </section>
       ) : null}

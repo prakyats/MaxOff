@@ -5,7 +5,6 @@ import {
   approvedLabel,
   attendanceFacts,
   expectedToday,
-  boardStatus,
   type PendingDay,
   pendingDayRows,
   pendingDetail,
@@ -267,14 +266,6 @@ describe("summariseToday: the card and the board from one read", () => {
       absent: 0,
       end_not_recorded: 0,
     });
-  });
-
-  it("names each row's status in words", () => {
-    expect(boardStatus(person({ submittedChoice: "half_day" }), "waiting")).toBe("Half day");
-    expect(boardStatus(person({}), "waiting")).toBe("Absent (proposed)");
-    expect(boardStatus(person({}), "not_chosen")).toBe("Not started");
-    expect(boardStatus(person({ dayId: "d" }), "not_chosen")).toBe("Not started");
-    expect(boardStatus(person({ leaveType: "comp_leave" }), "on_leave")).toBe("Comp leave");
   });
 });
 
@@ -654,15 +645,11 @@ describe("the day reads' rows, exactly as the RPCs answer them (decision 24, ame
     ).toMatchObject({ dayId: null, state: null, overtimeFlag: false, endNotRecorded: false });
   });
 
-  it("counts yesterday's rows and draws them with yesterday's state", () => {
+  it("counts yesterday's rows", () => {
     const today = [todayPersonFromRow(noDayRow)];
     const yesterday = [todayPersonFromRow(yesterdayRow)];
     const summary = summariseToday(today, false, yesterday);
     expect(summary.counts).toMatchObject({ not_chosen: 1, end_not_recorded: 1 });
-    // The board on that group: yesterday's day, waiting for the Owner.
-    const board = summariseToday(yesterday, false).board;
-    expect(board).toEqual([{ bucket: "waiting", people: yesterday }]);
-    expect(boardStatus(yesterday[0] as TodayPerson, "waiting")).toBe("Present");
     expect(summariseToday(today, false, []).counts.end_not_recorded).toBe(0);
   });
 });

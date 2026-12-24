@@ -121,6 +121,9 @@ type LoadingScreen = {
 /** A calm list's first row: on a laptop its columns' names stand over it, held and settled alike. */
 const FIRST_PLAIN_ROW = '[data-slot="loading-plain-rows"] li:not([data-slot="plain-names"])';
 
+/** The seeded Admin's id (`supabase/seed.sql`): their own page is the Owner's to read. */
+const SEEDED_ADMIN = "10000000-0000-4000-8000-000000000002";
+
 const ALERTS: Record<string, Point> = {
   // One row of controls (23 Dec 2026), then the first day heading and its rows, as this role has them.
   filter: {
@@ -354,7 +357,20 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // The full board under Today (6.2): the filter, a group's heading, its first person.
+  // People: the first card on a phone, the table's head and first row from `md`.
+  ...(["owner", "admin"] as const).map((role): LoadingScreen => ({
+    role,
+    path: "/people",
+    marker: 'aria-label="Loading People"',
+    hold: "/rest/v1/freelancer_coordinators",
+    trace: {
+      "first row": {
+        held: '[aria-label="Loading People"] [data-slot="loading-row"]',
+        settled: '[data-slot="data-card"], [data-slot="data-table"] tbody tr',
+      },
+    },
+  })),
+  // The full board under Today (6.2): a group's heading, its first person.
   {
     role: "owner",
     path: "/today/people",
@@ -362,13 +378,9 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     // v2.0 X3: the board's people and hours are one read (`attendance_board_today()`).
     hold: "/rest/v1/rpc/attendance_board_today",
     trace: {
-      filter: {
-        held: '[data-slot="people-filter"]',
-        settled: '[data-slot="people-filter"]',
-      },
       "first heading": {
-        held: '[data-slot="loading-today-people"] > div > :first-child',
-        settled: '[data-slot="people-board"] h2',
+        held: '[data-slot="loading-today-people"] [data-slot="loading-plain-group"] > div',
+        settled: '[data-slot="people-board"] section > div',
       },
       "first person": {
         held: '[data-slot="loading-today-people"] li',
@@ -377,23 +389,49 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // The board on "End not recorded" (decision 24 as amended): the line about yesterday, then the
-  // board (or its empty line) under it, where the skeleton's rows start.
+  // A person's page (owner 23 Dec 2026), the seeded Admin's: the card under what waits (most have one line
+  // there), their leave by its dates, and a line a day.
   {
     role: "owner",
-    path: "/today/people?group=end_not_recorded",
-    marker: 'data-slot="loading-today-people"',
-    // v2.0 X3: the board's people and hours are one read (`attendance_board_today()`).
-    hold: "/rest/v1/rpc/attendance_board_today",
+    path: `/people/${SEEDED_ADMIN}`,
+    marker: 'data-slot="loading-profile"',
+    hold: "/rest/v1/rpc/person_waiting",
     trace: {
-      "yesterday line": {
-        held: '[data-slot="loading-people-yesterday"]',
-        settled: '[data-slot="people-yesterday"]',
+      "first thing under the tabs": {
+        held: '[data-slot="loading-profile"] > :first-child',
+        settled: '[data-slot="person-profile"] > :first-child',
       },
-      board: {
-        held: '[data-slot="loading-today-people"]',
-        settled: '[data-slot="people-board"], [data-slot="people-board-empty"]',
+    },
+  },
+  {
+    role: "owner",
+    path: `/people/${SEEDED_ADMIN}/leave`,
+    marker: 'data-slot="loading-comp-leave-card"',
+    hold: "/rest/v1/rpc/member_leave_page",
+    fixture: "own pages",
+    trace: {
+      "comp leave": {
+        held: '[data-slot="loading-comp-leave-card"]',
+        settled: 'main [data-slot="comp-leave-card"]',
       },
+      "first group": {
+        held: '[data-slot="loading-plain-group"]',
+        settled: 'main [data-slot="leave-ahead"]',
+      },
+      "first request": { held: FIRST_PLAIN_ROW, settled: 'main [data-slot="leave-row"]' },
+    },
+  },
+  {
+    role: "owner",
+    path: `/people/${SEEDED_ADMIN}/attendance`,
+    marker: 'data-slot="loading-leave-pager"',
+    hold: "/rest/v1/attendance_days",
+    trace: {
+      "month switcher": {
+        held: '[data-slot="loading-leave-pager"]',
+        settled: 'main [data-slot="leave-pager"]',
+      },
+      "first day": { held: FIRST_PLAIN_ROW, settled: 'main [data-slot="person-day"]' },
     },
   },
   // My Day (6.1): the strip, then the first section (the fixture's task is not noted yet).
@@ -1407,8 +1445,9 @@ async function makeFixture(
   if (fixture === "own pages") {
     // One row for that member on the screen at hand, decided already, so nothing of theirs waits for the
     // Owner on the screens other specs read.
+    // (The Owner reads them on the Admin's page: he has none of his own.)
     const [id, ownerId] = await Promise.all([
-      memberIdOf(USERS[role].email),
+      memberIdOf(USERS[role === "owner" ? "admin" : role].email),
       memberIdOf(owner.email),
     ]);
     const at = systemClock().toISOString();

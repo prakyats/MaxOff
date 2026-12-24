@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/core/lib/utils";
+import { LeaveWaiting } from "@/core/ui/composites/leave-waiting";
 import type { ISODate } from "@/core/time";
 import { markLive } from "@/core/ui/navigation/attributes";
 
@@ -15,7 +16,6 @@ import {
 } from "../domain/crew";
 import { dayLabel } from "../domain/strips";
 import { DoneTick } from "./calendar-chip";
-import { LeaveWaiting } from "./leave-waiting";
 
 /**
  * The laptop's **Week** for the Owner and Admins (v6.0 "Admin calendar"; calmer since the owner's

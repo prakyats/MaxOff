@@ -12,9 +12,9 @@ import {
 } from "@/core/ui/primitives/dialog";
 import { useIsDesktop } from "@/core/ui/viewport/use-desktop";
 
-import { type CalendarDay, type CalendarScope, dayHeading } from "../domain/calendar";
-import { type CrewSource, crewOn } from "../domain/crew";
-import { CrewDayBody } from "./crew-day";
+import { type CalendarDay, dayHeading } from "../domain/calendar";
+import { crewNames, type CrewSource, crewOn } from "../domain/crew";
+import { CalmDay } from "./calm-day";
 import { DayAgenda } from "./day-agenda";
 import { DayDetail } from "./day-detail";
 
@@ -25,18 +25,19 @@ import { DayDetail } from "./day-detail";
  * backed out first (`OverlayLink`), so back from the task lands on the calendar. Loaded after the
  * page, on its first opening (§19).
  *
- * **The phone's sheet** is the day's detail (Crew's with its timeline; the Owner's and Admins',
- * since v6.0, `CrewDayBody`: rows and the Crew's Busy / On leave / Free), its body the sheet's one scroll and
- * the day's action pinned in a row under it (`pinned`, v1.9 W5: "+ New task on Fri 30 Oct", Crew's
- * "Suggest a task on Fri 30 Oct"), never a scroll away; no action, no row. **The laptop's dialog** (the
- * owner's 2026-10-08 changes) has no timeline: a compact agenda (`DayAgenda`) whose body is the
- * dialog's one scroll, used only when the day is very full, and a footer pinned under it with the
- * day's buttons ("+ New task on 8 Oct" or "Suggest a task", and "Open day").
+ * **For the Owner and Admins** it holds the calm Day (`CalmDay`, owner 23 Dec 2026): the day's lines, client
+ * work, then "Booked · n" with who booked whom, who is away and who is free, by first name, on the laptop as on
+ * the phone. **For the Crew** it is their own day: on the phone its detail with the timeline (`DayDetail`), on
+ * the laptop a compact agenda (`DayAgenda`).
+ *
+ * On the phone the body is the sheet's one scroll and the day's action is pinned in a row under it (`pinned`,
+ * v1.9 W5: "+ New task on Fri 30 Oct", Crew's "Suggest a task on Fri 30 Oct"), never a scroll away; no action,
+ * no row. The laptop's dialog is 32 rem wide, scrolls its body only when the day is very full, and has a footer
+ * pinned under it with the day's buttons ("+ New task on 8 Oct" or "Suggest a task", and "Open day").
  */
 export function DaySheet({
   day,
   today,
-  scope,
   crew,
   action,
   pinned,
@@ -45,7 +46,6 @@ export function DaySheet({
 }: {
   day: CalendarDay;
   today: ISODate;
-  scope: CalendarScope;
   /** The Crew of the days read (the Owner and Admins); null for Crew. */
   crew: CrewSource | null;
   action: ReactNode;
@@ -57,7 +57,18 @@ export function DaySheet({
 }) {
   // The sheet loads on its first opening, after hydration: the layout is known by then.
   const desktop = useIsDesktop() === true;
-  const onDay = crew ? crewOn(crew, day.date) : null;
+  const calm = crew ? (
+    <CalmDay
+      day={day}
+      today={today}
+      crew={crewOn(crew, day.date)}
+      nameOf={crewNames(crew, [day])}
+      filtered={false}
+      layout={desktop ? "laptop" : "phone"}
+      popup
+      headingId={`sheet-${day.date}`}
+    />
+  ) : null;
   return (
     <Dialog
       open
@@ -67,10 +78,7 @@ export function DaySheet({
     >
       {desktop ? (
         <DialogContent
-          // The width follows the content (owner, 19 Dec 2026): the live popup's 32 rem at least,
-          // wider only when the Busy table needs it, up to 45 rem (720 px). Only the table sets it:
-          // the agenda's wrapping text never widens it (`calendar-agenda`'s inline-size containment).
-          className="flex flex-col gap-0 overflow-hidden p-0 md:w-fit md:max-w-[min(45rem,calc(100vw-2rem))] md:min-w-[min(32rem,calc(100vw-2rem))] md:p-0"
+          className="flex flex-col gap-0 overflow-hidden p-0 md:w-[min(32rem,calc(100vw-2rem))] md:max-w-none md:p-0"
           data-calendar="day-sheet"
           data-layout="laptop"
           data-date={day.date}
@@ -82,7 +90,7 @@ export function DaySheet({
             </DialogDescription>
           </DialogHeader>
           <div data-slot="calendar-day-body" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-            <DayAgenda day={day} today={today} scope={scope} crew={onDay} />
+            {calm ?? <DayAgenda day={day} today={today} />}
           </div>
           {action || footer ? (
             <div
@@ -115,15 +123,7 @@ export function DaySheet({
             // The sheet's colour, for the words the timeline's now line passes behind.
             className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain [--timeline-ground:var(--popover)]"
           >
-            {onDay ? (
-              <CrewDayBody
-                day={day}
-                today={today}
-                scope={scope}
-                crew={onDay}
-                headingId={`sheet-${day.date}`}
-              />
-            ) : (
+            {calm ?? (
               <DayDetail
                 day={day}
                 today={today}

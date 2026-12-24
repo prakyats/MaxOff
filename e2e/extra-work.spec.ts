@@ -195,12 +195,17 @@ test("the Owner rejects the request, revokes the credit and grants half a day on
 
   await page.goto(`/people/${memberId}/leave`);
   const card = page.locator('[data-slot="comp-leave-card"]');
-  await expect(card.locator('[data-slot="comp-balance"]')).toContainText("1 day of comp leave");
-  await card.getByRole("button", { name: "Revoke" }).click();
+  await expect(card.locator('[data-slot="comp-balance"]')).toHaveText(/^1 day · use by /);
+  // Each day granted is one tap in, with Revoke on one nobody has used (owner 23 Dec 2026).
+  await card.locator('[data-slot="comp-leave-open"]').click();
+  const credits = page.locator('[data-slot="review-sheet"]');
+  await credits.getByRole("button", { name: "Revoke" }).click();
   await page.getByLabel("Reason").fill("Granted by mistake");
   await page.getByRole("button", { name: "Revoke comp leave" }).click();
-  await expect(card.locator('[data-slot="comp-credit"]').first()).toContainText("Revoked");
-  await expect(card.locator('[data-slot="comp-balance"]')).toHaveText("No comp leave available");
+  await expect(credits.locator('[data-slot="comp-credit"]').first()).toContainText("Revoked");
+  await page.keyboard.press("Escape");
+  await expect(credits).toBeHidden();
+  await expect(card.locator('[data-slot="comp-balance"]')).toHaveText("None");
 
   // A standalone grant, half a day, from the same card: a double tap grants it once (3b review).
   await card.getByRole("button", { name: "Grant comp leave" }).click();
@@ -208,7 +213,7 @@ test("the Owner rejects the request, revokes the credit and grants half a day on
   await grant.getByRole("radio", { name: "½ day" }).check();
   await grant.getByRole("button", { name: "Grant ½ day" }).dblclick();
   await expect(grant).toBeHidden();
-  await expect(card.locator('[data-slot="comp-balance"]')).toContainText("½ day of comp leave");
+  await expect(card.locator('[data-slot="comp-balance"]')).toHaveText(/^½ day · use by /);
   const halfGrants = await serviceSelect<{ id: string }>(
     `comp_leave_credits?select=id&member_id=eq.${memberId}&days=eq.0.5&revoked_at=is.null`,
   );
@@ -576,10 +581,16 @@ test.describe("installed: the back order of the note dialog and the Owner's deci
     const grant = page.locator('[data-slot="grant-comp-leave-dialog"]');
     await expect(grant).toBeVisible();
     await expectBackStack(page, [{ closes: grant, url: /\/leave$/ }]);
-    // The previous test's credit is unused, so Revoke is offered.
-    await card.getByRole("button", { name: "Revoke" }).click();
-    const revoke = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+    // The previous test's credit is unused, so Revoke is offered where the line opens.
+    await card.locator('[data-slot="comp-leave-open"]').click();
+    const credits = page.locator('[data-slot="review-sheet"]');
+    await credits.getByRole("button", { name: "Revoke" }).click();
+    const revoke = page.locator('[data-slot="dialog-content"]').filter({ hasText: "Reason" });
     await expect(revoke).toBeVisible();
-    await expectBackStack(page, [{ closes: revoke, url: /\/leave$/ }, { url: /\/today$/ }]);
+    await expectBackStack(page, [
+      { closes: revoke, url: /\/leave$/ },
+      { closes: credits, url: /\/leave$/ },
+      { url: /\/today$/ },
+    ]);
   });
 });

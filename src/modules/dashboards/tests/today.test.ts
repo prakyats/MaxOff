@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   ADMIN_NEEDS_YOU_EMPTY,
   adminScope,
-  boardForGroup,
   clientCounts,
   eventsStrip,
   leaveRisks,
@@ -12,7 +11,6 @@ import {
   notNotedRisks,
   overdueRisks,
   OWNER_TODAY_EMPTY,
-  parsePeopleGroup,
   RISKS_EMPTY,
   riskWords,
   sortRisks,
@@ -42,53 +40,9 @@ function task(id: string, over: Partial<RiskTask> = {}): RiskTask {
   };
 }
 
-const person = (
-  memberId: string,
-  over: { endNotRecorded?: boolean; overtimeFlag?: boolean } = {},
-) => ({
-  memberId,
-  endNotRecorded: false,
-  overtimeFlag: false,
-  ...over,
-});
-
-describe("the Owner's Today: the people on the card, the board by group (6.2; decision 24)", () => {
-  const board = [
-    { bucket: "waiting" as const, people: [person("w")] },
-    { bucket: "not_chosen" as const, people: [person("n")] },
-    {
-      bucket: "present" as const,
-      people: [
-        person("fine"),
-        person("late", { overtimeFlag: true }),
-        person("open", { endNotRecorded: true }),
-      ],
-    },
-    { bucket: "on_leave" as const, people: [person("away")] },
-    { bucket: "absent" as const, people: [person("a")] },
-  ];
-
-  it("narrows the board to a group, or to the people whose end of day was not recorded", () => {
-    expect(boardForGroup(board, "all").map((g) => [g.bucket, g.people.length])).toEqual([
-      ["waiting", 1],
-      ["not_chosen", 1],
-      ["present", 3],
-      ["on_leave", 1],
-      ["absent", 1],
-    ]);
-    expect(boardForGroup(board, "present").map((g) => g.bucket)).toEqual(["present"]);
-    expect(boardForGroup(board, "end_not_recorded")).toEqual([
-      { bucket: "present", people: [person("open", { endNotRecorded: true })] },
-    ]);
-    expect(boardForGroup(board, "waiting")[0]?.people.map((p) => p.memberId)).toEqual(["w"]);
+describe("the Owner's Today with nothing under the attendance line (decision 24)", () => {
+  it("says one line", () => {
     expect(OWNER_TODAY_EMPTY).toBe("Nothing else needs you today.");
-  });
-
-  it("reads the board's group from the address, else everyone", () => {
-    expect(parsePeopleGroup("present")).toBe("present");
-    expect(parsePeopleGroup(["absent", "x"])).toBe("absent");
-    expect(parsePeopleGroup("nope")).toBe("all");
-    expect(parsePeopleGroup(undefined)).toBe("all");
   });
 });
 

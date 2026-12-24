@@ -5,6 +5,7 @@ import { type ComponentProps, type ReactNode, useEffect, useId, useRef, useState
 import { toast } from "sonner";
 
 import type { Result } from "@/core/errors/result";
+import { cn } from "@/core/lib/utils";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
@@ -131,7 +132,14 @@ export function EditableRecord<K extends string, V = undefined>({
   editKey,
   foldEmpty = false,
   header,
+  summary,
 }: {
+  /**
+   * What the record says, drawn by the caller with the Edit button where it belongs (a person's details card,
+   * owner 23 Dec 2026), in place of the title and the fields' values. It stays while the form is open: the form
+   * is under it, and on a phone above it, where Edit was tapped.
+   */
+  summary?: (edit: ReactNode) => ReactNode;
   /**
    * Drawn in place of the title (V5b, the Me restructure): an identity block with the Edit button
    * beside it. The title stays the section's accessible name. Without it, the title heading.
@@ -313,37 +321,49 @@ export function EditableRecord<K extends string, V = undefined>({
       ? extra.edit({ value: extraDraft as V, onChange: setExtraDraft, errors: fieldErrors })
       : null;
 
+  const edit =
+    editing || !canEdit || blocked ? null : (
+      <Button
+        ref={editButton}
+        type="button"
+        variant="secondary"
+        onClick={startEdit}
+        data-slot="edit-record"
+      >
+        <PencilIcon aria-hidden />
+        {editLabel}
+      </Button>
+    );
+  const drawn = summary !== undefined;
+
   return (
-    <section data-slot="editable-record" aria-labelledby={`${formId}-title`}>
+    <section
+      data-slot="editable-record"
+      aria-labelledby={`${formId}-title`}
+      className={drawn ? "flex flex-col" : undefined}
+    >
       {/* Wraps: at 200% system text "Profile" and "Edit profile" no longer share a phone's width. */}
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
+      <div
+        className={
+          drawn ? "max-md:order-last" : "flex min-h-11 flex-wrap items-center justify-between gap-3"
+        }
+      >
         <h2
           id={`${formId}-title`}
-          className={header === undefined ? "text-sm font-medium" : "sr-only"}
+          className={header === undefined && !drawn ? "text-sm font-medium" : "sr-only"}
         >
           {title}
         </h2>
         {/* 16rem: beside a 64 px photo (V5b-D) the name and email keep a phone's whole width,
             Edit dropping under them, so their lines wrap the same at 375 and 430. */}
         {header === undefined ? null : <div className="min-w-0 flex-[1_1_16rem]">{header}</div>}
-        {editing || !canEdit || blocked ? null : (
-          <Button
-            ref={editButton}
-            type="button"
-            variant="secondary"
-            onClick={startEdit}
-            data-slot="edit-record"
-          >
-            <PencilIcon aria-hidden />
-            {editLabel}
-          </Button>
-        )}
+        {drawn ? summary(edit) : edit}
       </div>
 
       {editing ? (
         <form
           noValidate
-          className="mt-3 flex flex-col gap-4"
+          className={cn("flex flex-col gap-4", drawn ? "max-md:mb-6 md:mt-6" : "mt-3")}
           onSubmit={(event) => {
             event.preventDefault();
             if (changeCount > 0) setMode("confirm");
@@ -386,7 +406,7 @@ export function EditableRecord<K extends string, V = undefined>({
             </Button>
           </StickyActions>
         </form>
-      ) : (
+      ) : drawn ? null : (
         <div className="mt-3 flex flex-col gap-3">
           {extra?.first ? extra.read(extra.value) : null}
           <dl className="flex flex-col gap-3 text-sm">

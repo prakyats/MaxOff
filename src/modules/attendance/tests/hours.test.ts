@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   askSheetDescription,
-  boardHoursDetail,
   canSetStayUntil,
   earlyLeavePreviewDetail,
   earlyLeaveFact,
@@ -16,6 +15,7 @@ import {
   lateRule,
   lateSheetTitle,
   minutesInFull,
+  hoursWords,
   minutesWords,
   monthHoursCounts,
   type OwnHours,
@@ -270,18 +270,29 @@ describe("the Owner's words (sample §3)", () => {
   });
 
   it("says a board row's hours and when Stay until can be set", () => {
-    expect(boardHoursDetail(today({ lateMinutes: 22, lateReason: "Traffic" }))).toBe(
-      "Late 22 min · “Traffic”",
-    );
-    expect(boardHoursDetail(today({ stayUntil: iso("20:00"), earlyLeaveState: "waiting" }))).toBe(
-      "Stay until 8 pm · Asked to leave early",
-    );
+    // Why is on their day, one tap in.
+    expect(hoursWords(today({ lateMinutes: 22, lateReason: "Traffic" }))).toEqual({
+      quiet: [],
+      marked: ["Late 22 min"],
+    });
+    expect(hoursWords(today({ stayUntil: iso("20:00"), earlyLeaveState: "waiting" }))).toEqual({
+      quiet: ["Stay until 8 pm"],
+      marked: ["Asked to leave early"],
+    });
+    expect(hoursWords(today({ earlyLeaveState: "left_unanswered" })).marked).toEqual([
+      "Left early, not answered",
+    ]);
+    expect(hoursWords(today({ earlyLeaveState: "approved" })).quiet).toEqual([
+      "Left early, approved",
+    ]);
     // Today's line no longer counts who stayed late: the board's row says it, one tap in.
-    expect(boardHoursDetail(today({ endedAt: iso("19:40"), endedAfterEnd: true }))).toBe(
+    expect(hoursWords(today({ endedAt: iso("19:40"), endedAfterEnd: true })).quiet).toEqual([
       "Stayed past end time",
-    );
-    expect(boardHoursDetail(today({}))).toBeNull();
-    expect(boardHoursDetail(undefined)).toBeNull();
+    ]);
+    const none = { quiet: [], marked: [] };
+    expect(hoursWords(today({}))).toEqual(none);
+    expect(hoursWords(today({ rulesOn: false, lateMinutes: 22 }))).toEqual(none);
+    expect(hoursWords(undefined)).toEqual(none);
     expect(canSetStayUntil(today({}))).toBe(true);
     expect(canSetStayUntil(today({ endedAt: iso("18:05") }))).toBe(false);
     expect(canSetStayUntil(today({ startedAt: null }))).toBe(false);

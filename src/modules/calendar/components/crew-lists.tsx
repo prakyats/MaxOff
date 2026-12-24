@@ -1,3 +1,5 @@
+import { LeaveWaiting } from "@/core/ui/composites/leave-waiting";
+
 import {
   bookedLines,
   type CrewDay,
@@ -7,19 +9,18 @@ import {
   hasCrew,
   wholeTime,
 } from "../domain/crew";
-import { LeaveWaiting } from "./leave-waiting";
 
 /**
- * The Crew on a day, for the Owner and Admins, in the laptop's Day and the phone's day (the calm
- * Calendar, owner 22 Dec 2026; PERMISSIONS §2 "Availability of others"), by first name, each group
+ * The Crew on a day, for the Owner and Admins, in the laptop's Day, the phone's day and the pop-up a day
+ * opens (the calm Calendar, owner 22 and 23 Dec 2026; PERMISSIONS §2 "Availability of others"), by first name, each group
  * only when it has someone:
  * - **Booked**: who booked whom, with the time, a plain line a booking in time order ("Ravi K · 11 am –
  *   1 pm · by Asha"; someone booked twice has two), never a task type, a title or a client;
  * - **On leave**: who is away, then who has asked, with the amber hourglass (`LeaveWaiting`), which
  *   also marks someone away who has asked for more ("Arjun · Half day" and the other half waiting);
  * - **Free**.
- * "Everyone is available" stands alone, and only when nobody is booked, away or waiting. The month's
- * popup and the phone's day sheet keep their own look (`CrewSections`). Plain markup, no state.
+ * "Everyone is available" stands alone, and only when nobody is booked, away or waiting. Plain
+ * markup, no state.
  */
 
 const LEAVE_KIND: Record<CrewLeaveKind, string | null> = {
@@ -36,6 +37,7 @@ export function CrewLists({
   nameOf,
   dayOff = null,
   dayOffSaidAbove = false,
+  counted = false,
 }: {
   crew: CrewDay;
   /** First names (`crewNames`). */
@@ -44,6 +46,8 @@ export function CrewLists({
   dayOff?: string | null;
   /** The day's chips already say the day off: it is not said twice (owner's recheck, 20 Dec). */
   dayOffSaidAbove?: boolean;
+  /** "Booked · 6": the pop-up says how many. */
+  counted?: boolean;
 }) {
   if (!hasCrew(crew)) return null;
   if (everyoneAvailable(crew)) {
@@ -58,7 +62,7 @@ export function CrewLists({
     <dl data-slot="calendar-away-free" className="flex flex-col gap-4 text-sm">
       {crew.busy.length > 0 ? (
         <div className={GROUP}>
-          <dt className={TERM}>Booked</dt>
+          <dt className={TERM}>Booked{counted ? ` · ${crew.busy.length}` : ""}</dt>
           <dd data-slot="calendar-bookings" className="@container min-w-0">
             {/* Three columns as wide as their words; a long time gives way first, at its dash, and
                 a name never breaks. With no room for three (very large text) a line's words wrap. */}
@@ -97,10 +101,9 @@ export function CrewLists({
                 <li
                   key={person.memberId}
                   data-slot="calendar-leave-requested"
-                  className="whitespace-nowrap"
+                  className="min-w-0 break-words"
                 >
-                  {nameOf(person.name)}
-                  <LeaveWaiting />
+                  <Asked name={nameOf(person.name)} />
                 </li>
               ))}
             </ul>
@@ -120,5 +123,19 @@ export function CrewLists({
         </div>
       ) : null}
     </dl>
+  );
+}
+
+/** A name with the hourglass beside its last word: a name wider than the whole list breaks, the sign never alone. */
+function Asked({ name }: { name: string }) {
+  const at = name.lastIndexOf(" ") + 1;
+  return (
+    <>
+      {name.slice(0, at)}
+      <span className="whitespace-nowrap">
+        {name.slice(at)}
+        <LeaveWaiting />
+      </span>
+    </>
   );
 }

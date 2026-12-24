@@ -4,13 +4,10 @@ import { istInstant } from "@/core/time";
 
 import type { AvailabilitySource, EventSource, LeaveSource } from "../domain/calendar";
 import {
-  besideCrew,
   buildCrew,
   crewOn,
   everyoneAvailable,
   hasCrew,
-  leaveName,
-  nothingBesideCrew,
   shortDayName,
   weekEvents,
 } from "../domain/crew";
@@ -340,7 +337,11 @@ describe("the Crew on a day (v6.0)", () => {
     });
     if (!owner) throw new Error("the Owner has a Crew");
     const crew = crewOn(owner, DAY);
-    expect(crew.onLeave.map(leaveName)).toEqual(["Arjun", "Asha · Comp leave", "Meera · Half day"]);
+    expect(crew.onLeave.map(({ name, kind }) => [name, kind])).toEqual([
+      ["Arjun", "full"],
+      ["Asha", "comp"],
+      ["Meera", "half"],
+    ]);
     expect(crew.busy.map((row) => `${row.name} · ${row.bookedBy}`)).toEqual([
       "Kiran · booked by you",
       "Zoya (freelancer) · booked by you",
@@ -356,7 +357,10 @@ describe("the Crew on a day (v6.0)", () => {
       ]),
       DAY,
     );
-    expect(seen.onLeave.map(leaveName)).toEqual(["Asha", "Meera · Half day"]);
+    expect(seen.onLeave.map(({ name, kind }) => [name, kind])).toEqual([
+      ["Asha", "full"],
+      ["Meera", "half"],
+    ]);
     expect(JSON.stringify(seen)).not.toMatch(/comp/i);
   });
 
@@ -394,10 +398,7 @@ describe("the Crew on a day (v6.0)", () => {
 });
 
 describe("the words", () => {
-  it("a person on leave, and whether the day has anyone to say anything about", () => {
-    expect(leaveName({ name: "Arjun", kind: "half" })).toBe("Arjun · Half day");
-    expect(leaveName({ name: "Arjun", kind: "full" })).toBe("Arjun");
-    expect(leaveName({ name: "Arjun", kind: "comp" })).toBe("Arjun · Comp leave");
+  it("whether the day has anyone to say anything about", () => {
     const day = (free: string[], total: number) => ({
       busy: [],
       onLeave: [],
@@ -408,25 +409,6 @@ describe("the words", () => {
     // With nobody to name (an organisation of the Owner alone), the day has no Crew section.
     expect(hasCrew(day([], 0))).toBe(false);
     expect(hasCrew(day(["a"], 1))).toBe(true);
-  });
-
-  it("beside the Crew lists a day keeps only a request's amber chip: approved leave is 'On leave', a request is said once as its chip (owner's walk, 19 Dec)", () => {
-    const leave = [
-      { memberId: "a", pending: false },
-      { memberId: "k", pending: true },
-    ];
-    const day = { holiday: null, weeklyOff: false, leave, events: [], due: [], items: [] };
-    expect(besideCrew(day).leave).toEqual([{ memberId: "k", pending: true }]);
-    // The month's bars read the day itself, which is untouched.
-    expect(day.leave).toHaveLength(2);
-    // A request is something on the day; someone's approved leave alone is not.
-    expect(nothingBesideCrew(day)).toBe(false);
-    expect(nothingBesideCrew({ ...day, leave: [leave[0]!] })).toBe(true);
-    expect(nothingBesideCrew({ ...day, leave: [], weeklyOff: true })).toBe(false);
-    expect(nothingBesideCrew({ ...day, leave: [], holiday: "Diwali" })).toBe(false);
-    expect(nothingBesideCrew({ ...day, leave: [], due: [{}] })).toBe(false);
-    expect(nothingBesideCrew({ ...day, leave: [], events: [{}] })).toBe(false);
-    expect(nothingBesideCrew({ ...day, leave: [], items: [{}] })).toBe(false);
   });
 
   it("a day's short name, and what a Week row says besides its lines", () => {

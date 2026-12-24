@@ -6,6 +6,7 @@ import { HOLD_PROXY_URL } from "./hold-proxy-config";
 import {
   approvalRowOf,
   expectBackStack,
+  expectNoHorizontalScroll,
   expectSettled,
   holdNextRefresh,
   hydrated,
@@ -1039,16 +1040,17 @@ test.describe("the Owner's Today (6.2)", () => {
     await page.locator('[data-slot="today-attendance-row"] a').click();
     await expect(page).toHaveURL(/\/today\/people$/);
     await expect(pageHeader(page)).toContainText("Everyone today");
-    const filter = page.locator('[data-slot="people-filter"]');
-    await expect(filter.locator('[aria-current="page"]')).toHaveText("Everyone");
-    await expect(page.locator('[data-slot="people-board"] h2').first()).toBeVisible();
-    await hydrated(page);
-    await filter.getByRole("link", { name: "Not started" }).click();
-    await expect(page).toHaveURL(/\/today\/people\?group=not_chosen$/);
-    await expect(filter.locator('[aria-current="page"]')).toHaveText("Not started");
-    await expect(
-      page.locator('[data-slot="people-board"] h2, [data-slot="people-board-empty"]').first(),
-    ).toBeVisible();
+    // By where people are, in the line's words, no filters (owner 23 Dec 2026).
+    const board = page.locator('[data-slot="people-board"]');
+    await expect(board.locator("h2").first()).toHaveText(
+      /^(Didn't end yesterday|Not started|On leave|Absent \(proposed\)|Absent|Present|In) · [1-9]\d*$/,
+    );
+    const groups = await board.locator("h2").allTextContents();
+    expect(new Set(groups).size, "each group once").toBe(groups.length);
+    // An old address opens the same page, whole.
+    await page.goto("/today/people?group=not_chosen");
+    await expect(page.locator('[data-slot="people-board"] h2')).toHaveText(groups);
+    await expectNoHorizontalScroll(page);
   });
 
   test("yesterday's End day not recorded: the red fact from the cutoff, and who it is one tap in (decision 24, amended)", async ({
@@ -1082,7 +1084,6 @@ test.describe("the Owner's Today (6.2)", () => {
       hourCycle: "h23",
     }).format(systemClock());
     const afterCutoff = nowIST >= (settings?.end_day_cutoff_time ?? "05:00:00");
-    const row = page.locator('[data-slot="board-row"]').filter({ hasText: crewName(info) });
 
     await page.goto("/today");
     await hydrated(page);
@@ -1100,25 +1101,17 @@ test.describe("the Owner's Today (6.2)", () => {
       await page.locator('[data-slot="today-attendance-row"] a').click();
       await expect(page).toHaveURL(/\/today\/people$/);
       const first = page.locator('[data-slot="people-board"] section').first();
-      await expect(first.locator("h2")).toHaveText(/^Didn't end yesterday [1-9]\d*$/);
+      await expect(first.locator("h2")).toHaveText(/^Didn't end yesterday · [1-9]\d*$/);
       await expect(yesterdayRow).toContainText("Started 9 am");
-      await expect(yesterdayRow).toContainText("Present");
-      // The group's own view says the same with its day.
+      // It opens that day, where it is decided.
       await hydrated(page);
-      await page
-        .locator('[data-slot="people-filter"]')
-        .getByRole("link", { name: "End not recorded" })
-        .click();
-      await expect(page).toHaveURL(/\/today\/people\?group=end_not_recorded$/);
-      await expect(page.locator('[data-slot="people-yesterday"]')).toContainText("Yesterday");
-      await expect(yesterdayRow).toHaveCount(0);
-      // Yesterday's state: waiting for the Owner, Present, started and no end.
-      await expect(row).toContainText("Started 9 am");
-      await expect(row).toContainText("End not recorded");
-      await expect(row).toContainText("Present");
-      await expect(
-        page.locator('[data-slot="people-board"] section').filter({ has: row }).locator("h2"),
-      ).toContainText("Waiting for a decision");
+      await yesterdayRow.click();
+      await expect(page).toHaveURL(
+        new RegExp(`/people/${crewId}/attendance\\?month=${yesterday.slice(0, 7)}$`),
+      );
+      const theirDay = page.locator('[data-slot="review-sheet"]');
+      await expect(theirDay).toContainText("End of day not recorded");
+      await expect(theirDay.getByRole("button", { name: "Approve as present" })).toBeVisible();
       // Once the Owner decides the day it drops off.
       const [day] = await serviceSelect<{ id: string }>(
         `attendance_days?member_id=eq.${crewId}&work_date=eq.${yesterday}&select=id`,
@@ -1127,22 +1120,10 @@ test.describe("the Owner's Today (6.2)", () => {
         day_id: day?.id,
         decision: "approve",
       });
-      await page.reload();
-      // The board itself, streamed in: `loading.tsx` draws the same filter, and while the page
-      // arrives React keeps the streamed copy hidden beside it (two filters for a moment; CI
-      // 2026-10-16), so the check waits for the skeleton to go and reads the chosen group.
-      await expectSettled(page);
-      await expect(page.locator('[data-slot="people-filter"] [aria-current="page"]')).toHaveText(
-        "End not recorded",
-      );
-      await expect(row).toHaveCount(0);
       await page.goto("/today/people");
       await expectSettled(page);
       await expect(yesterdayRow).toHaveCount(0);
     } else {
-      await page.goto("/today/people?group=end_not_recorded");
-      await expect(page.locator('[data-slot="people-yesterday"]')).toContainText("Yesterday");
-      await expect(row).toHaveCount(0);
       await page.goto("/today/people");
       await expectSettled(page);
       await expect(yesterdayRow).toHaveCount(0);
@@ -1205,7 +1186,7 @@ test.describe("the Owner's Today (6.2)", () => {
     ).toBe(true);
   });
 
-  test("installed: the attendance line → the board → a filter → one back lands on Today", async ({
+  test("installed: the attendance line → the board → a person → back → back lands on Today", async ({
     page,
   }, info) => {
     test.skip(!isPhone(info), "the installed app is a phone");
@@ -1215,15 +1196,9 @@ test.describe("the Owner's Today (6.2)", () => {
     await page.locator('[data-slot="today-attendance-row"] a').click();
     await expect(page).toHaveURL(/\/today\/people$/);
     await hydrated(page);
-    // A filter is a view control: it replaces the entry.
-    await page
-      .locator('[data-slot="people-filter"]')
-      .getByRole("link", { name: "Not started" })
-      .click();
-    await expect(page).toHaveURL(/\/today\/people\?group=not_chosen$/);
-    await page.locator('[data-slot="people-filter"]').getByRole("link", { name: "Absent" }).click();
-    await expect(page).toHaveURL(/\/today\/people\?group=absent$/);
-    await expectBackStack(page, [{ url: /\/today$/ }]);
+    await page.locator('[data-slot="board-row"]').first().click();
+    await expect(page).toHaveURL(/\/people\/[^/]+\/(attendance|leave)$/);
+    await expectBackStack(page, [{ url: /\/today\/people$/ }, { url: /\/today$/ }]);
   });
 
   test("installed: the attendance line → the board → the on-screen back → Today", async ({

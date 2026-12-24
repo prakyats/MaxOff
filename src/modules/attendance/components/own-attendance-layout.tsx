@@ -1,7 +1,7 @@
 import { LineBar, PlainRowsSkeleton } from "@/core/ui/composites/plain-list";
 
 /**
- * A day's line (`OwnAttendanceDays`) and its loading outline, in a file of their own with no "use client":
+ * A day's line (`DayRows`) and its loading outline, in a file of their own with no "use client":
  * the loading screen draws them without the list's code. The day, its times, then what was not ordinary: a
  * column of its own on a laptop, and under the times on a phone when it does not fit beside them.
  */
@@ -29,7 +29,11 @@ export function DayNames() {
   );
 }
 
-export function OwnAttendanceDaysSkeleton() {
+export function OwnAttendanceDaysSkeleton({
+  label = "Loading your attendance",
+}: {
+  label?: string;
+}) {
   return (
     <>
       <PlainRowsSkeleton rows={8} low head={<DayNames />}>
@@ -40,7 +44,7 @@ export function OwnAttendanceDaysSkeleton() {
           <LineBar width="w-32" className={DAY_TIMES} />
         </span>
       </PlainRowsSkeleton>
-      <span className="sr-only">Loading your attendance</span>
+      <span className="sr-only">{label}</span>
     </>
   );
 }

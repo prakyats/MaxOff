@@ -229,9 +229,10 @@ test("Admin: leave chosen from the prompt, then the strip and Start day on a hal
   await signIn(page, USERS.owner.email, USERS.owner.password);
   await page.goto("/today/people");
   const row = page
+    .getByRole("region", { name: /^In · \d+$/ })
     .locator('[data-slot="board-row"]')
     .filter({ hasText: `Test Gate Admin (${info.project.name})` });
-  await expect(row).toContainText(/Started \d{1,2}(?::\d{2})? [ap]m/);
+  await expect(row).toContainText(/\d{1,2}(?::\d{2})?\s[ap]m/);
 });
 
 test("approved leave: no prompt, and the strip offers I'm working today", async ({

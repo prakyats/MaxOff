@@ -30,7 +30,6 @@ export {
 export {
   ADMIN_NEEDS_YOU_EMPTY,
   adminScope,
-  boardForGroup,
   clientCounts,
   openTaskWords,
   eventsStrip,
@@ -43,8 +42,6 @@ export {
   OWNER_TODAY_EMPTY,
   overdueRisks,
   ownerMyTasks,
-  parsePeopleGroup,
-  PEOPLE_GROUPS,
   RISKS_EMPTY,
   RISKS_SHOWN,
   riskWords,
@@ -54,7 +51,6 @@ export {
   todaysTasks,
   todaysTasksLine,
   type LeaveDay,
-  type PeopleGroup,
   type Risk,
   type RiskTask,
 } from "./domain/today";

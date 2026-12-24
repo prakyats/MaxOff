@@ -20,20 +20,23 @@ export function dayName(date: ISODate): string {
   return formatIST(istDayStart(date), "EEE d");
 }
 
-const KIND: Record<TeamLine["kind"], NonNullable<PeopleDay["today"]>["kind"]> = {
+const KIND: Record<
+  Exclude<TeamLine["kind"], "requested">,
+  NonNullable<PeopleDay["today"]>["kind"]
+> = {
   booked: "booked",
   free: "free",
   leave: "away",
   half: "away",
-  requested: "requested",
 };
 
 /**
  * An Admin's Today and Next booked on People (v6.5 S3; plan unit 13, approved 20 Dec 2026), per
- * person: Today is the Team today card's line in full names ("Shoot 2 – 4 pm · booked by
- * you", "Free all day", "On leave · back Wed 23", "Half day", "Leave requested"), from
- * `member_availability()` through the same `buildCrew` + `teamToday` path as the card; Next booked
- * is the first booking after today, however far ahead (`member_people_glance()`).
+ * person: Today is the Team today card's line, in its words ("2 – 4 pm · booked by you", "Free all
+ * day", "On leave · back Wed 23", "Half day"), from `member_availability()` through the same
+ * `buildCrew` + `teamToday` path as the card; Next booked is the first booking after today, however far
+ * ahead (`member_people_glance()`). A booking says when and who booked it; what kind it is, its colour's dot
+ * and a tooltip say (owner 23 Dec 2026). A request for today still waiting is the hourglass alone.
  *
  * - Freelancers are never part of availability (owner, 20 Dec 2026): no entry, so "—" / left out.
  * - Only active people: the others keep their status.
@@ -105,9 +108,20 @@ export function peopleDays(input: {
   for (const member of counted) {
     const line = lines.get(member.id);
     // The Owner's line exists only while booked (teamToday), so it is never "Free" here.
-    const today = line ? { text: line.text, kind: KIND[line.kind], color: line.color } : null;
-    const next = nextBookedLine(glance.get(member.id)?.next ?? null, dayName, shortName);
-    if (today || next) out[member.id] = { today, next };
+    const today =
+      line && line.kind !== "requested"
+        ? {
+            text: line.card,
+            kind: KIND[line.kind],
+            color: line.color,
+            typeName: line.typeName,
+          }
+        : null;
+    const booked = glance.get(member.id)?.next ?? null;
+    const words = nextBookedLine(booked, dayName, shortName);
+    const next = words ? { text: words, typeName: booked?.typeName ?? null } : null;
+    const waiting = line?.away === "requested";
+    if (today || next || waiting) out[member.id] = { today, next, waiting };
   }
   return out;
 }

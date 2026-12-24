@@ -327,14 +327,14 @@ describe("People for Admins (v6.5 S3)", () => {
       typeName: "Shoot",
       by: "Owner",
     };
-    expect(nextBookedLine(timed, dayName)).toBe("Thu 19 · Shoot 11 am – 1 pm · booked by Owner");
+    expect(nextBookedLine(timed, dayName)).toBe("Thu 19 · 11 am – 1 pm · booked by Owner");
     expect(
       nextBookedLine({ ...timed, startAt: null, endAt: null, typeName: null, by: null }, dayName),
-    ).toBe("Thu 19 · Event all day");
+    ).toBe("Thu 19 · all day");
     expect(nextBookedLine(null, dayName)).toBeNull();
     const short = nameShortener(["Neha Kapoor"]);
     expect(nextBookedLine({ ...timed, by: "Neha Kapoor" }, dayName, short)).toBe(
-      "Thu 19 · Shoot 11 am – 1 pm · booked by Neha",
+      "Thu 19 · 11 am – 1 pm · booked by Neha",
     );
   });
 });

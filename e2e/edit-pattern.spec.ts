@@ -184,11 +184,7 @@ test.describe("A person's page: the Owner's edit of a member names the change (3
     await page.goto("/people");
     await hydrated(page);
     if (isMobile) {
-      // Cards come ten at a time; the seeded people sit further down.
       const card = page.locator('[data-slot="data-card"]', { hasText: name });
-      while (!(await card.isVisible())) {
-        await page.locator('[data-slot="data-cards-more"]').click();
-      }
       await card.locator('[data-slot="data-card-link"]').click();
     } else {
       await page.getByRole("link", { name, exact: true }).click();
@@ -308,7 +304,9 @@ test.describe("People cards on a phone (kickoff 3: every member has a page)", ()
         .locator('[data-slot="data-card-link"]')
         .click();
       await expect(page).toHaveURL(/\/people\/[^/]+$/);
-      await expect(record(page)).toContainText("Local Staff");
+      // The title says the name; the card says the rest once (owner 23 Dec 2026).
+      await expect(pageHeader(page)).toContainText("Local Staff");
+      await expect(record(page)).toContainText("Crew");
       await expect(record(page).locator('[data-slot="edit-record"]')).toHaveCount(0);
       await expect(page.locator('[data-slot="person-tabs"]')).toHaveCount(0);
       await expect(page.locator('[data-slot="person-menu"]')).toHaveCount(0);

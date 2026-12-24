@@ -12,13 +12,15 @@ import {
   PAIR_TITLE,
   pairDiffers,
   pairState,
+  reasonLead,
 } from "./requests";
 import { pendingPairTitle, shortDates } from "./review";
 
 /**
- * The member's own leave as a calm list (owner 23 Dec 2026): what is coming, the nearest first, then what is
- * past, by date; the ones taken back are folded into the last line. The order is the database's
- * (`own_leave_page()`); this cuts it into its groups and says what a row says. Pure.
+ * One person's leave as a calm list, their own and as the Owner reads it on their page (owner 23 Dec 2026):
+ * what is coming, the nearest first, then what is past, by date; the ones taken back are folded into the last
+ * line. The order is the database's (`own_leave_page()`, `member_leave_page()`); this cuts it into its groups
+ * and says what a row says. Pure.
  */
 
 /** What an entry's dates and standing come from: a split day's halves are one date. */
@@ -72,23 +74,25 @@ export type OwnLeaveRow = {
   note: string | null;
 };
 
-/** The Owner's own words, without the lead-in the panel gives them. */
-const REASON = "The Owner's reason: ";
-
 /** Where one request stands, and why: "Not approved", "Too many out that day". */
-function standing(request: OwnLeaveRequest): { word: string; why: string | null } {
-  const note = leaveDecisionNote(request);
+function standing(
+  request: OwnLeaveRequest,
+  forOwner: boolean,
+): { word: string; why: string | null } {
+  const note = leaveDecisionNote(request, forOwner);
+  // The Owner's own words, without the lead-in the panel gives them.
+  const lead = `${reasonLead(forOwner)}: `;
   // "Cancelled at your request." says both.
-  if (note && !note.startsWith(REASON)) return { word: note.replace(/\.$/, ""), why: null };
-  return { word: leaveStateLabel(request), why: note ? note.slice(REASON.length) : null };
+  if (note && !note.startsWith(lead)) return { word: note.replace(/\.$/, ""), why: null };
+  return { word: leaveStateLabel(request), why: note ? note.slice(lead.length) : null };
 }
 
 /** A split day whose halves stand apart: how the other one does ("Afternoon cancelled at your request"). */
-function otherHalves(pair: LeavePair, status: LeaveState): string {
+function otherHalves(pair: LeavePair, status: LeaveState, forOwner: boolean): string {
   return pair.halves
     .filter((half) => half.state !== status)
     .map((half) => {
-      const { word, why } = standing(half);
+      const { word, why } = standing(half, forOwner);
       const which = half.half ? HALF_LABELS[half.half] : LEAVE_TYPE_LABELS.half_day;
       return `${which} ${word.toLowerCase()}${why ? ` (${why})` : ""}`;
     })
@@ -99,20 +103,25 @@ function otherHalves(pair: LeavePair, status: LeaveState): string {
  * What one row says: the dates, what it is, where it stands, and what the table said under them (a change of
  * another leave, leave the Owner set or chosen at the start of the day, the Owner's reason).
  */
-export function ownLeaveRow(entry: LeaveListEntry, today: string): OwnLeaveRow | null {
+export function ownLeaveRow(
+  entry: LeaveListEntry,
+  today: string,
+  /** The Owner reads someone else's: the same row, "at their request". */
+  forOwner = false,
+): OwnLeaveRow | null {
   const request = lead(entry);
   if (!request) return null;
   const pair = entry.kind === "pair" ? entry.pair : null;
   const { status, label } = pair ? pairState(pair) : { status: request.state, label: "" };
   const apart = pair !== null && pairDiffers(pair);
   const waiting = status === "submitted";
-  const said = standing(request);
+  const said = standing(request, forOwner);
   // Which half is comp leave, as the Owner's rows say it.
   const comp = pair?.halves.find((half) => half.creditDays)?.half;
   const kind = pair ? null : leaveKind(request);
   const asks =
     request.requestsCancellation || (request.original !== null && request.source !== "owner");
-  const why = waiting ? null : apart ? otherHalves(pair, status) : said.why;
+  const why = waiting ? null : apart ? otherHalves(pair, status, forOwner) : said.why;
   // Approved leave that is past is the ordinary case, but for one half of a split day standing alone.
   const settled = status === "approved" && request.endDate < today && !apart;
   return {

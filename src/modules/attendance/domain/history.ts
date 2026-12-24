@@ -392,7 +392,7 @@ export type DayWord = {
   why?: string;
 };
 
-/** A day of the member's month as one line (the calm Attendance, owner 23 Dec 2026). */
+/** A day of a person's month as one line (the calm Attendance, owner 23 Dec 2026). */
 export type DayLine = {
   /** "Today", "Mon 21": the month is above the list. */
   day: string;
@@ -406,12 +406,13 @@ export type DayLine = {
 
 /**
  * The day and its times, and **a word only when it was not an ordinary day**: a half day, leave, a day off
- * worked, a late start, an early leave, an end that was not recorded, a change by the Owner. "Present" and
+ * worked, a late start, an early leave, an end that was not recorded, a change by the Owner ("Changed by
+ * you" to him). "Present" and
  * "Approved" are what an ordinary day is, so they are in the panel the line opens, with the rest. A day still
  * waiting is waiting, not absent (`PRODUCT` §2): no red until the Owner has decided.
  */
-export function dayLine(day: HistoryDay, today: string): DayLine {
-  const summary = describeHistoryDay(day);
+export function dayLine(day: HistoryDay, today: string, viewpoint: Viewpoint = SELF): DayLine {
+  const summary = describeHistoryDay(day, viewpoint);
   const present = (day.finalStatus ?? day.submittedChoice) === "present";
   const waiting = day.state === "pending_review";
   const start = day.startedAt ? clockTime(day.startedAt) : null;
@@ -445,7 +446,7 @@ export function dayLine(day: HistoryDay, today: string): DayLine {
     said.push({ text: "End not recorded", tone: "attention" });
   }
   // A change the member's own leave made is that leave, said above.
-  if (day.state === "corrected" && summary.standing === words(SELF).changed) {
+  if (day.state === "corrected" && summary.standing === words(viewpoint).changed) {
     said.push({ text: summary.standing, tone: null });
   }
 
