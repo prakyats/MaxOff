@@ -442,7 +442,7 @@ title How MaxOff works
   text “Good to know: "Claims" is in the laptop sidebar. On a phone it is on Me, under Attendance.” [guide-note] of /my-day in a row
   text “Help (this guide) is on Me, as How MaxOff works, and on a laptop also at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click.” [guide-topic-body] of /my-day in a row
   text “Leave: attendance and leave requests.” [guide-steps] in a row
-  text “Look for the bell. On a phone it sits in the title bar of each page. On a laptop it is in the top bar.” [guide-steps] in a row
+  text “Look for the bell. On a phone it sits in the title bar of each page. On a laptop it is at the top right.” [guide-steps] in a row
   text “Me: your profile, your own pages, notifications and help.” [guide-steps] in a row
   text “My Day: your working day and what needs you today.” [guide-steps] in a row
   text “On a phone each screen has one bar at the top: the back arrow (or, on a main tab, the small MaxOff “M”, which takes you to your home screen), the title, the screen's ⋯ menu when it has one, and the bell. A ⋯ menu opens as a sheet from the bottom; back closes it.” [guide-topic-body] of /my-day in a row

@@ -28,9 +28,9 @@ other way … don't remove anything explicitly without asking me." A test tool; 
   among them: the lists are the same.
 
 ## State (24 Dec 2026, evening)
-- On main `7d6d93e9f` (v4.25.0 with its last repairs), its lists written there. Tried on fifteen days and hours with the
-  stack's clock moved, among them the first weeks of January: the same lists. The Soft look on top (`b5573ae5d`, before its
-  merge): nothing gone, only the guide's words differ.
+- On main `b0c56c0b4` (v4.26.0, the Soft look), its lists written there: against v4.25.0 only the guide's words differ.
+- Tried with the stack's clock moved to 27 other days and hours, 26 Nov to 31 Jan, every weekday, the 1st and the 31st among
+  them: the same lists.
 - Every version of the release line was read with the whole comparison, laptop and phone: nothing gone without the owner's yes.
 - The line in CLAUDE.md's Definition of Done: the owner's yes of 24 Dec 2026 ("Yes to all three", point 3, through the advisor).
 - **Goes in as the second small release of 25 Dec**, behind two-step sign-in as each person's own (advisor). On that head:
