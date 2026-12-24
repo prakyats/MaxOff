@@ -14,7 +14,7 @@ import {
 } from "@/core/lib/reminder-rules";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
-import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { LeaveQuestion } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { ReminderRulesEditor } from "@/core/ui/composites/reminder-rules-editor";
@@ -129,6 +129,7 @@ export function TemplateDialog({
       } else {
         setError(result.error);
       }
+      return result;
     },
     { creates: !editing },
   );
@@ -164,7 +165,7 @@ export function TemplateDialog({
 
   function requestClose() {
     if (pending) return;
-    if (dirty) setPhase("discard");
+    if (dirty || action.unanswered) setPhase("discard");
     else onClose();
   }
 
@@ -344,21 +345,16 @@ export function TemplateDialog({
           </form>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={phase === "discard"}
-        onOpenChange={(open) => {
-          if (!open) setPhase("form");
-        }}
+        onKeep={() => setPhase("form")}
+        onLeave={onClose}
+        unanswered={action.unanswered}
         title={editing ? "Discard your changes?" : "Discard this template?"}
         description={
           editing ? "The template stays as it was." : "What you typed has not been saved."
         }
         confirmLabel={editing ? "Discard changes" : "Discard template"}
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          onClose();
-        }}
       />
     </>
   );

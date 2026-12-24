@@ -165,6 +165,167 @@ function isBackgroundCallback(node) {
 }
 
 /**
+ * ARCHITECTURE §14.1 (v7.0): a component waits for a server action, or for a function handed to it,
+ * only where a lost connection is caught. 21 buttons kept a `pending` of their own around a bare
+ * `await`: when the answer never came, the button stayed on "Saving…" and its dialog could not be
+ * closed; as many Restores, moves and Undos said nothing at all. What catches it:
+ * - `useAction` (a form, a commit) or `answered()` (a one-tap thing), the function given to either, or
+ *   to an action's own `run`;
+ * - a prop that its component runs inside one of those itself (`CATCHING_PROPS`: add a name only once
+ *   the component does; the second half of this rule checks that component);
+ * - a `try` with a `catch`, or a `.catch()`.
+ * A function declared in the file is followed to every place that calls it or hands it on.
+ */
+const CATCHING_CALLS = new Set(["useAction", "answered", "run", "sendRead"]);
+const CATCHING_PROPS = new Set([
+  // ConfirmDialog, ReasonDialog, the delete checks, the one-name dialogs, EditableRecord, the image sheet
+  "onConfirm",
+  "onSubmit",
+  "onSave",
+  "onRemove",
+  "loadUsage",
+  "save",
+  // the list and stage editors
+  "onAdd",
+  "onRename",
+  "onMove",
+  "ops",
+  // the approval groups
+  "approve",
+  "approveAll",
+]);
+/** The same for an object's key: the billing sheets' `useSheetCommit`, the list editor's "Also add" question. */
+const CATCHING_KEYS = new Set(["request", "onAddToo"]);
+const UNANSWERED_MESSAGE =
+  "Nothing here catches a lost connection: the button would wait for ever, or the tap say nothing. Use useAction (a form, a commit) or answered() (a one-tap thing) from @/core/ui/action (ARCHITECTURE §14.1).";
+
+function isFunction(node) {
+  return (
+    node.type === "ArrowFunctionExpression" ||
+    node.type === "FunctionExpression" ||
+    node.type === "FunctionDeclaration"
+  );
+}
+
+/**
+ * Whether what the call rejects with is caught: around it, or where the function it is in is run. A
+ * promise nobody waits for (`void send()`) is never caught by what is around it.
+ */
+function isCaught(sourceCode, call, seen = new Set()) {
+  let promise = call;
+  while (promise.parent.type === "MemberExpression" && promise.parent.object === promise) {
+    const step = promise.parent.parent;
+    if (step.type !== "CallExpression" || step.callee !== promise.parent) break;
+    const name = calleeName(promise.parent);
+    // `.catch(failed)`, or `.then(done, failed)`
+    if (name === "catch" || (name === "then" && step.arguments.length === 2)) return true;
+    promise = step;
+  }
+  const { type, operator } = promise.parent;
+  if (type === "ExpressionStatement" || (type === "UnaryExpression" && operator === "void")) {
+    return false;
+  }
+  for (
+    let child = promise, parent = promise.parent;
+    parent;
+    child = parent, parent = parent.parent
+  ) {
+    if (parent.type === "TryStatement" && parent.block === child && parent.handler) return true;
+    if (isFunction(child)) return isRunSafely(sourceCode, child, seen);
+  }
+  return false;
+}
+
+/** Whether the function (or the name it goes by) only ever goes where its rejection is caught. */
+function isRunSafely(sourceCode, node, seen) {
+  if (seen.has(node)) return true;
+  seen.add(node);
+  const parent = node.parent;
+  if (node.type === "FunctionDeclaration") return isNameRunSafely(sourceCode, node, seen);
+  switch (parent.type) {
+    case "CallExpression":
+      if (!parent.arguments.includes(node)) return isCaught(sourceCode, parent, seen);
+      if (CATCHING_CALLS.has(calleeName(parent.callee))) return true;
+      if (calleeName(parent.callee) === "useCallback") return isRunSafely(sourceCode, parent, seen);
+      return (
+        isCaught(sourceCode, parent, seen) ||
+        isParameterRunSafely(sourceCode, parent, parent.arguments.indexOf(node), seen)
+      );
+    case "VariableDeclarator":
+      return isNameRunSafely(sourceCode, parent, seen);
+    case "JSXExpressionContainer":
+      return isCatchingProp(sourceCode, parent);
+    case "Property":
+      return (
+        CATCHING_KEYS.has(parent.key.name) ||
+        // `ops={{ addStage: … }}`: every function of an object given to such a prop.
+        isCatchingProp(sourceCode, parent.parent.parent)
+      );
+    case "ConditionalExpression":
+    case "LogicalExpression":
+    case "TSAsExpression":
+      return isRunSafely(sourceCode, parent, seen);
+    default:
+      return false;
+  }
+}
+
+/** The value of a component's (never an element's) prop that it runs safely itself. */
+function isCatchingProp(sourceCode, container) {
+  const attribute = container.parent;
+  return (
+    container.type === "JSXExpressionContainer" &&
+    attribute.type === "JSXAttribute" &&
+    CATCHING_PROPS.has(attribute.name.name) &&
+    /^[A-Z]/.test(sourceCode.getText(attribute.parent.name))
+  );
+}
+
+function isNameRunSafely(sourceCode, declaration, seen) {
+  return isVariableRunSafely(sourceCode, sourceCode.getDeclaredVariables(declaration)[0], seen);
+}
+
+/** A function given to a helper of the same file: what the helper does with that parameter. */
+function isParameterRunSafely(sourceCode, call, index, seen) {
+  if (call.callee.type !== "Identifier") return false;
+  const helper = variableOf(sourceCode, call.callee)?.defs[0]?.node;
+  const declared = helper?.type === "VariableDeclarator" ? helper.init : helper;
+  const parameter = declared && isFunction(declared) ? declared.params[index] : undefined;
+  if (parameter?.type !== "Identifier") return false;
+  const variable = sourceCode
+    .getDeclaredVariables(declared)
+    .find((candidate) => candidate.name === parameter.name);
+  return isVariableRunSafely(sourceCode, variable, seen);
+}
+
+function isVariableRunSafely(sourceCode, variable, seen) {
+  const uses = variable?.references.filter((reference) => !reference.init) ?? [];
+  return (
+    uses.length > 0 &&
+    uses.every(({ identifier }) => {
+      const parent = identifier.parent;
+      return parent.type === "CallExpression" && parent.callee === identifier
+        ? isCaught(sourceCode, parent, seen)
+        : isRunSafely(sourceCode, identifier, seen);
+    })
+  );
+}
+
+function variableOf(sourceCode, identifier) {
+  for (let scope = sourceCode.getScope(identifier); scope; scope = scope.upper) {
+    const variable = scope.set.get(identifier.name);
+    if (variable) return variable;
+  }
+  return undefined;
+}
+
+/** Whether the name is a function handed in: a prop of the component, or a parameter. */
+function isHandedIn(sourceCode, identifier) {
+  const variable = variableOf(sourceCode, identifier);
+  return Boolean(variable?.defs.some((definition) => definition.type === "Parameter"));
+}
+
+/**
  * docs/DESIGN.md §8: screens use the design tokens and nothing else. Checked in every string and
  * template literal (class names, `cn(...)`, `cva(...)`, constants) and in inline `style` sizes:
  * a raw colour (hex, rgb()/hsl()/oklch()…, a Tailwind palette colour, `text-white`), a one-off
@@ -330,6 +491,44 @@ const maxoffPlugin = {
         };
       },
     },
+    "answered-action": {
+      meta: {
+        type: "problem",
+        docs: { description: UNANSWERED_MESSAGE },
+        messages: { unanswered: UNANSWERED_MESSAGE },
+        schema: [],
+      },
+      create(context) {
+        const actions = new Set();
+        /** Waited for here: `await call()`, or `call().then(…)`. */
+        const isWaitedFor = (call) =>
+          call.parent.type === "AwaitExpression" ||
+          (call.parent.type === "MemberExpression" && calleeName(call.parent) === "then");
+        return {
+          ImportDeclaration(node) {
+            if (node.importKind === "type" || !ACTION_MODULE.test(String(node.source.value))) {
+              return;
+            }
+            for (const specifier of node.specifiers) {
+              // A file such as `use-client-actions` holds a hook, never an action.
+              if (specifier.importKind !== "type" && !/^use[A-Z]/.test(specifier.local.name)) {
+                actions.add(specifier.local.name);
+              }
+            }
+          },
+          CallExpression(node) {
+            if (node.callee.type !== "Identifier") return;
+            const { sourceCode } = context;
+            const waits =
+              actions.has(node.callee.name) ||
+              (isWaitedFor(node) && isHandedIn(sourceCode, node.callee));
+            if (waits && !isCaught(sourceCode, node)) {
+              context.report({ node, messageId: "unanswered" });
+            }
+          },
+        };
+      },
+    },
   },
 };
 
@@ -468,6 +667,14 @@ const eslintConfig = defineConfig([
     files: ["**/src/**/*.{ts,tsx}"],
     plugins: { maxoff: maxoffPlugin },
     rules: { "maxoff/no-background-action": "error" },
+  },
+
+  // ARCHITECTURE §14.1: a component's wait for a server action is always caught (see CATCHING_CALLS).
+  {
+    files: ["**/src/**/components/**/*.tsx", "**/src/core/ui/**/*.tsx", "**/src/app/**/*.tsx"],
+    ignores: ["**/src/**/*.test.tsx"],
+    plugins: { maxoff: maxoffPlugin },
+    rules: { "maxoff/answered-action": "error" },
   },
 
   // docs/DESIGN.md §8: screens use the design tokens and nothing else. Tests may name raw values

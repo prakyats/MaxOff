@@ -2,6 +2,7 @@
 
 import { LogOutIcon } from "lucide-react";
 
+import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
 
 import { useRequestLogout } from "./logout-confirm";
@@ -17,6 +18,9 @@ export function LogoutButton() {
   const requestLogout = useRequestLogout();
   return (
     <Button
+      type="button"
+      ref={markLive}
+      data-hold-tap="sign-out"
       variant="destructive"
       onClick={requestLogout}
       data-slot="me-sign-out"

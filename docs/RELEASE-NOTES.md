@@ -4,6 +4,64 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.23.0: A weak signal, and nothing made twice (v7.0, `phase-v70b`)
+
+**Not released yet.** The first release of v7.0 "Reliable anywhere", after v4.22.1. It ships on its own tag, after its PR run, the speed
+gate and the Owner's walk (`docs/handoff/v7.0-owner-walk-script.md`).
+
+**What ships:**
+- **Back returns to your place in a list.** After noting a task, sending a message, or reading for more than half a minute,
+  going back put you at the top of the list. Now you are where you were, and so are the tabs at the bottom.
+- **Retry after a lost connection, on everything the team adds often:** a task, a task suggestion, a client, a contact, a
+  project, a deliverable, an expense claim and a chat message. If it was saved before the signal dropped, Retry finds it;
+  it is never made twice. Until now these said "it may or may not have been saved" and offered nothing. If the form was
+  changed in between, MaxOff says it was already saved with the first details, instead of pretending the new ones were.
+- **MaxOff never waits for ever.** When the database doesn't answer within 10 seconds, the form says so and keeps what was
+  typed, and a screen offers to try again.
+- **No button stays on "Saving…".** When the signal drops while something is saved, the button comes back, the form says
+  "Couldn't reach MaxOff", and what was typed is still there. About twenty forms and buttons waited for ever and could not be
+  closed (a project's details, a deliverable, dates, stages, templates, an upload link). As many taps said nothing (Restore, Undo,
+  Move up); they do now.
+- **An answer that breaks off halfway no longer takes the page away.** A form stays as it was, with its words, instead of
+  "This page couldn't load".
+- **What you type stays:** a Thresholds change typed straight after Save, or after a Save that was refused.
+- **A chat message that didn't get through says so:** "Not sent yet", where it stands in the conversation. Retry sends it, or
+  the next message takes it along, in the order they were written. (It said "Sending…" for as long as the task was open.)
+- **The line about a lost connection shows where you are.** In New task on a phone it came up under the buttons, out of
+  sight, so the tap seemed to do nothing.
+- **A slow screen says so.** When a screen is still grey after 8 seconds, a small line at the top says "Still loading" with
+  Retry. On most screens it never came: a task opened on a weak signal just stayed grey.
+- **Back asks before it loses what you typed** in a leave request, an expense claim, an extra work note, a new client, a
+  contact and the billing sheets: "Discard this claim?", with Keep editing. It works with no connection too: until now New task and
+  the other long forms could not be closed offline once something was typed.
+- **Most forms that got no answer say "It may already be saved"** when you close them, instead of "has not been saved", and the list
+  behind is read again. If it still looks old, pull it down on a phone, or reload the page on a laptop. While such a form is being sent, nothing closes it.
+- **Two quick backs always count as two.** On a busy phone the second one was sometimes lost, and the app stayed one screen
+  short.
+- **After closing a form, one back is enough.** After "Discard" in New task, New project and the other long forms, after saving
+  a project's details, dates or stages, after Approve in a review sheet or Mark done in a ⋯ menu, and on a phone after picking
+  anything from a list in a form (a type, a category), the first back did nothing.
+- **Closing a form no longer stops the app on a weak signal.** When MaxOff comes back it reads the screen again. If that took
+  long, Back did not close an open form, "Discard" waited, and after a form's ✕ no tap was answered until it was done. (Opening
+  another page in that moment still waits: that is the next release.)
+- **Back while a form saves keeps what you typed.** Pressed twice, or once more after the save had failed, it left the page and
+  the words were gone.
+- **A tap right after closing a form goes where it says.** On a busy phone the arrow at the top could go back two pages, a tab
+  or a row do nothing, "End your day?" close by itself, and "Make it a task" leave you on the list instead of the new task.
+- **More, Sign out and a task's Work, Chat and Details answer the first tap,** also in the second before the page is ready.
+- **Help has a page on it** for every role: "When the signal is weak".
+
+**What the Crew will notice:** Back brings them to the same place in a list, and asks before it loses a leave request or a
+claim; Retry by the button after a lost connection; "Still loading" on a screen that is slow; and "Not sent yet" on a chat
+message that didn't get through.
+
+**Under the hood:** three shared reads name the row they mean (security review of v2.0), and the two speed diagnostics
+answer a member at most 60 times a minute. New automatic checks: every one of these creates with its answer lost, and
+Start day, a leave request, Task Noted and Mark done, End day and an approval on a slow phone at Slow 4G.
+
+**After the release, on its own:** nothing runs. Two migrations that only add (`v70_security_hardening`,
+`v70_request_keys`).
+
 ## v4.22.1: Windows come at once (`small-fixes`)
 
 **Not released yet.** Together with v4.22.0. No new screen. One small migration (`v75_refusals_not_counted`): it takes a morning job

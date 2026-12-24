@@ -1610,6 +1610,7 @@ function NameStep({
           return;
         }
         setPending(true);
+        // eslint-disable-next-line maxoff/answered-action -- callUpload never rejects: no answer is a refusal
         const refused = await onRegister(value);
         setPending(false);
         setError(refused);

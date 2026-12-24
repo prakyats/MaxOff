@@ -13,7 +13,12 @@ import { toast } from "sonner";
 
 import type { Result } from "@/core/errors/result";
 import { businessDateProblem } from "@/core/time/business-date";
+import { ActionStatus } from "@/core/ui/action/action-status";
+import { answered } from "@/core/ui/action/answered";
+import { NETWORK_ERROR_CREATE_MESSAGE, mayBeSaved } from "@/core/ui/action/network-error";
+import { useAction } from "@/core/ui/action/use-action";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { LeaveQuestion, useLook } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { HistoryButton } from "@/core/ui/composites/history-button";
@@ -157,7 +162,6 @@ export function ItemSheet({
   const [planned, setPlanned] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [plannedError, setPlannedError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   // A stage's tick on its way (its box waits; the toast offers Undo).
   const [ticking, setTicking] = useState<string | null>(null);
@@ -206,18 +210,6 @@ export function ItemSheet({
       notes !== (item.notes ?? "") ||
       (item.rules.editAll && planned !== (item.plannedDate ?? "")));
 
-  // The edit is a history layer over the sheet (§14.2 f): back leaves it for the facts, or asks
-  // first when something was typed.
-  useOverlayHistory(editing && discard === null, () => {
-    if (leaving.current) return;
-    if (dirty) {
-      setDiscard("edit");
-    } else {
-      setEditingId(null);
-      setSaveError(null);
-    }
-  });
-
   /** Back to the facts, backing the edit's (or the confirmation's) history entry out. */
   function leaveEdit() {
     leaving.current = true;
@@ -230,6 +222,41 @@ export function ItemSheet({
     if (!closeOverlaysThen(done)) done();
   }
 
+  const dateChanged = item !== null && item.rules.editAll && planned !== (item.plannedDate ?? "");
+  const look = useLook();
+  const saveEdit = useAction(
+    async () => {
+      if (!item) return;
+      const result = await updateItem({
+        itemId: item.id,
+        ...(title !== item.title ? { title } : {}),
+        ...(notes !== (item.notes ?? "") ? { notes } : {}),
+        ...(dateChanged ? { plannedDate: planned || null } : {}),
+      });
+      if (!result.ok) {
+        const { title: heading, description } = describeError(result.error);
+        setSaveError(description ?? heading);
+        return result;
+      }
+      leaveEdit();
+      return result;
+    },
+    { resetKey: editingId },
+  );
+  const { pending: saving } = saveEdit;
+
+  // The edit is a history layer over the sheet (§14.2 f): back leaves it for the facts, or asks
+  // first when something was typed.
+  useOverlayHistory(editing && discard === null, () => {
+    if (leaving.current || saving) return;
+    if (dirty || saveEdit.unanswered) {
+      setDiscard("edit");
+    } else {
+      setEditingId(null);
+      setSaveError(null);
+    }
+  });
+
   if (!item) {
     return (
       <ReviewSheet open={false} onOpenChange={onOpenChange} title="">
@@ -240,7 +267,9 @@ export function ItemSheet({
   const current = item;
 
   function requestClose(next: boolean) {
-    if (!next && dirty && !saving) {
+    // On its way: the edit stays until the answer is in, as every other form.
+    if (!next && (saving || leaving.current)) return;
+    if (!next && (dirty || saveEdit.unanswered)) {
       setDiscard("close");
       return;
     }
@@ -248,7 +277,7 @@ export function ItemSheet({
   }
 
   function cancelEdit() {
-    if (dirty) setDiscard("edit");
+    if (dirty || saveEdit.unanswered) setDiscard("edit");
     else leaveEdit();
   }
 
@@ -261,38 +290,25 @@ export function ItemSheet({
     setEditingId(current.id);
   }
 
-  async function save() {
-    const dateChanged = current.rules.editAll && planned !== (current.plannedDate ?? "");
+  function save() {
     const wrongDate =
       dateChanged && planned !== "" ? businessDateProblem(planned, "Pick a date.") : null;
     setPlannedError(wrongDate);
-    if (wrongDate) return;
-    setSaving(true);
-    const result = await updateItem({
-      itemId: current.id,
-      ...(title !== current.title ? { title } : {}),
-      ...(notes !== (current.notes ?? "") ? { notes } : {}),
-      ...(dateChanged ? { plannedDate: planned || null } : {}),
-    });
-    setSaving(false);
-    if (!result.ok) {
-      const { title: heading, description } = describeError(result.error);
-      setSaveError(description ?? heading);
-      return;
-    }
-    leaveEdit();
+    if (!wrongDate) saveEdit.run();
   }
 
   async function run(key: string, send: () => Promise<Result<unknown>>, success: string) {
     setBusy(key);
-    toastResult(await send(), { success });
+    toastResult(await answered(send), { success });
     setBusy(null);
   }
 
   async function addRound(itemId: string) {
-    const result = await addRevisionRound({ itemId });
+    const result = await answered(() => addRevisionRound({ itemId }), NETWORK_ERROR_CREATE_MESSAGE);
     if (result.ok) toast.success(`Added ${result.data.name}`);
     else toastResult(result);
+    // No answer: the round may be there. The list says so, before a second one is added.
+    if (mayBeSaved(result, false)) look();
   }
 
   const canTick = permissions.tick && current.rules.ticks;
@@ -403,7 +419,7 @@ export function ItemSheet({
               className="flex flex-col gap-3"
               onSubmit={(event) => {
                 event.preventDefault();
-                void save();
+                save();
               }}
             >
               {saveError ? <ErrorText slot="form-alert">{saveError}</ErrorText> : null}
@@ -447,8 +463,15 @@ export function ItemSheet({
                   />
                 )}
               </FormField>
+              <ActionStatus action={saveEdit} />
               <div className="flex justify-end gap-2">
-                <Button type="button" variant="secondary" onClick={cancelEdit} data-dismiss="">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={cancelEdit}
+                  disabled={saving}
+                  data-dismiss=""
+                >
                   Cancel
                 </Button>
                 <Button type="submit" variant="primary" pending={saving} pendingLabel="Saving…">
@@ -629,26 +652,25 @@ export function ItemSheet({
           )}
         </div>
       </ReviewSheet>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={discard !== null}
-        onOpenChange={(next) => {
-          // Keep editing (its button or back): the edit, and the sheet, as they were.
-          if (!next && !leaving.current) setDiscard(null);
+        // Keep editing (its button or back): the edit, and the sheet, as they were.
+        onKeep={() => {
+          if (!leaving.current) setDiscard(null);
         }}
-        title="Discard your changes?"
-        description="The deliverable stays as it was."
-        confirmLabel="Discard changes"
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          if (discard === "close") {
+        onLeave={() => {
+          if (discard === "edit") {
+            leaveEdit();
+          } else {
             setEditingId(null);
             setDiscard(null);
             onOpenChange(false);
-            return;
           }
-          leaveEdit();
         }}
+        unanswered={saveEdit.unanswered}
+        title="Discard your changes?"
+        description="The deliverable stays as it was."
+        confirmLabel="Discard changes"
       />
       <ConfirmDialog
         approve

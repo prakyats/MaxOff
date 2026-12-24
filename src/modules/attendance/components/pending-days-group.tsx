@@ -181,6 +181,7 @@ export function PendingDaysGroup({
                 variant="approve"
                 commits
                 data-slot="review-approve"
+                data-dismiss=""
                 onClick={() => {
                   const id = review.id;
                   setReviewId(null);

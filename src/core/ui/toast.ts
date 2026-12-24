@@ -4,13 +4,14 @@ import { toast } from "sonner";
 // brings zod and server error reporting into every screen that shows a toast (task 2.8).
 import { ERROR_MESSAGES } from "@/core/errors/codes";
 import type { Result, ResultError } from "@/core/errors/result";
-import { thrownMessage } from "@/core/ui/action/network-error";
 
 /**
  * Turns an action's error into toast copy. Shows the raiser's own message when it has one
  * (transition functions send the human reason as the detail, ARCHITECTURE §4.3) and the
  * code's default otherwise. Field errors are for the form, not the toast, so they are
- * summarised only when there is no other message.
+ * summarised only when there is no other message. An `INTERNAL` one that says more (no answer came,
+ * MaxOff took too long) stands alone: "Something went wrong on our side. Please try again." over it
+ * said the opposite.
  */
 export function describeError(error: ResultError): { title: string; description?: string } {
   const fallback = ERROR_MESSAGES[error.code];
@@ -18,7 +19,9 @@ export function describeError(error: ResultError): { title: string; description?
   const fieldCount = Object.keys(error.fieldErrors ?? {}).length;
 
   if (message && message !== fallback) {
-    return { title: fallback, description: message };
+    return error.code === "INTERNAL"
+      ? { title: message }
+      : { title: fallback, description: message };
   }
   if (fieldCount > 0) {
     return {
@@ -53,12 +56,4 @@ export function toastResult<T>(
   const { title, description } = describeError(result.error);
   toast.error(title, description ? { description } : undefined);
   return false;
-}
-
-/**
- * Says that a tap's action never got an answer, for a control with no line of its own to say it on
- * (a row's button; a form or a confirmation uses `useAction` with `ActionStatus`).
- */
-export function toastThrown(error: unknown): void {
-  toast.error(thrownMessage(error));
 }

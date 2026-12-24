@@ -2,7 +2,16 @@
 
 import { AlertTriangleIcon, ChevronDownIcon, Loader2Icon, PlusIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type ReactNode, Suspense, use, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  Suspense,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import type { FieldDefinition } from "@/core/custom-fields";
 import { CustomFieldsForm } from "@/core/custom-fields/components/custom-fields-form";
@@ -21,7 +30,8 @@ import {
 } from "@/core/time";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
-import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { useRequestKey } from "@/core/ui/action/use-request-key";
+import { LeaveQuestion } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { ReminderRulesEditor } from "@/core/ui/composites/reminder-rules-editor";
@@ -50,6 +60,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { ReorderNameList } from "@/core/ui/reorder/name-list";
 import { Textarea } from "@/core/ui/primitives/textarea";
 import { describeError } from "@/core/ui/toast";
+import { showInLayer } from "@/core/ui/viewport/show-in-layer";
 import { useIsDesktop } from "@/core/ui/viewport/use-desktop";
 import { toast } from "sonner";
 
@@ -234,6 +245,12 @@ export function TaskFormDialog({
   const leaving = useRef(false);
   const dirty = isDraftDirty(initial, draft);
   const creating = mode.kind !== "edit";
+  // One per opening, kept with the draft (v7.0 unit 2): "Keep editing" brings back both, so a
+  // Retry after a lost reply is answered with the task already made, never a second one.
+  const { key: requestKey } = useRequestKey();
+  // Kept with them, though the form is drawn anew after "Keep editing": it may be saved.
+  const [unanswered, setUnanswered] = useState(false);
+  const noteUnanswered = useCallback(() => setUnanswered(true), []);
   // With a type the form has its people beside it from `md` up, so the dialog is wider.
   const typed = draft.taskTypeId !== "";
 
@@ -274,6 +291,7 @@ export function TaskFormDialog({
               draft={draft}
               setDraft={setDraft}
               dirty={dirty}
+              requestKey={requestKey}
               onCancel={requestClose}
               onBusy={(value) => {
                 busy.current = value;
@@ -281,24 +299,21 @@ export function TaskFormDialog({
               onLeave={() => {
                 leaving.current = true;
               }}
+              onUnanswered={noteUnanswered}
               onClose={onClose}
             />
           </Suspense>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={phase === "discard"}
-        onOpenChange={(open) => {
-          if (!open) setPhase("form");
-        }}
+        onKeep={() => setPhase("form")}
+        onLeave={onClose}
+        unanswered={unanswered}
         title={creating ? "Discard this task?" : "Discard your changes?"}
         description={creating ? "What you typed has not been saved." : "The task stays as it was."}
         confirmLabel={creating ? "Discard task" : "Discard changes"}
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          onClose();
-        }}
+        sendAgain={mode.kind !== "convert"}
       />
     </>
   );
@@ -426,9 +441,11 @@ function TaskForm({
   draft,
   setDraft,
   dirty,
+  requestKey,
   onCancel,
   onBusy,
   onLeave,
+  onUnanswered,
   onClose,
 }: {
   setup: Promise<TaskFormSetup | null>;
@@ -436,9 +453,13 @@ function TaskForm({
   draft: TaskDraft;
   setDraft: (next: TaskDraft | ((current: TaskDraft) => TaskDraft)) => void;
   dirty: boolean;
+  /** Sent with a new task, the same on every Retry (v7.0 unit 2). */
+  requestKey: string;
   onCancel: () => void;
   onBusy: (busy: boolean) => void;
   onLeave: () => void;
+  /** No answer came: the task may be saved. */
+  onUnanswered: () => void;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -582,10 +603,14 @@ function TaskForm({
   );
 
   // One request per tap, "Creating…" / "Saving…" at once, a slow or lost connection said under
-  // the form (ARCHITECTURE §14.1). A create offers no Retry after a lost reply: it could make the
-  // task twice. `send` reads the form when it runs, so a Retry of an edit sends what is on screen.
-  const action = useAction(send, { creates: creating });
-  const { pending } = action;
+  // the form (ARCHITECTURE §14.1). New task carries a request key, so its Retry never makes the
+  // task twice; "Make it a task" has none and offers no Retry. `send` reads the form when it runs,
+  // so a Retry sends what is on screen.
+  const action = useAction(send, { creates: creating, keyed: mode.kind === "create" });
+  const { pending, unanswered } = action;
+  useEffect(() => {
+    if (unanswered) onUnanswered();
+  }, [unanswered, onUnanswered]);
 
   if (!loaded) {
     return (
@@ -739,10 +764,10 @@ function TaskForm({
         const result =
           mode.kind === "convert"
             ? await convertRequest({ ...fields, requestId: mode.request.id })
-            : await createTask(fields);
+            : await createTask({ ...fields, requestKey });
         if (!result.ok) {
           showServerError(result.error);
-          return;
+          return result;
         }
         onLeave();
         const href = `/tasks/${result.data.id}`;
@@ -753,7 +778,7 @@ function TaskForm({
           nameSlide("forward");
           router.push(href, { transitionTypes: [NAV_FORWARD] });
         });
-        return;
+        return result;
       }
       const before = fieldsFromTask(mode.task, mode.assignees);
       const changes = draftChanges(before, after);
@@ -768,11 +793,12 @@ function TaskForm({
       });
       if (!result.ok) {
         showServerError(result.error);
-        return;
+        return result;
       }
       toast.success("Task saved");
       onLeave();
       closeOverlaysThen(onClose);
+      return result;
     } finally {
       onBusy(false);
     }
@@ -984,7 +1010,10 @@ function TaskForm({
       data-slot="task-form"
     >
       {summary ? (
-        <ErrorText slot="form-alert">{summary.description ?? summary.title}</ErrorText>
+        // At the form's top: brought into view when the person is at its foot, by the button.
+        <ErrorText ref={showInLayer} slot="form-alert">
+          {summary.description ?? summary.title}
+        </ErrorText>
       ) : null}
 
       <div className={cn("grid min-w-0 gap-4", type && "md:grid-cols-2 md:gap-6")}>

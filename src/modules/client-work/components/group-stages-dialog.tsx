@@ -5,7 +5,9 @@ import { toast } from "sonner";
 
 import { GROUP_LABEL_MAX } from "@/core/lib/stage-groups";
 import { cn } from "@/core/lib/utils";
-import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { ActionStatus } from "@/core/ui/action/action-status";
+import { useAction } from "@/core/ui/action/use-action";
+import { LeaveQuestion } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { Button } from "@/core/ui/primitives/button";
 import {
@@ -46,7 +48,6 @@ export function GroupStagesDialog({
   // Each group start's name, by the stage it starts at; the first stage always starts one.
   const [names, setNames] = useState<Readonly<Record<string, string>>>({ [first]: "" });
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const [phase, setPhase] = useState<"form" | "discard">("form");
   const starts = target.stages.filter((stage) => stage.id in names);
   const dirty = starts.length > 1 || Object.values(names).some((name) => name.trim() !== "");
@@ -61,13 +62,29 @@ export function GroupStagesDialog({
     });
   }
 
+  const action = useAction(async () => {
+    const result = await groupItemStages({
+      itemId: target.itemId,
+      groups: starts.map((stage) => ({ label: names[stage.id] ?? "", start: stage.id })),
+    });
+    if (!result.ok) {
+      const { title, description } = describeError(result.error);
+      setError(description ?? title);
+      return result;
+    }
+    toast.success(`Grouped the stages of ${target.title}`);
+    onClose();
+    return result;
+  });
+  const { pending } = action;
+
   function requestClose() {
     if (pending) return;
-    if (dirty) setPhase("discard");
+    if (dirty || action.unanswered) setPhase("discard");
     else onClose();
   }
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (starts.length < 2) {
       setError("Choose at least one more stage where a group starts.");
@@ -77,19 +94,7 @@ export function GroupStagesDialog({
       setError("Give every group a name.");
       return;
     }
-    setPending(true);
-    const result = await groupItemStages({
-      itemId: target.itemId,
-      groups: starts.map((stage) => ({ label: names[stage.id] ?? "", start: stage.id })),
-    });
-    setPending(false);
-    if (!result.ok) {
-      const { title, description } = describeError(result.error);
-      setError(description ?? title);
-      return;
-    }
-    toast.success(`Grouped the stages of ${target.title}`);
-    onClose();
+    action.run();
   }
 
   const groupNumber = new Map(starts.map((stage, index) => [stage.id, index + 1]));
@@ -163,6 +168,7 @@ export function GroupStagesDialog({
                 );
               })}
             </ol>
+            <ActionStatus action={action} />
             <DialogFooter>
               <Button
                 type="button"
@@ -180,19 +186,14 @@ export function GroupStagesDialog({
           </form>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={phase === "discard"}
-        onOpenChange={(open) => {
-          if (!open) setPhase("form");
-        }}
+        onKeep={() => setPhase("form")}
+        onLeave={onClose}
+        unanswered={action.unanswered}
         title="Discard these groups?"
         description="Nothing has been grouped yet."
         confirmLabel="Discard groups"
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          onClose();
-        }}
       />
     </>
   );

@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { countDeliverables, templateMatches } from "@/core/lib/stage-groups";
 import { cn } from "@/core/lib/utils";
+import { answered } from "@/core/ui/action/answered";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import {
@@ -102,9 +103,12 @@ export function ProjectTemplateManager({
   }
 
   async function restore(template: ProjectTemplate) {
-    toastResult(await setProjectTemplateArchived({ templateId: template.id, archived: false }), {
-      success: `${template.name} restored`,
-    });
+    toastResult(
+      await answered(() =>
+        setProjectTemplateArchived({ templateId: template.id, archived: false }),
+      ),
+      { success: `${template.name} restored` },
+    );
   }
 
   const addButton = (

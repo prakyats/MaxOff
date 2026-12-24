@@ -88,6 +88,38 @@ export const ADMIN_GUIDE: Guide = {
           keywords: ["profile", "bell", "alerts", "me", "appearance", "dark", "theme"],
         },
         {
+          id: "admin-weak-signal",
+          title: "When the signal is weak",
+          summary: "What MaxOff says when a tap cannot reach it, and why Retry is safe.",
+          blocks: [
+            {
+              kind: "text",
+              text: "A tap that takes a while says “Still working… slow connection” under the button. One that cannot reach MaxOff says “Couldn’t reach MaxOff. Check your connection and try again.” with Retry, and keeps everything you typed.",
+            },
+            {
+              kind: "note",
+              text: "A screen that takes a while shows a grey outline. After 8 seconds a line at the top says “Still loading”: tap Retry to ask again.",
+            },
+            {
+              kind: "note",
+              text: "Retry never makes a second copy. If you were adding something (a task, a suggestion, a client, a contact, a project, a deliverable, an expense claim or a chat message) and it was saved before the signal dropped, Retry finds it instead of adding it again. If you changed something in between, MaxOff says it was already saved with the first details: close the form and check it there. Most forms that got no answer say “It may already be saved” when you close them, and the list behind is read again. If it still looks old, pull it down on a phone, or reload the page on a laptop.",
+            },
+            {
+              kind: "note",
+              text: "In a task’s Chat, a message that has not reached MaxOff stays in the conversation as “Not sent yet”. Tap Retry, or just send the next one: they go in the order you wrote them. Stay on the task until they have gone.",
+            },
+            {
+              kind: "note",
+              text: "Some forms, a leave request for example, have no Retry and say it “may or may not have been saved. Check before trying again.”: look for it first. With no connection at all, a band at the bottom says so, and buttons that save wait until you are back online.",
+            },
+            {
+              kind: "note",
+              text: "Going back never loses what you typed in a leave request, a claim, an extra work note, a client or a contact: MaxOff asks first, and “Keep editing” returns to it.",
+            },
+          ],
+          keywords: ["offline", "no network", "signal", "retry", "slow", "duplicate", "connection"],
+        },
+        {
           id: "admin-two-step",
           title: "Add a code to your sign-in",
           summary: "Two-step sign-in: your own choice, once the Owner has turned it on.",

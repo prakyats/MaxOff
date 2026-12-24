@@ -3,6 +3,8 @@
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
+import { ActionStatus } from "@/core/ui/action/action-status";
+import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { Button } from "@/core/ui/primitives/button";
@@ -35,24 +37,29 @@ export function PresetDialog({ preset, onClose }: { preset?: StagePreset; onClos
   const [stages, setStages] = useState<string[]>(preset ? [...preset.stages] : [""]);
   const [errors, setErrors] = useState<Readonly<Record<string, string[]>>>({});
   const [summary, setSummary] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  const action = useAction(
+    async () => {
+      const values = { name, stages };
+      const result = preset
+        ? await updateStagePreset({ presetId: preset.id, ...values })
+        : await createStagePreset(values);
+      if (!result.ok) {
+        setErrors(result.error.fieldErrors ?? {});
+        const { title, description } = describeError(result.error);
+        setSummary(result.error.fieldErrors ? null : (description ?? title));
+        return;
+      }
+      toastResult(result, { success: preset ? "Preset saved" : "Preset added" });
+      onClose();
+    },
+    { creates: !preset },
+  );
+  const { pending } = action;
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
-    const values = { name, stages };
-    const result = preset
-      ? await updateStagePreset({ presetId: preset.id, ...values })
-      : await createStagePreset(values);
-    setPending(false);
-    if (!result.ok) {
-      setErrors(result.error.fieldErrors ?? {});
-      const { title, description } = describeError(result.error);
-      setSummary(result.error.fieldErrors ? null : (description ?? title));
-      return;
-    }
-    toastResult(result, { success: preset ? "Preset saved" : "Preset added" });
-    onClose();
+    action.run();
   }
 
   return (
@@ -108,6 +115,7 @@ export function PresetDialog({ preset, onClose }: { preset?: StagePreset; onClos
               </Button>
             ) : null}
           </fieldset>
+          <ActionStatus action={action} />
           <DialogFooter>
             <Button
               type="button"

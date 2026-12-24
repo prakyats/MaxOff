@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { answered } from "@/core/ui/action/answered";
 import { ArchivedRow, ArchivedSection } from "@/core/ui/composites/list-rows";
 import { UnusedDeleteDialog } from "@/core/ui/composites/unused-delete-dialog";
 import { toastResult } from "@/core/ui/toast";
@@ -28,7 +29,7 @@ export function ArchivedContacts({
   const [deleting, setDeleting] = useState<ClientContact | null>(null);
 
   function restore(contact: ClientContact) {
-    void restoreContact({ contactId: contact.id }).then((result) =>
+    void answered(() => restoreContact({ contactId: contact.id })).then((result) =>
       toastResult(result, { success: `${contact.name} restored` }),
     );
   }

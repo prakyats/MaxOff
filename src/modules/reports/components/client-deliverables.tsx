@@ -3,8 +3,8 @@
 import { ChevronRight } from "lucide-react";
 import { useState, useTransition } from "react";
 
-import { unlessSignedOut } from "@/core/auth/signed-out";
 import { cn } from "@/core/lib/utils";
+import { answered } from "@/core/ui/action/answered";
 import { markLive } from "@/core/ui/navigation/attributes";
 import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 import { DrillLink } from "@/core/ui/composites/drill-link";
@@ -94,9 +94,7 @@ export function ClientDeliverablesSummary({
     setPeriod(next);
     startTransition(async () => {
       const prior = previousPeriod(next);
-      // A connection lost on the way rejects: it says so here, with Try again. Unanswered, it would
-      // take the whole page to its error screen.
-      const result = await unlessSignedOut(
+      const result = await answered(() =>
         readClientDeliverables({
           clientId,
           from: next.from,
@@ -104,8 +102,8 @@ export function ClientDeliverablesSummary({
           prevFrom: prior.from,
           prevTo: prior.to,
         }),
-      ).catch(() => null);
-      if (result?.ok && result.data) {
+      );
+      if (result.ok && result.data) {
         setSummary(result.data);
         setFailed(false);
       } else {

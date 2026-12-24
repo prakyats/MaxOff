@@ -79,6 +79,7 @@ export const createTask = action(
         stages: data.stages,
         warnings: warningRows(data.warnings),
         templateId: data.templateId,
+        requestKey: data.requestKey,
       },
     );
     revalidateScreens();
@@ -262,11 +263,13 @@ export const moveTaskStage = action(async (input: MoveStageInput): Promise<Resul
   return ok(null);
 });
 
-export const addTaskComment = action(async (input: CommentInput): Promise<Result<null>> => {
-  const data = commentSchema.parse(input);
-  await assertPermission("tasks.work");
-  await repo.addComment(data);
-  revalidateScreens();
-  dispatchPushSoon();
-  return ok(null);
-});
+export const addTaskComment = action(
+  async (input: CommentInput): Promise<Result<{ id: string }>> => {
+    const data = commentSchema.parse(input);
+    await assertPermission("tasks.work");
+    const id = await repo.addComment(data);
+    revalidateScreens();
+    dispatchPushSoon();
+    return ok({ id });
+  },
+);

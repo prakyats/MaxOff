@@ -14,6 +14,7 @@ import {
   splitDefinitions,
 } from "@/core/custom-fields";
 import { cn } from "@/core/lib/utils";
+import { answered } from "@/core/ui/action/answered";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import {
@@ -122,7 +123,9 @@ export function FieldDefinitionsManager({
 
   async function restore(definition: FieldDefinition) {
     toastResult(
-      await setFieldDefinitionArchived({ definitionId: definition.id, archived: false }),
+      await answered(() =>
+        setFieldDefinitionArchived({ definitionId: definition.id, archived: false }),
+      ),
       {
         success: `${definition.label} restored`,
       },

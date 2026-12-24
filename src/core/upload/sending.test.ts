@@ -59,6 +59,20 @@ describe("a re-read MaxOff starts by itself", () => {
     expect(asked).not.toHaveBeenCalled();
   });
 
+  it("after a lost answer MaxOff is asked first, also with no files", async () => {
+    page();
+    const refresh = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    expect(await rereadPage(refresh, "always")).toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
+    vi.stubGlobal("fetch", answers("build-1"));
+    expect(await rereadPage(refresh, "always")).toBe(true);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("with files on their way: only once the same MaxOff has answered", async () => {
     page();
     setSending(list, () => undefined);

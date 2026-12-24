@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { templateMatches } from "@/core/lib/stage-groups";
+import { answered } from "@/core/ui/action/answered";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import {
@@ -94,9 +95,10 @@ export function TemplateManager({
   }
 
   async function restore(template: TaskTemplate) {
-    toastResult(await setTemplateArchived({ templateId: template.id, archived: false }), {
-      success: `${template.name} restored`,
-    });
+    toastResult(
+      await answered(() => setTemplateArchived({ templateId: template.id, archived: false })),
+      { success: `${template.name} restored` },
+    );
   }
 
   return (

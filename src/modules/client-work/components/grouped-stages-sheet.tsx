@@ -2,7 +2,6 @@
 
 import { CheckIcon, LightbulbIcon, MoreHorizontalIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { fail, type Result } from "@/core/errors/result";
 import {
@@ -12,8 +11,10 @@ import {
   type StageGroup,
 } from "@/core/lib/stage-groups";
 import { cn } from "@/core/lib/utils";
-import { thrownMessage } from "@/core/ui/action/network-error";
+import { answered } from "@/core/ui/action/answered";
+import { mayBeSaved } from "@/core/ui/action/network-error";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { LeaveQuestion, useLook } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { ReviewSheet } from "@/core/ui/composites/review-sheet";
 import { Button } from "@/core/ui/primitives/button";
@@ -127,6 +128,9 @@ export function GroupedStagesSheet({
   const [addError, setAddError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Removing | null>(null);
   const [asking, setAsking] = useState(false);
+  // A change here got no answer: it may be saved (`mayBeSaved`), whatever still stands in the fields.
+  const [unanswered, setUnanswered] = useState(false);
+  const look = useLook();
   const dirty =
     (naming ?? "").trim() !== "" ||
     newLabel.trim() !== "" ||
@@ -139,15 +143,13 @@ export function GroupedStagesSheet({
 
   async function send(run: () => Promise<Result<unknown>>, success?: string): Promise<boolean> {
     setBusy(true);
-    try {
-      return toastResult(await run(), success ? { success } : {});
-    } catch (error) {
-      // No answer (the connection dropped): say so; the caller keeps what was typed.
-      toast.error(thrownMessage(error));
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    // No answer (the connection dropped): the toast says so; the caller keeps what was typed.
+    const result = await answered(run);
+    setUnanswered((before) => mayBeSaved(result, before));
+    if (mayBeSaved(result, false)) look();
+    const done = toastResult(result, success ? { success } : {});
+    setBusy(false);
+    return done;
   }
 
   const groupReorder = useReorder({
@@ -167,7 +169,7 @@ export function GroupedStagesSheet({
   });
 
   function requestClose(next: boolean) {
-    if (!next && dirty && !busy) {
+    if (!next && (dirty || unanswered) && !busy) {
       setAsking(true);
       return;
     }
@@ -517,19 +519,20 @@ export function GroupedStagesSheet({
           )}
         </div>
       </ReviewSheet>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={asking}
-        onOpenChange={(next) => (next ? null : setAsking(false))}
-        title="Discard what you typed?"
-        description="The stages stay as they are."
-        confirmLabel="Discard changes"
-        cancelLabel="Keep editing"
-        onConfirm={() => {
+        onKeep={() => setAsking(false)}
+        onLeave={() => {
           forget();
+          setUnanswered(false);
           setAsking(false);
           onOpenChange(false);
         }}
+        unanswered={unanswered}
+        sendAgain={false}
+        title="Discard what you typed?"
+        description="The stages stay as they are."
+        confirmLabel="Discard changes"
       />
       <ConfirmDialog
         destructive
@@ -619,6 +622,7 @@ function StageRows({
       toastResult(fail("CONFLICT", `This group already has a stage called ${name}.`));
       return;
     }
+    // eslint-disable-next-line maxoff/answered-action -- the sheet's own `send`, which answers through answered()
     if (!(await send(() => ops.renameStage(row.id, name), "Renamed"))) return;
     setNames((current) => omit(current, row.id));
   }

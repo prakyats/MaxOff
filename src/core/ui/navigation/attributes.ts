@@ -34,6 +34,14 @@ export const TAB_TOP_ATTRIBUTE = "data-tab-top";
  * separated (`backSteps`'s `from`), so the head script answers a tap as the app does.
  */
 export const BACK_FROM_ATTRIBUTE = "data-back-from";
+
+/**
+ * On `window`: what hears every back or forward before Next does (`overlay-history`). The head script
+ * listens first, before any bundle has run, and passes the event on; Next's own listener comes at
+ * hydration, and listeners on `window` run in the order they were added.
+ */
+export const FIRST_ON_BACK = "__maxoffFirstOnBack";
+
 /**
  * Dispatched on `window` as a move ends on its screen. For the phone speed measure
  * (`core/observability/screen-speed-sdk.ts`), which loads after the page: with no listener it
