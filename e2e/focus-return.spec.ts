@@ -62,4 +62,41 @@ test.describe("Closing a layer returns focus to its opener (K1)", () => {
     await expect(dialog).toBeHidden();
     await expect(actions).toBeFocused();
   });
+
+  // For the first few milliseconds the ⋯ menu, fading out, still had the key: the window stayed open for good.
+  test("Escape in the very moment the window from a ⋯ menu is there closes it", async ({
+    page,
+  }) => {
+    const chrome = await page.context().newCDPSession(page);
+    await page.goto("/people");
+    await hydrated(page);
+    const actions = page.getByRole("button", { name: "Actions for Local Admin" });
+    // At full speed, then on a machine four times slower, each a window with a field and one that asks.
+    for (const [rate, line] of [
+      [1, "Change sign-in email"],
+      [1, "Deactivate"],
+      [4, "Change sign-in email"],
+      [4, "Deactivate"],
+    ] as const) {
+      await chrome.send("Emulation.setCPUThrottlingRate", { rate });
+      await actions.click();
+      await page.evaluate(() => {
+        const box = '[role="dialog"], [role="alertdialog"]';
+        delete document.body.dataset.pressed;
+        new MutationObserver((_, seen) => {
+          if (!document.querySelector(box)) return;
+          seen.disconnect();
+          document.body.dataset.pressed = "";
+          const key = { key: "Escape", code: "Escape", bubbles: true, cancelable: true };
+          (document.activeElement ?? document.body).dispatchEvent(
+            new KeyboardEvent("keydown", key),
+          );
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+      await page.getByRole("menuitem", { name: line, exact: true }).click();
+      await expect(page.locator("body[data-pressed]")).toBeAttached();
+      await expect(page.locator('[role="dialog"], [role="alertdialog"]')).toHaveCount(0);
+      await expect(actions).toBeFocused();
+    }
+  });
 });

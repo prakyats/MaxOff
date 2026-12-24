@@ -13,6 +13,9 @@ import { createContext, useState } from "react";
  */
 export const ModalOpening = createContext(0);
 
+/** Opens or closes the modal a part stands in, as Radix does (`EscapeFromTheStart`, `keyboard/layer.ts`). */
+export const ModalSetOpen = createContext<(open: boolean) => void>(() => undefined);
+
 /** Counts the openings: the value changes on the render that opens, never on a close. */
 export function useModalOpening(open: boolean): number {
   const [seen, setSeen] = useState(() => ({ open, count: open ? 1 : 0 }));

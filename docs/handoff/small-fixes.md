@@ -2,7 +2,7 @@
 
 Branch `small-fixes` (built as `steady-tests`), v4.22.1, on security C (v4.22.0) and `walk-quiet`. Tests that turned red by chance, each measured on `main` first (30 rounds, Chrome 153, one worker). Two were the app's own small faults; two more come from the Owner's walk of v4.17.1. One migration, security C's (`v75_refusals_not_counted`: it takes a morning job off the schedule).
 
-**App changes (six):**
+**App changes (six, and one that comes with the next release):**
 1. **The daily Drive check renews Google's access once** (`core/drive/server.ts`). Its second half, the files received by upload link, used the account as read before the first half had renewed it, and renewed it again, once a batch of 200. It reads the account once files are due, and only for files of that very account. Harmless before (a renewal never replaces the long-lived key), but an account replaced in those seconds could have had its predecessor's files marked "Removed in Drive". One database read more a batch, only when files are due.
 2. **A window opened from a ⋯ menu keeps the focus** (`dropdown-menu.tsx`). The menu fades out after its choice. On a slow machine the window has the focus by then, and the menu took it twice: as the mouse left its line (the window came up over it), and for its button once it was gone; typing went nowhere until a tap: 0 of 44 openings at full speed, 11 of 44 with the CPU slowed twice, 35 of 44 slowed four times. A choice that opens nothing still gives the focus back to the ⋯; a window opened from a ⋯ inside another window keeps it too. Both are in `menu-one-tap.spec.ts`. At laptop width both tests fail on the old source; at phone width they pass on it too, so there they only guard.
 
@@ -10,6 +10,7 @@ Branch `small-fixes` (built as `steady-tests`), v4.22.1, on security C (v4.22.0)
 4. **A list is as wide as its longest line** (`primitives/select.tsx`): never narrower than its button, up to 20 rem, never past the window.
 5. **The line under a client's name is as tall as its outline** (`clients/[id]/(tabs)/layout.tsx`, from the Soft lead): it was 1.3 px taller, and the page moved when the name came.
 6. **A sign-in that is over at once says "Please sign in again."** (`/login?reason=ended`, security C's; `docs/handoff/phase-v75b.md`): the form came back empty.
+7. **Next release: Escape closes a window from the first moment it is there** (branch `escape-mend`; `EscapeFromTheStart`, `core/ui/keyboard/layer.ts`). In the first milliseconds the leaving ⋯ menu was still the top layer for Radix and took the key, and the window stayed open: at that very moment 0 of 10 closed with 3, and on `main` 10 of 10 at full speed, 1 of 10 with the CPU slowed four times. The menu now hands it on, and the top window takes one nobody has had.
 
 | First opening after a fresh load (8 or 5 loads, middle, ms) | Click to window, before | now | Nothing on the screen, before | now |
 |---|---|---|---|---|
@@ -27,7 +28,7 @@ The tap itself on Edit: laptop 32 ms, now 40; phone 152, now 112. `windows-at-on
 | Test | Red on `main` | Cause | Done |
 |---|---|---|---|
 | `drive-settings` "asks for one reconnect…" | with a received file waiting: always; without: never | app, 1 | the test lays down its own file |
-| `focus-return:52` (v7.5's) | 0 of 60 | app, 2 | nothing in the test; `menu-one-tap.spec.ts` forces the order |
+| `focus-return:52` (v7.5's) | 0 of 60; 1 of 20 with 3 | app, 2 and 7 | nothing in the test; `menu-one-tap.spec.ts` forces the one order, a new test beside it the other, at full speed and four times slower |
 | `first-wave` records | 3 of 7 with four workers on a fresh database, 0 with one | two workers made the same client or project at once | each worker has its own |
 | `scrub-names` "names nobody" (unit) | when an id drawn by chance holds "98765" or "43210"; for certain for 17 minutes on 1 January 2027 | ids, times, `sample_rand` and the test server's port have such digits by chance | passed over by key and exact form; with that id forced: old red, new green; with the scrubber off: still red |
 | `loading-screens` a client's page (Owner) | 9 of 244 with four workers (the Soft lead's count) | app, 5 | nothing in the test |
@@ -46,6 +47,7 @@ The tap itself on Edit: laptop 32 ms, now 40; phone 152, now 112. `windows-at-on
 | A ⋯ menu closed without a choice, or whose choice opens nothing | the focus goes back to its button | the same |
 | Each window behind a ⋯: its fields, its Back, its error page when the code can't be had | as is | the same, sooner |
 | A list's lines, their order, the keyboard, a phone's sheet | as is | the same; a laptop's list can be wider than its button |
+| Escape on a window: a caller that keeps it open, an IME, a search box with text, its place in the history | as is | the same, from the first moment |
 | A ⋯ menu inside a window | the focus goes back to its button in that window | the same |
 
 ## What people notice

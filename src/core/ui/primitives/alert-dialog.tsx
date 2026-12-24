@@ -4,10 +4,10 @@ import * as React from "react";
 import { cn } from "cn";
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 
-import { onLayerEscape, useLayerReturnFocus } from "@/core/ui/keyboard/layer";
+import { EscapeFromTheStart, onLayerEscape, useLayerReturnFocus } from "@/core/ui/keyboard/layer";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
 import { Button } from "@/core/ui/primitives/button";
-import { ModalOpening, useModalOpening } from "@/core/ui/primitives/modal-opening";
+import { ModalOpening, ModalSetOpen, useModalOpening } from "@/core/ui/primitives/modal-opening";
 import { MODAL_FOOTER, MODAL_HANDLE, MODAL_SURFACE } from "@/core/ui/primitives/modal-surface";
 import { useKeyboardLift } from "@/core/ui/viewport/keyboard-lift";
 
@@ -26,12 +26,14 @@ function AlertDialog({
   const opening = useModalOpening(isOpen);
   return (
     <ModalOpening.Provider value={opening}>
-      <AlertDialogPrimitive.Root
-        data-slot="alert-dialog"
-        open={isOpen}
-        onOpenChange={setOpen}
-        {...props}
-      />
+      <ModalSetOpen.Provider value={setOpen}>
+        <AlertDialogPrimitive.Root
+          data-slot="alert-dialog"
+          open={isOpen}
+          onOpenChange={setOpen}
+          {...props}
+        />
+      </ModalSetOpen.Provider>
     </ModalOpening.Provider>
   );
 }
@@ -99,6 +101,7 @@ function AlertDialogContent({
         onCloseAutoFocus={returnFocus}
       >
         <div data-slot="alert-dialog-handle" aria-hidden className={MODAL_HANDLE} />
+        <EscapeFromTheStart onEscapeKeyDown={onEscapeKeyDown} />
         {children}
       </AlertDialogPrimitive.Content>
     </AlertDialogPortal>

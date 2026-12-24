@@ -5,6 +5,7 @@ import { cn } from "cn";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 
+import { onLeavingMenuEscape } from "@/core/ui/keyboard/layer";
 import { isOff, menuIsSheet, openOnLift } from "@/core/ui/lazy/press-on-lift";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
 
@@ -101,6 +102,7 @@ function DropdownMenuContent({
   children,
   onFocusCapture,
   onCloseAutoFocus,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
   /** Shown at the top of the phone's sheet only: what the menu is for ("Reel 1"). */
@@ -124,6 +126,11 @@ function DropdownMenuContent({
           const { currentTarget, relatedTarget } = event;
           if (currentTarget.dataset.state === "closed" && inWindowOf(currentTarget, relatedTarget))
             (relatedTarget as HTMLElement).focus({ preventScroll: true });
+        }}
+        // Escape in that moment is for the window too, whose own listener may not stand yet.
+        onEscapeKeyDown={(event) => {
+          onEscapeKeyDown?.(event);
+          onLeavingMenuEscape(event);
         }}
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event);

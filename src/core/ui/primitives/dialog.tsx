@@ -5,6 +5,7 @@ import { cn } from "cn";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import {
+  EscapeFromTheStart,
   onLayerEscape,
   onLayerOpenFocus,
   onLayerOutside,
@@ -12,7 +13,7 @@ import {
 } from "@/core/ui/keyboard/layer";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
 import { Button } from "@/core/ui/primitives/button";
-import { ModalOpening, useModalOpening } from "@/core/ui/primitives/modal-opening";
+import { ModalOpening, ModalSetOpen, useModalOpening } from "@/core/ui/primitives/modal-opening";
 import { MODAL_FOOTER, MODAL_HANDLE, MODAL_SURFACE } from "@/core/ui/primitives/modal-surface";
 import { useKeyboardLift } from "@/core/ui/viewport/keyboard-lift";
 import { XIcon } from "lucide-react";
@@ -32,7 +33,9 @@ function Dialog({
   const opening = useModalOpening(isOpen);
   return (
     <ModalOpening.Provider value={opening}>
-      <DialogPrimitive.Root data-slot="dialog" open={isOpen} onOpenChange={setOpen} {...props} />
+      <ModalSetOpen.Provider value={setOpen}>
+        <DialogPrimitive.Root data-slot="dialog" open={isOpen} onOpenChange={setOpen} {...props} />
+      </ModalSetOpen.Provider>
     </ModalOpening.Provider>
   );
 }
@@ -107,6 +110,7 @@ function DialogContent({
         onPointerDownOutside={(event) => onLayerOutside(event, onPointerDownOutside)}
       >
         <div data-slot="dialog-handle" aria-hidden className={MODAL_HANDLE} />
+        <EscapeFromTheStart onEscapeKeyDown={onEscapeKeyDown} />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" data-dismiss="" asChild>

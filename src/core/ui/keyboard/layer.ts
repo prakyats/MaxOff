@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { noteDismiss } from "@/core/ui/overlay/overlay-history";
+import { ModalSetOpen } from "@/core/ui/primitives/modal-opening";
 
 import { firstField } from "./dom";
 import { isComposing } from "./keys";
@@ -23,6 +24,7 @@ export function onLayerEscape(
   event: KeyboardEvent,
   callerHandler: ((event: KeyboardEvent) => void) | undefined,
 ): void {
+  heard.add(event);
   callerHandler?.(event);
   if (event.defaultPrevented) return;
   if (isComposing(event) || clearsItself(event.target)) {
@@ -30,6 +32,58 @@ export function onLayerEscape(
     return;
   }
   noteDismiss(event);
+}
+
+/** The Escapes a window's own Radix listener has had. */
+const heard = new WeakSet<Event>();
+
+/** The windows in the page, the top one last: what closes each, and the menu that was leaving as it came. */
+const windows: { over: Element | null; escape: (event: KeyboardEvent) => void }[] = [];
+
+const leavingMenu = () =>
+  document.querySelector('[data-slot="dropdown-menu-content"][data-state="closed"]');
+
+/**
+ * Escape from the first moment a window is in the page (`Dialog`, `AlertDialog` and `Sheet` hold one). Radix adds a
+ * window's own listener some milliseconds after it is drawn; an Escape in between went to the ⋯ menu it came from,
+ * still fading out on top, or to nobody, and the window stayed open. So the leaving menu hands it on
+ * (`onLeavingMenuEscape`), and the top window takes one nobody has had.
+ */
+export function EscapeFromTheStart({
+  onEscapeKeyDown,
+}: {
+  onEscapeKeyDown: ((event: KeyboardEvent) => void) | undefined;
+}): null {
+  const setOpen = React.useContext(ModalSetOpen);
+  const escape = React.useEffectEvent((event: KeyboardEvent) => {
+    onLayerEscape(event, onEscapeKeyDown);
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    setOpen(false);
+  });
+  React.useLayoutEffect(() => {
+    const own = { over: leavingMenu(), escape: (event: KeyboardEvent) => escape(event) };
+    const onUnheard = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || heard.has(event)) return;
+      if (windows.at(-1) === own) own.escape(event);
+    };
+    windows.push(own);
+    window.addEventListener("keydown", onUnheard);
+    return () => {
+      windows.splice(windows.indexOf(own), 1);
+      window.removeEventListener("keydown", onUnheard);
+    };
+  }, []);
+  return null;
+}
+
+/** Escape on a menu that is fading out: it is for the window that came from it, when there is one. */
+export function onLeavingMenuEscape(event: KeyboardEvent): void {
+  const menu = leavingMenu();
+  const top = windows.at(-1);
+  if (event.defaultPrevented || menu === null || top?.over !== menu) return;
+  top.escape(event);
+  event.preventDefault();
 }
 
 /** The notice at the top (`AppUpdatedNotice`), which sits over every layer. */
