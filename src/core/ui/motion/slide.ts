@@ -116,13 +116,18 @@ export const SLIDE_BACK_WAIT_MS = 500;
  * browser snapshots the page, the history moves, Next commits the parent inside the `popstate`,
  * and the next task takes the new snapshot. `SLIDE_ATTRIBUTE` names the page for that one
  * transition (`globals.css`) with the same `nav-back` class React gives a typed one. Where
- * sliding is not allowed, or the browser has no View Transitions, it is a plain back.
+ * the browser has no View Transitions, or less motion is asked for, it is a plain back.
  */
 let sliding = false;
 
 export function slideBack(back: () => void): void {
   const root = document.documentElement;
-  if (!canSlide() || typeof document.startViewTransition !== "function") {
+  const slides = canSlide();
+  // Where nothing slides, the page left fades above the one come back to (`soft-motion.ts`), once
+  // that is loaded and where less motion isn't asked for.
+  const soft =
+    root.dataset["motion"] === "ready" && !window.matchMedia(REDUCED_MOTION_QUERY).matches;
+  if (!(slides || soft) || typeof document.startViewTransition !== "function") {
     back();
     return;
   }
@@ -131,7 +136,7 @@ export function slideBack(back: () => void): void {
   if (sliding) return;
   sliding = true;
   window.clearTimeout(clearTimer);
-  root.setAttribute(SLIDE_ATTRIBUTE, "back");
+  if (slides) root.setAttribute(SLIDE_ATTRIBUTE, "back");
   const transition = document.startViewTransition(
     () =>
       new Promise<void>((resolve) => {

@@ -1,0 +1,597 @@
+import { comingIn } from "./blend";
+import { REDUCED_MOTION_QUERY } from "./nav-types";
+import { MOTION, MOTION_EASE } from "./values";
+
+/**
+ * How one state becomes the next, everywhere (owner, 24 Dec 2026: "smooth transitions and animations
+ * for each and every transition", without changing a page). Loaded after the page by `RouteTransition`,
+ * so it costs no first load; until it is there, and where a browser can't do it, a change is the plain
+ * one it always was.
+ *
+ * **It never decides when, only how.** React changes the page exactly when it did before; this looks
+ * at what changed, before the browser paints it, and lets the difference come in by `transform` and
+ * `opacity`. The new state is whole, live and tappable from its first frame: nothing waits for a
+ * movement. A finger, a click or a key ends every movement at once (`land`), and with less motion set
+ * nothing starts.
+ */
+
+const ROUTE = '#main > [data-slot="route"]';
+/** The outline a tap drew over the screen it was made on (`TaskTapSkeleton`). */
+const TAP_OUTLINE = '#main > [data-slot="tap-skeleton"]';
+const OUTLINE = '[data-slot="skeleton"], [data-slot^="loading"], [aria-busy="true"]';
+/** On `<html>` while the old page is being kept as a fading picture (`globals.css`). */
+const OLD_PAGE = "data-old-page";
+const LAYER = "motion-layer";
+/** A change this soon after a tap is the tap's own answer. */
+const ANSWER_MS = 150;
+/** Past this a list or a page is too much to look at piece by piece: it changes as before. */
+const MANY = 80;
+
+let still: MediaQueryList;
+const calm = () => still.matches;
+
+/* ── What is moving now ─────────────────────────────────────────────────────────────────────── */
+
+const moving = new Set<Animation>();
+const leaving = new Set<Element>();
+let oldPage: ViewTransition | null = null;
+
+function move(
+  target: Element,
+  frames: Keyframe[],
+  duration: number,
+  { pseudoElement, after }: { pseudoElement?: string; after?: () => void } = {},
+): void {
+  const animation = target.animate(frames, {
+    duration,
+    easing: MOTION_EASE,
+    // The old page's picture stays gone until the browser takes it away, a frame later.
+    ...(pseudoElement === undefined ? {} : { pseudoElement, fill: "forwards" as const }),
+  });
+  moving.add(animation);
+  const over = () => {
+    moving.delete(animation);
+    after?.();
+  };
+  animation.finished.then(over, over);
+}
+
+/** Pushed further than this, a thing comes in at its new place: it would only cross what is there. */
+const FAR_PX = 240;
+
+const fadeIn = (element: Element, duration: number = MOTION.base) =>
+  move(element, [{ opacity: 0 }, { opacity: 1 }], duration);
+
+/** Every movement is over: the screen is what it was going to be. */
+function land(): void {
+  oldPage?.skipTransition();
+  oldPage = null;
+  for (const animation of [...moving]) animation.cancel();
+  moving.clear();
+  for (const element of [...leaving]) element.remove();
+  leaving.clear();
+}
+
+/** Something already gone stays in sight a moment, out of reach of fingers, keys and readers. */
+function leave(element: HTMLElement, frames: Keyframe[], duration: number): void {
+  leaving.add(element);
+  const animation = element.animate(frames, { duration, easing: MOTION_EASE, fill: "forwards" });
+  const over = () => {
+    leaving.delete(element);
+    element.remove();
+  };
+  animation.finished.then(over, over);
+}
+
+/* ── From page to page ──────────────────────────────────────────────────────────────────────── */
+
+/**
+ * React starts a view transition for every page change (`RouteTransition`). Only the **old** page is
+ * kept, as a picture that fades above the new one, which is the live page itself.
+ *
+ * React waits for one view transition to be over before it draws anything else, so for React this one
+ * is over as soon as the new page stands (`finished`); and a change it starts while the picture still
+ * fades is made at once, under it. So no movement ever holds the page's own content back.
+ */
+function keepOldPage(): void {
+  if (typeof document.startViewTransition !== "function") return;
+  const real = document.startViewTransition.bind(document);
+  const root = document.documentElement;
+  const start = (arg?: ViewTransitionUpdateCallback | StartViewTransitionOptions | null) => {
+    const update = typeof arg === "function" ? arg : arg?.update;
+    // The installed app's own slide has its names and its time (`slide.ts`).
+    if (calm() || root.hasAttribute("data-nav-slide") || !update) return real(arg as never);
+    if (oldPage !== null) return atOnce(update);
+    const from = document.querySelector(ROUTE);
+    // Hidden under the outline a tap drew: there is no old page to look at any more.
+    if (from?.checkVisibility() !== true) return atOnce(update);
+    root.setAttribute(OLD_PAGE, "");
+    const transition = real(() => {
+      root.removeAttribute(OLD_PAGE);
+      return update();
+    });
+    oldPage = transition;
+    // React hears of `ready` after this and gathers the transition's animations then, to cancel them
+    // once it is over: the picture's own fade starts right after that, so it isn't one of them.
+    const stood = transition.ready.then(
+      () =>
+        void Promise.resolve().then(() => {
+          const to = document.querySelector(TAP_OUTLINE) ?? document.querySelector(ROUTE);
+          if (to === null || to === from || oldPage !== transition) {
+            transition.skipTransition();
+            return;
+          }
+          const fade = [{ opacity: 1 }, { opacity: 0 }];
+          move(root, fade, MOTION.out, { pseudoElement: "::view-transition-old(old-page)" });
+          fadeIn(to);
+          fly(to);
+        }),
+      () => undefined,
+    );
+    const over = () => {
+      root.removeAttribute(OLD_PAGE);
+      if (oldPage === transition) oldPage = null;
+    };
+    transition.finished.then(over, over);
+    return {
+      ready: transition.ready,
+      updateCallbackDone: transition.updateCallbackDone,
+      finished: stood.then(() => undefined),
+      skipTransition: () => transition.skipTransition(),
+      types: transition.types,
+    } as ViewTransition;
+  };
+  document.startViewTransition = start as typeof document.startViewTransition;
+}
+
+/** The change itself, now, with nothing to look at: what a browser without view transitions does. */
+function atOnce(update: ViewTransitionUpdateCallback): ViewTransition {
+  const done = Promise.resolve()
+    .then(update)
+    .then(() => undefined);
+  return {
+    ready: done,
+    updateCallbackDone: done,
+    finished: done,
+    skipTransition: () => undefined,
+    types: new Set<string>(),
+  } as unknown as ViewTransition;
+}
+
+/* ── The tapped words travel to the title ───────────────────────────────────────────────────── */
+
+interface Words {
+  text: string;
+  left: number;
+  middle: number;
+  size: number;
+  at: number;
+}
+let tapped: Words | null = null;
+
+/** The words of a link that open a page of that name: read at the tap, before anything changes. */
+function wordsOf(link: Element): Words | null {
+  const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+  let best: Words | null = null;
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const text = node.nodeValue?.trim() ?? "";
+    const parent = node.parentElement;
+    if (text.length < 3 || parent === null || parent.closest(".sr-only") !== null) continue;
+    const size = parseFloat(getComputedStyle(parent).fontSize);
+    if (best !== null && best.size >= size && best.text.length >= text.length) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const box = range.getClientRects()[0];
+    if (box === undefined) continue;
+    best = { text, left: box.left, middle: box.top + box.height / 2, size, at: performance.now() };
+  }
+  return best;
+}
+
+/** The new page's title starts where its words were tapped, a laptop's only (a phone slides). */
+function fly(within: ParentNode): void {
+  if (tapped === null || !window.matchMedia("(width >= 48rem)").matches) return;
+  const gone = performance.now() - tapped.at;
+  const title = within.querySelector("h1");
+  if (title === null || gone > 1_500 || title.textContent?.trim() !== tapped.text) return;
+  const range = document.createRange();
+  range.selectNodeContents(title);
+  const box = range.getClientRects()[0];
+  if (box === undefined) return;
+  const scale = tapped.size / parseFloat(getComputedStyle(title).fontSize);
+  const own = title.getBoundingClientRect();
+  const x = tapped.left - box.left;
+  const y = tapped.middle - (box.top + box.height / 2);
+  title.style.transformOrigin = `${box.left - own.left}px ${box.top + box.height / 2 - own.top}px`;
+  tapped = null;
+  const over = () => (title.style.transformOrigin = "");
+  move(
+    title,
+    [{ transform: `translate(${x}px, ${y}px) scale(${scale})` }, { transform: "none" }],
+    MOTION.slow,
+    { after: over },
+  );
+}
+
+/* ── The outline turns into the page ────────────────────────────────────────────────────────── */
+
+interface Box {
+  of: Element;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  radius: string;
+  fill: string;
+  line: string;
+}
+/** What the outline looks like on the screen, read once it stands: it can't be read when it is gone. */
+let drawing: { boxes: Box[]; scroll: number } = { boxes: [], scroll: 0 };
+
+function draw(): void {
+  const boxes: Box[] = [];
+  const all = document.querySelectorAll("#main *");
+  drawing = { boxes, scroll: window.scrollY };
+  if (all.length > 2_500) return;
+  for (const element of all) {
+    const box = element.getBoundingClientRect();
+    if (box.width < 4 || box.height < 4) continue;
+    if (box.bottom < 0 || box.top > window.innerHeight) continue;
+    const style = getComputedStyle(element);
+    const fill = style.backgroundColor;
+    const lined = parseFloat(style.borderTopWidth) > 0 && parseFloat(style.borderBottomWidth) > 0;
+    if (/, 0\)$|\/ 0\)$|^transparent$/.test(fill) && !lined) continue;
+    if (style.visibility === "hidden" || style.opacity === "0") continue;
+    boxes.push({
+      of: element,
+      left: box.left,
+      top: box.top,
+      width: box.width,
+      height: box.height,
+      radius: style.borderRadius,
+      fill,
+      line: lined ? `${style.borderTopWidth} ${style.borderTopStyle} ${style.borderTopColor}` : "",
+    });
+    if (boxes.length >= 140) break;
+  }
+}
+
+/** The outline's boxes dissolve above the page that took its place. */
+function dissolve(outline: Node): void {
+  const boxes = drawing.boxes.filter(({ of }) => outline.contains(of));
+  if (boxes.length === 0) return;
+  const layer = document.createElement("div");
+  layer.setAttribute("aria-hidden", "true");
+  layer.setAttribute("data-slot", LAYER);
+  const by = drawing.scroll - window.scrollY;
+  for (const box of boxes) {
+    const piece = document.createElement("i");
+    piece.style.cssText = `left:${box.left}px;top:${box.top + by}px;width:${box.width}px;height:${box.height}px;border-radius:${box.radius};background:${box.fill};border:${box.line || 0}`;
+    layer.append(piece);
+  }
+  document.body.append(layer);
+  leave(layer, [{ opacity: 1 }, { opacity: 0 }], MOTION.out);
+}
+
+const onScreen = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  return box.height > 0 && box.bottom > 0 && box.top < window.innerHeight;
+};
+
+function reveal(gone: Element[], came: Element[]): void {
+  gone.forEach(dissolve);
+  const parts = came.flatMap((next, index) => comingIn(next, gone[index] ?? null));
+  const seen = parts.filter(onScreen);
+  for (const part of seen.length > MANY ? came : seen) fadeIn(part);
+  for (const next of came) fly(next);
+}
+
+/* ── What a tap opens, folds or adds on the page ────────────────────────────────────────────── */
+
+interface Place {
+  element: Element;
+  top: number;
+  left: number;
+}
+let tap: { at: number; path: string; scroll: number; below: Place[] } | null = null;
+
+/** Everything that follows `from`, level by level, up to the page or the window it stands in. */
+function following(from: Element): Element[] {
+  const found: Element[] = [];
+  const end = from.closest('[role="dialog"], [role="alertdialog"], #main');
+  if (end === null) return found;
+  for (
+    let level: Element | null = from;
+    level !== null && level !== end;
+    level = level.parentElement
+  ) {
+    for (let next = level.nextElementSibling; next !== null; next = next.nextElementSibling) {
+      if (found.length >= MANY) return [];
+      found.push(next);
+    }
+  }
+  return found;
+}
+
+function placesOf(elements: Element[]): Place[] {
+  const places: Place[] = [];
+  for (const element of elements) {
+    const box = element.getBoundingClientRect();
+    if (box.height === 0 || box.top > window.innerHeight * 3) continue;
+    const { position } = getComputedStyle(element);
+    if (position === "fixed" || position === "sticky" || position === "absolute") continue;
+    places.push({ element, top: box.top, left: box.left });
+  }
+  return places;
+}
+
+/** What stood elsewhere a moment ago glides from there. */
+function glide(places: Place[], scrolled = 0): void {
+  const steps = places.map(({ element, top, left }) => {
+    if (!element.isConnected) return null;
+    const box = element.getBoundingClientRect();
+    return { element, box, x: left - box.left, y: top - scrolled - box.top };
+  });
+  for (const step of steps) {
+    if (step === null || step.box.height === 0 || Math.abs(step.y) < 1) continue;
+    // Another place altogether (the page was laid out anew), or never in sight: no movement.
+    if (Math.abs(step.x) > 1) continue;
+    const seen = step.box.top < window.innerHeight && step.box.bottom > 0;
+    const was = step.box.top + step.y;
+    if (!seen && (was > window.innerHeight || was + step.box.height < 0)) continue;
+    if (Math.abs(step.y) > FAR_PX) {
+      if (seen) fadeIn(step.element);
+      continue;
+    }
+    move(
+      step.element,
+      [{ transform: `translateY(${step.y}px)` }, { transform: "none" }],
+      MOTION.base,
+    );
+  }
+}
+
+function onClick(event: MouseEvent): void {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+    return;
+  const target = event.target instanceof Element ? event.target : null;
+  const control = target?.closest("a[href], button, summary, label, [role='tab']") ?? null;
+  tap = null;
+  tapped = null;
+  if (calm() || control === null) return;
+  const link = control.closest("a[href]");
+  if (link !== null) tapped = wordsOf(link);
+  if (control.closest("[aria-haspopup]") !== null) return;
+  const now = {
+    at: performance.now(),
+    path: window.location.pathname,
+    scroll: window.scrollY,
+    below: placesOf(following(control)),
+  };
+  tap = now;
+  // React answers a tap before the next frame: what moved by then moved because of it.
+  requestAnimationFrame(() => {
+    if (tap !== now || calm() || window.location.pathname !== now.path) return;
+    glide(now.below, window.scrollY - now.scroll);
+    const fold = control.closest("details");
+    if (control.closest("summary") !== null && fold?.open === true) {
+      for (const part of fold.children) if (part.tagName !== "SUMMARY") fadeIn(part);
+    }
+  });
+}
+
+/* ── A list's line leaves or comes ──────────────────────────────────────────────────────────── */
+
+/**
+ * A line that left (approved, done, taken away by someone else) fades where it stood, and what was
+ * under it closes up; a new one fades in. The old places are read by putting the lost lines back for
+ * the length of this function, before anything is painted.
+ */
+function relist(list: Element, gone: Map<HTMLElement, Node | null>, came: Element[]): void {
+  const lines = [...list.children];
+  const stayed = lines.filter((line) => !came.includes(line));
+  if (stayed.length === 0 || lines.length > MANY || gone.size > 5 || came.length > 12) return;
+  if (!onScreen(list)) return;
+  const under = following(list);
+  const hidden = came.map((line) => {
+    const { style } = line as HTMLElement;
+    const display = style.display;
+    style.display = "none";
+    return () => (style.display = display);
+  });
+  for (const [line, next] of [...gone].reverse()) {
+    list.insertBefore(line, next !== null && next.parentNode === list ? next : null);
+  }
+  const before = placesOf([...stayed, ...under]);
+  const lost = [...gone.keys()].map((line) => ({ line, box: line.getBoundingClientRect() }));
+  const look = getComputedStyle(list).listStyle;
+  for (const line of gone.keys()) line.remove();
+  for (const show of hidden) show();
+  glide(before);
+  for (const line of came) fadeIn(line);
+  for (const { line, box } of lost) {
+    if (box.height === 0 || box.bottom < 0 || box.top > window.innerHeight) continue;
+    const ghost = document.createElement(list.tagName);
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.setAttribute("data-slot", LAYER);
+    ghost.setAttribute("inert", "");
+    ghost.style.listStyle = look;
+    line.removeAttribute("data-slot");
+    line.style.cssText += `;position:absolute;margin:0;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
+    ghost.append(line);
+    document.body.append(ghost);
+    leave(ghost, [{ opacity: 1 }, { opacity: 0 }], MOTION.fast);
+  }
+}
+
+/* ── A window that is simply gone ───────────────────────────────────────────────────────────── */
+
+const WINDOW = '[role="dialog"], [role="alertdialog"], [data-slot$="-overlay"]';
+
+/**
+ * Many windows are closed by their owner taking them away whole, so their own way out never played.
+ * The window put back as a picture, closed, plays it: the same one as a window that closes by itself.
+ */
+function seeOut(node: HTMLElement): void {
+  if (!node.matches(WINDOW) || node.getAttribute("data-state") !== "open") return;
+  node.setAttribute("data-state", "closed");
+  node.setAttribute("aria-hidden", "true");
+  node.setAttribute("inert", "");
+  node.removeAttribute("role");
+  node.removeAttribute("id");
+  node.setAttribute("data-leaving", "");
+  document.body.append(node);
+  const [animation] = node.getAnimations().filter((one) => one instanceof CSSAnimation);
+  if (animation === undefined) return node.remove();
+  leaving.add(node);
+  const over = () => {
+    leaving.delete(node);
+    node.remove();
+  };
+  animation.finished.then(over, over);
+}
+
+/* ── The chosen tab's plate glides to it ────────────────────────────────────────────────────── */
+
+const CHOSEN = ["aria-current", "aria-selected", "aria-pressed", "aria-checked"];
+const chosen = (tab: Element) =>
+  CHOSEN.some((name) => tab.hasAttribute(name) && tab.getAttribute(name) !== "false");
+
+function glidePlate(changed: Set<Element>): void {
+  for (const to of changed) {
+    if (!(to instanceof HTMLElement) || !chosen(to) || !to.isConnected) continue;
+    const from = [...changed].find(
+      (tab) => tab !== to && !chosen(tab) && tab.parentElement === to.parentElement,
+    );
+    if (from === undefined || to.hasAttribute("data-plate")) continue;
+    const start = from.getBoundingClientRect();
+    const end = to.getBoundingClientRect();
+    if (end.width === 0 || start.width === 0 || Math.abs(start.top - end.top) > 2) continue;
+    to.setAttribute("data-plate", "read");
+    const style = getComputedStyle(to);
+    const own = getComputedStyle(to, "::before").content;
+    const plate = { fill: style.background, shadow: style.boxShadow };
+    // No plate of its own (the menu's line, a plain link), or its ::before is taken: as before.
+    if (/^rgba\(0, 0, 0, 0\) none/.test(plate.fill) || own !== "none") {
+      to.removeAttribute("data-plate");
+      continue;
+    }
+    to.style.setProperty("--plate", plate.fill);
+    to.style.setProperty("--plate-shadow", plate.shadow);
+    to.setAttribute("data-plate", "");
+    const animation = to.animate(
+      [
+        { transform: `translateX(${start.left - end.left}px) scaleX(${start.width / end.width})` },
+        { transform: "none" },
+      ],
+      { duration: MOTION.base, easing: MOTION_EASE, pseudoElement: "::before" },
+    );
+    moving.add(animation);
+    const over = () => {
+      moving.delete(animation);
+      to.removeAttribute("data-plate");
+      to.style.removeProperty("--plate");
+      to.style.removeProperty("--plate-shadow");
+    };
+    animation.finished.then(over, over);
+  }
+}
+
+/* ── Watching ───────────────────────────────────────────────────────────────────────────────── */
+
+const element = (node: Node): node is HTMLElement => node instanceof HTMLElement;
+const isOutline = (node: Element) => node.matches(OUTLINE) || node.querySelector(OUTLINE) !== null;
+
+/** What left a place, with what stood after it, and what came to it. */
+interface Changed {
+  gone: Map<HTMLElement, Node | null>;
+  came: HTMLElement[];
+}
+
+function onChange(records: MutationRecord[]): void {
+  if (calm()) return;
+  const tabs = new Set<Element>();
+  const places = new Map<Node, Changed>();
+  for (const record of records) {
+    if (record.type === "attributes") {
+      tabs.add(record.target as Element);
+      continue;
+    }
+    const place = places.get(record.target) ?? ({ gone: new Map(), came: [] } as Changed);
+    places.set(record.target, place);
+    for (const node of record.removedNodes) {
+      if (element(node)) place.gone.set(node, record.nextSibling);
+    }
+    for (const node of record.addedNodes) if (element(node)) place.came.push(node);
+  }
+  if (tabs.size > 1 && tabs.size <= MANY) glidePlate(tabs);
+  const main = document.getElementById("main");
+  for (const [target, { gone, came }] of places) {
+    // Moved, not gone.
+    for (const node of [...gone.keys()]) if (node.isConnected) gone.delete(node);
+    const here = came.filter((node) => node.isConnected && node.parentNode === target);
+    if (target === document.body) {
+      for (const node of gone.keys()) seeOut(node);
+      continue;
+    }
+    if (main === null || !main.contains(target) || !target.isConnected) continue;
+    change(target as Element, gone, here);
+  }
+  // What was put back and taken away again to be measured is no change.
+  watcher.takeRecords();
+}
+
+function change(target: Element, gone: Map<HTMLElement, Node | null>, came: HTMLElement[]): void {
+  const lost = [...gone.keys()];
+  const outlines = lost.filter(isOutline);
+  const fresh = came.filter(isOutline);
+  // An outline is read once it stands on the screen.
+  if (fresh.length > 0) {
+    requestAnimationFrame(() => {
+      if (fresh.some((outline) => outline.isConnected)) draw();
+    });
+  }
+  // The page itself: `keepOldPage` has it. The outline a tap drew over it (`TaskTapSkeleton`) gives
+  // way to the route's own.
+  if (target.id === "main") {
+    const drawn = lost.find((node) => node.dataset["slot"] === "tap-skeleton")?.firstElementChild;
+    const page = document.querySelector(ROUTE)?.firstElementChild;
+    if (drawn && page) reveal([drawn], [page]);
+    return;
+  }
+  if (outlines.length > 0 && came.length > 0) return reveal(lost, came);
+  if (target.matches("ul, ol") && lost.length + came.length > 0) return relist(target, gone, came);
+  const answers = tap !== null && performance.now() - tap.at < ANSWER_MS;
+  // A tab's page: the old part gave way to a new one, or to its outline.
+  if (lost.length > 0 && came.length > 0 && (fresh.length > 0 || answers)) {
+    came
+      .filter(onScreen)
+      .slice(0, 12)
+      .forEach((node) => fadeIn(node));
+  } else if (answers && came.length > 0 && came.length <= 12) {
+    came.filter(onScreen).forEach((node) => fadeIn(node));
+  }
+}
+
+let watcher: MutationObserver;
+let installed = false;
+
+export function installSoftMotion(): void {
+  if (installed || typeof Element.prototype.animate !== "function") return;
+  installed = true;
+  still = window.matchMedia(REDUCED_MOTION_QUERY);
+  still.addEventListener("change", land);
+  keepOldPage();
+  watcher = new MutationObserver(onChange);
+  watcher.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: CHOSEN,
+  });
+  for (const type of ["pointerdown", "keydown", "wheel"] as const) {
+    window.addEventListener(type, land, { capture: true, passive: true });
+  }
+  document.addEventListener("click", onClick, { capture: true });
+  document.documentElement.setAttribute("data-motion", "ready");
+}

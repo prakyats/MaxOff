@@ -1,0 +1,129 @@
+/*
+ * How one state becomes the next (docs/DESIGN.md §7, `core/ui/motion`). Durations and the curve are the
+ * tokens in globals.css. Nothing here changes how a page looks standing still.
+ */
+
+/* The old page as a picture that fades above the new one, which is live under it. */
+html[data-old-page] {
+  & [data-slot="route"] {
+    view-transition-name: old-page;
+  }
+  & [data-slot="top-bar"],
+  & [data-slot="bottom-nav"] {
+    view-transition-name: none;
+  }
+}
+::view-transition-group(old-page),
+::view-transition-image-pair(old-page),
+::view-transition-old(old-page) {
+  animation: none;
+}
+
+/* The outline's boxes while they dissolve, and a line that has left its list. */
+[data-slot="motion-layer"] {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+[data-slot="motion-layer"] > i {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+/* A tab's plate on its way (`glidePlate`). */
+[data-plate] {
+  transition: none !important;
+}
+[data-plate=""] {
+  position: relative;
+  isolation: isolate;
+  background: none !important;
+  box-shadow: none !important;
+}
+[data-plate=""]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--plate);
+  box-shadow: var(--plate-shadow);
+  transform-origin: 0 50%;
+}
+
+/* A window that was taken away whole plays its way out as a picture (`seeOut`). */
+[data-leaving] {
+  pointer-events: none;
+}
+
+/* Windows, questions, panels, sheets and their veil: the veil and what stands on it as one. */
+:is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]),
+:is([role="dialog"], [role="alertdialog"], [data-leaving]).bg-popover {
+  animation-duration: var(--motion-base);
+  animation-timing-function: var(--motion-soft);
+}
+html :is([data-slot="sheet-overlay"], .soft-panel)[data-state="open"] {
+  animation-duration: var(--motion-slow);
+}
+html
+  :is(
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-overlay"],
+    [data-slot="sheet-overlay"],
+    [role="dialog"].bg-popover,
+    [role="alertdialog"].bg-popover,
+    [data-leaving].bg-popover,
+    .soft-panel
+  )[data-state="closed"] {
+  animation-duration: var(--motion-out);
+}
+@media (width >= 48rem) {
+  /* A window in the middle rises a little; it never grows (its targets keep their size). */
+  :is([role="dialog"], [role="alertdialog"], [data-leaving]).bg-popover:not(.soft-panel) {
+    --tw-enter-translate-y: 0.875rem;
+    --tw-exit-translate-y: 0.5rem;
+  }
+}
+@media (width < 48rem) {
+  /* A sheet comes up from the foot of the phone and goes back down there. */
+  :is([role="dialog"], [role="alertdialog"], [data-leaving]).bg-popover:not(
+      [data-side="right"],
+      [data-side="left"],
+      [data-side="top"]
+    ) {
+    --tw-enter-opacity: 1;
+    --tw-enter-translate-y: 100%;
+    --tw-exit-opacity: 1;
+    --tw-exit-translate-y: 100%;
+  }
+  html
+    :is([role="dialog"], [role="alertdialog"]).bg-popover[data-state="open"]:not(
+      [data-side="right"]
+    ) {
+    animation-duration: var(--motion-slow);
+  }
+}
+
+/* A message at the foot. */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  transition-duration: var(--motion-slow);
+  transition-timing-function: var(--motion-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    [data-slot="dialog-overlay"],
+    [data-slot="alert-dialog-overlay"],
+    [data-slot="sheet-overlay"],
+    [role="dialog"],
+    [role="alertdialog"],
+    [data-leaving]
+  ) {
+    animation: none !important;
+  }
+}
