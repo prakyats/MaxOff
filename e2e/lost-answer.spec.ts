@@ -480,9 +480,8 @@ test.describe("Me's profile", () => {
     page,
   }) => {
     const id = await memberIdOf(USERS.staff.email);
-    const [before] = await serviceSelect<{ phone: string | null }>(
-      `members?id=eq.${id}&select=phone`,
-    );
+    // Its own start: a run cut off, or the check beside it, may have left the number it types.
+    await serviceUpdate(`members?id=eq.${id}`, { phone: null });
     try {
       await page.goto("/me");
       await answerStartPrompt(page);
@@ -507,7 +506,7 @@ test.describe("Me's profile", () => {
       await openMyProfile(page);
       await expect(sheet).toContainText("+91 97000 00024");
     } finally {
-      await serviceUpdate(`members?id=eq.${id}`, { phone: before?.phone ?? null });
+      await serviceUpdate(`members?id=eq.${id}`, { phone: null });
     }
   });
 
@@ -516,9 +515,8 @@ test.describe("Me's profile", () => {
   }) => {
     test.slow();
     const id = await memberIdOf(USERS.staff.email);
-    const [before] = await serviceSelect<{ phone: string | null }>(
-      `members?id=eq.${id}&select=phone`,
-    );
+    // Its own start: a run cut off, or the check beside it, may have left the number it types.
+    await serviceUpdate(`members?id=eq.${id}`, { phone: null });
     try {
       // On the page itself, as a person's or a client's details are.
       await page.goto("/me?welcome=1");
@@ -545,7 +543,7 @@ test.describe("Me's profile", () => {
       await expect(edit).toBeVisible();
       await expect(sheet).toContainText("+91 97000 00025");
     } finally {
-      await serviceUpdate(`members?id=eq.${id}`, { phone: before?.phone ?? null });
+      await serviceUpdate(`members?id=eq.${id}`, { phone: null });
     }
   });
 });

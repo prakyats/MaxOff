@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { isSignedOutError } from "@/core/auth/signed-out";
 import { isStaleDeployError } from "@/core/ui/action/stale-deploy";
 import { ok } from "@/core/errors/result";
 import { type ActionState, useAction } from "@/core/ui/action/use-action";
+import { noteUnsent } from "@/core/ui/edit/typed-words";
 
 import { addTaskComment } from "../actions/tasks";
 import { type ChatMessage, type Outgoing, stillOutgoing } from "../domain/chat";
@@ -43,6 +44,13 @@ export function useChatOutbox(
   const [refused, setRefused] = useState<string | null>(null);
   const outgoing = stillOutgoing(sent, messages);
   const unsaved = outgoing.filter((mine) => mine.savedId === null);
+  // Kept by this page alone: MaxOff never loads it anew by itself while there are any.
+  const id = useId();
+  const waiting = unsaved.length > 0;
+  useEffect(() => {
+    noteUnsent(id, waiting);
+    return () => noteUnsent(id, false);
+  }, [id, waiting]);
   const has = (list: readonly Outgoing[], key: string) => list.some((mine) => mine.key === key);
 
   const action = useAction(

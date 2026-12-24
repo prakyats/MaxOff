@@ -1,0 +1,176 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { setEditDirty } from "@/core/ui/edit/edit-guard";
+import * as words from "@/core/ui/edit/typed-words";
+
+import { HELD_BACK_MS, NO_ANSWER_MS, rereadByItself } from "./own-reread";
+
+/** A page: its address, what it is asked, and whether MaxOff answers. */
+let answers = true;
+let asked = 0;
+const events = new EventTarget();
+const attributes = new Set<string>();
+const here = { pathname: "/tasks" };
+const device = { onLine: true };
+const doc = {
+  visibilityState: "visible",
+  documentElement: { hasAttribute: (name: string) => attributes.has(name) },
+  addEventListener: events.addEventListener.bind(events),
+  removeEventListener: events.removeEventListener.bind(events),
+};
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  answers = true;
+  asked = 0;
+  here.pathname = "/tasks";
+  device.onLine = true;
+  doc.visibilityState = "visible";
+  vi.stubGlobal("window", events);
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("location", here);
+  vi.stubGlobal("navigator", device);
+  vi.stubGlobal("fetch", async () => {
+    asked += 1;
+    if (!answers) throw new TypeError("Failed to fetch");
+    return Response.json({ id: "local" });
+  });
+});
+afterEach(async () => {
+  // Whatever is still owed belongs to a page that is gone.
+  here.pathname = "/elsewhere";
+  events.dispatchEvent(new Event("focus"));
+  await pass(120_000);
+  setEditDirty("edit", false);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("a re-read MaxOff starts by itself", () => {
+  it("is made once MaxOff has answered", async () => {
+    const refresh = vi.fn();
+    rereadByItself(refresh);
+    await pass(0);
+    expect([asked, refresh.mock.calls.length]).toEqual([1, 1]);
+    await pass(120_000);
+    expect([asked, refresh.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it("is never made on a dead signal, and made up for when MaxOff answers again", async () => {
+    answers = false;
+    const refresh = vi.fn();
+    rereadByItself(refresh);
+    await pass(NO_ANSWER_MS + NO_ANSWER_MS * 2 + 10);
+    expect([asked, refresh.mock.calls.length]).toEqual([3, 0]);
+    answers = true;
+    await pass(NO_ANSWER_MS * 4 + 10);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("offline asks nothing, and is made as soon as the phone is online", async () => {
+    device.onLine = false;
+    const refresh = vi.fn();
+    rereadByItself(refresh);
+    await pass(120_000);
+    expect(asked).toBe(0);
+    device.onLine = true;
+    events.dispatchEvent(new Event("online"));
+    await pass(0);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for an edit, and for an open form with typed words: asked once for an update, never read", async () => {
+    const holds = vi.spyOn(words, "openFormHoldsWords").mockReturnValue(true);
+    setEditDirty("edit", true);
+    const refresh = vi.fn();
+    rereadByItself(refresh);
+    await pass(60_000);
+    setEditDirty("edit", false);
+    await pass(60_000);
+    expect([asked, refresh.mock.calls.length]).toEqual([1, 0]);
+    holds.mockReturnValue(false);
+    await pass(HELD_BACK_MS);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("looks once more when the answer took its time: words typed meanwhile hold it back too", async () => {
+    const holds = vi.spyOn(words, "openFormHoldsWords").mockReturnValueOnce(false);
+    holds.mockReturnValue(true);
+    const refresh = vi.fn();
+    rereadByItself(refresh);
+    await pass(HELD_BACK_MS / 2);
+    expect([asked, refresh.mock.calls.length]).toEqual([1, 0]);
+    holds.mockReturnValue(false);
+    await pass(HELD_BACK_MS);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("a live update comes in under an open form, as before", async () => {
+    vi.spyOn(words, "openFormHoldsWords").mockReturnValue(true);
+    const refresh = vi.fn();
+    rereadByItself(refresh, { overForms: true });
+    await pass(0);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("a move just ending holds it for a moment only", async () => {
+    attributes.add("data-nav-pending");
+    const refresh = vi.fn();
+    rereadByItself(refresh);
+    await pass(200);
+    attributes.delete("data-nav-pending");
+    expect(refresh).not.toHaveBeenCalled();
+    await pass(60);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("is dropped when the person has gone to another page", async () => {
+    answers = false;
+    const refresh = vi.fn();
+    rereadByItself(refresh);
+    await pass(0);
+    here.pathname = "/clients";
+    answers = true;
+    await pass(120_000);
+    expect([asked, refresh.mock.calls.length]).toEqual([1, 0]);
+  });
+
+  it("and the next page's own is not lost with it", async () => {
+    let answer = () => {};
+    vi.stubGlobal(
+      "fetch",
+      () => new Promise((resolve) => (answer = () => resolve(Response.json({ id: "local" })))),
+    );
+    const [here1, next] = [vi.fn(), vi.fn()];
+    rereadByItself(here1);
+    here.pathname = "/clients";
+    rereadByItself(next);
+    answer();
+    await pass(0);
+    answer();
+    await pass(0);
+    expect([here1.mock.calls.length, next.mock.calls.length]).toEqual([0, 1]);
+  });
+
+  it("two at once are one, and the newest is the one made", async () => {
+    const [first, second] = [vi.fn(), vi.fn()];
+    rereadByItself(first);
+    rereadByItself(second);
+    await pass(0);
+    expect([asked, first.mock.calls.length, second.mock.calls.length]).toEqual([1, 0, 1]);
+  });
+
+  it("a hidden page asks nothing; shown again, it is read", async () => {
+    doc.visibilityState = "hidden";
+    const refresh = vi.fn();
+    rereadByItself(refresh);
+    await pass(120_000);
+    expect(asked).toBe(0);
+    doc.visibilityState = "visible";
+    events.dispatchEvent(new Event("visibilitychange"));
+    await pass(0);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,19 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-
-import { rereadPage } from "@/core/upload/sending";
+import { useOwnReread } from "@/core/ui/navigation/own-reread";
 
 import { ConfirmDialog } from "./confirm-dialog";
 
 /**
- * Reads the screen again after a send that got no answer, so its list tells what there is. MaxOff is asked
- * first, always: the signal has just failed, and Next answers a read that fails by loading the whole page,
- * which stops files on their way and loses a message not sent yet. Without an answer the page stays as it is.
+ * Reads the screen again after a send that got no answer, so its list tells what there is: at once when MaxOff
+ * answers, and otherwise as soon as it does (`own-reread.ts`). The page stays as it is until then.
  */
 export function useLook(): () => void {
-  const router = useRouter();
-  return () => void rereadPage(() => router.refresh(), "always");
+  return useOwnReread({ overForms: true });
 }
 
 /** Closes a form for good; one whose last send got no answer reads the screen again. */

@@ -26,6 +26,14 @@ export function showInLayer(line: HTMLElement | null): void {
   const pinned =
     foot !== null && !foot.contains(line) && getComputedStyle(foot).position === "sticky";
   const bottom = pinned ? Math.min(view.bottom, foot.getBoundingClientRect().top) : view.bottom;
-  const move = scrollToShow(line.getBoundingClientRect(), { top: view.top, bottom });
+  const { top, bottom: lineEnds } = line.getBoundingClientRect();
+  // Buttons under the line that aren't pinned come with it, whole: it had pushed Cancel off the sheet.
+  const after =
+    foot !== null &&
+    !pinned &&
+    !foot.contains(line) &&
+    (line.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  const span = { top, bottom: after ? foot.getBoundingClientRect().bottom : lineEnds };
+  const move = scrollToShow(span, { top: view.top, bottom });
   if (move !== 0) layer.scrollTop += move;
 }

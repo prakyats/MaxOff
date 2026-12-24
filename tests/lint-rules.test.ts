@@ -20,6 +20,7 @@ const GLOBALS = "no-restricted-globals";
 const SYNTAX = "no-restricted-syntax";
 const BACKGROUND_ACTION = "maxoff/no-background-action";
 const ANSWERED_ACTION = "maxoff/answered-action";
+const OWN_REREAD = "maxoff/own-reread";
 const DESIGN_TOKENS = "maxoff/design-tokens";
 
 const EXPECTED: Record<string, readonly string[]> = {
@@ -100,6 +101,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   "modules/tasks/components/denied-background-action.tsx": [BACKGROUND_ACTION, ANSWERED_ACTION],
   // a component waits for an action only where a lost connection is caught (ARCHITECTURE §14.1)
   "modules/tasks/components/denied-unanswered-action.tsx": [ANSWERED_ACTION],
+  // nothing the app reads again by itself may replace the page (ARCHITECTURE §14.2 i)
+  "modules/tasks/components/denied-own-reread.tsx": [OWN_REREAD],
 };
 
 function walk(dir: string): string[] {
@@ -118,6 +121,7 @@ const EXPECTED_COUNTS: Record<string, number> = {
   "modules/tasks/components/denied-money-month-reminder.ts": 2,
   "modules/tasks/components/denied-money-v25-functions.ts": 3,
   "modules/tasks/components/denied-unanswered-action.tsx": 6,
+  "modules/tasks/components/denied-own-reread.tsx": 5,
 };
 
 const toPosix = (path: string) => path.replaceAll("\\", "/");

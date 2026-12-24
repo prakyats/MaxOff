@@ -196,6 +196,11 @@ const CATCHING_PROPS = new Set([
 ]);
 /** The same for an object's key: the billing sheets' `useSheetCommit`, the list editor's "Also add" question. */
 const CATCHING_KEYS = new Set(["request", "onAddToo"]);
+/** Who calls these isn't a person: an effect, a timer, a listener. */
+const NOBODYS_TAP =
+  /^(use(Layout|Insertion)?Effect|setTimeout|setInterval|requestAnimationFrame|requestIdleCallback|addEventListener|subscribe)$/;
+const OWN_REREAD_MESSAGE =
+  "A re-read nobody tapped for goes through useOwnReread() (core/ui/navigation/own-reread.ts): on a dead signal a bare router.refresh() loads the whole page, and what was typed is gone.";
 const UNANSWERED_MESSAGE =
   "Nothing here catches a lost connection: the button would wait for ever, or the tap say nothing. Use useAction (a form, a commit) or answered() (a one-tap thing) from @/core/ui/action (ARCHITECTURE §14.1).";
 
@@ -491,6 +496,27 @@ const maxoffPlugin = {
         };
       },
     },
+    "own-reread": {
+      meta: {
+        type: "problem",
+        docs: { description: OWN_REREAD_MESSAGE },
+        messages: { bare: OWN_REREAD_MESSAGE },
+        schema: [],
+      },
+      create: (context) => ({
+        CallExpression(node) {
+          if (node.callee.type !== "MemberExpression" || calleeName(node.callee) !== "refresh")
+            return;
+          if (!/router$/i.test(context.sourceCode.getText(node.callee.object))) return;
+          for (let up = node.parent; up; up = up.parent) {
+            if (up.type !== "CallExpression") continue;
+            const name = up.callee.type === "Identifier" ? up.callee.name : calleeName(up.callee);
+            if (/^(rereadPage|rereadByItself)$/.test(name ?? "")) return;
+            if (NOBODYS_TAP.test(name ?? "")) return context.report({ node, messageId: "bare" });
+          }
+        },
+      }),
+    },
     "answered-action": {
       meta: {
         type: "problem",
@@ -675,6 +701,14 @@ const eslintConfig = defineConfig([
     ignores: ["**/src/**/*.test.tsx"],
     plugins: { maxoff: maxoffPlugin },
     rules: { "maxoff/answered-action": "error" },
+  },
+
+  // The owner's walk, 24 Dec 2026: nothing the app reads again by itself may replace the page.
+  {
+    files: ["**/src/**/*.{ts,tsx}"],
+    ignores: ["**/src/**/*.test.{ts,tsx}"],
+    plugins: { maxoff: maxoffPlugin },
+    rules: { "maxoff/own-reread": "error" },
   },
 
   // docs/DESIGN.md §8: screens use the design tokens and nothing else. Tests may name raw values

@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { staleSinceDrawn } from "@/core/notifications/live-state";
+import { useOwnReread } from "@/core/ui/navigation/own-reread";
 
 /**
  * Alerts shown again from the router's history cache (back from a row it opened) after the
@@ -11,9 +11,9 @@ import { staleSinceDrawn } from "@/core/notifications/live-state";
  * no longer shows as unread. `renderId` names this drawing of the list (one per server render).
  */
 export function FreshOnReturn({ renderId }: { renderId: string }): null {
-  const router = useRouter();
+  const reread = useOwnReread();
   useEffect(() => {
-    if (staleSinceDrawn(renderId)) router.refresh();
-  }, [renderId, router]);
+    if (staleSinceDrawn(renderId)) reread();
+  }, [renderId, reread]);
   return null;
 }

@@ -48,3 +48,17 @@ Branch `your-answers`, on v4.24.0 (`weak-signal-clear-late`). Nothing pushed. Th
 | Names whole, the strip of days a little narrower | the Owner | the Owner, 24 Dec |
 | "In" a little clearer | the Owner | told beside the walk |
 | Columns, + Date, the Billing line, the email, New project's wait, the keyboard | whoever sees them | faults put right, in the release note |
+
+## Added after the walk of v4.24.0: a dead signal never takes the page (24 Dec, by v7.0's builder)
+Cause: `refresh-on-return.ts` read the screen again on a return, also with no signal, and Next loads the whole page when that fails.
+- **One way for everything the app reads by itself:** `core/ui/navigation/own-reread.ts` (`useOwnReread`), held by the lint rule
+  `maxoff/own-reread`; `rereadPage` (`core/upload/sending.ts`) always asks MaxOff first now. ARCHITECTURE §14.2 i.
+- **An open form with typed words holds it back:** `core/ui/edit/typed-words.ts`.
+- **A tab left open over a deploy** loads the new version by itself on its return, as before; with typed words, an edit, an Undo, a
+  file or a chat message not sent yet it stays, and shows "MaxOff was updated · Reload" (the advisor, 24 Dec).
+- **A name in a list** (Deliverables list, a template's) is saved once by Enter, not twice (on live too: 1 of 16 under load).
+- **Two older checks changed, both in `refresh.spec.ts`:** they had the screen read again over typed words, which the settled rule
+  now holds back. The words come while the read is on its way instead; what each protects is asserted as before.
+- **Left for v7.1:** a signal that dies between MaxOff's answer and the read, or right after a person's own saved change.
+- **Request leave's Cancel:** `show-in-layer.ts` brings the buttons under the line with it.
+- **Checks:** `e2e/dead-signal.spec.ts` (the first 16 all red on 87a33d39, and one of six for the buttons), `own-reread.test.ts`, `sending.test.ts`.

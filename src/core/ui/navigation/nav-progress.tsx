@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { systemClock } from "@/core/time/clock";
 import { noteActionAnswer, noteScreenAnswer } from "@/core/ui/connection/app-updated";
 import { Button } from "@/core/ui/primitives/button";
+import { rereadPage } from "@/core/upload/sending";
 
 import {
   actionEmptiesCaches,
@@ -567,7 +568,7 @@ export function NavProgress() {
     // for again (at 25 s, loaded in full) instead.
     if (kind.current === "history" || kind.current === "landed") {
       if (stage === "stuck") window.location.reload();
-      else router.refresh();
+      else void rereadPage(() => router.refresh(), "moving");
       return;
     }
     // Long past hope for the router: the destination, loaded in full, with the same move the
