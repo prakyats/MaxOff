@@ -19,6 +19,7 @@ import {
   openItem,
   recoveryLinkFor,
   removeClientFixture,
+  removeTasksTitled,
   resetAttendanceAndLeave,
   rpcAs,
   pageLive,
@@ -30,9 +31,10 @@ import {
   signIn,
   storageStateFor,
   startPrompt,
+  taskTypeId,
   USERS,
 } from "./helpers";
-import { addISTDays, todayIST } from "../src/core/time";
+import { addISTDays, istInstant, todayIST } from "../src/core/time";
 
 /**
  * Back behaves like an app, not a website (task 1.5, ARCHITECTURE §14.1).
@@ -1255,6 +1257,76 @@ test.describe("installed: two quick backs", () => {
     await expect(page).toHaveURL(/\/notifications$/);
     await expect(title("Alerts")).toBeVisible();
     await expectBackStack(page, [{ url: /\/tasks$/ }, { url: /\/today$/ }]);
+  });
+
+  test.describe("nothing fetched ahead", () => {
+    // The app's service worker would answer the outline from its cache, past `route`.
+    test.use({ serviceWorkers: "block" });
+
+    test("a back from a tapped page that is still on its way: its address is not put on top again", async ({
+      page,
+    }, info) => {
+      const title = `Back while it draws ${info.project.name}`;
+      await removeTasksTitled(title);
+      const owner = await memberIdOf(USERS.owner.email);
+      const id = await rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
+        title,
+        description: null,
+        task_type_id: await taskTypeId("Normal"),
+        client_id: null,
+        priority: "medium",
+        due_at: istInstant(todayIST(), "23:00"),
+        assignee_ids: [owner],
+        primary_owner_id: owner,
+      });
+      try {
+        await runInstalled(page);
+        await busyPhone(page);
+        // Nothing of the page has come yet, not even its outline, nor another task's (the router
+        // would draw this one's from it): the tap itself has put its address in the history
+        // (`task-tap-skeleton`), and the router has not.
+        await page.route("**/*", (route) => {
+          const request = route.request();
+          const aTask =
+            request.headers()["rsc"] === "1" &&
+            /^\/tasks\/[0-9a-f-]{36}$/.test(new URL(request.url()).pathname);
+          if (!aTask) return route.fallback();
+          return request.headers()["next-router-prefetch"] ? route.abort() : undefined;
+        });
+        await page.goto("/today");
+        await hydrated(page);
+        await page.locator('[data-slot="bottom-nav"] [data-nav="tasks"]').click();
+        await expect(page).toHaveURL(/\/tasks$/);
+        await page.waitForLoadState("networkidle");
+
+        const row = page.locator(`#main a[href="/tasks/${id}"]:visible`).first();
+        await row.click();
+        await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+        await expect(page.locator('#main > [data-slot="tap-skeleton"]')).toBeVisible();
+        await phone(page, (state) => {
+          state.busy = true;
+        });
+        await page.goBack();
+        await expect(page).toHaveURL(/\/tasks$/);
+        // What the router does when it was in the middle of drawing the page: it finishes that first
+        // and pushes the page's address, on the entry the back has just reached. (Seen 10 times in 90
+        // on a busy machine, `task-lists.spec`; here it is written as the router writes it.)
+        // eslint-disable-next-line no-restricted-syntax -- the router's own write, made here in its place
+        await page.evaluate((to) => history.pushState(history.state, "", to), `/tasks/${id}`);
+        await phone(page, (state) => state.draw());
+        await expect(pageHeader(page).getByRole("heading", { name: "Tasks" })).toBeVisible();
+        await expect(page).toHaveURL(/\/tasks$/);
+        // The same page opens again, and one back is one step.
+        await page.unrouteAll({ behavior: "ignoreErrors" });
+        await row.click();
+        await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+        await expect(page.locator('#main [data-slot="loading-state"]')).toHaveCount(0);
+        await expect(pageHeader(page)).toBeVisible();
+        await expectBackStack(page, [{ url: /\/tasks$/ }, { url: /\/today$/ }]);
+      } finally {
+        await removeTasksTitled(title);
+      }
+    });
   });
 });
 

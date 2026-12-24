@@ -138,6 +138,12 @@ function here(): string {
   return location.pathname + location.search;
 }
 
+/** Where a link or the router names a page, as `here` says it. */
+function addressOf(url: string | URL): string {
+  const { pathname, search } = new URL(url, location.href);
+  return pathname + search;
+}
+
 /**
  * The bar itself: a plain element, in the root layout's server HTML, so the CSS on
  * `html[data-nav-pending]` draws it on a tap before anything has hydrated (§14.2 i).
@@ -347,9 +353,13 @@ export function NavProgress() {
       begin(target?.getAttribute(NAV_TARGET_ATTRIBUTE) ?? null, "tap");
     }
 
+    // The page a back has just left behind while it was still on its way (`leftBehind`).
+    let abandoned: string | null = null;
+
     // Taps: the head script marks the document in the capture phase; pick it up after the
     // app's own handlers have run (bubble phase on window, the last to hear the click).
     const onClick = () => {
+      abandoned = null;
       if (!pending()) return;
       const target = document.querySelector(`[${NAV_TARGET_ATTRIBUTE}]`);
       begin(target?.getAttribute(NAV_TARGET_ATTRIBUTE) ?? null, "tap");
@@ -360,6 +370,10 @@ export function NavProgress() {
       const from = shown;
       showing(here());
       if (shown === from) return;
+      if (kind.current !== "history") {
+        const to = pending() ? destination.current : null;
+        abandoned = to === null ? null : addressOf(to);
+      }
       begin(shown, "history", from);
       noteHistoryMove(shown);
       letGoOfPlace();
@@ -475,6 +489,7 @@ export function NavProgress() {
       !writingOwnHistory() && typeof data === "object" && data !== null && "__NA" in data;
     const committed = () => {
       commits += 1;
+      abandoned = null;
       track = trackCommit(track);
       noteRouterCommitted();
     };
@@ -485,8 +500,15 @@ export function NavProgress() {
     // `back-gesture.spec`). So it is left out: the `popstate` brings the right screen.
     let listening = true;
     const late = (data: unknown) => listening && committing(data) && here() !== shown;
+    // A page is tapped and left again with Back before it was drawn. The router may have been
+    // drawing it already: it finishes that first, and its address, pushed here, would be a step on
+    // top of the one the back has just reached, so a later back seemed to do nothing (v7.0,
+    // `back-gesture.spec`). The screen of the back is what it draws next. A tap ends this: the same
+    // page may be opened again at once.
+    const leftBehind = (data: unknown, url?: string | URL | null) =>
+      abandoned !== null && committing(data) && Boolean(url) && addressOf(url ?? "") === abandoned;
     const pushState: History["pushState"] = function (this: History, data, unused, url) {
-      if (late(data)) {
+      if (late(data) || leftBehind(data, url)) {
         committed();
         return;
       }

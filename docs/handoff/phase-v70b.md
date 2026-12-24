@@ -17,6 +17,7 @@ advisor's (22 Dec): the plan's "Weak signal, nothing twice", with no sample need
 | Thresholds keeps an edit typed straight after Save | `thresholds-form.tsx`, its page |
 | "Still loading" and Retry on the new screen's outline too, on every screen | `nav-progress.tsx` (`follow`), `progress.ts` (`stillArriving`) |
 | Back (and a tab) returns to the place in a list, however late the list comes in | `navigation/back-places.ts`, `navigation/hold-scroll.ts`, `shell/tab-scroll.ts`, `tab-history.ts` |
+| Back from a tapped task that is still on its way is one step: its address is not written a second time (24 Dec) | `nav-progress.tsx` (`leftBehind`), `back-gesture.spec` "a back from a tapped page" |
 | Forms ask before Back loses what was typed: leave request and change, claim, extra work note, new client, contact, billing | `core/ui/composites/draft-guard.tsx`, `dialog.tsx` (`asking`), the six dialogs |
 | After "Discard" in a long form, one back leaves the page: the question and its form close in one step, thirteen forms | `leave-question.tsx` (`LeaveQuestion`) and the forms in `tasks`, `client-work`, `templates` |
 | On a phone, a value picked from a list inside a form leaves no dead back press | `overlay-history.ts` (`entriesHere`, `onPopState`) |
@@ -64,6 +65,7 @@ advisor's (22 Dec): the plan's "Weak signal, nothing twice", with no sample need
 | Back to a list after noting a task, or reading for 30 s | lands at the top, every time, on any connection | `tasks.spec` "just noted", `motion.spec` "a slow signal" |
 | A tapped screen whose answer stalls | its grey outline stays, with no line and no Retry | `tap-feedback.spec` "on the new screen's outline too", "starts and then stalls" |
 | Two quick backs on a busy phone | the second is lost now and then, and its screen goes from the history (1 round in 16 to 32 with the phone slowed six times) | `back-gesture.spec` "two quick backs", which makes the order happen every time |
+| Back from a task whose page is still coming, on a busy phone | its address is written twice, and a later back does nothing (5 of 90 on main 38d0a05e, 10 of 90 on v7.0's build before the mend, 0 of 90 after) | `back-gesture.spec` "a back from a tapped page", which writes it as the router does |
 | Back on a leave request, claim or billing form | closes it and what was typed is gone | `back-gesture.spec` "a form asks" |
 | "Discard" in New task, Suggest a task and eleven others, then back | the form flashes back, and the first back does nothing, every time | `expectPageOnTop` in their back checks (`tasks`, `task-requests`, `client-work`, `project-templates`, `deliverables`, `dates-first`) |
 | A project's details, dates, a preset, a template saved, then back | the first back does nothing, every time: these forms ran their save themselves, so their history entry stayed | `lost-answer.spec` (`expectPageOnTop`) |
