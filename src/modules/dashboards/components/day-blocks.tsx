@@ -87,6 +87,16 @@ export function EventRows<T extends DayEvent>({
 }
 
 /**
+ * The tab a row's screen is fetched ahead after (`tab-prefetch-gate.ts`): a task's after Tasks, "Can't be reached"
+ * after Settings, whose outline the service worker keeps too. Anything else waits for nothing.
+ */
+function tabToWaitFor(href: string, tasksTab: string | undefined): string | undefined {
+  if (tasksTab === undefined) return undefined;
+  if (href.startsWith("/tasks/")) return tasksTab;
+  return href.startsWith("/settings/") ? "/settings" : undefined;
+}
+
+/**
  * One risk as a row (decisions 6, 10; PP-today-5): the one row anatomy (`ListRow`), the task or
  * person as the title, the plain-words reason on the muted meta line ("Asha hasn't noted it"),
  * and the reason as a chip on the right ("3 h late" red, "Not noted · 24 h" amber), then ›. The
@@ -104,8 +114,7 @@ function riskRow(
   },
 ): ReactNode {
   const words = riskWords(risk, context);
-  // Only a task's row waits for the tab's prefetch (`tab-prefetch-gate.ts`).
-  const waitForTab = words.href.startsWith("/tasks/") ? context.waitForTab : undefined;
+  const waitForTab = tabToWaitFor(words.href, context.waitForTab);
   const face = context.faceOf?.(riskPersonId(risk) ?? "");
   return (
     <ListRow
@@ -239,7 +248,7 @@ export function AttentionRows({
           slot="risk-row"
           kind={words.icon}
           href={words.href}
-          waitForTab={words.href.startsWith("/tasks/") ? waitForTab : undefined}
+          waitForTab={tabToWaitFor(words.href, waitForTab)}
           person={faceOf(riskPersonId(risk) ?? "")}
           // The person is the title, or named in the fact's own words; a late task has the photo alone.
           personNamed={risk.kind !== "overdue"}
