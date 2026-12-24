@@ -2401,7 +2401,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "On the day a deliverable is planned, at 8 am, you get one alert with all of that day’s, such as “3 deliverables are due today”. Tap it, and mark each one done when it is delivered. It comes once, never by email. One still open the next morning is in the overdue alert; if it stays open, the Owner is told a day later.",
+              text: "On the day a deliverable is planned, at 8 am, you get one alert with all of that day’s, such as “3 deliverables are due today”. Tap it, and mark each one done when it is delivered. It comes once, never by email, and only for your Active clients. One still open the next morning is in the overdue alert; if it stays open, the Owner is told a day later.",
             },
           ],
           link: { href: "/clients/items", label: "Open All deliverables" },
