@@ -4,8 +4,8 @@ import { stagingClients } from "../../scripts/lib/staging-signin.mjs";
 
 const say = (line: string) => process.stdout.write(`walk: ${line}\n`);
 
-/** The Owner and the test Admin, whose hands walked it. More than these is somebody else's: look first. */
-const EXPECTED = 2;
+/** The Owner, the test Admin and the test Crew member, whose hands walked it. More than these is somebody else's: look first. */
+const EXPECTED = 3;
 
 /**
  * After a walk by hand of two-step sign-in: the authenticator apps it left on staging go. It takes nothing from
