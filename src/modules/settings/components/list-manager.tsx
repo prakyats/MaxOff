@@ -117,9 +117,7 @@ export function ListManager({
           >
             {active.map((item, index) => (
               <li key={item.id} data-slot="list-item" className={SETTINGS_ROW}>
-                <span className={cn("text-sm font-medium break-words", CARD_ROW_TITLE)}>
-                  {item.name}
-                </span>
+                <span className={cn("text-name break-words", CARD_ROW_TITLE)}>{item.name}</span>
                 <ListRowActions
                   name={item.name}
                   kind={labels.singular}

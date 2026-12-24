@@ -35,7 +35,7 @@ import { ReportHeading } from "./owner-reports";
  * names were cut beside an empty stretch of Done); a longer one takes a second line.
  */
 const COLS =
-  "@3xl:grid @3xl:grid-cols-[minmax(155px,1fr)_minmax(0,1fr)_64px_72px_80px_112px_96px_16px] @3xl:items-center @3xl:gap-4";
+  "@3xl:grid @3xl:grid-cols-[minmax(calc(155px+var(--photo-grow)),var(--report-name-share))_minmax(0,1fr)_64px_72px_80px_112px_96px_16px] @3xl:items-center @3xl:gap-4";
 const ROW_CLASS = cn(
   "flex min-h-14 min-w-0 flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0 @3xl:px-5 @3xl:py-2.5",
   COLS,
@@ -252,7 +252,7 @@ function PersonRow({
         </>
       ) : (
         <span
-          className="text-muted-foreground -mt-1 ml-[2.375rem] text-sm @3xl:hidden"
+          className="text-muted-foreground soft:ml-11 -mt-1 ml-[2.375rem] text-sm @3xl:hidden"
           data-slot="person-counts"
         >
           {line.quiet}
@@ -426,7 +426,7 @@ function RowSkeleton({ all }: { all: boolean }) {
       data-slot="person-row-skeleton"
     >
       <span className="flex min-w-0 items-center gap-2.5">
-        <Skeleton className="size-7 shrink-0 rounded-full" />
+        <Skeleton className="soft:size-8.5 size-7 shrink-0 rounded-full" />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <Skeleton className="h-3.5 w-32" />
           <Skeleton className={cn("h-3 w-16", all ? undefined : "@max-3xl:hidden")} />
@@ -442,7 +442,7 @@ function RowSkeleton({ all }: { all: boolean }) {
       <span
         className={cn(
           "flex h-5 min-w-0 items-center @3xl:hidden",
-          all ? undefined : "-mt-1 ml-[2.375rem]",
+          all ? undefined : "soft:ml-11 -mt-1 ml-[2.375rem]",
         )}
       >
         <Skeleton className="h-3.5 w-44" />

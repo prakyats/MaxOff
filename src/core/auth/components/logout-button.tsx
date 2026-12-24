@@ -25,7 +25,7 @@ export function LogoutButton() {
       onClick={requestLogout}
       data-slot="me-sign-out"
       // At large system text on a phone the words wrap inside the button.
-      className="h-auto w-full py-1.5 whitespace-normal md:h-8 md:w-auto md:py-0"
+      className="h-auto w-full py-1.5 whitespace-normal md:h-(--button-h) md:w-auto md:py-0"
     >
       <LogOutIcon aria-hidden />
       Sign out of this device

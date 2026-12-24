@@ -92,7 +92,7 @@ export function QuietRow({
         <OpenElsewhere
           href={href}
           label={`Open ${label} in Drive`}
-          className="shrink-0 max-md:-mr-2.5 md:size-8"
+          className="shrink-0 max-md:-mr-2.5 md:size-(--button-h)"
         />
       ) : null}
       {end}

@@ -30,7 +30,7 @@ export function FoldCard({
       <summary
         className={`pressable-row hover:bg-muted/50 focus-visible:ring-ring cursor-pointer list-none outline-none focus-visible:ring-2 focus-visible:ring-inset [&::-webkit-details-marker]:hidden ${FOLD_LINE}`}
       >
-        <span className="min-w-0 flex-1 text-sm font-medium break-words">{name}</span>
+        <span className="text-name min-w-0 flex-1 break-words">{name}</span>
         <span className="text-muted-foreground text-sm">{count}</span>
         <ChevronDownIcon
           aria-hidden

@@ -53,7 +53,7 @@ export default async function Loading() {
         </div>
         {sections.map((section) => (
           <div key={section.id} aria-hidden className="flex flex-col gap-2">
-            <p className="px-1 text-sm font-medium">
+            <p className="text-group px-1 font-medium">
               <span className={UNSEEN}>{section.title}</span>
             </p>
             <ul className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border">
@@ -63,7 +63,7 @@ export default async function Loading() {
                 <li key={topic.id} data-slot="loading-row">
                   <div className={cn("flex items-center gap-3", CARD_ROW_MIN_H, CARD_ROW_PADDING)}>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-sm font-medium break-words">
+                      <span className="text-name break-words">
                         <span className={UNSEEN}>{topic.title}</span>
                       </span>
                       {/* The summary is one line (`truncate`): a bar in its 16px line box. */}

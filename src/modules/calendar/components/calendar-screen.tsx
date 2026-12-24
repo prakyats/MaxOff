@@ -423,7 +423,7 @@ export function CalendarScreen({
       data-count={count}
       data-narrowed={count > 0 ? "" : undefined}
       className={cn(
-        "pressable focus-visible:ring-ring border-control-border hover:bg-muted flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium outline-none focus-visible:ring-2 md:min-h-8",
+        "pressable focus-visible:ring-ring border-button-line bg-button-fill hover:bg-button-fill-hover rounded-button flex min-h-11 shrink-0 items-center gap-1.5 border px-3 text-sm font-medium outline-none focus-visible:ring-2 md:min-h-(--button-h)",
         // Real filters hide work: the red outline (the ADR-0015 amendment of 2026-10-23, v1.9 W9).
         count > 0 && "border-destructive",
       )}
@@ -618,7 +618,7 @@ export function CalendarScreen({
                         chosen && day.date !== today
                           ? "border-foreground"
                           : "border-border/60 active:bg-muted/60",
-                        day.date === today ? "bg-today" : day.weeklyOff ? "bg-muted/50" : "bg-card",
+                        day.date === today ? "bg-today" : day.weeklyOff ? "bg-off-day" : "bg-card",
                       )}
                     >
                       <span className="text-muted-foreground text-xs leading-4 uppercase">
@@ -728,7 +728,7 @@ export function CalendarScreen({
                   className={cn(
                     "focus-visible:ring-ring flex min-h-8 items-center justify-center rounded-md px-2 text-sm font-medium outline-none select-none focus-visible:ring-2",
                     view === option
-                      ? "bg-background text-foreground shadow-sm"
+                      ? "bg-segment text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -772,7 +772,7 @@ export function CalendarScreen({
                 type="button"
                 {...inactive(laptopHasToday)}
                 data-slot="calendar-today-laptop"
-                className="pressable focus-visible:ring-ring border-control-border hover:bg-muted flex min-h-8 items-center rounded-lg border px-3 text-sm font-medium outline-none focus-visible:ring-2 aria-disabled:pointer-events-none aria-disabled:opacity-40"
+                className="pressable focus-visible:ring-ring border-button-line bg-button-fill hover:bg-button-fill-hover rounded-button flex min-h-(--button-h) items-center border px-3 text-sm font-medium outline-none focus-visible:ring-2 aria-disabled:pointer-events-none aria-disabled:opacity-40"
               >
                 Today
               </button>
@@ -912,7 +912,7 @@ export function CalendarScreen({
             <button
               type="button"
               data-slot="calendar-open-day"
-              className="pressable focus-visible:ring-ring border-control-border hover:bg-muted hidden min-h-8 items-center rounded-lg border px-3 text-sm font-medium outline-none focus-visible:ring-2 md:inline-flex"
+              className="pressable focus-visible:ring-ring border-button-line bg-button-fill hover:bg-button-fill-hover rounded-button hidden min-h-(--button-h) items-center border px-3 text-sm font-medium outline-none focus-visible:ring-2 md:inline-flex"
               onClick={() => openDay(sheetDate)}
             >
               Open day

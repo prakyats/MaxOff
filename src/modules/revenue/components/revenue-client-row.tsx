@@ -44,7 +44,11 @@ export function RevenueClientRow({
         {row}
       </button>
       <ReviewSheet open={open} onOpenChange={setOpen} title={name} description={description}>
-        <ul className="divide-border -mx-4 divide-y" data-slot="revenue-client-lines">
+        {/* A line and a row under the pointer reach the panel's edge; the words stand under its title. */}
+        <ul
+          className="divide-border -mx-(--sheet-p) divide-y *:*:px-(--sheet-p)"
+          data-slot="revenue-client-lines"
+        >
           {children}
         </ul>
       </ReviewSheet>

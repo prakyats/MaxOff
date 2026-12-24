@@ -95,7 +95,7 @@ function ListSkeleton({ items, actions }: { items: number; actions: number }) {
           <Skeleton className="size-2 shrink-0 rounded-full" />
           <Skeleton className="h-3.5 max-w-48 flex-1" />
           {Array.from({ length: actions }, (_, a) => (
-            <Skeleton key={a} className="h-8 w-16 shrink-0 rounded-md" />
+            <Skeleton key={a} className="h-(--button-h) w-16 shrink-0 rounded-md" />
           ))}
         </li>
       ))}

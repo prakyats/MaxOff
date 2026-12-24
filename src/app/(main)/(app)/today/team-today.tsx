@@ -153,7 +153,7 @@ export async function TeamToday({
 
 /** A line's box, shared with its skeleton: 40 px. At very large text the words go under the name. */
 const ROW =
-  "flex min-h-10 min-w-0 items-center gap-x-2 px-4 py-2 text-sm @max-[17rem]/team:flex-wrap";
+  "flex min-h-(--row-h-sm) min-w-0 items-center gap-x-2 px-4 py-2 text-sm @max-[17rem]/team:flex-wrap";
 
 function Row({
   row,
@@ -220,7 +220,7 @@ function Line({
       className={cn(ROW, forOwner && "justify-between")}
     >
       <span
-        className="flex max-w-[60%] shrink-0 items-center gap-2 font-medium @max-[17rem]/team:max-w-full"
+        className="text-name flex max-w-[60%] shrink-0 items-center gap-2 @max-[17rem]/team:max-w-full"
         title={line.name}
       >
         {line.color ? (

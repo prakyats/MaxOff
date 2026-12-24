@@ -46,9 +46,9 @@ export function RevenueSkeleton() {
       data-slot="loading-revenue"
     >
       <div aria-hidden className={REVENUE_PAGER} data-slot="loading-revenue-month">
-        <Skeleton className="size-11 rounded-md md:size-8" />
+        <Skeleton className="size-11 rounded-md md:size-(--button-h)" />
         <Skeleton className="h-4 w-28" />
-        <Skeleton className="size-11 rounded-md md:size-8" />
+        <Skeleton className="size-11 rounded-md md:size-(--button-h)" />
       </div>
       <div
         aria-hidden
@@ -60,7 +60,7 @@ export function RevenueSkeleton() {
         {CATEGORY_FILTERS.map((option) => (
           <span key={option} className={REVENUE_FILTER_CELL}>
             {/* On the segmented track (v3.15 V2), so the ghost is the raised cell's colour. */}
-            <span className="bg-background rounded-md text-transparent select-none motion-safe:animate-pulse">
+            <span className="bg-segment rounded-md text-transparent select-none motion-safe:animate-pulse">
               {ghostText(CATEGORY_CHIP_LABELS[option])}
             </span>
           </span>
@@ -113,7 +113,7 @@ export function RevenueSkeleton() {
                   <Skeleton className="h-3.5 w-36" />
                 </span>
               </span>
-              <Skeleton className="h-11 w-32 shrink-0 rounded-lg md:h-8" />
+              <Skeleton className="h-11 w-32 shrink-0 rounded-lg md:h-(--button-h)" />
             </div>
           </div>
           <div aria-hidden className={REVENUE_SECTION}>

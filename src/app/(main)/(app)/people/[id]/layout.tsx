@@ -86,7 +86,14 @@ export default async function PersonLayout({
           so it is never lost to the swap (fix-stable-back, 26 Nov 2026). */}
       <DetailHeader
         title={
-          <Suspense fallback={<Skeleton className="h-5 w-40" />}>
+          <Suspense
+            fallback={
+              // As tall as the look's title: the buttons beside it no longer hide the difference.
+              <div className="soft:h-(--title-line) flex items-center">
+                <Skeleton className="h-5 w-40" />
+              </div>
+            }
+          >
             <PersonName id={id} />
           </Suspense>
         }

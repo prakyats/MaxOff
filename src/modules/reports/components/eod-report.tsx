@@ -308,7 +308,7 @@ function TasksFold({ tasks, children }: { tasks: EodReport["tasks"]; children: R
                 data-slot="eod-task-box"
                 data-box={box.key}
                 className={cn(
-                  "bg-muted/60 text-muted-foreground h-14 min-w-0 rounded-lg px-2.5 py-2 text-xs md:px-1.5",
+                  "bg-muted/60 text-muted-foreground rounded-tile h-14 min-w-0 px-2.5 py-2 text-xs md:px-1.5",
                   TASK_BOX_SPAN[index],
                 )}
               >

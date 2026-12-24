@@ -12,7 +12,7 @@ import {
   isStaleDeployError,
   NETWORK_ERROR_SCREEN,
 } from "@/core/ui/action/stale-deploy";
-import { ErrorState } from "@/core/ui/composites/error-state";
+import { ErrorState, UNDER_THE_BELL } from "@/core/ui/composites/error-state";
 import { Button } from "@/core/ui/primitives/button";
 
 /** Error boundary inside the shell: the sidebar and top bar stay, only the page is replaced. */
@@ -36,6 +36,7 @@ export default function AppError({
   if (isStaleDeployError(error)) {
     return (
       <ErrorState
+        className={UNDER_THE_BELL}
         title={APP_UPDATED_TITLE}
         description="Reload to carry on with the new version."
         action={
@@ -53,6 +54,7 @@ export default function AppError({
   const copy = isNetworkError(error) ? NETWORK_ERROR_SCREEN : describeBoundaryError(error);
   return (
     <ErrorState
+      className={UNDER_THE_BELL}
       title={copy.title}
       description={copy.description}
       action={

@@ -35,7 +35,7 @@ export function PersonTabs({ memberId }: { memberId: string }) {
           className={cn(
             "focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2",
             pathname === href
-              ? "bg-background text-foreground shadow-sm"
+              ? "bg-segment text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground active:bg-background/60",
           )}
         >

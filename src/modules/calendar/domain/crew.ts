@@ -396,6 +396,15 @@ export function hasCrew(crew: CrewDay): boolean {
 }
 
 /**
+ * "Arjun Rao · Half day" / "Arjun Rao · Comp leave" / "Arjun Rao": a person on leave, as the
+ * lists name them.
+ */
+export function leaveName(person: { name: string; kind: CrewLeaveKind }): string {
+  if (person.kind === "half") return `${person.name} · Half day`;
+  return person.kind === "comp" ? `${person.name} · Comp leave` : person.name;
+}
+
+/**
  * Whether the Crew lists say anything that day: someone busy, away or waiting on a request. Then
  * "Nothing on this day." would contradict them (owner's walk, 19 Dec 2026: it showed above
  * "Busy · 5" with a filter on), so it is not said.

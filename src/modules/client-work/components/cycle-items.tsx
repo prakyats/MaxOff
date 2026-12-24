@@ -303,7 +303,7 @@ export function CycleItems({
 
   return (
     <section aria-labelledby="cycle-items-title" className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 md:min-h-8">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 md:min-h-(--button-h)">
         {heading}
         {mode.selectMode ? (
           <SelectControls mode={mode} selectableIds={selectableIds} />

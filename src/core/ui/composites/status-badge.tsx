@@ -76,17 +76,22 @@ export function StatusBadge({
       variant="outline"
       data-status={status}
       data-tone={resolved}
-      className={cn("relative border-transparent pl-[1.125rem]", TONE_CLASSES[resolved], className)}
+      className={cn(
+        "soft:pl-2 relative border-transparent pl-[1.125rem]",
+        TONE_CLASSES[resolved],
+        className,
+      )}
     >
       {/* The leading dot every sample chip has (the design gate, 23 Oct): the tone's own colour,
           so the word and the dot say the same thing. Placed, not a flex item, so the chip's
           baseline stays its word's and a line holding it keeps its height. Its room (the chip's
           left padding) is in rem like the dot itself: in px, large text put the dot on the first
-          character ("16 h late" read "6 h late"; fix-taps-text, 22 Dec 2026). */}
+          character ("16 h late" read "6 h late"; fix-taps-text, 22 Dec 2026). None in Soft: the colour
+          and the words say it (owner, 24 Dec 2026). */}
       <span
         aria-hidden
         data-slot="status-badge-dot"
-        className="absolute top-1/2 left-2 size-1.5 -translate-y-1/2 rounded-full bg-current"
+        className="soft:hidden absolute top-1/2 left-2 size-1.5 -translate-y-1/2 rounded-full bg-current"
       />
       {/* Its own box, so a row that opens can cut it with an ellipsis (`ListRow`'s chips). */}
       <span data-slot="status-badge-label">{label ?? statusLabel(status)}</span>

@@ -12,6 +12,7 @@ import {
   expectSettled,
   holdNextRefresh,
   hydrated,
+  inSoft,
   memberIdOf,
   removeTasksTitled,
   rpcAs,
@@ -180,14 +181,11 @@ test.describe("the bell and Alerts", () => {
     await signIn(page, staff, PASSWORD);
     const lightness = (title: string) =>
       rowOf(page, title).evaluate((row) => {
-        const [r, g, b] = (getComputedStyle(row).backgroundColor.match(/[\d.]+/g) ?? []).map(
-          Number,
-        );
-        const linear = (value = 0) => {
-          const c = value / 255;
-          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-        };
-        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+        const [r, g, b, alpha = 1] = (
+          getComputedStyle(row).backgroundColor.match(/[\d.]+/g) ?? []
+        ).map(Number);
+        // In the laptop's look both are see-through over one sheet: a colour lightens by its share only.
+        return (alpha * (0.2126 * r! + 0.7152 * g! + 0.0722 * b!)) / 255;
       });
     for (const theme of ["light", "dark"] as const) {
       await page.goto("/notifications");
@@ -198,10 +196,11 @@ test.describe("the bell and Alerts", () => {
       else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
       await expect(rowOf(page, "Shade, unread")).toHaveAttribute("data-unread", "true");
       await expect(rowOf(page, "Shade, read")).not.toHaveAttribute("data-unread");
+      // By a shade, 2 % of the way to white: a see-through white of 1 % is no shade.
       expect(
         await lightness("Shade, unread"),
         `${theme}: unread is lighter than read`,
-      ).toBeGreaterThan(await lightness("Shade, read"));
+      ).toBeGreaterThan((await lightness("Shade, read")) + 0.02);
     }
   });
 
@@ -551,7 +550,11 @@ test.describe("the bell and Alerts", () => {
         near.x >= link.x + link.width
           ? near.x - (link.x + link.width)
           : link.x - (near.x + near.width);
-      expect(gap, `${label}: 8 px or more between controls`).toBeGreaterThanOrEqual(7.5);
+      // Soft holds the three in one pill, 4 px apart: still clear of the longest count.
+      const least = (await inSoft(page)) ? 4 : 8;
+      expect(gap, `${label}: ${least} px or more between controls`).toBeGreaterThanOrEqual(
+        least - 0.5,
+      );
       expect(pill.x + pill.width, `${label}: inside the screen`).toBeLessThanOrEqual(viewport);
     }
 
@@ -831,7 +834,9 @@ test.describe("the bell and Alerts", () => {
     await hydrated(page);
     const height = async (title: string) =>
       Math.round((await rowOf(page, title).boundingBox())?.height ?? 0);
-    expect(await height("Due today: Menu photos")).toBeLessThanOrEqual(isMobile ? 58 : 50);
+    // One line: the row's own height (56 px on a phone and in Soft, 48 on today's laptop) and its divider.
+    const oneLine = isMobile || (await inSoft(page)) ? 56 : 48;
+    expect(await height("Due today: Menu photos")).toBeLessThanOrEqual(oneLine + 2);
     const body = rowOf(page, "Comment on Menu photos").locator('[data-slot="notification-body"]');
     await expect(body).toContainText(said);
     if (!isMobile) {

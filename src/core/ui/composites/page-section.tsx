@@ -10,7 +10,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
  */
 
 /** Beside a column whose heading has a button: every heading as tall as that button from `lg`. */
-const LEVEL = "lg:min-h-8";
+const LEVEL = "lg:min-h-(--button-h)";
 
 /** A section's heading row: "Needs you · 3", and on the right its one control. */
 export function SectionHeading({
@@ -33,7 +33,7 @@ export function SectionHeading({
         level && LEVEL,
       )}
     >
-      <h2 id={id} className="text-sm font-semibold">
+      <h2 id={id} className="text-group font-semibold">
         {title}
         {count !== undefined && count > 0 ? (
           <span className="text-muted-foreground font-normal"> · {count}</span>
@@ -102,7 +102,9 @@ export function SectionHeadingSkeleton({
       <span className="flex h-5 min-w-0 items-center">
         <Skeleton className={cn("h-4 max-w-full", width)} />
       </span>
-      {button ? <Skeleton className={cn("h-11 max-w-full rounded-lg md:h-8", button)} /> : null}
+      {button ? (
+        <Skeleton className={cn("h-11 max-w-full rounded-lg md:h-(--button-h)", button)} />
+      ) : null}
     </div>
   );
 }

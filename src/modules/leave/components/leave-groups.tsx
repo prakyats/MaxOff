@@ -135,11 +135,11 @@ function Row({
         <span
           data-slot="leave-row-dates"
           // Whole before anything else: a long standing goes under it on a phone.
-          className="min-w-0 flex-auto font-medium tabular-nums @min-[38rem]/list:whitespace-nowrap"
+          className="text-name min-w-0 flex-auto tabular-nums @min-[38rem]/list:whitespace-nowrap"
         >
           {row.dates}
         </span>
-        <span className="text-muted-foreground order-last min-w-0 basis-full @min-[38rem]/list:order-none">
+        <span className="text-muted-foreground order-last min-w-0 basis-full text-(length:--fact-size) leading-(--fact-line) @min-[38rem]/list:order-none">
           {row.what}
           {/* On a phone what a change is about stands with what it is; beside where it stands on a laptop. A
               narrow window or a small tablet has no room beside it, and says the rest here too. */}

@@ -30,14 +30,14 @@ export function TwoStepSwitch({ on }: { on: boolean }) {
     <Card data-slot="two-step" className="gap-0 p-0">
       <div className="flex flex-wrap items-start justify-between gap-4 p-4">
         <div className="min-w-0 flex-[1_1_12rem]">
-          <p className="text-sm font-medium">
+          <p className="text-name">
             Two-step sign-in
             <span className="text-muted-foreground font-normal" data-slot="two-step-status">
               {" · "}
               {on ? "On" : "Off"}
             </span>
           </p>
-          <p className="text-muted-foreground mt-0.5 text-sm">
+          <p className="text-muted-foreground mt-0.5 text-(length:--fact-size) leading-(--fact-line)">
             {on
               ? "You add a code from an authenticator app after your password. Each Admin chooses in Me."
               : "The team signs in with a password. Turn this on to add a code from an authenticator app."}

@@ -199,7 +199,7 @@ function SectionBlock({
       data-guide-anchor={section.id}
       className="flex scroll-mt-16 flex-col gap-2"
     >
-      <h2 id={headingId} className="text-muted-foreground px-1 text-sm font-medium">
+      <h2 id={headingId} className="text-muted-foreground text-group px-1 font-medium">
         {section.title}
       </h2>
       <ul className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border">
@@ -247,7 +247,7 @@ function TopicRow({
         )}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-sm font-medium break-words">{topic.title}</span>
+          <span className="text-name break-words">{topic.title}</span>
           {open ? null : (
             <span className="text-muted-foreground truncate text-xs">{topic.summary}</span>
           )}

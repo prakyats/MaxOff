@@ -141,7 +141,7 @@ export function CalendarSkeleton({
                   <Skeleton className="size-4 rounded-sm" />
                 </span>
               </div>
-              <span className="border-control-border text-muted-foreground flex min-h-8 items-center rounded-lg border px-3 text-sm font-medium opacity-40">
+              <span className="border-button-line bg-button-fill text-muted-foreground rounded-button flex min-h-(--button-h) items-center border px-3 text-sm font-medium opacity-40">
                 Today
               </span>
             </div>
@@ -152,12 +152,12 @@ export function CalendarSkeleton({
           >
             {/* The laptop's All ▾ (v1.8 calendar toolbar, owner 23 Oct), as `ShowTrigger`. */}
             {switcher ? (
-              <span className="border-control-border text-muted-foreground flex min-h-8 items-center gap-1 rounded-lg border pr-2 pl-3 text-sm font-medium whitespace-nowrap">
+              <span className="border-button-line bg-button-fill text-muted-foreground rounded-button flex min-h-(--button-h) items-center gap-1 border pr-2 pl-3 text-sm font-medium whitespace-nowrap">
                 {SHOW_LABELS.all}
                 <ChevronDownIcon className="size-4" aria-hidden />
               </span>
             ) : null}
-            <span className="border-control-border text-muted-foreground flex min-h-8 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium">
+            <span className="border-button-line bg-button-fill text-muted-foreground rounded-button flex min-h-(--button-h) items-center gap-1.5 border px-3 text-sm font-medium">
               <Skeleton className="size-4 rounded-sm" />
               Filters
             </span>

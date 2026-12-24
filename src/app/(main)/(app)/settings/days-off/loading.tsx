@@ -45,7 +45,7 @@ export default function Loading() {
                 <Skeleton key={day} className={`rounded-control h-11 ${width}`} />
               ))}
             </div>
-            <Skeleton className="rounded-control h-11 w-full md:h-8 md:w-32" />
+            <Skeleton className="rounded-control h-11 w-full md:h-(--button-h) md:w-32" />
           </CardContent>
         </Card>
         <Card aria-hidden>

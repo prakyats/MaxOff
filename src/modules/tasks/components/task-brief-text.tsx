@@ -56,7 +56,7 @@ export function TaskBriefText({ text, fold }: { text: string; fold: BriefFold | 
             if (open) ref.current?.scrollIntoView({ block: "nearest" });
           }}
           className={cn(
-            "pressable text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 outline-none focus-visible:ring-2 md:min-h-8",
+            "pressable text-muted-foreground hover:text-foreground focus-visible:ring-ring -ml-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 outline-none focus-visible:ring-2 md:min-h-(--button-h)",
             !fold.phone && "max-md:hidden",
             !fold.laptop && "md:hidden",
           )}

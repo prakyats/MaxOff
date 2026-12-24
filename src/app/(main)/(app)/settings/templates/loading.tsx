@@ -37,7 +37,7 @@ export default function Loading() {
         data-slot="loading-templates"
         className="flex flex-col gap-6"
       >
-        <Skeleton aria-hidden className="h-11 w-full rounded-lg md:h-8" />
+        <Skeleton aria-hidden className="h-11 w-full rounded-lg md:h-(--button-h)" />
         <div aria-hidden className={TEMPLATE_TABS_CLASS}>
           {TEMPLATE_SECTIONS.map((section) => (
             <span

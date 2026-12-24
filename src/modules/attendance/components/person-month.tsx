@@ -12,7 +12,7 @@ const COUNTS = "grid min-w-0 flex-1 basis-48 grid-cols-2 items-start gap-x-3 gap
 const BOXES = "grid grid-cols-3 gap-2";
 // Three lines tall (the figure, its word, Days away's parts), so every box and its skeleton keep
 // one height whether or not the parts line shows.
-const BOX = "bg-muted/60 text-muted-foreground min-h-17 min-w-0 rounded-lg px-2.5 py-2 text-xs";
+const BOX = "bg-muted/60 text-muted-foreground min-h-17 min-w-0 rounded-tile px-2.5 py-2 text-xs";
 
 /**
  * One person's month for the Owner (v3.12; the locked Reports design, "A person's month"): the ring

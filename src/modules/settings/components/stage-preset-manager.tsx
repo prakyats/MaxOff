@@ -128,7 +128,7 @@ export function StagePresetManager({
                 <li key={preset.id} data-slot="stage-preset" className={SETTINGS_ROW}>
                   <div className={cn("flex min-w-0 flex-col gap-0.5", CARD_ROW_TITLE)}>
                     {/* The row opens nothing: the name wraps in full (the truncation rule). */}
-                    <span className="text-sm font-medium break-words">{preset.name}</span>
+                    <span className="text-name break-words">{preset.name}</span>
                     <span className="text-muted-foreground text-xs break-words">
                       {stagesLine(preset.stages)} · {author(preset)}
                     </span>

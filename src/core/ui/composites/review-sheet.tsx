@@ -69,13 +69,17 @@ export function ReviewSheet({
             className="bg-border pointer-events-none absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full"
           />
         ) : null}
-        <SheetHeader className={cn("pr-12", bottom && "pt-3 pb-0")}>
+        <SheetHeader className={cn("pr-12", bottom && "soft:pb-0 pt-3 pb-0")}>
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription className={description ? undefined : "sr-only"}>
             {description ?? "Details and actions"}
           </SheetDescription>
         </SheetHeader>
-        <div data-slot="review-sheet-body" className="px-4 text-sm">
+        <div
+          data-slot="review-sheet-body"
+          // Soft: the panel ends with what it holds, so without a foot the body keeps the edge clear.
+          className={cn("px-(--sheet-p) text-sm", !actions && "soft:pb-(--sheet-p)")}
+        >
           {children}
         </div>
         {/* Wraps onto a second row rather than spilling past the sheet's edge (the truncation
@@ -83,7 +87,7 @@ export function ReviewSheet({
         {actions ? (
           <div
             data-slot="review-sheet-actions"
-            className="border-border flex flex-col gap-2 border-t px-4 pt-4 md:flex-row md:flex-wrap md:justify-end"
+            className="border-border soft:border-0 soft:pt-2 soft:pb-(--sheet-p) soft:gap-1.5 soft:[&_:is(a,button)]:h-11 soft:[&_:is(a,button)]:px-4 flex flex-col gap-2 border-t px-(--sheet-p) pt-4 md:flex-row md:flex-wrap md:justify-end"
           >
             {actions}
           </div>
@@ -96,13 +100,19 @@ export function ReviewSheet({
 /** A label and its value, one per line, the way every review sheet lists facts. */
 export function ReviewFacts({ facts }: { facts: readonly { label: string; value: ReactNode }[] }) {
   return (
-    <dl className="flex flex-col gap-3">
+    <dl className="soft:grid soft:grid-cols-2 soft:gap-2 flex flex-col gap-3">
       {facts.map((fact) => (
-        // Beside its label while there is room for a few words, else under it: at very large text a long
-        // name's "… chose" left its answer one letter wide (24 Dec 2026).
-        <div key={fact.label} className="flex flex-wrap justify-between gap-x-4">
-          <dt className="text-muted-foreground min-w-0 break-words">{fact.label}</dt>
-          <dd className="min-w-0 flex-[1_1_4.5rem] text-right break-words">{fact.value}</dd>
+        <div
+          key={fact.label}
+          // Beside its label while there is room for a few words, else under it: at very large text a
+          // long name's "… chose" left its answer one letter wide (24 Dec 2026). In Soft each fact is
+          // its own small tile, its answer under its label; an odd last one takes the whole line.
+          className="soft:flex-col soft:flex-nowrap soft:justify-start soft:gap-0.5 soft:rounded-tile soft:bg-muted soft:px-3.5 soft:py-2.5 soft:last:odd:col-span-2 flex flex-wrap justify-between gap-x-4"
+        >
+          <dt className="text-muted-foreground soft:text-xs min-w-0 break-words">{fact.label}</dt>
+          <dd className="soft:flex-none soft:text-left soft:font-medium min-w-0 flex-[1_1_4.5rem] text-right break-words">
+            {fact.value}
+          </dd>
         </div>
       ))}
     </dl>

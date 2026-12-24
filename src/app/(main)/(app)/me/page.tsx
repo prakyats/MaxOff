@@ -229,7 +229,7 @@ export default async function MePage({
             aria-labelledby="me-freelancers-title"
             className="flex flex-col gap-2"
           >
-            <h2 id="me-freelancers-title" className="text-sm font-semibold">
+            <h2 id="me-freelancers-title" className="text-group font-semibold">
               Your freelancers
             </h2>
             <Card className="divide-border gap-0 divide-y py-0">

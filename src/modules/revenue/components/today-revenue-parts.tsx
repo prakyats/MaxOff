@@ -11,7 +11,7 @@ import { type MonthTotals, todayRevenueLine, todayRevenueNote } from "../domain/
  * No figure is passed here before the Owner's tap.
  */
 export const TODAY_REVENUE_ROW =
-  "flex min-h-14 items-center gap-3 overflow-hidden pr-4 text-sm md:min-h-12";
+  "flex min-h-14 items-center gap-3 overflow-hidden pr-4 text-sm md:min-h-(--row-h)";
 /** The words: the link to Revenue across the free width, a 44 px target at least. */
 const WORDS =
   "flex min-h-12 min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 py-2 pl-4";
@@ -53,7 +53,7 @@ export function TodayRevenueRow({
           WORDS,
         )}
       >
-        <span className="font-medium">{line.label}</span>
+        <span className="text-name">{line.label}</span>
         {state.kind === "loading" ? (
           <span
             role="status"
@@ -83,7 +83,7 @@ export function TodayRevenueRow({
       </DrillLink>
       <Button
         type="button"
-        className="h-11 shrink-0 md:h-8"
+        className="h-11 shrink-0 md:h-(--button-h)"
         aria-expanded={shown}
         aria-label={shown ? "Hide the revenue figures" : "Show the revenue figures"}
         data-slot="today-revenue-toggle"
@@ -105,10 +105,10 @@ export function TodayRevenueLineSkeleton({ today }: { today: string }) {
   return (
     <li aria-hidden data-slot="loading-today-revenue" className={TODAY_REVENUE_ROW}>
       <span className={WORDS}>
-        <span className="font-medium">{line.label}</span>
+        <span className="text-name">{line.label}</span>
         <span className="text-muted-foreground tabular-nums">{line.amounts}</span>
       </span>
-      <Skeleton className="h-11 w-15 shrink-0 rounded-lg md:h-8" />
+      <Skeleton className="h-11 w-15 shrink-0 rounded-lg md:h-(--button-h)" />
     </li>
   );
 }

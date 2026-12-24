@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import "./globals.css";
+import "./soft.css";
 
 import { cn } from "@/core/lib/utils";
 import { WARM_ZONE_SCRIPT } from "@/core/time/warm-zone";
@@ -74,6 +75,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
+      // Soft, the laptop's look (soft.css). Without this line every screen looks as it did before.
+      data-look="soft"
       className={cn("antialiased", geist.variable, geistMono.variable)}
     >
       <head>

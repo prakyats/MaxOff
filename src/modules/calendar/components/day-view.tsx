@@ -74,7 +74,7 @@ export function DayView({
                   "pressable focus-visible:ring-ring flex min-h-8 w-full items-center justify-center rounded-lg px-1 text-xs whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
                   chosen
                     ? "bg-foreground text-background font-semibold"
-                    : "bg-muted text-muted-foreground hover:text-foreground",
+                    : "bg-muted text-muted-foreground hover:text-foreground soft:border-button-line soft:bg-button-fill soft:border",
                   !chosen && entry.date === today && "text-foreground font-semibold",
                 )}
               >

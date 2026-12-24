@@ -17,4 +17,4 @@ export function PagerMiddle({ name, line }: { name: ReactNode; line: ReactNode }
 
 /** The line itself: a link in the words' own style (Revenue's "Closed 2 Dec · v1"). */
 export const PAGER_LINE_CLASS =
-  "text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-w-0 items-center rounded-md px-1 text-center text-xs font-medium underline underline-offset-4 outline-none after:absolute after:inset-0 focus-visible:ring-2 md:min-h-8 md:after:content-none";
+  "text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-w-0 items-center rounded-md px-1 text-center text-xs font-medium underline underline-offset-4 outline-none after:absolute after:inset-0 focus-visible:ring-2 md:min-h-(--button-h) md:after:content-none";
