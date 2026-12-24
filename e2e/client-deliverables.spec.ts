@@ -1,4 +1,4 @@
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, Route, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
@@ -226,29 +226,69 @@ test.describe("the Owner's client deliverable summary", () => {
     }
   });
 
-  test("a read that fails says so on the card; Try again reads it", async ({ page }, info) => {
-    const client = await summaryClient(info);
-    try {
-      await page.goto(`/clients/${client.id}`);
-      await hydrated(page);
-      const section = summary(page);
-      // The next period's read (a server action, sent to the page's own address) is refused once.
-      let refused = false;
-      await page.route(new RegExp(`/clients/${client.id}$`), (route) => {
-        if (route.request().method() !== "POST" || refused) return route.fallback();
-        refused = true;
-        return route.abort();
+  test.describe("before the card is live", () => {
+    test.use({ serviceWorkers: "block" });
+
+    for (const [button, answer] of [
+      ["Previous month", '[data-slot="summary-projects-empty"]'],
+      ["Custom range", '[data-slot="summary-custom-range"]'],
+    ] as const) {
+      test(`${button}: a tap is held, and made once the card is live`, async ({ page }, info) => {
+        const client = await summaryClient(info);
+        try {
+          // The page's own code waits: the card is drawn, and nothing on it can answer.
+          const held: Route[] = [];
+          let flow = false;
+          await page.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
+            if (flow) return route.fallback();
+            held.push(route);
+          });
+          await page.goto(`/clients/${client.id}`, { waitUntil: "commit" });
+          const target = summary(page).getByRole("button", { name: button });
+          await expect(target).toBeVisible();
+          await expect(target, "the tap comes first").not.toHaveAttribute("data-live");
+          await target.scrollIntoViewIfNeeded();
+          const box = await target.boundingBox();
+          if (!box) throw new Error(`${button} is not on screen`);
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+          flow = true;
+          for (const route of held.splice(0)) await route.fallback();
+          await expect(page.locator(answer), "the held tap was made").toBeVisible();
+        } finally {
+          await removeClientFixture(client.name);
+        }
       });
-      await section.getByRole("button", { name: "Previous month" }).click();
-      const error = section.locator('[data-slot="summary-error"]');
-      await expect(error).toContainText("Couldn't load the summary.");
-      expect(refused, "the read was refused").toBe(true);
-      await error.getByRole("button", { name: "Try again" }).click();
-      await expect(error).toHaveCount(0);
-      await expect(section.locator('[data-slot="summary-empty"]')).toBeVisible();
-    } finally {
-      await removeClientFixture(client.name);
     }
+  });
+
+  test.describe("a refused read", () => {
+    // Once the app's worker is in charge, requests pass through it and the refusal below never sees them.
+    test.use({ serviceWorkers: "block" });
+
+    test("a read that fails says so on the card; Try again reads it", async ({ page }, info) => {
+      const client = await summaryClient(info);
+      try {
+        await page.goto(`/clients/${client.id}`);
+        await hydrated(page);
+        const section = summary(page);
+        // The next period's read (a server action, sent to the page's own address) is refused once.
+        let refused = false;
+        await page.route(new RegExp(`/clients/${client.id}$`), (route) => {
+          if (route.request().method() !== "POST" || refused) return route.fallback();
+          refused = true;
+          return route.abort();
+        });
+        await section.getByRole("button", { name: "Previous month" }).click();
+        const error = section.locator('[data-slot="summary-error"]');
+        await expect(error).toContainText("Couldn't load the summary.");
+        expect(refused, "the read was refused").toBe(true);
+        await error.getByRole("button", { name: "Try again" }).click();
+        await expect(error).toHaveCount(0);
+        await expect(section.locator('[data-slot="summary-empty"]')).toBeVisible();
+      } finally {
+        await removeClientFixture(client.name);
+      }
+    });
   });
 
   test("v3.9 walk: Sent back opens those send-backs over the card; the period stays", async ({
@@ -533,32 +573,37 @@ test.describe("a client's month: its Admin, one line and its panel", () => {
     }
   });
 
-  test("an Admin: a read that fails says so in the panel; Try again reads it", async ({
-    page,
-  }, info) => {
-    const client = await summaryClient(info);
-    try {
-      await page.goto(`/clients/${client.id}`);
-      await hydrated(page);
-      const month = await openMonth(page);
-      // The next period's read (a server action, sent to the page's own address) is refused once.
-      let refused = false;
-      await page.route(new RegExp(`/clients/${client.id}$`), (route) => {
-        if (route.request().method() !== "POST" || refused) return route.fallback();
-        refused = true;
-        return route.abort();
-      });
-      await month.getByRole("button", { name: lastMonth(), exact: true }).click();
-      const error = month.locator('[data-slot="client-month-error"]');
-      await expect(error).toContainText("Couldn't load these numbers.");
-      expect(refused, "the read was refused").toBe(true);
-      await error.getByRole("button", { name: "Try again" }).click();
-      await expect(error).toHaveCount(0);
-      await expect(month.locator('[data-slot="client-month-empty"]')).toBeVisible();
-      await expect(month.getByRole("heading", { name: lastMonth(), exact: true })).toBeVisible();
-    } finally {
-      await removeClientFixture(client.name);
-    }
+  test.describe("a refused read", () => {
+    // Once the app's worker is in charge, requests pass through it and the refusal below never sees them.
+    test.use({ serviceWorkers: "block" });
+
+    test("an Admin: a read that fails says so in the panel; Try again reads it", async ({
+      page,
+    }, info) => {
+      const client = await summaryClient(info);
+      try {
+        await page.goto(`/clients/${client.id}`);
+        await hydrated(page);
+        const month = await openMonth(page);
+        // The next period's read (a server action, sent to the page's own address) is refused once.
+        let refused = false;
+        await page.route(new RegExp(`/clients/${client.id}$`), (route) => {
+          if (route.request().method() !== "POST" || refused) return route.fallback();
+          refused = true;
+          return route.abort();
+        });
+        await month.getByRole("button", { name: lastMonth(), exact: true }).click();
+        const error = month.locator('[data-slot="client-month-error"]');
+        await expect(error).toContainText("Couldn't load these numbers.");
+        expect(refused, "the read was refused").toBe(true);
+        await error.getByRole("button", { name: "Try again" }).click();
+        await expect(error).toHaveCount(0);
+        await expect(month.locator('[data-slot="client-month-empty"]')).toBeVisible();
+        await expect(month.getByRole("heading", { name: lastMonth(), exact: true })).toBeVisible();
+      } finally {
+        await removeClientFixture(client.name);
+      }
+    });
   });
 
   test("an Admin, installed: back closes Custom range, then the panel; the months and Show add no history", async ({

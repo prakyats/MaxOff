@@ -79,6 +79,8 @@ async function toClient(page: Page, info: TestInfo): Promise<void> {
 
 test("the client's Work: what is late first, then today's", async ({ page }, info) => {
   await toClient(page, info);
+  // On a real line the deliverables come after the page: all of them, then their order.
+  await expect(row(page, NO_DATE)).toHaveCount(1, { timeout: 15_000 });
   const titles = await slot(page, "client-deliverable").evaluateAll((nodes) =>
     nodes.map((node) => node.textContent ?? ""),
   );

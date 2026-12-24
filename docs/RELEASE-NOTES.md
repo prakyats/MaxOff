@@ -37,7 +37,7 @@ off is one tap in, with Back to the same place.
 - **Fixed:** when the signed-in area itself couldn't load, "Go home" on that error screen left the person where they were; it opens
   Today now. A deliverable marked done and reopened in the same visit came back grey, without its button, until the page was
   read again. Back from All deliverables returns to the client it was opened from. A tap made while a page is still loading
-  opens the line it was on. The month's numbers say so, with Try again, when the connection drops (the whole page used to go).
+  opens the line it was on, and on the month's numbers it changes the month. The month's numbers say so, with Try again, when the connection drops (the whole page used to go).
 
 **What the Crew will notice:** nothing.
 

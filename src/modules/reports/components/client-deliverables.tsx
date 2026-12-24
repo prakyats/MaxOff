@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import { unlessSignedOut } from "@/core/auth/signed-out";
 import { cn } from "@/core/lib/utils";
+import { markLive } from "@/core/ui/navigation/attributes";
 import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { Button } from "@/core/ui/primitives/button";
@@ -127,6 +128,8 @@ export function ClientDeliverablesSummary({
         <button
           type="button"
           className={cn("pressable", RANGE_LINK_CLASS)}
+          ref={markLive}
+          data-hold-tap="summary-range"
           onClick={() => setSheet(true)}
           data-slot="summary-custom-open"
         >
@@ -348,6 +351,8 @@ function SummaryBody({
           // card keeps its period.
           <button
             type="button"
+            ref={markLive}
+            data-hold-tap="summary-sent-back"
             data-slot="summary-sent-back"
             onClick={onSentBack}
             className={cn(

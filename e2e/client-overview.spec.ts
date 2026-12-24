@@ -334,45 +334,50 @@ test.describe("the client's Admin", () => {
     }
   });
 
-  test("New project opens at once; its lists that fail say so, and Try again keeps what was typed", async ({
-    page,
-  }, info) => {
-    const client = await workClient(info, "admin");
-    try {
-      // The first read of the lists is held, then refused; the second goes through.
-      let answer: (() => void) | null = null;
-      let reads = 0;
-      await page.route("**/api/client-work/new-project", async (route) => {
-        reads += 1;
-        if (reads > 1) return route.fallback();
-        await new Promise<void>((resolve) => {
-          answer = resolve;
+  test.describe("a refused read", () => {
+    // Once the app's worker is in charge, requests pass through it and the refusal below never sees them.
+    test.use({ serviceWorkers: "block" });
+
+    test("New project opens at once; its lists that fail say so, and Try again keeps what was typed", async ({
+      page,
+    }, info) => {
+      const client = await workClient(info, "admin");
+      try {
+        // The first read of the lists is held, then refused; the second goes through.
+        let answer: (() => void) | null = null;
+        let reads = 0;
+        await page.route("**/api/client-work/new-project", async (route) => {
+          reads += 1;
+          if (reads > 1) return route.fallback();
+          await new Promise<void>((resolve) => {
+            answer = resolve;
+          });
+          await route.fulfill({ status: 500, body: "" });
         });
-        await route.fulfill({ status: 500, body: "" });
-      });
-      await open(page, client);
-      expect(reads, "nothing is read before the tap").toBe(0);
-      await page.getByRole("button", { name: "New project", exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "New project" });
-      await expect(dialog.getByLabel("Project name")).toBeVisible();
-      await expect(slot(dialog, "new-project-lists-loading")).toBeVisible();
-      await dialog.getByLabel("Project name").fill("Quarterly film");
-      await expect(slot(dialog, "new-project-next")).toBeDisabled();
-      await expect.poll(() => answer !== null).toBe(true);
-      answer!();
-      const failed = slot(dialog, "new-project-lists-failed");
-      await expect(failed).toBeVisible();
-      await expect(slot(dialog, "new-project-next")).toBeDisabled();
-      await failed.getByRole("button", { name: "Try again" }).click();
-      await expect(failed).toHaveCount(0);
-      await expect(slot(dialog, "new-project-lists-loading")).toHaveCount(0);
-      expect(reads).toBe(2);
-      await expect(dialog.getByLabel("Project name")).toHaveValue("Quarterly film");
-      await expect(slot(dialog, "new-project-next")).toBeEnabled();
-      await expectNoHorizontalScroll(page);
-    } finally {
-      await removeClientFixture(client.name);
-    }
+        await open(page, client);
+        expect(reads, "nothing is read before the tap").toBe(0);
+        await page.getByRole("button", { name: "New project", exact: true }).click();
+        const dialog = page.getByRole("dialog", { name: "New project" });
+        await expect(dialog.getByLabel("Project name")).toBeVisible();
+        await expect(slot(dialog, "new-project-lists-loading")).toBeVisible();
+        await dialog.getByLabel("Project name").fill("Quarterly film");
+        await expect(slot(dialog, "new-project-next")).toBeDisabled();
+        await expect.poll(() => answer !== null).toBe(true);
+        answer!();
+        const failed = slot(dialog, "new-project-lists-failed");
+        await expect(failed).toBeVisible();
+        await expect(slot(dialog, "new-project-next")).toBeDisabled();
+        await failed.getByRole("button", { name: "Try again" }).click();
+        await expect(failed).toHaveCount(0);
+        await expect(slot(dialog, "new-project-lists-loading")).toHaveCount(0);
+        expect(reads).toBe(2);
+        await expect(dialog.getByLabel("Project name")).toHaveValue("Quarterly film");
+        await expect(slot(dialog, "new-project-next")).toBeEnabled();
+        await expectNoHorizontalScroll(page);
+      } finally {
+        await removeClientFixture(client.name);
+      }
+    });
   });
 
   test("the old Projects and Brand addresses open Work and About", async ({
