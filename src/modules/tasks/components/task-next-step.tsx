@@ -1,7 +1,6 @@
 "use client";
 
 import { CheckIcon, PlayIcon } from "lucide-react";
-import dynamic from "next/dynamic";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { cn } from "@/core/lib/utils";
@@ -19,16 +18,9 @@ import { acknowledgeTask, reviewTask, setTaskApprover, startTask } from "../acti
 import { type NextStep, tickedOf } from "../domain/page";
 import type { ActingFor, AnsweredStep } from "../domain/task";
 
+import { DoneDialog } from "./task-done-part";
 import { type RedoChoice, TaskRedoFiles } from "./task-redo-files";
 import { useTaskView } from "./task-view";
-
-/**
- * The Done sheet's code loads on its first open, not with the page (4B review S12); once loaded
- * it stays mounted, so a note typed before a back is still there on the next open.
- */
-const DoneDialog = dynamic(() => import("./task-done-dialog").then((module) => module.DoneDialog), {
-  ssr: false,
-});
 
 /**
  * 44px at least, and a long name ("Mark done for Asha Kumar") wraps instead of overflowing. The

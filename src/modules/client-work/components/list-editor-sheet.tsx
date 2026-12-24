@@ -152,6 +152,8 @@ export function ListEditorSheet({
   // Set while the sheet hands over to "Discard?": the rename a closing field's blur would send
   // waits for the answer instead.
   const holding = useRef(false);
+  /** The row whose new name is on its way. */
+  const renaming = useRef<string | null>(null);
   const dirty =
     adding.trim() !== "" ||
     rows.some((row) => names[row.id] !== undefined && names[row.id]?.trim() !== row.name);
@@ -269,7 +271,8 @@ export function ListEditorSheet({
   }
 
   async function rename(row: ListRow) {
-    if (holding.current) return;
+    // Enter saves and greys the field, and a greyed field loses the focus, which would save it again.
+    if (holding.current || renaming.current === row.id) return;
     const name = names[row.id];
     if (name === undefined || name.trim() === row.name) return;
     const clash = taken(name, row.id);
@@ -278,7 +281,9 @@ export function ListEditorSheet({
       return;
     }
     setBusy(row.id);
+    renaming.current = row.id;
     const result = await answered(() => onRename(row.id, name));
+    renaming.current = null;
     setUnanswered((before) => mayBeSaved(result, before));
     if (mayBeSaved(result, false)) look();
     if (result.ok) {

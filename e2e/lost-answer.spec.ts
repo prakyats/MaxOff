@@ -475,14 +475,15 @@ test.describe("back while it is being sent", () => {
 
 test.describe("Me's profile", () => {
   test.use({ storageState: storageStateFor("staff") });
+  // One person's one phone number: side by side, each took the other's away.
+  test.describe.configure({ mode: "default" });
 
   test("in its sheet, closed with the cross after a lost save: Me is read again and shows what there is", async ({
     page,
   }) => {
     const id = await memberIdOf(USERS.staff.email);
-    const [before] = await serviceSelect<{ phone: string | null }>(
-      `members?id=eq.${id}&select=phone`,
-    );
+    // Its own start: a run cut off, or the check beside it, may have left the number it types.
+    await serviceUpdate(`members?id=eq.${id}`, { phone: null });
     try {
       await page.goto("/me");
       await answerStartPrompt(page);
@@ -507,7 +508,7 @@ test.describe("Me's profile", () => {
       await openMyProfile(page);
       await expect(sheet).toContainText("+91 97000 00024");
     } finally {
-      await serviceUpdate(`members?id=eq.${id}`, { phone: before?.phone ?? null });
+      await serviceUpdate(`members?id=eq.${id}`, { phone: null });
     }
   });
 
@@ -516,9 +517,8 @@ test.describe("Me's profile", () => {
   }) => {
     test.slow();
     const id = await memberIdOf(USERS.staff.email);
-    const [before] = await serviceSelect<{ phone: string | null }>(
-      `members?id=eq.${id}&select=phone`,
-    );
+    // Its own start: a run cut off, or the check beside it, may have left the number it types.
+    await serviceUpdate(`members?id=eq.${id}`, { phone: null });
     try {
       // On the page itself, as a person's or a client's details are.
       await page.goto("/me?welcome=1");
@@ -545,7 +545,7 @@ test.describe("Me's profile", () => {
       await expect(edit).toBeVisible();
       await expect(sheet).toContainText("+91 97000 00025");
     } finally {
-      await serviceUpdate(`members?id=eq.${id}`, { phone: before?.phone ?? null });
+      await serviceUpdate(`members?id=eq.${id}`, { phone: null });
     }
   });
 });

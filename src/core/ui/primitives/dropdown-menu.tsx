@@ -6,32 +6,43 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 
 import { onLeavingMenuEscape } from "@/core/ui/keyboard/layer";
-import { isOff, menuIsSheet, openOnLift } from "@/core/ui/lazy/press-on-lift";
+import { isOff, menuIsSheet, openOnLift, reachedFor } from "@/core/ui/lazy/press-on-lift";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
 
 /** Opens or closes the menu a trigger stands in. */
 const ToggleMenu = React.createContext<() => void>(() => undefined);
+/** Its menu's `ahead`, for the trigger. */
+const MenuAhead = React.createContext<(() => void) | undefined>(undefined);
 
 /**
  * An open menu is a layer: back (or the phone's back gesture) closes it before anything under
  * it (ARCHITECTURE §14.2 a) — see `core/ui/overlay/overlay-history`. Choosing an item that
  * opens a dialog is the controller's hand-off case (one close and one open in a commit).
+ * `ahead` asks for the code of every window its lines lead to: as a mouse or the keyboard reaches the
+ * button, and as it opens, so no line's first tap waits for a file (the owner's walk, 24 Dec 2026).
  */
 function DropdownMenu({
   open,
   defaultOpen,
   onOpenChange,
+  ahead,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Root> & { ahead?: (() => void) | undefined }) {
   const [isOpen, setOpen] = useOverlayOpenState({ open, defaultOpen, onOpenChange });
+  const onOpened = React.useEffectEvent(() => ahead?.());
+  React.useEffect(() => {
+    if (isOpen) onOpened();
+  }, [isOpen]);
   return (
     <ToggleMenu value={() => setOpen(!isOpen)}>
-      <DropdownMenuPrimitive.Root
-        data-slot="dropdown-menu"
-        open={isOpen}
-        onOpenChange={setOpen}
-        {...props}
-      />
+      <MenuAhead value={ahead}>
+        <DropdownMenuPrimitive.Root
+          data-slot="dropdown-menu"
+          open={isOpen}
+          onOpenChange={setOpen}
+          {...props}
+        />
+      </MenuAhead>
     </ToggleMenu>
   );
 }
@@ -47,13 +58,24 @@ function DropdownMenuTrigger({
   onPointerDown,
   onPointerUp,
   onClick,
+  onPointerEnter,
+  onFocus,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+  const reached = reachedFor(React.useContext(MenuAhead));
   const lift = openOnLift(React.useContext(ToggleMenu));
   return (
     <DropdownMenuPrimitive.Trigger
       data-slot="dropdown-menu-trigger"
       {...props}
+      onPointerEnter={(event) => {
+        onPointerEnter?.(event);
+        reached.onPointerEnter(event);
+      }}
+      onFocus={(event) => {
+        onFocus?.(event);
+        reached.onFocus();
+      }}
       onPointerDown={(event) => {
         onPointerDown?.(event);
         // Radix opens nothing on a press whose default is prevented.

@@ -7,7 +7,7 @@ import { tapPart } from "@/core/ui/lazy/tap-part";
 import { toastResult } from "@/core/ui/toast";
 
 import { issueInviteLink, reactivateMember } from "../actions/members";
-import type { TeamMember } from "../domain/members";
+import type { MemberActions, TeamMember } from "../domain/members";
 
 import type { InviteLinkState } from "./invite-link-dialog";
 
@@ -38,6 +38,17 @@ const InviteEmployeeDialog = tapPart(() =>
 const ReactivateFreelancerDialog = tapPart(() =>
   import("./coordinator-dialogs").then((module) => module.ReactivateFreelancerDialog),
 );
+
+/** The code of every window these actions open, asked for as the ⋯ that lists them is reached or opens. */
+function dialogsAhead(actions: MemberActions): void {
+  if (actions.changeEmail) ChangeEmailDialog.ahead();
+  if (actions.resetTwoStep) ResetTwoStepDialog.ahead();
+  if (actions.deactivate || actions.revokeInvite) DeactivateMemberDialog.ahead();
+  if (actions.copyInviteLink) InviteLinkDialog.ahead();
+  if (actions.changeCoordinator) ChangeCoordinatorDialog.ahead();
+  if (actions.inviteAsEmployee) InviteEmployeeDialog.ahead();
+  if (actions.reactivate) ReactivateFreelancerDialog.ahead();
+}
 
 type DialogState =
   | { kind: "none" }
@@ -129,6 +140,7 @@ export function useMemberDialogs() {
     inviteAsEmployee: (member: TeamMember) => setDialog({ kind: "invite-employee", member }),
     issueLink,
     reactivate,
+    ahead: dialogsAhead,
     dialogs,
   };
 }

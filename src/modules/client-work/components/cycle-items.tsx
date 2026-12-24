@@ -32,6 +32,7 @@ import { finishedWords, type ItemView, orderDeliverables, rowAction } from "../d
 import type { BulkEditKind } from "./bulk-edit-sheet";
 import type { CompletePromptTarget } from "./complete-prompt";
 import { DeliverableRow } from "./deliverable-row";
+import { AddItemDialog } from "./add-item-part";
 import { deliverablesKey } from "./deliverables-requests";
 import type { ItemPermissions } from "./item-sheet";
 import { toastReadyToComplete } from "./ready-toast";
@@ -52,10 +53,6 @@ const BulkEditBar = dynamic(() => import("./bulk-edit-bar").then((module) => mod
 const ItemSheet = dynamic(() => import("./item-sheet").then((module) => module.ItemSheet), {
   ssr: false,
 });
-const AddItemDialog = dynamic(
-  () => import("./add-item-dialog").then((module) => module.AddItemDialog),
-  { ssr: false },
-);
 const BulkEditSheet = dynamic(
   () => import("./bulk-edit-sheet").then((module) => module.BulkEditSheet),
   { ssr: false },

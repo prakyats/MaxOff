@@ -250,7 +250,13 @@ function HoursRow({
       className="flex basis-full flex-col gap-1.5 px-3 pb-2.5 text-sm"
     >
       {facts.late || facts.endLine ? (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        // Cut at its own edge (`px-1`: a focus ring's room), so the dot shows only between two things on one line.
+        <p
+          className={cn(
+            "-mx-1 flex flex-wrap items-center gap-x-2 gap-y-1 overflow-x-clip px-1",
+            facts.late && facts.endLine && "[&>:nth-last-child(2)]:me-3",
+          )}
+        >
           {facts.late ? (
             <>
               <StatusBadge status="late" tone="attention" label={facts.late.chip} />
@@ -267,15 +273,16 @@ function HoursRow({
               ) : null}
             </>
           ) : null}
-          {facts.late && facts.endLine ? (
-            // The usual separator between the late part and the day's end (advisor design pass).
-            <span aria-hidden data-slot="attendance-hours-sep" className="text-muted-foreground">
-              ·
-            </span>
-          ) : null}
           {facts.endLine ? (
-            <span data-slot="attendance-end-line" className="text-muted-foreground">
-              {facts.endLine}
+            <span className="text-muted-foreground relative">
+              {/* The usual separator (advisor design pass). It hangs before the day's end, and is cut off where
+                  that starts a line of its own: a dot at the end of the reason's line said nothing. */}
+              {facts.late ? (
+                <span aria-hidden data-slot="attendance-hours-sep" className="absolute -start-3">
+                  ·
+                </span>
+              ) : null}
+              <span data-slot="attendance-end-line">{facts.endLine}</span>
             </span>
           ) : null}
         </p>

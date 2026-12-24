@@ -1,7 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+
+import { useOwnReread } from "@/core/ui/navigation/own-reread";
 
 /**
  * Keeps Settings → Google Drive true when the Owner comes back to it (v4.0 walk, 26 Nov): a tab
@@ -11,13 +12,13 @@ import { useEffect } from "react";
  * nothing polls while the page is hidden.
  */
 export function DriveStatusRefresh() {
-  const router = useRouter();
+  const reread = useOwnReread();
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === "visible") router.refresh();
+      if (document.visibilityState === "visible") reread();
     };
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) router.refresh();
+      if (event.persisted) reread();
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onPageShow);
@@ -25,6 +26,6 @@ export function DriveStatusRefresh() {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onPageShow);
     };
-  }, [router]);
+  }, [reread]);
   return null;
 }

@@ -330,6 +330,13 @@ export function ItemSheet({
         null)
       : null;
   const earlyDone = markDone && unticked > 0;
+  // What ⋯ leads to comes as it is reached or opens, so no line's first tap waits for it.
+  const windowsAhead = () => {
+    if (canEditStages) GroupedStagesSheet.ahead();
+    if (canEditStages && suggestsGrouping(current)) GroupStagesDialog.ahead();
+    if (permissions.manage) SaveAsTemplateDialog.ahead();
+    if (canSetKind) SetCloseKindDialog.ahead();
+  };
   function markItDone() {
     if (onMarkDone) {
       onMarkDone(current);
@@ -553,7 +560,7 @@ export function ItemSheet({
                   }}
                 />
                 {permissions.manage || earlyDone || canSetKind ? (
-                  <DropdownMenu>
+                  <DropdownMenu ahead={windowsAhead}>
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="ghost"

@@ -83,6 +83,7 @@ export function ChatComposer({
 
   return (
     <form
+      data-keeps-fresh=""
       onSubmit={submit}
       noValidate
       data-slot="task-chat-composer"

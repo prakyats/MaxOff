@@ -3,9 +3,11 @@
 import { Loader2Icon, RefreshCwIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { startTransition, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { cn } from "@/core/lib/utils";
 import { systemClock } from "@/core/time/clock";
+import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
 import { anySendWaiting } from "@/core/ui/delayed-sends";
 import { useActiveEditor } from "@/core/ui/edit/active-editor";
 import { anyEditDirty } from "@/core/ui/edit/edit-guard";
@@ -101,7 +103,11 @@ export function PullToRefresh({ tabRoots }: { tabRoots: readonly string[] }) {
       setRefreshing(true);
       const answered = nextScreenFetch(location.pathname + location.search, REFRESH_GIVE_UP_MS);
       void rereadPage(() => startTransition(() => router.refresh()))
-        .then((read) => (read ? answered : undefined))
+        .then((how) => {
+          // Offline the band says it already.
+          if (how === "no-answer" && navigator.onLine) toast.error(NETWORK_ERROR_MESSAGE);
+          return how === "read" ? answered : undefined;
+        })
         .then(() => setRefreshing(false));
     };
     // The browser took the gesture over (a scroll, a system gesture): nothing to refresh.

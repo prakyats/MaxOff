@@ -149,15 +149,16 @@ test('"Discard" closes its form at once, while the screen is still being read ag
   await hydrated(page);
   await page.getByRole("button", { name: "New client" }).first().click();
   const form = page.getByRole("dialog", { name: "New client" });
-  await form.getByLabel("Client name").fill("Typed, never saved");
-  await page.goBack();
-  const ask = page.getByRole("alertdialog", { name: "Discard this client?" });
-  await expect(ask).toBeVisible();
-
+  // Nothing typed yet: the return reads the screen again under the form (over typed words it waits,
+  // `dead-signal.spec.ts`). The words come while that is on its way.
   await page.clock.fastForward(31_000);
   const read = await holdScreenOnce(page, "/clients");
   await hideAndShow(page);
   await expect.poll(read.asked, { message: "the screen is asked for again" }).toBe(true);
+  await form.getByLabel("Client name").fill("Typed, never saved");
+  await page.goBack();
+  const ask = page.getByRole("alertdialog", { name: "Discard this client?" });
+  await expect(ask).toBeVisible();
   // What a commit closed before its first await was drawn together with the router's re-read (v7.0).
   await ask.getByRole("button", { name: "Discard client" }).click();
   await expect(ask).toBeHidden({ timeout: 1_000 });
@@ -192,9 +193,10 @@ test.describe("a form opened from an empty list", () => {
       await expect(page.getByText("No expense claims yet")).toBeVisible();
       await page.getByRole("button", { name: "Add expense" }).click();
       const claim = page.locator('[data-slot="expense-claim-dialog"]');
-      await claim.getByLabel("Amount (₹)").fill("250");
-      await claim.getByLabel("What was it for?").fill("Auto to the shoot");
-      // The first claim comes in, here from their laptop.
+      await expect(claim).toBeVisible();
+      // The first claim comes in, here from their laptop. (Over typed words the return reads nothing: they
+      // are typed while its answer is on the way.)
+      const claims = await holdScreenOnce(page, "/leave/expenses");
       await rpcAs(email, PASSWORD, "expense_claim_submit", {
         expense_date: todayIST(),
         amount: 80,
@@ -202,6 +204,10 @@ test.describe("a form opened from an empty list", () => {
         note: "Tea for the crew",
       });
       await comesBack();
+      await expect.poll(claims.asked).toBe(true);
+      await claim.getByLabel("Amount (₹)").fill("250");
+      await claim.getByLabel("What was it for?").fill("Auto to the shoot");
+      await claims.release();
       await expect(page.locator("main h2", { hasText: "Waiting for the Owner" })).toHaveCount(1);
       await expect(claim.getByLabel("Amount (₹)")).toHaveValue("250");
       await expect(claim.getByLabel("What was it for?")).toHaveValue("Auto to the shoot");
@@ -212,13 +218,17 @@ test.describe("a form opened from an empty list", () => {
       await expect(page.getByText("No extra work noted yet")).toBeVisible();
       await page.getByRole("button", { name: "Add note" }).click();
       const note = page.locator('[data-slot="extra-work-note-dialog"]');
-      await note.getByLabel("What you worked on").fill("Colour grade for the wedding film");
+      await expect(note).toBeVisible();
+      const notes = await holdScreenOnce(page, "/leave/extra-work");
       await rpcAs(email, PASSWORD, "extra_work_note_submit", {
         kind: "overtime",
         work_date: todayIST(),
         note: "Late colour pass",
       });
       await comesBack();
+      await expect.poll(notes.asked).toBe(true);
+      await note.getByLabel("What you worked on").fill("Colour grade for the wedding film");
+      await notes.release();
       await expect(page.locator('main [data-slot="extra-work-note"]')).toHaveCount(1);
       await expect(note.getByLabel("What you worked on")).toHaveValue(
         "Colour grade for the wedding film",

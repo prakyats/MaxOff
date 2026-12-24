@@ -30,10 +30,20 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **On a client that needs dates,** "+ Date" stands in the middle of its line.
 
 ### What everybody will notice
+- **With no signal the page stays, and so does what you typed.** When you came back to MaxOff on a dead signal, "You're offline"
+  could take the page's place, with a filled-in New task in it. Now nothing MaxOff reads by itself replaces the page. It reads the
+  screen again once the signal is back, and not over a form you are typing in: after you close it.
+- **A pull or Try again that gets no answer** says "Couldn't reach MaxOff"; the page stays.
+- **After an update of MaxOff** an open tab loads the new version by itself when you come back to it, as before, but no longer
+  over something you have typed: then "MaxOff was updated" offers Reload.
+- **Request leave on a small phone:** after a lost answer, Cancel is whole again.
+- **A window behind a ⋯ comes at once, also the first time after a page was loaded** (Change approver, Change who runs it, Edit
+  details, Change sign-in email and the others). The first time it took up to half a second.
+- **The strip on My Day and Attendance** no longer ends a line with a dot alone, after a late start's reason.
 - **On a laptop the columns of Leave requests and Expenses** line up from one group to the next.
 - **With the keyboard alone** (Tab, Shift+Tab): what you stand on no longer hides under the top bar or a list's heading, and on Me the whole ring shows.
 
-**What the Crew will notice:** the columns on Leave requests and Expenses, on a laptop. Nothing they need to know.
+**What the Crew will notice:** with no signal, the page and what they typed stay. The columns on Leave requests and Expenses, on a laptop.
 
 **After the release, on its own:** the next 8 am reminder follows the new rule. Nothing else runs.
 

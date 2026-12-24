@@ -1,7 +1,6 @@
 "use client";
 
 import { UsersRoundIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
@@ -19,6 +18,7 @@ import {
 } from "@/core/ui/composites/row-metrics";
 import { onLeaving, UNDO_MS } from "@/core/ui/delayed-sends";
 import { postKeepalive } from "@/core/ui/keepalive";
+import { useOwnReread } from "@/core/ui/navigation/own-reread";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError } from "@/core/ui/toast";
 
@@ -70,7 +70,8 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
   const [sent, setSent] = useState<readonly string[]>(() => batch.held());
   const held = days.some((day) => sent.includes(day.id));
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
+  // The batch was sent a while after the tap: it may have had no answer.
+  const reread = useOwnReread({ overForms: true });
   // False in the server's HTML, true once this chunk has hydrated: its buttons answer taps from
   // then (`data-ready`; a tap on the server's row before it reaches no handler, PROGRESS 6A (7)).
   const ready = useSyncExternalStore(
@@ -90,9 +91,9 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
           setError(outcome.message || `${NETWORK_ERROR_MESSAGE} Not every day was approved.`);
           setSent([]);
         }
-        router.refresh();
+        reread();
       }),
-    [router],
+    [reread],
   );
 
   if (days.length === 0) return null;
@@ -236,7 +237,7 @@ export function RoutineApproveAll({
   const [open, setOpen] = useState(false);
   // A batch waiting out its Undo (also one started before a refresh): the button waits with it.
   const [held, setHeld] = useState(() => batch.waiting());
-  const router = useRouter();
+  const reread = useOwnReread({ overForms: true });
   useEffect(
     () =>
       batch.subscribe((outcome) => {
@@ -249,9 +250,9 @@ export function RoutineApproveAll({
           toast.error(outcome.message || `${NETWORK_ERROR_MESSAGE} Not every day was approved.`);
           onHeld(new Set());
         }
-        router.refresh();
+        reread();
       }),
-    [router, onHeld],
+    [reread, onHeld],
   );
   if (days.length < 2) return null;
   const count = days.length;

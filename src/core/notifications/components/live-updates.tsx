@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 
 import { createRealtimeSupabase, type RealtimeSupabase } from "@/core/db/browser";
@@ -9,7 +9,7 @@ import { systemClock } from "@/core/time/clock";
 import { signedOutShown } from "@/core/ui/connection/app-updated";
 import { anySendWaiting } from "@/core/ui/delayed-sends";
 import { anyEditDirty } from "@/core/ui/edit/edit-guard";
-import { rereadPage } from "@/core/upload/sending";
+import { useOwnReread } from "@/core/ui/navigation/own-reread";
 
 import {
   catchUpRefreshes,
@@ -73,13 +73,16 @@ export type LiveUpdatesProps = {
  * says whether it is joined. Never a second client, never the row's content on screen.
  *
  * Every refresh, the token's included, goes through one guard (`liveRefreshWaits`: never inside
- * an approval's Undo window, over unsaved edits, while signed out or mid-navigation); while this
- * device sends files, only when MaxOff answers (`rereadPage`). The token comes from the server on
+ * an approval's Undo window, over unsaved edits, while signed out or mid-navigation), and is made
+ * only once MaxOff has answered (`own-reread.ts`). The token comes from the server on
  * every render of the layout; just after it expires the page asks for a new one, and keeps asking
  * while the one in hand is spent.
  */
 export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): null {
-  const router = useRouter();
+  // Under an open form too: what others change goes on coming in, and typed words stay.
+  const reread = useOwnReread({ overForms: true });
+  // The bell and the badges stand in the frame around the pages, which a move doesn't draw again.
+  const rereadFrame = useOwnReread({ overForms: true, everywhere: true });
   const pathname = usePathname();
   const tokenRef = useRef(token);
   const client = useRef<RealtimeSupabase | null>(null);
@@ -115,12 +118,12 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
             schedule(LIVE_REFRESH_RETRY_MS);
             return;
           }
-          void rereadPage(() => router.refresh());
+          rereadFrame();
         }, wait);
       };
       schedule(delay);
     },
-    [router],
+    [rereadFrame],
   );
 
   // The first join: what came between the server's count and the join (see `catchUpRefreshes`).
@@ -212,7 +215,7 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
     let joinedOnce = false;
     let timer: number | undefined;
     let channel: ReturnType<RealtimeSupabase["channel"]> | null = null;
-    const reread = (wait: number) => {
+    const rereadSoon = (wait: number) => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         if (cancelled || !liveDashboard(window.location.pathname)) return;
@@ -224,10 +227,10 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
             navigating: root.hasAttribute("data-nav-pending"),
           })
         ) {
-          reread(LIVE_REFRESH_RETRY_MS);
+          rereadSoon(LIVE_REFRESH_RETRY_MS);
           return;
         }
-        void rereadPage(() => router.refresh());
+        reread();
       }, wait);
     };
     void ready.then(() => {
@@ -238,7 +241,7 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
       for (const table of LIVE_DASHBOARD_TABLES) {
         for (const event of ["INSERT", "UPDATE"] as const) {
           next = next.on("postgres_changes", { event, schema: "public", table }, () =>
-            reread(LIVE_REFRESH_DELAY_MS),
+            rereadSoon(LIVE_REFRESH_DELAY_MS),
           );
         }
       }
@@ -246,7 +249,7 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
         const joined = status === "SUBSCRIBED";
         root.dataset.liveDashboard = joined ? "on" : "off";
         // Joined again after a drop: what changed meanwhile sent no event here.
-        if (joined && joinedOnce) reread(LIVE_REFRESH_DELAY_MS);
+        if (joined && joinedOnce) rereadSoon(LIVE_REFRESH_DELAY_MS);
         if (joined) joinedOnce = true;
       });
     });
@@ -256,7 +259,7 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
       delete root.dataset.liveDashboard;
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [pathname, memberId, router]);
+  }, [pathname, memberId, reread]);
 
   // A new token from the server: Realtime reads it through the callback.
   useEffect(() => {
