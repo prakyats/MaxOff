@@ -4,6 +4,22 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## Next: smooth movement (`smooth-motion`; its number comes with its tag)
+
+**Not released yet.** No migration, no new screen, no new permission, no new read. Nothing on any page has another place, size, word or colour than before.
+
+**What ships (the Owner's order of 24 Dec 2026):** what changes on the screen comes and goes softly instead of being swapped at once.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **From page to page** the old page fades while the new one comes in; the menu and the bell stand still. On a laptop a tapped name near the page's title travels to it.
+- **Windows, panels, menus and questions** come in gently and leave faster than they came. A few that were simply gone on closing now fade.
+- **Inside a page:** Show all, the folds, a tab's plate, a line that leaves or comes: what stands below moves to its new place instead of jumping.
+- **A task's outline** no longer shows a tall chat that then shrinks, and carries the tapped task's name.
+
+### What stays plain, on purpose
+Light and dark, the browser's own Back, a phone's back gesture, the first load, and everything for a person whose device asks for less motion.
+A second tap, a key or Back ends a movement at once: nobody waits for one.
+
 ## v4.26.0: Soft, the laptop's new look (`soft-main`)
 
 **Not released yet.** No migration, no new screen, no new permission. Every page of every role on a laptop.
