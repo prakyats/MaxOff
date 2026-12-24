@@ -5,7 +5,12 @@ import { useEffect } from "react";
 
 import { describeBoundaryError } from "@/core/errors/boundary";
 import { captureException } from "@/core/observability/client";
-import { APP_UPDATED_TITLE, isStaleDeployError } from "@/core/ui/action/stale-deploy";
+import {
+  APP_UPDATED_TITLE,
+  isNetworkError,
+  isStaleDeployError,
+  NETWORK_ERROR_SCREEN,
+} from "@/core/ui/action/stale-deploy";
 import { ErrorState } from "@/core/ui/composites/error-state";
 import { Button } from "@/core/ui/primitives/button";
 
@@ -52,13 +57,16 @@ export default function RootError({
 
   // The signed-in layout's own errors land here too (a boundary covers its children, not
   // itself): a transient session failure says "still signed in, try again" (2.6).
-  const copy = describeBoundaryError(error);
+  const { kind, title, description } = describeBoundaryError(error);
+  // The connection dropped while the app was coming in: said as such (v7.0).
+  const copy = isNetworkError(error)
+    ? NETWORK_ERROR_SCREEN
+    : { ...(kind === "session-unavailable" ? { title } : {}), description };
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-lg items-center p-6">
       <ErrorState
         className="w-full"
-        {...(copy.kind === "session-unavailable" ? { title: copy.title } : {})}
-        description={copy.description}
+        {...copy}
         action={
           <>
             <Button variant="secondary" onClick={retry}>

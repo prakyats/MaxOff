@@ -7,7 +7,9 @@ import { toast } from "sonner";
 import { getInBackground } from "@/core/http/background";
 import { cn } from "@/core/lib/utils";
 import { businessDateProblem } from "@/core/time/business-date";
-import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { ActionStatus } from "@/core/ui/action/action-status";
+import { useAction } from "@/core/ui/action/use-action";
+import { LeaveQuestion } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { Button } from "@/core/ui/primitives/button";
 import { DateInput } from "@/core/ui/primitives/date-time-input";
@@ -55,7 +57,6 @@ export function SetDatesDialog({
   const [error, setError] = useState<string | null>(null);
   /** The one row whose date cannot be saved, and what to do about it. */
   const [wrongDate, setWrongDate] = useState<{ id: string; message: string } | null>(null);
-  const [pending, setPending] = useState(false);
   const [phase, setPhase] = useState<"form" | "discard">("form");
   const picked = Object.values(picks).filter((date) => date !== "").length;
 
@@ -76,13 +77,30 @@ export function SetDatesDialog({
     setWrongDate(null);
   }
 
+  const action = useAction(async () => {
+    const result = await setDates({
+      picks: Object.entries(picks)
+        .filter(([, date]) => date !== "")
+        .map(([itemId, plannedDate]) => ({ itemId, plannedDate })),
+    });
+    if (!result.ok) {
+      const { title, description } = describeError(result.error);
+      setError(description ?? title);
+      return result;
+    }
+    toast.success(picked === 1 ? "1 date saved" : `${picked} dates saved`);
+    onClose();
+    return result;
+  });
+  const { pending } = action;
+
   function requestClose() {
     if (pending) return;
-    if (picked > 0) setPhase("discard");
+    if (picked > 0 || action.unanswered) setPhase("discard");
     else onClose();
   }
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (picked === 0) {
       setError("Pick a date for at least one deliverable.");
@@ -96,20 +114,7 @@ export function SetDatesDialog({
         return;
       }
     }
-    setPending(true);
-    const result = await setDates({
-      picks: Object.entries(picks)
-        .filter(([, date]) => date !== "")
-        .map(([itemId, plannedDate]) => ({ itemId, plannedDate })),
-    });
-    setPending(false);
-    if (!result.ok) {
-      const { title, description } = describeError(result.error);
-      setError(description ?? title);
-      return;
-    }
-    toast.success(picked === 1 ? "1 date saved" : `${picked} dates saved`);
-    onClose();
+    action.run();
   }
 
   return (
@@ -200,6 +205,7 @@ export function SetDatesDialog({
                 );
               })}
             </ul>
+            <ActionStatus action={action} />
             <DialogFooter>
               <Button
                 type="button"
@@ -224,19 +230,15 @@ export function SetDatesDialog({
           </form>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={phase === "discard"}
-        onOpenChange={(open) => {
-          if (!open) setPhase("form");
-        }}
+        onKeep={() => setPhase("form")}
+        onLeave={onClose}
+        unanswered={action.unanswered}
         title="Discard these dates?"
         description="The dates you picked have not been saved."
         confirmLabel="Discard dates"
         cancelLabel="Keep picking"
-        onConfirm={() => {
-          onClose();
-        }}
       />
     </>
   );

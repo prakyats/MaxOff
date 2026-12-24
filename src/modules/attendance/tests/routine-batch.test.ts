@@ -49,6 +49,20 @@ function setup() {
 }
 
 describe("the Approve-all batch (advisor review of #190, M1 and M2)", () => {
+  it("says which days it holds until they are sent or taken back, never one that came later", () => {
+    const { clock, batch } = setup();
+    expect(batch.held()).toEqual([]);
+    const onScreen = ["day-a", "day-b"];
+    batch.start(onScreen);
+    onScreen.push("day-c");
+    expect(batch.held()).toEqual(["day-a", "day-b"]);
+    batch.undo();
+    expect(batch.held()).toEqual([]);
+    batch.start(["day-a"]);
+    clock.advance(UNDO_MS);
+    expect(batch.held()).toEqual([]);
+  });
+
   it("sends exactly the days the Owner confirmed, even when the list changes before the send", async () => {
     const { clock, sent, batch } = setup();
     const onScreen = ["day-a", "day-b"];

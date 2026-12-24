@@ -261,7 +261,12 @@ insert into app_internal values
   ('session_counts'),
   -- v5.5 (ADR-0020): the shared half of drive_connect_complete's two signatures, which run as its owner
   -- (migration drive_two_google_apps, pgTAP 211)
-  ('drive_connect_store');
+  ('drive_connect_store'),
+  -- v7.2: whether a Stay until set ahead counts on a person's date (migration v72_stay_until_any_day, pgTAP 252):
+  -- it says whether somebody is on leave, so only the attendance functions ask, as app.leave_covering
+  ('stay_plan_not_used'), ('stay_plan_rule'),
+  -- what setting and moving one share; it trusts its caller
+  ('stay_plan_put');
   -- 3c.1 (contract migration): attendance_logout and logout_not_recorded are gone with the 2.x gate.
 select is(
   (select count(*) from pg_proc p
@@ -282,7 +287,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 228::bigint,
+             and p.proname in (select name from app_internal)), 231::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

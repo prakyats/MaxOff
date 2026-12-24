@@ -1,0 +1,49 @@
+# your-answers: handoff (v4.25.0)
+
+Branch `your-answers`, on v4.24.0 (`weak-signal-clear-late`). Nothing pushed. The Owner's answers of 24 Dec 2026, and what the walk of the calm Clients (v4.21.0) found. Each piece is its own commit with its author's test.
+
+| Piece | Where | Its test |
+|---|---|---|
+| New task on a laptop: the first type chosen hands the cursor on to Title; a press on an empty place leaves it there while Title is empty | `task-form-dialog.tsx` | `type-first-tasks.spec.ts` "the type chosen, on with Title" |
+| "Stuck", with no stage ticked: since the cycle's start or since it was made, whichever is later; work carried on from an earlier cycle: its cycle's start | migration `20261224142000_v425_stuck_from_its_own_day`: one expression in seven functions, each its newest body; `sitLongest` (`client-work/domain/kpis.ts`), the Admin's "Where your deliverables sit" | pgTAP 255; `items.test.ts`; 220's fixtures are now made at their month's start |
+| The 8 am reminder on a deliverable's day: Active clients only | migration `20261224140000_v416_due_today_active_clients` | pgTAP 225 |
+| The Calendar's day and Week name who has since left, before they left (the Owner only) | `calendar/page.tsx`, `calendar/domain/crew.ts`, `team/data/members.ts` (`members` in place of `member_directory`, one read for the page and New task's form: `readTeam`) | `calendar.spec.ts`, unit |
+| A person's Month counts what its tap opens | `people/[id]/month/page.tsx`, `tasks/domain/person-counts.ts` | `owner-review.spec.ts`, unit |
+| Reports: long names whole | `tasks-by-person.tsx`, `month-summary.tsx`, `expenses-to-pay-card.tsx` (`docs/handoff/reports-names.md`) | `reports-glance.spec.ts` |
+| New project's form as soon as its code is there | `new-project-button.tsx` (`tapPart`) | `windows-at-once.spec.ts`: the page's timers taken away, so any wait turns it red |
+| The line under Billing history whole; + Date in the middle of its row | `billing-history.tsx`; `ListRow`'s `actionsAcross` | `billing.spec.ts`; `client-overview.spec.ts` |
+| Leave requests, a person's leave and Expenses on a laptop: one set of columns | `plain-list.tsx` (`PlainGroups`, `inColumns`) | `leave.spec.ts`, `expenses.spec.ts` |
+| A long sign-in email goes on at the @ | `person-facts.tsx` | `team.spec.ts` |
+| The keyboard's focus stops clear of the top bar, a list's heading row, Work / Chat and, zoomed, the bottom bar; Me's rings are whole; "In" at 4.5 to 1 | two rules in `globals.css`; `setting-row.tsx`, `me/rows.tsx`; `--day-in` | `focus-in-sight.spec.ts`, `me-focus.spec.ts`, `tint-contrast.test.ts` |
+
+**Reads:** the same number everywhere. Two are swapped for another: a person's Month asks `GET tasks` in place of `report_people_v2`; the Owner's Calendar asks `members` in place of `member_directory`.
+
+**Decided by the Owner, 24 Dec 2026:** each piece above that changes what somebody reads. Dropped on the same day: New task opening where its left half will stand (`08430c0c`): "it shouldn't look odd".
+
+**Left alone:** a letter typed on the closed Type field picks a type and the cursor stays on Type: moving it would send the rest of the word into Title. What a stage took (`report_stage_durations`) counts a first stage from the cycle's start; a question for the Owner, in `docs/IDEAS.md`. The focus is still hidden by the task's Work / Chat bar on a laptop zoomed to the phone's layout, and by the "Turn on" band at a window's foot (IDEAS). Seven functions carry the "stuck" expression, and one change had to touch all seven: a shared helper would be the next step if the rule moves again.
+
+**The walk:** `e2e/walks/your-answers.walk.ts` as owner, admin and staff, after `calm-clients-items` as admin and as owner. It only looks.
+
+## Nothing lost
+| What was there | Now |
+|---|---|
+| New task: its window, size, place, fields, what choosing a type clears, Discard | the same |
+| Stuck: the rows, days, colours, order, Who to ask, the counts | the same rule but for work with nothing ticked that was added after its month or week began |
+| The reminder on a deliverable's day: when, once, whom, its words | the same, for Active clients |
+| The Calendar for an Admin and the Crew; the Owner's Month, a leave after somebody left as well; Today; People | the same |
+| A person's Month: the line, its overdue in red, its tap, Back | the same; the count is of what the tap opens: higher with tasks they help on, lower with tasks on hold |
+| Tasks by person, Month: columns, order, figures, the tap; the names the Team card shortens on purpose | the same |
+| New project: its form, its lists read ahead, Try again, words kept | the same, sooner |
+| Billing, the missing dates, Leave requests, Expenses, a person's card, Me: every word and button | the same |
+
+## What works differently, and whose yes
+| Change | For | Yes |
+|---|---|---|
+| The cursor goes to Title | Owner, Admin, laptop | the Owner, 24 Dec |
+| Stuck counts from the later of the two days | Owner, Admin | the Owner, 24 Dec |
+| The reminder for Active clients only | Admin | the Owner, 24 Dec |
+| The day and the Week name who has since left, on the days before they left | the Owner | the Owner, 24 Dec |
+| A person's Month counts what the tap opens | the Owner | the Owner, 24 Dec |
+| Names whole, the strip of days a little narrower | the Owner | the Owner, 24 Dec |
+| "In" a little clearer | the Owner | told beside the walk |
+| Columns, + Date, the Billing line, the email, New project's wait, the keyboard | whoever sees them | faults put right, in the release note |

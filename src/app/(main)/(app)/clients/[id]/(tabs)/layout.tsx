@@ -131,7 +131,7 @@ async function ClientRunner({ id }: { id: string }) {
         ? "You run it"
         : `Admin ${name ? nameShortener(people.options.map((one) => one.name))(name) : ""}`.trim();
   return (
-    <span className="inline-flex max-w-full items-center gap-2 align-middle">
+    <span className="inline-flex max-w-full items-center gap-2 align-top">
       {client.state === "active" ? null : (
         <StatusBadge status={client.state} label={CLIENT_STATE_LABELS[client.state]} />
       )}

@@ -11,6 +11,7 @@ import {
   FoldRow,
   PlainCard,
   PlainGroup,
+  PlainGroups,
   PlainRow,
   WaitingSign,
 } from "@/core/ui/composites/plain-list";
@@ -96,28 +97,26 @@ export function OwnClaimsList({
 
   return (
     <>
-      {groups.map((group, index) => (
-        <PlainGroup
-          key={group.id}
-          id={group.id}
-          title={group.title}
-          note={group.note}
-          action={index === 0 ? action : undefined}
-          columns={OWN_CLAIMS_COLUMNS}
-        >
-          {group.id === "claims-all" ? takenBack : group.claims.map(row)}
-        </PlainGroup>
-      ))}
-      {/* A card of its own: a claim they took back is not to be paid, whichever group stands last. */}
-      {takenBack && groups[0]?.id !== "claims-all" ? (
-        <PlainCard
-          slot="claims-taken-back"
-          label="Claims you took back"
-          columns={OWN_CLAIMS_COLUMNS}
-        >
-          {takenBack}
-        </PlainCard>
-      ) : null}
+      <PlainGroups columns={OWN_CLAIMS_COLUMNS}>
+        {groups.map((group, index) => (
+          <PlainGroup
+            key={group.id}
+            id={group.id}
+            title={group.title}
+            note={group.note}
+            action={index === 0 ? action : undefined}
+            inColumns
+          >
+            {group.id === "claims-all" ? takenBack : group.claims.map(row)}
+          </PlainGroup>
+        ))}
+        {/* A card of its own: a claim they took back is not to be paid, whichever group stands last. */}
+        {takenBack && groups[0]?.id !== "claims-all" ? (
+          <PlainCard slot="claims-taken-back" label="Claims you took back" inColumns>
+            {takenBack}
+          </PlainCard>
+        ) : null}
+      </PlainGroups>
 
       <ReviewSheet
         open={open !== null}

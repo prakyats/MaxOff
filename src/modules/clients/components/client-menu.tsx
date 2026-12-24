@@ -1,11 +1,11 @@
 "use client";
 
 import { MoreHorizontalIcon } from "lucide-react";
-import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { requestEdit } from "@/core/ui/edit/edit-requests";
+import { tapPart } from "@/core/ui/lazy/tap-part";
 import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 import { Button } from "@/core/ui/primitives/button";
 import {
@@ -21,10 +21,8 @@ import { CLIENT_ACTION_LABELS, clientEditKey, clientMenuMoves } from "../domain/
 import type { AdminOption, ClientActionKind, ClientRef } from "./client-action-dialogs";
 
 /** Its windows (fields, a select, confirmations) are no part of the page: asked for as ⋯ opens. */
-const loadDialogs = () => import("./client-action-dialogs");
-const ClientActionDialog = dynamic(
-  () => loadDialogs().then((module) => module.ClientActionDialog),
-  { ssr: false },
+const ClientActionDialog = tapPart(() =>
+  import("./client-action-dialogs").then((module) => module.ClientActionDialog),
 );
 
 /**
@@ -67,7 +65,7 @@ export function ClientMenu({
       <DropdownMenu
         onOpenChange={(open) => {
           // Edit alone (an Admin's menu) opens no window.
-          if (open && canManage) void loadDialogs().catch(() => undefined);
+          if (open && canManage) ClientActionDialog.ahead();
         }}
       >
         <DropdownMenuTrigger asChild>

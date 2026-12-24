@@ -6,14 +6,22 @@ import { requirePermission } from "@/core/permissions/server";
 import { DetailHeader } from "@/core/ui/composites/page-header";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
-import { getTodayPeople, PersonTodayLine, PersonTodayLineSkeleton } from "@/modules/attendance";
+import { addISTDays, todayIST } from "@/core/time";
+import {
+  getTodayPeople,
+  PersonTodayLine,
+  PersonTodayLineSkeleton,
+  stayDay,
+  stayOnDays,
+  stayWords,
+} from "@/modules/attendance";
 import { STATUS_LABELS } from "@/modules/team";
-import { PersonMenu } from "@/modules/team/components/person-menu";
 import { RecordReadReceipt } from "@/modules/notifications-center";
 
 import { PersonHistoryButton } from "./person-history";
 import { PersonTabs } from "./person-nav";
-import { loadPerson, showsHistory } from "./person";
+import { loadPerson, readStay, showsHistory } from "./person";
+import { PersonMenuWithStay, StayLines } from "./person-stay";
 
 /**
  * People is the parent; a person is opened from these screens too, and back returns to the one it
@@ -62,6 +70,8 @@ export default async function PersonLayout({
   const [{ id }, viewer] = await Promise.all([params, requirePermission("team.view")]);
   // The Owner's today line reads the board (`cache()`d): started with the header's reads.
   if (can(viewer.role, "attendance.view_all")) startEarly(getTodayPeople());
+  // So are the days they are asked to stay (v7.2): the ⋯ and the line under today share one read.
+  if (can(viewer.role, "attendance.decide")) startEarly(readStay(id));
   const hasMenu = can(viewer.role, "activity.view_all") || can(viewer.role, "team.manage");
   return (
     <>
@@ -144,7 +154,28 @@ async function PersonStatus({ id }: { id: string }) {
 
 async function PersonMenuFor({ id }: { id: string }) {
   const { viewer, person } = await loadPerson(id);
-  return <PersonMenu member={person} viewerId={viewer.id} />;
+  const stay = staysHere(viewer, person) ? await readStay(id) : null;
+  return (
+    <PersonMenuWithStay
+      member={person}
+      viewerId={viewer.id}
+      workEnd={stay?.workEnd ?? null}
+      set={stayOnDays(stay?.plans ?? [])}
+      tomorrow={addISTDays(todayIST(), 1)}
+    />
+  );
+}
+
+/** "Stay until" is the Owner's, for somebody active with a working day (`attendance.decide`). */
+function staysHere(
+  viewer: Parameters<typeof showsHistory>[0],
+  person: Parameters<typeof showsHistory>[1],
+): boolean {
+  return (
+    can(viewer.role, "attendance.decide") &&
+    showsHistory(viewer, person) &&
+    person.status === "active"
+  );
 }
 
 /** The person's today line and tab bar (the Owner's, once the person has history to show). */
@@ -155,6 +186,7 @@ async function PersonViews({ id }: { id: string }) {
     <>
       {/* Their today in one line above the tabs (6.2, Kickoff 6 decision 7): the Owner's only. */}
       {can(viewer.role, "attendance.view_all") ? <PersonToday id={person.id} /> : null}
+      {staysHere(viewer, person) ? <PersonStay id={person.id} name={person.fullName} /> : null}
       <PersonTabs memberId={person.id} />
     </>
   );
@@ -164,6 +196,27 @@ async function PersonViews({ id }: { id: string }) {
 async function PersonToday({ id }: { id: string }) {
   const today = await getTodayPeople();
   return <PersonTodayLine person={today.people.find((person) => person.memberId === id) ?? null} />;
+}
+
+/** The days ahead they are asked to stay (v7.2): nothing at all when there are none. */
+async function PersonStay({ id, name }: { id: string; name: string }) {
+  const { plans, workEnd } = await readStay(id);
+  const today = todayIST();
+  // Today's own, once they have started, has no line, as before v7.2: the sheet alone says it.
+  const lines = plans.flatMap((plan) =>
+    plan.id === null
+      ? []
+      : {
+          id: plan.id,
+          day: stayDay(plan.workDate, today),
+          words: stayWords(plan),
+          workDate: plan.workDate,
+        },
+  );
+  if (!workEnd || lines.length === 0) return null;
+  return (
+    <StayLines memberId={id} name={name} workEnd={workEnd} set={stayOnDays(plans)} lines={lines} />
+  );
 }
 
 /** The tab bar's shape while the person loads: four 44px cells, as `PersonTabs` draws them. */

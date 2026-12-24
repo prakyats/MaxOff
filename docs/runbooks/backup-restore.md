@@ -74,11 +74,10 @@ unset PGPASSWORD
 -- 3. The pg_cron jobs, in the new project's SQL editor. restore.sh's last WARNING names every missing
 --    cron.schedule call: the cron schema is never dumped, and the restored migration history
 --    means the next `db push` re-runs nothing, so the migrations' calls are re-run here by hand.
---    All 17 jobs, as of v7.5: the same list as pgTAP 145 (tests/scheduled-jobs.test.ts keeps them equal).
+--    All 16 jobs, as of v7.5: the same list as pgTAP 145 (tests/scheduled-jobs.test.ts keeps them equal).
 --    (The three extension lines are the ones of supabase/migrations/20260921151323_core_base.sql;
 --    each job's schedule is that of the migration that last sets it:
 --      absent_check                20260925010221_attendance_jobs.sql
---      access_refusals_daily       20261126041904_v75_access_refusals.sql
 --      approval_reminders          20261022085108_approval_reminders.sql
 --      attendance_hours_tick       20261022090443_working_hours.sql
 --      client_work_alerts          20261016032240_p2_db_memory.sql
@@ -98,7 +97,6 @@ create extension if not exists pg_cron with schema pg_catalog;
 grant usage on schema cron to postgres;
 create extension if not exists pg_net with schema extensions;
 select cron.schedule('absent_check', '29 18 * * *', $$select app.absent_check()$$);
-select cron.schedule('access_refusals_daily', '41 2 * * *', $$select public.access_refusals_daily(now())$$);
 select cron.schedule('approval_reminders', '*/5 * * * *', $$select app.approval_reminders(now())$$);
 select cron.schedule('attendance_hours_tick', '*/5 * * * *', $$select app.attendance_hours_tick(now())$$);
 select cron.schedule('client_work_alerts', '30-55/5 2 * * *', $$select app.client_work_alerts()$$);

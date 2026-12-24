@@ -121,7 +121,7 @@ test.describe("Exports (Owner)", () => {
     const people = page.locator('[data-slot="team-month-row"]');
     await expect(people.first()).toBeVisible();
     for (const person of (await people.all()).slice(0, 5)) {
-      const name = (await person.locator("span.truncate").first().innerText()).trim();
+      const name = (await person.locator('[data-slot="team-month-name"]').innerText()).trim();
       const worked = (await person.locator('[data-slot="team-month-worked"]:visible').innerText())
         .trim()
         .split(" of ")[0];

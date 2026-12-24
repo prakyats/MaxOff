@@ -14,6 +14,7 @@ import {
 
 import {
   expectBackStack,
+  expectPageOnTop,
   expectNoHorizontalScroll,
   expectSettled,
   hydrated,
@@ -553,6 +554,7 @@ test.describe("the task lists, the flows", () => {
     await expect(sheetApprove).toHaveAttribute("data-variant", "approve");
     await sheetApprove.click();
     await expect(sheet).toBeHidden();
+    await expectPageOnTop(page);
     await expect(page.getByText(`Checked ${prefix}one: on to the Owner`)).toBeVisible();
     await page.evaluate(() => {
       Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });

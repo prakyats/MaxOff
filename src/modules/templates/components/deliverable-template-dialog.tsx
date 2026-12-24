@@ -3,7 +3,9 @@
 import { useState } from "react";
 
 import { type StageGroup, stageGroupsIssue } from "@/core/lib/stage-groups";
-import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { ActionStatus } from "@/core/ui/action/action-status";
+import { useAction } from "@/core/ui/action/use-action";
+import { LeaveQuestion } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { Button } from "@/core/ui/primitives/button";
@@ -60,7 +62,6 @@ export function DeliverableTemplateDialog({
   const [groups, setGroups] = useState<StageGroup[]>(template?.stageGroups ?? []);
   const [errors, setErrors] = useState<Errors>({});
   const [summary, setSummary] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const [phase, setPhase] = useState<"form" | "preview" | "discard">("form");
   const snapshot = () => JSON.stringify([name, groups]);
   const [initial] = useState(snapshot);
@@ -69,9 +70,38 @@ export function DeliverableTemplateDialog({
   const commitLabel = editing ? "Save template" : "Add template";
   const title = template ? `Edit ${template.name}` : "Add a deliverable template";
 
+  const action = useAction(
+    async () => {
+      const result = template
+        ? await updateDeliverableTemplate({ templateId: template.id, name, stageGroups: groups })
+        : await createDeliverableTemplate({ name, stageGroups: groups });
+      if (!result.ok) {
+        const fieldErrors = result.error.fieldErrors ?? {};
+        setErrors(fieldErrors);
+        const { title: heading, description } = describeError(result.error);
+        setSummary(
+          result.error.fieldErrors
+            ? (Object.values(fieldErrors)[0]?.[0] ?? null)
+            : (description ?? heading),
+        );
+        setPhase("form");
+        return result;
+      }
+      toastResult(result, {
+        success: template
+          ? `Saved ${name.trim()}`
+          : `Added ${name.trim()}: + Add deliverable offers it`,
+      });
+      onClose();
+      return result;
+    },
+    { creates: !template },
+  );
+  const { pending } = action;
+
   function requestClose() {
     if (pending) return;
-    if (dirty) setPhase("discard");
+    if (dirty || action.unanswered) setPhase("discard");
     else onClose();
   }
 
@@ -86,37 +116,11 @@ export function DeliverableTemplateDialog({
     return first === undefined;
   }
 
-  async function save() {
-    setPending(true);
-    const result = template
-      ? await updateDeliverableTemplate({ templateId: template.id, name, stageGroups: groups })
-      : await createDeliverableTemplate({ name, stageGroups: groups });
-    setPending(false);
-    if (!result.ok) {
-      const fieldErrors = result.error.fieldErrors ?? {};
-      setErrors(fieldErrors);
-      const { title: heading, description } = describeError(result.error);
-      setSummary(
-        result.error.fieldErrors
-          ? (Object.values(fieldErrors)[0]?.[0] ?? null)
-          : (description ?? heading),
-      );
-      setPhase("form");
-      return;
-    }
-    toastResult(result, {
-      success: template
-        ? `Saved ${name.trim()}`
-        : `Added ${name.trim()}: + Add deliverable offers it`,
-    });
-    onClose();
-  }
-
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!check()) return;
     if (desktop === false) setPhase("preview");
-    else void save();
+    else action.run();
   }
 
   const deliverables = previewOf(name, groups);
@@ -182,6 +186,7 @@ export function DeliverableTemplateDialog({
                 </div>
               </aside>
             </div>
+            {phase === "form" ? <ActionStatus action={action} /> : null}
             <DialogFooter>
               <Button
                 type="button"
@@ -220,12 +225,14 @@ export function DeliverableTemplateDialog({
             </DialogDescription>
           </DialogHeader>
           <DeliverablesPreview deliverables={deliverables} defaults={[]} />
+          <ActionStatus action={action} />
           <DialogFooter>
             <Button
               type="button"
               variant="secondary"
               disabled={pending}
               onClick={() => setPhase("form")}
+              data-dismiss=""
             >
               Back to editing
             </Button>
@@ -234,28 +241,23 @@ export function DeliverableTemplateDialog({
               variant="primary"
               pending={pending}
               pendingLabel="Saving…"
-              onClick={() => void save()}
+              onClick={() => action.run()}
             >
               {commitLabel}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={phase === "discard"}
-        onOpenChange={(open) => {
-          if (!open) setPhase("form");
-        }}
+        onKeep={() => setPhase("form")}
+        onLeave={onClose}
+        unanswered={action.unanswered}
         title={editing ? "Discard your changes?" : "Discard this template?"}
         description={
           editing ? "The template stays as it was." : "What you typed has not been saved."
         }
         confirmLabel={editing ? "Discard changes" : "Discard template"}
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          onClose();
-        }}
       />
     </>
   );

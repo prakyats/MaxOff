@@ -36,7 +36,7 @@ test.describe("Where work is stuck", () => {
     if ((await more.count()) > 0) await more.click();
   }
 
-  async function stuckFixture(name: string, scriptTick?: Date) {
+  async function stuckFixture(name: string, scriptTick?: Date, script = "Script") {
     await removeClientFixture(name);
     const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
     const client = await serviceInsert<{ id: string }>("clients", {
@@ -51,14 +51,15 @@ test.describe("Where work is stuck", () => {
       client_id: client.id,
       name: `${name} project`,
       recurrence: "monthly",
-      stages: ["Script", "Shoot"],
+      stages: [script, "Shoot"],
       items: ["Stuck reel"],
     });
     const [item] = await serviceSelect<{ id: string; cycle_id: string }>(
       `project_items?project_id=eq.${project}&select=id,cycle_id`,
     );
     // Script ticked 6 days ago (or at `scriptTick`): Shoot has waited 6 days or more (red, from 5).
-    await serviceUpdate(`project_item_stage_list?item_id=eq.${item?.id}&name=eq.Script`, {
+    const its = `item_id=eq.${item?.id}&name=eq.${encodeURIComponent(script)}`;
+    await serviceUpdate(`project_item_stage_list?${its}`, {
       done_at: (scriptTick ?? new Date(systemClock().getTime() - 6 * 86_400_000)).toISOString(),
       done_by: await memberIdOf(USERS.admin.email),
     });
@@ -259,7 +260,10 @@ test.describe("Where work is stuck", () => {
     // minutes after its start, or 6 days ago when that is earlier. Shoot still waits more than 5 days.
     const cycleStart = istDayStart(`${todayIST().slice(0, 8)}01`).getTime();
     const sixDaysAgo = systemClock().getTime() - 6 * 86_400_000;
-    await stuckFixture(name, new Date(Math.min(cycleStart + 30 * 60_000, sixDaysAgo)));
+    // A name of its own: steps of one name count together, so the tests beside this one, whose Script
+    // took days, would take it out of the quick ones.
+    const script = `Outline ${info.project.name}`;
+    await stuckFixture(name, new Date(Math.min(cycleStart + 30 * 60_000, sixDaysAgo)), script);
     try {
       await runInstalled(page);
       await page.goto("/today");
@@ -288,7 +292,9 @@ test.describe("Where work is stuck", () => {
       await expect(summary).toBeVisible();
       expect((await summary.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await summary.click();
-      await expect(project.locator('[data-slot="stage-row"][data-stage="script"]')).toBeVisible();
+      await expect(
+        project.locator(`[data-slot="stage-row"][data-stage="${script.toLowerCase()}"]`),
+      ).toBeVisible();
 
       const quick = page.locator('[data-slot="steps-quick"] summary');
       await expect(quick).toBeVisible();

@@ -12,6 +12,8 @@ import type { FieldDefinition } from "@/core/custom-fields";
 import type { ResultError } from "@/core/errors";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
+import { useRequestKey } from "@/core/ui/action/use-request-key";
+import { DiscardDraft, useDraftGuard } from "@/core/ui/composites/draft-guard";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { NAV_FORWARD } from "@/core/ui/motion/nav-types";
@@ -71,35 +73,42 @@ export function NewClientDialog({
   const [adminId, setAdminId] = useState("");
   const [customFields, setCustomFields] = useState<CustomFieldValues>({});
   const [error, setError] = useState<ResultError | null>(null);
+  const [created, setCreated] = useState(false);
+  // One per opening of the dialog (v7.0 unit 2): a Retry after a lost reply is never a second client.
+  const { key: requestKey } = useRequestKey(open);
   const action = useAction(
     async () => {
       const result = own
-        ? await createOwnClient({ name, customFields })
-        : await createClient({ name, adminId, customFields });
+        ? await createOwnClient({ name, customFields, requestKey })
+        : await createClient({ name, adminId, customFields, requestKey });
       if (!result.ok) {
         setError(result.error);
-        return;
+        return result;
       }
+      setCreated(true);
       const href = `/clients/${result.data.id}`;
       closeOverlaysThen(() => {
         nameSlide("forward");
         router.push(href, { transitionTypes: [NAV_FORWARD] });
       });
+      return result;
     },
-    { resetKey: open, creates: true },
+    { resetKey: open, creates: true, keyed: true },
   );
   const { pending } = action;
 
-  function onOpenChange(next: boolean) {
-    if (pending) return;
-    setOpen(next);
-    if (!next) {
+  const guard = useDraftGuard({
+    busy: pending,
+    unanswered: action.unanswered,
+    saved: created,
+    close: () => {
+      setOpen(false);
       setName("");
       setAdminId("");
       setCustomFields({});
       setError(null);
-    }
-  }
+    },
+  });
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,99 +119,107 @@ export function NewClientDialog({
   const summary = error && !error.fieldErrors ? describeError(error) : null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="strong">
-          <PlusIcon aria-hidden />
-          New client
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>New client</DialogTitle>
-            <DialogDescription>
-              {own
-                ? "It starts Active, and you run it. Add the rest on its page."
-                : "It starts as a draft. Add the rest on its page, then activate it once someone runs it."}
-            </DialogDescription>
-          </DialogHeader>
-          {summary ? (
-            <ErrorText slot="form-alert">{summary.description ?? summary.title}</ErrorText>
-          ) : null}
-          <FormField label="Client name" error={fieldErrors.name}>
-            {(control) => (
-              <Input
-                {...control}
-                name="name"
-                value={name}
-                maxLength={CLIENT_NAME_MAX}
-                autoComplete="off"
-                onChange={(event) => setName(event.target.value)}
-                required
-                autoFocus
-              />
-            )}
-          </FormField>
-          {own ? null : (
-            <FormField
-              label="Runs this client"
-              hint="Choose who runs this client. Optional now; it can be activated once someone does."
-              error={fieldErrors.adminId}
-            >
+    <>
+      <Dialog
+        open={open}
+        asking={guard.asking}
+        onOpenChange={(next) => (next ? setOpen(true) : guard.requestClose())}
+      >
+        <DialogTrigger asChild>
+          <Button variant="strong">
+            <PlusIcon aria-hidden />
+            New client
+          </Button>
+        </DialogTrigger>
+        <DialogContent {...guard.fields}>
+          <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>New client</DialogTitle>
+              <DialogDescription>
+                {own
+                  ? "It starts Active, and you run it. Add the rest on its page."
+                  : "It starts as a draft. Add the rest on its page, then activate it once someone runs it."}
+              </DialogDescription>
+            </DialogHeader>
+            {summary ? (
+              <ErrorText slot="form-alert">{summary.description ?? summary.title}</ErrorText>
+            ) : null}
+            <FormField label="Client name" error={fieldErrors.name}>
               {(control) => (
-                <Select
-                  value={adminId || NONE}
-                  onValueChange={(next) => setAdminId(next === NONE ? "" : next)}
-                >
-                  <SelectTrigger
-                    id={control.id}
-                    className="w-full"
-                    aria-describedby={control["aria-describedby"]}
-                    aria-invalid={control["aria-invalid"]}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE}>No Admin yet</SelectItem>
-                    {admins.map((admin) => (
-                      <SelectItem key={admin.id} value={admin.id}>
-                        {assigneeLabel(admin)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Input
+                  {...control}
+                  name="name"
+                  value={name}
+                  maxLength={CLIENT_NAME_MAX}
+                  autoComplete="off"
+                  onChange={(event) => setName(event.target.value)}
+                  required
+                  autoFocus
+                />
               )}
             </FormField>
-          )}
-          <CustomFieldsForm
-            definitions={definitions}
-            values={customFields}
-            onChange={setCustomFields}
-            errors={fieldErrors}
-            disabled={pending}
-          />
-          <ActionStatus action={action} />
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => onOpenChange(false)}
+            {own ? null : (
+              <FormField
+                label="Runs this client"
+                hint="Choose who runs this client. Optional now; it can be activated once someone does."
+                error={fieldErrors.adminId}
+              >
+                {(control) => (
+                  <Select
+                    value={adminId || NONE}
+                    onValueChange={(next) => setAdminId(next === NONE ? "" : next)}
+                  >
+                    <SelectTrigger
+                      id={control.id}
+                      className="w-full"
+                      aria-describedby={control["aria-describedby"]}
+                      aria-invalid={control["aria-invalid"]}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>No Admin yet</SelectItem>
+                      {admins.map((admin) => (
+                        <SelectItem key={admin.id} value={admin.id}>
+                          {assigneeLabel(admin)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </FormField>
+            )}
+            <CustomFieldsForm
+              definitions={definitions}
+              values={customFields}
+              onChange={setCustomFields}
+              errors={fieldErrors}
               disabled={pending}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              type="submit"
-              pending={pending}
-              pendingLabel="Creating client…"
-            >
-              Create client
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            />
+            <ActionStatus action={action} />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={guard.requestClose}
+                disabled={pending}
+                data-dismiss=""
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                type="submit"
+                pending={pending}
+                pendingLabel="Creating client…"
+              >
+                Create client
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <DiscardDraft guard={guard} what="client" />
+    </>
   );
 }

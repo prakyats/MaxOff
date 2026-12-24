@@ -6,8 +6,9 @@ import { toast } from "sonner";
 
 import type { Result } from "@/core/errors/result";
 import { postInBackground } from "@/core/http/background";
+import { answered } from "@/core/ui/action/answered";
 import { signedOutShown } from "@/core/ui/connection/app-updated";
-import { toastResult, toastThrown } from "@/core/ui/toast";
+import { toastResult } from "@/core/ui/toast";
 import { anySending, rereadPage } from "@/core/upload/sending";
 
 import { leaveOutFile, putBackFile, retryFileCleanup } from "../actions/handin";
@@ -158,13 +159,11 @@ export function useFiles({
   async function finishing(id: string, name: string, run: () => Promise<Result<CleanupOutcome>>) {
     setBusy((now) => new Set(now).add(id));
     try {
-      const result = await run();
+      const result = await answered(run);
       if (result.ok && result.data.step === "untrash" && result.data.ok) {
         setLeaving(addingFor(whose), id, false);
       }
       sayOutcome(name, result);
-    } catch (error) {
-      toastThrown(error);
     } finally {
       setBusy((now) => new Set([...now].filter((one) => one !== id)));
     }

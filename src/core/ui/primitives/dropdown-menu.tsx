@@ -5,6 +5,7 @@ import { cn } from "cn";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 
+import { onLeavingMenuEscape } from "@/core/ui/keyboard/layer";
 import { isOff, menuIsSheet, openOnLift } from "@/core/ui/lazy/press-on-lift";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
 
@@ -71,6 +72,19 @@ function DropdownMenuTrigger({
 }
 
 /**
+ * `focused` stands in a window (a dialog, a sheet, an alert) other than the one the button of `menu` stands in:
+ * a window that menu opened. A menu fades out after its choice and must not take the focus from it, or what is
+ * typed goes nowhere (24 Dec 2026: 35 of 44 openings with the CPU slowed four times, 11 of 44 slowed twice).
+ */
+function inWindowOf(menu: EventTarget | null, focused: EventTarget | null): boolean {
+  if (!(menu instanceof Element) || !(focused instanceof Element)) return false;
+  const layer = focused.closest('[role="dialog"], [role="alertdialog"]');
+  // Radix labels the menu with its button's id.
+  const button = document.getElementById(menu.getAttribute("aria-labelledby") ?? "");
+  return layer !== null && !layer.contains(button);
+}
+
+/**
  * The menu's surface. From `md` up a floating menu beside its trigger (surface step 2), as wide as its
  * longest line up to 20 rem (it took its button's width, and most lines broke: 24 Dec 2026). **On a
  * phone it is a bottom sheet** (L5, UX review 2026-10-21: the project ⋯ was a narrow dropdown with
@@ -86,6 +100,9 @@ function DropdownMenuContent({
   sideOffset = 4,
   title,
   children,
+  onFocusCapture,
+  onCloseAutoFocus,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
   /** Shown at the top of the phone's sheet only: what the menu is for ("Reel 1"). */
@@ -102,6 +119,23 @@ function DropdownMenuContent({
           className,
         )}
         {...props}
+        // While it fades out, a window it opened may have the focus, and keeps it: the menu takes the focus as
+        // the mouse leaves its line (the window came up over it), and gives it to its button once it is gone.
+        onFocusCapture={(event) => {
+          onFocusCapture?.(event);
+          const { currentTarget, relatedTarget } = event;
+          if (currentTarget.dataset.state === "closed" && inWindowOf(currentTarget, relatedTarget))
+            (relatedTarget as HTMLElement).focus({ preventScroll: true });
+        }}
+        // Escape in that moment is for the window too, whose own listener may not stand yet.
+        onEscapeKeyDown={(event) => {
+          onEscapeKeyDown?.(event);
+          onLeavingMenuEscape(event);
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          if (inWindowOf(event.target, document.activeElement)) event.preventDefault();
+        }}
       >
         <div aria-hidden data-slot="menu-sheet-handle" className="bg-border hidden" />
         {title ? (

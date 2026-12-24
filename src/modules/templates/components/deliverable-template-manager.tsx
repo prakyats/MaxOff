@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { templateMatches } from "@/core/lib/stage-groups";
 import { cn } from "@/core/lib/utils";
+import { answered } from "@/core/ui/action/answered";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import {
   ArchivedRow,
@@ -83,7 +84,7 @@ export function DeliverableTemplateManager({
   }
 
   async function restore(template: DeliverableTemplate) {
-    toastResult(await restoreDeliverableTemplate({ templateId: template.id }), {
+    toastResult(await answered(() => restoreDeliverableTemplate({ templateId: template.id })), {
       success: `${template.name} restored`,
     });
   }

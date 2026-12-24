@@ -49,6 +49,16 @@ export const chooseLeaveTodaySchema = z
 export type ChooseLeaveTodayInput = z.input<typeof chooseLeaveTodaySchema>;
 
 /**
+ * v7.2: when this phone first tried today with no network, and its clock as this is sent. Only a
+ * note: one that makes no sense is dropped, it never stands in the way of a start or a reason.
+ */
+const offlineTrySchema = z
+  .object({ triedAt: z.iso.datetime(), phoneNow: z.iso.datetime() })
+  .nullish()
+  .transform((value) => value ?? null)
+  .catch(null);
+
+/**
  * Start day (v1.9 W4): the tap is the start; a late start may carry its one-line reason, sent with
  * it (sample §1: the late sheet's Start day). Empty means none: it never blocks.
  */
@@ -59,6 +69,7 @@ export const startDaySchema = z.object({
     .max(LATE_REASON_MAX_LENGTH, `Keep it to one line (${LATE_REASON_MAX_LENGTH} characters).`)
     .optional()
     .transform((value) => (value ? value : null)),
+  offlineTry: offlineTrySchema,
 });
 export type StartDayInput = z.input<typeof startDaySchema>;
 
@@ -69,6 +80,8 @@ export const lateReasonSchema = z.object({
     .trim()
     .min(1, "Add a short reason.")
     .max(LATE_REASON_MAX_LENGTH, `Keep it to one line (${LATE_REASON_MAX_LENGTH} characters).`),
+  /** The start was saved and its answer lost: the phone's first try goes with the reason instead. */
+  offlineTry: offlineTrySchema,
 });
 export type LateReasonInput = z.input<typeof lateReasonSchema>;
 
@@ -123,6 +136,27 @@ export const stayUntilSchema = z.object({
     .nullable(),
 });
 export type StayUntilInput = z.input<typeof stayUntilSchema>;
+
+/** v7.2: the Owner's "Stay until" for a date, today or ahead (`attendance_stay_plan_set`). */
+export const stayPlanSchema = z.object({
+  memberId: z.uuid(),
+  workDate: z.iso.date({ error: "Choose a day." }),
+  until: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a time, like 8 pm."),
+  /** The one being changed (`attendance_stay_plan_move`), its time or its day; none: a new one. */
+  planId: z.uuid().nullish(),
+});
+export type StayPlanInput = z.input<typeof stayPlanSchema>;
+
+/** v7.2: "Back to 6 pm" for one set ahead (`attendance_stay_plan_clear`). */
+export const clearStayPlanSchema = z.object({ planId: z.uuid() });
+export type ClearStayPlanInput = z.input<typeof clearStayPlanSchema>;
+
+/** v7.2: the Owner's Clear Late, or its Undo (`attendance_clear_late`). */
+export const clearLateSchema = z.object({ dayId: z.uuid(), undo: z.boolean().default(false) });
+export type ClearLateInput = z.input<typeof clearLateSchema>;
 
 /**
  * An extra work note (PRODUCT §4.3a, 3b.2): the day (one of the last 8, the database checks the

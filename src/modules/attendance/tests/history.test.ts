@@ -8,6 +8,7 @@ import {
   dayTimesLine,
   describeEvent,
   describeHistoryDay,
+  shownEvents,
   eventActor,
   type HistoryDay,
   type HistoryEvent,
@@ -495,5 +496,48 @@ describe("dayLine (the calm Attendance, owner 23 Dec 2026)", () => {
       times: "Not recorded",
       words: [{ text: "Not chosen", tone: "attention" }],
     });
+  });
+});
+
+describe("v7.2: a Late the Owner cleared", () => {
+  const owner = { kind: "owner", name: "Asha Rao" } as const;
+  const cleared = day({
+    startedAt: "2026-09-24T04:52:00Z",
+    endedAt: "2026-09-24T12:40:00Z",
+    lateMinutes: null,
+    clearedMinutes: 22,
+    events: [
+      event({ id: 1, action: "started" }),
+      event({
+        id: 2,
+        action: "late_cleared",
+        actor: "owner",
+        toStatus: null,
+        reason: "No network: first tried 9:52 am, by their phone.",
+      }),
+    ],
+  });
+
+  it("the person's day has lost the mark and says nothing else", () => {
+    expect(describeHistoryDay(cleared).flags).toEqual([]);
+    expect(dayLine(cleared, "2026-09-30").words).toEqual([]);
+    // The Owner's line of it says so in a word; how late it was is in the day.
+    expect(dayLine(cleared, "2026-09-30", owner).words).toEqual([
+      { text: "Late cleared", tone: null },
+    ]);
+    expect(shownEvents(cleared, { kind: "self" }).map((item) => item.action)).toEqual(["started"]);
+  });
+
+  it("the Owner reads that it was cleared, what it was, and why", () => {
+    expect(describeHistoryDay(cleared, owner).flags).toEqual(["Late cleared · was 22 min"]);
+    const events = shownEvents(cleared, owner);
+    expect(events).toHaveLength(2);
+    expect(describeEvent(events[1] as HistoryEvent, owner)).toEqual({
+      text: "You cleared the Late",
+      note: "No network: first tried 9:52 am, by their phone.",
+    });
+    expect(describeEvent(event({ action: "late_clear_undone", actor: "owner" }), owner).text).toBe(
+      "You put the Late back",
+    );
   });
 });

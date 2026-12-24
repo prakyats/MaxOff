@@ -126,7 +126,7 @@ export async function rpcChooseLeaveToday(
 }
 
 const HISTORY_COLUMNS =
-  "id, work_date, state, submitted_choice, final_status, is_day_off, worked_on_leave, started_at, ended_at, end_not_recorded, overtime_flag, overtime_reason, late_minutes, late_reason, first:leave_requests!leave_request_id(type, half, credit_days), second:leave_requests!second_leave_request_id(half, credit_days), events:attendance_events(id, action, from_status, to_status, reason, actor_id, at), early:early_leave_requests(state, requested_at)";
+  "id, work_date, state, submitted_choice, final_status, is_day_off, worked_on_leave, started_at, ended_at, end_not_recorded, overtime_flag, overtime_reason, late_minutes, late_reason, late_cleared_at, first:leave_requests!leave_request_id(type, half, credit_days), second:leave_requests!second_leave_request_id(half, credit_days), events:attendance_events(id, action, from_status, to_status, reason, actor_id, at), early:early_leave_requests(state, requested_at)";
 
 /** v1.9 W4: the early leave a day shows, its latest request that ended it (or was answered). */
 function earlyLeaveOf(
@@ -196,8 +196,10 @@ export async function listDays(memberId: string, month: Month): Promise<HistoryD
     endNotRecorded: row.end_not_recorded,
     overtimeFlag: row.overtime_flag,
     overtimeReason: row.overtime_reason,
-    lateMinutes: row.late_minutes,
-    lateReason: row.late_reason,
+    // v7.2: a Late the Owner cleared is no Late.
+    lateMinutes: row.late_cleared_at ? null : row.late_minutes,
+    lateReason: row.late_cleared_at ? null : row.late_reason,
+    clearedMinutes: row.late_cleared_at ? row.late_minutes : null,
     earlyLeave: earlyLeaveOf(row.early),
     leave: dayLeaveOf(row.first, row.second),
     events: row.events.flatMap((event) =>
@@ -237,6 +239,7 @@ export async function listLateStarts(
     .gte("work_date", first)
     .lte("work_date", last)
     .gt("late_minutes", 0)
+    .is("late_cleared_at", null)
     .not("started_at", "is", null);
   if (error) throw error;
   return data.flatMap((row) =>

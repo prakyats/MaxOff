@@ -1,11 +1,11 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
+import { tapPart } from "@/core/ui/lazy/tap-part";
 import { toastResult } from "@/core/ui/toast";
 
 import { cancelTask, holdTask, reopenTask } from "../actions/tasks";
@@ -26,19 +26,18 @@ import { useTaskView } from "./task-view";
  */
 const loadDropdown = () => import("./task-menu-dropdown").then((module) => module.TaskMenuDropdown);
 
-const loadForm = () => import("./task-form-dialog").then((module) => module.TaskFormDialog);
-const TaskFormDialog = dynamic(loadForm, { ssr: false });
+const TaskFormDialog = tapPart(() =>
+  import("./task-form-dialog").then((module) => module.TaskFormDialog),
+);
 
 /** The approver sheet's code (a select) loads when it first opens (4B review S12). */
-const ApproverDialog = dynamic(
-  () => import("./task-approver-dialog").then((module) => module.ApproverDialog),
-  { ssr: false },
+const ApproverDialog = tapPart(() =>
+  import("./task-approver-dialog").then((module) => module.ApproverDialog),
 );
 
 /** Loaded on the first tap of Add a stage, then kept, so a typed name survives a back. */
-const AddStageDialog = dynamic(
-  () => import("./task-stage-dialog").then((module) => module.AddStageDialog),
-  { ssr: false },
+const AddStageDialog = tapPart(() =>
+  import("./task-stage-dialog").then((module) => module.AddStageDialog),
 );
 
 type Open = "edit" | "stage" | "approver" | "cancel" | "reopen" | "hold" | null;
@@ -127,6 +126,11 @@ export function TaskMenu({
   const pick = (key: TaskMenuPick) => {
     if (key === "done" || key === "takeOver") setDialog(key);
     else if (key === "resume") resume.start();
+    // The form is a lot to draw: the tap paints first (the menu goes), then the form, a frame and a task later. Not
+    // in a transition: those under way are drawn together, so while the page is read again, or a stage is being
+    // ticked, the form would wait for that answer with nothing on the screen (24 Dec 2026).
+    else if (key === "edit")
+      window.requestAnimationFrame(() => window.setTimeout(() => setOpen("edit"), 0));
     else {
       if (key === "stage") setStageLoaded(true);
       setOpen(key);
@@ -139,7 +143,7 @@ export function TaskMenu({
   // either fails here, Edit asks for it again.
   const readyEdit = () => {
     if (!manage.edit || !setup) return;
-    void loadForm().catch(() => undefined);
+    TaskFormDialog.ahead();
     void import("./day-check").then(
       (dayCheck) => dayCheck.askAheadFor(task),
       () => undefined,

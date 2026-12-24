@@ -2,13 +2,17 @@
 
 import { CameraIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { ResultError } from "@/core/errors";
 import { acceptFor, checkFile } from "@/core/storage";
 import { uploadImageWithPreview } from "@/core/storage/client/upload";
 import { ActionStatus } from "@/core/ui/action/action-status";
+import { mayBeSaved } from "@/core/ui/action/network-error";
+import { isNetworkError } from "@/core/ui/action/stale-deploy";
 import { useAction } from "@/core/ui/action/use-action";
+import { useRequestKey } from "@/core/ui/action/use-request-key";
+import { DiscardDraft, useDraftGuard } from "@/core/ui/composites/draft-guard";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { Button } from "@/core/ui/primitives/button";
@@ -72,28 +76,52 @@ export function ExpenseClaimDialog({
   several?: boolean;
   onClose: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+  const onSending = useCallback((now: boolean) => {
+    sending.current = now;
+  }, []);
+  const [file, setFile] = useState<File | null>(null);
+  // A photo taken here is nowhere else on the phone: it counts as much as the words.
+  const [unanswered, setUnanswered] = useState(false);
+  const noteUnanswered = useCallback(() => setUnanswered(true), []);
+  const guard = useDraftGuard({ busy: sending, close: onClose, holds: file !== null, unanswered });
   return (
-    <Dialog open onOpenChange={(open) => (open || busy ? undefined : onClose())}>
-      <DialogContent data-slot="expense-claim-dialog">
-        <DialogHeader>
-          <DialogTitle>{several ? "Expenses to claim" : "Add an expense"}</DialogTitle>
-          <DialogDescription>
-            The Owner approves it and pays it with your salary. You can withdraw it while it waits.
-          </DialogDescription>
-        </DialogHeader>
-        <Suspense fallback={<FormSkeleton />}>
-          <ClaimForm
-            today={today}
-            initialDate={date && inClaimWindow(date, today) ? date : today}
-            setup={setup}
-            several={several}
-            onClose={onClose}
-            onBusy={setBusy}
-          />
-        </Suspense>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog
+        open
+        asking={guard.asking}
+        onOpenChange={(open) => (open ? undefined : guard.requestClose())}
+      >
+        <DialogContent data-slot="expense-claim-dialog" {...guard.fields}>
+          <DialogHeader>
+            <DialogTitle>{several ? "Expenses to claim" : "Add an expense"}</DialogTitle>
+            <DialogDescription>
+              The Owner approves it and pays it with your salary. You can withdraw it while it
+              waits.
+            </DialogDescription>
+          </DialogHeader>
+          <Suspense fallback={<FormSkeleton />}>
+            <ClaimForm
+              today={today}
+              initialDate={date && inClaimWindow(date, today) ? date : today}
+              setup={setup}
+              several={several}
+              file={file}
+              setFile={setFile}
+              onClose={onClose}
+              onCancel={guard.requestClose}
+              onSending={onSending}
+              onUnanswered={noteUnanswered}
+              onAdded={() => {
+                setUnanswered(false);
+                guard.startAnew();
+              }}
+            />
+          </Suspense>
+        </DialogContent>
+      </Dialog>
+      <DiscardDraft guard={guard} what="claim" />
+    </>
   );
 }
 
@@ -123,15 +151,28 @@ function ClaimForm({
   initialDate,
   setup,
   several,
+  file,
+  setFile,
   onClose,
-  onBusy,
+  onCancel,
+  onSending,
+  onUnanswered,
+  onAdded,
 }: {
   today: string;
   initialDate: string;
   setup: Promise<ClaimSetup | null>;
   several: boolean;
+  /** The receipt's photo, the dialog's: closing it asks first. */
+  file: File | null;
+  setFile: (file: File | null) => void;
   onClose: () => void;
-  onBusy: (busy: boolean) => void;
+  onCancel: () => void;
+  onSending: (sending: boolean) => void;
+  /** No answer came: the claim may be saved. */
+  onUnanswered: () => void;
+  /** Saved, and the form stays for the next one. */
+  onAdded: () => void;
 }) {
   const router = useRouter();
   const loaded = use(setup);
@@ -140,7 +181,6 @@ function ClaimForm({
   const [categoryId, setCategoryId] = useState("");
   const [expenseDate, setExpenseDate] = useState(initialDate);
   const [note, setNote] = useState("");
-  const [file, setFile] = useState<File | null>(null);
   // The upload that already went up for this photo, so a refused claim is retried without it.
   const [uploaded, setUploaded] = useState<{ file: File; fileId: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -158,10 +198,14 @@ function ClaimForm({
   );
 
   // One request per tap: the photo goes up, then the claim; a slow or failed one is said under
-  // the buttons and what was typed stays (ARCHITECTURE §14.1).
+  // the buttons and what was typed stays (ARCHITECTURE §14.1). A key per claim (v7.0 unit 2) makes
+  // its Retry safe, and a Retry checks and sends the form as it reads **now**: an amount put right
+  // after a lost reply is the amount claimed.
+  const { key: requestKey, renew: renewRequestKey } = useRequestKey();
   const action = useAction(
-    async (amount: number) => {
-      onBusy(true);
+    async () => {
+      const amount = checkedAmount();
+      if (amount === null) return;
       try {
         let receiptFileId: string | null = null;
         if (file) {
@@ -185,7 +229,13 @@ function ClaimForm({
           categoryId,
           note,
           receiptFileId,
+          requestKey,
+        }).catch((error: unknown) => {
+          // The claim's own answer, not the photo's before it: that one means nothing was claimed.
+          if (isNetworkError(error)) onUnanswered();
+          throw error;
         });
+        if (mayBeSaved(result, false)) onUnanswered();
         if (!result.ok) {
           const fields = result.error.fieldErrors;
           if (fields) {
@@ -198,14 +248,16 @@ function ClaimForm({
           } else {
             setError(result.error);
           }
-          return;
+          return result;
         }
         const category = loaded?.categories.find((option) => option.id === categoryId)?.name ?? "";
         toastResult(result, { success: "Expense claim added" });
+        // The next claim of "Add several" is a new create, with its own key.
+        renewRequestKey();
         router.refresh();
         if (!several) {
           onClose();
-          return;
+          return result;
         }
         setAdded((current) => [
           ...current,
@@ -216,14 +268,15 @@ function ClaimForm({
         setFile(null);
         setUploaded(null);
         setFieldErrors({});
+        onAdded();
+        return result;
       } finally {
         setPhase("idle");
-        onBusy(false);
       }
     },
-    { creates: true },
+    { creates: true, keyed: true, onSending },
   );
-
+  const { pending } = action;
   if (!loaded) {
     return (
       <div className="flex flex-col gap-4">
@@ -242,7 +295,6 @@ function ClaimForm({
   const range = claimWindow(today);
   const amount = parseAmount(amountText);
   const needsReceipt = amount !== null && receiptRequired(amount, receiptAbove);
-  const { pending } = action;
 
   function clearError(key: keyof FieldErrors) {
     setFieldErrors((current) => ({ ...current, [key]: undefined }));
@@ -274,14 +326,17 @@ function ClaimForm({
     return errors;
   }
 
+  /** The amount to claim, or null with what is wrong said on its field. */
+  function checkedAmount(): number | null {
+    const errors = validate();
+    if (!Object.values(errors).some(Boolean)) return amount;
+    setFieldErrors(errors);
+    return null;
+  }
+
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const errors = validate();
-    if (Object.values(errors).some(Boolean) || amount === null) {
-      setFieldErrors(errors);
-      return;
-    }
-    action.run(amount);
+    if (checkedAmount() !== null) action.run();
   }
 
   const summary = error ? describeError(error) : null;
@@ -459,7 +514,7 @@ function ClaimForm({
         <Button
           type="button"
           variant="secondary"
-          onClick={onClose}
+          onClick={onCancel}
           disabled={pending}
           data-dismiss=""
         >

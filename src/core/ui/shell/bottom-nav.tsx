@@ -178,6 +178,8 @@ export function BottomNav({
               trigger={
                 <button
                   type="button"
+                  ref={markLive}
+                  data-hold-tap="more"
                   data-nav="more"
                   data-active={moreActive ? "" : undefined}
                   className={cn(ITEM, "pressable")}

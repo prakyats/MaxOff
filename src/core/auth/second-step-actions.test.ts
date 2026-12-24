@@ -80,7 +80,6 @@ vi.mock("./record-sign-in", () => ({
 vi.mock("./sign-in-status", () => ({
   readOwnTwoStep: async () => ({ ...own }),
 }));
-vi.mock("@/core/errors/refusals", () => ({ noteRefusal: async () => undefined }));
 
 const { startSecondStepSetup, turnOffTwoStep, verifySecondStep } =
   await import("./second-step-actions");

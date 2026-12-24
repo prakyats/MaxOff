@@ -3,8 +3,8 @@
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
 
-import { unlessSignedOut } from "@/core/auth/signed-out";
 import type { Result } from "@/core/errors";
+import { answered } from "@/core/ui/action/answered";
 import { FormField } from "@/core/ui/composites/form-field";
 import { StickyActions } from "@/core/ui/composites/sticky-actions";
 import { Button } from "@/core/ui/primitives/button";
@@ -20,11 +20,10 @@ export function CompanyForm({ company }: { company: Company }) {
   // back to the saved name after the form's action.
   const [name, setName] = useState(company.name);
   const [state, formAction, pending] = useActionState(
-    async (previous: Result<null> | null, formData: FormData) => {
-      const result = await unlessSignedOut(
+    async (_previous: Result<null> | null, formData: FormData) => {
+      const result = await answered(() =>
         updateCompany({ name: String(formData.get("name") ?? "") }),
       );
-      if (!result) return previous;
       if (result.ok) toast.success("Company profile saved");
       return result;
     },

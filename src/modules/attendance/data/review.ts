@@ -28,7 +28,7 @@ import {
 const PENDING_LIMIT = 200;
 
 const PENDING_COLUMNS =
-  "id, member_id, work_date, submitted_choice, submitted_at, updated_at, final_status, proposed_by_system, is_day_off, started_at, late_minutes, late_reason, member:members!member_id(full_name, avatar_file_id), leave_request:leave_requests!leave_request_id(state), events:attendance_events(id, action, reason)";
+  "id, member_id, work_date, submitted_choice, submitted_at, updated_at, final_status, proposed_by_system, is_day_off, started_at, late_minutes, late_reason, late_cleared_at, offline_tried_at, offline_clock_off_seconds, offline_in_time, member:members!member_id(full_name, avatar_file_id), leave_request:leave_requests!leave_request_id(state), events:attendance_events(id, action, reason)";
 
 /** Every day waiting for the Owner, oldest first (PRODUCT "Approvals"). */
 export async function listPendingDays(): Promise<PendingDay[]> {
@@ -56,8 +56,17 @@ export async function listPendingDays(): Promise<PendingDay[]> {
         onApprovedLeave: row.leave_request?.state === "approved",
         isDayOff: row.is_day_off,
         startedAt: row.started_at,
-        lateMinutes: row.late_minutes ?? null,
-        lateReason: row.late_reason ?? null,
+        // v7.2: a Late the Owner cleared is no Late; what it was stays to be read.
+        lateMinutes: row.late_cleared_at ? null : (row.late_minutes ?? null),
+        lateReason: row.late_cleared_at ? null : (row.late_reason ?? null),
+        clearedMinutes: row.late_cleared_at ? row.late_minutes : null,
+        phoneTry: row.offline_tried_at
+          ? {
+              triedAt: row.offline_tried_at,
+              clockOffSeconds: row.offline_clock_off_seconds ?? 0,
+              inTime: row.offline_in_time ?? false,
+            }
+          : null,
         note: submitted?.reason ?? null,
         submittedAt: row.submitted_at,
         updatedAt: row.updated_at,

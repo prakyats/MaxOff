@@ -1,31 +1,44 @@
 "use client";
 
+import { WifiOffIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { toast } from "sonner";
 
 import type { Result } from "@/core/errors";
 import { getInBackground } from "@/core/http/background";
+import { answered } from "@/core/ui/action/answered";
 import { ApprovalGroup, type ApprovalWaiting } from "@/core/ui/composites/approval-group";
 import { ReviewFacts, ReviewSheet } from "@/core/ui/composites/review-sheet";
+import { APPROVAL_ROW_BUTTON } from "@/core/ui/composites/row-metrics";
 import { Button } from "@/core/ui/primitives/button";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import { postKeepalive } from "@/core/ui/keepalive";
 import { displayName } from "@/core/lib/display-name";
+import { UNDO_MS } from "@/core/ui/delayed-sends";
+import { toastResult } from "@/core/ui/toast";
 
+import { clearLate } from "../actions/hours";
 import { historyDate } from "../domain/history";
 import { reviewWeek, type ReviewContext } from "../domain/review-context";
 import {
   approvedLabel,
+  canClearLate,
   pendingDetail,
   pendingLabel,
-  pendingLate,
   pendingOutcome,
   pendingShort,
-  pendingStart,
+  pendingTimes,
   type PendingDay,
+  withLateCleared,
 } from "../domain/review";
 
-import { CorrectDayDialog, type CorrectTarget } from "./correct-day-dialog";
+import { ClearLateButton } from "./clear-late-button";
+import { clearLateToast } from "./clear-late-toast";
+import type { CorrectTarget } from "./correct-day-dialog";
+import { CorrectDayDialogLazy } from "./correct-day-dialog-lazy";
 import { ReviewWeek } from "./review-week";
 import { RoutineApproveAll } from "./routine-days-row";
 
@@ -44,9 +57,13 @@ const PREFETCHED = 6;
  * one solid action, which takes the row's own path (the same send with its Undo), and Correct (status +
  * a reason the member will read). The dialog is held here, beside the sheet, so the sheet stays open
  * under it and back closes them one at a time (ARCHITECTURE §14.2 a).
+ *
+ * **A Late first tried in time with no network** (v7.2, owner 23 Dec 2026) says "no network" beside the
+ * name and carries **Clear Late** in Approve's place; "Approve as late" and Correct… are in the panel.
+ * Cleared, the day is on time and still waits for Approve; Undo puts the Late back.
  */
 export function PendingDaysGroup({
-  days,
+  days: read,
   today,
   preview = false,
   waiting,
@@ -75,6 +92,16 @@ export function PendingDaysGroup({
   // sent once, by whichever took it first.
   const [batchHeld, setBatchHeld] = useState<ReadonlySet<string>>(() => new Set());
   const [rowHeld, setRowHeld] = useState<ReadonlySet<string>>(() => new Set());
+  // The Lates cleared here, until the list is read again and says so itself.
+  const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());
+  const [seen, setSeen] = useState(read);
+  if (seen !== read) {
+    setSeen(read);
+    setCleared(new Set());
+  }
+  const days = read.map((day) => (cleared.has(day.id) ? withLateCleared(day) : day));
+  const [clearErrors, setClearErrors] = useState<Readonly<Record<string, string>>>({});
+  const router = useRouter();
   const review = days.find((day) => day.id === reviewId) ?? null;
   const context = review ? contexts[review.id] : undefined;
 
@@ -107,6 +134,67 @@ export function PendingDaysGroup({
     // `prefetch` only reads refs and sets state; the rows on screen are the dependency.
   }, [preview, firstIds]);
 
+  const nameOf = (day: PendingDay) => names[day.memberId] ?? displayName(day.memberName);
+
+  /** Cleared: the row says Present at once, with Undo; "Approve n on time" follows the re-read. */
+  function lateCleared(day: PendingDay, row: Element | null) {
+    // A button that is sending is greyed, and a greyed button gives up the focus: to nothing, then.
+    const mine = document.activeElement === document.body || row?.contains(document.activeElement);
+    flushSync(() => setCleared((current) => new Set(current).add(day.id)));
+    // The button that was tapped is Approve now: the focus stays on the row's button.
+    if (mine) {
+      row?.querySelector<HTMLButtonElement>('[data-slot="approval-approve"]')?.focus({
+        preventScroll: true,
+      });
+    }
+    // Its own panel alone, not another that was opened meanwhile. And after the flush: closed inside it, the
+    // layer would be gone before the action says it has committed, and the next Back would do nothing.
+    setReviewId((open) => (open === day.id ? null : open));
+    offerUndo(day);
+    router.refresh();
+  }
+
+  function offerUndo(day: PendingDay) {
+    toast.success(`Late cleared for ${nameOf(day)}`, {
+      id: clearLateToast(day.id),
+      duration: UNDO_MS,
+      action: { label: "Undo", onClick: () => void putBack(day) },
+    });
+  }
+
+  async function putBack(day: PendingDay) {
+    // The tap takes the message away, and a new one of the same name within its fade would go with it.
+    const faded = new Promise((resolve) => setTimeout(resolve, TOAST_FADE_MS));
+    const result = await answered(() => clearLate({ dayId: day.id, undo: true }));
+    toastResult(result, { success: `${nameOf(day)} is late again` });
+    if (result.ok) {
+      setCleared((current) => new Set([...current].filter((id) => id !== day.id)));
+    } else if (result.error.code === "INTERNAL") {
+      // No answer, or the database was given up on: here it is again, to be tried again.
+      await faded;
+      if (!approving.current.has(day.id)) offerUndo(day);
+      return;
+    }
+    router.refresh();
+  }
+
+  // Approved (or on its way): the Late can't be put back under it, so that Undo goes.
+  const approving = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    approving.current = new Set([...rowHeld, ...batchHeld]);
+    for (const id of approving.current) toast.dismiss(clearLateToast(id));
+  }, [rowHeld, batchHeld]);
+
+  const clearButton = (day: PendingDay, place: "row" | "panel") => (
+    <ClearLateButton
+      dayId={day.id}
+      place={place}
+      className={place === "row" ? APPROVAL_ROW_BUTTON : undefined}
+      onCleared={(row) => lateCleared(day, row)}
+      onError={(message) => setClearErrors((current) => ({ ...current, [day.id]: message }))}
+    />
+  );
+
   function openReview(dayId: string) {
     setReviewId(dayId);
     if (contexts[dayId]?.ok) return;
@@ -130,6 +218,9 @@ export function PendingDaysGroup({
           subtitle: preview ? pendingDetail(day, today) : pendingShort(day, today),
           // Why, in their words, beside Approve, as on a request to leave early (put back 23 Dec 2026).
           note: !preview && day.note ? `“${day.note}”` : undefined,
+          marker: canClearLate(day) ? <NoNetworkMark /> : undefined,
+          first: canClearLate(day) ? clearButton(day, "row") : undefined,
+          firstError: canClearLate(day) ? clearErrors[day.id] || undefined : undefined,
           approvedLabel: approvedLabel(day),
           waiting: waiting[day.id],
         }))}
@@ -154,7 +245,12 @@ export function PendingDaysGroup({
       />
       <ReviewSheet
         open={review !== null}
-        onOpenChange={(open) => (open ? null : setReviewId(null))}
+        onOpenChange={(open) => {
+          if (open) return;
+          setReviewId(null);
+          // Correct… asked for while its code was still coming: closed, it must not open by itself later.
+          setCorrect(null);
+        }}
         title={review ? `${review.memberName}` : ""}
         description={review ? historyDate(review.workDate) : undefined}
         actions={
@@ -178,17 +274,19 @@ export function PendingDaysGroup({
                 Correct…
               </Button>
               <Button
-                variant="approve"
+                variant={canClearLate(review) ? "secondary" : "approve"}
                 commits
                 data-slot="review-approve"
+                data-dismiss=""
                 onClick={() => {
                   const id = review.id;
                   setReviewId(null);
                   approveHandle.current?.(id);
                 }}
               >
-                Approve
+                {canClearLate(review) ? "Approve as late" : "Approve"}
               </Button>
+              {canClearLate(review) ? clearButton(review, "panel") : null}
             </>
           ) : null
         }
@@ -203,8 +301,7 @@ export function PendingDaysGroup({
                 value: pendingLabel(review),
               },
               ...(review.note ? [{ label: "Their note", value: review.note }] : []),
-              pendingStart(review),
-              ...pendingLate(review),
+              ...pendingTimes(review),
               ...(review.onApprovedLeave
                 ? [{ label: "Leave", value: "Approved leave covers this day; it stays as it is" }]
                 : []),
@@ -229,11 +326,27 @@ export function PendingDaysGroup({
           />
         ) : null}
       </ReviewSheet>
-      <CorrectDayDialog
+      <CorrectDayDialogLazy
         target={correct}
         onOpenChange={(open) => (open ? null : setCorrect(null))}
         onCorrected={() => setReviewId(null)}
       />
     </>
+  );
+}
+
+/** Longer than sonner's own way out (200 ms). */
+const TOAST_FADE_MS = 300;
+
+/** Beside the name, so the row keeps its lines: their phone had no signal when they first tried. */
+function NoNetworkMark() {
+  return (
+    <span
+      data-slot="day-no-network"
+      className="text-muted-foreground inline-flex shrink-0 items-center gap-1 text-xs whitespace-nowrap"
+    >
+      <WifiOffIcon aria-hidden className="size-3.5" />
+      no network
+    </span>
   );
 }

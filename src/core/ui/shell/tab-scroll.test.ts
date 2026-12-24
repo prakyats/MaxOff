@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { reachable, saveTabScroll, takeTabScroll } from "./tab-scroll";
+import { saveTabScroll, takeTabScroll } from "./tab-scroll";
 
 describe("tab scroll memory (ARCHITECTURE §14.2 g)", () => {
   it("keeps each tab's place separately", () => {
@@ -25,11 +25,5 @@ describe("tab scroll memory (ARCHITECTURE §14.2 g)", () => {
     expect(takeTabScroll("/today")).toBe(0);
     saveTabScroll("/today", 99.6);
     expect(takeTabScroll("/today")).toBe(100);
-  });
-
-  it("never asks for more than the page can scroll", () => {
-    expect(reachable(900, 1500, 800)).toBe(700);
-    expect(reachable(400, 1500, 800)).toBe(400);
-    expect(reachable(400, 600, 800)).toBe(0);
   });
 });

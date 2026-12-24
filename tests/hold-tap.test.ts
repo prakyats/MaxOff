@@ -72,6 +72,8 @@ const DRAWN_ONCE = new Set([
   "suggest-task", // one per screen: Tasks, requests, My Day, the calendar
   "add-expense", // Expenses: the empty state's or the list's, never both
   "request-leave", // the Leave header (page-actions)
+  "more", // the phone's bar, drawn once by the shell
+  "sign-out", // Me's last button (More's own is a row in a sheet, there only once the page works)
   // The client page's one summary card (checked 24 Dec 2026: its skeleton draws no button).
   "summary-previous", // its pager, back
   "summary-next", // its pager, forward

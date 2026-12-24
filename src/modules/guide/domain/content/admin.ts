@@ -88,6 +88,38 @@ export const ADMIN_GUIDE: Guide = {
           keywords: ["profile", "bell", "alerts", "me", "appearance", "dark", "theme"],
         },
         {
+          id: "admin-weak-signal",
+          title: "When the signal is weak",
+          summary: "What MaxOff says when a tap cannot reach it, and why Retry is safe.",
+          blocks: [
+            {
+              kind: "text",
+              text: "A tap that takes a while says “Still working… slow connection” under the button. One that cannot reach MaxOff says “Couldn’t reach MaxOff. Check your connection and try again.” with Retry, and keeps everything you typed.",
+            },
+            {
+              kind: "note",
+              text: "A screen that takes a while shows a grey outline. After 8 seconds a line at the top says “Still loading”: tap Retry to ask again.",
+            },
+            {
+              kind: "note",
+              text: "Retry never makes a second copy. If you were adding something (a task, a suggestion, a client, a contact, a project, a deliverable, an expense claim or a chat message) and it was saved before the signal dropped, Retry finds it instead of adding it again. If you changed something in between, MaxOff says it was already saved with the first details: close the form and check it there. Most forms that got no answer say “It may already be saved” when you close them, and the list behind is read again. If it still looks old, pull it down on a phone, or reload the page on a laptop.",
+            },
+            {
+              kind: "note",
+              text: "In a task’s Chat, a message that has not reached MaxOff stays in the conversation as “Not sent yet”. Tap Retry, or just send the next one: they go in the order you wrote them. Stay on the task until they have gone.",
+            },
+            {
+              kind: "note",
+              text: "Some forms, a leave request for example, have no Retry and say it “may or may not have been saved. Check before trying again.”: look for it first. With no connection at all, a band at the bottom says so, and buttons that save wait until you are back online.",
+            },
+            {
+              kind: "note",
+              text: "Going back never loses what you typed in a leave request, a claim, an extra work note, a client or a contact: MaxOff asks first, and “Keep editing” returns to it.",
+            },
+          ],
+          keywords: ["offline", "no network", "signal", "retry", "slow", "duplicate", "connection"],
+        },
+        {
           id: "admin-two-step",
           title: "Add a code to your sign-in",
           summary: "Two-step sign-in: your own choice, once the Owner has turned it on.",
@@ -261,7 +293,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Your attendance strip has one button. Before you start it says “Start your day · work starts 10 am”, and Start day shows the time it will record. On an approved leave day the strip says “You’re on leave today” with an outline “I’m working today”, and on a day off “I worked today”. The working hours apply to you as to everyone who records attendance: a start more than 15 minutes late asks for one line (“You’re starting 22 minutes late”, shown after as an amber “Late 22 min”), and before your end time (6 pm, or later on a shoot day) End day reads “Ask to leave early”.",
+              text: "Your attendance strip has one button. Before you start it says “Start your day · work starts 10 am”, and Start day shows the time it will record. On an approved leave day the strip says “You’re on leave today” with an outline “I’m working today”, and on a day off “I worked today”. The working hours apply to you as to everyone who records attendance: a start more than 15 minutes late asks for one line (“You’re starting 22 minutes late”, shown after as an amber “Late 22 min”), and before your end time (6 pm, or later on a shoot day) End day reads “Ask to leave early”. With no signal, Start day and End day say “No network, tap again.”: nothing was sent, so tap again when the signal is back. If your start is late by then, the reason already says when you first tried, by your phone’s time, and the Owner can clear the Late if that was in time.",
             },
             {
               kind: "steps",
@@ -287,7 +319,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Only the Owner decides attendance, early leave and “Stay until”. You never decide anyone else’s day and get no one else’s late or early-leave alerts, and your own is never overwritten: a correction sits beside the original. On leave, a half day asks “Morning off” or “Afternoon off”.",
+              text: "Only the Owner decides attendance, early leave and “Stay until”. Asked to stay late on a day ahead, you get an alert at once, and that morning the strip says “Stay until 8 pm today”. You never decide anyone else’s day and get no one else’s late or early-leave alerts, and your own is never overwritten: a correction sits beside the original. On leave, a half day asks “Morning off” or “Afternoon off”.",
             },
           ],
           link: { href: "/leave/attendance", label: "See your attendance" },
@@ -1023,7 +1055,7 @@ export const ADMIN_GUIDE: Guide = {
                 "Choose Week, Month or Custom, and use the arrows for an earlier period. A Custom range can be up to 92 days; a longer one shows its latest 92 days, and the line under the dates says which.",
                 "Read Your clients: the same card the Owner sees about you under Client work · By Admin. The ring is done of planned; under it Overdue, No date, On track and On hold; the bar adds them up; the line under the bar says what is not done and what is next. Then On time against last period, You approve in (from done to approved) and Sent back.",
                 "Tap a client’s row to open that client. A row says the one number that matters most, such as “4 on track” or “3 on hold · since 8 Dec”.",
-                "The row at the foot says how many deliverables are stuck: waiting more than 3 working days at their next stage, the same rule as the Owner’s. Tap it to open the client whose work has waited longest.",
+                "The row at the foot says how many deliverables are stuck: waiting more than 3 days at their next stage, the same rule as the Owner’s. With no stage ticked yet, the days count from the start of the month or from the day you added it, whichever is later. Tap it to open the client whose work has waited longest.",
                 "Where your deliverables sit shows your open deliverables by their next stage, with the longest wait at each.",
                 "Tasks you can see: Sent back for changes (the share of what was handed in), Task Noted after (the typical time before someone taps Task Noted) and Handed in on time, each against the same point last period; the last two say “nothing to compare with yet” when there was none. Overdue now says who holds them; tap it for the list.",
                 "Who is loaded this week: a dot for each open task due by Sunday, overdue ones in red, employees then freelancers. Tap a person to see their tasks.",
@@ -2369,7 +2401,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "On the day a deliverable is planned, at 8 am, you get one alert with all of that day’s, such as “3 deliverables are due today”. Tap it, and mark each one done when it is delivered. It comes once, never by email. One still open the next morning is in the overdue alert; if it stays open, the Owner is told a day later.",
+              text: "On the day a deliverable is planned, at 8 am, you get one alert with all of that day’s, such as “3 deliverables are due today”. Tap it, and mark each one done when it is delivered. It comes once, never by email, and only for your Active clients. One still open the next morning is in the overdue alert; if it stays open, the Owner is told a day later.",
             },
           ],
           link: { href: "/clients/items", label: "Open All deliverables" },

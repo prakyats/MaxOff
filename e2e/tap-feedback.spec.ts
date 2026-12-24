@@ -8,12 +8,15 @@ import {
   actionId,
   animationsSettled,
   approvalRowOf,
+  expectSettled,
+  holdReads,
   hydrated,
   layerAtCentre,
   memberIdOf,
   openApprovals,
   openMyProfile,
   openReview,
+  ownSession,
   pageHeader,
   removeTasksTitled,
   resetAttendanceAndLeave,
@@ -29,6 +32,7 @@ import {
   storageStateFor,
   taskTypeId,
   USERS,
+  withoutLiveUpdates,
 } from "./helpers";
 
 /**
@@ -42,7 +46,8 @@ import {
  * - a navigation's progress bar and the tapped tab's highlight show at once, before the server
  *   has answered, and before hydration too; after 8 s one quiet line, "Still loading" with Retry
  *   (the same move again: no extra history entry), which after 25 s loads the destination in full;
- *   the bar never starts for a sheet closing or Start day, and never gets stuck;
+ *   the line comes on the new screen's outline too, while its answer is still on its way; the bar
+ *   never starts for a sheet closing or Start day, and never gets stuck;
  * - a commit button switches to its spinner and working label at once, a double tap sends one
  *   request, 8 s says the connection is slow, a failed request says so with Retry and keeps
  *   what was typed, and offline shows the banner and disables commit buttons.
@@ -115,6 +120,26 @@ async function hold(page: Page, match: (request: Request) => boolean) {
   };
 }
 
+/** Holds the first matching request until `release()` and lets every later one through. */
+async function holdFirst(page: Page, match: (request: Request) => boolean) {
+  await withoutLiveUpdates(page);
+  let count = 0;
+  let first: Route | null = null;
+  await page.route("**/*", async (route) => {
+    if (!match(route.request())) return route.fallback();
+    count++;
+    if (count > 1) return route.fallback();
+    first = route;
+  });
+  return {
+    count: () => count,
+    release: async () => {
+      await first?.fallback();
+      first = null;
+    },
+  };
+}
+
 const bar = (page: Page) => page.locator('[data-slot="nav-progress-bar"]');
 const html = (page: Page) => page.locator("html");
 const bottomTab = (page: Page, href: string) =>
@@ -126,8 +151,10 @@ const confirmation = (page: Page) => page.getByRole("alertdialog", { name: "Save
 const TASK_PAGE = /\/tasks\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isTaskPage = (request: Request) => TASK_PAGE.test(new URL(request.url()).pathname);
 
-/** The task row's task, one per project (they run side by side); due soon, so it is on Tasks. */
-const slowTaskTitle = (project: string) => `Slow Tap ${project}: Task`;
+/** The task row's task, one per project and worker (they run side by side, and each makes and clears
+ *  its own); due soon, so it is on Tasks. */
+const slowTaskTitle = (info: TestInfo) =>
+  `Slow Tap ${info.project.name} ${info.parallelIndex}: Task`;
 
 /**
  * Two slow moves (§14.2 i): a bar tab the router answers itself, and a task row the app draws
@@ -181,15 +208,56 @@ const SLOW_MOVES: {
         })
         .toBe("ready");
     },
-    tap: (page) =>
-      page
-        .locator('[data-slot="task-row"]')
-        .getByRole("link", { name: new RegExp(slowTaskTitle(test.info().project.name)) })
-        .first(),
+    tap: (page) => slowTaskRow(page),
     drawn: async (page) => {
       await page.clock.runFor(500);
       await expect(page.locator('#main > [data-slot="tap-skeleton"]')).toBeVisible();
     },
+    arrived: (page) => page.locator('#main > [data-slot="route"] [data-slot="task-page"]'),
+  },
+];
+
+/** The task row of `slowTaskTitle` on Tasks. */
+const slowTaskRow = (page: Page) =>
+  page
+    .locator('[data-slot="task-row"]')
+    .getByRole("link", { name: new RegExp(slowTaskTitle(test.info())) })
+    .first();
+
+/**
+ * Moves whose outline the router had ready, so the new screen's address and outline are up at once
+ * and only what fills them is slow. The bar ends there (the router is done moving), and nothing
+ * more was ever said: on a weak signal the outline just stayed (IDEAS, the #143 review).
+ */
+const OUTLINED_MOVES: {
+  name: string;
+  from: string;
+  at: RegExp;
+  /** The request that fills the screen. */
+  fills: (request: Request) => boolean;
+  tap: (page: Page) => Locator;
+  outline: (page: Page) => Locator;
+  arrived: (page: Page) => Locator;
+}[] = [
+  {
+    name: "a bar tab",
+    from: "/today",
+    at: /\/tasks$/,
+    fills: (request) => isScreenFetch(request, "/tasks"),
+    tap: (page) => bottomTab(page, "/tasks"),
+    outline: (page) => page.locator('#main > [data-slot="route"] [data-slot="loading-tasks"]'),
+    arrived: (page) => slowTaskRow(page),
+  },
+  {
+    name: "a task row",
+    from: "/tasks",
+    at: TASK_PAGE,
+    fills: (request) =>
+      isTaskPage(request) &&
+      request.headers()["rsc"] === "1" &&
+      !request.headers()["next-router-prefetch"],
+    tap: slowTaskRow,
+    outline: (page) => page.locator('#main > [data-slot="route"] [data-slot="loading-task"]'),
     arrived: (page) => page.locator('#main > [data-slot="route"] [data-slot="task-page"]'),
   },
 ];
@@ -262,6 +330,11 @@ test.describe("the pressed state", () => {
   test("a button and a list row show it on pointer down, within 100 ms", async ({ page }) => {
     await page.goto("/people");
     await hydrated(page);
+    // On the settled screen (v7.0, a Chrome trace of CI's 187 ms): `hydrated` is the shell's; the
+    // list streams in a moment later, and styling and laying out its ~5,000 elements is one
+    // 60–120 ms task that a press landing inside it waits for. That is the screen arriving, which
+    // the next test holds to the tap cap, not the pressed state, which is what this measures.
+    await expectSettled(page);
     const button = page
       .getByRole("button", { name: "Add person", exact: true })
       .filter({ visible: true });
@@ -274,6 +347,23 @@ test.describe("the pressed state", () => {
     const pressedRow = await pressedLook(page, row);
     expect(pressedRow.tint, "a row is tinted").toContain("gradient");
     expect(pressedRow.transform, "a row does not shrink").toBe("none");
+  });
+
+  test("a button pressed while the list is still arriving shows it within 300 ms", async ({
+    page,
+  }) => {
+    // The arrival case kept honest (the advisor, 25 Nov 2026): the check above presses on the
+    // settled screen; here the press lands straight after `hydrated`, while /people's list is
+    // still streaming in and being laid out. The pressed state then waits for that task, so it is
+    // held to the app's tap cap (ARCHITECTURE §14.1: tap → skeleton ≤ 300 ms), not to 100 ms.
+    await page.goto("/people");
+    await hydrated(page);
+    const button = page
+      .getByRole("button", { name: "Add person", exact: true })
+      .filter({ visible: true });
+    const pressed = await pressedLook(page, button);
+    expect(pressed.tint, "the neutral tint").toContain("gradient");
+    expect(pressed.elapsed).toBeLessThan(300);
   });
 });
 
@@ -393,7 +483,7 @@ test.describe("navigation shows it is on its way", () => {
 
   test.beforeAll(async ({}, info) => {
     if (!info.project.use.isMobile) return;
-    const title = slowTaskTitle(info.project.name);
+    const title = slowTaskTitle(info);
     await removeTasksTitled(title);
     const staff = await memberIdOf(USERS.staff.email);
     await rpcAs(USERS.owner.email, USERS.owner.password, "task_create", {
@@ -410,7 +500,7 @@ test.describe("navigation shows it is on its way", () => {
     });
   });
   test.afterAll(async ({}, info) => {
-    if (info.project.use.isMobile) await removeTasksTitled(slowTaskTitle(info.project.name));
+    if (info.project.use.isMobile) await removeTasksTitled(slowTaskTitle(info));
   });
 
   // Each slow move once as a bar tab and once as a task row. A task row's tap the router cannot
@@ -495,6 +585,112 @@ test.describe("navigation shows it is on its way", () => {
       expect(await page.evaluate(() => history.length)).toBe(before + 1);
     });
   }
+
+  for (const slow of OUTLINED_MOVES) {
+    test(`on the new screen's outline too: Still loading at 8 s, and Retry asks for it again (${slow.name})`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!isMobile, "installed tabs: the back stack is the point");
+      await runInstalled(page);
+      await page.clock.install();
+      const held = await holdFirst(page, slow.fills);
+      await page.goto(slow.from);
+      await hydrated(page);
+      // The outline is fetched ahead of the tap, for a row in view, a few requests one after another.
+      await slow.tap(page).scrollIntoViewIfNeeded();
+      await page.waitForLoadState("networkidle");
+      const before = await page.evaluate(() => history.length);
+
+      await slow.tap(page).click();
+      await page.clock.runFor(500);
+      await expect(slow.outline(page)).toBeVisible();
+      await expect(page).toHaveURL(slow.at);
+      const status = page.locator('[data-slot="nav-progress-status"]');
+      await page.clock.fastForward(6_500);
+      await expect(status).toHaveCount(0);
+      await page.clock.fastForward(1_500);
+      await expect(status).toHaveText("Still loadingRetry");
+      // The router is done moving: what waits for a move to end has not been kept waiting.
+      await expect(html(page)).not.toHaveAttribute("data-nav-pending");
+
+      await status.getByRole("button", { name: "Retry" }).click();
+      await page.clock.runFor(1_000);
+      await expect(slow.arrived(page)).toBeVisible();
+      await page.clock.runFor(1_000);
+      await expect(status).toHaveCount(0);
+      expect(held.count(), "asked for twice, the second time by Retry").toBe(2);
+      // The first answer, late, changes nothing.
+      await held.release();
+      await page.clock.runFor(1_000);
+      await expect(slow.arrived(page)).toBeVisible();
+      await expect(status).toHaveCount(0);
+      expect(await page.evaluate(() => history.length)).toBe(before + 1);
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`${slow.from}$`));
+    });
+
+    test(`an outline left by back says nothing afterwards (${slow.name})`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!isMobile, "installed tabs");
+      await runInstalled(page);
+      await page.clock.install();
+      const held = await holdFirst(page, slow.fills);
+      await page.goto(slow.from);
+      await hydrated(page);
+      // The outline is fetched ahead of the tap, for a row in view, a few requests one after another.
+      await slow.tap(page).scrollIntoViewIfNeeded();
+      await page.waitForLoadState("networkidle");
+      await slow.tap(page).click();
+      await page.clock.runFor(500);
+      await expect(slow.outline(page)).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`${slow.from}$`));
+      await expect(slow.outline(page)).toHaveCount(0);
+      // The answer nobody waits for any more is still on its way.
+      await page.clock.runFor(12_000);
+      await expect(page.locator('[data-slot="nav-progress-status"]')).toHaveCount(0);
+      await held.release();
+    });
+  }
+
+  test("an answer that starts and then stalls says Still loading too, until it is in", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "the installed phone");
+    // The server has answered and sent the outline; the task itself is still being read. To the
+    // phone this is what a signal lost halfway through an answer looks like.
+    const session = await ownSession(page, USERS.owner.email, USERS.owner.password);
+    await runInstalled(page);
+    await page.clock.install();
+    await page.goto("/tasks");
+    await hydrated(page);
+    await slowTaskRow(page).scrollIntoViewIfNeeded();
+    await page.waitForLoadState("networkidle");
+    const held = await holdReads("/rest/v1/rpc/task_page", session);
+    try {
+      await slowTaskRow(page).click();
+      await page.clock.runFor(500);
+      await expect(
+        page.locator('#main > [data-slot="route"] [data-slot="loading-task"]'),
+      ).toBeVisible();
+      await expect.poll(() => held.caught(), { message: "the task's read is held" }).toBe(true);
+      await page.clock.fastForward(8_000);
+      const status = page.locator('[data-slot="nav-progress-status"]');
+      await expect(status).toHaveText("Still loadingRetry");
+      held.release();
+      await expect(
+        page.locator('#main > [data-slot="route"] [data-slot="task-page"]'),
+      ).toBeVisible();
+      await page.clock.runFor(1_000);
+      await expect(status).toHaveCount(0);
+    } finally {
+      held.release();
+    }
+  });
 
   test("closing a sheet never starts the bar, even after a beforeunload that did not unload", async ({
     page,

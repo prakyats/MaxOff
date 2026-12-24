@@ -8,6 +8,8 @@ import { systemClock } from "@/core/time/clock";
 import { useFollowUpTrigger } from "@/core/ui/composites/follow-up";
 import { Button } from "@/core/ui/primitives/button";
 
+import { forgetOfflineTry, readOfflineTry } from "../domain/offline-tries";
+
 import { AskLeaveEarlySheetLazy, LateSheetLazy } from "./hours-sheets-lazy";
 
 /**
@@ -55,23 +57,36 @@ export function AskLeaveEarlyButton({
   );
 }
 
-/** A Late day with no reason yet: "Add a reason" opens the late sheet to add it (sample §1). */
+/** Read at the tap, never at render: a phone that blocks it only remembers nothing. */
+const phoneStorage = () => window.localStorage;
+
+/**
+ * A Late day with no reason yet: "Add a reason" opens the late sheet to add it (sample §1). A first try the
+ * phone still keeps means a start was saved and its answer lost, so the note never went (v7.2): the page then
+ * re-reads itself and takes the Start-day question away, late sheet and all. It goes with the reason here.
+ */
 export function LateReasonButton({
+  memberId,
   minutes,
   suggestion,
 }: {
+  memberId: string;
   minutes: number;
   suggestion: string | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [triedAt, setTriedAt] = useState<string | null>(null);
   return (
     <>
       <Button
         variant="ghost"
         size="sm"
         className="text-muted-foreground"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setTriedAt(readOfflineTry(phoneStorage, memberId, systemClock()));
+          setOpen(true);
+        }}
         type="button"
         ref={markLive}
         data-hold-tap="late-add-reason"
@@ -82,10 +97,11 @@ export function LateReasonButton({
       <LateSheetLazy
         open={open}
         onOpenChange={setOpen}
-        mode="reason"
         minutes={minutes}
         suggestion={suggestion}
+        triedAt={triedAt}
         onDone={() => {
+          forgetOfflineTry(phoneStorage, memberId);
           setOpen(false);
           router.refresh();
         }}

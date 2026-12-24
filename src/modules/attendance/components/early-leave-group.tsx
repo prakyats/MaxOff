@@ -30,7 +30,8 @@ import {
   type EarlyLeaveRequest,
 } from "../domain/hours";
 
-import { CorrectDayDialog, type CorrectTarget } from "./correct-day-dialog";
+import type { CorrectTarget } from "./correct-day-dialog";
+import { CorrectDayDialogLazy } from "./correct-day-dialog-lazy";
 
 /**
  * The Owner's early-leave requests in Approvals (v1.9 W4; the working-hours sample §3; WORKFLOWS §1:
@@ -95,7 +96,7 @@ export function EarlyLeaveGroup({
           )}
         </Section>
       ) : null}
-      <CorrectDayDialog
+      <CorrectDayDialogLazy
         target={correct}
         onOpenChange={(open) => (open ? null : setCorrect(null))}
       />

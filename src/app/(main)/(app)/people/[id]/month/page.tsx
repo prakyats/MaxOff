@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { displayName } from "@/core/lib/display-name";
 
 import { can } from "@/core/permissions";
-import { addISTDays, formatTime, todayIST, toISTDate } from "@/core/time";
+import { addISTDays, formatTime, systemClock, todayIST, toISTDate } from "@/core/time";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { DayCalendar } from "@/core/ui/composites/day-calendar";
@@ -18,17 +18,13 @@ import {
   PersonMonthGlance,
   workingSoFar,
 } from "@/modules/attendance";
-import {
-  calendarDays,
-  listPeopleDays,
-  listPeopleTasks,
-  stripsOf,
-  stripTally,
-} from "@/modules/reports";
+import { calendarDays, listPeopleDays, stripsOf, stripTally } from "@/modules/reports";
 import { listMemberMonthClaims, listMemberUnpaidClaims, personClaims } from "@/modules/expenses";
+import { personOpenCounts } from "@/modules/tasks";
 import { MemberMonthClaims } from "@/modules/expenses/components/member-month-claims";
 
 import { LeavePager } from "../../../leave/leave-nav";
+import { readOpenTasks } from "../../../tasks/reads";
 import { loadHistoryPerson, loadPerson } from "../person";
 import { PERSON_MONTH_GRID } from "./month-layout";
 
@@ -76,20 +72,15 @@ export default async function PersonMonthPage({
   // read, so the two agree; a closed month's row keeps the words it saved, 22 Dec 2026) and the
   // late starts' clock times, beside the summary.
   // Claims (owner, 8 Dec): the month's, plus every approved claim still unpaid from other months.
-  // v3.15 M2 (owner, 10 Dec 2026): "1 open · 1 overdue" on their tasks card, from Tasks by
-  // person's own read (`report_people_v2`, the Owner's), so the two always agree.
-  const seesTasks = can(viewer.role, "reports.all");
+  // v3.15 M2 (owner, 10 Dec 2026): "1 open · 1 overdue" on their tasks card, by the rules of the list the tap
+  // opens (`personOpenCounts`), so the two always agree.
   const [summaries, monthClaims, unpaidClaims, peopleDays, lateStarts, tasks] = await Promise.all([
     getMonthSummary(month, person.id, { hours: true }),
     seesExpenses ? listMemberMonthClaims(person.id, range) : Promise.resolve(null),
     seesExpenses ? listMemberUnpaidClaims(person.id) : Promise.resolve([]),
     listPeopleDays(range.first, range.last),
     listLateStarts(person.id, month),
-    seesTasks
-      ? listPeopleTasks(range.first, range.last).then(
-          (rows) => rows.find((row) => row.memberId === person.id) ?? null,
-        )
-      : Promise.resolve(null),
+    readOpenTasks().then((rows) => personOpenCounts(rows, person.id, systemClock())),
   ]);
   const summary = summaries[0] ?? null;
   const claims = monthClaims ? personClaims(monthClaims, unpaidClaims) : null;
@@ -152,16 +143,10 @@ export default async function PersonMonthPage({
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-medium break-words">{name}&apos;s tasks</span>
               <span className="text-muted-foreground text-xs" data-slot="person-month-tasks-counts">
-                {tasks ? (
-                  <>
-                    {tasks.openNow} open ·{" "}
-                    <span className={tasks.overdueNow > 0 ? "text-danger font-medium" : undefined}>
-                      {tasks.overdueNow} overdue
-                    </span>
-                  </>
-                ) : (
-                  "Open and finished"
-                )}
+                {tasks.open} open ·{" "}
+                <span className={tasks.overdue > 0 ? "text-danger font-medium" : undefined}>
+                  {tasks.overdue} overdue
+                </span>
               </span>
             </span>
             <span className="text-muted-foreground shrink-0 text-xs">All tasks</span>

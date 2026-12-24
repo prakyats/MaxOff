@@ -25,7 +25,6 @@ export const PRIVACY_NOTICE_SECTIONS: readonly NoticeSection[] = [
       "Leave, comp leave, extra work and claims, with receipts.",
       "Your tasks, notes, chat and the files you hand in.",
       "When you sign in, with which browser, and your internet address in scrambled form.",
-      "How often MaxOff says no to a page you open or a button you tap.",
       "The devices that get your notifications.",
       "How long a screen takes to open on your phone. Never which record, or whose phone.",
       "When something breaks: a report with your member number, not your name.",
@@ -50,7 +49,7 @@ export const PRIVACY_NOTICE_SECTIONS: readonly NoticeSection[] = [
     full: [
       `Attendance, leave and claims: ${RETENTION.attendanceLeaveExpenses}.`,
       `Tasks and chat: ${RETENTION.tasksChat}.`,
-      `Sign-ins, and how often MaxOff says no: ${RETENTION.signIn}.`,
+      `Sign-ins: ${RETENTION.signIn}.`,
       `Screen times: ${RETENTION.screenTimes}. Error reports: ${RETENTION.errorReports}.`,
       "After that your personal details are removed where the law allows.",
     ],

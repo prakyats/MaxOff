@@ -482,7 +482,8 @@ test("a lost phone: the Owner resets it, and a password is enough until it is on
   await expect(page).toHaveURL(/\/login$/);
   await code(waiting).fill(phoneCode(admin.email));
   await waiting.getByRole("button", { name: "Continue" }).click();
-  await expect(waiting).toHaveURL(/\/login$/);
+  await expect(waiting).toHaveURL(/\/login\?reason=ended$/);
+  await expect(waiting.locator('[data-slot="form-alert"]')).toHaveText("Please sign in again.");
   await other.close();
 
   await enterPassword(page, admin.email, password);

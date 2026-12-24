@@ -19,6 +19,7 @@ const IMPORTS = "@typescript-eslint/no-restricted-imports";
 const GLOBALS = "no-restricted-globals";
 const SYNTAX = "no-restricted-syntax";
 const BACKGROUND_ACTION = "maxoff/no-background-action";
+const ANSWERED_ACTION = "maxoff/answered-action";
 const DESIGN_TOKENS = "maxoff/design-tokens";
 
 const EXPECTED: Record<string, readonly string[]> = {
@@ -96,7 +97,9 @@ const EXPECTED: Record<string, readonly string[]> = {
   // a view's address is written only through replaceViewAddress (ARCHITECTURE §14.2 d)
   "modules/tasks/components/denied-view-address.ts": [SYNTAX],
   // a server action only from a tap: never from an effect or a timer (ARCHITECTURE §4.4)
-  "modules/tasks/components/denied-background-action.tsx": [BACKGROUND_ACTION],
+  "modules/tasks/components/denied-background-action.tsx": [BACKGROUND_ACTION, ANSWERED_ACTION],
+  // a component waits for an action only where a lost connection is caught (ARCHITECTURE §14.1)
+  "modules/tasks/components/denied-unanswered-action.tsx": [ANSWERED_ACTION],
 };
 
 function walk(dir: string): string[] {
@@ -106,7 +109,7 @@ function walk(dir: string): string[] {
   });
 }
 
-/** Fixtures that name several money functions: the number of errors each must raise (one per name). */
+/** Fixtures that hold several cases: the number of errors each must raise (one per name or shape). */
 const EXPECTED_COUNTS: Record<string, number> = {
   "modules/tasks/components/denied-money-functions.ts": 8,
   "modules/tasks/components/denied-money-app-functions.ts": 3,
@@ -114,6 +117,7 @@ const EXPECTED_COUNTS: Record<string, number> = {
   "modules/tasks/components/denied-money-month-correct.ts": 5,
   "modules/tasks/components/denied-money-month-reminder.ts": 2,
   "modules/tasks/components/denied-money-v25-functions.ts": 3,
+  "modules/tasks/components/denied-unanswered-action.tsx": 6,
 };
 
 const toPosix = (path: string) => path.replaceAll("\\", "/");

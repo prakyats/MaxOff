@@ -15,8 +15,12 @@ import { ranBetween, watchLateFrames } from "./late-frames";
  *
  * **The gate is on (v2.0 X6, the advisor's batch 5):** each tap's INP is at most 200 ms (the web's
  * "good"), one test per tab and role; the load's long tasks are reported in the annotations.
+ * Every test makes the same tap `ROUNDS` times, always, each on a freshly opened page, and the middle one is
+ * judged: the CPU is slowed relative to this machine, whose own stutters put 3 to 10 of 100 single taps
+ * over the limit with the usual one at 140 to 150 ms (24 Dec 2026). Every round is in the report.
  */
 const MAX_INP_MS = 200;
+const ROUNDS = 3;
 
 type Role = "owner" | "admin" | "staff";
 const TABS: Record<Role, string[]> = {
@@ -124,41 +128,52 @@ for (const role of ["owner", "admin", "staff"] as const) {
         await observe(page);
         const cdp = await page.context().newCDPSession(page);
         await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_SLOWDOWN });
-        await page.goto(path);
-        await hydrated(page);
-        await expect(page.locator('[data-slot="loading-state"]')).toHaveCount(0);
-        const load = await read(page);
-        const bar = page.locator(`[data-slot="bottom-nav"] a[href="${next}"]`);
-        const taps: { name: string; inp: number; why: string }[] = [];
-        if ((await bar.count()) > 0) {
-          await forget(page);
-          await bar.first().tap();
-          await page.waitForURL((url) => url.pathname === next, { timeout: 30_000 });
+        const rounds: { name: string; inp: number; why: string }[][] = [];
+        for (let round = 1; round <= ROUNDS; round += 1) {
+          await page.goto(path);
           await hydrated(page);
-          taps.push({ name: "the tab", ...(await tapInp(page, "the tab")) });
-        } else {
-          await forget(page);
-          await page.locator('[data-slot="bottom-nav"] button').first().tap();
-          const row = page.locator(`[data-slot="more-sheet"] a[href="${next}"]`);
-          await expect(row).toBeVisible();
-          taps.push({ name: "More", ...(await tapInp(page, "More")) });
-          await forget(page);
-          await row.tap();
-          await page.waitForURL((url) => url.pathname === next, { timeout: 30_000 });
-          await hydrated(page);
-          taps.push({ name: "the row", ...(await tapInp(page, "the row")) });
+          await expect(page.locator('[data-slot="loading-state"]')).toHaveCount(0);
+          const load = await read(page);
+          const bar = page.locator(`[data-slot="bottom-nav"] a[href="${next}"]`);
+          const taps: { name: string; inp: number; why: string }[] = [];
+          if ((await bar.count()) > 0) {
+            await forget(page);
+            await bar.first().tap();
+            await page.waitForURL((url) => url.pathname === next, { timeout: 30_000 });
+            await hydrated(page);
+            taps.push({ name: "the tab", ...(await tapInp(page, "the tab")) });
+          } else {
+            await forget(page);
+            await page.locator('[data-slot="bottom-nav"] button').first().tap();
+            const row = page.locator(`[data-slot="more-sheet"] a[href="${next}"]`);
+            await expect(row).toBeVisible();
+            taps.push({ name: "More", ...(await tapInp(page, "More")) });
+            await forget(page);
+            await row.tap();
+            await page.waitForURL((url) => url.pathname === next, { timeout: 30_000 });
+            await hydrated(page);
+            taps.push({ name: "the row", ...(await tapInp(page, "the row")) });
+          }
+          info.annotations.push({
+            type: "phone-inp",
+            description: `${path}: long tasks ${load.longTasks} (longest ${load.longestTask} ms, blocking ${load.blocking} ms); tap → ${next}: ${taps.map((tap) => `${tap.name} ${tap.inp} ms`).join(", ")} (CPU ×${CPU_SLOWDOWN})`,
+          });
+          for (const tap of taps) {
+            info.annotations.push({
+              type: "phone-inp why",
+              description: `${tap.name}: ${tap.why}`,
+            });
+          }
+          rounds.push(taps);
         }
-        info.annotations.push({
-          type: "phone-inp",
-          description: `${path}: long tasks ${load.longTasks} (longest ${load.longestTask} ms, blocking ${load.blocking} ms); tap → ${next}: ${taps.map((tap) => `${tap.name} ${tap.inp} ms`).join(", ")} (CPU ×${CPU_SLOWDOWN})`,
-        });
-        for (const tap of taps) {
-          info.annotations.push({ type: "phone-inp why", description: `${tap.name}: ${tap.why}` });
-        }
-        for (const tap of taps) {
-          expect(tap.inp, `${path} → ${next}: ${tap.name}'s INP (${tap.why})`).toBeLessThanOrEqual(
-            MAX_INP_MS,
-          );
+        for (const [index, { name }] of rounds[0]!.entries()) {
+          const same = rounds.map((taps) => taps[index]!);
+          const told = same.map((tap) => tap.inp).join(", ");
+          const middle = [...same].sort((a, b) => a.inp - b.inp)[Math.floor(ROUNDS / 2)]!;
+          expect(
+            middle.inp,
+            `${path} → ${next}: ${name}'s INP, the middle of ${told} ms (${middle.why})`,
+          ).toBeLessThanOrEqual(MAX_INP_MS);
         }
       });
     }

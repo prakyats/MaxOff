@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import { encryptToken } from "../src/core/drive/token-crypto";
-import { addISTDays, systemClock, todayIST } from "../src/core/time";
+import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time";
 
 import { E2E_DRIVE_TOKEN_KEY, FAKE_GOOGLE_URL } from "./fake-google-config";
 
@@ -14,12 +14,15 @@ import {
   expectNoHorizontalScroll,
   hydrated,
   memberIdOf,
+  removeTasksTitled,
+  rpcAs,
   runInstalled,
   serviceDelete,
   serviceInsert,
   serviceSelect,
   serviceUpdate,
   storageStateFor,
+  taskTypeId,
   USERS,
 } from "./helpers";
 
@@ -285,6 +288,57 @@ test.describe("with the studio's own Google app set up", () => {
     return row;
   };
 
+  const RECEIVED = "Drive settings received file";
+  test.afterAll(async () => removeTasksTitled(RECEIVED));
+
+  /** A file received by an upload link, in the connected account and still there: its id. */
+  async function receivedFile(): Promise<string> {
+    await removeTasksTitled(RECEIVED);
+    const { email, password } = USERS.owner;
+    const ownerId = await memberIdOf(email);
+    const org_id = await orgId();
+    const task_id = await rpcAs<string>(email, password, "task_create", {
+      title: RECEIVED,
+      description: null,
+      task_type_id: await taskTypeId("Normal"),
+      client_id: null,
+      priority: "medium",
+      due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
+      assignee_ids: [ownerId],
+      primary_owner_id: ownerId,
+      approving_admin_id: null,
+    });
+    const link_id = await rpcAs<string>(email, password, "upload_link_create", {
+      p_task_id: task_id,
+    });
+    const uploader = await serviceInsert<{ id: string }>("upload_uploaders", {
+      org_id,
+      link_id,
+      task_id,
+      name: "Sam",
+      name_key: "sam",
+      folder_name: "Sam",
+    });
+    const drive_file_id = `received-${task_id}`;
+    const there = { id: drive_file_id, name: "clip.mp4", size: 1_000, parents: ["fake-root"] };
+    await fake(`add/${encodeURIComponent(JSON.stringify(there))}`);
+    const { id } = await serviceInsert<{ id: string }>("upload_files", {
+      org_id,
+      link_id,
+      task_id,
+      uploader_id: uploader.id,
+      account_sub: "fake-account",
+      name: there.name,
+      size_bytes: there.size,
+      state: "done",
+      drive_file_id,
+      done_at: systemClock().toISOString(),
+      check_kind: "md5",
+      version: 1,
+    });
+    return id;
+  }
+
   test("asks for one reconnect, moves the same account, renews it through that app, and never goes back", async ({
     page,
   }) => {
@@ -348,13 +402,19 @@ test.describe("with the studio's own Google app set up", () => {
       root_folder_id: "fake-root",
     });
 
-    // Its access runs out: the renewal goes through the app that issued it.
+    // Its access runs out: the renewal goes through the app that issued it, once, for both halves of the
+    // daily check: the space, then the files received by link (one waits here, whoever ran before).
+    const received = await receivedFile();
     await serviceUpdate("drive_account?org_id=not.is.null", {
       token_expires_at: `${addISTDays(todayIST(), -1)}T00:00:00Z`,
     });
     const run = await page.request.post(`${own}/api/cron/drive-space-check`, { headers: CRON });
     expect(await run.json()).toMatchObject({ checked: 1, needsReconnect: 0, failed: [] });
     expect((await fake("state")).tokenCalls).toEqual([`sign-in ${OWN_APP}`, `renewal ${OWN_APP}`]);
+    const [looked] = await serviceSelect<{ state: string; drive_checked_at: string | null }>(
+      `upload_files?id=eq.${received}&select=state,drive_checked_at`,
+    );
+    expect(looked).toEqual({ state: "done", drive_checked_at: expect.any(String) });
 
     // A server without that app's settings can't renew it, says so, and offers no sign-in...
     await page.goto("/settings/drive");

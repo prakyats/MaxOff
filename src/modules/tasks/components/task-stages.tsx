@@ -9,7 +9,6 @@ import {
   PlusIcon,
   XIcon,
 } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useEffect, useOptimistic, useRef, useState } from "react";
 
 import { cn } from "@/core/lib/utils";
@@ -21,6 +20,7 @@ import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
+import { tapPart } from "@/core/ui/lazy/tap-part";
 import { moveItem } from "@/core/ui/reorder/reorder-math";
 import { DragHandle, ReorderItem, ReorderList } from "@/core/ui/reorder/reorder";
 import { type Reorder, useReorder } from "@/core/ui/reorder/use-reorder";
@@ -32,9 +32,8 @@ import type { ActingFor } from "../domain/task";
 import { StageMoveTrigger } from "./task-stage-move-trigger";
 
 /** Loaded on the first tap of Add stage, not with the page (4B review S12). */
-const AddStageDialog = dynamic(
-  () => import("./task-stage-dialog").then((module) => module.AddStageDialog),
-  { ssr: false },
+const AddStageDialog = tapPart(() =>
+  import("./task-stage-dialog").then((module) => module.AddStageDialog),
 );
 
 /** A stage as the page shows it: the tick's line is written on the server (IST, the pair). */

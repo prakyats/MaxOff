@@ -61,6 +61,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
+  --color-day-in: var(--day-in);
   --color-faint: var(--faint);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -224,6 +225,8 @@
   --danger-soft: #fdecec;
   --neutral: #62626a;
   --neutral-soft: #efefef;
+  /* The word "In" on a month's green day: the quiet grey is under 4.5:1 on that green. */
+  --day-in: #5a535f;
   --brand: #c42126;
   --brand-soft: #fdecec;
   /* Holiday green (DESIGN.md §4): 5:1 on the page and the card, so the date number reads. */
@@ -297,6 +300,7 @@
   --secondary-foreground: #ededee;
   --muted: #1f1f23;
   --muted-foreground: #9d9da5;
+  --day-in: #c4bec5;
   --accent: #1f1f23;
   --accent-foreground: #ededee;
   --brand-foreground: #0b0b0c;
@@ -1112,6 +1116,51 @@ html:has([data-slot="bulk-bar"]) {
       scroll-margin-bottom: calc(
         var(--app-bottom-nav-h) + var(--app-sticky-actions-h, 5rem) + 1rem +
           var(--app-safe-bottom) + var(--app-bands-h, 0px)
+      );
+    }
+  }
+}
+
+/* Going back with Shift+Tab on a laptop, what takes the focus stops below the top bar, and on the task
+ * page (its Work / Chat bar sticks there too) below that bar. Only the keyboard's focus: a press never
+ * moves the page. In `base`: a part's own `scroll-mt-*` still wins. */
+@layer base {
+  @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+    main :focus-visible {
+      scroll-margin-top: calc(var(--app-top-bar-h) + var(--focus-room, 0.5rem));
+    }
+    main :is([data-slot^="task-panel-"], [data-slot="task-now"]) {
+      --focus-room: 4.5rem;
+    }
+    /* The task page in two columns has no such bar, and its right side stands still: more room there
+     * would move the page at every Tab. */
+    @container (min-width: 50rem) {
+      main :is([data-slot^="task-panel-"], [data-slot="task-now"]) {
+        --focus-room: 0.5rem;
+      }
+    }
+    /* A long list's heading row sticks under the top bar (DataTable, from 1024 px). */
+    main tbody :focus-visible {
+      scroll-margin-top: calc(var(--app-top-bar-h) + 3.75rem);
+    }
+  }
+}
+
+/* A laptop zoomed until it has the phone's layout (a 1280 px screen at 200 %): Tab stops clear of the
+ * title bar above, and of the bottom bar and what floats over it below. A mouse or a trackpad only: a
+ * phone's own keyboard and fields keep the rules above. */
+@layer base {
+  @media (max-width: 767px) and (hover: hover) and (pointer: fine) {
+    main :focus-visible {
+      scroll-margin-block: calc(var(--app-page-header-h, 2.75rem) + 0.5rem)
+        calc(
+          var(--app-bottom-nav-h) + var(--app-sticky-actions-h, 0rem) + 0.5rem +
+            var(--app-safe-bottom) + var(--app-bands-h, 0px)
+        );
+    }
+    main:has([data-slot="page-actions"]) :focus-visible {
+      scroll-margin-bottom: calc(
+        var(--app-bottom-nav-h) + 4.5rem + var(--app-safe-bottom) + var(--app-bands-h, 0px)
       );
     }
   }

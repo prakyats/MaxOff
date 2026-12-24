@@ -2,6 +2,7 @@ import type { Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
+  actionId,
   expectBackStack,
   expectNoHorizontalScroll,
   hydrated,
@@ -32,7 +33,8 @@ const admin = USERS.admin;
 const owner = USERS.owner;
 const nameOf = (info: TestInfo, what: string) => `DB ${what} (${info.project.name})`;
 
-test.use({ storageState: storageStateFor("admin") });
+// A tap sent through the service worker never meets `page.route`, so its answer could not be lost.
+test.use({ storageState: storageStateFor("admin"), serviceWorkers: "block" });
 
 /** An Active client run by the seeded Admin. */
 async function workClient(name: string): Promise<string> {
@@ -230,8 +232,19 @@ test("Select mode shows the checkboxes, and each bulk edit changes the selected 
 
   // Set planned date.
   await edit("Set planned date…");
-  await sheet.getByLabel("Planned date").fill("2030-01-25");
+  await sheet.getByLabel("Planned date").fill("2030-01-24");
+  // Its answer is lost, and the date put right: Retry plans for the one on the screen.
+  const plan = actionId("src/modules/client-work/actions/bulk.ts", "planItems");
+  let lost = false;
+  await page.route("**/*", (route) => {
+    if (lost || route.request().headers()["next-action"] !== plan) return route.fallback();
+    lost = true;
+    return route.abort("internetdisconnected");
+  });
   await sheet.getByRole("button", { name: "Plan 2 deliverables" }).click();
+  await expect(sheet.locator('[data-slot="action-failed"]')).toBeVisible();
+  await sheet.getByLabel("Planned date").fill("2030-01-25");
+  await sheet.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByText("Planned 2 deliverables for Fri 25 Jan")).toBeVisible();
   await expect(sheet).toBeHidden();
   await expect

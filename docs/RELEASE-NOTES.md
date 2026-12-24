@@ -4,6 +4,139 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.25.0: Your answers of 24 December, and small things from the walks (`your-answers`)
+
+**Not released yet.** Two expand-only migrations, both of functions only. No new screen, no new permission.
+
+### What the Owner will notice
+- **New task on a laptop:** choose the type and type on. The cursor stands in Title by itself. The window opens and grows as it did.
+- **"Stuck" says what is true for work added during the month.** With no stage ticked yet, the days count from the start of the
+  month or from the day the deliverable was added, whichever is later. So there are fewer stuck, and smaller days, for work added
+  later: on Reports, Where work is stuck, Client work, a client's page and in the export for an AI. Work carried on from the month
+  before counts from the month's start, as before. A month already closed keeps its figures.
+- **The Calendar names somebody who has since left** on the days before they left, in the day and in the Week, as the Month does.
+- **A person's Month:** the line with their tasks counts exactly what its tap opens: every open task they are on, also as a helper,
+  none on hold. It can read higher than before, or lower.
+- **Reports: long names are whole** in Tasks by person and in the Month's list of people. The strip of days beside a name is a little narrower.
+- **Billing:** the line under Billing history is whole.
+- **A long sign-in email** on a person's card goes on at the @.
+- **A day somebody was in,** on their Month: the word "In" is easier to read.
+
+### What Admins will notice
+- **The reminder at 8 am on a deliverable's day** comes for Active clients only, no longer for a Paused or Inactive one.
+- **New project's form is there as you press the button.** It took up to half a second the first time.
+- **New task on a laptop,** and **"stuck"** on Reports and in a client's month, as above, and in
+  "Where your deliverables sit". Help said "3 working days" for stuck; it was always 3 days, and now says so.
+- **On a client that needs dates,** "+ Date" stands in the middle of its line.
+
+### What everybody will notice
+- **On a laptop the columns of Leave requests and Expenses** line up from one group to the next.
+- **With the keyboard alone** (Tab, Shift+Tab): what you stand on no longer hides under the top bar or a list's heading, and on Me the whole ring shows.
+
+**What the Crew will notice:** the columns on Leave requests and Expenses, on a laptop. Nothing they need to know.
+
+**After the release, on its own:** the next 8 am reminder follows the new rule. Nothing else runs.
+
+## v4.24.0: A weak signal, and Clear Late (`weak-signal-clear-late`)
+
+**Not released yet.** Two pieces in one release, so one walk covers both (24 Dec 2026): v7.0's first, "a weak signal, and nothing made twice"
+(planned as v4.23.0, a number that stays unused), and v7.2, "Clear Late, Stay until for any day, the days ahead". After v4.22.1.
+
+**What ships, a weak signal:**
+- **Back returns to your place in a list.** After noting a task, sending a message, or reading for more than half a minute,
+  going back put you at the top of the list. Now you are where you were, and so are the tabs at the bottom.
+- **Retry after a lost connection, on everything the team adds often:** a task, a task suggestion, a client, a contact, a
+  project, a deliverable, an expense claim and a chat message. If it was saved before the signal dropped, Retry finds it;
+  it is never made twice. Until now these said "it may or may not have been saved" and offered nothing. If the form was
+  changed in between, MaxOff says it was already saved with the first details, instead of pretending the new ones were.
+- **MaxOff never waits for ever.** When the database doesn't answer within 10 seconds, the form says so and keeps what was
+  typed, and a screen offers to try again.
+- **No button stays on "Saving…".** When the signal drops while something is saved, the button comes back, the form says
+  "Couldn't reach MaxOff", and what was typed is still there. About twenty forms and buttons waited for ever and could not be
+  closed (a project's details, a deliverable, dates, stages, templates, an upload link). As many taps said nothing (Restore, Undo,
+  Move up); they do now.
+- **An answer that breaks off halfway no longer takes the page away.** A form stays as it was, with its words, instead of
+  "This page couldn't load".
+- **What you type stays:** a Thresholds change typed straight after Save, or after a Save that was refused.
+- **A chat message that didn't get through says so:** "Not sent yet", where it stands in the conversation. Retry sends it, or
+  the next message takes it along, in the order they were written. (It said "Sending…" for as long as the task was open.)
+- **The line about a lost connection shows where you are.** In New task on a phone it came up under the buttons, out of
+  sight, so the tap seemed to do nothing.
+- **A slow screen says so.** When a screen is still grey after 8 seconds, a small line at the top says "Still loading" with
+  Retry. On most screens it never came: a task opened on a weak signal just stayed grey.
+- **Back asks before it loses what you typed** in a leave request, an expense claim, an extra work note, a new client, a
+  contact and the billing sheets: "Discard this claim?", with Keep editing. It works with no connection too: until now New task and
+  the other long forms could not be closed offline once something was typed.
+- **Most forms that got no answer say "It may already be saved"** when you close them, instead of "has not been saved", and the list
+  behind is read again. If it still looks old, pull it down on a phone, or reload the page on a laptop. While such a form is being sent, nothing closes it.
+- **Two quick backs always count as two.** On a busy phone the second one was sometimes lost, and the app stayed one screen
+  short.
+- **Back no longer seems to do nothing** after you left a task while it was still opening. On a busy phone the task was
+  sometimes noted in the history twice, so a later Back showed the same screen once more.
+- **After closing a form, one back is enough.** After "Discard" in New task, New project and the other long forms, after saving
+  a project's details, dates or stages, after Approve in a review sheet or Mark done in a ⋯ menu, and on a phone after picking
+  anything from a list in a form (a type, a category), the first back did nothing.
+- **Closing a form no longer stops the app on a weak signal.** When MaxOff comes back it reads the screen again. If that took
+  long, Back did not close an open form, "Discard" waited, and after a form's ✕ no tap was answered until it was done. (Opening
+  another page in that moment still waits: that is the next release.)
+- **Back while a form saves keeps what you typed.** Pressed twice, or once more after the save had failed, it left the page and
+  the words were gone.
+- **A tap right after closing a form goes where it says.** On a busy phone the arrow at the top could go back two pages, a tab
+  or a row do nothing, "End your day?" close by itself, and "Make it a task" leave you on the list instead of the new task.
+- **More, Sign out and a task's Work, Chat and Details answer the first tap,** also in the second before the page is ready.
+- **Help has a page on it** for every role: "When the signal is weak".
+
+**What ships, Clear Late and Stay until (the Owner's approved pictures, 23 Dec 2026):**
+- **Start day with no signal** (Admins, Crew): it says "No network, tap again." Nothing was sent, and nothing is sent later by itself.
+  If the start that gets through is late, the reason is filled in with when they first tried, by their phone's time. End day
+  says the same line.
+- **Clear Late** (Owner): such a day has "no network" beside the name and Clear Late in Approve's place, when the first try was in
+  time. One tap, with Undo. The day is then on time, still waits for Approve and joins "Approve n on time". The start and the
+  minutes stay in the record; Today, the month and the reports leave the Late out. A saved end-of-day report keeps it, marked.
+- **Stay until for any day** (Owner): from ⋯ on a person's page, today or up to 60 days ahead. A line on the page while one is set.
+  Refused on a day off, a holiday and leave, the afternoon off too; one of those added later leaves it unused.
+- **The days ahead** (Owner), in a person's month and End of day's month, can be read.
+
+**And one small mend:** Escape closes a window from the first moment it is there. Pressed in the instant a window opened from a ⋯
+menu, it was sometimes lost.
+
+**What the Crew will notice, a weak signal:** Back brings them to the same place in a list, and asks before it loses a leave request or a
+claim; Retry by the button after a lost connection; "Still loading" on a screen that is slow; and "Not sent yet" on a chat
+message that didn't get through.
+
+**What the Crew will notice, Start day and Stay until:** the line under Start day when there is no signal, the filled-in reason, an alert when they are asked to
+stay on a day ahead, and "Stay until 8 pm today" that morning. When a Late is cleared, the mark is gone; no alert. Two moments
+that used to start the day without a question now ask why when it is late by then: **Retry** under Start day after a tap that got
+no answer, and "Started working?" opened with no signal.
+
+**Under the hood:** three shared reads name the row they mean (security review of v2.0), and the two speed diagnostics
+answer a member at most 60 times a minute. New automatic checks: every one of these creates with its answer lost, and
+Start day, a leave request, Task Noted and Mark done, End day and an approval on a slow phone at Slow 4G.
+
+**Database:** four migrations that only add (`v70_security_hardening`, `v70_request_keys`, `v72_clear_late`,
+`v72_stay_until_any_day`). The app before this one runs on them unchanged. **After the release, on its own:** nothing runs.
+
+## v4.22.1: Windows come at once (`small-fixes`)
+
+**Not released yet.** Together with v4.22.0. No new screen. One small migration (`v75_refusals_not_counted`): it takes a morning job
+off the schedule that never ran live.
+
+- **"Edit task" and the other windows behind a ⋯ come at once.** The first time on a page the menu went, and for up to half a
+  second nothing was on the screen. Now the window is there before the menu is gone: a task's, a person's, a client's, a project's
+  and a deliverable's.
+- **On a slow laptop** such a window could open with no cursor in its field, so what you typed went nowhere until you clicked.
+  The cursor now stays in the field.
+- **On a laptop a list is as wide as its longest line.** All tasks' State filter broke "With the reviewers" and "Changes
+  requested" in two.
+- **A client's page** no longer moves a hair when who runs it comes in under the name (since v4.21.0).
+- **A sign-in that is over at that very moment** (a password reset, or a new one set elsewhere) says "Please sign in again." The form
+  came back empty, without a word.
+- **The daily Google Drive check** renewed its access twice when files from an upload link were waiting to be checked. It renews once.
+
+**What the Crew will notice:** nothing they need to know.
+
+**After the release, on its own:** nothing new runs. The rest is in the tests.
+
 ## v4.22.0: A shorter Me, Your information, and two-step sign-in (`phase-v75b`)
 
 **Not released yet.** Expand-only migrations. Two-step sign-in is **off** until the Owner turns it on: the release changes
@@ -21,8 +154,6 @@ nothing about how anybody signs in.
   Keep the key it shows you: a lost phone needs it. Each Admin chooses for themselves, in Me.
 - **A person's page → ⋯ → Reset two-step sign-in,** once they have set up a code: for a lost phone. Their old code stops working,
   and they are signed out on every device, alerts too. Only their password signs them in until they turn it on again.
-- **An alert the next morning when MaxOff said no to somebody more than 20 times in a day,** to pages they opened or buttons they
-  tapped: who, and how often. Often it is an old link.
 - **Your old links to Attendance and Claims** open Approvals, or Everyone today, instead of "No access".
 
 ### What Admins will notice
@@ -77,7 +208,6 @@ off is one tap in, with Back to the same place.
 Migrations `v416_due_today_reminder` and `v416_client_month_revenue` (both expand-only: a new kind of notice, and one
 Owner-only read of one client's month; no table, column or job). Old addresses still open: a client's Projects opens Work,
 its Brand opens About.
-
 ## v4.20.0: The calm People pages (`calm-people`)
 
 **Not released yet.** After v4.19.1. It ships on its own tag after its PR run, speed gate and the Owner's walk.

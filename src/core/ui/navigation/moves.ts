@@ -81,6 +81,10 @@ export interface TabMoveInput {
  * | home | tab | push |
  * | tab | another tab | replace |
  * | tab | home | back if home is beneath, else replace |
+ * | tab | itself | replace |
+ *
+ * **Itself** (v7.0): with its view in the address (`/calendar?view=week`) the plain address is another one,
+ * and pushed it stood on top of the same screen: the next back showed that screen once more.
  */
 export function tabMove({
   href,
@@ -91,7 +95,7 @@ export function tabMove({
   pushedFromHome,
 }: TabMoveInput): "push" | "replace" | "back" | null {
   if (!standalone || !topLevel.includes(href) || !topLevel.includes(pathname)) return null;
-  if (href === pathname) return null;
+  if (href === pathname) return "replace";
   if (href === home) return pushedFromHome ? "back" : "replace";
   return pathname === home ? "push" : "replace";
 }

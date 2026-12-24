@@ -1035,13 +1035,17 @@ test.describe("adding files (fake Google)", () => {
     await expect(note).toHaveText("Drive didn't move it to the trash yet.");
     await left.getByRole("button", { name: "Try again: v1 - photo2.jpg" }).click();
     await expect.poll(() => trashed("v1 - photo2.jpg")).toBe(true);
-    const [record] = await serviceSelect<{
-      state: string;
-      trashed_at: string | null;
-      cleanup: string | null;
-    }>(`handin_files?task_id=eq.${taskId}&name=eq.photo2.jpg&select=state,trashed_at,cleanup`);
-    expect(record).toMatchObject({ state: "left_out", cleanup: null });
-    expect(record?.trashed_at).not.toBeNull();
+    // The app writes it down a moment after Drive has moved the file.
+    await expect
+      .poll(async () => {
+        const [record] = await serviceSelect<{
+          state: string;
+          trashed_at: string | null;
+          cleanup: string | null;
+        }>(`handin_files?task_id=eq.${taskId}&name=eq.photo2.jpg&select=state,trashed_at,cleanup`);
+        return { ...record, trashed_at: record?.trashed_at != null };
+      })
+      .toEqual({ state: "left_out", trashed_at: true, cleanup: null });
     expect(await trashed("v1 - photo1.jpg")).toBe(false);
   });
 

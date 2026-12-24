@@ -514,6 +514,51 @@ test("by date: what is coming, the nearest first, then what is past; the ones ta
   await resetAttendanceAndLeave(memberId(info));
 });
 
+test("on a laptop the columns under Past are those under Coming up, however long a group's dates are", async ({
+  page,
+}, info) => {
+  test.skip(isPhone(info), "the columns are the laptop's; a phone's rows stand in lines");
+  await resetAttendanceAndLeave(memberId(info));
+  const put = (startDate: string, endDate: string) =>
+    serviceInsert("leave_requests", {
+      member_id: memberId(info),
+      type: "leave",
+      start_date: startDate,
+      end_date: endDate,
+      state: "approved",
+      source: "form",
+      decided_by: OWNER_ID,
+      decided_at: systemClock().toISOString(),
+    });
+  // One day ahead, and a past leave over the turn of a year: its dates name both years.
+  const year = Number(todayIST().slice(0, 4));
+  await put(inDays(5), inDays(5));
+  await put(`${year - 2}-12-30`, `${year - 1}-01-02`);
+
+  await signIn(page, person(info), PASSWORD);
+  await openLeave(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const groups = page.locator("main section");
+  await expect(groups.locator("h2")).toHaveText(["Coming up", "Past"]);
+  const lefts = (group: number) =>
+    groups
+      .nth(group)
+      .locator('[data-slot="leave-row"]')
+      .first()
+      .evaluate((node) => {
+        const dates = node.querySelector('[data-slot="leave-row-dates"]');
+        const cells = [
+          dates,
+          dates?.nextElementSibling,
+          node.querySelector(":scope svg:last-child"),
+        ];
+        cells.push(node.querySelector('[data-slot="leave-row-state"]'));
+        return cells.map((cell) => Math.round(cell?.getBoundingClientRect().left ?? -1));
+      });
+  expect(await lefts(1)).toEqual(await lefts(0));
+  await resetAttendanceAndLeave(memberId(info));
+});
+
 test("more than a page of leave: every page ends with all that was taken back, however many it holds", async ({
   page,
 }, info) => {

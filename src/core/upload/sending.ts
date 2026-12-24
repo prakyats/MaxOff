@@ -32,11 +32,11 @@ export function stopAllSending(): void {
  * Reads the page again (`router.refresh()`) when MaxOff itself wants to: a return to it, a notice, a
  * file's end. Next answers a read that fails, and one from a server updated since, by loading the whole
  * page, and every file on its way would stop with it. So while there are any, MaxOff is asked for its
- * version first; without an answer, or with another version, the page stays as it is. True once it is
- * being read.
+ * version first; without an answer, or with another version, the page stays as it is. `"always"`: asked
+ * first also with no files, for a read that follows a lost answer. True once it is being read.
  */
-export async function rereadPage(refresh: () => void): Promise<boolean> {
-  if (sending.size > 0 && !(await sameServerAnswers())) return false;
+export async function rereadPage(refresh: () => void, askFirst?: "always"): Promise<boolean> {
+  if ((askFirst || sending.size > 0) && !(await sameServerAnswers())) return false;
   refresh();
   return true;
 }

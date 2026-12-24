@@ -23,6 +23,8 @@ export type TeamMember = {
   invitedAt: string | null;
   joinedAt: string | null;
   createdAt: string;
+  /** When someone who left was deactivated: the Owner's reads only (`members`), absent elsewhere. */
+  deactivatedAt?: string | null;
   /**
    * Two-step sign-in (v7.5, ADR-0019), on a member's own row and on a person's page only: whether it is on for
    * them (never for Crew), whether they may turn it on themselves (an Admin's own row, while the Owner has it on),

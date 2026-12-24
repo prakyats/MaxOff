@@ -158,6 +158,45 @@ export function mergeMessages(
   return [...byId.values()].sort((a, b) => a.atMs - b.atMs || a.id.localeCompare(b.id));
 }
 
+/** One's own message from the tap on Send until the saved one is in the feed. */
+export type Outgoing = {
+  /** Its request key (v7.0): sent again with it, a message is never posted twice. */
+  key: string;
+  body: string;
+  /** The freelancer it is written for, or null. */
+  onBehalfOf: string | null;
+  /** When the newest message here was written, as it was sent: the saved one comes after it. */
+  afterMs: number;
+  /** The saved message, once the database has answered; null before, and when its answer was lost. */
+  savedId: string | null;
+};
+
+/**
+ * The messages to go on drawing once `messages` are here, oldest first: each gives way to its own
+ * saved one. One whose answer was lost may have been saved all the same, and come with the page:
+ * then it is one's own words, written after it was sent, so an "ok" from yesterday never stands
+ * for today's, nor one of two for both.
+ */
+export function stillOutgoing(
+  outgoing: readonly Outgoing[],
+  messages: readonly ChatMessage[],
+): Outgoing[] {
+  const here = new Set(messages.map((message) => message.id));
+  const taken = new Set(outgoing.map((mine) => mine.savedId));
+  return outgoing.filter((mine) => {
+    if (mine.savedId !== null) return !here.has(mine.savedId);
+    const saved = messages.find(
+      (message) =>
+        message.own &&
+        !taken.has(message.id) &&
+        message.atMs > mine.afterMs &&
+        message.body.trim() === mine.body.trim(),
+    );
+    if (saved) taken.add(saved.id);
+    return !saved;
+  });
+}
+
 /** The first unread message: by someone else, after the reader's last read. Null when none. */
 export function firstUnreadId(
   comments: readonly { id: string; authorId: string; createdAt: string }[],

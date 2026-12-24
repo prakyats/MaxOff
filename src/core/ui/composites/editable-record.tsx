@@ -6,9 +6,12 @@ import { toast } from "sonner";
 
 import type { Result } from "@/core/errors/result";
 import { cn } from "@/core/lib/utils";
+import { mayBeSaved } from "@/core/ui/action/network-error";
+import { isNetworkError } from "@/core/ui/action/stale-deploy";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
+import { mayBeSavedWords, useLook } from "@/core/ui/composites/leave-question";
 import { SectionCard, SectionHeading } from "@/core/ui/composites/page-section";
 import { StickyActions } from "@/core/ui/composites/sticky-actions";
 import { type ChangeSubject, describeChange, diffFields } from "@/core/ui/edit/changes";
@@ -203,6 +206,9 @@ export function EditableRecord<K extends string, V = undefined>({
   const leaving = useRef(false);
   // A navigation held by the leave guard, replayed once the changes are discarded.
   const pendingLeave = useRef<(() => void) | null>(null);
+  // The last save got no answer: what was changed may be saved (`ActionState.unanswered`).
+  const [unanswered, setUnanswered] = useState(false);
+  const readAgain = useLook();
 
   const names = fields.map((field) => field.name);
   const editing = mode !== "read";
@@ -247,7 +253,7 @@ export function EditableRecord<K extends string, V = undefined>({
   // Back in edit mode: nothing changed → leave edit mode; changes → ask first.
   const { isTop: isTopLayer } = useOverlayHistory(mode === "edit", () => {
     if (leaving.current) return;
-    if (dirty) {
+    if (dirty || unanswered) {
       askDiscard(null);
     } else {
       setMode("read");
@@ -263,6 +269,7 @@ export function EditableRecord<K extends string, V = undefined>({
     setDraft(current);
     setExtraBaseline(extra?.value);
     setExtraDraft(extra?.value);
+    setUnanswered(false);
     clearMessages();
     setMode("edit");
   }
@@ -274,7 +281,7 @@ export function EditableRecord<K extends string, V = undefined>({
   });
 
   function cancel() {
-    if (dirty) askDiscard(null);
+    if (dirty || unanswered) askDiscard(null);
     else toRead();
   }
 
@@ -298,7 +305,12 @@ export function EditableRecord<K extends string, V = undefined>({
   }, [mode, isTopLayer]);
 
   async function save(): Promise<boolean> {
-    const result = await onSave(draft, extraDraft as V);
+    const result = await onSave(draft, extraDraft as V).catch((error: unknown) => {
+      // Not after an update of MaxOff or an ended session: then nothing ran (`useAction`).
+      if (isNetworkError(error)) setUnanswered(true);
+      throw error;
+    });
+    setUnanswered((before) => mayBeSaved(result, before));
     if (result.ok) {
       toast.success(savedMessage);
       toRead();
@@ -500,7 +512,8 @@ export function EditableRecord<K extends string, V = undefined>({
       <ConfirmDialog
         open={mode === "confirm"}
         onOpenChange={(open) => {
-          if (!open && !leaving.current && mode === "confirm") setMode("edit");
+          // As it is now, not as it was drawn: saved meanwhile, it stays closed.
+          if (!open && !leaving.current) setMode((now) => (now === "confirm" ? "edit" : now));
         }}
         title="Save these changes?"
         confirmLabel="Save"
@@ -513,22 +526,32 @@ export function EditableRecord<K extends string, V = undefined>({
       </ConfirmDialog>
 
       <ConfirmDialog
-        destructive
+        leaves
         open={mode === "discard"}
         onOpenChange={(open) => {
           if (!open && !leaving.current && mode === "discard") {
             pendingLeave.current = null;
-            setMode("edit");
+            setMode((now) => (now === "discard" ? "edit" : now));
           }
         }}
-        title="Discard changes?"
-        description="What you changed here has not been saved."
-        confirmLabel="Discard changes"
+        {...(unanswered
+          ? mayBeSavedWords(true)
+          : {
+              destructive: true,
+              title: "Discard changes?",
+              description: "What you changed here has not been saved.",
+              confirmLabel: "Discard changes",
+            })}
         cancelLabel="Keep editing"
         onConfirm={() => {
           const resume = pendingLeave.current;
           pendingLeave.current = null;
-          toRead(resume ?? undefined);
+          // Read again once the way out has been taken: a sheet around it has closed, or a link has gone (then
+          // `rereadPage` leaves the page alone).
+          toRead(() => {
+            resume?.();
+            if (unanswered) readAgain();
+          });
           return true;
         }}
       />

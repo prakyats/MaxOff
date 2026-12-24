@@ -160,6 +160,59 @@ describe("the Crew on a day (v6.0)", () => {
     expect(crew.free.map((person) => person.name)).not.toContain("Asha");
   });
 
+  describe("who has since left the team (owner, 24 Dec 2026)", () => {
+    const BEFORE = "2026-11-13";
+    const span = (over: Partial<LeaveSource> = {}): LeaveSource => ({
+      memberId: "t",
+      type: "leave",
+      startDate: BEFORE,
+      endDate: NEXT,
+      pending: false,
+      ...over,
+    });
+    const source = (leave: LeaveSource[], scope: "owner" | "admin" = "owner") =>
+      buildCrew({
+        scope,
+        viewerId: scope === "owner" ? "o" : "n",
+        owner: OWNER,
+        people,
+        left: [{ id: "t", name: "Tara Pillai", leftOn: DAY }],
+        types,
+        nameOf: () => null,
+        fallbackColor: "#2563eb",
+        events: [],
+        leave,
+        availability: scope === "admin" ? [] : null,
+      })!;
+
+    it("the Owner's day names them on leave before they left, and nobody after", () => {
+      const crew = source([span()]);
+      const before = crewOn(crew, BEFORE);
+      expect(before.onLeave).toEqual([{ memberId: "t", name: "Tara Pillai", kind: "full" }]);
+      expect(everyoneAvailable(before)).toBe(false);
+      for (const date of [DAY, NEXT]) {
+        expect(crewOn(crew, date).onLeave).toEqual([]);
+        expect(everyoneAvailable(crewOn(crew, date))).toBe(true);
+      }
+    });
+
+    it("they are never free, never counted, and said as the Month says a request", () => {
+      const asked = crewOn(source([span({ pending: true })]), BEFORE);
+      expect(asked.requested).toEqual([{ memberId: "t", name: "Tara Pillai" }]);
+      expect(asked.people).toBe(people.length);
+      expect(asked.free.map((person) => person.name)).not.toContain("Tara Pillai");
+      const quiet = source([]);
+      expect(quiet.left).toBeUndefined();
+      expect(crewOn(quiet, BEFORE).free).toHaveLength(people.length);
+    });
+
+    it("an Admin's day never names them", () => {
+      const crew = source([span()], "admin");
+      expect(crew.left).toBeUndefined();
+      expect(crewOn(crew, BEFORE).onLeave).toEqual([]);
+    });
+  });
+
   it("two bookings of one person are two rows, in time order", () => {
     const crew = crewOn(
       admin([

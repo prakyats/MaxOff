@@ -101,8 +101,10 @@ describe("the Week's lines", () => {
 });
 
 describe("the Week's Free", () => {
-  const cell = (people: CrewDay["free"], of = 9) => {
-    const html = renderToStaticMarkup(<Week crew={{ ...crew, free: people, people: of }} />);
+  const cell = (people: CrewDay["free"], of = 9, away: Partial<CrewDay> = {}) => {
+    const html = renderToStaticMarkup(
+      <Week crew={{ ...crew, free: people, people: of, ...away }} />,
+    );
     return words(
       html
         .split('data-slot="calendar-week-free"')[1]!
@@ -116,7 +118,14 @@ describe("the Week's Free", () => {
     expect(cell(free("Asha Rao"))).toBe("Asha");
     expect(cell(free("Asha Rao", "Kiran Rao"))).toBe("Asha Kiran");
     expect(cell(free("Asha Rao", "Kiran Rao", "Joel Dsouza"))).toBe("3 free");
-    expect(cell(free("Asha Rao", "Kiran Rao"), 2)).toBe("All");
+    const none = { onLeave: [], requested: [] };
+    expect(cell(free("Asha Rao", "Kiran Rao"), 2, none)).toBe("All");
+  });
+
+  it('never says "All" beside someone away: who has since left can be, with everyone here free', () => {
+    const three = free("Asha Rao", "Kiran Rao", "Joel Dsouza");
+    expect(cell(three, 3)).toBe("3 free");
+    expect(cell(three, 3, { onLeave: [], requested: free("Meera Nair") })).toBe("3 free");
   });
 });
 

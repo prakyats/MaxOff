@@ -314,6 +314,7 @@ test.describe("task types, installed: back and large text", () => {
   }) => {
     await runInstalled(page);
     await page.goto("/settings");
+    await hydrated(page);
     await page.locator('[data-slot="settings-section"]').filter({ hasText: "Task types" }).click();
     const url = /\/settings\/task-types$/;
     await expect(page).toHaveURL(url);

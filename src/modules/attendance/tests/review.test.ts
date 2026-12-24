@@ -11,6 +11,9 @@ import {
   pendingShort,
   pendingLabel,
   pendingLate,
+  pendingTimes,
+  canClearLate,
+  withLateCleared,
   pendingOutcome,
   sortPending,
   isRoutineDay,
@@ -694,6 +697,69 @@ describe("pendingDayRows (L8: one row per person on the Owner's Today)", () => {
       { label: "Late", value: "1 h 35 min" },
     ]);
     expect(pendingLate(pending({}))).toEqual([]);
+  });
+});
+
+describe("v7.2: a Late their phone tried to avoid with no network", () => {
+  const TRIED = "2026-09-24T04:22:00Z"; // 9:52 am
+  const late = pending({
+    startedAt: "2026-09-24T04:52:00Z",
+    lateMinutes: 22,
+    lateReason: "No network. First tried 9:52 am (phone time)",
+    phoneTry: { triedAt: TRIED, clockOffSeconds: 2, inTime: true },
+  });
+
+  it("offers Clear Late only for a Late first tried in time", () => {
+    expect(canClearLate(late)).toBe(true);
+    expect(canClearLate({ ...late, phoneTry: null })).toBe(false);
+    expect(canClearLate({ ...late, lateMinutes: null })).toBe(false);
+    expect(
+      canClearLate({ ...late, phoneTry: { triedAt: TRIED, clockOffSeconds: 0, inTime: false } }),
+    ).toBe(false);
+  });
+
+  it("says both times in the panel, the phone's as the phone's", () => {
+    expect(pendingTimes(late)).toEqual([
+      { label: "First tried", value: "9:52 am, no network (phone time)" },
+      { label: "Started", value: "10:22 am · 22 min late" },
+    ]);
+  });
+
+  it("says their own reason when they wrote another, and how far their clock was off from 3 minutes", () => {
+    const off = (clockOffSeconds: number) =>
+      pendingTimes({
+        ...late,
+        lateReason: "Lift was stuck",
+        phoneTry: { triedAt: TRIED, clockOffSeconds, inTime: true },
+      });
+    expect(off(179).map((fact) => fact.label)).toEqual(["First tried", "Started", "Reason"]);
+    expect(off(-840)).toEqual([
+      { label: "First tried", value: "9:52 am, no network (phone time)" },
+      { label: "Their phone's clock", value: "14 min off" },
+      { label: "Started", value: "10:22 am · 22 min late" },
+      { label: "Reason", value: "“Lift was stuck”" },
+    ]);
+  });
+
+  it("without a try the panel reads as before", () => {
+    expect(pendingTimes({ ...late, phoneTry: null, lateReason: "Rain" })).toEqual([
+      { label: "Started", value: "10:22 am" },
+      { label: "Late", value: "22 min · “Rain”" },
+    ]);
+  });
+
+  it("cleared, the day is on time, joins the on-time days and says what it was", () => {
+    const day = withLateCleared(late);
+    expect(isRoutineDay(late, true)).toBe(false);
+    expect(isRoutineDay(day, true)).toBe(true);
+    expect(canClearLate(day)).toBe(false);
+    expect(pendingShort(late, late.workDate)).toBe("22 min late · Today");
+    expect(pendingShort(day, day.workDate)).toBe("Present · Today");
+    expect(pendingTimes(day)).toEqual([
+      { label: "First tried", value: "9:52 am, no network (phone time)" },
+      { label: "Started", value: "10:22 am" },
+      { label: "Late", value: "Cleared · was 22 min" },
+    ]);
   });
 });
 

@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -8,6 +7,7 @@ import type { FieldDefinition } from "@/core/custom-fields";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
 import { requestEdit } from "@/core/ui/edit/edit-requests";
+import { tapPart } from "@/core/ui/lazy/tap-part";
 
 import type { ItemListPeriods } from "../domain/periods";
 import type { ProjectState, Recurrence } from "../domain/types";
@@ -33,9 +33,8 @@ const loadDropdown = () =>
  * The menu's dialogs and sheets (the forms, the custom fields, the list editors) load after the
  * page, on the first pick, and stay mounted (ARCHITECTURE §19; the 7B review's S2).
  */
-const ProjectMenuLayers = dynamic(
-  () => import("./project-menu-layers").then((module) => module.ProjectMenuLayers),
-  { ssr: false },
+const ProjectMenuLayers = tapPart(() =>
+  import("./project-menu-layers").then((module) => module.ProjectMenuLayers),
 );
 
 type Layer = MenuLayer | null;

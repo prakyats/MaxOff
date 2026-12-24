@@ -1,12 +1,21 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 
 import type { Result, ResultError } from "@/core/errors";
 import { cn } from "@/core/lib/utils";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
+import { DiscardDraft, useDraftGuard } from "@/core/ui/composites/draft-guard";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { Button } from "@/core/ui/primitives/button";
@@ -162,35 +171,59 @@ export function BillingSheet({
   request: BillingSheetRequest;
   onClose: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const form = { onClose, onBusy: setBusy };
+  const sending = useRef(false);
+  const onSending = useCallback((now: boolean) => {
+    sending.current = now;
+  }, []);
+  const [unanswered, setUnanswered] = useState(false);
+  const form = { onClose, onSending, onUnanswered: setUnanswered };
+  const guard = useDraftGuard({ busy: sending, close: onClose, unanswered });
   return (
-    <Dialog open onOpenChange={(open) => (open || busy ? undefined : onClose())}>
-      <DialogContent data-slot="billing-sheet" data-kind={request.kind}>
-        {request.kind === "amount" ? <AmountForm request={request} {...form} /> : null}
-        {request.kind === "cycleAmount" ? <CycleAmountForm request={request} {...form} /> : null}
-        {request.kind === "category" ? <CategoryForm request={request} {...form} /> : null}
-        {request.kind === "price" ? <PriceForm request={request} {...form} /> : null}
-        {request.kind === "advance" ? <AdvanceForm request={request} {...form} /> : null}
-        {request.kind === "return" ? <ReturnForm request={request} {...form} /> : null}
-        {request.kind === "markBilled" ? <MarkBilledForm request={request} {...form} /> : null}
-        {request.kind === "markNotBilled" ? (
-          <MarkNotBilledForm request={request} {...form} />
-        ) : null}
-        {request.kind === "adjust" ? <AdjustForm request={request} {...form} /> : null}
-        {request.kind === "clearAdjust" ? <ClearAdjustForm request={request} {...form} /> : null}
-        {request.kind === "plannedValue" ? <PlannedValueForm request={request} {...form} /> : null}
-        {request.kind === "share" ? <ShareForm request={request} {...form} /> : null}
-        {request.kind === "markAll" ? <MarkAllForm request={request} {...form} /> : null}
-      </DialogContent>
-    </Dialog>
+    <CancelSheet value={guard.requestClose}>
+      <Dialog
+        open
+        asking={guard.asking}
+        onOpenChange={(open) => (open ? undefined : guard.requestClose())}
+      >
+        <DialogContent data-slot="billing-sheet" data-kind={request.kind} {...guard.fields}>
+          {request.kind === "amount" ? <AmountForm request={request} {...form} /> : null}
+          {request.kind === "cycleAmount" ? <CycleAmountForm request={request} {...form} /> : null}
+          {request.kind === "category" ? <CategoryForm request={request} {...form} /> : null}
+          {request.kind === "price" ? <PriceForm request={request} {...form} /> : null}
+          {request.kind === "advance" ? <AdvanceForm request={request} {...form} /> : null}
+          {request.kind === "return" ? <ReturnForm request={request} {...form} /> : null}
+          {request.kind === "markBilled" ? <MarkBilledForm request={request} {...form} /> : null}
+          {request.kind === "markNotBilled" ? (
+            <MarkNotBilledForm request={request} {...form} />
+          ) : null}
+          {request.kind === "adjust" ? <AdjustForm request={request} {...form} /> : null}
+          {request.kind === "clearAdjust" ? <ClearAdjustForm request={request} {...form} /> : null}
+          {request.kind === "plannedValue" ? (
+            <PlannedValueForm request={request} {...form} />
+          ) : null}
+          {request.kind === "share" ? <ShareForm request={request} {...form} /> : null}
+          {request.kind === "markAll" ? <MarkAllForm request={request} {...form} /> : null}
+        </DialogContent>
+      </Dialog>
+      <DiscardDraft
+        guard={guard}
+        what="change"
+        description="Nothing has been saved."
+        sendAgain={request.kind !== "advance"}
+      />
+    </CancelSheet>
   );
 }
+
+/** Cancel in every sheet's form, as back: it asks first when something was typed. */
+const CancelSheet = createContext(() => {});
 
 type FormProps<Kind extends BillingSheetRequest["kind"]> = {
   request: Extract<BillingSheetRequest, { kind: Kind }>;
   onClose: () => void;
-  onBusy: (busy: boolean) => void;
+  onSending: (sending: boolean) => void;
+  /** No answer came: it may be saved. */
+  onUnanswered: (unanswered: boolean) => void;
 };
 
 type FieldMessages = Record<string, string | undefined>;
@@ -208,14 +241,16 @@ function useSheetCommit({
   attempt,
   saved,
   onClose,
-  onBusy,
+  onSending,
+  onUnanswered,
   creates = false,
 }: {
   attempt: () => Attempt;
   /** The toast; worded from what the save answered when it depends on it ("2 marked billed"). */
   saved: string | ((data: unknown) => string);
   onClose: () => void;
-  onBusy: (busy: boolean) => void;
+  onSending: (sending: boolean) => void;
+  onUnanswered: (unanswered: boolean) => void;
   creates?: boolean;
 }) {
   const [fields, setFields] = useState<FieldMessages>({});
@@ -227,29 +262,27 @@ function useSheetCommit({
         setFields(now.fix);
         return;
       }
-      onBusy(true);
-      try {
-        setError(null);
-        const result = await now.request();
-        if (!result.ok) {
-          const refused = result.error.fieldErrors;
-          if (refused && Object.keys(refused).length > 0) {
-            setFields(
-              Object.fromEntries(Object.entries(refused).map(([key, list]) => [key, list[0]])),
-            );
-          } else {
-            setError(result.error);
-          }
-          return;
+      setError(null);
+      const result = await now.request();
+      if (!result.ok) {
+        const refused = result.error.fieldErrors;
+        if (refused && Object.keys(refused).length > 0) {
+          setFields(
+            Object.fromEntries(Object.entries(refused).map(([key, list]) => [key, list[0]])),
+          );
+        } else {
+          setError(result.error);
         }
-        toast.success(typeof saved === "string" ? saved : saved(result.data));
-        onClose();
-      } finally {
-        onBusy(false);
+        return result;
       }
+      toast.success(typeof saved === "string" ? saved : saved(result.data));
+      onClose();
+      return result;
     },
-    { creates },
+    { creates, onSending },
   );
+  const { unanswered } = action;
+  useEffect(() => onUnanswered(unanswered), [onUnanswered, unanswered]);
   const summary = error ? describeError(error) : null;
   return {
     action,
@@ -280,7 +313,6 @@ function SheetForm({
   submitLabel,
   pendingLabel,
   onSubmit,
-  onClose,
   children,
 }: {
   title: string;
@@ -291,10 +323,10 @@ function SheetForm({
   submitLabel: string;
   pendingLabel: string;
   onSubmit: () => void;
-  onClose: () => void;
   /** The fields; a sheet that only confirms has none. */
   children?: ReactNode;
 }) {
+  const cancel = use(CancelSheet);
   return (
     <form
       noValidate
@@ -322,7 +354,7 @@ function SheetForm({
         <Button
           type="button"
           variant="secondary"
-          onClick={onClose}
+          onClick={cancel}
           disabled={action.pending}
           data-dismiss=""
         >
@@ -386,12 +418,13 @@ function RupeeField({
 
 const asText = (amount: number | null): string => (amount === null ? "" : String(amount));
 
-function AmountForm({ request, onClose, onBusy }: FormProps<"amount">) {
+function AmountForm({ request, onClose, onSending, onUnanswered }: FormProps<"amount">) {
   const [text, setText] = useState(asText(request.current));
   const commit = useSheetCommit({
     saved: "Amount saved",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => {
       const entry = parseWholeRupees(text);
       if (!entry.ok) return { fix: { amount: entry.message } };
@@ -409,7 +442,6 @@ function AmountForm({ request, onClose, onBusy }: FormProps<"amount">) {
       action={commit.action}
       submitLabel="Save amount"
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     >
       <RupeeField
@@ -428,12 +460,13 @@ function AmountForm({ request, onClose, onBusy }: FormProps<"amount">) {
 }
 
 /** One earlier cycle's amount, alone (Q1): the project's amount and other cycles stay. */
-function CycleAmountForm({ request, onClose, onBusy }: FormProps<"cycleAmount">) {
+function CycleAmountForm({ request, onClose, onSending, onUnanswered }: FormProps<"cycleAmount">) {
   const [text, setText] = useState("");
   const commit = useSheetCommit({
     saved: "Amount saved",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => {
       const entry = parseWholeRupees(text);
       if (!entry.ok) return { fix: { amount: entry.message } };
@@ -451,7 +484,6 @@ function CycleAmountForm({ request, onClose, onBusy }: FormProps<"cycleAmount">)
       action={commit.action}
       submitLabel="Save amount"
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     >
       <RupeeField
@@ -475,12 +507,13 @@ const CATEGORY_HINTS: Record<BillingCategory, string> = {
   additional_work: "Extra work outside the usual plan",
 };
 
-function CategoryForm({ request, onClose, onBusy }: FormProps<"category">) {
+function CategoryForm({ request, onClose, onSending, onUnanswered }: FormProps<"category">) {
   const [category, setCategory] = useState<BillingCategory>(request.current);
   const commit = useSheetCommit({
     saved: "Category saved",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => ({
       request: () => setProjectCategory({ projectId: request.projectId, category }),
     }),
@@ -493,7 +526,6 @@ function CategoryForm({ request, onClose, onBusy }: FormProps<"category">) {
       action={commit.action}
       submitLabel="Save category"
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     >
       <fieldset className="flex flex-col gap-2" data-slot="billing-category-choice">
@@ -528,12 +560,13 @@ function CategoryForm({ request, onClose, onBusy }: FormProps<"category">) {
   );
 }
 
-function PriceForm({ request, onClose, onBusy }: FormProps<"price">) {
+function PriceForm({ request, onClose, onSending, onUnanswered }: FormProps<"price">) {
   const [text, setText] = useState(asText(request.current));
   const commit = useSheetCommit({
     saved: "Price saved",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => {
       const entry = parseWholeRupees(text);
       if (!entry.ok) return { fix: { price: entry.message } };
@@ -554,7 +587,6 @@ function PriceForm({ request, onClose, onBusy }: FormProps<"price">) {
       action={commit.action}
       submitLabel="Save price"
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     >
       <RupeeField
@@ -610,7 +642,7 @@ function NoteField({
   );
 }
 
-function AdvanceForm({ request, onClose, onBusy }: FormProps<"advance">) {
+function AdvanceForm({ request, onClose, onSending, onUnanswered }: FormProps<"advance">) {
   const [text, setText] = useState("");
   const [receivedOn, setReceivedOn] = useState(request.today);
   const [note, setNote] = useState("");
@@ -618,7 +650,8 @@ function AdvanceForm({ request, onClose, onBusy }: FormProps<"advance">) {
   const commit = useSheetCommit({
     saved: "Advance recorded",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     creates: true,
     attempt: () => {
       const entry = parseWholeRupees(text, { positive: true });
@@ -641,7 +674,6 @@ function AdvanceForm({ request, onClose, onBusy }: FormProps<"advance">) {
       action={commit.action}
       submitLabel="Record advance"
       pendingLabel="Recording…"
-      onClose={onClose}
       onSubmit={commit.submit}
     >
       <RupeeField
@@ -682,13 +714,14 @@ function AdvanceForm({ request, onClose, onBusy }: FormProps<"advance">) {
   );
 }
 
-function ReturnForm({ request, onClose, onBusy }: FormProps<"return">) {
+function ReturnForm({ request, onClose, onSending, onUnanswered }: FormProps<"return">) {
   const [returnedOn, setReturnedOn] = useState(request.today);
   const [note, setNote] = useState("");
   const commit = useSheetCommit({
     saved: "Advance marked returned",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => {
       const day = dayProblem(returnedOn, request.today, request.receivedOn);
       if (day) return { fix: { returnedOn: day } };
@@ -704,7 +737,6 @@ function ReturnForm({ request, onClose, onBusy }: FormProps<"return">) {
       action={commit.action}
       submitLabel="Mark returned"
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     >
       <FormField label="Date returned" error={commit.fields.returnedOn}>
@@ -744,13 +776,14 @@ function noteProblem(note: string): string | undefined {
 }
 
 /** Billed on a day (today by default, never in the future), with an optional note. */
-function MarkBilledForm({ request, onClose, onBusy }: FormProps<"markBilled">) {
+function MarkBilledForm({ request, onClose, onSending, onUnanswered }: FormProps<"markBilled">) {
   const [billedOn, setBilledOn] = useState(request.today);
   const [note, setNote] = useState("");
   const commit = useSheetCommit({
     saved: "Marked billed",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => {
       const day = dayProblem(billedOn, request.today);
       if (day) return { fix: { billedOn: day } };
@@ -765,7 +798,6 @@ function MarkBilledForm({ request, onClose, onBusy }: FormProps<"markBilled">) {
       action={commit.action}
       submitLabel="Mark billed"
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     >
       <FormField label="Date billed" error={commit.fields.billedOn}>
@@ -796,11 +828,17 @@ function MarkBilledForm({ request, onClose, onBusy }: FormProps<"markBilled">) {
   );
 }
 
-function MarkNotBilledForm({ request, onClose, onBusy }: FormProps<"markNotBilled">) {
+function MarkNotBilledForm({
+  request,
+  onClose,
+  onSending,
+  onUnanswered,
+}: FormProps<"markNotBilled">) {
   const commit = useSheetCommit({
     saved: "Marked not billed",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => ({ request: () => markNotBilled({ cycleId: request.cycleId }) }),
   });
   return (
@@ -811,7 +849,6 @@ function MarkNotBilledForm({ request, onClose, onBusy }: FormProps<"markNotBille
       action={commit.action}
       submitLabel="Mark not billed"
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     />
   );
@@ -820,13 +857,14 @@ function MarkNotBilledForm({ request, onClose, onBusy }: FormProps<"markNotBille
 const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The Owner's own Achieved, in whole rupees, with the note saying why. */
-function AdjustForm({ request, onClose, onBusy }: FormProps<"adjust">) {
+function AdjustForm({ request, onClose, onSending, onUnanswered }: FormProps<"adjust">) {
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const commit = useSheetCommit({
     saved: "Achieved adjusted",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => {
       const entry = parseWholeRupees(text);
       const why = noteProblem(note);
@@ -853,7 +891,6 @@ function AdjustForm({ request, onClose, onBusy }: FormProps<"adjust">) {
       action={commit.action}
       submitLabel="Save adjustment"
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     >
       <RupeeField
@@ -881,12 +918,13 @@ function AdjustForm({ request, onClose, onBusy }: FormProps<"adjust">) {
   );
 }
 
-function ClearAdjustForm({ request, onClose, onBusy }: FormProps<"clearAdjust">) {
+function ClearAdjustForm({ request, onClose, onSending, onUnanswered }: FormProps<"clearAdjust">) {
   const [note, setNote] = useState("");
   const commit = useSheetCommit({
     saved: "Back to calculated",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => {
       const why = noteProblem(note);
       if (why) return { fix: { note: why } };
@@ -903,7 +941,6 @@ function ClearAdjustForm({ request, onClose, onBusy }: FormProps<"clearAdjust">)
       action={commit.action}
       submitLabel="Back to calculated"
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     >
       <NoteField
@@ -921,12 +958,18 @@ function ClearAdjustForm({ request, onClose, onBusy }: FormProps<"clearAdjust">)
 }
 
 /** A planned deliverable's own value, off the top of the cycle's amount. */
-function PlannedValueForm({ request, onClose, onBusy }: FormProps<"plannedValue">) {
+function PlannedValueForm({
+  request,
+  onClose,
+  onSending,
+  onUnanswered,
+}: FormProps<"plannedValue">) {
   const [text, setText] = useState(asText(request.current));
   const commit = useSheetCommit({
     saved: "Value saved",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => {
       const entry = parseWholeRupees(text);
       if (!entry.ok) return { fix: { value: entry.message } };
@@ -942,7 +985,6 @@ function PlannedValueForm({ request, onClose, onBusy }: FormProps<"plannedValue"
       action={commit.action}
       submitLabel="Save value"
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     >
       <RupeeField
@@ -961,11 +1003,12 @@ function PlannedValueForm({ request, onClose, onBusy }: FormProps<"plannedValue"
 }
 
 /** Back to the even share: the deliverable's own value is cleared. */
-function ShareForm({ request, onClose, onBusy }: FormProps<"share">) {
+function ShareForm({ request, onClose, onSending, onUnanswered }: FormProps<"share">) {
   const commit = useSheetCommit({
     saved: "Back to its share",
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => ({ request: () => setPlannedValue({ itemId: request.itemId, value: null }) }),
   });
   return (
@@ -982,7 +1025,6 @@ function ShareForm({ request, onClose, onBusy }: FormProps<"share">) {
       action={commit.action}
       submitLabel="Back to share"
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     />
   );
@@ -1002,13 +1044,14 @@ function markedText(data: unknown, fallback: number): string {
  * bill (no "No amount set", no ₹0 "Not billable"), on one day. A line billed on another screen
  * since the page was drawn is left as it is, so the toast says how many were really marked.
  */
-function MarkAllForm({ request, onClose, onBusy }: FormProps<"markAll">) {
+function MarkAllForm({ request, onClose, onSending, onUnanswered }: FormProps<"markAll">) {
   const [billedOn, setBilledOn] = useState(request.today);
   const count = request.cycleIds.length;
   const commit = useSheetCommit({
     saved: (data) => markedText(data, count),
     onClose,
-    onBusy,
+    onSending,
+    onUnanswered,
     attempt: () => {
       const day = dayProblem(billedOn, request.today);
       if (day) return { fix: { billedOn: day } };
@@ -1024,7 +1067,6 @@ function MarkAllForm({ request, onClose, onBusy }: FormProps<"markAll">) {
       action={commit.action}
       submitLabel={count === 1 ? "Mark 1 billed" : `Mark ${count} billed`}
       pendingLabel="Saving…"
-      onClose={onClose}
       onSubmit={commit.submit}
     >
       <FormField label="Date billed" error={commit.fields.billedOn}>

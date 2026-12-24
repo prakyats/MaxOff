@@ -9,6 +9,7 @@ import {
   NAV_TRACK_START,
   navigationDone,
   type NavTrack,
+  stillArriving,
   trackBegin,
   trackCommit,
   trackFetch,
@@ -167,6 +168,27 @@ describe("navigationDone (when the bar and data-nav-pending end, §14.2 i): ever
     expect(navigationDone(at(refresh))).toBe(false);
     expect(navigationDone(at(trackSettle(refresh, "/my-day", false)))).toBe(true);
     expect(navigationDone(start)).toBe(false);
+  });
+});
+
+describe("stillArriving (the slow line on a screen the router has already moved to, §14.2 i)", () => {
+  const landed = { answering: true, outlined: true, unchanged: false };
+
+  it("while the answer is coming in and part of the screen is an outline", () => {
+    expect(stillArriving(landed)).toBe(true);
+  });
+
+  it("while the answer is coming in and the screen left is still the one drawn", () => {
+    expect(stillArriving({ ...landed, outlined: false, unchanged: true })).toBe(true);
+  });
+
+  it("not on a whole screen whose answer goes on (a list for a form not yet open)", () => {
+    expect(stillArriving({ ...landed, outlined: false })).toBe(false);
+  });
+
+  it("not once the answer is in or has failed: an outline left is a part that loads on its own", () => {
+    expect(stillArriving({ ...landed, answering: false })).toBe(false);
+    expect(stillArriving({ answering: false, outlined: false, unchanged: true })).toBe(false);
   });
 });
 
