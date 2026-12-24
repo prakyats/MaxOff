@@ -42,7 +42,7 @@ export async function open(page: Page, path: string): Promise<void> {
 const say = (line: string) => process.stdout.write(`walk: ${line}\n`);
 
 /** The walk's own Admin, made once and used again by every later walk. */
-const ADMIN = { email: "walk-two-step@maxoff.invalid", name: "Walk Two-step" };
+export const ADMIN = { email: "walk-two-step@maxoff.invalid", name: "Walk Two-step" };
 
 /**
  * Two-step sign-in from off to off, as the Owner, with an Admin of the walk's own (`v75b.walk.ts`, and alone in
@@ -114,6 +114,8 @@ export async function fromOffToOff(
     }
   };
   try {
+    // The first page of a preview nobody has used for a while starts the Worker: that is not a sign-in's time.
+    await open(page, "/today");
     const before = await newDevice();
     await signIn(before, "signed in before the switch");
     await expect(before).toHaveURL(/\/today$/);
@@ -301,7 +303,11 @@ type Service = ReturnType<typeof stagingClients>["service"];
 type Caller = Awaited<ReturnType<typeof caller>>;
 
 /** The walk's own Admin, signed up and active, with this password. */
-async function walkAdmin(service: Service, owner: Caller, password: string): Promise<string> {
+export async function walkAdmin(
+  service: Service,
+  owner: Caller,
+  password: string,
+): Promise<string> {
   const { data: rows } = await service
     .from("members")
     .select("id, status")
@@ -345,7 +351,7 @@ async function walkAdmin(service: Service, owner: Caller, password: string): Pro
 }
 
 /** The walk's member as the database sees them: this browser's own session, read when it is used. */
-async function caller(page: Page) {
+export async function caller(page: Page) {
   const session = async () => {
     const parts = (await page.context().cookies())
       .filter((cookie) => /^sb-.*-auth-token(\.\d+)?$/.test(cookie.name))
