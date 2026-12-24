@@ -23,6 +23,7 @@ import {
   storageStateFor,
   taskTypeId,
   USERS,
+  withoutLiveUpdates,
 } from "./helpers";
 import { ranBetween, watchLateFrames } from "./late-frames";
 
@@ -337,6 +338,24 @@ function keptAddresses(page: Page): Promise<string[]> {
     const cache = await caches.open(name);
     return (await cache.keys()).map((request) => new URL(request.url).pathname);
   }, SHELL_CACHE);
+}
+
+/**
+ * From here on nothing of a task's page is ready ahead of a tap, as in the first moment on a phone that
+ * never opened one: the worker's outline is gone, and a prefetch of a task gets no answer.
+ */
+async function withoutTaskOutlines(page: Page, context: BrowserContext): Promise<void> {
+  await context.route(/\/tasks\/[0-9a-f-]{36}/, (route) =>
+    route.request().headers()["next-router-prefetch"] ? undefined : route.fallback(),
+  );
+  await page.evaluate(
+    async ([name, path]) => {
+      const cache = await caches.open(name!);
+      for (const request of await cache.keys())
+        if (new URL(request.url).pathname === path) await cache.delete(request);
+    },
+    [SHELL_CACHE, SHELL_TASK_KEY],
+  );
 }
 
 /** Every key the worker keeps, as "path segment=… tree=…" (the tree decoded), for a red's report. */
@@ -905,6 +924,9 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
             .toBeGreaterThanOrEqual(2);
 
           await coldWorker(context, baseURL!);
+          // The router must have nothing to draw, or the task's own page is there at once and not the
+          // app's copy. (A live re-read still out did that until v7.1; a tap no longer waits for one.)
+          await withoutTaskOutlines(page, context);
           // Reopened on home, then Tasks through its tab: the bar remembers it pushed Tasks over
           // home, so its home tab then goes back (the case a left-behind entry breaks).
           await page.goto(USERS[role].home);
@@ -913,23 +935,7 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
           await expect(page).toHaveURL(/\/tasks$/, { timeout: COLD_MS * 4 });
           await expect(row).toBeVisible({ timeout: COLD_MS * 4 });
           await row.scrollIntoViewIfNeeded();
-          await expect(page.locator("html")).toHaveAttribute("data-live", "on", {
-            timeout: COLD_MS * 4,
-          });
           const entryAtTasks = await page.evaluate(() => navigation.currentEntry?.index);
-          const refreshed = page.waitForRequest(
-            (request) => {
-              const headers = request.headers();
-              return (
-                headers.rsc === "1" &&
-                !headers["next-router-prefetch"] &&
-                new URL(request.url()).pathname === "/tasks"
-              );
-            },
-            { timeout: COLD_MS * 4 },
-          );
-          await notify(person?.email ?? OWNER.email);
-          await refreshed;
           expectInstant(
             `task row, then ${leave}`,
             await tapUntilSkeleton(row, '[data-slot="tap-skeleton"] [data-slot="loading-task"]'),
@@ -987,6 +993,8 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
             await prep.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
             await prep.close();
             await runInstalled(page);
+            // Nobody's change reads the list again, or a task that is gone goes from under the finger.
+            await withoutLiveUpdates(page);
             await watchLateFrames(page);
             await page.goto("/tasks");
             await hydrated(page);
@@ -998,34 +1006,19 @@ test.describe("a tap on a cold Worker shows its skeleton at once, every role", (
             await expect(row).toBeInViewport();
 
             await coldWorker(context, baseURL!);
+            await withoutTaskOutlines(page, context);
             await page.goto(USERS.owner.home);
             await hydrated(page);
             await page.locator('[data-slot="bottom-nav"] a[href="/tasks"]').click();
             await expect(page).toHaveURL(/\/tasks$/, { timeout: COLD_MS * 4 });
             await expect(row).toBeVisible({ timeout: COLD_MS * 4 });
             await row.scrollIntoViewIfNeeded();
-            await expect(page.locator("html")).toHaveAttribute("data-live", "on", {
-              timeout: COLD_MS * 4,
-            });
             const failing =
               session === null
                 ? null
                 : await holdReads("/rest/v1/rpc/task_page", session, "jwt-expired");
             try {
               if (ending === "is gone") await removeTasksTitled(title);
-              const refreshed = page.waitForRequest(
-                (request) => {
-                  const headers = request.headers();
-                  return (
-                    headers.rsc === "1" &&
-                    !headers["next-router-prefetch"] &&
-                    new URL(request.url()).pathname === "/tasks"
-                  );
-                },
-                { timeout: COLD_MS * 4 },
-              );
-              await notify(OWNER.email);
-              await refreshed;
               expectInstant(
                 `task row that ${ending}`,
                 await tapUntilSkeleton(

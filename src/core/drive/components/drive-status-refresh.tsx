@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { unasked } from "@/core/ui/navigation/reread";
+
 /**
  * Keeps Settings → Google Drive true when the Owner comes back to it (v4.0 walk, 26 Nov): a tab
  * left open while Google's consent ran in another tab, and a page brought back from the
@@ -14,10 +16,10 @@ export function DriveStatusRefresh() {
   const router = useRouter();
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === "visible") router.refresh();
+      if (document.visibilityState === "visible") unasked(() => router.refresh(), "here");
     };
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) router.refresh();
+      if (event.persisted) unasked(() => router.refresh(), "here");
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onPageShow);

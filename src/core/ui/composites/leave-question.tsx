@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
+import { unasked } from "@/core/ui/navigation/reread";
 import { rereadPage } from "@/core/upload/sending";
 
 import { ConfirmDialog } from "./confirm-dialog";
@@ -13,7 +14,7 @@ import { ConfirmDialog } from "./confirm-dialog";
  */
 export function useLook(): () => void {
   const router = useRouter();
-  return () => void rereadPage(() => router.refresh(), "always");
+  return () => void rereadPage(() => unasked(() => router.refresh(), "here"), "always");
 }
 
 /** Closes a form for good; one whose last send got no answer reads the screen again. */

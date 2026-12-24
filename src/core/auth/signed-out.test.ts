@@ -30,7 +30,6 @@ const KEEPS_ITS_SCREEN: Readonly<Record<string, readonly string[]>> = {
     "core/ui/composites/try-again.tsx",
     "core/ui/shell/pull-to-refresh.tsx",
     "modules/calendar/components/calendar-screen.tsx",
-    "core/ui/composites/read-again.tsx",
   ],
   "it is useAction, or shows inside one": [
     "core/ui/action/use-action.ts",

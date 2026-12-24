@@ -4,6 +4,28 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v7.1: every tap and every Back answers at once
+
+**Not released yet.** The second release of v7.0 "Reliable anywhere" (`phase-v71`), right after the first. Ships on its own tag, after its PR
+run, the speed gate and the Owner's walk (`docs/handoff/v7.1-owner-walk-script.md`).
+
+**What ships:**
+- **A tap or Back never waits for MaxOff to read the screen again.** It does that when you come back to the app, when somebody
+  changes something and after you save. On a weak signal a tapped link then showed nothing, and Back kept the old screen, until
+  it was done. Now both go at once.
+- **When that gets no answer, nothing on the screen changes.** The whole page used to load again, or the offline page came, and
+  what you had typed was gone. Now MaxOff asks again by itself, and at once when the signal is back.
+- **Back never stays on a grey list.** Opened from a filtered list in the moment it was being read again, a page's Back could
+  stay on the list's loading picture until you went elsewhere.
+- **Pulling down without a signal says so:** "Couldn't reach MaxOff. Check your connection and try again."
+- **Approve keeps an early tap, and so does opening a request** (Today and Approvals). On a slow phone they stand there for most of a second
+  before they work, and a tap in it did nothing. An Approve still waits its 6 seconds with Undo, and if the item was changed or
+  decided in that moment, nothing is approved. The last tap counts: Approve and then the request's own line opens it and approves nothing.
+
+**What the Crew will notice:** nothing to learn. On a weak signal the app no longer stands still.
+
+**After the release, on its own:** nothing runs. No migration.
+
 ## v4.23.0: A weak signal, and nothing made twice (v7.0, `phase-v70b`)
 
 **Not released yet.** The first release of v7.0 "Reliable anywhere", after v4.22.0. It ships on its own tag, after its PR run, the speed

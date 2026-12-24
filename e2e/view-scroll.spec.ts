@@ -277,56 +277,52 @@ test("a view switch, then a live refresh while a layer closes: the page stays, o
 });
 
 /**
- * A view switch, then two live refreshes that overlap (two notifications close together; on CI,
- * another spec's notification for the shared Owner). Whichever answers first, the other's tree
- * has changed the router's by then, so Next drops a seeded retry; refreshing again from the stale
- * tree made two mismatches in a row and a full load. With the patch's option A2 (owner, 1 Dec)
- * the dropped retry is let go: the newer refresh stands in for it. Each refresh is read by the
- * server when it goes out and handed back when the test says, the first before the Crew member
- * notes the task, the second after: in either order the screen ends on the newer data (noted, no
- * "Not noted" dot), never the stale one.
+ * A view switch, then two live changes close together (two notifications; on CI, another spec's for
+ * the shared Owner). Until v7.1 both re-reads were out at once, and whichever answered first, the
+ * other's tree had changed the router's by then: two mismatches in a row and a full load, which the
+ * Next patch's option A2 (owner, 1 Dec) lets go. Now the app lets the first finish and asks for the
+ * second then (ADR-0022). The first is read by the server before the Crew member notes the task and is
+ * handed back once the second change has been made: the screen must end on the newer data ("Noted"),
+ * with the page, its view and its address as they were.
  */
-for (const order of ["first", "second"] as const) {
-  test(`a view switch, then two live refreshes that overlap (the ${order} answers first): the page stays, on its view, with the newer data`, async ({
-    page,
-  }, info) => {
-    test.skip(laptop(info), "the phone's views (Details is a view on a phone)");
-    const title = `Two live refreshes ${order} ${info.project.name}`;
-    const taskId = await longTask(info, title, 56);
-    await page.goto(`/tasks/${taskId}`);
-    await hydrated(page);
-    await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
-    await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+test("a view switch, then a second live change while the first is being read: the page stays, on its view, with the newer data", async ({
+  page,
+}, info) => {
+  test.skip(laptop(info), "the phone's views (Details is a view on a phone)");
+  const title = `Two live changes ${info.project.name}`;
+  const taskId = await longTask(info, title, 56);
+  await page.goto(`/tasks/${taskId}`);
+  await hydrated(page);
+  await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
+  await expect(page.locator("html")).toHaveAttribute("data-live", "on");
 
-    await tab(page, "details").click();
+  await tab(page, "details").click();
+  await expect(panel(page, "details")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
+  await expect(panel(page, "details")).toContainText("Not noted");
+
+  const fetches = watchScreenFetches(page);
+  const refreshes = await holdRefreshes(page, `/tasks/${taskId}`, 2);
+  const ids = [await notifyOwner(`${title} first`)];
+  try {
+    await refreshes.read(1);
+    await rpcAs(staffOf(info), PASSWORD, "task_acknowledge", { task_id: taskId });
+    ids.push(await notifyOwner(`${title} second`));
+    await refreshes.answer(0);
+    // Asked for by itself once the first is drawn, however early its change was heard.
+    await refreshes.read(2);
+    await refreshes.answer(1);
+    await expect(page.locator("html")).not.toHaveAttribute("data-nav-pending");
+    await refreshSettled(page, fetches, 1);
     await expect(panel(page, "details")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
-    await expect(panel(page, "details")).toContainText("Not noted");
-
-    const fetches = watchScreenFetches(page);
-    const refreshes = await holdRefreshes(page, `/tasks/${taskId}`, 2);
-    const ids = [await notifyOwner(`${title} first`)];
-    try {
-      // The first refresh is read before the Crew member notes the task; the second, after.
-      await refreshes.read(1);
-      await rpcAs(staffOf(info), PASSWORD, "task_acknowledge", { task_id: taskId });
-      ids.push(await notifyOwner(`${title} second`));
-      await refreshes.read(2);
-      const [early, late] = order === "first" ? [0, 1] : [1, 0];
-      await refreshes.answer(early);
-      await refreshes.answer(late);
-      await expect(page.locator("html")).not.toHaveAttribute("data-nav-pending");
-      await refreshSettled(page, fetches, 0);
-      await expect(panel(page, "details")).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
-      await expect(panel(page, "details")).toContainText(/Primary owner · Noted \d/);
-      await expect(panel(page, "details")).not.toContainText("Not noted");
-    } finally {
-      refreshes.releaseAll();
-      for (const id of ids) await serviceDelete(`notifications?id=eq.${id}`);
-    }
-  });
-}
+    await expect(panel(page, "details")).toContainText(/Primary owner · Noted \d/);
+    await expect(panel(page, "details")).not.toContainText("Not noted");
+  } finally {
+    refreshes.releaseAll();
+    for (const id of ids) await serviceDelete(`notifications?id=eq.${id}`);
+  }
+});
 
 /**
  * Holds the next `count` refreshes of `path` (RSC requests, not prefetches): each is sent to the

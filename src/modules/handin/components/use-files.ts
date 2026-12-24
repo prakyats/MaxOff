@@ -8,6 +8,7 @@ import type { Result } from "@/core/errors/result";
 import { postInBackground } from "@/core/http/background";
 import { answered } from "@/core/ui/action/answered";
 import { signedOutShown } from "@/core/ui/connection/app-updated";
+import { unasked } from "@/core/ui/navigation/reread";
 import { toastResult } from "@/core/ui/toast";
 import { anySending, rereadPage } from "@/core/upload/sending";
 
@@ -90,7 +91,7 @@ export function useFiles({
         if (cannot || (anySending() && lately)) return readSoon();
         readAt = performance.now();
         already = [];
-        void rereadPage(() => router.refresh());
+        void rereadPage(() => unasked(() => router.refresh(), "here"));
       }, SETTLE_MS);
     };
     const settle = (name?: string) => {
@@ -274,7 +275,9 @@ export function useDriveCheck(taskId: string, on: boolean) {
     if (!on) return;
     let live = true;
     void postInBackground<{ checked: number }>("/api/handin/check", { taskId }).then((result) => {
-      if (live && result.ok && result.data.checked > 0) router.refresh();
+      if (live && result.ok && result.data.checked > 0) {
+        unasked(() => router.refresh(), "here");
+      }
     });
     return () => {
       live = false;

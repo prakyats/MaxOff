@@ -88,6 +88,10 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
+              text: "MaxOff brings the screen you are on up to date by itself. When it cannot be reached, nothing on that screen changes, and what you typed stays; it tries again on its own, and as soon as the signal is back.",
+            },
+            {
+              kind: "note",
               text: "Retry never makes a second copy. If you were adding something (a task suggestion, an expense claim or a chat message) and it was saved before the signal dropped, Retry finds it instead of adding it again. If you changed something in between, MaxOff says it was already saved with the first details: close the form and check it there. Most forms that got no answer say “It may already be saved” when you close them, and the list behind is read again. If it still looks old, pull it down to read it again, or reload the page.",
             },
             {

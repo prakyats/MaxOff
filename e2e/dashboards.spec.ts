@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import type { Locator, Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, Request, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import { HOLD_PROXY_URL } from "./hold-proxy-config";
@@ -347,6 +347,8 @@ test.describe("Crew: My Day (6.1)", () => {
       });
     });
     const myDay: { at: number; answered: boolean }[] = [];
+    const myDayOut = new Map<Request, (typeof myDay)[number]>();
+    let myDayQuietSince = 0;
     page.on("request", (request) => {
       const headers = request.headers();
       if (
@@ -356,9 +358,19 @@ test.describe("Crew: My Day (6.1)", () => {
       ) {
         const entry = { at: ++order, answered: false };
         myDay.push(entry);
-        void request.response().then(() => (entry.answered = true));
+        myDayOut.set(request, entry);
       }
     });
+    page.on("response", (response) => {
+      const entry = myDayOut.get(response.request());
+      if (entry) entry.answered = true;
+    });
+    // One that is cut off is over too. (Chrome 153 calls some that were read to the end cut off.)
+    const over = (request: Request) => {
+      if (myDayOut.delete(request)) myDayQuietSince = systemClock().getTime();
+    };
+    page.on("requestfinished", over);
+    page.on("requestfailed", over);
     await signIn(page, crew(info), PASSWORD);
     await expect(page).toHaveURL(/\/my-day$/);
     await hydrated(page);
@@ -380,6 +392,11 @@ test.describe("Crew: My Day (6.1)", () => {
     await expect.poll(() => frameOf("notifications", "INSERT") !== undefined).toBe(true);
     const notice = frameOf("notifications", "INSERT")!.at;
     await expect.poll(() => myDay.some((fetch) => fetch.at > notice && fetch.answered)).toBe(true);
+    // All of it, and drawn: the notice's own re-read carries the bell's count, so cut off by the tap it
+    // is made up for on the next screen (v7.1); a change on the day screens' own channel never is.
+    await expect
+      .poll(() => myDayOut.size === 0 && systemClock().getTime() - myDayQuietSince > 700)
+      .toBe(true);
     // Every screen fetch of /leave from the tap on: the move's own, and any re-read after it.
     const fetches: string[] = [];
     page.on("request", (request) => {

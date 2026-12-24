@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { unasked } from "@/core/ui/navigation/reread";
+
 import { taskReads } from "./task-reads";
 
 /**
@@ -13,7 +15,7 @@ import { taskReads } from "./task-reads";
 export function TasksFreshOnReturn({ renderId }: { renderId: string }): null {
   const router = useRouter();
   useEffect(() => {
-    if (taskReads.staleSinceDrawn(renderId)) router.refresh();
+    if (taskReads.staleSinceDrawn(renderId)) unasked(() => router.refresh(), "here");
   }, [renderId, router]);
   return null;
 }

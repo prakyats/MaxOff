@@ -113,12 +113,21 @@ const HELD_TAP_POLL_MS = 50;
  * is also dropped when a click reaches the button once it is live (React answered it: a replay
  * would toggle it back), when the page goes (`pagehide`) or its address changes (a week→month
  * switch must not click the new screen's box for that date), and a swap with no visible match
- * finds nothing rather than a hidden copy.
+ * finds nothing rather than a hidden copy. **The last tap counts (v7.1):** a tap on anything else lets
+ * go of the one held, so Approve and then Review, or Reject, before the page is ready approves nothing.
+ *
+ * **Approve in a list is held too (v7.1, 23 Dec 2026), the one commit that is.** On a slow phone the
+ * approval rows stand there for most of a second before their chunk has come, and a tap in it did
+ * nothing. The tap belongs to the item as it was read: the button's name holds its id and its words
+ * (`composites/approval-hold.ts`), and a button whose name has changed, or that is gone, gets no tap. It
+ * is given back once, within the wait by the clock (a phone that slept meanwhile approves nothing),
+ * and what it starts is the row's own Approve, with its 6-second Undo.
  */
 /**
  * Where a `data-hold-tap` mark is never honoured (the advisor on #89, 2026-11-10): the mark is
- * for **view controls only** (the calendar's handle, day boxes, tabs, toggles). A write replayed
- * up to 2 s after the tap would surprise people and would skip a confirm sheet not yet drawn, so a
+ * for **view controls** (the calendar's handle, day boxes, tabs, toggles) and, since v7.1, for Approve in a
+ * list, which can be undone (above; `tests/hold-tap.test.ts` refuses it on any other commit). A write
+ * replayed up to 2 s after the tap would surprise people and would skip a confirm sheet not yet drawn, so a
  * submit button, or a button in a form or in a commit footer, is never held, marked or not.
  */
 export const NEVER_HELD =
@@ -153,12 +162,12 @@ function startNav(a,u){try{if(!startsNavigation({origin:u.origin,pathname:u.path
 function tabMove(href,path,home,top,standalone,pushed){if(!standalone||top.indexOf(href)<0||top.indexOf(path)<0)return null;if(href===path)return "replace";if(href===home)return pushed?"back":"replace";return path===home?"push":"replace"}
 function sameLink(a,kind,href){if(a.isConnected!==false)return a;var all=d.querySelectorAll(kind),k;for(k=0;k<all.length;k++){if(all[k].href===href)return all[k]}return null}
 function perform(move,href,steps){if(move==="back")history.go(-steps);else if(move==="replace")location.replace(href);else location.assign(href)}
-function sameButton(b,key){if(b.isConnected!==false)return b;var all=d.querySelectorAll('[${HOLD_TAP_ATTRIBUTE}="'+key+'"]'),k;for(k=0;k<all.length;k++){if(all[k].getClientRects&&all[k].getClientRects().length)return all[k]}return null}
+function sameButton(b,key){if(b.isConnected!==false)return b.getAttribute("${HOLD_TAP_ATTRIBUTE}")===key?b:null;var all=d.querySelectorAll('[${HOLD_TAP_ATTRIBUTE}="'+key+'"]'),k;for(k=0;k<all.length;k++){if(all[k].getClientRects&&all[k].getClientRects().length)return all[k]}return null}
 function neverHeld(b){if(b.type==="submit")return true;if(!b.closest)return false;if(b.closest("${NEVER_HELD}"))return true;return !!b.closest("${PAGE_ACTIONS}")&&!(b.type==="button"&&b.hasAttribute("${HOLD_TAP_ATTRIBUTE}"))}
 var tapTimer=null;
 function dropTap(){if(tapTimer!==null){clearInterval(tapTimer);tapTimer=null}}
 if(window.addEventListener){window.addEventListener("pagehide",dropTap);window.${FIRST_ON_BACK}=null;window.addEventListener("popstate",function(e){var f=window.${FIRST_ON_BACK};if(f)f(e)})}
-function holdTap(b){if(tapTimer!==null)return;var key=b.getAttribute("${HOLD_TAP_ATTRIBUTE}"),started=Date.now(),at=location.href;tapTimer=setInterval(function(){try{if(location.href!==at){dropTap();return}var el=sameButton(b,key);if(el&&el.hasAttribute("${LIVE_ATTRIBUTE}")){dropTap();if(!neverHeld(el))el.click();return}if(Date.now()-started>=${PRE_HYDRATION_WAIT_MS})dropTap()}catch(err){dropTap()}},${HELD_TAP_POLL_MS})}
+function holdTap(b){dropTap();var key=b.getAttribute("${HOLD_TAP_ATTRIBUTE}"),started=Date.now(),at=location.href;tapTimer=setInterval(function(){try{if(location.href!==at||Date.now()-started>${PRE_HYDRATION_WAIT_MS}){dropTap();return}var el=sameButton(b,key);if(el&&el.hasAttribute("${LIVE_ATTRIBUTE}")){dropTap();if(!neverHeld(el))el.click()}}catch(err){dropTap()}},${HELD_TAP_POLL_MS})}
 function hold(a,kind,move,href,steps){if(held)return;held=true;var started=Date.now();var timer=setInterval(function(){try{var link=sameLink(a,kind,href);if(link&&link.hasAttribute("${LIVE_ATTRIBUTE}")){clearInterval(timer);held=false;link.click();return}if(Date.now()-started>=${PRE_HYDRATION_WAIT_MS}){clearInterval(timer);held=false;perform(move,href,steps)}}catch(err){clearInterval(timer);held=false;perform(move,href,steps)}},${HELD_TAP_POLL_MS})}
 var replaysPress=${replaysPress.toString()};
 function linkKind(a){if(!a||!a.getAttribute)return null;var slot=a.getAttribute("data-slot");if(slot==="page-back")return "back";if(slot==="${HEADER_BELL_SLOT}")return "bell";if(a.hasAttribute("${VIEW_LINK_ATTRIBUTE}"))return "view";if(a.hasAttribute("${TAB_ATTRIBUTE}")&&a.closest&&a.closest("[${TAB_HOME_ATTRIBUTE}]"))return "tab";return null}
@@ -174,8 +183,8 @@ if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)
 var b=e.target&&e.target.closest?e.target.closest("[${HOLD_TAP_ATTRIBUTE}]"):null;
 if(b&&(neverHeld(b)||e.target.closest("${INTERACTIVE}")!==b))b=null;
 if(b){if(b.hasAttribute("${LIVE_ATTRIBUTE}")){dropTap();return}e.preventDefault();if(e.stopImmediatePropagation)e.stopImmediatePropagation();holdTap(b);return}
+dropTap();
 var a=e.target&&e.target.closest?e.target.closest("a[href]"):null;
-if(a)dropTap();
 if(!a||(a.target&&a.target!=="_self")||a.hasAttribute("download"))return;
 var u=new URL(a.href,location.href);if(u.origin!==location.origin)return;
 startNav(a,u);

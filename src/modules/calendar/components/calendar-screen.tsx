@@ -64,12 +64,11 @@ import {
   showsSwitch,
 } from "../domain/show";
 import { dayLabel } from "../domain/strips";
-import { AllDayChips, DayDetail, eventLink } from "./day-detail";
+import { DayDetail } from "./day-detail";
 import type { FilterChoices } from "./filters-sheet";
 import { useHeaderFit, useLeaveFit } from "./leave-fit";
 import { MonthGrid } from "./month-grid";
 import { ShowControl } from "./show-control";
-import { Timeline, weekdayHeading } from "./timeline";
 
 /** The sheets load after the page, on their first opening (ARCHITECTURE §19). */
 const DaySheet = dynamic(() => import("./day-sheet").then((module) => module.DaySheet), {
@@ -81,6 +80,8 @@ const DaySheet = dynamic(() => import("./day-sheet").then((module) => module.Day
  * get none of it) share; the route's budget is never raised (ARCHITECTURE §19).
  */
 const CrewViews = dynamic(() => import("./people-views").then((module) => module.CrewViews));
+/** The Crew's own Week and Day on a laptop, likewise (v7.1): the Owner and Admins never get them. */
+const OwnViews = dynamic(() => import("./own-views").then((module) => module.OwnViews));
 const FiltersSheet = dynamic(
   () => import("./filters-sheet").then((module) => module.FiltersSheet),
   { ssr: false },
@@ -816,88 +817,16 @@ export function CalendarScreen({
             action={view === "day" ? action(selected, "card") : null}
             onDay={view === "day" ? go : (date) => switchView("day", date)}
           />
-        ) : view === "week" ? (
-          <Timeline
-            days={weekDays}
+        ) : (
+          <OwnViews
+            part={view}
+            days={view === "week" ? weekDays : [dayOf(selected)]}
             today={today}
             openingHour={openingHour}
-            header={(day) => {
-              const heading = weekdayHeading(day.date);
-              return (
-                <button
-                  type="button"
-                  onClick={() => setSheetDate(day.date)}
-                  data-slot="calendar-week-day"
-                  data-date={day.date}
-                  aria-label={dayLabel(day, today)}
-                  className={cn(
-                    "pressable focus-visible:ring-ring hover:bg-muted flex w-full flex-col items-center rounded-md py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset",
-                    day.date === today && "font-semibold",
-                  )}
-                >
-                  <span className="text-muted-foreground text-xs uppercase">{heading.weekday}</span>
-                  <span
-                    className={cn(
-                      "flex size-7 items-center justify-center rounded-full text-sm tabular-nums",
-                      day.weeklyOff && "text-muted-foreground",
-                      day.date === today &&
-                        "bg-destructive-solid text-destructive-solid-foreground",
-                    )}
-                  >
-                    {heading.day}
-                  </span>
-                </button>
-              );
-            }}
-            allDay={(day) => (
-              <AllDayChips
-                day={day}
-                today={today}
-                dueAsChip
-                fitLeave
-                onDue={() => setSheetDate(day.date)}
-              />
-            )}
-            eventLink={eventLink}
-            laptop
-            className="border-border rounded-lg border"
+            // v1.9 W5: none on a past day or on today from 11:59 pm IST.
+            action={view === "day" ? action(selected, true) : null}
+            onSheet={setSheetDate}
           />
-        ) : (
-          <div
-            data-slot="calendar-day-view"
-            className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_20rem] grid-rows-[minmax(0,1fr)] gap-4"
-          >
-            <Timeline
-              days={[dayOf(selected)]}
-              today={today}
-              openingHour={openingHour}
-              allDay={(day) => (
-                <AllDayChips
-                  day={day}
-                  today={today}
-                  dueAsChip
-                  fitLeave
-                  onDue={() => setSheetDate(day.date)}
-                />
-              )}
-              eventLink={eventLink}
-              laptop
-              // v1.9 W5: the day's action pinned at the foot of its timeline, under the hours'
-              // scroll; none on a past day or on today from 11:59 pm IST.
-              footer={action(selected, true)}
-              className="border-border rounded-lg border"
-            />
-            {/* The day's side panel: the timeline's height, its own scroll when the day is full. */}
-            <div data-slot="calendar-day-side" className="min-h-0 min-w-0 overflow-y-auto">
-              <DayDetail
-                day={dayOf(selected)}
-                today={today}
-                action={null}
-                timeline={false}
-                headingId="calendar-laptop-day"
-              />
-            </div>
-          </div>
         )}
       </div>
 

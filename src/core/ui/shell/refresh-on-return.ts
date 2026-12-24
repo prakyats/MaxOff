@@ -12,6 +12,7 @@ import {
   pageFreshness,
   restoredNeedsRefresh,
 } from "@/core/ui/navigation/history-freshness";
+import { unasked } from "@/core/ui/navigation/reread";
 import { rereadPage } from "@/core/upload/sending";
 
 /**
@@ -86,7 +87,7 @@ export function RefreshOnReturn(): null {
       )
         return;
       lastRefresh = now;
-      void rereadPage(() => router.refresh());
+      void rereadPage(() => unasked(() => router.refresh()));
     };
     // After the router's own handling of the back (the restore is queued first, then this
     // refresh of the screen it restored): the next task, never a timer.
@@ -104,7 +105,7 @@ export function RefreshOnReturn(): null {
         });
         if (!stale) return;
         lastRefresh = now;
-        void rereadPage(() => router.refresh());
+        void rereadPage(() => unasked(() => router.refresh()));
       };
       channel.port2.postMessage(null);
     };
@@ -112,7 +113,7 @@ export function RefreshOnReturn(): null {
       ? window.setTimeout(() => {
           if (anySendWaiting() || anyEditDirty() || signedOutShown()) return;
           lastRefresh = systemClock().getTime();
-          void rereadPage(() => router.refresh());
+          void rereadPage(() => unasked(() => router.refresh()));
         }, SENT_AT_LEAVING_SETTLES_MS)
       : undefined;
     const stopHearing = onHistoryMove(onRestored);

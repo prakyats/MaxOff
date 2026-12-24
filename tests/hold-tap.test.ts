@@ -13,16 +13,25 @@ import { describe, expect, it } from "vitest";
  * rule's `primary`, `danger`, `approve`, or the `destructive` prop; ADR-0015). Batch 5 M3 widened
  * it. A marked button says `type="button"`, and its name is unique on its screen (a replay finds
  * the tapped control by name: a shared one could open another row's sheet).
+ *
+ * **One commit is allowed (v7.1): Approve in the approval list**, which can be undone for 6 seconds and
+ * whose name holds the item and its words (`approveHoldKey`), so a kept tap approves what was read or
+ * nothing. Approve all, Reject, Stay, an early leave's Approve (no Undo) and every other write are not.
  */
 const ROOT = join(process.cwd(), "src");
 
 /**
  * A commit, in a marked element's opening tag: a submit; a solid variant (`primary`, `danger`,
- * `approve`: the colour rule's commits, `button-variants.ts`); or a destructive submit (the
- * `destructive` prop).
+ * `approve`: the colour rule's commits, `button-variants.ts`); a destructive submit (the `destructive`
+ * prop); or a quiet button that commits (the `commits` prop).
  */
 const COMMIT =
-  /type=["{]?["']?submit|variant=["{]?["']?(primary|danger|approve)\b|\sdestructive(?=[\s=/>])/;
+  /type=["{]?["']?submit|variant=["{]?["']?(primary|danger|approve)\b|\s(destructive|commits)(?=[\s=/>])/;
+
+/** The one commit whose early tap is kept: a row's Approve in the approval list, by its own name. */
+const isListApprove = ({ file, tag }: { file: string; tag: string }) =>
+  file.endsWith(join("core", "ui", "composites", "approval-group.tsx")) &&
+  /data-hold-tap=\{approveHoldKey\((id|group), row\)\}/.test(tag);
 
 /** The mark, written out or spread through its constant (`{...{ [HOLD_TAP_ATTRIBUTE]: … }}`). */
 const MARK = /data-hold-tap|HOLD_TAP_ATTRIBUTE/g;
@@ -98,7 +107,7 @@ function insideMap(source: string, at: number): boolean {
   return false;
 }
 
-describe("data-hold-tap marks view controls and layer openers only", () => {
+describe("data-hold-tap marks view controls and layer openers only, and one Approve", () => {
   const uses = walk(ROOT).flatMap((file) =>
     markedTags(readFileSync(file, "utf8")).map((tag) => ({ file, tag })),
   );
@@ -107,9 +116,11 @@ describe("data-hold-tap marks view controls and layer openers only", () => {
     expect(uses.length).toBeGreaterThan(0);
   });
 
-  it("is never on a submit button or a solid commit action", () => {
-    const offending = uses.filter(({ tag }) => COMMIT.test(tag));
+  it("is never on a submit button or a commit action, but for the approval list's Approve", () => {
+    const commits = uses.filter(({ tag }) => COMMIT.test(tag));
+    const offending = commits.filter((use) => !isListApprove(use));
     expect(offending.map(({ file, tag }) => `${file}: ${tag.slice(0, 80)}`)).toEqual([]);
+    expect(commits.length - offending.length, "its two layouts, nothing else").toBe(2);
   });
 
   it('says type="button": a button with no type is a submit, which the head script never holds', () => {
@@ -154,6 +165,7 @@ describe("data-hold-tap marks view controls and layer openers only", () => {
       '<Button variant="danger" data-hold-tap="delete">',
       '<Button variant="approve" data-hold-tap="approve">',
       '<Button destructive data-hold-tap="cancel">',
+      '<Button variant="secondary" commits data-hold-tap="stay">',
       '<button type="submit" data-hold-tap="send">',
       '<Button {...{ [HOLD_TAP_ATTRIBUTE]: "save" }} variant="primary">',
     ]) {

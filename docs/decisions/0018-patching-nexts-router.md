@@ -79,7 +79,9 @@ MaxOff carries `patches/next@16.3.5.patch` (pnpm `patchedDependencies`). It make
   - **`e2e/view-scroll.spec.ts`:**
     - the scroll cases for (b);
     - "…while a layer closes" for A (red 6/6 before);
-    - "…two live refreshes that overlap", in both answer orders, for A2 (red 4/4 without it).
+    - "…two live refreshes that overlap", in both answer orders, for A2 (red 4/4 without it). **Since v7.1** the app never has two
+      out at once (ADR-0022), so the check is "…a second live change while the first is being read", and `tests/next-patch.test.ts`
+      holds A2.
       It also checks that the screen ends on the newer refresh's data, never the stale one.
 - **On every Next upgrade:** pnpm refuses to install while the patch names a version that isn't
   installed. Then:

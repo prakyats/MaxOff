@@ -12,6 +12,7 @@ import {
   NETWORK_ERROR_SCREEN,
 } from "@/core/ui/action/stale-deploy";
 import { ErrorState } from "@/core/ui/composites/error-state";
+import { asTheRouterDoes } from "@/core/ui/navigation/router-refresh";
 import { Button } from "@/core/ui/primitives/button";
 
 /**
@@ -69,7 +70,7 @@ export default function RootError({
         {...copy}
         action={
           <>
-            <Button variant="secondary" onClick={retry}>
+            <Button variant="secondary" onClick={() => asTheRouterDoes(retry)}>
               Try again
             </Button>
             <Button variant="secondary" asChild>

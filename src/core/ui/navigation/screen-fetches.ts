@@ -12,30 +12,36 @@
  * the router commits ends once committed too.
  */
 
-type Listener = (path: string) => void;
+/**
+ * How a screen fetch ended: answered, without an answer, or dropped before one came (the person went on,
+ * or chose another view of the screen).
+ */
+type FetchEnd = "answered" | "failed" | "dropped";
+
+type Listener = (path: string, how: FetchEnd) => void;
 
 const listeners = new Set<Listener>();
 
-/** Called by `NavProgress` when a screen fetch (not a prefetch, not an action) has answered. */
-export function noteScreenFetchSettled(path: string): void {
-  for (const listener of listeners) listener(path);
+/** Called by `NavProgress` when a screen fetch (not a prefetch, not an action) has ended. */
+export function noteScreenFetchSettled(path: string, how: FetchEnd = "answered"): void {
+  for (const listener of listeners) listener(path, how);
 }
 
 /**
- * Resolves when the next screen fetch for `path` (pathname and search) has answered, or after
- * `timeoutMs` if none does (Next drops a queued refresh when a navigation supersedes it).
+ * Resolves when the next screen fetch for `path` (pathname and search) has ended, with how; or with null
+ * after `timeoutMs` (the line is slow).
  */
-export function nextScreenFetch(path: string, timeoutMs: number): Promise<void> {
+export function nextScreenFetch(path: string, timeoutMs: number): Promise<FetchEnd | null> {
   return new Promise((resolve) => {
-    const done = () => {
+    const done = (how: FetchEnd | null) => {
       listeners.delete(listener);
       window.clearTimeout(timer);
-      resolve();
+      resolve(how);
     };
-    const listener: Listener = (settled) => {
-      if (settled === path) done();
+    const listener: Listener = (settled, how) => {
+      if (settled === path) done(how);
     };
-    const timer = window.setTimeout(done, timeoutMs);
+    const timer = window.setTimeout(() => done(null), timeoutMs);
     listeners.add(listener);
   });
 }
@@ -72,7 +78,6 @@ export function whenRouterFetchesIdle(listener: () => void): void {
   else idleListeners.add(listener);
 }
 
-let commits = 0;
 const commitListeners = new Set<() => void>();
 
 /**
@@ -80,7 +85,6 @@ const commitListeners = new Set<() => void>();
  * commit (`HistoryUpdater`), and `NavProgress` reports each one here.
  */
 export function noteRouterCommitted(): void {
-  commits += 1;
   const waiting = [...commitListeners];
   commitListeners.clear();
   for (const listener of waiting) listener();
@@ -103,7 +107,7 @@ export type AnswerUse =
  * original untouched) or failed (offline, an error, an abort); for an action's answer that the
  * router commits, also that commit. Then after the current task, so the work the router queued
  * on the answer (its microtasks: writing the data, deciding whether the tree still matches) has
- * run first.
+ * run first. Once: an answer that broke off is not ended again by the router's next commit.
  */
 export function endOnCompletion(
   response: Promise<Response>,
@@ -111,56 +115,66 @@ export function endOnCompletion(
   use: AnswerUse = "screen",
   /** An action's answer the router will not act on (no redirect, no revalidation). */
   changesNothing: (answer: Response) => boolean = () => false,
+  /**
+   * Told once, whatever `end` waits for: the router has the whole answer (true), or never will: it broke
+   * off, or none came (false).
+   */
+  onRead: (whole: boolean) => void = () => {},
 ): void {
-  const afterThisTask = () => {
+  const afterThisTask = (run: () => void) => {
     const channel = new MessageChannel();
     channel.port1.onmessage = () => {
       channel.port1.close();
-      end();
+      run();
     };
     channel.port2.postMessage(null);
   };
-  response.then((answer) => {
-    if (use === "action" && changesNothing(answer)) {
-      afterThisTask();
-      return;
-    }
-    // An action's answer the router commits: wait for that commit as well (a failed answer is
-    // never committed, so it ends once read).
-    const awaitCommit = use === "action" && answer.ok;
-    const committedBefore = commits;
-    let read = false;
-    let committed = !awaitCommit;
-    const maybeEnd = () => {
-      if (read && committed) afterThisTask();
-    };
-    if (awaitCommit) {
-      const onCommit = () => {
-        committed = true;
+  response.then(
+    (answer) => {
+      let read = false;
+      let ended = false;
+      // An action's answer the router commits: wait for that commit as well (a failed answer is
+      // never committed, so it ends once read).
+      let committed = use !== "action" || !answer.ok;
+      const maybeEnd = () => {
+        if (ended || !read || !committed) return;
+        ended = true;
+        afterThisTask(end);
+      };
+      if (use === "action" && changesNothing(answer)) {
+        ended = true;
+        afterThisTask(end);
+      } else if (!committed) {
+        commitListeners.add(() => {
+          committed = true;
+          maybeEnd();
+        });
+      }
+      const finishRead = (whole: boolean) => {
+        read = true;
+        if (!whole) committed = true;
+        afterThisTask(() => onRead(whole));
         maybeEnd();
       };
-      if (commits > committedBefore) committed = true;
-      else commitListeners.add(onCommit);
-    }
-    const finishRead = (failed: boolean) => {
-      read = true;
-      if (failed) committed = true;
-      maybeEnd();
-    };
-    const copy = answer.clone().body;
-    if (!copy) finishRead(false);
-    else
-      copy.pipeTo(new WritableStream()).then(
-        () => finishRead(false),
-        () => finishRead(true),
-      );
-  }, afterThisTask);
+      const copy = answer.clone().body;
+      if (!copy) finishRead(true);
+      else
+        copy.pipeTo(new WritableStream()).then(
+          () => finishRead(true),
+          () => finishRead(false),
+        );
+    },
+    () =>
+      afterThisTask(() => {
+        onRead(false);
+        end();
+      }),
+  );
 }
 
 /** Tests only: nothing in flight. */
 export function resetRouterFetches(): void {
   inFlight = 0;
   idleListeners.clear();
-  commits = 0;
   commitListeners.clear();
 }

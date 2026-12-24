@@ -1,9 +1,10 @@
-import { type Locator, type Page, type Route } from "@playwright/test";
+import { type Locator, type Page, type Route, type TestInfo } from "@playwright/test";
 
-import { systemClock } from "../src/core/time";
+import { addISTDays, systemClock, todayIST } from "../src/core/time";
 import { expect, test } from "./fixtures";
 import {
   expectSettled,
+  hideAndShow,
   hydrated,
   memberIdOf,
   pageHeader,
@@ -11,6 +12,9 @@ import {
   removeTasksTitled,
   rpcAs,
   runInstalled,
+  serviceDelete,
+  serviceInsert,
+  serviceSelect,
   storageStateFor,
   taskTypeId,
   taskView,
@@ -556,3 +560,134 @@ for (const role of ["staff", "admin"] as const) {
       });
   });
 }
+
+/**
+ * v7.1: on a slow phone the approval rows stand there for most of a second before their script has
+ * come, and a tap in it did nothing. Opening an item is kept like any opener; Approve is the one commit whose
+ * early tap is kept: once, with its Undo, and only for the item as it was read (`approval-hold.ts`; a
+ * row that changed, was decided or is gone: `pre-hydration.test.ts`). The scripts are held until the
+ * taps have landed, so they always come first.
+ */
+test.describe("an approval row tapped before its script has come", () => {
+  test.use({ storageState: storageStateFor("owner"), serviceWorkers: "block" });
+
+  /** A leave request waiting for the Owner, on a day no other check uses; gone again afterwards. */
+  async function withWaitingLeave(info: TestInfo, check: (id: string) => Promise<void>) {
+    const day = addISTDays(todayIST(), 340 + ["desktop", "mobile"].indexOf(info.project.name));
+    const { id } = await serviceInsert<{ id: string }>("leave_requests", {
+      member_id: await memberIdOf(USERS.staff.email),
+      type: "leave",
+      start_date: day,
+      end_date: day,
+      state: "submitted",
+      source: "form",
+    });
+    try {
+      await check(id);
+    } finally {
+      await serviceDelete(`leave_requests?id=eq.${id}`);
+    }
+  }
+
+  async function openWithoutScripts(page: Page, path: string) {
+    const held: Route[] = [];
+    let flow = false;
+    await page.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
+      if (flow) return route.fallback();
+      held.push(route);
+      return undefined;
+    });
+    await page.goto(path, { waitUntil: "commit" });
+    await expect(pageHeader(page)).toBeVisible();
+    return async () => {
+      flow = true;
+      for (const route of held.splice(0)) await route.fallback();
+    };
+  }
+
+  async function tapEarly(page: Page, button: Locator) {
+    await expect(button).toBeVisible();
+    await button.scrollIntoViewIfNeeded();
+    await expect(button, "the tap lands before the script").not.toHaveAttribute("data-live");
+    const box = await button.boundingBox();
+    if (!box) throw new Error("the button is not on screen");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
+
+  /** Every approval that is really sent. */
+  function approvals(page: Page) {
+    const sent: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/approvals/approve")) sent.push(request.postData() ?? "");
+    });
+    return sent;
+  }
+  const undo = (page: Page) => page.getByRole("button", { name: "Undo" });
+
+  test("Approvals: two early taps on Approve are one approval, sent after its Undo", async ({
+    page,
+  }, info) => {
+    await withWaitingLeave(info, async (id) => {
+      const sent = approvals(page);
+      const release = await openWithoutScripts(page, "/approvals?all=leave");
+      const approve = page.locator(`[data-hold-tap^="approve:leave:${id}:"]:visible`);
+      await tapEarly(page, approve);
+      await tapEarly(page, approve);
+      await release();
+      await expect(undo(page)).toBeVisible();
+      const row = page.locator('[data-slot="approval-row"]').filter({ has: approve });
+      await expect(row).toHaveAttribute("data-state", "approved");
+      expect(sent, "nothing is sent while it can be undone").toEqual([]);
+
+      await hideAndShow(page);
+      await expect
+        .poll(
+          async () =>
+            (await serviceSelect<{ state: string }>(`leave_requests?id=eq.${id}&select=state`))[0]
+              ?.state,
+        )
+        .toBe("approved");
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain(id);
+    });
+  });
+
+  test("Today: an early tap on Approve shows its Undo, which takes it back", async ({
+    page,
+  }, info) => {
+    await withWaitingLeave(info, async () => {
+      // Any row will do, so nothing may be sent.
+      await page.route("**/api/approvals/approve", (route) => route.abort());
+      const sent = approvals(page);
+      const release = await openWithoutScripts(page, "/today");
+      const rows = page.locator('[data-slot="today-approval-rows"] [data-slot="approval-row"]');
+      const approve = rows.locator('[data-hold-tap^="approve:"]:visible').first();
+      await tapEarly(page, approve);
+      const name = (await approve.getAttribute("data-hold-tap")) ?? "";
+      await release();
+      const row = rows.filter({ has: page.locator(`[data-hold-tap="${name}"]`) });
+      await expect(row).toHaveAttribute("data-state", "approved");
+      await undo(page).click();
+      await expect(row).toHaveAttribute("data-state", "waiting");
+      expect(sent).toEqual([]);
+    });
+  });
+
+  test("Approvals: early taps on Approve and then on its line open that request, and approve nothing", async ({
+    page,
+  }, info) => {
+    await withWaitingLeave(info, async (id) => {
+      const sent = approvals(page);
+      const release = await openWithoutScripts(page, "/approvals?all=leave");
+      await tapEarly(page, page.locator(`[data-hold-tap^="approve:leave:${id}:"]:visible`));
+      // The last tap is the one meant: a look at the request first.
+      await tapEarly(page, page.locator(`[data-hold-tap="open:leave:${id}"]:visible`));
+      await release();
+      const sheet = page.locator('[data-slot="review-sheet"]:visible, [role="dialog"]:visible');
+      await expect(sheet.first()).toContainText("Dates");
+      await expect(sheet.first().getByRole("button", { name: "Reject…" })).toBeVisible();
+      await expect(undo(page)).toHaveCount(0);
+      expect(sent).toEqual([]);
+    });
+  });
+});

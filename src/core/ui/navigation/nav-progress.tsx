@@ -6,11 +6,18 @@
 import "next/link";
 
 import { Loader2Icon } from "lucide-react";
+import { invalidateBfCache } from "next/dist/client/components/segment-cache/bfcache";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { systemClock } from "@/core/time/clock";
-import { noteActionAnswer, noteScreenAnswer } from "@/core/ui/connection/app-updated";
+import {
+  noteActionAnswer,
+  noteScreenAnswer,
+  signedOutShown,
+} from "@/core/ui/connection/app-updated";
+import { anySendWaiting } from "@/core/ui/delayed-sends";
+import { anyEditDirty } from "@/core/ui/edit/edit-guard";
 import { Button } from "@/core/ui/primitives/button";
 
 import {
@@ -50,6 +57,8 @@ import { noteShownAddress, writingOwnHistory } from "./history-writes";
 import { holdScroll } from "./hold-scroll";
 import { entryPaths } from "./entries";
 import { backSteps, tabMove } from "./moves";
+import { addressOf, asksForAll, createReread, REREAD_HEADERS, rereadAddress } from "./reread";
+import { refreshThrough, routerRefresh } from "./router-refresh";
 import {
   endOnCompletion,
   noteRouterCommitted,
@@ -138,12 +147,6 @@ function here(): string {
   return location.pathname + location.search;
 }
 
-/** Where a link or the router names a page, as `here` says it. */
-function addressOf(url: string | URL): string {
-  const { pathname, search } = new URL(url, location.href);
-  return pathname + search;
-}
-
 /**
  * The bar itself: a plain element, in the root layout's server HTML, so the CSS on
  * `html[data-nav-pending]` draws it on a tap before anything has hydrated (§14.2 i).
@@ -209,7 +212,7 @@ export function NavProgress() {
     // The router's counted fetches and commits for the navigation under way (`NavTrack`): when
     // they end it is `navigationDone`'s rule.
     let track: NavTrack = NAV_TRACK_START;
-    // The latest counted fetch, until its answer is in to its last byte (`stillArriving`).
+    // The router's latest fetch for a screen, until its answer is in to its last byte (`stillArriving`).
     let asked: { at: number } | null = null;
     // The screen the navigation left, as it was drawn then (`ROUTE`).
     let left: Element | null = null;
@@ -233,6 +236,37 @@ export function NavProgress() {
     let letGoOfPlace = () => {};
     let commits = 0;
 
+    // The screen read again, its answer first (`reread.ts`): in the place of the router's `refresh`.
+    const realFetch = window.fetch;
+    let actions = 0;
+    let afterActions: (() => void)[] = [];
+    const reread = createReread({
+      address: here,
+      now,
+      move: () =>
+        pending() && here() === from
+          ? { since: startedAt, there: false }
+          : asked && { since: asked.at, there: true },
+      ask: (address, signal) =>
+        realFetch(rereadAddress(address), { headers: REREAD_HEADERS, signal }),
+      refresh: routerRefresh,
+      afterActions: (run) => {
+        if (actions === 0) run();
+        else afterActions.push(run);
+      },
+      forgetScreens: () => {
+        invalidateBfCache();
+        freshness.emptied(now());
+      },
+      ended: noteScreenFetchSettled,
+      waits: () => anySendWaiting() || anyEditDirty() || signedOutShown(),
+      onShow: () => document.visibilityState === "visible",
+      later: (ms, run) => {
+        const timer = window.setTimeout(run, ms);
+        return () => window.clearTimeout(timer);
+      },
+    });
+
     const clear = () => {
       window.cancelAnimationFrame(frame);
       window.clearInterval(ticker);
@@ -243,6 +277,7 @@ export function NavProgress() {
       destination.current = null;
       leaving = null;
       setStage(null);
+      reread.next();
     };
 
     const finish = () => {
@@ -342,6 +377,7 @@ export function NavProgress() {
       movedAt = 0;
       settledAt = 0;
       if (to) destination.current = to;
+      reread.moving();
       watch();
       // Rows waiting for a tab's prefetch never wait past a navigation (`tab-prefetch-gate.ts`).
       openAllTabPrefetchGates("navigation");
@@ -372,7 +408,7 @@ export function NavProgress() {
       if (shown === from) return;
       if (kind.current !== "history") {
         const to = pending() ? destination.current : null;
-        abandoned = to === null ? null : addressOf(to);
+        abandoned = to === null ? null : addressOf(new URL(to, location.href));
       }
       begin(shown, "history", from);
       noteHistoryMove(shown);
@@ -391,7 +427,6 @@ export function NavProgress() {
     };
 
     // Router fetches: `router.push`/`replace`, redirects and refreshes reach the server here.
-    const realFetch = window.fetch;
     const patched: typeof window.fetch = (input, init) => {
       const request = input instanceof Request ? input : null;
       const method = init?.method ?? request?.method ?? "GET";
@@ -406,51 +441,74 @@ export function NavProgress() {
       // (`view-address.ts`).
       if (isRouterActionFetch(method, headers)) {
         const answer = realFetch(input, init);
+        const askedAt = now();
         // A revalidating answer re-draws this screen and empties the router's history cache.
+        let changed = false;
         answer.then(
           (response) => {
             noteActionAnswer(response.status);
             if (!actionEmptiesCaches(response.headers)) return;
+            changed = true;
+            reread.changed();
             const at = now();
             freshness.emptied(at);
             freshness.fetched(here(), at);
           },
           () => {},
         );
-        endOnCompletion(answer, noteRouterFetchStarted(), "action", (response) =>
-          actionLeavesScreen(response.headers),
-        );
+        const ended = noteRouterFetchStarted();
+        actions += 1;
+        const over = (whole: boolean) => {
+          actions -= 1;
+          if (changed) reread.answered(askedAt, whole);
+          if (actions > 0) return;
+          const waiting = afterActions;
+          afterActions = [];
+          for (const run of waiting) run();
+        };
+        const leaves = (response: Response) => actionLeavesScreen(response.headers);
+        endOnCompletion(answer, ended, "action", leaves, over);
         return answer;
       }
       if (!isNavigationFetch(method, headers)) return realFetch(input, init);
       const url = new URL(request?.url ?? String(input), location.href);
-      const full = url.href;
-      url.searchParams.delete("_rsc");
-      const to = url.pathname + url.search;
+      const to = addressOf(url);
       // Every screen fetch reports when it has answered (pull-to-refresh waits on its own).
       const reported = (response: Promise<Response>) => {
-        const report = () => noteScreenFetchSettled(to);
-        response.then(report, report);
+        response.then(
+          () => noteScreenFetchSettled(to),
+          () => noteScreenFetchSettled(to, "failed"),
+        );
         return response;
       };
-      const send = (inFull?: () => void) => {
-        const answer = realFetch(input, init);
+      const all = asksForAll(headers);
+      const given = all ? reread.take(to) : null;
+      // The whole screen, asked for by the router itself: one at a time.
+      if (all && !given) reread.aside();
+      const mine = { at: now() };
+      const send = () => {
+        const answer = given ? Promise.resolve(given.answer) : realFetch(input, init);
         answer.then(noteScreenAnswer, () => {});
         const ended = noteRouterFetchStarted();
         endOnCompletion(answer, () => {
           ended();
-          inFull?.();
+          if (asked !== mine) return;
+          asked = null;
+          reread.next();
         });
         return answer;
       };
-      // The screen's data is as of now; a refresh of the screen you are on (refresh on return,
-      // pull-to-refresh) has also emptied the router's history cache.
+      // The screen's data is as of now, or as of when it was asked for; a refresh of the screen you are
+      // on (refresh on return, pull-to-refresh) has also emptied the router's history cache.
       const refreshing = !pending() && to === here();
-      const fetchedAt = now();
-      if (refreshing) freshness.emptied(fetchedAt);
+      const fetchedAt = given?.askedAt ?? now();
+      if (given || refreshing) freshness.emptied(fetchedAt);
       freshness.fetched(to, fetchedAt);
       // A refresh is not a navigation: no bar for it unless a tap already started one.
-      if (refreshing) return reported(send());
+      if (refreshing) {
+        if (!given) asked = mine;
+        return reported(send());
+      }
       if (!pending()) begin(to, "router");
       else if (!destination.current) destination.current = to;
       track = trackFetch(track, to, from);
@@ -458,15 +516,13 @@ export function NavProgress() {
         track = trackSettle(track, to, failed);
         settledAt = now();
       };
-      lastAsked = full;
-      lastAskedAt = now();
-      const mine = { at: lastAskedAt };
+      if (!given) {
+        lastAsked = url.href;
+        lastAskedAt = mine.at;
+      }
       asked = mine;
-      const answered = send(() => {
-        if (asked === mine) asked = null;
-      });
       return reported(
-        answered.then(
+        send().then(
           (response) => {
             settle(false);
             return response;
@@ -488,6 +544,7 @@ export function NavProgress() {
     const committing = (data: unknown) =>
       !writingOwnHistory() && typeof data === "object" && data !== null && "__NA" in data;
     const committed = () => {
+      reread.drawn();
       commits += 1;
       abandoned = null;
       track = trackCommit(track);
@@ -506,7 +563,10 @@ export function NavProgress() {
     // `back-gesture.spec`). The screen of the back is what it draws next. A tap ends this: the same
     // page may be opened again at once.
     const leftBehind = (data: unknown, url?: string | URL | null) =>
-      abandoned !== null && committing(data) && Boolean(url) && addressOf(url ?? "") === abandoned;
+      abandoned !== null &&
+      committing(data) &&
+      Boolean(url) &&
+      addressOf(new URL(url ?? "", location.href)) === abandoned;
     const pushState: History["pushState"] = function (this: History, data, unused, url) {
       if (late(data) || leftBehind(data, url)) {
         committed();
@@ -538,12 +598,20 @@ export function NavProgress() {
     window.history.pushState = pushState;
     window.history.replaceState = replaceState;
 
+    const routersOwnAgain = refreshThrough(reread.ask);
+
+    window.addEventListener("online", reread.signalBack);
+    document.addEventListener("visibilitychange", reread.signalBack);
     window.addEventListener("click", onClick);
     window.addEventListener("popstate", onPopState);
     window.addEventListener("beforeunload", onUnload);
     html.setAttribute(NAV_READY_ATTRIBUTE, "");
     return () => {
       listening = false;
+      routersOwnAgain();
+      reread.stop();
+      window.removeEventListener("online", reread.signalBack);
+      document.removeEventListener("visibilitychange", reread.signalBack);
       letGoOfPlace();
       html.removeAttribute(NAV_READY_ATTRIBUTE);
       if (window.fetch === patched) window.fetch = realFetch;

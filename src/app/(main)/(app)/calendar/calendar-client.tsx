@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 
 import { formatIST, istDayStart, systemClock, type ISODate } from "@/core/time";
 import { CalendarScreen, type DayActionLook } from "@/modules/calendar/components/calendar-screen";
-import { canStartTaskOnDate, NewTaskOnDayButton } from "@/modules/tasks/components/new-task-button";
+import { canStartTaskOnDate } from "@/modules/tasks/components/start-on-date";
 import type { TaskFormSetup } from "@/modules/tasks/components/task-form-dialog";
 
 /**
@@ -17,6 +17,11 @@ const SuggestTaskButton = dynamic(() =>
   import("@/modules/tasks/components/suggest-task-button").then(
     (module) => module.SuggestTaskButton,
   ),
+);
+
+/** The day's "New task" likewise (v7.1): in the first paint, out of what the page loads first. */
+const NewTaskOnDayButton = dynamic(() =>
+  import("@/modules/tasks/components/new-task-button").then((module) => module.NewTaskOnDayButton),
 );
 
 /**

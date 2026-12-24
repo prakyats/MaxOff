@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { markLive } from "@/core/ui/navigation/attributes";
+import { unasked } from "@/core/ui/navigation/reread";
 import { systemClock } from "@/core/time/clock";
 import { useFollowUpTrigger } from "@/core/ui/composites/follow-up";
 import { Button } from "@/core/ui/primitives/button";
@@ -104,7 +105,7 @@ export function RefreshAt({ at }: { at: string }) {
     const wait = new Date(at).getTime() - systemClock().getTime();
     // A timer longer than a day never fires correctly; the strip is re-read long before then.
     if (wait <= 0 || wait > 86_400_000) return;
-    const timer = window.setTimeout(() => router.refresh(), wait + 1_000);
+    const timer = window.setTimeout(() => unasked(() => router.refresh(), "here"), wait + 1_000);
     return () => window.clearTimeout(timer);
   }, [at, router]);
   return null;

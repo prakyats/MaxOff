@@ -317,6 +317,7 @@ Owner decision, 11 Nov 2026 (the advisor on #89, 6786992841): the release after 
 - [x] **The two kept diagnostics** (60 a minute per member, `phase-v70b`) (`/diagnostics/timing`, `/diagnostics/approvals-timing`) are open to any member (about six reads a hit): a per-member rate limit or a probe-only token (advisor, #89 6798443489).
 - [ ] **From Ideas:** the refresh that empties the router's prefetches (left out, 22 Dec 2026: the IDEAS line stays), and ~~NavProgress finishing early~~ (`phase-v70b`: "Still loading" and Retry now come on every screen's outline).
 - [x] **Added on 22 Dec 2026** (the advisor; all `phase-v70b`): "Still loading" and Retry on a slow task page; Back keeps the place in a list; a second quick back is never lost; leave, claim and billing forms ask before Back loses what was typed.
+- [x] **Added on 23 Dec 2026** (v7.1, the advisor's scope; `phase-v71`): a re-read of the screen never holds up a tap or Back, never reloads the page when it fails, and Back never stays on a loading picture.
 - [ ] **Stay until ahead of time from the person's page** (owner 12 Nov 2026, #89 6815077432).
 
 **Admin productivity (owner 14 Nov 2026; every sample approved; plan `docs/handoff/v2.1-plan.md`; boards https://claude.ai/artifact/EgFYQUCuF6f6eEX8Ex9px3 and https://claude.ai/artifact/WMdFpTnpveWEm4JCVzfxRF; #89 6874042506, 6874350719, 6874389662, 6874423650):**

@@ -2,7 +2,10 @@ import { type Page, type Request, type TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
+import { NETWORK_ERROR_MESSAGE } from "../src/core/ui/action/network-error";
+
 import {
+  holdScreenOnce,
   hydrated,
   pageHeader,
   removeClientFixture,
@@ -141,6 +144,53 @@ test("what was typed on the screen stays through a pull", async ({ page }, info)
   } finally {
     await removeClientFixture(name);
   }
+});
+
+test("a pull that gets no answer says so, and leaves the screen and what was typed as they are", async ({
+  page,
+}, info) => {
+  // Until v7.1 the whole page was loaded instead: what was typed was gone, and nothing said why.
+  const name = `Pull Client no answer (${info.project.name})`;
+  await removeClientFixture(name);
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  await serviceInsert("clients", { org_id: org?.id, name });
+  try {
+    await page.goto("/clients");
+    await hydrated(page);
+    const search = page.getByRole("searchbox").filter({ visible: true });
+    await search.fill("no answer");
+    await markDocument(page);
+    await page.route("**/*", (route) =>
+      isRefreshOf(route.request(), "/clients")
+        ? route.abort("internetdisconnected")
+        : route.fallback(),
+    );
+    await pull(page);
+    await expect(page.getByText(NETWORK_ERROR_MESSAGE)).toBeVisible();
+    await expect(page.locator('[data-slot="pull-refresh"]')).toHaveCount(0);
+    await expect(search).toHaveValue("no answer");
+    expect(await sameDocument(page), "never loaded again").toBe(true);
+  } finally {
+    await removeClientFixture(name);
+  }
+});
+
+test("a tap while a pull still waits for its answer ends the spinner with the screen it was for", async ({
+  page,
+}) => {
+  await page.goto("/people");
+  await hydrated(page);
+  const read = await holdScreenOnce(page, "/people");
+  await pull(page);
+  const spinner = page.locator('[data-slot="pull-refresh"]');
+  await expect(spinner).toHaveAttribute("data-state", "refreshing");
+  await expect.poll(read.asked).toBe(true);
+  // It turned on over the next screen for as long as a pull may take.
+  await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(spinner).toHaveCount(0, { timeout: 1_500 });
+  await expect(page.getByText(NETWORK_ERROR_MESSAGE), "nothing has failed").toHaveCount(0);
+  await read.release();
 });
 
 test("the spinner turns while the data comes back, and a second pull waits 5 s", async ({

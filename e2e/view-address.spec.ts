@@ -71,7 +71,7 @@ async function taskOpened(page: Page, title: string): Promise<string> {
   return taskId;
 }
 
-test("the task page: views switched during a refresh change at once; the address follows the last when it ends", async ({
+test("the task page: views switched while it is read again change at once, their address too, and stay through it", async ({
   page,
 }, info) => {
   const taskId = await taskOpened(page, `View address ${info.project.name} during`);
@@ -89,8 +89,8 @@ test("the task page: views switched during a refresh change at once; the address
   await tab(page, "details").click();
   await expect(tab(page, "details")).toHaveAttribute("aria-current", "true");
   await expect(panel(page, "details")).toBeVisible();
-  // Only the address waits, for the refresh in flight.
-  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  // The address waited for that answer until v7.1: the router had it on its way.
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
 
   refresh.release();
   await refresh.answered;
@@ -188,7 +188,7 @@ test("the app's report on opening never holds a view's address: after it, and wh
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}\\?tab=details$`));
 });
 
-test("a list's filter chosen during a refresh changes the list at once; the address follows when it ends", async ({
+test("a list's filter chosen while it is read again changes the list at once, its address too, and stays through it", async ({
   page,
 }) => {
   await page.clock.install();
@@ -203,7 +203,7 @@ test("a list's filter chosen during a refresh changes the list at once; the addr
   await filter.click();
   await page.getByRole("option", { name: "Any state", exact: true }).click();
   await expect(filter).toHaveText(/Any state/);
-  await expect(page).toHaveURL(/\/tasks\/all$/);
+  await expect(page).toHaveURL(/\/tasks\/all\?state=all$/);
 
   refresh.release();
   await refresh.answered;

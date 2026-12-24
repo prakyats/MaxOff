@@ -9,6 +9,7 @@ import { systemClock } from "@/core/time/clock";
 import { signedOutShown } from "@/core/ui/connection/app-updated";
 import { anySendWaiting } from "@/core/ui/delayed-sends";
 import { anyEditDirty } from "@/core/ui/edit/edit-guard";
+import { unasked } from "@/core/ui/navigation/reread";
 import { rereadPage } from "@/core/upload/sending";
 
 import {
@@ -115,7 +116,7 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
             schedule(LIVE_REFRESH_RETRY_MS);
             return;
           }
-          void rereadPage(() => router.refresh());
+          void rereadPage(() => unasked(() => router.refresh()));
         }, wait);
       };
       schedule(delay);
@@ -227,7 +228,7 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
           reread(LIVE_REFRESH_RETRY_MS);
           return;
         }
-        void rereadPage(() => router.refresh());
+        void rereadPage(() => unasked(() => router.refresh(), "here"));
       }, wait);
     };
     void ready.then(() => {

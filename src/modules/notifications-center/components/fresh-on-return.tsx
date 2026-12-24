@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { staleSinceDrawn } from "@/core/notifications/live-state";
+import { unasked } from "@/core/ui/navigation/reread";
 
 /**
  * Alerts shown again from the router's history cache (back from a row it opened) after the
@@ -13,7 +14,7 @@ import { staleSinceDrawn } from "@/core/notifications/live-state";
 export function FreshOnReturn({ renderId }: { renderId: string }): null {
   const router = useRouter();
   useEffect(() => {
-    if (staleSinceDrawn(renderId)) router.refresh();
+    if (staleSinceDrawn(renderId)) unasked(() => router.refresh(), "here");
   }, [renderId, router]);
   return null;
 }
