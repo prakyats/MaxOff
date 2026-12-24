@@ -1473,7 +1473,7 @@ export const OWNER_GUIDE: Guide = {
               "An Admin you choose sees the client and its work at once. If you choose yourself, it is your own client: no Admin sees it.",
             ),
             note(
-              'Each client is run by one person. Other Admins cannot open it. For a client you run, the 08:00 reminders (overdue deliverables, a missed delivery date, a cycle ready, unfinished deliverables to decide) come to you, never an escalation. On a deliverable\'s own day, its Admin is reminded at 08:00 to mark it done; for a client you run, nobody is. Reports group it under "Yours", with the clients that have no Admin.',
+              'Each client is run by one person. Other Admins cannot open it. For a client you run, the 08:00 reminders (overdue deliverables, a missed delivery date, a cycle ready, unfinished deliverables to decide) come to you, never an escalation. On a deliverable\'s own day, its Admin is reminded at 08:00 to mark it done, if the client is Active; for a client you run, nobody is. Reports group it under "Yours", with the clients that have no Admin.',
             ),
             note("Only you choose who runs a client. An Admin's new client is always their own."),
           ],
@@ -1900,7 +1900,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Done is the approval. It counts straight away.",
           blocks: [
             text(
-              "There is no separate approval step for client work: marking it done is the approval. The client's Admin usually does it, and is reminded at 8 am on the deliverable's day.",
+              "There is no separate approval step for client work: marking it done is the approval. The client's Admin usually does it, and is reminded at 8 am on the deliverable's day while the client is Active.",
             ),
             steps(
               'Open the deliverable. Once every stage is ticked, the button at the foot changes from "Next: ‹stage›" to Mark done. One with no stages always says Mark done.',

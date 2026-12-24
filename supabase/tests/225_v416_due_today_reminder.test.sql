@@ -10,7 +10,7 @@
 -- Simulated runs at explicit times. Fixtures beside whatever else the database holds. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(31);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx select k, ('00000000-0000-4000-8000-0000002250' || lpad(n::text, 2, '0'))::uuid
@@ -172,6 +172,17 @@ select lives_ok($$ select app.client_work_alerts(pg_temp.at(3, '08:00')) $$, 'th
 select is((select body from pg_temp.told('admin3') offset 1), 'Theirs 225 · Client 225 theirs. Mark it done when it is delivered.',
   'the new Admin is told');
 select is(pg_temp.told_count('admin2'), 2, 'the one before is not');
+
+-- Only an Active client ----------------------------------------------------------------------------------------------
+insert into public.project_items (id, org_id, project_id, cycle_id, origin_cycle_id, title, position, state, planned_date) values
+  (gen_random_uuid(), pg_temp.fx('org'), pg_temp.fx('p_month'), pg_temp.fx('y_month'), pg_temp.fx('y_month'), 'While paused', 'c', 'open', app.today_ist() + 4),
+  (gen_random_uuid(), pg_temp.fx('org'), pg_temp.fx('p_month'), pg_temp.fx('y_month'), pg_temp.fx('y_month'), 'Active again', 'd', 'open', app.today_ist() + 5);
+update public.clients set state = 'paused' where id = pg_temp.fx('c_month');
+select lives_ok($$ select app.client_work_alerts(pg_temp.at(4, '08:00')) $$, 'a day of a Paused client');
+select is((select count(*)::integer from pg_temp.told('admin3') where title = 'Due today: While paused'), 0, 'its Admin is not reminded');
+update public.clients set state = 'active' where id = pg_temp.fx('c_month');
+do $$ begin perform app.client_work_alerts(pg_temp.at(5, '08:00')); end $$;
+select is((select count(*)::integer from pg_temp.told('admin3') where title = 'Due today: Active again'), 1, 'and is again once it is Active');
 
 select * from finish();
 rollback;
