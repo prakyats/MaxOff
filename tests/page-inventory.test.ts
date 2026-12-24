@@ -776,7 +776,7 @@ describe("the list of pages", () => {
     expect(judged("2026-12-24", 5)).not.toContain("/reports/month?month=:lastMonth");
     // Each name on those lists is a page the test opens, and most pages are judged at any time.
     const open = new Set(KEPT.map(([page]) => page));
-    expect(open.size - judged("2026-12-31", 23).length).toBe(21);
+    expect(open.size - judged("2026-12-31", 23).length).toBe(23);
     expect(judged("2026-12-31", 23).length).toBeGreaterThan(30);
   });
 

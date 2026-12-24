@@ -75,7 +75,9 @@ export async function makeRows(studio, { log = () => {} } = {}) {
   await client("clientDraft", "Draftwood Studio");
   await client("clientPaused", "Paused Pottery");
   await client("clientClosed", "Closed Carousel");
-  for (const key of ["client", "clientQuiet", "clientPaused", "clientClosed"]) {
+  // One the Owner runs: there the Owner has the buttons an Admin has on theirs.
+  await client("clientOwn", "Olive Courtyard", { admin_id: ids.owner });
+  for (const key of ["client", "clientQuiet", "clientPaused", "clientClosed", "clientOwn"]) {
     await db.rpc(owner, "client_activate", { client_id: ids[key] });
   }
   await db.rpc(owner, "client_pause", { client_id: ids.clientPaused });
@@ -118,9 +120,13 @@ export async function makeRows(studio, { log = () => {} } = {}) {
     stages: steps,
     created_by: ids.admin,
   });
-  const project = async (/** @type {string} */ key, /** @type {Row} */ args) => {
+  const project = async (
+    /** @type {string} */ key,
+    /** @type {Row} */ args,
+    /** @type {typeof admin} */ by = admin,
+  ) => {
     ids[key] = String(
-      await db.rpc(admin, "project_create_grouped", {
+      await db.rpc(by, "project_create_grouped", {
         client_id: ids.client,
         stage_groups: [{ label: "Reel path", stages: steps }],
         ...args,
@@ -171,6 +177,22 @@ export async function makeRows(studio, { log = () => {} } = {}) {
     delivery_date: istDay(20),
     deliverables: [plainItem("Rainy season cut")],
   });
+  await project(
+    "projectOwn",
+    {
+      client_id: ids.clientOwn,
+      name: "Courtyard stories",
+      recurrence: "monthly",
+      deliverables: [
+        "Olive story one",
+        "Olive story two",
+        "Olive story three",
+        "Olive story four",
+        "Olive story five",
+      ].map(plainItem),
+    },
+    owner,
+  );
   const itemsOf = async (/** @type {string | undefined} */ projectId) =>
     /** @type {{ id: string, title: string, cycle_id: string }[]} */ (
       await db.select(
@@ -184,12 +206,16 @@ export async function makeRows(studio, { log = () => {} } = {}) {
     return item.id;
   };
   ids.cycle = items.values().next().value?.cycle_id ?? "";
-  const tick = async (/** @type {string} */ id, /** @type {number} */ count) => {
+  const tick = async (
+    /** @type {string} */ id,
+    /** @type {number} */ count,
+    /** @type {typeof admin} */ by = admin,
+  ) => {
     const stages = await db.select(
       `project_item_stage_list?item_id=eq.${id}&archived_at=is.null&select=id&order=position`,
     );
     for (const stage of stages.slice(0, count)) {
-      await db.rpc(admin, "item_stage_tick", { stage_id: stage.id, done: true });
+      await db.rpc(by, "item_stage_tick", { stage_id: stage.id, done: true });
     }
   };
   await tick(itemId("Lamp reel one"), 3);
@@ -229,6 +255,18 @@ export async function makeRows(studio, { log = () => {} } = {}) {
     await tick(done.id, 3);
     await db.rpc(admin, "item_mark_done", { item_id: done.id });
     await db.rpc(admin, "project_complete", { project_id: ids.projectDone });
+  }
+  // The Owner's own client: one done, one ready, one begun and late, one sent back, one untouched.
+  const [ownDone, ownReady, ownLate, ownBack] = await itemsOf(ids.projectOwn);
+  if (ownDone && ownReady && ownLate && ownBack) {
+    await tick(ownDone.id, 3, owner);
+    await db.rpc(owner, "item_mark_done", { item_id: ownDone.id });
+    await tick(ownReady.id, 3, owner);
+    await tick(ownLate.id, 1, owner);
+    await db.update(`project_items?id=eq.${ownLate.id}`, { planned_date: istDay(-1) });
+    await tick(ownBack.id, 3, owner);
+    await db.rpc(owner, "item_mark_done", { item_id: ownBack.id });
+    await db.rpc(owner, "item_reopen", { item_id: ownBack.id, reason: "One word is misspelt" });
   }
   // Last month, priced, so it can be closed; one deliverable was left in it.
   const lastMonthEnd = new Date(Date.parse(`${today.slice(0, 8)}01`) - DAY_MS)
