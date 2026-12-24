@@ -1,6 +1,6 @@
 # two-step-own: handoff (v4.27.0)
 
-Branch `two-step-own`, on `nothing-lost` (ee982384, with v4.26.0 in it). Nothing pushed. The owner on the walk of v4.22.0, 24 Dec 2026: "I don't want it
+Branch `two-step-own`, on `nothing-lost` (08a54296b, with v4.26.0 in it). Nothing pushed. The owner on the walk of v4.22.0, 24 Dec 2026: "I don't want it
 to be like that. Everyone should be able to turn it off, on or off … it should be specific to them", and "Yes, Crew too". ADR-0019 is
 amended; WORKFLOWS §1c has the rule.
 
@@ -19,6 +19,11 @@ amended; WORKFLOWS §1c has the rule.
 **Reads:** none more. Me makes one read less (whether it is offered). The checks in the database ask the same row as before.
 
 **The walk:** `e2e/walks/v75b.walk.ts`, as owner, admin and staff.
+
+**State, 25 Dec 2026:** joined with Soft, its screens looked at in dark and light, laptop and phone. Green on this base, locally: the
+whole check on a fresh database, two-step at 1280, 375 and 430 px, the files round it on laptop and phone, "nothing lost" with its lists
+written again, the speed comparison beside the base (three roles, no read more or less), the walk on the built Worker. Next: `nothing-lost`
+into `main`, this branch's push and its one run, the walk on the preview, the Owner's walk.
 
 ## Nothing lost
 | What was there | Now |

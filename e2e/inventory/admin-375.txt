@@ -581,6 +581,7 @@ title All deliverables
   text “{client}” [work-row-meta] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   text “{project}” [work-row-meta] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   row Festival poster: “#/#” + “<date>” + “Next: {stage}” + “{client}” + “{deliverable}” + “{project}” → /clients/:id/projects/:id?cycle=:id&item=:id [item-list-row]
+  row Launch film master: “#/#” + “<date>” + “Next: {stage}” + “{client}” + “{deliverable}” + “{project}” → /clients/:id/projects/:id?cycle=:id&item=:id [item-list-row]
 -- No date
   heading “No date” [item-group]
   link “{deliverable}” → /clients/:id/projects/:id?cycle=:id&item=:id [item-list-row] in a row
@@ -615,7 +616,6 @@ title All deliverables
   text “{client}” [work-row-meta] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   text “{project}” [work-row-meta] of /clients/:id/projects/:id?cycle=:id&item=:id in a row
   row Lamp reel four: “#/#” + “<date>” + “Next: {stage}” + “{client}” + “{deliverable}” + “{project}” → /clients/:id/projects/:id?cycle=:id&item=:id [item-list-row]
-  row Launch film master: “#/#” + “<date>” + “Next: {stage}” + “{client}” + “{deliverable}” + “{project}” → /clients/:id/projects/:id?cycle=:id&item=:id [item-list-row]
   row Lamp reel three: “#/#” + “Next: {stage}” + “Today” + “{client}” + “{deliverable}” + “{project}” → /clients/:id/projects/:id?cycle=:id&item=:id [item-list-row]
 
 == /clients/items/decide
@@ -775,16 +775,16 @@ title Me
   link “Attendance” → /leave [me-leave-link]
   link “Claims” → /leave/extra-work [me-work-link]
   link “How MaxOff works” → /me/guide [me-guide-link]
+  link “Two-step sign-in” → /second-step?setup=# [me-two-step]
   link “Your information” → /me/privacy [me-privacy-link]
   text “# waiting” [header-bell] only heard
   text “#” [header-bell]
   text “Blocked here” [me-notifications]
   text “Notifications” [header-bell] only heard
-  text “Off” [me-two-step-value]
+  text “Off” [me-two-step]
   text “Step-by-step help for your role” [me-guide-link]
   text “System (Light)” [me-theme-value]
   text “Theme” [me-theme]
-  text “Two-step sign-in” [me-two-step]
   text “Version <build>” [app-version]
 
 == /me/guide › “what is folded away”
@@ -923,50 +923,43 @@ title How MaxOff works
   text “A tap that takes a while says “Still working… slow connection” under the button. One that cannot reach MaxOff says “Couldn’t reach MaxOff. Check your connection and try again.” with Retry, and keeps everything you typed.” [guide-topic-body] in a row
   text “Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance” [guide-topic-body] of /me in a row
   text “Dark. Back then closes More.” [guide-topic-body] of /me in a row
-  text “Enter the # digit the app show and tap “Turn on”. The code change every <length>.” [guide-steps] in a row
   text “Good to know: A screen that takes a while shows a grey outline. After <length> a line at the top say “Still loading”: tap Retry to ask again.” [guide-note] in a row
   text “Good to know: Going back never loses what you typed in a leave request, a claim, an extra work note, a client or a contact: MaxOff asks first, and “Keep editing” returns to it.” [guide-note] in a row
   text “Good to know: In a task’s Chat, a message that has not reached MaxOff stays in the conversation as “Not sent yet”. Tap Retry, or just send the next one: they go in the order you wrote them. Stay on the task until they have gone.” [guide-note] in a row
-  text “Good to know: Lost your phone? Ask the Owner to reset it. Your password alone signs you in then; turn it on again in Me.” [guide-note] of /me in a row
   text “Good to know: MaxOff keeps the screen you are on up to date by itself. With no signal, the screen and what you typed stay as they are, and MaxOff catches up when the signal is back.” [guide-note] in a row
   text “Good to know: Retry never makes a second copy. If you were adding something (a task, a suggestion, a client, a contact, a project, a deliverable, an expense claim or a chat message) and it was saved before the signal dropped, Retry finds it instead of adding it again. If you changed something in between, MaxOff says it was already saved with the first details: close the form and check it there. Most forms that got no answer say “It may already be saved” when you close them, and the list behind is read again. If it still looks old, pull it down on a phone, or reload the page on a laptop.” [guide-note] in a row
   text “Good to know: Some forms, a leave request for example, have no Retry and say it “may or may not have been saved. Check before trying again.”: look for it first. With no connection at all, a band at the bottom says so, and buttons that save wait until you are back online.” [guide-note] in a row
   text “Good to know: There is no tab for your own leave. It lives on Me, under Attendance.” [guide-note] of /today in a row
   text “Good to know: Your own attendance, leave and devices are all on Me, not in the sidebar.” [guide-note] of /me in a row
   text “On a laptop the sidebar lists Today, Approvals, Clients, Tasks, Calendar, People, Reports, Attendance, Claims and Settings. On a phone the bottom bar shows Today, Approvals, Tasks and Calendar, and a More cell holds the rest. With very large text set on the phone, the bar shows its icons only. To get more room on a laptop, click the panel button at the top of the sidebar, beside MaxOff: the sidebar shrinks to its icons, and pointing at an icon shows its name. Click the M at the top to bring the names back. Ctrl+\ (⌘\ on a Mac) does the same. MaxOff remembers your choice on that computer.” [guide-topic-body] of /today in a row
-  text “On a laptop, scan the picture with Google Authenticator. On a phone, tap “Open the app”, or “Copy the key” and paste it there.” [guide-steps] in a row
   text “On a phone each screen has one bar at the top: the back arrow (or, on a main tab, the small MaxOff “M”, which takes you to your home screen), the title, the screen's ⋯ menu when it has one, and the bell. A ⋯ menu opens as a sheet from the bottom; back closes it.” [guide-topic-body] of /today in a row
   text “On a phone, tap More in the bottom bar.” [guide-steps] in a row
-  text “Open Me and tap Two-step sign-in.” [guide-steps] in a row
   text “Open Today. It is the first screen.” [guide-steps] in a row
   text “Pick Reports, Clients, People or Settings.” [guide-steps] in a row
   text “Tap Me (in the More sheet on a phone; on a laptop, your photo at the top right).” [guide-steps] in a row
   text “Tap the Me row near the bottom of the sheet for your own page, or Help under it for this guide.” [guide-steps] in a row
   text “Tap the bell to open Alerts.” [guide-steps] in a row
   text “Tap the line you need, for example Attendance.” [guide-steps] in a row
-  text “The bell sits in the title bar on a phone and at the top right on a laptop. Your own Attendance and Claims are in the sidebar on a laptop and under More on a phone (and on Me). Me is your own page, one line each: you (tap your name for your sign-in email, phone, Edit profile and photo), Attendance and Claims, Your freelancers when you coordinate one, Notifications (tap it to turn them on here, see Your devices and send a test), Two-step sign-in (On or Off, your own choice once the Owner has turned it on), Theme, How MaxOff works (this guide), Your information and Reload app, then Sign out of this device with the app's version under it. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More” [guide-topic-body] of /me in a row
-  text “To turn it off: in Me, tap Two-step sign-in and enter a code. Then only your password signs you in. If the Owner turns it off for everybody, keep MaxOff in your authenticator app: the code is asked again once it is back on, and before a new password meanwhile.” [guide-topic-body] of /me in a row
+  text “The bell sits in the title bar on a phone and at the top right on a laptop. Your own Attendance and Claims are in the sidebar on a laptop and under More on a phone (and on Me). Me is your own page, one line each: you (tap your name for your sign-in email, phone, Edit profile and photo), Attendance and Claims, Your freelancers when you coordinate one, Notifications (tap it to turn them on here, see Your devices and send a test), Two-step sign-in (On or Off, your own choice), Theme, How MaxOff works (this guide), Your information and Reload app, then Sign out of this device with the app's version under it. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More” [guide-topic-body] of /me in a row
   text “Today with the Needs you card highlighted.” [guide-shot] in a row
-  text “What happens next: Me says On. Every new sign-in asks for the newest code after your password, and so does choosing a new password. Your other devices ask you to sign in again.” [guide-next] of /me in a row
   text “What happens next: The bell shows how many alerts are unread. The line you tapped opens its screen.” [guide-next] of /me in a row
   text “What happens next: The screen you picked opens. A number on a tab or on More counts what is waiting for you.” [guide-next] of /today in a row
   text “What it's for: Move between screens with the sidebar on a laptop or the bottom bar on a phone.” [guide-purpose] of /today in a row
   text “What it's for: Open your alerts and your own page.” [guide-purpose] of /me in a row
-  text “What it's for: Two-step sign-in: your own choice, once the Owner has turned it on.” [guide-purpose] of /me in a row
   text “What it's for: What MaxOff says when a tap cannot reach it, and why Retry is safe.” [guide-purpose] in a row
-  text “With it on, you enter a #-digit code from an authenticator app on your phone after your password. Turn it on in Me, if you want it. Until the Owner has turned it on in Settings, the line in Me says Off and opens nothing.” [guide-topic-body] of /me in a row
   row “A tap that takes a while says “Still working… slow connection” under the button. One that cannot reach MaxOff says “Couldn’t reach MaxOff. Check your connection and try again.” with Retry, and keeps everything you typed.” + “Good to know: A screen that takes a while shows a grey outline. After <length> a line at the top say “Still loading”: tap Retry to ask again.” + “Good to know: Going back never loses what you typed in a leave request, a claim, an extra work note, a client or a contact: MaxOff asks first, and “Keep editing” returns to it.” + “Good to know: In a task’s Chat, a message that has not reached MaxOff stays in the conversation as “Not sent yet”. Tap Retry, or just send the next one: they go in the order you wrote them. Stay on the task until they have gone.” + “Good to know: MaxOff keeps the screen you are on up to date by itself. With no signal, the screen and what you typed stay as they are, and MaxOff catches up when the signal is back.” + “Good to know: Retry never makes a second copy. If you were adding something (a task, a suggestion, a client, a contact, a project, a deliverable, an expense claim or a chat message) and it was saved before the signal dropped, Retry finds it instead of adding it again. If you changed something in between, MaxOff says it was already saved with the first details: close the form and check it there. Most forms that got no answer say “It may already be saved” when you close them, and the list behind is read again. If it still looks old, pull it down on a phone, or reload the page on a laptop.” + “Good to know: Some forms, a leave request for example, have no Retry and say it “may or may not have been saved. Check before trying again.”: look for it first. With no connection at all, a band at the bottom says so, and buttons that save wait until you are back online.” + “What it's for: What MaxOff says when a tap cannot reach it, and why Retry is safe.” [guide-purpose]
   row “Open Today. It is the first screen.” + “Today with the Needs you card highlighted.” + “[Today with the Needs you card highlighted.]” [guide-steps]
-  row “Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance” + “Dark. Back then closes More.” + “Good to know: Your own attendance, leave and devices are all on Me, not in the sidebar.” + “Open Me” + “The bell sits in the title bar on a phone and at the top right on a laptop. Your own Attendance and Claims are in the sidebar on a laptop and under More on a phone (and on Me). Me is your own page, one line each: you (tap your name for your sign-in email, phone, Edit profile and photo), Attendance and Claims, Your freelancers when you coordinate one, Notifications (tap it to turn them on here, see Your devices and send a test), Two-step sign-in (On or Off, your own choice once the Owner has turned it on), Theme, How MaxOff works (this guide), Your information and Reload app, then Sign out of this device with the app's version under it. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More” + “What happens next: The bell shows how many alerts are unread. The line you tapped opens its screen.” + “What it's for: Open your alerts and your own page.” → /me [guide-purpose]
-  row “Good to know: Lost your phone? Ask the Owner to reset it. Your password alone signs you in then; turn it on again in Me.” + “Open Me” + “To turn it off: in Me, tap Two-step sign-in and enter a code. Then only your password signs you in. If the Owner turns it off for everybody, keep MaxOff in your authenticator app: the code is asked again once it is back on, and before a new password meanwhile.” + “What happens next: Me says On. Every new sign-in asks for the newest code after your password, and so does choosing a new password. Your other devices ask you to sign in again.” + “What it's for: Two-step sign-in: your own choice, once the Owner has turned it on.” + “With it on, you enter a #-digit code from an authenticator app on your phone after your password. Turn it on in Me, if you want it. Until the Owner has turned it on in Settings, the line in Me says Off and opens nothing.” → /me [guide-purpose]
+  row “Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance” + “Dark. Back then closes More.” + “Good to know: Your own attendance, leave and devices are all on Me, not in the sidebar.” + “Open Me” + “The bell sits in the title bar on a phone and at the top right on a laptop. Your own Attendance and Claims are in the sidebar on a laptop and under More on a phone (and on Me). Me is your own page, one line each: you (tap your name for your sign-in email, phone, Edit profile and photo), Attendance and Claims, Your freelancers when you coordinate one, Notifications (tap it to turn them on here, see Your devices and send a test), Two-step sign-in (On or Off, your own choice), Theme, How MaxOff works (this guide), Your information and Reload app, then Sign out of this device with the app's version under it. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More” + “What happens next: The bell shows how many alerts are unread. The line you tapped opens its screen.” + “What it's for: Open your alerts and your own page.” → /me [guide-purpose]
   row “Good to know: There is no tab for your own leave. It lives on Me, under Attendance.” + “On a laptop the sidebar lists Today, Approvals, Clients, Tasks, Calendar, People, Reports, Attendance, Claims and Settings. On a phone the bottom bar shows Today, Approvals, Tasks and Calendar, and a More cell holds the rest. With very large text set on the phone, the bar shows its icons only. To get more room on a laptop, click the panel button at the top of the sidebar, beside MaxOff: the sidebar shrinks to its icons, and pointing at an icon shows its name. Click the M at the top to bring the names back. Ctrl+\ (⌘\ on a Mac) does the same. MaxOff remembers your choice on that computer.” + “On a phone each screen has one bar at the top: the back arrow (or, on a main tab, the small MaxOff “M”, which takes you to your home screen), the title, the screen's ⋯ menu when it has one, and the bell. A ⋯ menu opens as a sheet from the bottom; back closes it.” + “Open Today” + “What happens next: The screen you picked opens. A number on a tab or on More counts what is waiting for you.” + “What it's for: Move between screens with the sidebar on a laptop or the bottom bar on a phone.” → /today [guide-purpose]
 -- Help and troubleshooting
   link “Open Me” → /me [guide-link] in a row
   link “Open Your information” → /me/privacy [guide-link] in a row
   text “An iPhone sends notifications only to MaxOff when it is installed on the Home Screen. On Android, notifications work in the browser; installing is optional.” [guide-topic-body] of /me in a row
   text “Check the list of your devices, just above it. Tap "Remove" next to a device you no longer use, then confirm.” [guide-steps] in a row
+  text “Enter the # digit the app show and tap "Turn on". The code change every <length>.” [guide-steps] in a row
   text “Everyone on the team sees everyone's photo beside their name: in task chat, on a task's people, in the calendar's day, in Alerts and on the screens that list people. The Owner and Admins also see it on the rows waiting for their decision (on a task, whoever handed it in), on Today, on the Tasks tab's rows (whose task it is) and when picking people for a task. Without a photo, your initials show on a colour that is always yours. A photo never appears inside the calendar's month boxes or long tables.” [guide-topic-body] of /me in a row
   text “Good to know: If you think you should see it, ask the Owner.” [guide-note] in a row
+  text “Good to know: Lost your phone? Ask the Owner to reset it: you are signed out everywhere, and your password alone signs you in. Then turn it on again in Me, with the new phone.” [guide-note] of /me in a row
   text “Good to know: On an iPhone, install MaxOff on the Home Screen first. Notifications will not work from Safari.” [guide-note] of /me in a row
   text “Good to know: Turn notifications on from the installed app, not from Safari. Turning them on in Safari will not reach your Home Screen app.” [guide-note] of /me in a row
   text “Good to know: With your phone's data saver on, MaxOff fetches nothing ahead of a tap: it waits until you open a screen, to save your data.” [guide-note] in a row
@@ -980,9 +973,11 @@ title How MaxOff works
   text “Note what you expected, and what happened instead.” [guide-steps] in a row
   text “Notifications are turned on for each device separately. Open Me and tap "Notifications": you turn them on for this device there, see the list of your devices and send a test.” [guide-topic-body] of /me in a row
   text “On Me, tap "Notifications", then "Turn on". If it says "Turn on here", your phone has them on but this app does not yet.” [guide-steps] in a row
+  text “On a laptop, scan the picture with Google Authenticator. On a phone, tap "Open the app", or "Copy the key" and paste it there.” [guide-steps] in a row
   text “On the same screen, find "Send a test notification" and tap "Send test". It goes to every device you turned on, also in quiet hours.” [guide-steps] in a row
   text “Open MaxOff from its new icon.” [guide-steps] in a row
   text “Open MaxOff in Safari and tap Share.” [guide-steps] in a row
+  text “Open Me and tap "Two-step sign-in".” [guide-steps] in a row
   text “Open Me and tap your name.” [guide-steps] in a row
   text “Open Me, scroll to the bottom and read out the "Version …" line.” [guide-steps] in a row
   text “Open Me.” [guide-steps] in a row
@@ -996,23 +991,28 @@ title How MaxOff works
   text “Tap "Your information".” [guide-steps] in a row
   text “Tap a line to read the rest of it.” [guide-steps] in a row
   text “The more exactly you describe the problem, the faster it is fixed. At the very bottom of Me is a line that reads "Version …". Include it when you ask for help.” [guide-topic-body] of /me in a row
+  text “To turn it off: in Me, tap "Two-step sign-in" and enter a code. Then only your password signs you in, and MaxOff in your authenticator app is of no more use.” [guide-topic-body] of /me in a row
   text “Wait for the question "Did it arrive?" and answer it.” [guide-steps] in a row
+  text “What happens next: Me says On. The device you are on stays signed in; your other devices ask you to sign in again. Choosing a new password asks for the code too.” [guide-next] of /me in a row
   text “What it's for: A screen for another role says who it is for.” [guide-purpose] in a row
   text “What it's for: An iPhone only notifies the installed app.” [guide-purpose] of /me in a row
   text “What it's for: Pull down to refresh, or reload the app.” [guide-purpose] of /me in a row
   text “What it's for: Tell the Owner what you did and the version on Me.” [guide-purpose] of /me in a row
   text “What it's for: The outline comes first; names and numbers always come fresh.” [guide-purpose] in a row
   text “What it's for: Turn them on, send a test, and check your devices.” [guide-purpose] of /me in a row
+  text “What it's for: Two-step sign-in: yours to turn on or off, in Me.” [guide-purpose] of /me in a row
   text “What it's for: Usually your role, or the step the item is at.” [guide-purpose] in a row
   text “What it's for: What it keeps about you, who can see it, and for how long.” [guide-purpose] of /me/privacy in a row
   text “What it's for: Your photo shows beside your name for the whole team.” [guide-purpose] of /me in a row
   text “When you tap, the screen's outline appears at once, then its content fills in. Names and numbers always come fresh from the server, never from an old copy, so what you read is what is true now.” [guide-topic-body] in a row
+  text “With it on, MaxOff asks for a #-digit code from an authenticator app on your phone after your password, at each new sign-in. Somebody who knows your password cannot sign in without your phone. It is off until you turn it on, and it is only yours: nobody else's sign-in changes.” [guide-topic-body] of /me in a row
   text “"Your information" shows the studio's privacy notice: what MaxOff keeps about you, why, who can see it, how long it is kept, and what you can ask for.” [guide-topic-body] of /me/privacy in a row
   row “Good to know: If you think you should see it, ask the Owner.” + “Opening a screen that is not for your role shows No access. It names what was blocked and who it is for, such as “The team list is for the Owner and Admins”. The button takes you back to your home screen.” + “What it's for: A screen for another role says who it is for.” [guide-purpose]
   row “Good to know: With your phone's data saver on, MaxOff fetches nothing ahead of a tap: it waits until you open a screen, to save your data.” + “What it's for: The outline comes first; names and numbers always come fresh.” + “When you tap, the screen's outline appears at once, then its content fills in. Names and numbers always come fresh from the server, never from an old copy, so what you read is what is true now.” [guide-purpose]
   row “Some buttons are the Owner’s: client states, assigning an Admin, deciding attendance, leave and expenses, final task approval, Task types and Thresholds. Others depend on the step: Approve appears only after the primary owner marks a task done; Edit task and Cancel task appear only on tasks you created or approve; a completed project is read-only until it is reopened; a deliverable’s button says Mark done only once every stage is ticked (sooner, it is in the deliverable’s own ⋯); Edit N in Select mode counts only open deliverables; and there is no New project on an Inactive client.” + “What it's for: Usually your role, or the step the item is at.” [guide-purpose]
   row “An iPhone sends notifications only to MaxOff when it is installed on the Home Screen. On Android, notifications work in the browser; installing is optional.” + “Good to know: Turn notifications on from the installed app, not from Safari. Turning them on in Safari will not reach your Home Screen app.” + “Open Me” + “What it's for: An iPhone only notifies the installed app.” → /me [guide-purpose]
   row “Everyone on the team sees everyone's photo beside their name: in task chat, on a task's people, in the calendar's day, in Alerts and on the screens that list people. The Owner and Admins also see it on the rows waiting for their decision (on a task, whoever handed it in), on Today, on the Tasks tab's rows (whose task it is) and when picking people for a task. Without a photo, your initials show on a colour that is always yours. A photo never appears inside the calendar's month boxes or long tables.” + “Good to know: Your phone makes a small copy for lists, so photos load quickly. The original is kept as you chose it.” + “Open Me” + “What it's for: Your photo shows beside your name for the whole team.” → /me [guide-purpose]
+  row “Good to know: Lost your phone? Ask the Owner to reset it: you are signed out everywhere, and your password alone signs you in. Then turn it on again in Me, with the new phone.” + “Open Me” + “To turn it off: in Me, tap "Two-step sign-in" and enter a code. Then only your password signs you in, and MaxOff in your authenticator app is of no more use.” + “What happens next: Me says On. The device you are on stays signed in; your other devices ask you to sign in again. Choosing a new password asks for the code too.” + “What it's for: Two-step sign-in: yours to turn on or off, in Me.” + “With it on, MaxOff asks for a #-digit code from an authenticator app on your phone after your password, at each new sign-in. Somebody who knows your password cannot sign in without your phone. It is off until you turn it on, and it is only yours: nobody else's sign-in changes.” → /me [guide-purpose]
   row “Good to know: On an iPhone, install MaxOff on the Home Screen first. Notifications will not work from Safari.” + “Notifications are turned on for each device separately. Open Me and tap "Notifications": you turn them on for this device there, see the list of your devices and send a test.” + “Open Me” + “What it's for: Turn them on, send a test, and check your devices.” → /me [guide-purpose]
   row “Good to know: "MaxOff was updated" at the top means a new version came out while this screen was open. Nothing is lost and nothing was saved twice: tap "Reload" to carry on with the new version.” + “Good to know: You rarely need to: going back to a screen you saw <length> or more ago read it again from the server, and so doe coming back to the app after a while, so other people' change arrive by themselve. What you is typing stay as it is.” + “If a screen looks old or stuck, it usually just needs a fresh look at the data.” + “Open Me” + “What it's for: Pull down to refresh, or reload the app.” → /me [guide-purpose]
   row “Open Me” + “The more exactly you describe the problem, the faster it is fixed. At the very bottom of Me is a line that reads "Version …". Include it when you ask for help.” + “What it's for: Tell the Owner what you did and the version on Me.” → /me [guide-purpose]
@@ -1790,20 +1790,18 @@ title How MaxOff works
   row “Work is what needs you now. About is everything to look up.” + “[Inside a client]” [guide-topic-toggle]
   row “Your clients, what is late first.” + “[The clients you run]” [guide-topic-toggle]
 -- Getting around
-  button “Add a code to your sign-in” [guide-topic-toggle] in a row
   button “Find your way around” [guide-topic-toggle] in a row
   button “The bell and Me” [guide-topic-toggle] in a row
   button “When the signal is weak” [guide-topic-toggle] in a row
   heading “Getting around” [guide-section]
   text “Move between screens with the sidebar on a laptop or the bottom bar on a phone.” [guide-topic-toggle] in a row
   text “Open your alerts and your own page.” [guide-topic-toggle] in a row
-  text “Two-step sign-in: your own choice, once the Owner has turned it on.” [guide-topic-toggle] in a row
   text “What MaxOff says when a tap cannot reach it, and why Retry is safe.” [guide-topic-toggle] in a row
   row “Move between screens with the sidebar on a laptop or the bottom bar on a phone.” + “[Find your way around]” [guide-topic-toggle]
   row “Open your alerts and your own page.” + “[The bell and Me]” [guide-topic-toggle]
-  row “Two-step sign-in: your own choice, once the Owner has turned it on.” + “[Add a code to your sign-in]” [guide-topic-toggle]
   row “What MaxOff says when a tap cannot reach it, and why Retry is safe.” + “[When the signal is weak]” [guide-topic-toggle]
 -- Help and troubleshooting
+  button “Add a code to your sign-in” [guide-topic-toggle] in a row
   button “How MaxOff uses your information” [guide-topic-toggle] in a row
   button “Install MaxOff on your iPhone” [guide-topic-toggle] in a row
   button “No access” [guide-topic-toggle] in a row
@@ -1820,6 +1818,7 @@ title How MaxOff works
   text “Tell the Owner what you did and the version on Me.” [guide-topic-toggle] in a row
   text “The outline comes first; names and numbers always come fresh.” [guide-topic-toggle] in a row
   text “Turn them on, send a test, and check your devices.” [guide-topic-toggle] in a row
+  text “Two-step sign-in: yours to turn on or off, in Me.” [guide-topic-toggle] in a row
   text “Usually your role, or the step the item is at.” [guide-topic-toggle] in a row
   text “What it keeps about you, who can see it, and for how long.” [guide-topic-toggle] in a row
   text “Your photo shows beside your name for the whole team.” [guide-topic-toggle] in a row
@@ -1829,6 +1828,7 @@ title How MaxOff works
   row “Tell the Owner what you did and the version on Me.” + “[What to say when you ask for help]” [guide-topic-toggle]
   row “The outline comes first; names and numbers always come fresh.” + “[Why screens open at once]” [guide-topic-toggle]
   row “Turn them on, send a test, and check your devices.” + “[Notifications are not arriving]” [guide-topic-toggle]
+  row “Two-step sign-in: yours to turn on or off, in Me.” + “[Add a code to your sign-in]” [guide-topic-toggle]
   row “Usually your role, or the step the item is at.” + “[Why is a button missing?]” [guide-topic-toggle]
   row “What it keeps about you, who can see it, and for how long.” + “[How MaxOff uses your information]” [guide-topic-toggle]
   row “Your photo shows beside your name for the whole team.” + “[Profile photos]” [guide-topic-toggle]
