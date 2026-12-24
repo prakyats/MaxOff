@@ -84,7 +84,7 @@ export function describeMemberActivity(
     case "second_step_on":
       return line("turned two-step sign-in on");
     case "second_step_off":
-      // The Owner had it off for everybody already: what went is the app they had kept.
+      // Theirs was off: what went is an app they had set up and never turned on.
       if (entry.old.second_step_since === null) {
         return line("removed their code for two-step sign-in");
       }

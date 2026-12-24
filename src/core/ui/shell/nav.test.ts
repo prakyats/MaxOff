@@ -250,7 +250,6 @@ describe("settingsSectionsFor", () => {
       "notifications",
       "expenses",
       "job-titles",
-      "sign-in",
       "task-types",
       "custom-fields",
       "templates",

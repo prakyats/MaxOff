@@ -22,6 +22,8 @@ const appDir = path.join(root, "src/app/(main)/(app)");
 const NO_DATA = new Set([
   "forbidden",
   "settings/stage-presets",
+  // The old Sign-in screen: a redirect to Me (two-step sign-in is each person's own, 24 Dec 2026).
+  "settings/sign-in",
   // The old client Activity tab: a redirect to the client with its History sheet open (V5a).
   "clients/[id]/activity",
   // The old Projects and Brand tabs: redirects to Work and About (the calm Clients, 23 Dec 2026).

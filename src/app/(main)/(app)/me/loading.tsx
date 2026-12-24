@@ -1,4 +1,3 @@
-import { offersTwoStep } from "@/core/auth/second-step";
 import { getCurrentMember } from "@/core/auth/server";
 import { cn } from "@/core/lib/utils";
 import { can } from "@/core/permissions";
@@ -11,8 +10,8 @@ import { GUIDE_LINE, ME_DESCRIPTION } from "./copy";
 
 /**
  * Traces `page.tsx` row for row (ARCHITECTURE §14.1): who you are (the 40 px photo, the name and the
- * role), Attendance and Claims for whoever marks attendance, Notifications / Two-step sign-in (the Owner
- * and Admins) / Theme, How MaxOff works / Your information / Reload app, the red outline "Sign out of
+ * role), Attendance and Claims for whoever marks attendance, Notifications / Two-step sign-in
+ * / Theme, How MaxOff works / Your information / Reload app, the red outline "Sign out of
  * this device" and the version. "Your freelancers" is not drawn: few coordinate one, and the screen
  * cannot know who does before the page reads it. Same member check as `my-day/loading.tsx`.
  *
@@ -96,12 +95,8 @@ export default async function Loading() {
         <Card aria-hidden className="gap-0 py-0" data-slot="loading-me-settings">
           <Row name="w-24" value="w-6" />
           <Separator />
-          {member !== null && offersTwoStep(member.role) ? (
-            <>
-              <Row name="w-28" value="w-6" />
-              <Separator />
-            </>
-          ) : null}
+          <Row name="w-28" value="w-6" />
+          <Separator />
           <Row name="w-12" value="w-9" />
         </Card>
         <Card aria-hidden className="gap-0 py-0" data-slot="loading-me-help">

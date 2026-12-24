@@ -5,8 +5,6 @@ import { headers } from "next/headers";
 import { checkThenRead } from "@/core/lib/start-early";
 import { LogoutButton } from "@/core/auth/components/logout-button";
 import { TwoStepRow } from "@/core/auth/components/two-step-row";
-import { SIGN_IN_SETTINGS_PATH } from "@/core/auth/second-step-paths";
-import { offersTwoStep } from "@/core/auth/second-step";
 import { requireMember, withSessionUserId } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { EditableRecord } from "@/core/ui/composites/editable-record";
@@ -49,8 +47,8 @@ export const metadata: Metadata = { title: "Me" };
  * 3. **Your freelancers** (ADR-0013, an Admin or a Crew member who coordinates one): their name and a
  *    tap to call. The name opens what they do, since when, and the number itself;
  * 4. **Notifications** says how this device stands. A tap opens this device, your devices and the test
- *    push (5.2, 5.5). **Two-step sign-in** (the Owner and Admins, ADR-0019) says whether it is on for
- *    them; the Owner's opens its switch in Settings, an Admin turns their own on or off (`TwoStepRow`).
+ *    push (5.2, 5.5). **Two-step sign-in** (ADR-0019) says whether it is on for
+ *    them; each turns their own on or off there, and nobody else's (`TwoStepRow`).
  *    **Theme** is Light, Dark or System;
  * 5. **How MaxOff works** (6b.14), **Your information** (docs/PRIVACY.md) and **Reload app**;
  * 6. **Sign out of this device**, last (kickoff 3b decision 1: it lives here only): a red outline,
@@ -258,21 +256,8 @@ export default async function MePage({
             endpoints={endpoints}
             devices={deviceRowsOf(subscriptions, systemClock())}
           />
-          {offersTwoStep(viewer.role) ? (
-            <>
-              <Separator />
-              {can(viewer.role, "settings.manage") ? (
-                <SettingRow
-                  slot="me-two-step"
-                  title="Two-step sign-in"
-                  value={own?.twoStep ? "On" : "Off"}
-                  href={SIGN_IN_SETTINGS_PATH}
-                />
-              ) : (
-                <TwoStepRow on={own?.twoStep === true} offered={own?.twoStepOffered === true} />
-              )}
-            </>
-          ) : null}
+          <Separator />
+          <TwoStepRow on={own?.twoStep === true} />
           <Separator />
           <ThemeRow />
         </Card>

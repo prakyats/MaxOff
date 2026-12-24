@@ -10,7 +10,7 @@ import { useAction } from "@/core/ui/action/use-action";
 import { Button } from "@/core/ui/primitives/button";
 
 import { logout } from "../actions";
-import { ME_PATH, SET_PASSWORD_PATH, SIGN_IN_SETTINGS_PATH } from "../second-step-paths";
+import { ME_PATH, SET_PASSWORD_PATH } from "../second-step-paths";
 import { keyInFours } from "../second-step";
 import {
   type SecondStepSetup,
@@ -145,8 +145,8 @@ function AddToTheApp({
 
 /**
  * The code at sign-in, and setting the authenticator app up (v7.5, ADR-0019): as few words as say what
- * to do. `why` is what the code is for: a sign-in that owes it, somebody turning two-step sign-in on (the
- * Owner from Settings, an Admin from Me: "Not now" goes back there), or a new password for somebody who has
+ * to do. `why` is what the code is for: a sign-in that owes it, somebody turning two-step sign-in on
+ * from Me ("Not now" goes back there), or a new password for somebody who has
  * an app set up.
  * On success the action redirects, so only a refusal ever comes back.
  */
@@ -282,9 +282,9 @@ export function SecondStepForm({
           </p>
         ) : null}
         {why === "turn-on" ? (
-          // Replace: this screen is a one-time step and never stays under Settings or Me (§14.2 e).
+          // Replace: this screen is a one-time step and never stays under Me (§14.2 e).
           <Button asChild variant="ghost" className="w-full">
-            <Link href={owner ? SIGN_IN_SETTINGS_PATH : ME_PATH} replace>
+            <Link href={ME_PATH} replace>
               Not now
             </Link>
           </Button>

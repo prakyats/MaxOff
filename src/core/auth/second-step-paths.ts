@@ -8,9 +8,7 @@
  * so it is not public.
  */
 export const SECOND_STEP_PATH = "/second-step";
-/** Turning it on: the Owner from Settings, an Admin from Me. */
+/** Turning it on, from Me. */
 export const SECOND_STEP_SETUP_PATH = `${SECOND_STEP_PATH}?setup=1`;
-/** Settings → Sign-in: the Owner's switch for it. */
-export const SIGN_IN_SETTINGS_PATH = "/settings/sign-in";
 export const SET_PASSWORD_PATH = "/set-password";
 export const ME_PATH = "/me";
