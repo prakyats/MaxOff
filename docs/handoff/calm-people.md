@@ -12,6 +12,8 @@ Branch `calm-people`, v4.20.0, on top of `calm-attendance` (v4.19.0: its rows ar
 - **The day opened from the calendar's month** (`day-sheet.tsx`, `day-agenda.tsx`, `calm-day.tsx` with `popup`): the calm Day in it, "Booked · n", who booked whom. `crew-day.tsx` and `crew-sections.tsx` are gone; `DayAgenda` is the Crew's only.
 - `LeaveWaiting` moved from the calendar to `core/ui/composites`.
 
+- **People's outline** (`people/(list)/people-outline.tsx`) is a client component so that it is sent whole: in pieces it was left out of every third cold open (found by `pull-to-refresh.spec` on the first full run; ARCHITECTURE §14.1).
+
 ## Database
 `20261223173000_member_leave_for_owner.sql`, expand-only: `member_leave_page` and `person_waiting`, both `security invoker`: whoever holds `attendance.view_all` (the Owner) reads anyone's, everybody else only their own rows; pgTAP 230 and 231. No table, no policy and no permission changed.
 

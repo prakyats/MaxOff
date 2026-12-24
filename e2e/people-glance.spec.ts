@@ -179,6 +179,27 @@ test.describe("People for Admins (v6.5 S3)", () => {
   });
 });
 
+// Sent in pieces, the outline was left out of every third cold open: React puts a list that is ready in the
+// place of an outline that is still coming. One piece is always sent first.
+for (const role of ["owner", "admin"] as const) {
+  test(`the ${role}'s People sends its outline in one piece, before the list`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ storageState: storageStateFor(role) });
+    try {
+      for (let open = 0; open < 3; open += 1) {
+        const html = await (await context.request.get("/people")).text();
+        const outline = html.indexOf('aria-label="Loading People"');
+        expect(outline, "the outline is in the page").toBeGreaterThan(-1);
+        const shown = html.indexOf("$RC(", outline);
+        expect(html.slice(outline, shown), "no part of it comes later").not.toContain("$RS(");
+      }
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 test.describe("People for the Owner", () => {
   test.use({ storageState: storageStateFor("owner") });
 

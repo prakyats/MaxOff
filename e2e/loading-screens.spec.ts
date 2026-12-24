@@ -357,6 +357,19 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
+  // People: the first card on a phone, the table's head and first row from `md`.
+  ...(["owner", "admin"] as const).map((role): LoadingScreen => ({
+    role,
+    path: "/people",
+    marker: 'aria-label="Loading People"',
+    hold: "/rest/v1/freelancer_coordinators",
+    trace: {
+      "first row": {
+        held: '[aria-label="Loading People"] [data-slot="loading-row"]',
+        settled: '[data-slot="data-card"], [data-slot="data-table"] tbody tr',
+      },
+    },
+  })),
   // The full board under Today (6.2): a group's heading, its first person.
   {
     role: "owner",
