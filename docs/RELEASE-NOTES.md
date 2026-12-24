@@ -38,6 +38,8 @@ gate and the Owner's walk (`docs/handoff/v7.0-owner-walk-script.md`).
   behind is read again. If it still looks old, pull it down to read it again. While a form is being sent, nothing closes it.
 - **Two quick backs always count as two.** On a busy phone the second one was sometimes lost, and the app stayed one screen
   short.
+- **Back no longer seems to do nothing** after you left a task while it was still opening. On a busy phone the task was
+  sometimes noted in the history twice, so a later Back showed the same screen once more.
 - **After closing a form, one back is enough.** After "Discard" in New task, New project and the other long forms, after saving
   a project's details, dates or stages, after Approve in a review sheet or Mark done in a ⋯ menu, and on a phone after picking
   anything from a list in a form (a type, a category), the first back did nothing.
