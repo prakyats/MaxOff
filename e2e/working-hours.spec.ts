@@ -229,6 +229,7 @@ test("Crew: a late Start day asks the reason; the strip shows Late, the reason a
   );
   // The usual " · " between the late part and the day's end (the design pass).
   await expect(hours.locator('[data-slot="attendance-hours-sep"]')).toHaveText("·");
+  await expectDotBetween(page);
   // Before the end time End day is "Ask to leave early".
   await expect(strip(page).getByRole("button", { name: "Ask to leave early" })).toBeVisible();
   await expect(strip(page).getByRole("button", { name: "End day" })).toHaveCount(0);
@@ -997,6 +998,30 @@ test("Stay until for a day ahead, from the person's page: set, moved, taken back
   await owner.context().close();
 });
 
+/**
+ * The dot before the day's end is seen between two things on one line, and nowhere else: not at the end of a line,
+ * nor before one (the owner's walk of 24 Dec 2026).
+ */
+async function expectDotBetween(page: Page) {
+  const row = strip(page).locator('[data-slot="attendance-hours"] > p');
+  const at = await row.evaluate((p) => {
+    const box = (slot: string) => p.querySelector(`[data-slot="${slot}"]`)!.getBoundingClientRect();
+    const [dot, end, before] = [
+      box("attendance-hours-sep"),
+      box("attendance-end-line"),
+      box("attendance-late-reason"),
+    ];
+    const edge = p.getBoundingClientRect();
+    return {
+      seen: getComputedStyle(p).overflowX !== "clip" || dot.left >= edge.left,
+      oneLine: end.left > before.right,
+      between: dot.left > before.right && dot.right < end.left,
+    };
+  });
+  expect(at.seen, "the dot is seen only on one line").toBe(at.oneLine);
+  if (at.seen) expect(at.between).toBe(true);
+}
+
 /** A server action's request: a tap that writes. */
 const isWrite = (route: Route) => route.request().method() === "POST";
 
@@ -1093,6 +1118,7 @@ test("a start that was saved, its answer lost, and the day read again under the 
   await expect(strip(page).locator('[data-slot="attendance-late-reason"]')).toContainText(
     "No network. First tried",
   );
+  await expectDotBetween(page);
   await expect.poll(async () => (await lateOf(email)).offline_in_time).toBe(true);
   // Used up: the phone keeps nothing for another day or another sheet.
   expect(
