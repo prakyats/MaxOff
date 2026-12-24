@@ -32,7 +32,10 @@ function mateOf(child: Element, before: Element, taken: Set<Element>): Element |
   for (const other of before.children) {
     if (taken.has(other) || other.tagName !== child.tagName) continue;
     if (slot !== null && other.getAttribute("data-slot") === slot) return other;
-    if (other.className === child.className && typeof child.className === "string") return other;
+    // The same look: enough by itself where there is one, and for a bare wrapper only without a name.
+    const bare = child.className === "" && (slot ?? other.getAttribute("data-slot")) !== null;
+    if (typeof child.className === "string" && other.className === child.className && !bare)
+      return other;
   }
   return null;
 }

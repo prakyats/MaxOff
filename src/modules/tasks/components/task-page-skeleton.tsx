@@ -115,7 +115,8 @@ export function TaskViewsSkeleton({ view: asked }: { view?: TaskView | undefined
  * there is one column (a phone's view; under the work on a laptop). **Neutral:** the Details | Chat
  * switch and the box to write in, as small as a chat nobody has written in: whether anyone has is not
  * known before the task is, and a tall card that folds up is the worse promise (owner, 24 Dec 2026).
- * With messages it grows down from here. Asked for Details (`?tab=details`), it
+ * With messages it grows down from here. Asked for the chat itself (`?tab=chat`, an alert about a
+ * message), there is one, and the card stands to the foot of the screen. Asked for Details (`?tab=details`), it
  * is the people, each once, then the facts as label and value pairs (PP-task-3).
  */
 export function TaskSideSkeleton({ view: asked }: { view?: TaskView | undefined } = {}) {
@@ -138,7 +139,7 @@ export function TaskSideSkeleton({ view: asked }: { view?: TaskView | undefined 
       <div
         data-slot="loading-task-conversation"
         data-view={view}
-        className="@min-[50rem]:bg-card @min-[50rem]:border-border @min-[50rem]:shadow-raised @min-[50rem]:rounded-sheet contents @min-[50rem]:flex @min-[50rem]:min-h-0 @min-[50rem]:flex-initial @min-[50rem]:flex-col @min-[50rem]:overflow-hidden @min-[50rem]:border"
+        className="@min-[50rem]:bg-card @min-[50rem]:border-border @min-[50rem]:shadow-raised @min-[50rem]:rounded-sheet contents @min-[50rem]:flex @min-[50rem]:min-h-0 @min-[50rem]:flex-initial @min-[50rem]:flex-col @min-[50rem]:overflow-hidden @min-[50rem]:border @min-[50rem]:data-[view=chat]:flex-1"
       >
         <div className="border-border hidden shrink-0 items-center gap-1 border-b p-1.5 @min-[50rem]:flex">
           <div className="bg-muted flex min-w-0 flex-1 gap-1 rounded-lg p-1">

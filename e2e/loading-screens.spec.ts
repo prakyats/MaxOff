@@ -252,8 +252,9 @@ const TASK_WORK: Record<string, Point> = {
     settled: '[data-slot="task-panel-work"] [data-slot="uploads-place"]',
   },
   // v5.0 (walk 18 Dec, B4): the skeleton stops at the first block's head; the type and the
-  // stages are not known before the task, so nothing below it is drawn to move.
-  "the box to write in": TASK_WRITE,
+  // stages are not known before the task, so nothing below it is drawn to move. Nor is a chat (owner,
+  // 24 Dec 2026): the box to write in stands where it does with no message yet, and is traced where
+  // the address asks for the chat.
 };
 
 /**
