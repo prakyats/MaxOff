@@ -1,17 +1,17 @@
 import { randomBytes } from "node:crypto";
 
-import { test } from "@playwright/test";
+import { type Request, test } from "@playwright/test";
 
 import { stagingClients } from "../../scripts/lib/staging-signin.mjs";
-import { enterPassword } from "../two-step-screens";
-import { ADMIN, caller, walkAdmin } from "./v75b-two-step";
+import { ADMIN, caller, open, walkAdmin } from "./v75b-two-step";
 
 /**
- * How long a password sign-in takes on staging: the walk's preview beside `main`'s, in turn, and the sign-in
- * server alone, so a slow one can be told apart (the page, the Worker's start, the server). It judges nothing: the
- * log has the times. As the Owner, with the walk's own Admin, who is switched off again.
+ * How long a password sign-in takes on staging: the walk's preview beside `main`'s, in turn, typed at once on a new
+ * device, as the walks do, and each step by itself: the page, its code, the tap, the answer. The sign-in server
+ * alone beside them. It judges nothing: the log has the times. As the Owner, with the walk's own Admin, who is
+ * switched off again.
  */
-const TURNS = 6;
+const TURNS = 5;
 const say = (line: string) => process.stdout.write(`walk: ${line}\n`);
 
 test("sign-in times, beside main's", async ({ page, browser }, info) => {
@@ -28,50 +28,78 @@ test("sign-in times, beside main's", async ({ page, browser }, info) => {
     publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY,
     secretKey: process.env.SUPABASE_SECRET_KEY,
   });
-  await page.goto("/today");
+  await open(page, "/today");
   const owner = await caller(page);
   const password = randomBytes(18).toString("base64url");
   const adminId = await walkAdmin(service, owner, password);
   const times = new Map<string, number[]>();
-  const time = async (
-    what: string,
-    run: () => Promise<unknown>,
-    arrived?: () => Promise<unknown>,
-  ) => {
-    const start = performance.now();
-    const late = await run().then(
-      () => false,
-      () => true,
-    );
-    // Late for a walk is not lost: how long it really took.
-    if (late) await arrived?.().catch(() => undefined);
-    const ms = Math.round(performance.now() - start);
-    times.set(what, [...(times.get(what) ?? []), ms]);
-    say(`${what}: ${ms} ms${late ? " (late)" : ""}`);
-  };
+  const keep = (what: string, ms: number) => times.set(what, [...(times.get(what) ?? []), ms]);
   const signIn = async (base: string, what: string) => {
     const context = await browser.newContext({
       baseURL: base,
       storageState: { cookies: [], origins: [] },
     });
     const screen = await context.newPage();
-    // The page itself first, so the time is the sign-in's.
-    await screen.goto("/login", { waitUntil: "networkidle" });
-    await time(
-      what,
-      () => enterPassword(screen, ADMIN.email, password, { press: (target) => target.tap() }),
-      () => screen.waitForURL((url) => url.pathname !== "/login", { timeout: 20_000 }),
+    const start = performance.now();
+    const at = () => Math.round(performance.now() - start);
+    const steps: Record<string, number> = {};
+    const isSignIn = (request: Request) =>
+      request.method() === "POST" && new URL(request.url()).pathname === "/login";
+    screen.on("request", (request) => {
+      if (isSignIn(request)) steps.sent = at();
+    });
+    screen.on("response", (answer) => {
+      if (isSignIn(answer.request())) steps.answered = at();
+    });
+    await screen.goto("/login", { waitUntil: "commit" });
+    steps.page = at();
+    const button = screen.getByRole("button", { name: "Sign in" });
+    // The page's code is there once React holds the button; a tap before that is kept until then.
+    const live = screen
+      .waitForFunction(() =>
+        Object.keys(document.querySelector('form button[type="submit"]') ?? {}).some((key) =>
+          key.startsWith("__reactProps"),
+        ),
+      )
+      .then(
+        () => (steps.code = at()),
+        () => undefined,
+      );
+    await screen.getByLabel("Email").fill(ADMIN.email);
+    await screen.getByLabel("Password", { exact: true }).fill(password);
+    await button.tap({ noWaitAfter: true });
+    steps.tapped = at();
+    await screen.waitForURL((url) => url.pathname !== "/login", {
+      timeout: 25_000,
+      waitUntil: "commit",
+    });
+    steps.in = at();
+    await Promise.race([live, screen.waitForTimeout(100)]);
+    const { page: shown, code, tapped, sent, answered } = steps;
+    say(
+      `${what}: page ${shown}, tapped ${tapped}, code ${code ?? "?"}, sent ${sent ?? "?"}, answered ${answered ?? "?"}, in ${steps.in} ms`,
     );
+    keep(`${what}, in all`, steps.in);
+    if (sent !== undefined && answered !== undefined) {
+      keep(`${what}, until sent`, sent);
+      keep(`${what}, the answer`, answered - sent);
+    }
     await context.close();
   };
   try {
+    // This preview first: the walk's own case, right after its Admin was made.
     for (let turn = 0; turn < TURNS; turn += 1) {
-      await signIn(main, "main's preview");
-      await signIn(here, "this preview");
-      await time("the sign-in server alone", async () => {
-        const { error } = await anon.auth.signInWithPassword({ email: ADMIN.email, password });
-        if (error) throw error;
-      });
+      const pair = [
+        [here, "this preview"],
+        [main, "main's preview"],
+      ] as const;
+      for (const [base, what] of turn % 2 === 0 ? pair : pair.toReversed()) {
+        await signIn(base, what);
+      }
+      const start = performance.now();
+      const { error } = await anon.auth.signInWithPassword({ email: ADMIN.email, password });
+      if (error) throw error;
+      keep("the sign-in server alone", Math.round(performance.now() - start));
     }
   } finally {
     for (const [what, all] of times) {
