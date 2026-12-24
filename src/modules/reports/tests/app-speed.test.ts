@@ -5,6 +5,7 @@ import { SHARED_SCREENS } from "@/core/observability/screen-speed";
 import {
   beforeWords,
   daysLabel,
+  lineNote,
   SCREEN_NAMES,
   sinceWords,
   slowestFirst,
@@ -24,6 +25,11 @@ const at = (name: string, ms: number, before: number | null = ms): SpeedScreen =
   before,
   since: "2026-12-21",
   days: [],
+});
+/** No release has openings enough: the last 7 days together. */
+const together = (name: string, ms: number): SpeedScreen => ({
+  ...at(name, ms, null),
+  since: null,
 });
 
 describe("the screens' names", () => {
@@ -47,7 +53,9 @@ describe("the answer", () => {
     const screens = [at("Calendar", 240), at("Today", 180)];
     // Just after a slow release: together 20 openings, no screen alone.
     expect(speedAnswer(screens, at("All screens", 340))).toBe("All screens together are slow");
-    expect(speedAnswerSub(screens, at("All screens", 340))).toMatch(/opened 20 times since/);
+    expect(speedAnswerSub(screens, at("All screens", 340))).toMatch(
+      /opened 20 times in the last 7 days\.$/,
+    );
     expect(speedAnswer([], at("All screens", 200))).toBe("All screens together are fast");
     // A slow screen is named, and a fast whole changes nothing.
     expect(speedAnswer([at("Calendar", 400), ...screens], at("All screens", 340))).toBe(
@@ -77,6 +85,18 @@ describe("the answer", () => {
     expect(speedAnswerSub(four)).toMatch(/^None opens in under 300 ms\./);
   });
 
+  it("says the last 7 days where no screen has a release of its own", () => {
+    const screens = [together("Calendar", 338), together("Tasks", 222), together("Today", 180)];
+    expect(speedAnswer(screens)).toBe("Calendar is slow");
+    expect(speedAnswerSub(screens)).toBe(
+      "The other 2 open in under 300 ms. On the team’s phones, in the last 7 days.",
+    );
+    // One has: the line's own note tells the others apart, and nothing is said of a release for them.
+    expect(speedAnswerSub([at("Calendar", 331, null), ...screens.slice(1)])).toMatch(
+      /On the team’s phones; nothing to compare with yet\.$/,
+    );
+  });
+
   it("says so when there is no release before", () => {
     expect(speedAnswerSub([at("Today", 180, null), at("Tasks", 200, null)])).toBe(
       "All 2 open in under 300 ms. On the team’s phones; nothing to compare with yet.",
@@ -91,6 +111,14 @@ describe("a screen's line", () => {
     expect(speedChange(at("a", 190, 190))).toBe("as before");
     expect(speedChange(at("a", 190, null))).toBeNull();
     expect(speedChange(at("a", 2_340, 295))).toBe("2,045 ms slower");
+  });
+
+  it("never calls a time of the last 7 days faster or slower, and marks it beside a release's own", () => {
+    expect(lineNote(at("a", 340, 295), true)).toBe("45 ms slower");
+    expect(lineNote(at("a", 340, null), true)).toBeNull();
+    expect(lineNote(together("a", 340), true)).toBe("last 7 days");
+    // Where every line is of the last 7 days, the page's own line says it once.
+    expect(lineNote(together("a", 340), false)).toBeNull();
   });
 
   it("puts the slowest first", () => {
@@ -111,6 +139,7 @@ describe("the panel", () => {
     expect(sinceWords("2026-12-21", "2026-12-23")).toBe("Since the release of 21 Dec");
     expect(sinceWords("2026-11-25", "2026-12-23")).toBe("Since the release of 25 Nov");
     expect(sinceWords("2026-11-24", "2026-12-23")).toBe("In the last 30 days");
+    expect(sinceWords(null, "2026-12-23")).toBe("In the last 7 days");
     expect(beforeWords("2026-11-25", "2026-12-23")).toBe("Before that release");
     expect(beforeWords("2026-11-24", "2026-12-23")).toBe("The release before");
   });
