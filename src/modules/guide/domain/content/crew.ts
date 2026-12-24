@@ -1274,8 +1274,8 @@ export const CREW_GUIDE: Guide = {
         missingButtonTopic(
           "MaxOff shows you only what is yours to do. Your role does not include deciding leave, expenses or extra work, creating or editing tasks, or seeing other people's leave or attendance, so those buttons are not there. A button also depends on the step the item is at. \"Mark done\" is only for the task's primary owner, and a task's stages are locked while it is with the reviewers. If you think a button should be there, ask the Owner.",
         ),
-        ...COMMON_HELP_TOPICS,
         twoStepTopic(),
+        ...COMMON_HELP_TOPICS,
       ],
     },
   ],
