@@ -27,7 +27,8 @@ node scripts/page-inventory.mjs compare --live live --new new --out table.md
 ```
 
 `--role`, `--width`, `--only '^/today$'` (paths) and `--log yes` narrow a reading and show its progress. The rows'
-times are set from the moment they are made: read both builds within two hours of it.
+times are set from the moment they are made: read both builds within two hours of it. A reading in which a page answered
+with an error ends in red, and is not compared.
 
 **Scenes** (`scenes.mjs`): one set of rows can't show everything, so some pages are read again on another day:
 `"before the day starts"` (the Start day question), `"nothing there yet"` (what an empty page says), `"first requests

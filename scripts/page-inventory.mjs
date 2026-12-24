@@ -50,6 +50,8 @@ const stack = {
 };
 
 const file = args.studio ?? "page-inventory-studio.json";
+/** A page of the reading that did not answer: its words are not gone, they were never seen. */
+const isBroken = (/** @type {string} */ warning) => /: answered with 5\d\d$/.test(warning);
 const scene = args.scene === undefined ? null : SCENES[args.scene];
 if (scene === undefined) {
   throw new Error(`no scene ${args.scene}: ${Object.keys(SCENES).join(" | ")}`);
@@ -87,6 +89,7 @@ if (mode === "studio") {
     .filter((role) => !scene || scene.roles.includes(role));
   const widths = (args.width ?? WIDTHS.join(",")).split(",").map(Number);
   mkdirSync(out, { recursive: true });
+  let broken = 0;
   const listed = new Set(PAGES.map(([path]) => path.replace(/\?.*/, "").replace(/:\w+/g, "[id]")));
   const missing = routesOf(source).filter(
     (route) =>
@@ -129,6 +132,7 @@ if (mode === "studio") {
               .filter(({ page }) => page !== "every page")
               .map((place) => ({ ...place, page: `${place.page} (${args.scene})` }));
           }
+          broken += inventory.warnings.filter(isBroken).length;
           writeFileSync(
             join(
               out,
@@ -147,6 +151,11 @@ if (mode === "studio") {
     await browser.close();
     await lock.close();
   }
+  if (broken > 0) {
+    // The database or the server went away: what is missing here is missing from the reading.
+    say(`Not a reading: ${broken} pages answered with an error (their names are in "warnings").`);
+    process.exitCode = 1;
+  }
   if (lock.refused.length > 0) say(`Refused by the lock: ${[...new Set(lock.refused)].join(", ")}`);
 } else if (mode === "compare") {
   const { live, new: fresh, out } = args;
@@ -160,6 +169,11 @@ if (mode === "studio") {
         (file) => /** @type {Inventory} */ (JSON.parse(readFileSync(join(folder, file), "utf8"))),
       );
     const [first] = all;
+    const failed = all.flatMap(({ warnings }) => warnings.filter(isBroken));
+    if (failed.length > 0 && args.anyway !== "yes")
+      throw new Error(
+        `${folder} ${name} is not a whole reading (--anyway yes compares it all the same): ${failed.slice(0, 5).join("; ")}`,
+      );
     return first
       ? {
           ...first,
