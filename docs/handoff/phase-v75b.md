@@ -113,6 +113,6 @@ code from one address, which only the real Worker can show (`tryCode` asks again
 - Me: the five headings and most of the small grey explanations are gone. What they said is where you tap, or in the guide.
 - Keyboard on a laptop: after a sheet or a question closes, Tab goes on from the button that opened it. Today it starts again at the top.
 - Set your password: the form shows in grey while it loads. Today the page is blank for that moment.
-- A password link used on two devices: once one has saved, Save on the other opens the sign-in page. Today the form says "Please sign in to
+- A password link used on two devices: once one has saved, Save on the other opens the sign-in page, with "Please sign in again." (v4.22.1). Today the form says "Please sign in to
   continue."
 - Your old links to Attendance and Claims open Approvals, or Everyone today, as you decided on 23 December. Today they say "No access".

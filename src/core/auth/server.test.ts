@@ -445,7 +445,7 @@ describe("a session whose own row does not come back", () => {
   it("is ended by a server action itself, which goes straight to sign in", async () => {
     signIn(tokenFor("m-1"));
     signOut.mockResolvedValueOnce({ error: { status: 503 } });
-    await expect(leaveEndedSession()).rejects.toMatchObject(goesTo("replace;/login"));
+    await expect(leaveEndedSession()).rejects.toMatchObject(goesTo("replace;/login?reason=ended"));
     expect(signOut).toHaveBeenCalledWith({ scope: "local" });
     // Auth gave no answer: the browser's cookie goes all the same.
     expect(jar.size).toBe(0);

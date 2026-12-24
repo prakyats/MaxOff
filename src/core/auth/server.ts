@@ -365,13 +365,14 @@ export async function endDeadSession(): Promise<string> {
 }
 
 /**
- * The same from a server action that finds its session ended by Auth: signed out here, then to sign in. Never
+ * The same from a server action that finds its session ended by Auth: signed out here, then to sign in, which
+ * says so (whoever sent the action would only see a form come back empty). Never
  * through `/auth/signout`: the server itself draws the page an action goes to, so the cookies cleared on the
  * way there would stay in the browser, on an empty page.
  */
 export async function leaveEndedSession(): Promise<never> {
   await signOutHere(await createServerSupabase());
-  redirect(LOGIN_PATH, RedirectType.replace);
+  redirect(`${LOGIN_PATH}?reason=ended`, RedirectType.replace);
 }
 
 async function signOutHere(supabase: ServerSupabase): Promise<void> {
