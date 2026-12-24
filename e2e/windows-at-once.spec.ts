@@ -46,6 +46,25 @@ async function open(page: Page, path: string): Promise<void> {
   await page.waitForLoadState("networkidle");
 }
 
+/** No timer of the page runs from here on, and the next tap and the window after it are timed. */
+async function hold(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const held = window as Held;
+    held.__hold = true;
+    const windows = () => document.querySelectorAll('[role="dialog"], [role="alertdialog"]').length;
+    const before = windows();
+    const onTap = () => {
+      const came: Held["__came"] = (held.__came = { tap: performance.now(), window: null });
+      const look = () => {
+        if (windows() > before) came.window = performance.now();
+        else requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    };
+    addEventListener("click", onTap, { capture: true, once: true });
+  });
+}
+
 /**
  * Opens the ⋯, reads it for a moment, then takes the page's timers away and picks `line`. `asked`: what else the page
  * asks for is there (never, while a test holds a request).
@@ -64,21 +83,7 @@ async function pick(
   const item = page.getByRole("menuitem", { name: line, exact: true });
   await expect(item).toBeVisible();
   await asked();
-  await page.evaluate(() => {
-    const held = window as Held;
-    held.__hold = true;
-    const windows = () => document.querySelectorAll('[role="dialog"], [role="alertdialog"]').length;
-    const before = windows();
-    const onTap = () => {
-      const came: Held["__came"] = (held.__came = { tap: performance.now(), window: null });
-      const look = () => {
-        if (windows() > before) came.window = performance.now();
-        else requestAnimationFrame(look);
-      };
-      requestAnimationFrame(look);
-    };
-    addEventListener("click", onTap, { capture: true, once: true });
-  });
+  await hold(page);
   await item.click();
 }
 
@@ -147,6 +152,20 @@ test("each window behind a ⋯ comes without waiting for a timer", async ({ page
       });
     });
   }
+  await test.step("New project (the pointer or the keyboard on its button asks for it)", async () => {
+    await open(page, `/clients/${clientId}`);
+    const button = page.getByRole("button", { name: "New project" });
+    await button.focus();
+    await page.waitForLoadState("networkidle");
+    await hold(page);
+    await button.click();
+    await expect.soft(page.getByRole("dialog", { name: /^New project/ })).toBeVisible();
+    const came = await page.evaluate(() => (window as Held).__came);
+    info.annotations.push({
+      type: "tap to window",
+      description: `New project: ${Math.round((came?.window ?? NaN) - (came?.tap ?? 0))} ms`,
+    });
+  });
   await cancel(taskId);
   await removeClientFixture(client);
 });
