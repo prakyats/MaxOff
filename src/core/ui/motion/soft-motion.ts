@@ -488,6 +488,14 @@ function onClick(event: MouseEvent): void {
 function relist(list: Element, gone: Map<HTMLElement, Node | null>, came: Element[]): void {
   const lines = [...list.children];
   const stayed = lines.filter((line) => !came.includes(line));
+  // Show all (its own line leaves): what comes into sight comes in; the tap itself has moved what stood below (`onClick`).
+  if (came.length > 12 && gone.size <= 1 && stayed.length > 0 && answersTap()) {
+    came
+      .slice(0, 40)
+      .filter(onScreen)
+      .forEach((line) => fadeIn(line));
+    return;
+  }
   if (stayed.length === 0 || lines.length > MANY || gone.size > 5 || came.length > 12) return;
   if (!onScreen(list)) return;
   const under = following(list);
@@ -699,6 +707,8 @@ function change(target: Element, gone: Map<HTMLElement, Node | null>, came: HTML
   }
   if (outlines.length > 0 && came.length > 0) return reveal(lost, came);
   if (target.matches("ul, ol") && lost.length + came.length > 0) return relist(target, gone, came);
+  // What changes inside a control is its answer to the finger (a tick, "Saving…"): at once.
+  if (target.closest("button, label, summary") !== null) return;
   const answers = answersTap();
   // A tab's page: the old part gave way to a new one, or to its outline.
   if (lost.length > 0 && came.length > 0 && (fresh.length > 0 || answers)) {

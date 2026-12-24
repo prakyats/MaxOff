@@ -137,3 +137,26 @@ test("a tab's plate is there from the moment it has arrived", async ({ page }) =
   await page.waitForTimeout(200);
   expect(await plate(), "it never comes in a second time").toBe(first);
 });
+
+test("a tick answers at once: what changes inside a control never fades", async ({ page }) => {
+  await withoutLiveUpdates(page);
+  await page.goto("/settings");
+  await ready(page);
+  // The task page's step: its box gives way to a spinner and comes back ticked (25 Dec 2026: it blinked).
+  await page.evaluate(() => {
+    const label = document.createElement("label");
+    label.id = "step";
+    label.innerHTML = '<button type="button" id="box">0</button> A step';
+    label.querySelector("#box")!.addEventListener("click", () => {
+      const ticked = document.createElement("button");
+      ticked.id = "ticked";
+      ticked.textContent = "1";
+      label.querySelector("#box")!.replaceWith(ticked);
+    });
+    document.querySelector("#main")!.prepend(label);
+  });
+  await slowly(page);
+  await page.locator("#box").click();
+  await expect(page.locator("#ticked")).toHaveCSS("opacity", "1");
+  expect(await page.locator("#ticked").evaluate((node) => node.getAnimations().length)).toBe(0);
+});
