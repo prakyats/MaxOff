@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { cn } from "@/core/lib/utils";
 import {
@@ -52,6 +52,10 @@ export function ReviewSheet({
     () => "bottom" as const,
   );
   const bottom = side === "bottom";
+  // On its way out it still says what it was about: its owner has let go of that already.
+  const [said, setSaid] = useState(description);
+  if (open && said !== description) setSaid(description);
+  const under = open ? description : said;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -71,8 +75,8 @@ export function ReviewSheet({
         ) : null}
         <SheetHeader className={cn("pr-12", bottom && "soft:pb-0 pt-3 pb-0")}>
           <SheetTitle>{title}</SheetTitle>
-          <SheetDescription className={description ? undefined : "sr-only"}>
-            {description ?? "Details and actions"}
+          <SheetDescription className={under ? undefined : "sr-only"}>
+            {under ?? "Details and actions"}
           </SheetDescription>
         </SheetHeader>
         <div

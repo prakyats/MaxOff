@@ -673,6 +673,30 @@ function seeOut(node: HTMLElement, before: Node | null): void {
   animation.finished.then(over, over);
 }
 
+/**
+ * A window that closes because what it was about is gone (a person's day in Approvals) empties in the same
+ * moment, and an empty little card would leave. What it held stays in it as a picture until it is gone.
+ */
+function stayFull(place: Element, gone: Map<HTMLElement, Node | null>, words: Text[]): void {
+  if (gone.size + words.length === 0) return;
+  const closing = place.closest(WINDOW);
+  if (closing?.getAttribute("data-state") !== "closed" || closing.hasAttribute("data-leaving"))
+    return;
+  if (!closing.getAnimations().some((one) => one instanceof CSSAnimation)) return;
+  // Alone in its line, as a title is: React writes the next one over it.
+  if (place.childNodes.length === 0 && gone.size === 0) place.append(...words);
+  for (const [node, after] of [...gone].reverse()) {
+    // Put back once already, and taken away by a touch.
+    if (node.hasAttribute("data-leaving")) continue;
+    node.setAttribute("aria-hidden", "true");
+    node.setAttribute("inert", "");
+    node.setAttribute("data-leaving", "");
+    place.insertBefore(node, after?.parentNode === place ? after : null);
+    // A touch or a key takes it away (`land`), before the window could be opened again with something else.
+    leaving.add(node);
+  }
+}
+
 /* ── The chosen tab's plate glides to it ────────────────────────────────────────────────────── */
 
 const CHOSEN = ["aria-current", "aria-selected", "aria-pressed", "aria-checked"];
@@ -731,6 +755,8 @@ const isOutline = (node: Element) => node.matches(OUTLINE) || node.querySelector
 interface Changed {
   gone: Map<HTMLElement, Node | null>;
   came: HTMLElement[];
+  /** Bare words it lost: a window's title. */
+  words: Text[];
 }
 
 function onChange(records: MutationRecord[]): void {
@@ -742,16 +768,19 @@ function onChange(records: MutationRecord[]): void {
       tabs.add(record.target as Element);
       continue;
     }
-    const place = places.get(record.target) ?? ({ gone: new Map(), came: [] } as Changed);
+    const place =
+      places.get(record.target) ?? ({ gone: new Map(), came: [], words: [] } as Changed);
     places.set(record.target, place);
-    for (const node of record.removedNodes) {
-      if (element(node)) place.gone.set(node, record.nextSibling);
+    for (const [index, node] of record.removedNodes.entries()) {
+      const after = record.removedNodes[index + 1] ?? record.nextSibling;
+      if (element(node)) place.gone.set(node, after);
+      else if (node instanceof Text) place.words.push(node);
     }
     for (const node of record.addedNodes) if (element(node)) place.came.push(node);
   }
   if (tabs.size > 1 && tabs.size <= MANY) glidePlate(tabs);
   const main = document.getElementById("main");
-  for (const [target, { gone, came }] of places) {
+  for (const [target, { gone, came, words }] of places) {
     // Moved, not gone and not new (a line dragged to its place has its own movement).
     const moved = new Set([...gone.keys()].filter((node) => node.isConnected));
     for (const node of moved) gone.delete(node);
@@ -760,6 +789,7 @@ function onChange(records: MutationRecord[]): void {
       seeOutAll(gone, here);
       continue;
     }
+    if (here.length === 0) stayFull(target as Element, gone, words);
     if (main === null || !main.contains(target) || !target.isConnected) continue;
     change(target as Element, gone, here);
   }
@@ -852,6 +882,7 @@ export function installSoftMotion(): void {
     oldPage = null;
     for (const animation of [...moving]) animation.cancel();
     moving.clear();
+    for (const node of [...leaving]) if (node.getAttribute("data-slot") === LAYER) node.remove();
   });
   document.addEventListener("click", onClick, { capture: true });
   document.addEventListener("scroll", onScroll, { capture: true, passive: true });

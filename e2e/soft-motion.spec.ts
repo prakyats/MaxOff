@@ -260,3 +260,33 @@ test("a tick answers at once: what changes inside a control never fades", async 
   await expect(page.locator("#ticked")).toHaveCSS("opacity", "1");
   expect(await page.locator("#ticked").evaluate((node) => node.getAnimations().length)).toBe(0);
 });
+
+test("a panel about one thing leaves whole, not as an empty card", async ({ page }) => {
+  await withoutLiveUpdates(page);
+  await page.goto("/settings");
+  await ready(page);
+  await slowly(page);
+  // As a person's day in Approvals: closed and emptied in the same moment.
+  const held = await page.evaluate(async () => {
+    const panel = document.createElement("div");
+    panel.setAttribute("role", "dialog");
+    panel.dataset.state = "open";
+    panel.innerHTML = "<h2>A person</h2><div><p>Present</p><p>10:06 am</p></div>";
+    document.body.append(panel);
+    await new Promise((done) => requestAnimationFrame(done));
+    const before = [panel.offsetHeight, panel.textContent];
+    panel.dataset.state = "closed";
+    panel.style.animation = "pulse 1s";
+    panel.querySelector("h2")!.textContent = "";
+    panel.querySelector("div")!.replaceChildren();
+    await new Promise((done) => requestAnimationFrame(done));
+    const after = [panel.offsetHeight, panel.textContent];
+    const out = [...panel.querySelectorAll("p")].every((part) => part.hasAttribute("inert"));
+    return { before, after, out };
+  });
+  expect(held.after).toEqual(held.before);
+  expect(held.out, "out of reach").toBe(true);
+  // A key ends it: nothing of it could be met by a window opened anew.
+  await page.keyboard.press("Shift");
+  await nothingLeft(page);
+});
