@@ -4,17 +4,6 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { SIGNED_OUT_ANSWER, unlessSignedOut } from "./signed-out";
-
-describe("unlessSignedOut (v7.5)", () => {
-  it("gives the answer, null when signed out, and leaves anything else to the caller", async () => {
-    await expect(unlessSignedOut(Promise.resolve({ ok: true }))).resolves.toEqual({ ok: true });
-    await expect(unlessSignedOut(Promise.reject(new Error(SIGNED_OUT_ANSWER)))).resolves.toBeNull();
-    const other = new Error("Failed to fetch");
-    await expect(unlessSignedOut(Promise.reject(other))).rejects.toBe(other);
-  });
-});
-
 /**
  * React puts the error page in the screen's place for what an action throws in a transition, in
  * `useActionState` or as a form's `action`, and what was typed goes with it. `useAction` keeps the
@@ -24,7 +13,10 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const REACTS_OWN =
   /\b(?:useTransition|startTransition|useActionState|useOptimistic|useFormState)\b|<form\b[^>]*\saction=|\bformAction=/;
 const KEEPS_ITS_SCREEN: Readonly<Record<string, readonly string[]>> = {
-  "it takes a signed-out answer with unlessSignedOut": [
+  "it takes every answer through answered()": [
+    "core/auth/components/continue-form.tsx",
+    "core/auth/components/forgot-password-form.tsx",
+    "core/auth/components/login-form.tsx",
     "core/auth/components/set-password-form.tsx",
     "modules/expenses/components/pay-day-form.tsx",
     "modules/expenses/components/receipt-above-form.tsx",
@@ -35,15 +27,9 @@ const KEEPS_ITS_SCREEN: Readonly<Record<string, readonly string[]>> = {
     "modules/team/components/use-member-dialogs.tsx",
   ],
   "it moves or re-reads the screen, no action runs in it": [
-    "core/ui/composites/try-again.tsx",
+    "core/ui/composites/use-read-again.ts",
     "core/ui/shell/pull-to-refresh.tsx",
     "modules/calendar/components/calendar-screen.tsx",
-    "core/ui/composites/read-again.tsx",
-  ],
-  "its action is for people without a session (page-posts.ts)": [
-    "core/auth/components/continue-form.tsx",
-    "core/auth/components/forgot-password-form.tsx",
-    "core/auth/components/login-form.tsx",
   ],
   "it is useAction, or shows inside one": [
     "core/ui/action/use-action.ts",
@@ -64,8 +50,8 @@ describe("an action called outside useAction (source sweep)", () => {
     expect(found.sort()).toEqual(Object.values(KEEPS_ITS_SCREEN).flat().sort());
   });
 
-  it("takes a signed-out answer, so the screen and what was typed stay", () => {
-    for (const file of KEEPS_ITS_SCREEN["it takes a signed-out answer with unlessSignedOut"] ?? [])
-      expect(read(file), file).toContain("unlessSignedOut(");
+  it("takes a signed-out answer, or none at all, so the screen and what was typed stay", () => {
+    for (const file of KEEPS_ITS_SCREEN["it takes every answer through answered()"] ?? [])
+      expect(read(file), file).toMatch(/\banswered\(/);
   });
 });

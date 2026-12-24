@@ -215,6 +215,26 @@ export function navigationDone(moment: NavMoment): boolean {
   return !track.elsewhere || track.committed || (track.failed && !unloading);
 }
 
+/** What `NavProgress` knows about a move that has ended, each half second. */
+export type NavLanded = {
+  /** The screen's own answer is not in to its last byte yet. */
+  answering: boolean;
+  /** Part of the screen is still drawn as an outline. */
+  outlined: boolean;
+  /** The screen the move left is still the one drawn: Next can write the new address first. */
+  unchanged: boolean;
+};
+
+/**
+ * Whether a move that has ended for the router still waits for its screen (§14.2 i). The router
+ * has a screen's outline ready and moves to it at once; what fills it comes when the server and
+ * the signal allow, and only "Still loading" says that it has not. Its answer alone is not enough:
+ * one whose last part is for later (a form's lists) is still coming in on a screen that is whole.
+ */
+export function stillArriving({ answering, outlined, unchanged }: NavLanded): boolean {
+  return answering && (outlined || unchanged);
+}
+
 /**
  * Whether a fetch is the router asking for a screen (a navigation or a refresh), not a prefetch
  * and not a server action: a GET with `RSC: 1` and no `Next-Router-Prefetch`.

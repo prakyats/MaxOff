@@ -83,8 +83,11 @@ const ROUTES: { path: string; roles: readonly Role[] }[] = [
   { path: "/notifications", roles: ["owner", "admin", "staff"] },
 ];
 
-/** This spec's own records (neutral names), made once and found again on a used database. */
-const FIXTURE = "First wave fixture";
+/**
+ * This spec's own records (neutral names), made once and found again on a used database. Each worker has its
+ * own: two of them looked at once, both found none, and the second client's name was refused (409).
+ */
+const fixtureName = () => `First wave fixture ${test.info().parallelIndex}`;
 
 /**
  * A task (the Owner's, for the seeded Crew member, approved through the seeded Admin) and an
@@ -92,6 +95,7 @@ const FIXTURE = "First wave fixture";
  * on any database, never only when an earlier spec left one behind (a reset seed has none).
  */
 async function fixtures(): Promise<{ task: string; client: string; project: string }> {
+  const FIXTURE = fixtureName();
   const [task] = await serviceSelect<{ id: string }>(
     `tasks?title=eq.${encodeURIComponent(FIXTURE)}&select=id&limit=1`,
   );

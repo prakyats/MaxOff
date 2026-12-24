@@ -6,6 +6,7 @@ import {
   createFromNewProject,
   expectBackStack,
   expectNoHorizontalScroll,
+  expectPageOnTop,
   hydrated,
   itemRow,
   openItem,
@@ -483,6 +484,7 @@ test.describe("the new layers, installed (ARCHITECTURE §14.2)", () => {
     await discard.getByRole("button", { name: "Discard project" }).click();
     await expect(create).toBeHidden();
     await expect(page).toHaveURL(tab);
+    await expectPageOnTop(page);
 
     await page.goto(`/clients/${clientId}/projects/${projectId}`);
     await hydrated(page);

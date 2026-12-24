@@ -227,6 +227,15 @@ export function hoursStrip(hours: OwnHours | null, open: boolean, now: Date): Ho
   };
 }
 
+/**
+ * "Stay until 8 pm today" under Start day (v7.2, owner 23 Dec 2026): the Owner set it ahead, and the day
+ * hasn't started. Once it has, the end line says it. Nothing when something later ends the day.
+ */
+export function stayAheadLine(hours: OwnHours | null): string | null {
+  if (!hours?.rulesOn || !hours.stayUntil || hours.endSource !== "stay") return null;
+  return `Stay until ${timeOf(hours.stayUntil)} today`;
+}
+
 /** The earlier of two future instants (the strip re-reads then), or null. */
 function earliest(a: string | null, b: string | null, now: Date): string | null {
   const future = [a, b].filter(

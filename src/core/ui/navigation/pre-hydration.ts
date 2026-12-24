@@ -28,11 +28,13 @@
  * reaches it first (`replaysPress` in `press-replay.ts` decides; its source is carried in).
  *
  * It also registers an empty passive `touchstart` listener: without one, iOS Safari never applies
- * `:active`, and the pressed state (`pressable`, `globals.css`) would not show on an iPhone.
+ * `:active`, and the pressed state (`pressable`, `globals.css`) would not show on an iPhone. And it
+ * hears every back or forward first, for `overlay-history` (`FIRST_ON_BACK`).
  */
 
 import {
   BACK_FROM_ATTRIBUTE,
+  FIRST_ON_BACK,
   HEADER_BELL_SLOT,
   HOLD_TAP_ATTRIBUTE,
   LIVE_ATTRIBUTE,
@@ -148,14 +150,14 @@ var backSteps=${backSteps.toString()};
 function entryPaths(nav,i){if(!nav||i===undefined||!nav.entries)return null;var es=nav.entries().slice(0,i+1),out=[];for(var k=0;k<es.length;k++)out.push(es[k].url?new URL(es[k].url).pathname:null);return out}
 var startsNavigation=${startsNavigation.toString()};
 function startNav(a,u){try{if(!startsNavigation({origin:u.origin,pathname:u.pathname,search:u.search},location))return;var h=d.documentElement;h.removeAttribute("${NAV_DONE_ATTRIBUTE}");h.setAttribute("${NAV_PENDING_ATTRIBUTE}",String(Date.now()));var old=d.querySelectorAll("[${NAV_TARGET_ATTRIBUTE}]");for(var k=0;k<old.length;k++)old[k].removeAttribute("${NAV_TARGET_ATTRIBUTE}");a.setAttribute("${NAV_TARGET_ATTRIBUTE}",u.href)}catch(err){}}
-function tabMove(href,path,home,top,standalone,pushed){if(!standalone||top.indexOf(href)<0||top.indexOf(path)<0||href===path)return null;if(href===home)return pushed?"back":"replace";return path===home?"push":"replace"}
+function tabMove(href,path,home,top,standalone,pushed){if(!standalone||top.indexOf(href)<0||top.indexOf(path)<0)return null;if(href===path)return "replace";if(href===home)return pushed?"back":"replace";return path===home?"push":"replace"}
 function sameLink(a,kind,href){if(a.isConnected!==false)return a;var all=d.querySelectorAll(kind),k;for(k=0;k<all.length;k++){if(all[k].href===href)return all[k]}return null}
 function perform(move,href,steps){if(move==="back")history.go(-steps);else if(move==="replace")location.replace(href);else location.assign(href)}
 function sameButton(b,key){if(b.isConnected!==false)return b;var all=d.querySelectorAll('[${HOLD_TAP_ATTRIBUTE}="'+key+'"]'),k;for(k=0;k<all.length;k++){if(all[k].getClientRects&&all[k].getClientRects().length)return all[k]}return null}
 function neverHeld(b){if(b.type==="submit")return true;if(!b.closest)return false;if(b.closest("${NEVER_HELD}"))return true;return !!b.closest("${PAGE_ACTIONS}")&&!(b.type==="button"&&b.hasAttribute("${HOLD_TAP_ATTRIBUTE}"))}
 var tapTimer=null;
 function dropTap(){if(tapTimer!==null){clearInterval(tapTimer);tapTimer=null}}
-if(window.addEventListener)window.addEventListener("pagehide",dropTap);
+if(window.addEventListener){window.addEventListener("pagehide",dropTap);window.${FIRST_ON_BACK}=null;window.addEventListener("popstate",function(e){var f=window.${FIRST_ON_BACK};if(f)f(e)})}
 function holdTap(b){if(tapTimer!==null)return;var key=b.getAttribute("${HOLD_TAP_ATTRIBUTE}"),started=Date.now(),at=location.href;tapTimer=setInterval(function(){try{if(location.href!==at){dropTap();return}var el=sameButton(b,key);if(el&&el.hasAttribute("${LIVE_ATTRIBUTE}")){dropTap();if(!neverHeld(el))el.click();return}if(Date.now()-started>=${PRE_HYDRATION_WAIT_MS})dropTap()}catch(err){dropTap()}},${HELD_TAP_POLL_MS})}
 function hold(a,kind,move,href,steps){if(held)return;held=true;var started=Date.now();var timer=setInterval(function(){try{var link=sameLink(a,kind,href);if(link&&link.hasAttribute("${LIVE_ATTRIBUTE}")){clearInterval(timer);held=false;link.click();return}if(Date.now()-started>=${PRE_HYDRATION_WAIT_MS}){clearInterval(timer);held=false;perform(move,href,steps)}}catch(err){clearInterval(timer);held=false;perform(move,href,steps)}},${HELD_TAP_POLL_MS})}
 var replaysPress=${replaysPress.toString()};

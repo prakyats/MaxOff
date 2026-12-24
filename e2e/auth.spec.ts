@@ -1,11 +1,15 @@
 import { expect, test } from "./fixtures";
 
 import {
+  acceptFixtureInvite,
   answerStartPrompt,
   confirmLinkFrom,
   followAuthLink,
   hydrated,
+  inviteFixturePerson,
   latestEmailTo,
+  removeFixturePerson,
+  serviceUpdate,
   setPasswordFor,
   signIn,
   USERS,
@@ -32,6 +36,33 @@ test.describe("signed out", () => {
     // The theme script ran: the page carries its theme class before anyone touches it.
     await expect(page.locator("html")).toHaveAttribute("class", /\b(light|dark)\b/);
     expect(errors).toEqual([]);
+  });
+
+  // A reset, or a code entered elsewhere, at that very moment: the password was right, the session is over.
+  test("a sign-in that is over at once says to sign in again, and the next one opens", async ({
+    page,
+  }, info) => {
+    const email = `ended-at-once-${info.project.name}@maxoff.local`;
+    const password = "ended-local-password";
+    const { id } = await inviteFixturePerson(email, "Test Ended At Once");
+    try {
+      await acceptFixtureInvite(id, email, password);
+      await serviceUpdate(`members?id=eq.${id}`, { signed_out_at: "2099-01-01T00:00:00Z" });
+      await page.goto("/login");
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await expect(page.locator('[data-slot="form-alert"]')).toHaveText("Please sign in again.");
+      await expect(page).toHaveURL(/\/login\?reason=ended$/);
+
+      await serviceUpdate(`members?id=eq.${id}`, { signed_out_at: null });
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password", { exact: true }).fill(password);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await expect(page).not.toHaveURL(/\/login/);
+    } finally {
+      await removeFixturePerson(email);
+    }
   });
 
   test("a shell route redirects to sign in and comes back afterwards", async ({ page }) => {

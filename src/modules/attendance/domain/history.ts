@@ -20,6 +20,8 @@ export const ATTENDANCE_EVENT_ACTIONS = [
   "overtime_flagged",
   "started",
   "ended",
+  "late_cleared",
+  "late_clear_undone",
 ] as const;
 export type AttendanceEventAction = (typeof ATTENDANCE_EVENT_ACTIONS)[number];
 
@@ -93,6 +95,8 @@ export type HistoryDay = {
   /** v1.9 W4: a Late start (minutes after the start time) and its one-line reason. */
   lateMinutes?: number | null;
   lateReason?: string | null;
+  /** v7.2: what a Late the Owner cleared was, in minutes (`lateMinutes` is null then). */
+  clearedMinutes?: number | null;
   /** v1.9 W4: how the day's last early-leave request ended, when it is one the day shows. */
   earlyLeave?: "approved" | "left_unanswered" | "corrected" | null;
   /** v2.0.1: the leave linked to the day, for its label (`dayStatusLabel`). */
@@ -101,14 +105,13 @@ export type HistoryDay = {
 
 /** "Late 22 min", "Late 1 h 5 min": a Late start (v1.9 W4); null for a day that wasn't one. */
 function lateWords(day: Pick<HistoryDay, "lateMinutes">): string | null {
-  if (day.lateMinutes == null) return null;
-  const minutes =
-    day.lateMinutes < 60
-      ? `${day.lateMinutes} min`
-      : day.lateMinutes % 60 === 0
-        ? `${Math.floor(day.lateMinutes / 60)} h`
-        : `${Math.floor(day.lateMinutes / 60)} h ${day.lateMinutes % 60} min`;
-  return `Late ${minutes}`;
+  return day.lateMinutes == null ? null : `Late ${lateLength(day.lateMinutes)}`;
+}
+
+function lateLength(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = `${Math.floor(minutes / 60)} h`;
+  return minutes % 60 === 0 ? hours : `${hours} ${minutes % 60} min`;
 }
 
 /** "Late 22 min · “Traffic”": the same as a flag, with its reason (the screens sample §6). */
@@ -318,12 +321,27 @@ export function describeEvent(
       };
     case "ended":
       return { text: `${w.who} ended ${w.their} day`, note: null };
+    case "late_cleared":
+      return { text: `${w.owner} cleared the Late`, note: event.reason };
+    case "late_clear_undone":
+      return { text: `${w.owner} put the Late back`, note: null };
     case "overtime_flagged":
       return {
         text: `${w.who} flagged overtime`,
         note: event.reason ? `${w.theirNote}: ${event.reason}` : null,
       };
   }
+}
+
+/**
+ * The events a day shows. The Owner's Clear Late and its Undo are the Owner's to read: the member's day
+ * has lost its Late and says nothing else (owner 23 Dec 2026, "the person just loses the Late mark").
+ */
+export function shownEvents(day: Pick<HistoryDay, "events">, viewpoint: Viewpoint): HistoryEvent[] {
+  if (viewpoint.kind === "owner") return day.events;
+  return day.events.filter(
+    ({ action }) => action !== "late_cleared" && action !== "late_clear_undone",
+  );
 }
 
 function capitalise(text: string): string {
@@ -349,6 +367,9 @@ export function describeHistoryDay(
   const flags: string[] = [];
   const late = lateFlag(day);
   if (late) flags.push(late);
+  if (viewpoint.kind === "owner" && day.clearedMinutes) {
+    flags.push(`Late cleared · was ${lateLength(day.clearedMinutes)}`);
+  }
   if (day.earlyLeave) flags.push(EARLY_FLAGS[day.earlyLeave]);
   const worked = (day.finalStatus ?? day.submittedChoice) === "present";
   if (day.isDayOff && worked) flags.push("Worked on a day off");
@@ -439,6 +460,10 @@ export function dayLine(day: HistoryDay, today: string, viewpoint: Viewpoint = S
       tone: "attention",
       ...(day.lateReason ? { why: day.lateReason } : {}),
     });
+  }
+  // The Owner's own clearing (v7.2); how late it was is in the day. The person's line says nothing of it.
+  if (viewpoint.kind === "owner" && day.clearedMinutes) {
+    said.push({ text: "Late cleared", tone: null });
   }
   if (day.earlyLeave) said.push({ text: EARLY_FLAGS[day.earlyLeave], tone: null });
   if (day.overtimeFlag) said.push({ text: "Overtime", tone: null });

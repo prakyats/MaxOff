@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { Result } from "@/core/errors";
 import { unusedDeleteCopy, type UnusedDeleteKind, type UnusedUsage } from "@/core/lib/owner-delete";
+import { answered } from "@/core/ui/action/answered";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 
@@ -36,7 +37,7 @@ export function UnusedDeleteDialog({
   const loader = useRef(loadUsage);
   useEffect(() => {
     let live = true;
-    void loader.current().then((result) => {
+    void answered(loader.current).then((result) => {
       if (!live) return;
       if (result.ok) setUsage(result.data);
       else setProblem(result.error.message);

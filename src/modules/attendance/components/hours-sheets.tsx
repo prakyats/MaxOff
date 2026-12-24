@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcwIcon } from "lucide-react";
+import { RotateCcwIcon, SmartphoneIcon } from "lucide-react";
 import { Suspense, use, useEffect, useState } from "react";
 
 import type { ResultError } from "@/core/errors";
@@ -22,7 +22,7 @@ import {
 import { Textarea } from "@/core/ui/primitives/textarea";
 import { describeError, toastResult } from "@/core/ui/toast";
 
-import { startDay } from "../actions/attendance";
+import type { startDay } from "../actions/attendance";
 import { addLateReason, askLeaveEarly } from "../actions/hours";
 import {
   askSheetDescription,
@@ -31,6 +31,7 @@ import {
   LATE_SHEET_DESCRIPTION,
   lateSheetTitle,
 } from "../domain/hours";
+import { offlineTryReason } from "../domain/offline-tries";
 
 /**
  * The working-hours sheets (v1.9 W4; the approved sample `docs/design/v19-working-hours-sample.html`
@@ -39,26 +40,33 @@ import {
  * and send nothing (ARCHITECTURE §14.2 a).
  */
 
+type StartWithReason = (reason: string) => ReturnType<typeof startDay>;
+
 /**
- * "You're starting 22 minutes late" (sample §1). `mode="start"`: Start day was tapped after the
+ * "You're starting 22 minutes late" (sample §1). With `onStart`: Start day was tapped after the
  * start time and the grace; the sheet's **Start day** records the start with the reason (empty is
- * fine: it never blocks). `mode="reason"`: the day has started Late with no reason yet; **Save
- * reason** adds it. The reason starts from "Shoot at ‹time›" when a shoot is later today (OPEN 3).
+ * fine: it never blocks). Without it: the day has started Late with no reason yet; **Save
+ * reason** adds it, and takes the phone's first try along when the saved start didn't. The reason starts from "Shoot at ‹time›" when a shoot is later today (OPEN 3), or
+ * from the phone's first try with no network (v7.2: "No network. First tried 9:52 am (phone time)").
  */
 export function LateSheet({
   open,
   onOpenChange,
-  mode,
+  onStart,
   minutes,
   suggestion,
+  triedAt = null,
   onDone,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  mode: "start" | "reason";
+  /** Sends the start with the reason (the button's own way, `StartDayButton`). */
+  onStart?: StartWithReason | undefined;
   /** Minutes after the start time: worked out when the sheet opened. */
   minutes: number;
   suggestion: string | null;
+  /** When this phone first tried today with no network (an ISO instant by its own clock), or null. */
+  triedAt?: string | null;
   onDone: () => void;
 }) {
   return (
@@ -66,9 +74,10 @@ export function LateSheet({
       <DialogContent data-slot="late-sheet">
         {open ? (
           <LateForm
-            mode={mode}
+            onStart={onStart}
             minutes={minutes}
             suggestion={suggestion}
+            triedAt={triedAt}
             onDone={onDone}
             onCancel={() => onOpenChange(false)}
           />
@@ -79,26 +88,32 @@ export function LateSheet({
 }
 
 function LateForm({
-  mode,
+  onStart,
   minutes,
   suggestion,
+  triedAt,
   onDone,
   onCancel,
 }: {
-  mode: "start" | "reason";
+  onStart: StartWithReason | undefined;
   minutes: number;
   suggestion: string | null;
+  triedAt: string | null;
   onDone: () => void;
   onCancel: () => void;
 }) {
-  const [reason, setReason] = useState(suggestion ?? "");
+  const [reason, setReason] = useState(triedAt ? offlineTryReason(triedAt) : (suggestion ?? ""));
   const [error, setError] = useState<ResultError | null>(null);
   const action = useAction(async () => {
-    const result =
-      mode === "start" ? await startDay({ lateReason: reason }) : await addLateReason({ reason });
+    const result = onStart
+      ? await onStart(reason)
+      : await addLateReason({
+          reason,
+          ...(triedAt ? { offlineTry: { triedAt, phoneNow: systemClock().toISOString() } } : {}),
+        });
     if (result.ok) {
       toastResult(result, {
-        success: mode === "start" ? "Your day has started" : "Reason added for the Owner",
+        success: onStart ? "Your day has started" : "Reason added for the Owner",
       });
       onDone();
     } else {
@@ -119,21 +134,23 @@ function LateForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>
-          {mode === "start" ? lateSheetTitle(minutes) : "Why did you start late?"}
-        </DialogTitle>
+        <DialogTitle>{onStart ? lateSheetTitle(minutes) : "Why did you start late?"}</DialogTitle>
         <DialogDescription>{LATE_SHEET_DESCRIPTION}</DialogDescription>
       </DialogHeader>
       {summary ? (
         <ErrorText slot="form-alert">{summary.description ?? summary.title}</ErrorText>
       ) : null}
-      {suggestion ? (
+      {triedAt || suggestion ? (
         <p
           data-slot="late-suggestion"
           className="bg-info-soft text-info inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
         >
-          <RotateCcwIcon aria-hidden className="size-3.5" />
-          Suggested from your calendar
+          {triedAt ? (
+            <SmartphoneIcon aria-hidden className="size-3.5" />
+          ) : (
+            <RotateCcwIcon aria-hidden className="size-3.5" />
+          )}
+          {triedAt ? "From your phone" : "Suggested from your calendar"}
         </p>
       ) : null}
       <FormField label="Reason (optional)" error={fieldError}>
@@ -161,16 +178,16 @@ function LateForm({
           disabled={pending}
           data-dismiss=""
         >
-          {mode === "start" ? "Not now" : "Cancel"}
+          {onStart ? "Not now" : "Cancel"}
         </Button>
         <Button
           variant="primary"
           type="submit"
           pending={pending}
-          pendingLabel={mode === "start" ? "Starting…" : "Saving…"}
-          data-slot={mode === "start" ? "late-start-day" : "late-save-reason"}
+          pendingLabel={onStart ? "Starting…" : "Saving…"}
+          data-slot={onStart ? "late-start-day" : "late-save-reason"}
         >
-          {mode === "start" ? "Start day" : "Save reason"}
+          {onStart ? "Start day" : "Save reason"}
         </Button>
       </DialogFooter>
     </form>

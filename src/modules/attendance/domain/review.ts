@@ -3,6 +3,7 @@ import type { AttendanceChoice, AttendanceState, DayStatus, LeaveType } from "./
 import { STATUS_LABELS } from "./choices";
 import { clockTime } from "./history";
 import { minutesWords } from "./hours";
+import { offlineTryReason } from "./offline-tries";
 import { displayName } from "@/core/lib/display-name";
 import { formatShortDay, formatTime } from "@/core/time";
 
@@ -32,6 +33,10 @@ export type PendingDay = {
   lateMinutes?: number | null;
   /** Why, in their own words, when they gave a reason (v1.9 W4). */
   lateReason?: string | null;
+  /** v7.2: their phone first tried Start day with no network: its word, never the record. */
+  phoneTry?: PhoneTry | null;
+  /** v7.2: the minutes of a Late the Owner cleared (`lateMinutes` and its reason are null then). */
+  clearedMinutes?: number | null;
   note: string | null;
   submittedAt: string | null;
   /**
@@ -40,6 +45,33 @@ export type PendingDay = {
    */
   updatedAt: string;
 };
+
+/** What their phone said (`attendance_note_offline_try`): by its own clock, and no proof. */
+export type PhoneTry = {
+  triedAt: string;
+  /** How far that clock was from the server's when it said so. */
+  clockOffSeconds: number;
+  /** The try, that difference taken off, was within the grace: the signal made the day Late. */
+  inTime: boolean;
+};
+
+/** The Owner may clear this Late (`attendance_clear_late`): the one decision that comes before Approve. */
+export function canClearLate(day: Pick<PendingDay, "lateMinutes" | "phoneTry">): boolean {
+  return Boolean(day.lateMinutes && day.phoneTry?.inTime);
+}
+
+/** The day as it stands once its Late is cleared, for the row until the list is read again. */
+export function withLateCleared(day: PendingDay): PendingDay {
+  return {
+    ...day,
+    lateMinutes: null,
+    lateReason: null,
+    clearedMinutes: day.lateMinutes ?? null,
+  };
+}
+
+/** From here their phone's clock is said to be off (v7.2). */
+const CLOCK_OFF_SECONDS = 180;
 
 /**
  * v3.2 (one truth spec §A): a routine day the Owner can approve with the others in one go (still
@@ -120,6 +152,36 @@ export function pendingLate(
   if (!day.lateMinutes) return [];
   const by = minutesWords(day.lateMinutes);
   return [{ label: "Late", value: day.lateReason ? `${by} · “${day.lateReason}”` : by }];
+}
+
+/**
+ * When the day began, as the panel lists it: "Started 9:12 am" and a Late with its reason; for one tried
+ * with no network (v7.2) first the phone's word, "First tried 9:52 am, no network (phone time)", with how
+ * far its clock was off when that is worth knowing, then "Started 10:22 am · 22 min late"; a cleared Late
+ * keeps what it was.
+ */
+export function pendingTimes(
+  day: Pick<PendingDay, "startedAt" | "lateMinutes" | "lateReason" | "phoneTry" | "clearedMinutes">,
+): { label: string; value: string }[] {
+  const start = pendingStart(day);
+  if (!day.phoneTry) return [start, ...pendingLate(day)];
+  const { triedAt, clockOffSeconds } = day.phoneTry;
+  const off = Math.abs(clockOffSeconds);
+  // Their own words, unless they left the sentence the phone filled in: the line above says it.
+  const reason = day.lateReason === offlineTryReason(triedAt) ? null : day.lateReason;
+  return [
+    { label: "First tried", value: `${clockTime(triedAt)}, no network (phone time)` },
+    ...(off >= CLOCK_OFF_SECONDS
+      ? [{ label: "Their phone's clock", value: `${minutesWords(Math.round(off / 60))} off` }]
+      : []),
+    day.lateMinutes
+      ? { ...start, value: `${start.value} · ${minutesWords(day.lateMinutes)} late` }
+      : start,
+    ...(day.lateMinutes && reason ? [{ label: "Reason", value: `“${reason}”` }] : []),
+    ...(day.clearedMinutes
+      ? [{ label: "Late", value: `Cleared · was ${minutesWords(day.clearedMinutes)}` }]
+      : []),
+  ];
 }
 
 /** What approving the day would record: the choice, or the proposed absence. */

@@ -108,6 +108,8 @@ export function CompactLine({
         className={cn(
           "flex min-w-0 items-center gap-1.5 @min-[26rem]/line:flex-1",
           !person && "basis-full",
+          // Stacked, a person's mark ("no network", v7.2) drops under a long name rather than cut it.
+          person && "@max-[26rem]/line:flex-wrap",
         )}
       >
         <span

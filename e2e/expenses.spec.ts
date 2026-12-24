@@ -12,6 +12,7 @@ import {
   openApprovals,
   openPanel,
   openReview,
+  RED_PNG,
   resetAttendanceAndLeave,
   resetExpenseClaims,
   rpcAs,
@@ -36,12 +37,6 @@ import {
 
 const PASSWORD = "expense-local-password";
 const person = (info: TestInfo) => `expense-${info.project.name}@maxoff.local`;
-
-/** A 2×2 PNG (red): a real image to decode and preview, small enough to go up in one PUT. */
-const PNG = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DwHwyBBAMDABbdBP38ONcyAAAAAElFTkSuQmCC",
-  "base64",
-);
 
 function claimRows(page: Page): Locator {
   return page.locator('[data-slot="expense-claim"]');
@@ -124,7 +119,7 @@ test("claims from the Expenses tab: validation, a small one, a receipt above the
   );
   await dialog
     .locator('[data-slot="receipt-input"]')
-    .setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: PNG });
+    .setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: RED_PNG });
   await expect(dialog.getByRole("img", { name: "The receipt you chose" })).toBeVisible();
   await dialog.getByRole("button", { name: "Add claim" }).click();
   await expect(dialog).toBeHidden();
@@ -156,10 +151,18 @@ test('End day\'s "Any expenses to claim today?", and an Admin never sees a claim
   await dialog.getByLabel("Amount (₹)").fill("80");
   await pickCategory(page, dialog, "Food");
   await dialog.getByLabel("What was it for?").fill("Tea for the crew");
+  // For yesterday: the day stays as chosen for the next one, and Done has nothing to ask about.
+  await dialog.getByLabel("Date").fill(addISTDays(todayIST(), -1));
   await dialog.getByRole("button", { name: "Add claim" }).click();
   await expect(dialog.locator('[data-slot="claims-added"]')).toContainText("₹80 · Food");
   // Several per day: the form is empty again, ready for the next one.
   await expect(dialog.getByLabel("Amount (₹)")).toHaveValue("");
+  // Typed since: that is asked about.
+  await dialog.getByLabel("Amount (₹)").fill("5");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  const question = page.getByRole("alertdialog", { name: "Discard this claim?" });
+  await question.getByRole("button", { name: "Keep editing" }).click();
+  await dialog.getByLabel("Amount (₹)").fill("");
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-slot="attendance-strip"]')).toHaveAttribute(
@@ -214,6 +217,16 @@ test("the Owner approves one and rejects one; the member reads them and withdraw
     "Waiting for the Owner · 1",
     "Rejected · 1",
   ]);
+  if (!info.project.name.startsWith("mobile")) {
+    // In a small window too the groups share their columns, however long a group's amounts are.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const lefts = await claimRows(page)
+      .locator('[data-slot="claim-detail"]')
+      .evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().left)));
+    expect(new Set(lefts).size, `the claims' second column stands at ${lefts.join(", ")}`).toBe(1);
+    if (size) await page.setViewportSize(size);
+  }
   const approved = claimRows(page).filter({ hasText: "Gaffer tape and gels" });
   await expect(approved).toContainText("₹1,200.50");
   const panel = await openPanel(approved);

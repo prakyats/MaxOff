@@ -385,8 +385,16 @@ test.describe("installed: the report and the person's month are drill-downs", ()
     await expect(page).toHaveURL(personMonth);
     const dayLink = page.locator(`[data-slot="day-calendar"] [data-date="${month}-10"] a`);
     await dayLink.scrollIntoViewIfNeeded();
-    const scrolled = await page.evaluate(() => window.scrollY);
+    // Where the page stood at the tap itself: while a page still moves in it takes no tap, and `click`
+    // then scrolls to find a place for it.
+    const tappedAt = page.evaluate(
+      () =>
+        new Promise<number>((resolve) =>
+          addEventListener("click", () => resolve(window.scrollY), { capture: true, once: true }),
+        ),
+    );
     await dayLink.click();
+    const scrolled = await tappedAt;
     const day = page.locator('[data-slot="review-sheet"]');
     await expect(day).toBeVisible();
     // The day's sheet is the top layer: the gesture closes it, leaving Attendance.

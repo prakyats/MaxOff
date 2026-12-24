@@ -15,7 +15,7 @@ approved with the periods below. **A lawyer checks the wording before v8.0.**
 |---|---|---|
 | **Attendance, leave, expenses** | **8 years** | `attendance_days`, `attendance_events`, `early_leave_requests`, `extra_work_notes`; `leave_requests`, `comp_leave_credits`, `comp_leave_credit_uses`; `expense_claims` and their receipt files |
 | **Tasks and chat** | **3 years** | `tasks` and their assignees, stages, submissions, reviews and warnings; `task_comments`; `task_requests`; the files attached to them |
-| **Sign-in records** | **1 year** | `session_events` (sign-ins and sign-outs, a salted hash of the IP address); `access_refusals` (how often someone was refused "No access", v7.5 Q6) |
+| **Sign-in records** | **1 year** | `session_events` (sign-ins and sign-outs, a salted hash of the IP address) |
 
 The notice says it as "As long as you work here, then 1 to 8 years", with each period behind that line. Two more
 are nobody's record (owner, 22 Dec 2026): **screen times 30 days**, counted in MaxOff (`app_speed_times`: the

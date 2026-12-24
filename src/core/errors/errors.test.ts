@@ -7,7 +7,6 @@ import { action, toAppError } from "./action";
 import { AppError } from "./app-error";
 import { ERROR_MESSAGES, isErrorCode } from "./codes";
 import { mapPostgresError } from "./postgres";
-import { noteRefusal, onRefusal } from "./refusals";
 import { fail, ok } from "./result";
 
 vi.mock("next/navigation", () => ({
@@ -247,44 +246,19 @@ describe("action", () => {
   });
 });
 
-describe("refusals (v7.5 Q6)", () => {
-  afterEach(() => onRefusal(async () => undefined));
-
-  it("an action that ends FORBIDDEN counts one refusal, from its own check or the database's", async () => {
-    const record = vi.fn(async () => undefined);
-    onRefusal(record);
-    await action(async () => {
-      throw new AppError("FORBIDDEN");
-    })();
-    expect(record).toHaveBeenCalledTimes(1);
-    // A transition function's refusal (app.fail('FORBIDDEN')) arrives as a Postgres error.
-    await action(async () => {
-      throw { code: "P0001", message: "FORBIDDEN", details: "Not yours" };
-    })();
-    expect(record).toHaveBeenCalledTimes(2);
-  });
-
-  it("nothing else is a refusal: other failures and successes count nothing", async () => {
-    const record = vi.fn(async () => undefined);
-    onRefusal(record);
-    for (const code of ["UNAUTHENTICATED", "NOT_FOUND", "VALIDATION", "CONFLICT"] as const) {
-      await action(async () => {
-        throw new AppError(code);
-      })();
-    }
-    await action(async () => ok(1))();
-    expect(record).not.toHaveBeenCalled();
-  });
-
-  it("a failed count never changes the answer", async () => {
-    onRefusal(async () => {
-      throw new Error("database away");
+describe("the database timeout (v7.0 unit 2)", () => {
+  it("is INTERNAL and says it may have been saved, never the generic message", async () => {
+    const { toAppError } = await import("./action");
+    const { DB_TIMEOUT_MARKER, DB_TIMEOUT_MESSAGE } = await import("./db-timeout");
+    const error = toAppError({
+      message: `TimeoutError: ${DB_TIMEOUT_MARKER}`,
+      code: "",
+      details: "",
+      hint: "",
     });
-    await expect(noteRefusal()).resolves.toBeUndefined();
-    await expect(
-      action(async () => {
-        throw new AppError("FORBIDDEN");
-      })(),
-    ).resolves.toMatchObject({ ok: false, error: { code: "FORBIDDEN" } });
+    expect(error.code).toBe("INTERNAL");
+    expect(error.message).toBe(DB_TIMEOUT_MESSAGE);
+    // It may have landed: a bare "Try again" would have a create made twice.
+    expect(DB_TIMEOUT_MESSAGE).toMatch(/may or may not have been saved\. Check before/);
   });
 });

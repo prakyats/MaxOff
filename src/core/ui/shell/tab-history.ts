@@ -4,11 +4,13 @@ import { PrefetchKind } from "next/dist/client/components/router-reducer/router-
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 
+import { holdScroll } from "@/core/ui/navigation/hold-scroll";
 import { lessDataNow, useLessData } from "@/core/ui/navigation/less-data";
 import { tabMove } from "@/core/ui/navigation/moves";
 import { expectTabPrefetch, openAllTabPrefetchGates } from "@/core/ui/navigation/tab-prefetch-gate";
+import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 
-import { holdScroll, saveTabScroll, takeTabScroll } from "./tab-scroll";
+import { saveTabScroll, takeTabScroll } from "./tab-scroll";
 
 /**
  * Top-level tabs must not stack up history (task 1.5, ARCHITECTURE §14.1).
@@ -191,18 +193,29 @@ export function useTabNavigation(
       const next = move(href);
       if (next === null) return false;
 
-      saveTabScroll(pathname, window.scrollY);
-      arriving = { tab: href, y: takeTabScroll(href) };
-
-      if (next === "back") {
-        pushedFromHome = false;
-        router.back();
-      } else if (next === "push") {
-        pushedFromHome = true;
-        router.push(href);
-      } else {
-        router.replace(href);
+      // The tab one is on starts at its top, as ever: there is no other place to come back to.
+      if (href !== pathname) {
+        saveTabScroll(pathname, window.scrollY);
+        arriving = { tab: href, y: takeTabScroll(href) };
       }
+
+      const go = () => {
+        if (next === "back") {
+          pushedFromHome = false;
+          router.back();
+        } else if (next === "push") {
+          pushedFromHome = true;
+          router.push(href);
+        } else {
+          router.replace(href);
+        }
+      };
+      // A layer's entry on top first (a record being edited, one a menu left): moved from there, this
+      // page stayed beneath the next tab, and a tap on home did nothing (v7.0). A move after that step
+      // is made out of its popstate's dispatch, so Next's restore of the entry comes first.
+      let now = true;
+      closeOverlaysThen(() => (now ? go() : void window.setTimeout(go, 0)));
+      now = false;
       return true;
     },
     [move, pathname, router],

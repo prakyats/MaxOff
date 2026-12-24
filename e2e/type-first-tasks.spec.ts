@@ -711,6 +711,101 @@ test.describe("Who's on it? on a phone", () => {
   });
 });
 
+/** New task, open and still; and what a person types next, wherever the cursor stands. */
+async function newTask(page: Page): Promise<Locator> {
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New task" }).click();
+  const dialog = formDialog(page);
+  await expect(dialog.locator('[data-slot="task-form"]')).toBeVisible();
+  await animationsSettled(page);
+  return dialog;
+}
+
+test.describe("the type chosen, on with Title (owner, 24 Dec 2026)", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("on a laptop the cursor stands in Title, by mouse and by keyboard, and a press on an empty place leaves it there", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a laptop's; the phone's is below");
+    test.slow();
+    const typed = "Reel for the opening";
+    for (const type of ["Shoot / Site Visit", "Normal"]) {
+      const dialog = await newTask(page);
+      const title = dialog.getByLabel("Title");
+      const stood = (await title.boundingBox())!;
+      const old = { x: stood.x + stood.width / 2, y: stood.y + stood.height / 2 };
+
+      await test.step(`${type}, by mouse: typing goes on in Title`, async () => {
+        await chooseTaskType(page, dialog, type);
+        await expect(title).toBeFocused();
+      });
+
+      await test.step(`${type}: a press where Title stood, or between two fields`, async () => {
+        await animationsSettled(page);
+        const now = (await title.boundingBox())!;
+        // The form grew as the type was chosen: what lies there now is never a field of its own.
+        await page.mouse.click(old.x, old.y);
+        await expect(title, "where Title stood").toBeFocused();
+        await page.mouse.click(now.x + now.width / 2, now.y + now.height + 8);
+        await expect(title, "under Title").toBeFocused();
+        await page.keyboard.type(typed);
+        await expect(title).toHaveValue(typed);
+      });
+
+      await test.step(`${type}: with words in Title a press beside it leaves it, as ever`, async () => {
+        const now = (await title.boundingBox())!;
+        await page.mouse.click(now.x + now.width / 2, now.y + now.height + 8);
+        await expect(title).not.toBeFocused();
+      });
+
+      await test.step(`${type}: another type later moves no cursor`, async () => {
+        await chooseTaskType(page, dialog, type === "Normal" ? "Shoot / Site Visit" : "Normal");
+        await expect(dialog.locator('[data-field="task-type"]')).toBeFocused();
+        await expect(title).toHaveValue(typed);
+      });
+    }
+
+    await test.step("by keyboard: Enter on the type, then Shift+Tab back to it", async () => {
+      const dialog = await newTask(page);
+      const type = dialog.locator('[data-field="task-type"]');
+      await type.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("option").first()).toBeVisible();
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      await expect(dialog.getByLabel("Title")).toBeFocused();
+      await page.keyboard.type(typed);
+      await expect(dialog.getByLabel("Title")).toHaveValue(typed);
+      await page.keyboard.press("Shift+Tab");
+      await expect(type).toBeFocused();
+    });
+
+    await test.step("the list closed with nothing chosen: the cursor stays on Type", async () => {
+      const dialog = await newTask(page);
+      const type = dialog.locator('[data-field="task-type"]');
+      await type.click();
+      await expect(page.getByRole("option").first()).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(type).toBeFocused();
+    });
+  });
+
+  test("on a phone nothing moves by itself: the keyboard comes with a tap on Title", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "a phone's");
+    const dialog = await newTask(page);
+    await chooseTaskType(page, dialog, "Normal");
+    await expect(dialog.getByLabel("Title")).toBeEnabled();
+    await expect(dialog.getByLabel("Title")).not.toBeFocused();
+    await dialog.getByLabel("Title").tap();
+    await expect(dialog.getByLabel("Title")).toBeFocused();
+  });
+});
+
 test.describe("New task while its setup loads", () => {
   // `ownSession` gives the page a session of its own, written over the saved Owner's cookie.
   test.use({ storageState: storageStateFor("owner") });

@@ -9,8 +9,9 @@ Private notes, pictures and the approved samples are in the private repository.
    `core/ui/composites/setting-row.tsx`, `core/notifications/components/notifications-row.tsx`, `notifications-sheet.tsx`.
 2. **Me → Your information** (approved: A, five folds): `me/privacy`, `src/modules/privacy`, `docs/PRIVACY.md`. No button to
    confirm, no table, nothing on Today or My Day.
-3. **The Owner's note about pages somebody can't see** (approved words): migrations `v75_access_refusals`,
-   `v75_access_refusals_words`; pgTAP 206.
+3. **The count of refusals is taken back** (owner 24 Dec 2026: "Is it even necessary?"), in v4.22.1, before it was live: no
+   count, no morning note, no line about it in Your information. The table and its functions stay, empty (migrations
+   `v75_access_refusals`, `v75_access_refusals_words`; off the schedule: `v75_refusals_not_counted`; pgTAP 206).
 4. **Two-step sign-in, off until the Owner turns it on; then a must for the Owner, each Admin's own choice** (ADR-0019,
    WORKFLOWS §1c): migrations `v75_two_step_switch`, `v75_two_step_helpers`, `v75_settings_sign_in` (Settings' line: "Two-step sign-in is off"); pgTAP 207, 208 and 210; `src/core/auth/second-step*`,
    `sign-in-status.ts`, `record-sign-in.ts`; `/second-step`; Settings → Sign-in (the Owner); Me's line (`two-step-row.tsx`, an
@@ -47,9 +48,6 @@ code from one address, which only the real Worker can show (`tryCode` asks again
   that screen too.
 - "Lost your phone?" for the Owner has a second sentence, for when the key is gone or somebody may have the phone: it names the
   written step. Without it that screen had no way on.
-- **Your information** has one line more than the approved text, and one longer: "How often MaxOff says no to a page you open or a button you
-  tap.", kept a year with the sign-ins. The app counts it since this release, so the notice has to say it. What the app sends by
-  itself (files still waiting) isn't counted.
 
 ## Known, and left as it is
 - **Look at Me first** in this release's speed checks and on the real phones. v4.10.3's staging check marked it slower for the Crew twice
@@ -113,6 +111,6 @@ code from one address, which only the real Worker can show (`tryCode` asks again
 - Me: the five headings and most of the small grey explanations are gone. What they said is where you tap, or in the guide.
 - Keyboard on a laptop: after a sheet or a question closes, Tab goes on from the button that opened it. Today it starts again at the top.
 - Set your password: the form shows in grey while it loads. Today the page is blank for that moment.
-- A password link used on two devices: once one has saved, Save on the other opens the sign-in page. Today the form says "Please sign in to
+- A password link used on two devices: once one has saved, Save on the other opens the sign-in page, with "Please sign in again." (v4.22.1). Today the form says "Please sign in to
   continue."
 - Your old links to Attendance and Claims open Approvals, or Everyone today, as you decided on 23 December. Today they say "No access".

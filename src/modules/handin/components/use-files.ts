@@ -6,9 +6,11 @@ import { toast } from "sonner";
 
 import type { Result } from "@/core/errors/result";
 import { postInBackground } from "@/core/http/background";
+import { answered } from "@/core/ui/action/answered";
 import { signedOutShown } from "@/core/ui/connection/app-updated";
-import { toastResult, toastThrown } from "@/core/ui/toast";
-import { anySending, rereadPage } from "@/core/upload/sending";
+import { useOwnReread } from "@/core/ui/navigation/own-reread";
+import { toastResult } from "@/core/ui/toast";
+import { anySending } from "@/core/upload/sending";
 
 import { leaveOutFile, putBackFile, retryFileCleanup } from "../actions/handin";
 import type { CleanupOutcome } from "../data/handin";
@@ -54,6 +56,7 @@ export function useFiles({
   mayAdd: boolean;
 }) {
   const router = useRouter();
+  const reread = useOwnReread({ overForms: true });
   const whose = useMemo<Whose>(
     () => ({ taskId, version, viewerId, onBehalfOf }),
     [taskId, version, viewerId, onBehalfOf],
@@ -89,7 +92,7 @@ export function useFiles({
         if (cannot || (anySending() && lately)) return readSoon();
         readAt = performance.now();
         already = [];
-        void rereadPage(() => router.refresh());
+        reread();
       }, SETTLE_MS);
     };
     const settle = (name?: string) => {
@@ -105,7 +108,7 @@ export function useFiles({
       adding.settled.delete(settle);
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [whose, router]);
+  }, [whose, reread]);
 
   useEffect(() => {
     const out = listed.filter((file) => file.state === "left_out").map((file) => file.id);
@@ -158,13 +161,11 @@ export function useFiles({
   async function finishing(id: string, name: string, run: () => Promise<Result<CleanupOutcome>>) {
     setBusy((now) => new Set(now).add(id));
     try {
-      const result = await run();
+      const result = await answered(run);
       if (result.ok && result.data.step === "untrash" && result.data.ok) {
         setLeaving(addingFor(whose), id, false);
       }
       sayOutcome(name, result);
-    } catch (error) {
-      toastThrown(error);
     } finally {
       setBusy((now) => new Set([...now].filter((one) => one !== id)));
     }
@@ -270,15 +271,15 @@ export function outcomeWords(name: string, outcome: CleanupOutcome): { ok: boole
  * render (WORKFLOWS §5C); the page is read again only when Google answered for some file.
  */
 export function useDriveCheck(taskId: string, on: boolean) {
-  const router = useRouter();
+  const reread = useOwnReread();
   useEffect(() => {
     if (!on) return;
     let live = true;
     void postInBackground<{ checked: number }>("/api/handin/check", { taskId }).then((result) => {
-      if (live && result.ok && result.data.checked > 0) router.refresh();
+      if (live && result.ok && result.data.checked > 0) reread();
     });
     return () => {
       live = false;
     };
-  }, [taskId, on, router]);
+  }, [taskId, on, reread]);
 }

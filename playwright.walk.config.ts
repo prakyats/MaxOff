@@ -1,3 +1,6 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 
 import { WALK_STATE } from "./e2e/walks/state";
@@ -13,8 +16,9 @@ import { WALK_STATE } from "./e2e/walks/state";
  *
  * A config of its own, so `pnpm test:e2e` and CI's shards (tests/ci-shards.test.ts) never run it.
  * Staging and its previews only: the global setup refuses any other host and production's project.
- * The run's artifact is the walk's evidence: the HTML report (every step) and a screenshot after each
- * test. To look closer, run the walk's steps on the local stack.
+ * It leaves nothing behind but its log, which anyone can read: each test, and where a failed one stopped
+ * (e2e/walks/reporter.ts). No report, no picture, no copy of a page; what a test writes for itself goes
+ * to the machine's own temporary folder. To look closer, run the walk's steps on the local stack.
  */
 const WALK = process.env.WALK ?? "";
 if (!/^[a-z0-9-]{1,60}$/.test(WALK)) {
@@ -29,13 +33,16 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [["list"], ["html", { open: "never", outputFolder: "walk-report" }]],
+  reporter: [["./e2e/walks/reporter.ts"]],
+  // Never the working folder: Playwright writes a page's text there when a test fails.
+  outputDir: join(process.env.RUNNER_TEMP ?? tmpdir(), "walk"),
+  captureGitInfo: { commit: false, diff: false },
   use: {
     baseURL: BASE,
     storageState: WALK_STATE,
     timezoneId: "Asia/Kolkata",
     trace: "off",
-    screenshot: "on",
+    screenshot: "off",
   },
   projects: [
     {

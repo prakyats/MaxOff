@@ -73,6 +73,7 @@ export function ClientNeedsDates({ rows }: { rows: readonly NeedsDateRow[] }) {
             slot="client-needs-dates-item"
             title={row.title}
             meta={row.meta}
+            actionsAcross
             chips={<StatusBadge status="no_date" tone="attention" label="No date" />}
             actions={
               <Button

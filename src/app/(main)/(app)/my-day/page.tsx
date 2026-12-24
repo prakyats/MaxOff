@@ -150,6 +150,7 @@ export default async function MyDayPage() {
       <PageHeader title="My Day" description={dayContext(today, viewer.name)} />
       <PhoneDateLine line={dateLine(today)} />
       <TodayAttendanceStrip
+        memberId={viewer.id}
         endDayFollowUp={
           // End day's "Any expenses to claim today?" (3b.3): the claim form's setup is a
           // promise, read only if the person answers Yes.

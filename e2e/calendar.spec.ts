@@ -32,6 +32,7 @@ import {
   istWeekday,
   systemClock,
   todayIST,
+  toISTDate,
   toISTTime,
 } from "../src/core/time";
 
@@ -1227,6 +1228,82 @@ async function agendaDay(info: TestInfo) {
 
 test.describe("the calendar, as the Owner", () => {
   test.use({ storageState: storageStateFor("owner") });
+
+  test("someone who has since left: the day and the Week name them on leave before they left, as the Month does; not after, and never to an Admin (owner, 24 Dec 2026)", async ({
+    page,
+    browser,
+  }, info) => {
+    // The seeded person who left; when, is read. Two working days before it and two after.
+    const [gone] = await serviceSelect<{ id: string; full_name: string; deactivated_at: string }>(
+      `members?email=eq.${USERS.deactivated.email}&select=id,full_name,deactivated_at`,
+    );
+    const first = gone!.full_name.split(" ")[0]!;
+    const near = (days: number) => {
+      const date = addISTDays(toISTDate(gone!.deactivated_at), days);
+      return istWeekday(date) === 0 ? addISTDays(date, -1) : date;
+    };
+    const [before, after] = [near(-9), near(9)];
+    const ownerId = await memberIdOf(USERS.owner.email);
+    const leave = await Promise.all(
+      [before, after].map((date) =>
+        serviceInsert<{ id: string }>("leave_requests", {
+          member_id: gone!.id,
+          type: "leave",
+          start_date: date,
+          end_date: date,
+          state: "approved",
+          source: "form",
+          decided_by: ownerId,
+          decided_at: `${todayIST()}T00:00:00+05:30`,
+        }),
+      ),
+    );
+    const everyone = '[data-slot="calendar-everyone-available"]';
+    const admin = await browser.newContext({ storageState: storageStateFor("admin") });
+    try {
+      for (const [date, away] of [
+        [before, true],
+        [after, false],
+      ] as const) {
+        await page.goto(`/calendar?view=day&date=${date}`);
+        await hydrated(page);
+        await expect(detail(page)).toHaveAttribute("data-date", date);
+        const crew = crewOnScreen(page, info);
+        const named = crew.locator('[data-slot="calendar-on-leave"] li', { hasText: first });
+        await expect(named).toHaveCount(away ? 1 : 0);
+        if (away) await expect(crew.locator(everyone)).toHaveCount(0);
+        // The Month says it on both, as it did; the day opened from it says what the Day says.
+        await page.goto(`/calendar?view=month&date=${date}`);
+        await hydrated(page);
+        if (isPhone(info)) await phoneSize(page, "3");
+        const box = dayBox(page, date);
+        const label = new RegExp(`${first}.* on leave`);
+        await expect(box).toHaveAttribute("aria-label", label);
+        await box.click();
+        const sheet = daySheet(page);
+        await expect(sheet).toHaveAttribute("data-date", date);
+        await expect(
+          sheet.locator('[data-slot="calendar-on-leave"] li', { hasText: first }),
+        ).toHaveCount(away ? 1 : 0);
+        if (away) await expect(sheet.locator(everyone)).toHaveCount(0);
+      }
+      if (!isPhone(info)) {
+        await page.goto(`/calendar?view=week&date=${before}`);
+        await hydrated(page);
+        const row = page.locator(`[data-slot="calendar-week-row"][data-date="${before}"]`);
+        await expect(row.locator('[data-slot="calendar-week-away"]')).toContainText([first]);
+        await expect(row.locator('[data-slot="calendar-week-free"]')).not.toHaveText("All");
+      }
+      const adminPage = await admin.newPage();
+      await adminPage.goto(`/calendar?view=day&date=${before}`);
+      await hydrated(adminPage);
+      await expect(detail(adminPage)).toHaveAttribute("data-date", before);
+      await expect(adminPage.locator("main")).not.toContainText(first);
+    } finally {
+      await admin.close();
+      for (const row of leave) await serviceDelete(`leave_requests?id=eq.${row.id}`);
+    }
+  });
 
   test('a day with leave requests still waiting never says "Everyone is available": asked is not free, a "Leave requested" line names them (owner\'s audit, 19 Dec 2026)', async ({
     page,

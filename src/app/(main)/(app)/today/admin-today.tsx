@@ -294,7 +294,10 @@ export async function AdminToday({
     <>
       <PageHeader title="Today" description={dateLine(today)} />
       <PhoneDateLine line={dateLine(today)} />
-      <TodayAttendanceStrip endDayFollowUp={<EndDayClaims today={today} setup={claimSetup} />} />
+      <TodayAttendanceStrip
+        memberId={viewer.id}
+        endDayFollowUp={<EndDayClaims today={today} setup={claimSetup} />}
+      />
       <DayColumns
         slot="admin-today"
         week={

@@ -72,6 +72,13 @@ export type ApprovalRow = {
    * day, red from three (the Owner's Today rows, `layout="rows"`; the words carry the meaning).
    */
   waiting?: ApprovalWaiting | undefined;
+  /**
+   * The Owner's rows: a button in Approve's place, for the decision that comes first ("Clear Late",
+   * v7.2). Its caller draws it, with `APPROVAL_ROW_BUTTON`; approving is then in the panel.
+   */
+  first?: ReactNode;
+  /** Why that first decision could not be taken, where the row says why an Approve was not. */
+  firstError?: string | undefined;
 };
 
 export { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line";
@@ -294,7 +301,7 @@ export function ApprovalGroup<T>({
       kind={layout === "rows" ? kind : ""}
       byPerson={byPerson}
       held={held.has(row.id)}
-      error={errors[row.id]}
+      error={errors[row.id] ?? row.firstError}
       onReview={() => onReview(row.id)}
       onApprove={approve ? () => approveOne(row) : null}
       review={layout === "rows" && !approve}
@@ -586,7 +593,7 @@ function CompactRow({
           kind={kind}
           avatar={row.avatar}
           title={row.title}
-          marker={row.marker}
+          marker={held && row.first ? undefined : row.marker}
           detail={row.subtitle}
           note={row.note}
           error={error}
@@ -595,12 +602,15 @@ function CompactRow({
         />
         {onlyOpens ? <ChevronRightIcon aria-hidden className="text-faint size-4 shrink-0" /> : null}
       </button>
-      {onApprove ? (
+      {row.first && !held ? (
+        row.first
+      ) : onApprove ? (
         <Button
           variant="secondary"
           commits
           onClick={onApprove}
           disabled={held}
+          data-slot="approval-approve"
           className={APPROVAL_ROW_BUTTON}
         >
           Approve

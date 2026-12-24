@@ -62,6 +62,11 @@ export class RoutineBatch {
     return this.sends.isWaiting(KEY);
   }
 
+  /** The days the waiting batch holds, never one that joined the list since. */
+  held(): readonly string[] {
+    return this.waiting() ? this.ids : [];
+  }
+
   /** Hears how each batch ends (sent or undone); returns the unsubscribe. */
   subscribe(listener: (outcome: BatchOutcome) => void): () => void {
     this.listeners.add(listener);

@@ -4,7 +4,7 @@ import { createServerSupabase } from "@/core/db/server";
 import { AppError } from "@/core/errors";
 import type { ISODate } from "@/core/time";
 
-import { type EodReport, parseEodReport } from "../domain/eod";
+import { type EodReport, parseEodReport, withLatesCleared } from "../domain/eod";
 import { type EodSavedDay, eodSavedDay } from "../domain/eod-calendar";
 
 /**
@@ -15,15 +15,27 @@ import { type EodSavedDay, eodSavedDay } from "../domain/eod-calendar";
 
 export type SavedEodReport = { id: string; date: ISODate; generatedAt: string; report: EodReport };
 
-/** A date's saved report, or null when the job has not written it (or the viewer may not read it). */
+/**
+ * A date's saved report, or null when the job has not written it (or the viewer may not read it). The
+ * saved row is never rewritten: a Late the Owner cleared since is read beside it and said as such
+ * (v7.2, owner 23 Dec 2026).
+ */
 export async function getEodReport(date: ISODate): Promise<SavedEodReport | null> {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase
-    .from("eod_reports")
-    .select("id, report_date, generated_at, data")
-    .eq("report_date", date)
-    .maybeSingle();
+  const [{ data, error }, cleared] = await Promise.all([
+    supabase
+      .from("eod_reports")
+      .select("id, report_date, generated_at, data")
+      .eq("report_date", date)
+      .maybeSingle(),
+    supabase
+      .from("attendance_days")
+      .select("member_id")
+      .eq("work_date", date)
+      .not("late_cleared_at", "is", null),
+  ]);
   if (error) throw error;
+  if (cleared.error) throw cleared.error;
   if (!data) return null;
   const report = parseEodReport(data.data);
   if (!report) {
@@ -31,7 +43,12 @@ export async function getEodReport(date: ISODate): Promise<SavedEodReport | null
       cause: new Error(`eod_reports ${data.id}: the data is not a report`),
     });
   }
-  return { id: data.id, date: data.report_date as ISODate, generatedAt: data.generated_at, report };
+  return {
+    id: data.id,
+    date: data.report_date as ISODate,
+    generatedAt: data.generated_at,
+    report: withLatesCleared(report, new Set(cleared.data.map((day) => day.member_id))),
+  };
 }
 
 /** The saved reports, newest first, a page at a time (the history under Reports → End of day). */

@@ -138,9 +138,14 @@ export const TAB_CASES: readonly {
     expected: "replace",
   },
   {
-    name: "the current tab again: not ours",
+    name: "the current tab again replaces itself: its view may be in the address",
     input: { href: "/tasks", pathname: "/tasks", standalone: true, pushedFromHome: true },
-    expected: null,
+    expected: "replace",
+  },
+  {
+    name: "home again, on home: replaces itself, never back",
+    input: { href: "/today", pathname: "/today", standalone: true, pushedFromHome: false },
+    expected: "replace",
   },
   {
     name: "from a drill-down: not ours (an ordinary push)",

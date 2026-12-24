@@ -1,19 +1,18 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 
 import { getInBackground } from "@/core/http/background";
+import { tapPart } from "@/core/ui/lazy/tap-part";
 import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
 
 import type { NewProjectLists, NewProjectProps, ProjectListsState } from "./new-project-dialog";
 
-/** The form (selects, the custom fields) loads when it first opens (ARCHITECTURE §19). */
-const NewProjectDialog = dynamic(
-  () => import("./new-project-dialog").then((module) => module.NewProjectDialog),
-  { ssr: false },
+/** The form (selects, the custom fields) is no part of the page: asked for as the button is reached (§19). */
+const NewProjectDialog = tapPart(() =>
+  import("./new-project-dialog").then((module) => module.NewProjectDialog),
 );
 
 /** How long lists read ahead stay good for the tap that follows. */
@@ -50,6 +49,7 @@ export function NewProjectButton(props: NewProjectProps) {
   }
 
   function prepare() {
+    NewProjectDialog.ahead();
     if (askedAt.current !== null && performance.now() - askedAt.current < FRESH_MS) return;
     read();
   }

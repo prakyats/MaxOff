@@ -5,10 +5,12 @@
 -- path (20 is not enough and 21 is; one member's note links their profile, two or more one note
 -- linking People; each day once; another organisation's counts go to its own Owner only; only the
 -- day before counts). Neutral names only.
+-- Taken back before it was live (owner 2026-12-24, migration v75_refusals_not_counted): nothing calls these any
+-- more. They stay, and stay closed; the job is off the schedule.
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(32);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -177,6 +179,8 @@ select ok((select body like (select full_name from public.members where id = pg_
   'the body names each, most refused first');
 select is((select title from public.notifications where kind = 'access_refusals' and recipient_id = pg_temp.fx('b_owner')),
   'Refusals b_staff 176 was refused 30 times yesterday', 'the other organisation''s Owner gets their own member only');
+
+select is((select count(*) from cron.job where jobname = 'access_refusals_daily'), 0::bigint, 'no job sends the note');
 
 select * from finish();
 rollback;

@@ -26,7 +26,16 @@ import { useMemberDialogs } from "./use-member-dialogs";
  * Profile's edit pattern; from the Leave or Attendance tab it switches to Profile first with a
  * replace (the tabs are views of one screen, §14.2 d).
  */
-export function PersonMenu({ member, viewerId }: { member: TeamMember; viewerId: string }) {
+export function PersonMenu({
+  member,
+  viewerId,
+  onStayUntil,
+}: {
+  member: TeamMember;
+  viewerId: string;
+  /** The Owner's **Stay until…**, for someone with a working day (v7.2): its sheet is the page's. */
+  onStayUntil?: (() => void) | undefined;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const {
@@ -37,6 +46,7 @@ export function PersonMenu({ member, viewerId }: { member: TeamMember; viewerId:
     issueLink,
     reactivate,
     resetTwoStep,
+    ahead,
     dialogs,
   } = useMemberDialogs();
   const actions = memberActions({ id: viewerId, canManage: true }, member);
@@ -53,7 +63,7 @@ export function PersonMenu({ member, viewerId }: { member: TeamMember; viewerId:
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu ahead={() => ahead(actions)}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
@@ -66,6 +76,9 @@ export function PersonMenu({ member, viewerId }: { member: TeamMember; viewerId:
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48" title={member.fullName}>
+          {onStayUntil ? (
+            <DropdownMenuItem onSelect={onStayUntil}>Stay until…</DropdownMenuItem>
+          ) : null}
           {actions.edit ? <DropdownMenuItem onSelect={edit}>Edit</DropdownMenuItem> : null}
           {actions.changeEmail ? (
             <DropdownMenuItem onSelect={() => changeEmail(member)}>

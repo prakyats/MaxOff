@@ -104,6 +104,42 @@ export const OWNER_GUIDE: Guide = {
           link: { href: "/me", label: "Open Me" },
           keywords: ["profile", "account", "settings", "appearance", "dark", "theme"],
         },
+        {
+          id: "owner-weak-signal",
+          title: "When the signal is weak",
+          summary: "What MaxOff says when a tap cannot reach it, and why Retry is safe.",
+          blocks: [
+            {
+              kind: "text",
+              text: "A tap that takes a while says “Still working… slow connection” under the button. One that cannot reach MaxOff says “Couldn’t reach MaxOff. Check your connection and try again.” with Retry, and keeps everything you typed.",
+            },
+            {
+              kind: "note",
+              text: "A screen that takes a while shows a grey outline. After 8 seconds a line at the top says “Still loading”: tap Retry to ask again.",
+            },
+            {
+              kind: "note",
+              text: "MaxOff keeps the screen you are on up to date by itself. With no signal, the screen and what you typed stay as they are, and MaxOff catches up when the signal is back.",
+            },
+            {
+              kind: "note",
+              text: "Retry never makes a second copy. If you were adding something (a task, a client, a contact, a project, a deliverable or a chat message) and it was saved before the signal dropped, Retry finds it instead of adding it again. If you changed something in between, MaxOff says it was already saved with the first details: close the form and check it there. Most forms that got no answer say “It may already be saved” when you close them, and the list behind is read again. If it still looks old, pull it down on a phone, or reload the page on a laptop.",
+            },
+            {
+              kind: "note",
+              text: "In a task’s Chat, a message that has not reached MaxOff stays in the conversation as “Not sent yet”. Tap Retry, or just send the next one: they go in the order you wrote them. Stay on the task until they have gone.",
+            },
+            {
+              kind: "note",
+              text: "Some forms, a new person or a holiday for example, have no Retry and say it “may or may not have been saved. Check before trying again.”: look for it first. With no connection at all, a band at the bottom says so, and buttons that save wait until you are back online.",
+            },
+            {
+              kind: "note",
+              text: "Going back never loses what you typed in a new client, a contact or a billing change: MaxOff asks first, and “Keep editing” returns to it.",
+            },
+          ],
+          keywords: ["offline", "no network", "signal", "retry", "slow", "duplicate", "connection"],
+        },
       ],
     },
     {
@@ -243,15 +279,26 @@ export const OWNER_GUIDE: Guide = {
               },
               'It opens with when they started, their week (this day marked), their comp leave and any note. Tap Approve there, or "Correct…" if the day was something else.',
             ),
+            text(
+              'A late start with "no network" beside the name: their phone had no signal when they first tapped Start day, and that was in time. The button is "Clear Late" instead of Approve. Tap it and the day is on time; it still waits for Approve, and today\'s joins "Approve 5 on time…". You can Undo for 6 seconds. Tap the line first to see both times ("First tried 9:52 am, no network (phone time)", "Started 10:22 am · 22 min late"), how far their phone\'s clock is off when it is, and "Approve as late" or "Correct…". It is their phone\'s word, so you decide.',
+            ),
             next(
-              "Original records are never overwritten: a correction is kept beside the original.",
+              "Original records are never overwritten: a correction is kept beside the original. A cleared Late leaves Today, their month and the reports; the start time stays as it was. They get no alert. An end-of-day report already saved keeps it, marked “1 Late cleared”.",
             ),
             note(
               "You do not mark your own attendance. The Owner has no Start day or End day. A link to My Day or to the team's Leave screens opens your own Today or Approvals instead.",
             ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
-          keywords: ["attendance", "present", "correct", "approve day"],
+          keywords: [
+            "attendance",
+            "present",
+            "correct",
+            "approve day",
+            "clear late",
+            "no network",
+            "late cleared",
+          ],
         },
         {
           id: "owner-early-leave",
@@ -284,8 +331,12 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-stay-until",
           title: "Ask someone to stay late",
-          summary: "Set Stay until on a person's row; they are told at once.",
+          summary: "Today, or a day up to 60 days ahead; they are told at once.",
           blocks: [
+            text(
+              'For a day ahead, open People, tap the person, then ⋯ and "Stay until…". Pick the day (today or up to 60 days ahead) and the time, and tap "Set 8 pm". A line under their today says "Thu 24 Dec: Stays until 8 pm": tap it to change the day or the time, or "Back to 6 pm" to take it back. The sheet says when the day you pick ends now. That morning they see "Stay until 8 pm today" under Start day. A day off, a holiday or leave (the afternoon off too) has no end time to move, so it is refused; one added later makes the line say "Not used: day off" or "Not used: on leave", and "Take it back" removes it.',
+            ),
+            text("For today, once they have started:"),
             steps(
               'Open Today and tap the "Attendance" line for everyone today.',
               "Tap ⋯ at the end of the person's row. It shows only while their day is started and not ended.",
@@ -961,7 +1012,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "See what is due and who is busy, on leave and free, then add a task.",
           blocks: [
             text(
-              `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with "+ New task" in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in the middle of the screen, with the same day in it (a shoot’s place is on its task there): the events and what is due, then "Client work · n", grouped by client; tap a row to open it. Then the ${CREW}: "Booked · n" has a line for each booking: the person, the time ("All day" when the task has only a date) and who booked them ("by you" or the person’s name). "On leave" names who is away ("· Half day" or "· Comp leave" where it is one) and "Free" everyone else. People go by first name. Freelancers are never in these lists or counts (their availability is not tracked); their events still show. When nobody is booked, on leave or waiting on a leave request a day says "Everyone is available" instead. Someone whose leave request still waits for you is never under Free: an hourglass marks them under On leave. "+ New task on" the date is at the bottom of the sheet and of the day opened from the month, beside "Open day"; in the Day view "+ New task" is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
+              `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with "+ New task" in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in the middle of the screen, with the same day in it (a shoot’s place is on its task there): the events and what is due, then "Client work · n", grouped by client; tap a row to open it. Then the ${CREW}: "Booked · n" has a line for each booking: the person, the time ("All day" when the task has only a date) and who booked them ("by you" or the person’s name). "On leave" names who is away ("· Half day" or "· Comp leave" where it is one) and "Free" everyone else. Someone who has since left the team is still named under "On leave" on the days before they left. People go by first name. Freelancers are never in these lists or counts (their availability is not tracked); their events still show. When nobody is booked, on leave or waiting on a leave request a day says "Everyone is available" instead. Someone whose leave request still waits for you is never under Free: an hourglass marks them under On leave. "+ New task on" the date is at the bottom of the sheet and of the day opened from the month, beside "Open day"; in the Day view "+ New task" is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
             ),
             steps(
               "Open Calendar and tap a day. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size.",
@@ -1024,7 +1075,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "What needs you about them, then Profile, Leave, Attendance and Month.",
           blocks: [
             text(
-              'Open a person to see one line about their day ("Today: In since 9:52 am") and four tabs: Profile, Leave, Attendance and Month. A status is beside the name only when they are not active. The header\'s clock opens their History (invited, joined, role and job title changes, deactivated); your own changes read "You". The ⋯ menu has Edit, Change sign-in email, Reset two-step sign-in (once they have set up a code), Change coordinator, Invite as employee, Copy invite link, Reactivate, and Deactivate or Revoke invite.',
+              'Open a person to see one line about their day ("Today: In since 9:52 am") and four tabs: Profile, Leave, Attendance and Month. A line under it says each day you asked them to stay ("Thu 24 Dec: Stays until 8 pm"; see Ask someone to stay late). A status is beside the name only when they are not active. The header\'s clock opens their History (invited, joined, role and job title changes, deactivated); your own changes read "You". The ⋯ menu has Stay until…, Edit, Change sign-in email, Reset two-step sign-in (once they have set up a code), Change coordinator, Invite as employee, Copy invite link, Reactivate, and Deactivate or Revoke invite.',
             ),
             text(
               'Profile opens with "Needs you": the days and the leave of theirs that wait for you, a line each, as many as in Approvals. Tap one to open the tab where you decide it. Under it are their leave this month (a half day counts as ½) and their comp leave with its last day. One card holds their phone, sign-in email, role and joining date; "Edit" in it changes their name, role or job title. A freelancer\'s Coordinator is in a card under it.',
@@ -1110,7 +1161,7 @@ export const OWNER_GUIDE: Guide = {
               'A person\'s Month tab (a row opens it; back returns to Month) has a ring of the days they worked out of the working days so far, with Leave, Absent (red), Late starts and Not decided (amber) beside it. Under it, the month as a calendar, Monday first: each day says how it went ("In", "Leave", "Absent", "Off", "Not decided"), and a late start shows the time they started ("10:42 am"). Tap a day to open it in their Attendance tab. Days off are muted, like every day nobody works. Three boxes follow: Days away (leave and absent days together) with its parts under it ("1 leave + 1 absent"), Comp leave with the days earned ("Comp leave · 1 day"), and Overtime notes.',
             ),
             text(
-              'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month\'s name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" says how many tasks they have open now and how many are overdue (red); a tap opens all their tasks, and back returns to the month.',
+              'On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month\'s name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›\'s tasks" says how many open tasks they are on now, without those on hold, and how many are overdue (red); a tap opens all their tasks, and back returns to the month.',
             ),
             note(
               'A month you have closed keeps the figures it had: "Closed 2 Dec · saved figures" is with its name, and a tap opens Month close. Days you had not decided then read "2 days not decided at close", and a tap opens Approvals. Expenses to pay and "To pay" are always what is still to pay today, and a person\'s own month is always today\'s.',
@@ -1286,7 +1337,7 @@ export const OWNER_GUIDE: Guide = {
               'Tap "‹n› stuck over 3 days" on the Work card.',
               "Choose Week, Month or Custom.",
               {
-                text: 'Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days. Amber over 3 days, red from 5. Tap one to open it. With nothing stuck, one quiet line says so. Under the rows, "Who to ask": every Admin and how many of their deliverables are stuck, 0 when they are clear ("Lata 3 · Yours 1 · Kiran 0"); tap a name to open Client work By Admin at that Admin\'s card.',
+                text: 'Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over 3 days, red from 5. Tap one to open it. With nothing stuck, one quiet line says so. Under the rows, "Who to ask": every Admin and how many of their deliverables are stuck, 0 when they are clear ("Lata 3 · Yours 1 · Kiran 0"); tap a name to open Client work By Admin at that Admin\'s card.',
                 shot: "owner/report-stages",
               },
             ),
@@ -1426,7 +1477,7 @@ export const OWNER_GUIDE: Guide = {
               "An Admin you choose sees the client and its work at once. If you choose yourself, it is your own client: no Admin sees it.",
             ),
             note(
-              'Each client is run by one person. Other Admins cannot open it. For a client you run, the 08:00 reminders (overdue deliverables, a missed delivery date, a cycle ready, unfinished deliverables to decide) come to you, never an escalation. On a deliverable\'s own day, its Admin is reminded at 08:00 to mark it done; for a client you run, nobody is. Reports group it under "Yours", with the clients that have no Admin.',
+              'Each client is run by one person. Other Admins cannot open it. For a client you run, the 08:00 reminders (overdue deliverables, a missed delivery date, a cycle ready, unfinished deliverables to decide) come to you, never an escalation. On a deliverable\'s own day, its Admin is reminded at 08:00 to mark it done, if the client is Active; for a client you run, nobody is. Reports group it under "Yours", with the clients that have no Admin.',
             ),
             note("Only you choose who runs a client. An Admin's new client is always their own."),
           ],
@@ -1853,7 +1904,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Done is the approval. It counts straight away.",
           blocks: [
             text(
-              "There is no separate approval step for client work: marking it done is the approval. The client's Admin usually does it, and is reminded at 8 am on the deliverable's day.",
+              "There is no separate approval step for client work: marking it done is the approval. The client's Admin usually does it, and is reminded at 8 am on the deliverable's day while the client is Active.",
             ),
             steps(
               'Open the deliverable. Once every stage is ticked, the button at the foot changes from "Next: ‹stage›" to Mark done. One with no stages always says Mark done.',
@@ -3201,22 +3252,6 @@ export const OWNER_GUIDE: Guide = {
           ],
           link: { href: "/notifications", label: "Open Alerts" },
           keywords: ["alerts", "unread", "mark all read"],
-        },
-        {
-          id: "owner-no-access-note",
-          title: "When someone keeps opening pages they can't see",
-          summary: "A morning note names anyone who did, more than 20 times the day before.",
-          blocks: [
-            text(
-              "MaxOff counts each time someone is sent to “No access”, or taps something that isn't theirs. More than 20 in a day, and you get one note the next morning, after the morning summary.",
-            ),
-            text(
-              "For one person it reads “Ravi Kumar was refused 24 times yesterday” and opens their profile. For several, it lists each with their count and opens People.",
-            ),
-            note("Often an old link or a bookmark. Worth asking."),
-          ],
-          link: { href: "/notifications", label: "Open Alerts" },
-          keywords: ["no access", "refused", "old link", "bookmark", "security"],
         },
         {
           id: "owner-push",

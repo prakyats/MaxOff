@@ -6,7 +6,7 @@ import { withSessionUserId } from "@/core/auth/server";
 import { listAllDefinitions } from "@/core/custom-fields/server";
 import type { ISODate } from "@/core/time";
 import { listClientLabels, listClients } from "@/modules/clients";
-import { getSettings } from "@/modules/settings";
+import { getSettings, listHolidays } from "@/modules/settings";
 import {
   countRequestsToDecide,
   listOpenTaskRows,
@@ -14,7 +14,12 @@ import {
   listTaskTemplates,
   listTaskTypes,
 } from "@/modules/tasks";
-import { listCurrentCoordinators, listDirectory, listOwnFreelancerIds } from "@/modules/team";
+import {
+  listCurrentCoordinators,
+  listDirectory,
+  listMembers,
+  listOwnFreelancerIds,
+} from "@/modules/team";
 
 /**
  * The reads a task's page, the Tasks lists and the task dialog's setup share, once per request
@@ -24,12 +29,21 @@ import { listCurrentCoordinators, listDirectory, listOwnFreelancerIds } from "@/
  */
 export const readTaskTypes = cache(listTaskTypes);
 export const readDirectory = cache(listDirectory);
+/** The Owner's own read of the team (`members`): the directory's people, and when somebody left. */
+export const readTeam = cache(listMembers);
 export const readCoordinators = cache(listCurrentCoordinators);
 export const readTaskDefinitions = cache(() => listAllDefinitions("task"));
 export const readOpenTasks = cache(listOpenTaskRows);
 export const readClientLabels = cache(listClientLabels);
 export const readOwnFreelancers = cache(listOwnFreelancerIds);
 export const readTaskTemplates = cache(listTaskTemplates);
+/**
+ * What the dialog's setup and the Calendar both read. Shared here, by name: Next no longer merges two
+ * equal reads of one page since every database request carries its 10 s limit (`core/db/timeout.ts`; a
+ * `fetch` with a signal is never shared).
+ */
+export const readSettings = cache(getSettings);
+export const readHolidays = cache(listHolidays);
 /** The week strip's one read (v2.0 X3, `own_week()`), once per request and window. */
 export const readWeekWindow = cache(listOwnWeek);
 /**

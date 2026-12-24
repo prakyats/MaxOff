@@ -867,6 +867,42 @@ test.describe("Reports at a glance, part 2", () => {
     await expect(page.getByRole("heading", { name: "Days", exact: true })).toHaveCount(0);
   });
 
+  test("a long name is whole in Tasks by person and in Month: on one line where there is room", async ({
+    page,
+  }, info) => {
+    const email = `long-name-${info.project.name}@maxoff.local`;
+    const name = "Nandini Venkataraman Rao";
+    const { id } = await inviteFixturePerson(email, name);
+    await acceptFixtureInvite(id, email, "long-name-local-password");
+    try {
+      const wide = info.project.name === "desktop";
+      for (const width of wide ? [1440, 1280, 1024] : [page.viewportSize()!.width]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const [path, slot] of [
+          ["/reports/people", "person-name"],
+          ["/reports/month", "team-month-name"],
+        ] as const) {
+          await page.goto(path);
+          await hydrated(page);
+          const names = page.locator(`[data-slot="${slot}"]`);
+          await expect(names.filter({ hasText: name }).first()).toBeVisible();
+          const cut = await names.evaluateAll((all) =>
+            all.filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.textContent),
+          );
+          expect(cut, `${path} at ${width}`).toEqual([]);
+          // Tasks by person has the room beside it from 1280 on.
+          if (slot === "person-name" && width >= 1280) {
+            const { height } = (await names.filter({ hasText: name }).first().boundingBox())!;
+            expect(height, `${path} at ${width}`).toBeLessThan(30);
+          }
+          await expectNoHorizontalScroll(page);
+        }
+      }
+    } finally {
+      await removeFixturePerson(email);
+    }
+  });
+
   test("installed: a month row leaves Revenue in one back; a Month row with its strip opens the person's month, one back returns", async ({
     page,
   }, info) => {

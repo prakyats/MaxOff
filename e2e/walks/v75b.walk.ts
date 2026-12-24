@@ -54,7 +54,6 @@ test("Me: a line each, the rest one tap in, and back closes it", async ({ page }
   const profile = page.getByRole("dialog", { name: "Your profile" });
   await expect(profile.locator('[data-slot="me-email"]')).toBeVisible();
   await expect(profile.getByRole("button", { name: "Edit profile" })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("your-profile.png") });
   await page.goBack();
   await expect(profile).toHaveCount(0);
 

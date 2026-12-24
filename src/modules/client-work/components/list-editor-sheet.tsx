@@ -6,8 +6,10 @@ import { toast } from "sonner";
 
 import type { Result, ResultError } from "@/core/errors/result";
 import { expandQuantity, QUANTITY_MAX } from "@/core/lib/stage-groups";
-import { NETWORK_ERROR_CREATE_MESSAGE, thrownMessage } from "@/core/ui/action/network-error";
+import { answered } from "@/core/ui/action/answered";
+import { mayBeSaved, NETWORK_ERROR_CREATE_MESSAGE } from "@/core/ui/action/network-error";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { LeaveQuestion, useLook } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { ReviewSheet } from "@/core/ui/composites/review-sheet";
 import { Button } from "@/core/ui/primitives/button";
@@ -137,6 +139,9 @@ export function ListEditorSheet({
   const shown = pending.filter((add) => countNamed(rows, add.name) <= add.before);
   if (shown.length !== pending.length) setPending(shown);
   const [asking, setAsking] = useState(false);
+  // A change here got no answer: it may be saved (`mayBeSaved`), and one more add would be a second line.
+  const [unanswered, setUnanswered] = useState(false);
+  const look = useLook();
   // "Also add ‹title› to ‹period›?" (v1.9 W1): the add waiting for its answer, the name still in
   // the field (back or ✕ on the question sends nothing).
   const [alsoAsk, setAlsoAsk] = useState<{
@@ -147,6 +152,8 @@ export function ListEditorSheet({
   // Set while the sheet hands over to "Discard?": the rename a closing field's blur would send
   // waits for the answer instead.
   const holding = useRef(false);
+  /** The row whose new name is on its way. */
+  const renaming = useRef<string | null>(null);
   const dirty =
     adding.trim() !== "" ||
     rows.some((row) => names[row.id] !== undefined && names[row.id]?.trim() !== row.name);
@@ -162,7 +169,7 @@ export function ListEditorSheet({
   }
 
   function requestClose(next: boolean) {
-    if (!next && dirty && busy === null) {
+    if (!next && (dirty || unanswered) && busy === null) {
       holding.current = true;
       setAsking(true);
       return;
@@ -233,20 +240,16 @@ export function ListEditorSheet({
     };
     let saved = 0;
     for (const [index, add] of adds.entries()) {
-      try {
-        const result = await addOne(add.name);
-        if (!result.ok) {
-          const { title: heading, description: detail } = refusalText(result.error);
-          takeBack(index, detail ?? heading);
-          break;
-        }
-        saved += 1;
-      } catch (error) {
-        // No answer (the phone lost its connection): the add may or may not have landed, and
-        // the refreshed list shows it if it did. Anything else is a failure on the server's side.
-        takeBack(index, thrownMessage(error, NETWORK_ERROR_CREATE_MESSAGE));
+      // After a lost connection the add may or may not have landed: the list is read again, and shows it.
+      const result = await answered(() => addOne(add.name), NETWORK_ERROR_CREATE_MESSAGE);
+      setUnanswered((before) => mayBeSaved(result, before));
+      if (mayBeSaved(result, false)) look();
+      if (!result.ok) {
+        const { title: heading, description: detail } = refusalText(result.error);
+        takeBack(index, detail ?? heading);
         break;
       }
+      saved += 1;
     }
     // One toast for the whole add: "Name added from …", or "3 deliverables added from …".
     if (added && saved > 0) {
@@ -268,7 +271,8 @@ export function ListEditorSheet({
   }
 
   async function rename(row: ListRow) {
-    if (holding.current) return;
+    // Enter saves and greys the field, and a greyed field loses the focus, which would save it again.
+    if (holding.current || renaming.current === row.id) return;
     const name = names[row.id];
     if (name === undefined || name.trim() === row.name) return;
     const clash = taken(name, row.id);
@@ -277,7 +281,11 @@ export function ListEditorSheet({
       return;
     }
     setBusy(row.id);
-    const result = await onRename(row.id, name);
+    renaming.current = row.id;
+    const result = await answered(() => onRename(row.id, name));
+    renaming.current = null;
+    setUnanswered((before) => mayBeSaved(result, before));
+    if (mayBeSaved(result, false)) look();
     if (result.ok) {
       toast.success("Renamed");
     } else {
@@ -297,7 +305,7 @@ export function ListEditorSheet({
     const position = movedPosition(rows, index, direction);
     if (!row || position === null) return;
     setBusy(row.id);
-    toastResult(await onMove(row.id, position));
+    toastResult(await answered(() => onMove(row.id, position)));
     setBusy(null);
   }
 
@@ -313,10 +321,10 @@ export function ListEditorSheet({
         to,
       );
       setBusy(row.id);
-      void onMove(row.id, position)
-        .then((result) => toastResult(result))
-        .catch((error: unknown) => toast.error(thrownMessage(error)))
-        .finally(() => setBusy(null));
+      void answered(() => onMove(row.id, position)).then((result) => {
+        toastResult(result);
+        setBusy(null);
+      });
     },
     disabled: busy !== null,
   });
@@ -489,20 +497,22 @@ export function ListEditorSheet({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={asking}
-        onOpenChange={(next) => (next ? null : keepEditing())}
-        title="Discard what you typed?"
-        description={`The ${noun}s stay as they are.`}
-        confirmLabel="Discard changes"
-        cancelLabel="Keep editing"
-        onConfirm={() => {
+        onKeep={keepEditing}
+        onLeave={() => {
           setAdding("");
           setAddError(null);
           setNames({});
+          setUnanswered(false);
+          keepEditing();
           onOpenChange(false);
         }}
+        unanswered={unanswered}
+        sendAgain={false}
+        title="Discard what you typed?"
+        description={`The ${noun}s stay as they are.`}
+        confirmLabel="Discard changes"
       />
       <ConfirmDialog
         destructive

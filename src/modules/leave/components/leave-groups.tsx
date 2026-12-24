@@ -7,6 +7,7 @@ import {
   FoldRow,
   PlainCard,
   PlainGroup,
+  PlainGroups,
   PlainRow,
   WaitingSign,
 } from "@/core/ui/composites/plain-list";
@@ -73,36 +74,33 @@ export function LeaveGroups({
     ) : null;
   return (
     <div role="group" aria-label={label}>
-      {ahead.length > 0 ? (
-        <PlainGroup
-          id="leave-ahead"
-          title="Coming up"
-          columns={OWN_LEAVE_COLUMNS}
-          names={OWN_LEAVE_NAMES}
-        >
-          {ahead.map(row)}
-        </PlainGroup>
-      ) : null}
-      {past.length > 0 ? (
-        <PlainGroup
-          id="leave-past"
-          title="Past"
-          columns={OWN_LEAVE_COLUMNS}
-          names={ahead.length > 0 ? undefined : OWN_LEAVE_NAMES}
-        >
-          {past.map(row)}
-          {takenBack}
-        </PlainGroup>
-      ) : takenBack ? (
-        // Nothing past on this page: they are not past for that, so the line stands on its own.
-        <PlainCard
-          slot="leave-taken-back"
-          label={forOwner ? "Requests they took back" : "Requests you took back"}
-          columns={OWN_LEAVE_COLUMNS}
-        >
-          {takenBack}
-        </PlainCard>
-      ) : null}
+      <PlainGroups columns={OWN_LEAVE_COLUMNS}>
+        {ahead.length > 0 ? (
+          <PlainGroup id="leave-ahead" title="Coming up" inColumns names={OWN_LEAVE_NAMES}>
+            {ahead.map(row)}
+          </PlainGroup>
+        ) : null}
+        {past.length > 0 ? (
+          <PlainGroup
+            id="leave-past"
+            title="Past"
+            inColumns
+            names={ahead.length > 0 ? undefined : OWN_LEAVE_NAMES}
+          >
+            {past.map(row)}
+            {takenBack}
+          </PlainGroup>
+        ) : takenBack ? (
+          // Nothing past on this page: they are not past for that, so the line stands on its own.
+          <PlainCard
+            slot="leave-taken-back"
+            label={forOwner ? "Requests they took back" : "Requests you took back"}
+            inColumns
+          >
+            {takenBack}
+          </PlainCard>
+        ) : null}
+      </PlainGroups>
       <ReviewSheet
         open={open !== null}
         onOpenChange={(next) => (next ? undefined : onOpen(null))}

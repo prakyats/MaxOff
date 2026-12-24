@@ -430,6 +430,8 @@ export function TaskTabs({
             <button
               key={tab.name}
               type="button"
+              ref={markLive}
+              data-hold-tap={`task-view:${tab.name}`}
               id={`task-tab-${tab.name}`}
               data-slot="task-tab"
               data-view-tab={tab.name}

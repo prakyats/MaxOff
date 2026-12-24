@@ -1,9 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
-
 import { Button } from "@/core/ui/primitives/button";
+
+import { useReadAgain } from "./use-read-again";
 
 /**
  * "Try again" beside a part of a page whose read failed: re-reads the screen in place
@@ -11,8 +10,7 @@ import { Button } from "@/core/ui/primitives/button";
  * Neutral: nothing is committed.
  */
 export function TryAgain({ slot = "try-again" }: { slot?: string }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const { pending, again } = useReadAgain();
   return (
     <Button
       type="button"
@@ -21,7 +19,7 @@ export function TryAgain({ slot = "try-again" }: { slot?: string }) {
       data-slot={slot}
       pending={pending}
       pendingLabel="Loading…"
-      onClick={() => startTransition(() => router.refresh())}
+      onClick={again}
     >
       Try again
     </Button>

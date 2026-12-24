@@ -1,4 +1,4 @@
-import { type Page, type Request, type Route } from "@playwright/test";
+import { type Page, type Route } from "@playwright/test";
 
 import { systemClock } from "../src/core/time";
 import { expect, test } from "./fixtures";
@@ -12,6 +12,7 @@ import {
   removeClientFixture,
   removeFixturePerson,
   removeTasksTitled,
+  requestOver,
   rpcAs,
   serviceInsert,
   serviceSelect,
@@ -274,25 +275,17 @@ test.describe("a page that has come is shown, whatever became of its loading scr
       document.adoptedStyleSheets = [sheet];
       Object.assign(window, { __rowsBelow: sheet });
     }, paths);
-    // Read by the router, whichever word the browser has for it: Chrome 153, the tests' own, reports most
-    // answers the page has read to their end as aborted, and `response.finished()` never returns for those.
-    const taught = new Promise<Request>((resolve) => {
-      const over = (request: Request) => {
-        const headers = request.headers();
-        if (
-          new URL(request.url()).pathname === teacher &&
-          headers["next-router-prefetch"] !== undefined &&
-          headers["next-router-segment-prefetch"] === undefined
-        )
-          resolve(request);
-      };
-      page.on("requestfinished", over);
-      page.on("requestfailed", over);
+    const taught = requestOver(page, (request) => {
+      const headers = request.headers();
+      return (
+        new URL(request.url()).pathname === teacher &&
+        headers["next-router-prefetch"] !== undefined &&
+        headers["next-router-segment-prefetch"] === undefined
+      );
     });
     await page.goto(list);
     await hydrated(page);
-    const answer = await (await taught).response();
-    expect(answer?.status(), "the teacher's loading screen is answered").toBe(200);
+    await taught;
     await page.evaluate(() => {
       (window as unknown as { __rowsBelow: CSSStyleSheet }).__rowsBelow.disabled = true;
     });

@@ -5,8 +5,8 @@ import { captureException, flushCaptured } from "@/core/observability/capture";
 
 import { AppError, type FieldErrors } from "./app-error";
 import { isAuthError, mapAuthError } from "./auth";
+import { DB_TIMEOUT_MESSAGE, isDbTimeout } from "./db-timeout";
 import { isPostgresError, mapPostgresError } from "./postgres";
-import { noteRefusal } from "./refusals";
 import { type Result, failFrom } from "./result";
 
 function zodFieldErrors(error: ZodError): FieldErrors {
@@ -37,6 +37,8 @@ export function toAppError(error: unknown): AppError {
     });
   }
   if (isAuthError(error)) return mapAuthError(error);
+  // v7.0 unit 2: the database did not answer in 10 s (`core/db/timeout.ts`).
+  if (isDbTimeout(error)) return new AppError("INTERNAL", DB_TIMEOUT_MESSAGE, { cause: error });
   if (isPostgresError(error)) return mapPostgresError(error);
   return new AppError("INTERNAL", undefined, { cause: error });
 }
@@ -65,26 +67,18 @@ export type ActionFn<Args extends unknown[], T> = (...args: Args) => Promise<Res
  * `Result` and never throws a raw error to the UI. Next.js's own control-flow
  * throws (`redirect()`, `notFound()`) are re-thrown untouched.
  *
- * A FORBIDDEN is counted against the signed-in member first (v7.5 Q6, `refusals.ts`), unless the app
- * sent the call by itself (`byItself`, `core/http/background-route.ts`): the count is of what a person opens
- * or taps, and files still waiting when somebody is taken off a task would each add one.
- *
  * An unexpected error (INTERNAL) is reported to Sentry through the scrubber and the log line
  * carries only the code and the Sentry event id. The raw cause never reaches Workers Logs:
  * a PostgREST error can quote the failing row (ARCHITECTURE §18.2). In `next dev`, where the
  * SDK is off and the console is the developer's own terminal, the cause is printed as well.
  */
-export function action<Args extends unknown[], T>(
-  fn: ActionFn<Args, T>,
-  { byItself = false }: { byItself?: boolean } = {},
-): ActionFn<Args, T> {
+export function action<Args extends unknown[], T>(fn: ActionFn<Args, T>): ActionFn<Args, T> {
   return async (...args: Args): Promise<Result<T>> => {
     try {
       return await fn(...args);
     } catch (error) {
       unstable_rethrow(error);
       const appError = toAppError(error);
-      if (appError.code === "FORBIDDEN" && !byItself) await noteRefusal();
       if (appError.code === "INTERNAL") {
         const eventId = captureException(appError.cause ?? appError);
         console.error(`[action] INTERNAL (sentry event ${eventId})${stepOf(appError.cause)}`);

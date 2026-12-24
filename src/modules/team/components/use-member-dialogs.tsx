@@ -1,13 +1,13 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useState, useTransition } from "react";
 
-import { unlessSignedOut } from "@/core/auth/signed-out";
+import { answered } from "@/core/ui/action/answered";
+import { tapPart } from "@/core/ui/lazy/tap-part";
 import { toastResult } from "@/core/ui/toast";
 
 import { issueInviteLink, reactivateMember } from "../actions/members";
-import type { TeamMember } from "../domain/members";
+import type { MemberActions, TeamMember } from "../domain/members";
 
 import type { InviteLinkState } from "./invite-link-dialog";
 
@@ -17,34 +17,38 @@ import type { InviteLinkState } from "./invite-link-dialog";
  * the page"; P2 item 4: the coordinator, invite and email dialogs were ~60 KB of `/people`'s
  * first load).
  */
-const ChangeEmailDialog = dynamic(
-  () => import("./change-email-dialog").then((module) => module.ChangeEmailDialog),
-  { ssr: false },
+const ChangeEmailDialog = tapPart(() =>
+  import("./change-email-dialog").then((module) => module.ChangeEmailDialog),
 );
-const ResetTwoStepDialog = dynamic(
-  () => import("./reset-two-step-dialog").then((module) => module.ResetTwoStepDialog),
-  { ssr: false },
+const ResetTwoStepDialog = tapPart(() =>
+  import("./reset-two-step-dialog").then((module) => module.ResetTwoStepDialog),
 );
-const DeactivateMemberDialog = dynamic(
-  () => import("./deactivate-member-dialog").then((module) => module.DeactivateMemberDialog),
-  { ssr: false },
+const DeactivateMemberDialog = tapPart(() =>
+  import("./deactivate-member-dialog").then((module) => module.DeactivateMemberDialog),
 );
-const InviteLinkDialog = dynamic(
-  () => import("./invite-link-dialog").then((module) => module.InviteLinkDialog),
-  { ssr: false },
+const InviteLinkDialog = tapPart(() =>
+  import("./invite-link-dialog").then((module) => module.InviteLinkDialog),
 );
-const ChangeCoordinatorDialog = dynamic(
-  () => import("./coordinator-dialogs").then((module) => module.ChangeCoordinatorDialog),
-  { ssr: false },
+const ChangeCoordinatorDialog = tapPart(() =>
+  import("./coordinator-dialogs").then((module) => module.ChangeCoordinatorDialog),
 );
-const InviteEmployeeDialog = dynamic(
-  () => import("./coordinator-dialogs").then((module) => module.InviteEmployeeDialog),
-  { ssr: false },
+const InviteEmployeeDialog = tapPart(() =>
+  import("./coordinator-dialogs").then((module) => module.InviteEmployeeDialog),
 );
-const ReactivateFreelancerDialog = dynamic(
-  () => import("./coordinator-dialogs").then((module) => module.ReactivateFreelancerDialog),
-  { ssr: false },
+const ReactivateFreelancerDialog = tapPart(() =>
+  import("./coordinator-dialogs").then((module) => module.ReactivateFreelancerDialog),
 );
+
+/** The code of every window these actions open, asked for as the ⋯ that lists them is reached or opens. */
+function dialogsAhead(actions: MemberActions): void {
+  if (actions.changeEmail) ChangeEmailDialog.ahead();
+  if (actions.resetTwoStep) ResetTwoStepDialog.ahead();
+  if (actions.deactivate || actions.revokeInvite) DeactivateMemberDialog.ahead();
+  if (actions.copyInviteLink) InviteLinkDialog.ahead();
+  if (actions.changeCoordinator) ChangeCoordinatorDialog.ahead();
+  if (actions.inviteAsEmployee) InviteEmployeeDialog.ahead();
+  if (actions.reactivate) ReactivateFreelancerDialog.ahead();
+}
 
 type DialogState =
   | { kind: "none" }
@@ -72,15 +76,12 @@ export function useMemberDialogs() {
   function issueLink(member: TeamMember) {
     setDialog({ kind: "link", member, state: null });
     startTransition(async () => {
-      const result = await unlessSignedOut(issueInviteLink({ memberId: member.id }));
-      setDialog((current) => {
-        if (current.kind !== "link" || current.member.id !== member.id) return current;
-        if (!result) return { kind: "none" };
-        return {
-          ...current,
-          state: result.ok ? { link: result.data.link } : { error: result.error },
-        };
-      });
+      const result = await answered(() => issueInviteLink({ memberId: member.id }));
+      setDialog((current) =>
+        current.kind === "link" && current.member.id === member.id
+          ? { ...current, state: result.ok ? { link: result.data.link } : { error: result.error } }
+          : current,
+      );
     });
   }
 
@@ -91,8 +92,7 @@ export function useMemberDialogs() {
       return;
     }
     startTransition(async () => {
-      const result = await unlessSignedOut(reactivateMember({ memberId: member.id }));
-      if (!result) return;
+      const result = await answered(() => reactivateMember({ memberId: member.id }));
       if (result.ok) {
         toastResult(result, {
           success:
@@ -140,6 +140,7 @@ export function useMemberDialogs() {
     inviteAsEmployee: (member: TeamMember) => setDialog({ kind: "invite-employee", member }),
     issueLink,
     reactivate,
+    ahead: dialogsAhead,
     dialogs,
   };
 }

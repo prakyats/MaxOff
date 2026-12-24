@@ -46,6 +46,9 @@ export type CrewPerson = {
   avatarFileId?: string | null;
 };
 
+/** Someone who has left the team, and the day they left. */
+export type LeftPerson = CrewPerson & { leftOn: ISODate };
+
 /** One booking as it travels: the person, the time, the type and who booked it. */
 export type CrewBooking = {
   memberId: string;
@@ -65,6 +68,11 @@ export type CrewSource = {
   people: readonly CrewPerson[];
   /** Named only when busy (the Owner). */
   busyOnly: readonly CrewPerson[];
+  /**
+   * Named only on leave (or asking for it): who has since left the team, on the days before they left,
+   * so a day says what the Owner's Month says (owner, 24 Dec 2026). Absent when none was away.
+   */
+  left?: readonly CrewPerson[];
   /** The reader: the lists call them "You". */
   viewerId?: string;
   /**
@@ -127,6 +135,8 @@ export function buildCrew(input: {
   owner: CrewPerson | null;
   /** The active people the viewer can see, the Owner apart. */
   people: readonly CrewPerson[];
+  /** The Owner's: who has left the team. An Admin's lists never name them. */
+  left?: readonly LeftPerson[];
   /** The task types the viewer reads: a booking's name (the Owner's) and its colour. */
   types: readonly { id: string; name: string; color: string }[];
   /** A name for a creator by id (the directory), for the Owner's own reads. */
@@ -144,6 +154,12 @@ export function buildCrew(input: {
   const ownerId = input.owner?.id ?? null;
   const seen = new Set(input.people.map((person) => person.id));
   if (ownerId) seen.add(ownerId);
+  const leftOn = new Map(
+    (input.scope === "owner" ? (input.left ?? []) : []).map((person) => [person.id, person.leftOn]),
+  );
+  /** Whose leave is said that day: the people seen, and who left on the days before they did. */
+  const awaySaid = (memberId: string, date: ISODate) =>
+    seen.has(memberId) || date < (leftOn.get(memberId) ?? "");
   const typeOf = new Map(input.types.map((type) => [type.id, type]));
   const days: Record<
     ISODate,
@@ -152,7 +168,7 @@ export function buildCrew(input: {
   const dayOf = (date: ISODate) => (days[date] ??= { busy: [], leave: [] });
   const setLeave = (date: ISODate, memberId: string, kind: CrewLeaveKind) => {
     // The Owner is never on leave here; a whole day (leave or comp leave) wins over a half day.
-    if (!seen.has(memberId) || memberId === ownerId) return;
+    if (!awaySaid(memberId, date) || memberId === ownerId) return;
     const day = dayOf(date);
     const at = day.leave.findIndex(([id]) => id === memberId);
     if (at < 0) day.leave.push([memberId, kind]);
@@ -160,7 +176,7 @@ export function buildCrew(input: {
   };
 
   const setRequested = (date: ISODate, memberId: string) => {
-    if (!seen.has(memberId) || memberId === ownerId) return;
+    if (!awaySaid(memberId, date) || memberId === ownerId) return;
     const day = dayOf(date);
     day.requested ??= [];
     if (!day.requested.includes(memberId)) day.requested.push(memberId);
@@ -237,9 +253,19 @@ export function buildCrew(input: {
       }
     }
   }
+  const away = new Set(
+    Object.values(days).flatMap((day) => [
+      ...day.leave.map(([id]) => id),
+      ...(day.requested ?? []),
+    ]),
+  );
+  const left = (input.left ?? [])
+    .filter((person) => leftOn.has(person.id) && away.has(person.id))
+    .map(({ id, name }) => ({ id, name }));
   return {
     people: input.people,
     busyOnly: input.owner ? [input.owner] : [],
+    ...(left.length > 0 ? { left } : {}),
     viewerId: input.viewerId,
     days,
   };
@@ -325,7 +351,8 @@ export function crewOn(source: CrewSource, date: ISODate): CrewDay {
   const onLeave: CrewDay["onLeave"] = [];
   const free: CrewDay["free"] = [];
   const asked: CrewDay["requested"] = [];
-  for (const person of [...source.people].sort(byName)) {
+  const gone = new Set((source.left ?? []).map((person) => person.id));
+  for (const person of [...source.people, ...(source.left ?? [])].sort(byName)) {
     if (onlyBusy.has(person.id)) continue;
     const kind = leave.get(person.id);
     if (kind !== undefined) {
@@ -336,7 +363,8 @@ export function crewOn(source: CrewSource, date: ISODate): CrewDay {
         ...(requested.has(person.id) ? { waiting: true as const } : {}),
       });
     } else if (requested.has(person.id)) asked.push({ memberId: person.id, name: person.name });
-    else if (!booked.has(person.id)) free.push({ memberId: person.id, name: person.name });
+    else if (!booked.has(person.id) && !gone.has(person.id))
+      free.push({ memberId: person.id, name: person.name });
   }
   return {
     busy: rows.map((entry) => entry.row),
@@ -405,7 +433,7 @@ export function crewNames(
   days: readonly { events: readonly { people: readonly string[] }[] }[] = [],
 ): (name: string) => string {
   const plain = (name: string) => name.replace(FREELANCER, "");
-  const everyone = [...crew.people, ...crew.busyOnly];
+  const everyone = [...crew.people, ...crew.busyOnly, ...(crew.left ?? [])];
   const you = everyone.find((person) => person.id === crew.viewerId)?.name;
   const on = days.flatMap((day) => day.events.flatMap((event) => event.people));
   const short = nameShortener([...everyone.map((person) => person.name), ...on].map(plain));

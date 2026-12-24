@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 import {
   expectBackStack,
   expectNoHorizontalScroll,
+  expectPageOnTop,
   hydrated,
   insertAs,
   memberIdOf,
@@ -557,6 +558,7 @@ test.describe("the template builder's layers, installed (ARCHITECTURE §14.2)", 
     await expect(discard).toBeHidden();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(here);
+    await expectPageOnTop(page);
     await removePresets([preset]);
   });
 });
@@ -970,6 +972,7 @@ test.describe("the deliverable template builder's layers, installed (ARCHITECTUR
     await discard.getByRole("button", { name: "Discard template" }).click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(here);
+    await expectPageOnTop(page);
   });
 });
 

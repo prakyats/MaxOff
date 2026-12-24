@@ -21,6 +21,7 @@ import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { type AvatarPerson, PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { StatusBadge, StatusDot } from "@/core/ui/composites/status-badge";
 import { requestEdit } from "@/core/ui/edit/edit-requests";
+import { WhenShown } from "@/core/ui/lazy/when-shown";
 import { Button } from "@/core/ui/primitives/button";
 import {
   DropdownMenu,
@@ -263,6 +264,7 @@ export function TeamTable({
     inviteAsEmployee,
     issueLink,
     reactivate,
+    ahead,
     dialogs,
   } = useMemberDialogs();
 
@@ -385,7 +387,7 @@ export function TeamTable({
             const actions = memberActions(viewer, member);
             if (!Object.values(actions).some(Boolean)) return null;
             return (
-              <DropdownMenu>
+              <DropdownMenu ahead={() => ahead(actions)}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
@@ -583,6 +585,7 @@ export function TeamTable({
     if (!any) return null;
     return (
       <>
+        <WhenShown run={() => ahead(actions)} />
         {actions.changeEmail ? (
           <Button variant="secondary" onClick={() => changeEmail(member)}>
             Change sign-in email
