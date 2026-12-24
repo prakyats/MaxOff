@@ -108,13 +108,13 @@ export async function makeDays(studio, { missed }) {
   await day(ids.lateCleared, 0, noSignal)
     .then((late) => db.rpc(owner, "attendance_clear_late", { day_id: late.id }))
     .catch(missed("a cleared late start"));
-  // Asked to stay late, on the first day ahead that takes it.
+  // Asked to stay late, on the first day ahead that takes it: past any end these hours can have.
   for (const ahead of [3, 4, 5, 6, 7]) {
     const plan = await db
       .rpc(owner, "attendance_stay_plan_set", {
         member_id: ids.staff,
         work_date: istDay(ahead),
-        until: istAt(istDay(ahead), "20:00"),
+        until: istAt(istDay(ahead), "23:45"),
       })
       .catch(missed("a later day to stay on"));
     if (plan) break;
