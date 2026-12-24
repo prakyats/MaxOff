@@ -149,9 +149,12 @@ export function TaskSideSkeleton({ view: asked }: { view?: TaskView | undefined 
               </div>
             ))}
           </div>
-          <div className="flex size-11 shrink-0 items-center justify-center">
-            <Skeleton className="size-4 rounded-sm" />
-          </div>
+          {/* The enlarge icon comes with the first message (`TaskSide`), and only a chat asked for has one for sure. */}
+          {view === "chat" ? (
+            <div className="flex size-11 shrink-0 items-center justify-center">
+              <Skeleton className="size-4 rounded-sm" />
+            </div>
+          ) : null}
         </div>
         <div
           data-slot="loading-task-details"
@@ -203,7 +206,10 @@ export function TaskSideSkeleton({ view: asked }: { view?: TaskView | undefined 
         <div
           data-slot="loading-task-write"
           data-view={view}
-          className="bg-card mt-auto hidden shrink-0 border-t px-3 pt-2.5 pb-2.5 @min-[50rem]:block @min-[50rem]:data-[view=details]:hidden"
+          className={cn(
+            "bg-card mt-auto hidden shrink-0 px-3 pt-2.5 pb-2.5 @min-[50rem]:block @min-[50rem]:data-[view=details]:hidden",
+            view === "chat" && "border-t",
+          )}
         >
           <ChatComposerSkeleton />
         </div>
@@ -267,7 +273,10 @@ export function TaskPageSkeleton({ manages, view }: { manages: boolean; view?: T
           <div aria-hidden data-slot="loading-task-glance" className="flex min-w-0 flex-col gap-2">
             {/* A phone's full title under the one-line bar (its 28px line). */}
             <TappedPhoneTitle>
-              <div className="flex h-7 min-w-0 items-center md:hidden">
+              <div
+                data-slot="loading-task-title-bar"
+                className="flex h-7 min-w-0 items-center md:hidden"
+              >
                 <Skeleton className="h-5 w-56 max-w-full" />
               </div>
             </TappedPhoneTitle>

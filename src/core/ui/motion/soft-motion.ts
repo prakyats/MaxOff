@@ -384,6 +384,12 @@ function following(from: Element): Element[] {
   return found;
 }
 
+/** A moved block takes what is fixed to the screen's foot along (a phone's "New task" bar): it isn't moved. */
+const holdsFixed = (element: Element) =>
+  [...element.querySelectorAll('[class*="fixed"]')].some(
+    (part) => getComputedStyle(part).position === "fixed",
+  );
+
 function placesOf(elements: Element[]): Place[] {
   const places: Place[] = [];
   for (const element of elements) {
@@ -391,6 +397,7 @@ function placesOf(elements: Element[]): Place[] {
     if (box.height === 0 || box.top > window.innerHeight * 3) continue;
     const { position } = getComputedStyle(element);
     if (position === "fixed" || position === "sticky" || position === "absolute") continue;
+    if (holdsFixed(element)) continue;
     places.push({ element, top: box.top, left: box.left });
   }
   return places;
@@ -430,8 +437,10 @@ let pressed: { control: Element; words: Words | null; below: Place[]; scroll: nu
  */
 function onPress(event: PointerEvent): void {
   const busy = moving.size > 0 || leaving.size > 0 || oldPage !== null;
+  const closing = document.querySelector(CLOSING) !== null;
+  pressedAt = { x: event.clientX, y: event.clientY };
   land(event.target instanceof Element ? event.target : null);
-  settleWindow(event);
+  settleWindow(event, closing);
   pressed = null;
   if (calm() || busy || !event.isPrimary || event.button !== 0) return;
   const control = event.target instanceof Element ? event.target.closest(CONTROL) : null;
@@ -480,6 +489,17 @@ function onClick(event: MouseEvent): void {
 
 /* ── A list's line leaves or comes ──────────────────────────────────────────────────────────── */
 
+/** How a line's parts stand in it. */
+function shapeOf(line: Element): number[] {
+  const own = line.getBoundingClientRect();
+  return [...line.querySelectorAll("*")].slice(0, 60).flatMap((part) => {
+    const box = part.getBoundingClientRect();
+    return [box.left - own.left, box.top - own.top, box.width, box.height];
+  });
+}
+const alike = (one: number[], other: number[]) =>
+  one.every((value, index) => Math.abs(value - (other[index] ?? Infinity)) < 1.5);
+
 /**
  * A line that left (approved, done, taken away by someone else) fades where it stood, and what was
  * under it closes up; a new one fades in. The old places are read by putting the lost lines back for
@@ -509,13 +529,17 @@ function relist(list: Element, gone: Map<HTMLElement, Node | null>, came: Elemen
     list.insertBefore(line, next !== null && next.parentNode === list ? next : null);
   }
   const before = placesOf([...stayed, ...under]);
-  const lost = [...gone.keys()].map((line) => ({ line, box: line.getBoundingClientRect() }));
+  const lost = [...gone.keys()].map((line) => ({
+    line,
+    box: line.getBoundingClientRect(),
+    shape: shapeOf(line),
+  }));
   const look = getComputedStyle(list).listStyle;
   for (const line of gone.keys()) line.remove();
   for (const show of hidden) show();
   glide(before);
   for (const line of came) fadeIn(line);
-  for (const { line, box } of lost) {
+  for (const { line, box, shape } of lost) {
     if (box.height === 0 || box.bottom < 0 || box.top > window.innerHeight) continue;
     const ghost = document.createElement(list.tagName);
     ghost.setAttribute("aria-hidden", "true");
@@ -526,7 +550,9 @@ function relist(list: Element, gone: Map<HTMLElement, Node | null>, came: Elemen
     line.style.cssText += `;position:absolute;margin:0;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
     ghost.append(line);
     document.body.append(ghost);
-    leave(ghost, [{ opacity: 1 }, { opacity: 0 }], MOTION.fast);
+    // Its look came from its list (a laptop's columns in Claims): then it is simply gone, as before.
+    if (!alike(shapeOf(line), shape)) ghost.remove();
+    else leave(ghost, [{ opacity: 1 }, { opacity: 0 }], MOTION.fast);
   }
 }
 
@@ -541,11 +567,31 @@ function onScroll({ target }: Event): void {
     scrolled.set(target, target.scrollTop);
 }
 
+/** The last click: a second press this soon after it, on the same spot, is a double tap's. */
+let clicked = { x: 0, y: 0, at: -Infinity };
+const DOUBLE_MS = 120;
+const DOUBLE_PX = 24;
+const secondOfTwo = (event: PointerEvent) =>
+  performance.now() - clicked.at < DOUBLE_MS &&
+  Math.hypot(event.clientX - clicked.x, event.clientY - clicked.y) < DOUBLE_PX;
+/** A window on its way out, by itself or as a picture (`seeOut`). */
+const CLOSING = '[data-leaving], [data-slot$="-overlay"][data-state="closed"]';
+/** The click of a press that was held back is held back with it. */
+let deaf = false;
+
 /**
- * A finger while a window still comes in ends its movement too. Beside the window it does no more: the
- * second tap of a double tap would otherwise close what the first one opened.
+ * A finger while a window still comes in ends its movement too. The second tap of a double tap does no
+ * more than that: beside a window it would close what the first one opened, and where a window has just
+ * closed it would reach the line under it.
  */
-function settleWindow(event: PointerEvent): void {
+function settleWindow(event: PointerEvent, closing: boolean): void {
+  deaf = false;
+  const second = secondOfTwo(event);
+  if (second && closing) {
+    deaf = true;
+    event.stopImmediatePropagation();
+    return;
+  }
   const coming = [...document.querySelectorAll<HTMLElement>(WINDOW)]
     .filter((node) => node.dataset["state"] === "open")
     .flatMap((node) => node.getAnimations())
@@ -560,14 +606,51 @@ function settleWindow(event: PointerEvent): void {
       held.add(animation);
     } else animation.finish();
   }
-  if (!inside) event.stopImmediatePropagation();
+  if (!inside && second) {
+    deaf = true;
+    event.stopImmediatePropagation();
+  }
+}
+
+/** Every click, first of all: what was held back stays so, and what stood still for it goes on. */
+function onAnyClick(event: MouseEvent): void {
+  if (deaf && event.detail > 0) {
+    deaf = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
+  clicked = { x: event.clientX, y: event.clientY, at: performance.now() };
+  letGo();
+}
+
+let pressedAt = { x: 0, y: 0 };
+/** A press that turns into a pull (a phone's list of choices swiped away): the sheet follows the finger. */
+function onPull(event: PointerEvent): void {
+  if (held.size === 0) return;
+  if (Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > 8) letGo();
 }
 
 /**
  * Many windows are closed by their owner taking them away whole, so their own way out never played.
- * The window put back as a picture, closed, plays it: the same one as a window that closes by itself.
+ * Each is put back as a picture, closed, where it stood (its veil under it, a question over its form),
+ * and plays it: the same one as a window that closes by itself.
  */
-function seeOut(node: HTMLElement): void {
+function seeOutAll(gone: Map<HTMLElement, Node | null>, came: HTMLElement[]): void {
+  // The phone's own swipe back has shown them leaving already.
+  if (performance.now() - swipedBack < 300) return;
+  // One that has taken their place already stands above them.
+  const above = came.find((node) => node.matches(WINDOW)) ?? null;
+  for (const [node, after] of [...gone].reverse()) {
+    let next = after;
+    while (next !== null && next.parentNode === null && gone.has(next as HTMLElement))
+      next = gone.get(next as HTMLElement) ?? null;
+    seeOut(node, next?.parentNode === document.body ? next : above);
+  }
+}
+let swipedBack = -Infinity;
+
+function seeOut(node: HTMLElement, before: Node | null): void {
   if (!node.matches(WINDOW) || node.getAttribute("data-state") !== "open") return;
   node.setAttribute("data-state", "closed");
   node.setAttribute("aria-hidden", "true");
@@ -575,8 +658,7 @@ function seeOut(node: HTMLElement): void {
   node.removeAttribute("role");
   node.removeAttribute("id");
   node.setAttribute("data-leaving", "");
-  // Under a window that has taken its place already.
-  document.body.insertBefore(node, document.body.querySelector(`:scope > :is(${WINDOW})`));
+  document.body.insertBefore(node, before);
   for (const scroller of [node, ...node.querySelectorAll("*")]) {
     const top = scrolled.get(scroller);
     if (top !== undefined) scroller.scrollTop = top;
@@ -675,7 +757,7 @@ function onChange(records: MutationRecord[]): void {
     for (const node of moved) gone.delete(node);
     const here = came.filter((node) => node.parentNode === target && !moved.has(node));
     if (target === document.body) {
-      for (const node of gone.keys()) seeOut(node);
+      seeOutAll(gone, here);
       continue;
     }
     if (main === null || !main.contains(target) || !target.isConnected) continue;
@@ -758,10 +840,13 @@ export function installSoftMotion(): void {
       { capture: true, passive: true },
     );
   }
-  window.addEventListener("click", letGo, { capture: true });
+  window.addEventListener("click", onAnyClick, { capture: true });
+  window.addEventListener("pointermove", onPull, { capture: true, passive: true });
   // The browser's own Back in the middle of a page change. Not before the page stands: that step back is
   // the change itself (`slideBack`); nor a window on its way out: closing it steps back too.
-  window.addEventListener("popstate", () => {
+  window.addEventListener("popstate", (event) => {
+    if ((event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true)
+      swipedBack = performance.now();
     if (oldPage === null || !stands) return;
     oldPage.skipTransition();
     oldPage = null;

@@ -61,6 +61,17 @@ html[data-old-page] {
   pointer-events: none;
 }
 
+/* A window on its way out takes no tap: the next one is for what is under it. (Radix writes `auto` on it.) */
+:is(
+  [data-slot="dialog-overlay"],
+  [data-slot="alert-dialog-overlay"],
+  [data-slot="sheet-overlay"],
+  [role="dialog"],
+  [role="alertdialog"]
+)[data-state="closed"] {
+  pointer-events: none !important;
+}
+
 /* Windows, questions, panels, sheets and their veil: the veil and what stands on it as one. */
 :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]),
 :is([role="dialog"], [role="alertdialog"], [data-leaving]).bg-popover {
@@ -147,6 +158,9 @@ html
     [data-slot="sheet-overlay"],
     [role="dialog"],
     [role="alertdialog"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="select-content"],
     [data-leaving]
   ) {
     animation: none !important;

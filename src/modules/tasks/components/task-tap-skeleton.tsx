@@ -8,7 +8,7 @@ import { ownHistoryWrite } from "@/core/ui/navigation/history-writes";
 import { NAV_PENDING, type TaskTap, taskBackLabel, taskTapTarget } from "../domain/tap";
 import { TASK_VIEWS, type TaskView } from "../domain/views";
 import { TaskPageSkeleton } from "./task-page-skeleton";
-import { rememberTapped, tappedTitle } from "./tapped-title";
+import { drawPhoneTitle, forgetTapped, rememberTapped, tappedTitle } from "./tapped-title";
 
 /**
  * How long after a tap the router has to show the task page (its own loading screen or the page)
@@ -156,8 +156,11 @@ function show(): void {
   }
   // Its title is the tapped line's own (`TappedTitle`, which a drawing made earlier can't know).
   const title = tappedTitle(now.pathname);
-  const heading = title === null ? null : copy.querySelector("h1");
-  if (heading) heading.textContent = title;
+  if (title !== null) {
+    const heading = copy.querySelector("h1");
+    if (heading) heading.textContent = title;
+    drawPhoneTitle(copy, title);
+  }
   node.append(copy);
   drawn = { node, origin: now.from, scrollY: window.scrollY };
   main.append(node);
@@ -264,6 +267,8 @@ function check(): void {
     route !== null &&
     route.firstElementChild !== null &&
     route.querySelector('[aria-busy="true"]') === null;
+  if (document.querySelector('#main > [data-slot="route"] [data-slot="task-page"]') !== null)
+    forgetTapped(tap.pathname);
   if (routeHasTaskScreen() || drewScreen || (at !== tap.from && at !== tap.pathname)) clear();
   // Past the cap, the navigation has stood down with nothing drawn for the task: given up.
   else if (capped && !pending) giveUp();

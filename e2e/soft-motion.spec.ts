@@ -100,27 +100,127 @@ test("less motion: every change is plain", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // A menu too (a laptop's account).
+  const account = page.locator('[data-slot="top-bar"] button[aria-haspopup="menu"]:visible').last();
+  if (await account.isVisible()) {
+    await account.click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
   expect(await moved()).toEqual([]);
 });
 
-test("a second tap while a window still comes in never closes it", async ({ page }) => {
+/** The windows on their way out as pictures, from the lowest to the one on top. */
+const leavingOrder = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-leaving]")].map((node) => node.dataset.slot),
+  );
+
+test("windows leave as they stood: each before its own veil, a question before its form", async ({
+  page,
+}) => {
   await withoutLiveUpdates(page);
   await page.goto("/tasks");
   await ready(page);
-  await slowly(page);
   await page.locator('[data-slot="new-task"]').click();
   const form = page.getByRole("dialog");
-  await expect(form).toBeAttached();
-  // Beside it, where only the veil is; then again once it stands, which closes it as ever.
-  await page.mouse.click(8, 8);
-  await expect
-    .poll(() =>
-      form.evaluate((node) => node.getAnimations().every((one) => one.playState !== "running")),
-    )
-    .toBe(true);
   await expect(form).toBeVisible();
-  await page.mouse.click(8, 8);
+  await slowly(page);
+  await page.keyboard.press("Escape");
   await expect(form).toHaveCount(0);
+  // What lies at the window's middle, were it not out of reach: its own words, not the veil.
+  const onTop = await page.evaluate(() => {
+    const nodes = [...document.querySelectorAll<HTMLElement>("[data-leaving]")];
+    for (const node of nodes) {
+      node.removeAttribute("inert");
+      node.style.setProperty("pointer-events", "auto", "important");
+    }
+    const windowNode = nodes.find((node) => !node.dataset.slot?.endsWith("-overlay"))!;
+    const box = windowNode.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + Math.min(box.height / 2, 60),
+    );
+    return windowNode.contains(hit);
+  });
+  expect(onTop, "the window stands before its veil").toBe(true);
+  expect((await leavingOrder(page))[0]).toMatch(/-overlay$/);
+  await page.keyboard.press("Shift");
+  // A form and the question over it, taken away in one go, each with its veil.
+  const stood = ["dialog-overlay", "form", "alert-dialog-overlay", "question"];
+  await page.evaluate(async (slots) => {
+    const nodes = slots.map((slot) => {
+      const node = document.createElement("div");
+      node.dataset.slot = slot;
+      node.dataset.state = "open";
+      if (!slot.endsWith("-overlay")) node.setAttribute("role", "dialog");
+      node.style.cssText = "position:fixed;inset:0;animation:pulse 1s";
+      return node;
+    });
+    document.body.append(...nodes);
+    await new Promise((done) => requestAnimationFrame(done));
+    for (const node of nodes) node.remove();
+  }, stood);
+  expect(await leavingOrder(page)).toEqual(stood);
+});
+
+test("a phone's bar at the foot stays there while the calendar above it grows", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === "desktop", "a phone's");
+  await withoutLiveUpdates(page);
+  await page.goto("/calendar");
+  await ready(page);
+  const handle = page.locator('button[data-slot="calendar-handle"]');
+  const sizes = page.locator('[data-slot="calendar-phone"]');
+  const bar = page.locator('[data-slot="sticky-actions"]:visible');
+  await expect(bar).toBeVisible();
+  const foot = Math.round((await bar.boundingBox())!.y);
+  await slowly(page);
+  // The three sizes, round once: the week's strip grows into the month in one of them.
+  for (let tap = 0; tap < 4; tap += 1) {
+    const size = await sizes.getAttribute("data-size");
+    // A tap in the middle of the last one's movement would start none.
+    await expect.poll(() => moving(page)).toBe(false);
+    await handle.click();
+    await expect(sizes).not.toHaveAttribute("data-size", size ?? "");
+    // In the middle of it: at this speed it takes a second and a half.
+    await page.waitForTimeout(100);
+    // The whole month fills the screen and has no bar.
+    if ((await sizes.getAttribute("data-size")) === "3") continue;
+    expect(Math.round((await bar.boundingBox())!.y), `after tap ${tap + 1}`).toBe(foot);
+  }
+});
+
+test("a line that leaves fades as it looked, or is simply gone where it can't", async ({
+  page,
+}) => {
+  await withoutLiveUpdates(page);
+  await page.goto("/settings");
+  await ready(page);
+  await slowly(page);
+  const leaves = (look: string) =>
+    page.evaluate(async (display) => {
+      document.querySelector("#scene")?.remove();
+      const scene = document.createElement("div");
+      scene.id = "scene";
+      // As Claims on a laptop: its columns come from the list it stands in.
+      scene.innerHTML = `<style>
+        #scene { container: scene / inline-size; }
+        @container scene (width > 1px) { #scene li, li.leaver { display: ${display}; } }
+        li.leaver span { display: block; }
+        </style><ul>${"<li class='leaver'><span>A name</span><span>A day</span></li>".repeat(3)}</ul>`;
+      document.querySelector("#main")!.prepend(scene);
+      await new Promise((done) => setTimeout(done, 60));
+      scene.querySelector("li")!.remove();
+      await new Promise((done) => requestAnimationFrame(done));
+      const layers = document.querySelectorAll('[data-slot="motion-layer"] li').length;
+      document.querySelectorAll('[data-slot="motion-layer"]').forEach((node) => node.remove());
+      return layers;
+    }, look);
+  expect(await leaves("list-item"), "its look is its own: it fades").toBe(1);
+  expect(await leaves("flex"), "its look was its list's: gone, as before").toBe(0);
 });
 
 test("a tab's plate is there from the moment it has arrived", async ({ page }) => {

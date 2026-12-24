@@ -267,6 +267,8 @@ const TASK_MEETING: Record<string, Point> = {
     held: '[data-slot="loading-task-files"]',
     settled: '[data-slot="task-brief"]',
   },
+  // Nobody has written on it: the small chat, exactly as the outline draws it.
+  "the box to write in": TASK_WRITE,
 };
 
 const ME: Record<string, Point> = {
