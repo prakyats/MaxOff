@@ -1,6 +1,8 @@
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
 
-import { hydrated, storageStateFor } from "./helpers";
+import { holdReads, hydrated, ownSession, storageStateFor, USERS } from "./helpers";
 
 /**
  * The 0.3 shell, seen through the real sessions `auth.setup.ts` saved for each seeded role
@@ -280,4 +282,67 @@ test.describe("an Admin's Me (5B decision 7: their navigation is unchanged)", ()
     await page.locator('[data-slot="me-work-link"]').click();
     await expect(page).toHaveURL(/\/leave\/extra-work$/);
   });
+});
+
+/**
+ * The last net when a page breaks, outside the shell (`(main)/not-found.tsx`, `(main)/error.tsx`): each way out
+ * is tried, not only seen. The first uses the root layout's copy of Next's link code (`nav-progress.tsx`).
+ */
+test.describe("the root's own screens lead back into the app", () => {
+  test.use({ storageState: storageStateFor("owner") });
+  const state = '[data-slot="error-state"]';
+  /** Outside the shell nothing sets `data-chrome`: the root layout's own progress bar is live. */
+  const live = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-nav-ready", "");
+
+  test("a page that doesn't exist: Go home opens Today without reading the page again", async ({
+    page,
+  }) => {
+    await page.goto("/this-route-does-not-exist");
+    await expect(page.locator(state)).toContainText("Page not found");
+    await live(page);
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
+    await page.getByRole("link", { name: "Go home" }).click();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(page.locator('[data-slot="error-state"]')).toHaveCount(0);
+    expect(await page.evaluate(() => "stayed" in window), "a move of the app, not a reload").toBe(
+      true,
+    );
+  });
+
+  for (const way of ["Go home", "Try again"] as const) {
+    test(`the signed-in area that can't be read: the root's error screen, and ${way} once it can`, async ({
+      page,
+      reloadGuard,
+    }) => {
+      const session = await ownSession(page, USERS.owner.email, USERS.owner.password);
+      // Who is signed in, read early with the shell and again by itself: neither answers.
+      const failing = await Promise.all(
+        ["/rest/v1/rpc/session_early", "/rest/v1/members"].map((path) =>
+          holdReads(path, session, "jwt-expired"),
+        ),
+      );
+      try {
+        await page.goto("/people");
+        await expect(page.locator(state)).toContainText("Try again");
+        expect(
+          failing.every((read) => read.caught()),
+          "both reads were refused",
+        ).toBe(true);
+        await expect(page.locator('[data-slot="sidebar"], [data-slot="bottom-nav"]')).toHaveCount(
+          0,
+        );
+        await live(page);
+      } finally {
+        for (const read of failing) read.release();
+      }
+      if (way === "Go home") {
+        // A new load on purpose: a move of the app would keep the layout that failed.
+        reloadGuard.allow(/\/(today)?$/);
+        await page.getByRole("link", { name: way }).click();
+      } else await page.getByRole("button", { name: way }).click();
+      await expect(page).toHaveURL(way === "Go home" ? /\/today$/ : /\/people$/);
+      await expect(page.locator(state)).toHaveCount(0);
+      await hydrated(page);
+    });
+  }
 });
