@@ -133,7 +133,7 @@ const ALERTS: Record<string, Point> = {
   },
   "first row": {
     held: '[data-slot="loading-notifications"] li',
-    settled: '[data-slot="notification-row"]',
+    settled: '[data-slot="notification-group"] > ul > li',
   },
 };
 
