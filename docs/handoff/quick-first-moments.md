@@ -1,0 +1,38 @@
+# quick-first-moments: handoff (24 Dec 2026)
+
+Branch `quick-first-moments`, for **v4.31.0**, on the small release (v4.29.0); built and measured on v4.22.1's end `d8e3e409`. **No migration, no permission, no new words.** Its own small release.
+
+**The move.** Joined by hand, both sides kept: the menu button (v4.25.0 fetches a window's code as its ⋯ is reached; here it keeps an early tap), a person's frame (v7.2's Stay until reads start early, for the Owner only), and two outlines in Soft's sizes. v7.0's "Still loading" and its place on Back watch for `loading-state`, `skeleton` and `[data-slot="route"]`: `LateScreen` carries the first two, and the third is unchanged.
+
+## 1. A page's own outline is the first thing there
+**The fault.** `(app)/loading.tsx`, the bare "Loading", stood around every page. React sends the outermost loading screen with the first piece and, once that is painted, waits 300 ms before it shows what stands inside it (`FALLBACK_THROTTLE_MS`). So every cold opening began with it: for one frame on a fast line, about 330 ms as soon as the answer paused 60 ms. The same one level down: Company began with the outline of the Settings list, a person's Leave with their first page's. Inside the app a tap to a page not fetched ahead showed the bare one at 90 ms, and the page's own at 386, since most outlines read the member first, to draw the role's own.
+
+**The mend** (ARCHITECTURE §14.1, "A page's own outline is the first thing there"):
+- `(app)/loading.tsx` is gone. Nine pages with others under them keep `page.tsx` and `loading.tsx` in `(index)`: Me, Settings, Today, a client's Work, All deliverables, Leave requests, Reports, End of day, a person's Profile. Addresses don't change.
+- `<ByRole outline={…} />` (`core/ui/shell/by-role.tsx`) draws an outline for each role and lets the shell show the right one (`viewer-role.tsx`). No loading screen reads anything. (A role cookie was the first idea: not needed, nothing to go stale.)
+- The frames of a client, a person and Attendance no longer wait for the member. What differs by role is `RoleSwitch`. **The checks:** a person's frame asked `team.view` itself; that check stands in `loadPerson` and each page, where it also was. The Owner's line under a client's name, and a person's ⋯, ask the viewer themselves. `e2e/role-frames.spec.ts` holds each page and part, per role, down to what the server sends.
+- **A boundary stands around a page only once what the app opened with is left** (`motion/after-first.tsx`, `late-screen.tsx`): `RouteTransition` for a new screen, `TabPages` in the four layouts with tabs (the independent reader's find: a client opened from a link, then About, the client gone meanwhile; main shows "Page not found", the first version did not). The whole browser suite showed why: a tapped task that is gone, its outline's own request still out, ended on "This page couldn't load" (React error 482: with nowhere to hold the page it starts over a hundred times and gives up). Now the screen tapped from stays for 800 ms or 25 starts at most, then the page's own answer is there. On a cold opening there is still nothing around a page.
+- Everybody receives every role's outline, so what is the Owner's alone is a grey bar (`GhostWords`): money words, his Settings sections, reports, guide topics. `src/app/outline-words.test.tsx` lists the few words of his that stay (frames' names).
+
+**Measured** (same machine, +150 ms a read; `maxoff_data` wip/quick-first-moments):
+
+| | Before | After |
+|---|---|---|
+| Cold opening, 48 screens, the line pausing 60 ms: bare "Loading" | 144 of 144 | 0 of 144 |
+| 37 taps never fetched ahead, 1280 and 390: the page's own outline (middle) | 386 ms | 114 ms (54 to 147); 125 in a later round with the boundary, and side by side no difference |
+| The page itself (middle) | 441 ms | 410 ms; up to 370 sooner |
+| First bytes; the answer, gzip | 190 to 226 ms | within 11 ms; at most 2.7 KB more |
+
+Five taps bring the page itself 30 to 45 ms later (Owner, Tasks to Today: 688, now 733). One cause: React counts its 300 ms from the first thing shown, and an outline is drawn about 30 ms later than an empty "Loading". Not worth a mend.
+
+An old address that only redirects (a client's Activity, Projects, Brand; Stage presets) is a real redirect now. A page that isn't yours answers as before, at the same speed.
+
+## 2. First taps
+- **Every ⋯ keeps an early tap** (`DropdownMenuTrigger`, `data-hold-tap`), with the buttons that stand in for a menu whose code comes after the page (`menuStandIn`: a task's, a project's and a stage's ⋯, the calendar's Show, the theme), and People's More on a phone (`data-table.tsx`). The rest of what loses one is in IDEAS (24 Dec).
+- **Tasks after a cold opening** (IDEAS, `instant-skeleton:643`): "+n more of your own tasks" was fetched ahead before the bar's Tasks, which changed the name the service worker keeps the outline under. It waits for the bar now, as the rows do (`waitForTab`), with an Admin's "suggested tasks to decide" and My Day's rows; "Can't be reached" waits for Settings the same way.
+
+## The independent reader (24 Dec)
+No permission fault. Six smaller points, all mended: the stand-in buttons above; topic, section and report names travelled as React keys (now by place); a person's alerts could count as read before "No access" (`PersonReceipt`); an empty box in an Admin's person header; the order of the link to Settings; and what the server really sends to an Admin and the Crew is checked in the browser too (`role-frames`), since the unit test reads only the drawn page. Help texts travel to both the Owner and Admins (People, Clients, All deliverables): plain sentences, left. The grey bars break into as many lines as the words at 360 to 1280 px (measured on the real pages); one title of an Admin's guide, far down the page at 390 px, takes a line more.
+
+## Tests
+`first-outline`, `role-frames` (new), `pre-hydration` (⋯), `today-calm` ("long lists": the bar first), `loading-routes.test` (no outline around another page, none that waits), `by-role.test`, `outline-words.test`, `late-screen.test`; `quick-tap` ("a task that is gone", "another of its tabs", "not theirs") and `loading-routes.test` hold the boundary.
