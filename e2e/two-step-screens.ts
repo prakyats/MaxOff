@@ -9,11 +9,8 @@ import { codeFrom } from "./totp";
 type Press = (target: Locator) => Promise<void>;
 const click: Press = (target) => target.click();
 
-export const twoStepStatus = (page: Page) => page.locator('[data-slot="two-step-status"]');
-/** Settings → Sign-in's own button: "Turn on" is also what the notifications line above a screen says. */
-export const twoStepButton = (page: Page) => page.locator('[data-slot="two-step-change"]');
 export const codeBox = (page: Page) => page.getByLabel("6-digit code");
-/** Me's line: how it stands for whoever looks. */
+/** Me's line: their own, the same for every role. */
 export const twoStepLine = (page: Page) => page.locator('[data-slot="me-two-step"]');
 
 /** The sign-in form, as far as it takes a password. */
@@ -48,7 +45,7 @@ export async function keyOnScreen(page: Page, press: Press = click): Promise<str
   return page.locator('[data-slot="second-step-key"]:visible').innerText();
 }
 
-/** An Admin on Me turns it on for themselves: a new key, its code, and back in Me. Returns the key. */
+/** Somebody on Me turns it on for themselves: a new key, its code, and back in Me. Returns the key. */
 export async function turnOnFromMe(page: Page, press: Press = click): Promise<string> {
   await press(twoStepLine(page));
   await expect(page).toHaveURL(/\/second-step\?setup=1$/);
