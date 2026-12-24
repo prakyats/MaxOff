@@ -8,7 +8,6 @@ import {
   PauseIcon,
   PlusIcon,
 } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -22,6 +21,7 @@ import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
 import { ReviewSheet } from "@/core/ui/composites/review-sheet";
 import { OnHoldBadge, StatusBadge } from "@/core/ui/composites/status-badge";
+import { tapPart } from "@/core/ui/lazy/tap-part";
 import { Button } from "@/core/ui/primitives/button";
 import {
   DropdownMenu,
@@ -63,33 +63,28 @@ import { tickWithUndo } from "./tick-with-undo";
 import type { StagePresetOption } from "@/core/ui/stage-groups/editing";
 
 /** A deliverable's stage editor, on the first tap of "Edit stages" (ARCHITECTURE §19). */
-const GroupedStagesSheet = dynamic(
-  () => import("./grouped-stages-sheet").then((module) => module.GroupedStagesSheet),
-  { ssr: false },
+const GroupedStagesSheet = tapPart(() =>
+  import("./grouped-stages-sheet").then((module) => module.GroupedStagesSheet),
 );
 
 /** "Group stages…" (fix D), on its first pick. */
-const GroupStagesDialog = dynamic(
-  () => import("./group-stages-dialog").then((module) => module.GroupStagesDialog),
-  { ssr: false },
+const GroupStagesDialog = tapPart(() =>
+  import("./group-stages-dialog").then((module) => module.GroupStagesDialog),
 );
 
 /** "Save as template" (6b Release 2), on its first pick. */
-const SaveAsTemplateDialog = dynamic(
-  () => import("./save-as-template-dialog").then((module) => module.SaveAsTemplateDialog),
-  { ssr: false },
+const SaveAsTemplateDialog = tapPart(() =>
+  import("./save-as-template-dialog").then((module) => module.SaveAsTemplateDialog),
 );
 
 /** The Owner's "Set close kind" (v1.9 W1), on its first pick. */
-const SetCloseKindDialog = dynamic(
-  () => import("./set-close-kind-dialog").then((module) => module.SetCloseKindDialog),
-  { ssr: false },
+const SetCloseKindDialog = tapPart(() =>
+  import("./set-close-kind-dialog").then((module) => module.SetCloseKindDialog),
 );
 
 /** One item's history, on the first tap of its clock (ARCHITECTURE §19). */
-const ActivityPanel = dynamic(
-  () => import("./activity-panel").then((module) => module.ActivityPanel),
-  { ssr: false },
+const ActivityPanel = tapPart(() =>
+  import("./activity-panel").then((module) => module.ActivityPanel),
 );
 
 /** What the viewer may do on the screen that opened the sheet (their keys, the project's state). */

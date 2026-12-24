@@ -1,9 +1,9 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useState, useTransition } from "react";
 
 import { unlessSignedOut } from "@/core/auth/signed-out";
+import { tapPart } from "@/core/ui/lazy/tap-part";
 import { toastResult } from "@/core/ui/toast";
 
 import { issueInviteLink, reactivateMember } from "../actions/members";
@@ -17,33 +17,26 @@ import type { InviteLinkState } from "./invite-link-dialog";
  * the page"; P2 item 4: the coordinator, invite and email dialogs were ~60 KB of `/people`'s
  * first load).
  */
-const ChangeEmailDialog = dynamic(
-  () => import("./change-email-dialog").then((module) => module.ChangeEmailDialog),
-  { ssr: false },
+const ChangeEmailDialog = tapPart(() =>
+  import("./change-email-dialog").then((module) => module.ChangeEmailDialog),
 );
-const ResetTwoStepDialog = dynamic(
-  () => import("./reset-two-step-dialog").then((module) => module.ResetTwoStepDialog),
-  { ssr: false },
+const ResetTwoStepDialog = tapPart(() =>
+  import("./reset-two-step-dialog").then((module) => module.ResetTwoStepDialog),
 );
-const DeactivateMemberDialog = dynamic(
-  () => import("./deactivate-member-dialog").then((module) => module.DeactivateMemberDialog),
-  { ssr: false },
+const DeactivateMemberDialog = tapPart(() =>
+  import("./deactivate-member-dialog").then((module) => module.DeactivateMemberDialog),
 );
-const InviteLinkDialog = dynamic(
-  () => import("./invite-link-dialog").then((module) => module.InviteLinkDialog),
-  { ssr: false },
+const InviteLinkDialog = tapPart(() =>
+  import("./invite-link-dialog").then((module) => module.InviteLinkDialog),
 );
-const ChangeCoordinatorDialog = dynamic(
-  () => import("./coordinator-dialogs").then((module) => module.ChangeCoordinatorDialog),
-  { ssr: false },
+const ChangeCoordinatorDialog = tapPart(() =>
+  import("./coordinator-dialogs").then((module) => module.ChangeCoordinatorDialog),
 );
-const InviteEmployeeDialog = dynamic(
-  () => import("./coordinator-dialogs").then((module) => module.InviteEmployeeDialog),
-  { ssr: false },
+const InviteEmployeeDialog = tapPart(() =>
+  import("./coordinator-dialogs").then((module) => module.InviteEmployeeDialog),
 );
-const ReactivateFreelancerDialog = dynamic(
-  () => import("./coordinator-dialogs").then((module) => module.ReactivateFreelancerDialog),
-  { ssr: false },
+const ReactivateFreelancerDialog = tapPart(() =>
+  import("./coordinator-dialogs").then((module) => module.ReactivateFreelancerDialog),
 );
 
 type DialogState =
