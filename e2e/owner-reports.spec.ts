@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures";
 
 import {
+  expectSettled,
   hydrated,
   memberIdOf,
   pageHeader,
@@ -50,16 +51,17 @@ test.describe("the Owner's reports", () => {
     for (const path of ["/reports/client-work", "/reports/stages", "/reports/people"]) {
       await page.goto(path);
       await hydrated(page);
+      await expectSettled(page);
+      const buttons = page.locator('[data-slot="report-period"] a:visible');
       for (const width of widths) {
         await page.setViewportSize({ width, height: full.height });
+        await expect(buttons, `${path} at ${width} px`).toHaveCount(4);
         // Week, Month, Custom and the arrow back: one height, each a whole target.
-        const boxes = await page
-          .locator('[data-slot="report-period"] a:visible')
-          .evaluateAll((all) =>
-            all
-              .map((one) => one.getBoundingClientRect())
-              .map(({ y, height }) => [y + height / 2, height]),
-          );
+        const boxes = await buttons.evaluateAll((all) =>
+          all
+            .map((one) => one.getBoundingClientRect())
+            .map(({ y, height }) => [y + height / 2, height]),
+        );
         expect(boxes, `${path} at ${width} px`).toHaveLength(4);
         const middles = boxes.map(([middle]) => middle!);
         expect(
