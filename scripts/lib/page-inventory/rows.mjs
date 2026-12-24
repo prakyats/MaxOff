@@ -77,7 +77,13 @@ export async function makeRows(studio, { log = () => {} } = {}) {
   await client("clientClosed", "Closed Carousel");
   // One the Owner runs: there the Owner has the buttons an Admin has on theirs.
   await client("clientOwn", "Olive Courtyard", { admin_id: ids.owner });
-  for (const key of ["client", "clientQuiet", "clientPaused", "clientClosed", "clientOwn"]) {
+  // A very long name, and work that is all finished: nothing runs there now.
+  await client(
+    "clientLong",
+    "Seven Lamps Coastal Handlooms, Handicrafts and Home Furnishings Cooperative Society",
+  );
+  const active = ["client", "clientQuiet", "clientPaused", "clientClosed", "clientOwn"];
+  for (const key of [...active, "clientLong"]) {
     await db.rpc(owner, "client_activate", { client_id: ids[key] });
   }
   await db.rpc(owner, "client_pause", { client_id: ids.clientPaused });
@@ -171,6 +177,13 @@ export async function makeRows(studio, { log = () => {} } = {}) {
     delivery_date: istDay(3),
     deliverables: [plainItem("Opening day cut")],
   });
+  await project("projectLong", {
+    client_id: ids.clientLong,
+    name: "Handloom week",
+    recurrence: "one_time",
+    delivery_date: istDay(4),
+    deliverables: [plainItem("Handloom week film")],
+  });
   await project("projectCancelled", {
     name: "Rainy season series",
     recurrence: "one_time",
@@ -250,11 +263,12 @@ export async function makeRows(studio, { log = () => {} } = {}) {
     await tick(once.id, 2);
     await db.update(`project_items?id=eq.${once.id}`, { planned_date: istDay(1) });
   }
-  const [done] = await itemsOf(ids.projectDone);
-  if (done) {
+  for (const finished of [ids.projectDone, ids.projectLong]) {
+    const [done] = await itemsOf(finished);
+    if (!done) continue;
     await tick(done.id, 3);
     await db.rpc(admin, "item_mark_done", { item_id: done.id });
-    await db.rpc(admin, "project_complete", { project_id: ids.projectDone });
+    await db.rpc(admin, "project_complete", { project_id: finished });
   }
   // The Owner's own client: one done, one ready, one begun and late, one sent back, one untouched.
   const [ownDone, ownReady, ownLate, ownBack] = await itemsOf(ids.projectOwn);
