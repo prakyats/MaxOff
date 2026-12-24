@@ -55,6 +55,7 @@ const TRUSTED = new Set([
   "afterBackOut", // the same, once a closing layer's step back has landed
   "replaceViewAddress", // core/ui/navigation: writes the address bar only
   "getInBackground", // core/http: a GET
+  "readOfflineTry", // attendance/domain: what the phone itself remembers
   "claimEditor", // core/ui/edit: which record is in edit mode, in memory
   "releaseEditor",
   "requestEdit",
