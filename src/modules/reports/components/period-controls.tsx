@@ -81,7 +81,7 @@ export function PeriodControls({
             className={cn(
               "focus-visible:ring-ring flex min-h-11 min-w-0 flex-auto items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 max-[23rem]:px-1.5 min-[390px]:px-2.5 md:min-h-9 md:px-[22px]",
               period?.kind === kind
-                ? "bg-background text-foreground shadow-sm"
+                ? "bg-segment text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground active:bg-background/60",
             )}
           >

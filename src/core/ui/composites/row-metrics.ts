@@ -38,7 +38,7 @@ export const LIST_ROW_MIN_H = "min-h-11";
  * v3.2 (one truth spec §A): beside a 44px button, 6px above and below it: 56px (the 44px tap
  * target with room, spec rule 6). From `md` one line beside a 32px button: 48px (owner 22 Dec 2026).
  */
-export const APPROVAL_ROW_MIN_H = "min-h-14 md:min-h-12";
+export const APPROVAL_ROW_MIN_H = "min-h-14 md:min-h-(--row-h)";
 
 /**
  * A compact approval row at large system text (v3.2; CI 46833728229, `mobile.spec` /today at 130 %

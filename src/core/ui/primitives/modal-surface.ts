@@ -22,7 +22,7 @@ export const MODAL_SURFACE = [
   // zoom: a dialog that grows from 95% draws every control in it smaller while it opens, so a
   // 44 px target measured or tapped in that first 100 ms was 43 px (CI run 39889591399,
   // task-settings.spec's drag handle). Its size is its size from the first frame.
-  "md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:max-h-[calc(100dvh-4rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:p-4 md:pb-4 md:duration-100",
+  "md:inset-x-auto md:top-1/2 md:bottom-auto md:left-1/2 md:max-h-[calc(100dvh-4rem)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-panel md:p-(--dialog-p) md:pb-(--dialog-p) md:duration-100",
   "md:data-open:slide-in-from-bottom-0 md:data-closed:slide-out-to-bottom-0",
 ].join(" ");
 

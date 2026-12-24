@@ -23,7 +23,9 @@ export function ListHeadingSkeleton({
         <Skeleton className={cn("h-3.5", titleWidth)} />
       </span>
       {addWidth ? (
-        <Skeleton className={cn("rounded-control ml-auto h-11 shrink-0 md:h-8", addWidth)} />
+        <Skeleton
+          className={cn("rounded-control ml-auto h-11 shrink-0 md:h-(--button-h)", addWidth)}
+        />
       ) : null}
     </div>
   );
@@ -53,7 +55,10 @@ export function ListRowActionsSkeleton({
         {Array.from({ length: icons }, (_, i) => (
           <Skeleton
             key={i}
-            className={cn("rounded-control hidden size-8 md:block", !stay && "pointing:invisible")}
+            className={cn(
+              "rounded-control hidden size-(--button-h) md:block",
+              !stay && "pointing:invisible",
+            )}
           />
         ))}
         {icons > 0 ? <Skeleton className="rounded-control size-11 md:hidden" /> : null}

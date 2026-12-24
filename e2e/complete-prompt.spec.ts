@@ -2,6 +2,7 @@ import type { Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
+  animationsSettled,
   answerStartPrompt,
   cycleRing,
   expectNoHorizontalScroll,
@@ -153,6 +154,8 @@ test.describe("the Owner", () => {
     await expect(ask).toBeVisible();
     await expect(ask).toContainText("Cut 2 is the last open deliverable of Launch film.");
     await expect(ask).toContainText("A completed project becomes read-only.");
+    // The question slides in from the side: where it stands is read once it has arrived.
+    await animationsSettled(page);
     await expectNoHorizontalScroll(page);
     expect(await itemStates(projectId)).toEqual(["approved", "open"]);
     // One solid commit, the Forest green one; the other two are quiet.

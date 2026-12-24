@@ -47,7 +47,7 @@ export function ListAddButton({
       type="button"
       variant="secondary"
       className={cn(
-        "h-auto min-h-8 max-w-full py-1 text-left whitespace-normal pointer-coarse:min-h-11",
+        "h-auto min-h-(--button-h) max-w-full py-1 text-left whitespace-normal pointer-coarse:min-h-11",
         className,
       )}
       {...props}
@@ -75,7 +75,7 @@ export function ListHeading({
       data-slot="list-heading"
       className={cn("flex min-h-11 flex-wrap items-center justify-between gap-x-3", className)}
     >
-      <h2 id={id} className="text-sm font-semibold">
+      <h2 id={id} className="text-group font-semibold">
         {title}
       </h2>
       {action ? <div className="ml-auto max-w-full shrink-0">{action}</div> : null}
@@ -317,7 +317,7 @@ export function ListRowActions({
                 <SheetTitle>{name}</SheetTitle>
                 <SheetDescription className="sr-only">{kind} actions</SheetDescription>
               </SheetHeader>
-              <div className="flex flex-col gap-2 px-4">
+              <div className="flex flex-col gap-2 px-(--sheet-p)">
                 {move ? (
                   <>
                     <Button

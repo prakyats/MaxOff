@@ -36,8 +36,11 @@ export function CompLeaveLine({
   const [open, setOpen] = useState(false);
   const line = (
     <span className={COMP_LINE_CELLS}>
-      <span className="font-medium">Comp leave</span>
-      <span data-slot="comp-balance" className="text-muted-foreground">
+      <span className="text-name">Comp leave</span>
+      <span
+        data-slot="comp-balance"
+        className="text-muted-foreground text-(length:--fact-size) leading-(--fact-line)"
+      >
         {compBalanceWords(balance)}
       </span>
     </span>
@@ -74,7 +77,7 @@ export function CompCredits({
   action?: (credit: CompCredit) => ReactNode;
 }) {
   return (
-    <ul className="divide-border -mx-4 divide-y border-y">
+    <ul className="divide-border soft:border-b-0 -mx-(--sheet-p) divide-y border-y">
       {credits.map((credit) => {
         const row = describeCredit(credit, today);
         const detail = [row.detail, ...creditNotes(credit, whose)].filter(Boolean);
@@ -84,7 +87,7 @@ export function CompCredits({
             key={credit.id}
             data-slot="comp-credit"
             data-status={row.status}
-            className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+            className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-(--sheet-p) py-2"
           >
             <span className="flex min-w-[min(9rem,100%)] flex-1 flex-col">
               <span className="font-medium">{row.title}</span>

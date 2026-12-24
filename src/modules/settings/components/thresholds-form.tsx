@@ -176,7 +176,7 @@ function ThresholdsFields({
       >
         <label
           data-slot="working-hours-switch"
-          className="border-border flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5"
+          className="border-border rounded-tile flex min-h-11 cursor-pointer items-start gap-3 border px-3 py-2.5"
         >
           <input
             type="checkbox"
@@ -695,7 +695,7 @@ function ThresholdsFields({
 
       {/* P5: Save stays in reach on a laptop too, at the bottom of the window while a group's
           fields scroll under it (on a phone it is the usual bar above the bottom nav). */}
-      <StickyActions className="md:bg-background/95 md:border-border md:sticky md:bottom-0 md:z-20 md:border-t md:py-3">
+      <StickyActions className="md:bg-background/95 md:border-border soft:bottom-(--app-gap) soft:ms-auto soft:w-fit soft:rounded-full soft:border soft:border-edge soft:bg-popover soft:p-1.5 soft:shadow-floating md:sticky md:bottom-0 md:z-20 md:border-t md:py-3">
         <Button variant="primary" type="submit" pending={pending} pendingLabel="Saving…">
           Save thresholds
         </Button>
@@ -752,8 +752,11 @@ function ThresholdGroup({
     >
       <summary className="pressable-row focus-visible:ring-ring flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-medium">{title}</span>
-          <span className="text-muted-foreground text-sm" data-slot="threshold-summary">
+          <span className="text-name">{title}</span>
+          <span
+            className="text-muted-foreground text-(length:--fact-size) leading-(--fact-line)"
+            data-slot="threshold-summary"
+          >
             {summary}
           </span>
         </span>

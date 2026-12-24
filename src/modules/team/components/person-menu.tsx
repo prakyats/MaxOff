@@ -70,7 +70,7 @@ export function PersonMenu({
             size="icon"
             aria-label={`Actions for ${member.fullName}`}
             data-slot="person-menu"
-            className="size-11 md:size-8"
+            className="size-11 md:size-(--button-h)"
           >
             <MoreHorizontalIcon aria-hidden />
           </Button>

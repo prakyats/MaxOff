@@ -94,9 +94,8 @@ export function WorkRow({
   error?: string | undefined;
 }) {
   const name = (
-    <span className={cn("text-sm font-medium break-words", muted && "text-muted-foreground")}>
-      {title}
-    </span>
+    // `text-name` stands outside `cn`, which would take it for a colour and drop the grey.
+    <span className={`text-name break-words ${muted ? "text-muted-foreground" : ""}`}>{title}</span>
   );
   const beside = side !== undefined;
   // `null`: nothing to do on this one, but its bar stays in the others' column.
@@ -154,7 +153,7 @@ export function WorkRow({
             {side ? (
               <span
                 data-slot="work-row-side"
-                className="text-muted-foreground text-xs @min-[26rem]/work:text-sm"
+                className="text-muted-foreground text-xs @min-[26rem]/work:text-(length:--fact-size) @min-[26rem]/work:leading-(--fact-line)"
               >
                 {side}
               </span>
@@ -220,7 +219,7 @@ export function WorkRowsSkeleton({
               <Skeleton
                 className={cn(
                   "shrink-0",
-                  lead === "photo" ? "size-7 rounded-full" : "size-8 rounded-md",
+                  lead === "photo" ? "soft:size-8.5 size-7 rounded-full" : "size-8 rounded-md",
                 )}
               />
             ) : null}

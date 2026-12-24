@@ -19,7 +19,7 @@ export function CompanyLogoCard({ name, logoFileId }: { name: string; logoFileId
       className="border-border flex items-center gap-4 rounded-lg border p-4"
       aria-label="Company logo"
     >
-      <div className="bg-muted flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+      <div className="bg-muted rounded-tile flex size-24 shrink-0 items-center justify-center overflow-hidden">
         {logoFileId ? (
           <FileImage fileId={logoFileId} alt={`${name} logo`} className="size-full" />
         ) : (

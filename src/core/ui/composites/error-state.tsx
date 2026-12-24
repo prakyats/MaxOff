@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
 
+/** For a page that is nothing but this box: in Soft it starts below the bell, which floats there. */
+export const UNDER_THE_BELL = "soft:mt-12";
+
 /**
  * Something failed to load or run. Used by the error boundaries and by panels that
  * fetch on the client. Pass `action` for a Retry button or a link home.
@@ -19,7 +22,7 @@ export function ErrorState({
   title?: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
-  className?: string;
+  className?: string | undefined;
   tone?: "danger" | "neutral";
 }) {
   return (

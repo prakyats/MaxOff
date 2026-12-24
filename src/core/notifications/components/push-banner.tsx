@@ -170,7 +170,7 @@ export function PushBanner({
         data-slot="push-banner"
         data-state={permission}
         data-reason={bandKey}
-        className="pressable bg-muted text-foreground border-border fixed inset-x-0 bottom-[calc(var(--app-bottom-nav-h)+var(--app-safe-bottom)+var(--app-offline-h,0px))] z-30 grid min-h-11 border-t px-4 py-1.5 text-left text-sm md:left-(--app-sidebar-w)"
+        className="pressable bg-muted-solid text-foreground border-border soft:right-(--app-gap) soft:bottom-[calc(var(--app-gap)+var(--app-offline-h,0px))] soft:left-[calc(var(--app-sidebar-w)+2*var(--app-gap))] soft:rounded-button soft:border soft:shadow-floating fixed inset-x-0 bottom-[calc(var(--app-bottom-nav-h)+var(--app-safe-bottom)+var(--app-offline-h,0px))] z-30 grid min-h-11 border-t px-4 py-1.5 text-left text-sm md:left-(--app-sidebar-w)"
       >
         {BAND_KEYS.map((key) => {
           const shown = key === bandKey;
@@ -212,12 +212,12 @@ export function PushBanner({
           <SheetDescription>{sheet.body}</SheetDescription>
         </SheetHeader>
         {sheet.install ? (
-          <div className="px-4">
+          <div className="px-(--sheet-p)">
             <InstallSteps />
           </div>
         ) : null}
         {sheet.button ? (
-          <div className="flex flex-col gap-2 px-4">
+          <div className="flex flex-col gap-2 px-(--sheet-p)">
             {/* The sheet's one commit: permission is asked only here (decision 9). */}
             <Button
               variant="primary"
@@ -252,7 +252,7 @@ function TestFailed({ outcome }: { outcome: string }) {
     }),
   );
   return (
-    <div data-slot="push-band-test-failed" className="flex flex-col gap-2 px-4 text-sm">
+    <div data-slot="push-band-test-failed" className="flex flex-col gap-2 px-(--sheet-p) text-sm">
       <p aria-live="polite">{outcome}</p>
       <p className="font-medium">{help.title}</p>
       <ol className="text-muted-foreground flex list-decimal flex-col gap-1 pl-5">

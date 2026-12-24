@@ -69,7 +69,7 @@ function rowOf(page: Page, name: string): Locator {
 
 async function typeNames(page: Page): Promise<string[]> {
   return page
-    .locator('[data-slot="task-type"]:visible span.font-medium')
+    .locator('[data-slot="task-type"]:visible span.text-name')
     .allTextContents()
     .then((names) => names.map((name) => name.trim()));
 }

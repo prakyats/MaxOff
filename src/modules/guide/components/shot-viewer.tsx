@@ -36,7 +36,7 @@ export function ShotViewer({ shot, onClose }: { shot: GuideShotImage; onClose: (
           <SheetTitle className="pr-10 text-base">{shot.alt}</SheetTitle>
           <SheetDescription className="sr-only">The screenshot, enlarged</SheetDescription>
         </SheetHeader>
-        <div className="overflow-x-auto px-4">
+        <div className="overflow-x-auto px-(--sheet-p)">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={shot.src}

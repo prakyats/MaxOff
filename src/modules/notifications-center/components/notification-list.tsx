@@ -82,7 +82,7 @@ function RowContent({ row, today, eager }: { row: InboxRow; today: string; eager
             className={cn("min-w-0 text-sm break-words", CARD_ROW_TITLE)}
             data-slot="notification-title"
           >
-            <span className="min-w-0 font-medium group-data-[unread]/row:font-semibold">
+            <span className="text-name min-w-0 font-medium group-data-[unread]/row:font-semibold">
               {twelveHourTimes(title)}
             </span>
           </span>

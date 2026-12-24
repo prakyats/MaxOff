@@ -31,4 +31,4 @@ export const TOOLBAR_SHAPE: Record<
 };
 
 /** One control's height: a 44 px target on a phone, the laptop's field height from `md`. */
-export const TOOLBAR_CONTROL = "h-11 md:h-8";
+export const TOOLBAR_CONTROL = "h-11 md:h-(--field-h)";

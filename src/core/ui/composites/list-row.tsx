@@ -139,7 +139,17 @@ export function ListRow({
     <>
       <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5">
         {lead}
-        <span data-slot="list-row-title" className={cn("min-w-0 text-sm font-medium", cut)}>
+        <span
+          data-slot="list-row-title"
+          // Soft: a name is a size bigger there, so one that fitted a line may take two, never "…".
+          className={cn(
+            "text-name min-w-0",
+            cut,
+            parts.truncate &&
+              whole !== true &&
+              "soft:line-clamp-2 soft:break-words soft:whitespace-normal",
+          )}
+        >
           {title}
         </span>
         {titleBadge}

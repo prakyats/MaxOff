@@ -30,7 +30,7 @@ export function NeedsDateSection({ rows }: { rows: readonly DateRow[] }) {
       data-slot="project-needs-date"
       className="flex min-w-0 flex-col gap-2"
     >
-      <h2 id="project-needs-date-title" className="text-sm font-medium">
+      <h2 id="project-needs-date-title" className="text-group font-medium">
         Needs a date <span className="text-muted-foreground font-normal">· {rows.length}</span>
       </h2>
       <ul className="border-border bg-card shadow-raised divide-border flex min-w-0 flex-col divide-y rounded-lg border">

@@ -41,8 +41,10 @@ export function ProfileRow({
       >
         {photo}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-semibold break-words">{name}</span>
-          <span className="text-muted-foreground break-words">{role}</span>
+          <span className="text-name font-semibold break-words">{name}</span>
+          <span className="text-muted-foreground text-(length:--fact-size) leading-(--fact-line) break-words">
+            {role}
+          </span>
         </span>
         <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
       </button>

@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/lib/utils";
 import { markLive, VIEW_LINK_ATTRIBUTE } from "@/core/ui/navigation/attributes";
 
-const ROW = "flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left text-sm";
+const ROW =
+  "flex min-h-12 soft:min-h-(--row-h) w-full items-center gap-3 px-4 py-2.5 text-left text-sm";
 /** Inside the line: a card cuts off what is drawn outside its lines. */
 const RING =
   "focus-visible:ring-ring rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-inset";
@@ -43,9 +44,12 @@ export function SettingRow({
   const body = (
     <>
       <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
-        <span className="min-w-0 font-medium break-words">{title}</span>
+        <span className="text-name min-w-0 break-words">{title}</span>
         {value ? (
-          <span className="text-muted-foreground min-w-0 break-words" data-slot={`${slot}-value`}>
+          <span
+            className="text-muted-foreground min-w-0 text-(length:--fact-size) leading-(--fact-line) break-words"
+            data-slot={`${slot}-value`}
+          >
             {value}
           </span>
         ) : null}

@@ -172,7 +172,7 @@ export function UploaderSheetView({
         </SheetHeader>
 
         {failed ? (
-          <div className="flex flex-col items-start gap-3 px-4 pb-6">
+          <div className="flex flex-col items-start gap-3 px-(--sheet-p) pb-6">
             <ErrorText slot="uploader-error">These files couldn&apos;t be loaded.</ErrorText>
             <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
               Retry
@@ -197,7 +197,7 @@ export function UploaderSheetView({
                     ))}
                   </ul>
                   {list.length > rows ? (
-                    <div className="px-4 pb-4">
+                    <div className="px-(--sheet-p) pb-4">
                       <Button
                         variant="secondary"
                         onClick={() => setRows((n) => n + SHEET_ROWS)}
@@ -208,7 +208,7 @@ export function UploaderSheetView({
                     </div>
                   ) : null}
                   {removed.length > 0 && current.length > 0 ? (
-                    <div className="px-4 pb-4">
+                    <div className="px-(--sheet-p) pb-4">
                       <Button
                         variant="secondary"
                         aria-expanded={openRemoved}
@@ -228,7 +228,7 @@ export function UploaderSheetView({
         )}
 
         {network && u && !u.networkErasedAt ? (
-          <div className="border-border border-t px-4 py-3">
+          <div className="border-border border-t px-(--sheet-p) py-3">
             <Button variant="secondary" onClick={() => setErase(true)} data-slot="uploader-erase">
               Erase IP and device details now
             </Button>
@@ -263,7 +263,7 @@ function FileRow({ file, now }: { file: UploaderSheetFile; now: Date }) {
     <li
       // A grid: on a phone the chips sit under the name, so the name keeps the row's width; from
       // md they take their own column (release review, 26 Nov).
-      className="border-border grid min-h-15 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t px-4 py-2.5 first:border-t-0 md:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+      className="border-border grid min-h-15 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t px-(--sheet-p) py-2.5 first:border-t-0 md:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
       data-slot="uploader-file"
       data-state={file.state}
     >
@@ -298,7 +298,7 @@ function FileRow({ file, now }: { file: UploaderSheetFile; now: Date }) {
           asChild
           variant="ghost"
           size="icon"
-          className="col-start-3 row-span-2 row-start-1 size-11 shrink-0 md:col-start-4 md:row-span-1 md:size-8"
+          className="col-start-3 row-span-2 row-start-1 size-11 shrink-0 md:col-start-4 md:row-span-1 md:size-(--button-h)"
         >
           <a
             href={driveFileUrl(file.driveFileId ?? "")}
@@ -311,7 +311,7 @@ function FileRow({ file, now }: { file: UploaderSheetFile; now: Date }) {
           </a>
         </Button>
       ) : (
-        <span aria-hidden className="w-11 shrink-0 md:w-8" />
+        <span aria-hidden className="w-11 shrink-0 md:w-(--button-h)" />
       )}
     </li>
   );
@@ -323,7 +323,7 @@ function SheetSkeleton() {
       {[0, 1, 2, 3].map((row) => (
         <li
           key={row}
-          className="border-border flex min-h-15 items-center gap-3 border-t px-4 py-2.5 first:border-t-0"
+          className="border-border flex min-h-15 items-center gap-3 border-t px-(--sheet-p) py-2.5 first:border-t-0"
         >
           <Skeleton className="size-9 rounded-lg" />
           <span className="flex flex-1 flex-col gap-1.5">
@@ -331,7 +331,7 @@ function SheetSkeleton() {
             <Skeleton className="h-3 w-28" />
           </span>
           <Skeleton className="h-5 w-14 rounded-full" />
-          <span className="w-11 md:w-8" />
+          <span className="w-11 md:w-(--button-h)" />
         </li>
       ))}
     </ul>

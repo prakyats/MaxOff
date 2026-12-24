@@ -40,7 +40,7 @@ export default async function Loading() {
     >
       <PageHeader
         title={
-          <span className="flex h-6 items-center md:h-8">
+          <span className="flex h-6 items-center md:h-(--title-line)">
             <Skeleton className="h-5 w-48 max-w-full" />
           </span>
         }
@@ -61,7 +61,7 @@ export default async function Loading() {
         menu={
           <>
             <Skeleton aria-hidden className="size-11 rounded-lg" />
-            <Skeleton aria-hidden className="size-11 rounded-lg md:size-8" />
+            <Skeleton aria-hidden className="size-11 rounded-lg md:size-(--button-h)" />
           </>
         }
       />
@@ -71,7 +71,7 @@ export default async function Loading() {
         </span>
         <Skeleton data-slot="loading-cycle-tabs" className="rounded-control h-13 w-full" />
         <div data-slot="loading-cycle-items" className="flex min-w-0 flex-col gap-3">
-          <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 md:min-h-8">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 md:min-h-(--button-h)">
             {/* As wide as the page's own ("Deliverables", the ring): on a phone an Admin's two
                 buttons stay beside it, on one line. */}
             <span className="flex min-w-0 items-center gap-2">
@@ -80,8 +80,8 @@ export default async function Loading() {
             </span>
             {owner ? null : (
               <span className="flex flex-wrap items-center gap-2">
-                <Skeleton className="h-11 w-11 rounded-lg md:h-8 md:w-20" />
-                <Skeleton className="h-11 w-18 rounded-lg md:h-8 md:w-36" />
+                <Skeleton className="h-11 w-11 rounded-lg md:h-(--button-h) md:w-20" />
+                <Skeleton className="h-11 w-18 rounded-lg md:h-(--button-h) md:w-36" />
               </span>
             )}
           </div>

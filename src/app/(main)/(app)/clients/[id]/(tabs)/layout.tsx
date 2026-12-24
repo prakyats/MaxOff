@@ -53,7 +53,7 @@ export default async function ClientLayout({
         title={
           <Suspense
             fallback={
-              <span className="flex h-6 items-center md:h-8">
+              <span className="flex h-6 items-center md:h-(--title-line)">
                 <Skeleton className="h-5 w-40 max-w-full" />
               </span>
             }

@@ -82,7 +82,8 @@ test.describe("the Owner's reports", () => {
     test.skip(info.project.name !== "desktop", "a window's width");
     for (const [width, table] of [
       [820, false],
-      [1010, true],
+      // Soft keeps 14 px for the scrollbar (24 Dec 2026), so it takes 1030: as every laptop that shows one did.
+      [1032, true],
     ] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/reports/people");

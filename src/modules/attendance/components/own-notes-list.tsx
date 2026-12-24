@@ -51,10 +51,13 @@ export function OwnNotesList({
             >
               <span className="flex min-w-0 flex-1 flex-col @min-[38rem]/list:contents">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 font-medium break-words">{note.note}</span>
+                  <span className="text-name min-w-0 break-words">{note.note}</span>
                   {answer ? null : <WaitingSign />}
                 </span>
-                <span data-slot="note-day" className="text-muted-foreground min-w-0 break-words">
+                <span
+                  data-slot="note-day"
+                  className="text-muted-foreground min-w-0 text-(length:--fact-size) leading-(--fact-line) break-words"
+                >
                   {noteDay(note, today)}
                 </span>
                 {answer ? (

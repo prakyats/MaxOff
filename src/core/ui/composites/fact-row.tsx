@@ -20,16 +20,16 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
  */
 
 /** A fact row's box: 48 px on one line, taller where it stacks. */
-const FACT_ROW = "flex min-h-12 items-center gap-3 px-4 py-2";
+const FACT_ROW = "flex min-h-(--row-h) items-center gap-3 px-4 py-2";
 /** A row led by a logo: 56 px on a phone, 48 px from `md`, as an approval's. */
 const FACT_ROW_ROOMY = cn("flex items-center gap-3 px-4 py-2", APPROVAL_ROW_MIN_H);
 
 /**
- * `tall`: from `md` as high as a `WorkRow` with its quiet line (52 px). For a list that holds either: a
+ * `tall`: from `md` as high as a `WorkRow` with its quiet line (52 px; in the laptop's look, 56). For a list that holds either: a
  * client's deliverables, which the Owner reads on an Admin's client and works on where they run it. The
  * loading outline can't know which, and nothing moves (owner 23 Dec 2026).
  */
-const FACT_ROW_TALL = cn(FACT_ROW, "md:min-h-13");
+const FACT_ROW_TALL = cn(FACT_ROW, "md:min-h-[max(3.25rem,var(--row-h))]");
 const boxOf = (roomy: boolean, tall: boolean) =>
   roomy ? FACT_ROW_ROOMY : tall ? FACT_ROW_TALL : FACT_ROW;
 
@@ -352,7 +352,9 @@ export function FactRowSkeleton({
       {/* The row's box inside the divider, as the link's. */}
       <div className={boxOf(roomy, tall)}>
         <span className="@container/line flex min-w-0 flex-1 items-center gap-3">
-          {lead === "photo" ? <Skeleton className="size-7 shrink-0 rounded-full" /> : null}
+          {lead === "photo" ? (
+            <Skeleton className="soft:size-8.5 size-7 shrink-0 rounded-full" />
+          ) : null}
           {lead === "logo" ? <Skeleton className="size-8 shrink-0 rounded-md" /> : null}
           <span className="flex min-w-0 flex-1 flex-col @min-[26rem]/line:flex-row @min-[26rem]/line:justify-between">
             <span className="flex h-5 min-w-0 items-center">

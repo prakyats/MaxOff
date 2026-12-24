@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 
+import { cn } from "@/core/lib/utils";
 import type { ISODate } from "@/core/time";
 import {
   Dialog,
@@ -11,12 +12,14 @@ import {
   DialogTitle,
 } from "@/core/ui/primitives/dialog";
 import { useIsDesktop } from "@/core/ui/viewport/use-desktop";
+import { useSoftLook } from "@/core/ui/viewport/use-soft-look";
 
 import { type CalendarDay, dayHeading } from "../domain/calendar";
 import { crewNames, type CrewSource, crewOn } from "../domain/crew";
 import { CalmDay } from "./calm-day";
 import { DayAgenda } from "./day-agenda";
 import { DayDetail } from "./day-detail";
+import { DaySoft, hasTwoParts } from "./day-soft";
 
 /**
  * The day sheet (6.4b; Kickoff 6 decision 25 D): a day of the phone's full month, or of the
@@ -28,7 +31,8 @@ import { DayDetail } from "./day-detail";
  * **For the Owner and Admins** it holds the calm Day (`CalmDay`, owner 23 Dec 2026): the day's lines, client
  * work, then "Booked · n" with who booked whom, who is away and who is free, by first name, on the laptop as on
  * the phone. **For the Crew** it is their own day: on the phone its detail with the timeline (`DayDetail`), on
- * the laptop a compact agenda (`DayAgenda`).
+ * the laptop a compact agenda (`DayAgenda`). **A laptop in the Soft look** has a window of its own for all
+ * three (`DaySoft`).
  *
  * On the phone the body is the sheet's one scroll and the day's action is pinned in a row under it (`pinned`,
  * v1.9 W5: "+ New task on Fri 30 Oct", Crew's "Suggest a task on Fri 30 Oct"), never a scroll away; no action,
@@ -57,6 +61,8 @@ export function DaySheet({
 }) {
   // The sheet loads on its first opening, after hydration: the layout is known by then.
   const desktop = useIsDesktop() === true;
+  const soft = useSoftLook();
+  const onDay = crew ? crewOn(crew, day.date) : null;
   const calm = crew ? (
     <CalmDay
       day={day}
@@ -78,24 +84,43 @@ export function DaySheet({
     >
       {desktop ? (
         <DialogContent
-          className="flex flex-col gap-0 overflow-hidden p-0 md:w-[min(32rem,calc(100vw-2rem))] md:max-w-none md:p-0"
+          // In Soft the work and the people stand side by side, and the window is as wide as they
+          // need, never over 60 % of the screen (owner, 24 Dec 2026); a day with little keeps 32 rem.
+          className={cn(
+            "flex flex-col gap-0 overflow-hidden p-0 md:p-0",
+            soft
+              ? "md:w-max md:max-w-[60vw] md:min-w-[min(32rem,60vw)]"
+              : "md:w-[min(32rem,calc(100vw-2rem))] md:max-w-none",
+          )}
           data-calendar="day-sheet"
           data-layout="laptop"
           data-date={day.date}
         >
-          <DialogHeader className="shrink-0 px-4 pt-4 pb-3 md:pr-12">
+          <DialogHeader className="soft:px-5 soft:pt-5 soft:pb-4 soft:pr-14 shrink-0 px-4 pt-4 pb-3 md:pr-12">
             <DialogTitle>{dayHeading(day.date, today)}</DialogTitle>
             <DialogDescription className="sr-only">
               What is on this day, and what you can do on it.
             </DialogDescription>
           </DialogHeader>
-          <div data-slot="calendar-day-body" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-            {calm ?? <DayAgenda day={day} today={today} />}
+          <div
+            data-slot="calendar-day-body"
+            className="soft:px-5 soft:pb-5 min-h-0 flex-1 overflow-y-auto px-4 pb-4"
+          >
+            {soft ? (
+              <DaySoft
+                day={day}
+                today={today}
+                crew={onDay}
+                twoParts={onDay !== null && hasTwoParts(day, onDay)}
+              />
+            ) : (
+              (calm ?? <DayAgenda day={day} today={today} />)
+            )}
           </div>
           {action || footer ? (
             <div
               data-slot="calendar-day-footer"
-              className="border-border flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-4 py-3"
+              className="soft:px-5 soft:py-3.5 border-border flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-4 py-3"
             >
               {/* The sample's order: "Open day", then the day's own action at the end. */}
               {footer}

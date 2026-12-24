@@ -66,7 +66,7 @@ export default async function Loading() {
                   {[0, 1, 2].map((colour) => (
                     <span
                       key={colour}
-                      className="flex min-h-11 max-w-full min-w-0 items-center gap-2 md:min-h-8"
+                      className="flex min-h-11 max-w-full min-w-0 items-center gap-2 md:min-h-(--button-h)"
                     >
                       <Skeleton className="size-7 shrink-0 rounded-full" />
                       {/* Its name over its code. */}
@@ -90,7 +90,7 @@ export default async function Loading() {
                   <Labelled key={cell} label="w-14" width="w-24" />
                 ))}
               </span>
-              <span className="mt-2 -mb-1 flex min-h-11 items-center md:min-h-8">
+              <span className="mt-2 -mb-1 flex min-h-11 items-center md:min-h-(--button-h)">
                 <Skeleton className="h-3.5 w-44 max-w-full" />
               </span>
             </SectionCard>

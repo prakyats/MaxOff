@@ -184,7 +184,7 @@ export async function RevenueReport({
         <DrillLink
           href={closeHref(month.month)}
           data-slot="revenue-changed"
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -mt-2 inline-flex min-h-11 items-center justify-center self-center rounded-md px-2 text-center text-xs font-medium outline-none focus-visible:ring-2 md:min-h-8"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -mt-2 inline-flex min-h-11 items-center justify-center self-center rounded-md px-2 text-center text-xs font-medium outline-none focus-visible:ring-2 md:min-h-(--button-h)"
         >
           <span>
             <span className="text-foreground">Changed since close</span>
@@ -212,7 +212,7 @@ export async function RevenueReport({
               REVENUE_FILTER_CELL,
               "focus-visible:ring-ring outline-none select-none focus-visible:ring-2",
               option === category
-                ? "bg-background text-foreground shadow-sm"
+                ? "bg-segment text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground active:bg-background/60",
             )}
           >
@@ -324,7 +324,7 @@ function CloseMonthLink({ link }: { link: CloseLink }) {
       href={link.href}
       data-slot="revenue-close-link"
       data-closed={link.closed ? "" : undefined}
-      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-md px-1 text-xs font-medium underline underline-offset-4 outline-none focus-visible:ring-2 md:min-h-8"
+      className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-md px-1 text-xs font-medium underline underline-offset-4 outline-none focus-visible:ring-2 md:min-h-(--button-h)"
     >
       {link.label}
     </DrillLink>

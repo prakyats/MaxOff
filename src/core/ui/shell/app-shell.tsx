@@ -117,7 +117,7 @@ export function AppShell({
         {/* pressable: none (a skip link: it takes keyboard focus, nobody taps it) */}
         <a
           href="#main"
-          className="bg-card text-foreground ring-ring sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
+          className="bg-card soft:bg-popover text-foreground ring-ring sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
         >
           Skip to content
         </a>
@@ -143,7 +143,9 @@ export function AppShell({
             tabIndex={-1}
             // No top padding on a phone: the sticky title bar provides the separation, and the
             // first real row of content has to be visible without scrolling (§14.1).
-            className="mx-auto w-full max-w-[80rem] flex-1 px-4 pt-0 pb-[calc(var(--app-bottom-nav-h)+1.5rem+var(--app-safe-bottom)+var(--app-bands-h,0px))] md:px-6 md:py-6 md:pb-[calc(1.5rem+var(--app-bands-h,0px))] lg:px-8"
+            // Soft: the menu floats with a gap at its left, so the page gives that gap back at its
+            // sides: a line has as much room as before, and the page ends in line with the bell.
+            className="soft:pt-5 soft:px-[calc(1.5rem-var(--app-gap)/2)] soft:lg:px-[calc(2rem-var(--app-gap)/2)] mx-auto w-full max-w-[80rem] flex-1 px-4 pt-0 pb-[calc(var(--app-bottom-nav-h)+1.5rem+var(--app-safe-bottom)+var(--app-bands-h,0px))] md:px-6 md:py-6 md:pb-[calc(1.5rem+var(--app-bands-h,0px))] lg:px-8"
           >
             {children}
           </main>
