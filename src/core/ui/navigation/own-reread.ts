@@ -22,11 +22,20 @@ import { rereadPage, tellIfUpdated } from "@/core/upload/sending";
  * `maxoff/own-reread` (lint) refuses a bare `router.refresh()` in an effect, a timer or a listener. One that
  * follows a person's own saved change stays `router.refresh()`: MaxOff has just answered.
  */
-type Owed = { refresh: () => void; page: string; overForms: boolean };
+type Owed = { refresh: () => void; page: string; overForms: boolean; everywhere: boolean };
+
+type Options = {
+  /** Also under an open form with typed words, and while the page is hidden: what others change. */
+  overForms?: boolean;
+  /** It is for the frame around the pages (the bell, the badges), which a move doesn't draw again: a move holds it for a moment, and it is made on the page the person lands on. */
+  everywhere?: boolean;
+};
 
 let owed: Owed | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let asking = false;
+/** Questions on their way, and when the last one left. */
+let asks = 0;
+let askedAt = 0;
 let wait = 0;
 let looked = false;
 
@@ -36,26 +45,32 @@ const FIRST_LOOK_MS = 250;
 /** After no answer: 5 s, then twice as long each time, at most a minute. */
 export const NO_ANSWER_MS = 5_000;
 const NO_ANSWER_MAX_MS = 60_000;
+/** A question that hangs (a phone that fell asleep on it) doesn't hold up the read: another goes out beside it. */
+export const ASK_AGAIN_MS = 2_000;
 
-export function rereadByItself(refresh: () => void, { overForms = false } = {}): void {
+export function rereadByItself(refresh: () => void, options: Options = {}): void {
   if (!owed) {
     window.addEventListener("online", soon);
     window.addEventListener("focus", soon);
     document.addEventListener("visibilitychange", soon);
   }
-  owed = { refresh, page: location.pathname, overForms: overForms || (owed?.overForms ?? false) };
+  owed = {
+    refresh,
+    page: location.pathname,
+    overForms: (options.overForms || owed?.overForms) ?? false,
+    everywhere: (options.everywhere || owed?.everywhere) ?? false,
+  };
   wait = 0;
   looked = false;
   void pay();
 }
 
 /** The same, for a component: a stable function that reads its screen again. */
-export function useOwnReread(options?: { overForms?: boolean }): () => void {
+export function useOwnReread({ overForms = false, everywhere = false }: Options = {}): () => void {
   const router = useRouter();
-  const overForms = options?.overForms ?? false;
   return useCallback(
-    () => rereadByItself(() => router.refresh(), { overForms }),
-    [router, overForms],
+    () => rereadByItself(() => router.refresh(), { overForms, everywhere }),
+    [router, overForms, everywhere],
   );
 }
 
@@ -77,25 +92,42 @@ function heldBack({ overForms }: Owed): boolean {
 
 async function pay(): Promise<void> {
   clearTimeout(timer);
-  if (!owed || asking) return;
-  // The next page has been read anyway.
-  if (location.pathname !== owed.page) return settle();
-  // Coming back, or `online`, calls it then.
-  if (document.visibilityState !== "visible" || !navigator.onLine) return;
+  if (!owed) return;
+  if (location.pathname !== owed.page) {
+    // The next page has been read anyway; the frame around it has not.
+    if (!owed.everywhere) return settle();
+    owed.page = location.pathname;
+  }
+  // Coming back, or `online`, calls it then. What others change comes in behind another window too, so it
+  // stands under "New" on the return.
+  if (!navigator.onLine || (document.visibilityState !== "visible" && !owed.overForms)) return;
   if (heldBack(owed)) return lookAgain();
-  asking = true;
-  const now = owed;
+  const since = performance.now() - askedAt;
+  if (asks > 0 && since < ASK_AGAIN_MS) return again(ASK_AGAIN_MS - since);
+  asks += 1;
+  askedAt = performance.now();
+  // Whichever question is answered first makes the read; then nothing is owed, and the others end here.
+  again(ASK_AGAIN_MS);
+  const { page } = owed;
   let held = false;
   const answer = await rereadPage(() => {
+    if (!owed) return;
     // Looked at once more: the answer took its time.
-    held = heldBack(owed ?? now);
-    if (!held) (owed ?? now).refresh();
+    held = heldBack(owed);
+    if (held) return;
+    // Paid here, not after the wait below: another answer may be in with this one.
+    const { refresh } = owed;
+    settle();
+    refresh();
   });
-  asking = false;
+  asks -= 1;
+  if (!owed) return;
   if (held) return lookAgain();
   // Another page meanwhile, with a re-read of its own.
-  if (owed && owed.page !== now.page) return pay();
+  if (owed.page !== page) return pay();
+  if (answer === "moved" && owed.everywhere) return lookAgain();
   if (answer === "no-answer") {
+    if (asks > 0) return;
     wait = Math.min(wait === 0 ? NO_ANSWER_MS : wait * 2, NO_ANSWER_MAX_MS);
     return again(wait);
   }
@@ -115,6 +147,7 @@ function again(ms: number): void {
 
 function settle(): void {
   owed = null;
+  clearTimeout(timer);
   window.removeEventListener("online", soon);
   window.removeEventListener("focus", soon);
   document.removeEventListener("visibilitychange", soon);

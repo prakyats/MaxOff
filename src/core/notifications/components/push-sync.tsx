@@ -40,7 +40,7 @@ export function PushSync({
   publicKey: string | null;
   endpoints: readonly string[];
 }) {
-  const reread = useOwnReread();
+  const reread = useOwnReread({ everywhere: true });
   // This browser's endpoint the server refused as removed.
   const refused = useRef<string | null>(null);
   useEffect(() => {

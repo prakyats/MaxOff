@@ -119,7 +119,7 @@ export const OWNER_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "MaxOff brings the screen you are on up to date by itself. When it cannot be reached, nothing on that screen changes, and what you typed stays; it tries again on its own, and as soon as the signal is back.",
+              text: "MaxOff keeps the screen you are on up to date by itself. With no signal, the screen and what you typed stay as they are, and MaxOff catches up when the signal is back.",
             },
             {
               kind: "note",

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setEditDirty } from "@/core/ui/edit/edit-guard";
 import * as words from "@/core/ui/edit/typed-words";
 
-import { HELD_BACK_MS, NO_ANSWER_MS, rereadByItself } from "./own-reread";
+import { ASK_AGAIN_MS, HELD_BACK_MS, NO_ANSWER_MS, rereadByItself } from "./own-reread";
 
 /** A page: its address, what it is asked, and whether MaxOff answers. */
 let answers = true;
@@ -154,6 +154,107 @@ describe("a re-read MaxOff starts by itself", () => {
     expect([here1.mock.calls.length, next.mock.calls.length]).toEqual([0, 1]);
   });
 
+  describe("one for the frame around the pages (the bell, the badges) outlives a move", () => {
+    it("to another page while MaxOff is being asked", async () => {
+      let answer = () => {};
+      vi.stubGlobal(
+        "fetch",
+        () => new Promise((resolve) => (answer = () => resolve(Response.json({ id: "local" })))),
+      );
+      const refresh = vi.fn();
+      rereadByItself(refresh, { overForms: true, everywhere: true });
+      here.pathname = "/clients";
+      answer();
+      await pass(300);
+      expect(refresh).not.toHaveBeenCalled();
+      answer();
+      await pass(0);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("with the move still under way as the answer comes", async () => {
+      const refresh = vi.fn();
+      rereadByItself(refresh, { overForms: true, everywhere: true });
+      attributes.add("data-nav-pending");
+      await pass(1_000);
+      expect(refresh).not.toHaveBeenCalled();
+      here.pathname = "/clients";
+      attributes.delete("data-nav-pending");
+      await pass(HELD_BACK_MS);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("and one while nothing answers", async () => {
+      answers = false;
+      const refresh = vi.fn();
+      rereadByItself(refresh, { overForms: true, everywhere: true });
+      await pass(0);
+      here.pathname = "/clients";
+      answers = true;
+      await pass(NO_ANSWER_MS);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("also when a page's own joins it", async () => {
+      answers = false;
+      const [frame, screen] = [vi.fn(), vi.fn()];
+      rereadByItself(frame, { overForms: true, everywhere: true });
+      rereadByItself(screen);
+      await pass(0);
+      here.pathname = "/clients";
+      answers = true;
+      await pass(NO_ANSWER_MS);
+      expect(frame.mock.calls.length + screen.mock.calls.length).toBe(1);
+    });
+  });
+
+  it("a question that hangs (the phone fell asleep on it) is asked again, and the read made once", async () => {
+    const hung: (() => void)[] = [];
+    vi.stubGlobal("fetch", () => {
+      asked += 1;
+      if (asked > 1) return Promise.resolve(Response.json({ id: "local" }));
+      return new Promise((resolve) => hung.push(() => resolve(Response.json({ id: "local" }))));
+    });
+    const refresh = vi.fn();
+    rereadByItself(refresh);
+    await pass(100);
+    rereadByItself(refresh);
+    await pass(ASK_AGAIN_MS);
+    expect([asked, refresh.mock.calls.length]).toEqual([2, 1]);
+    // The first one's answer comes after all: nothing is left to do.
+    hung[0]!();
+    await pass(60_000);
+    expect([asked, refresh.mock.calls.length]).toEqual([2, 1]);
+  });
+
+  it("and its late answer reads nothing: not a second time, not another page", async () => {
+    const hung: (() => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      () =>
+        new Promise((resolve) => {
+          asked += 1;
+          hung.push(() => resolve(Response.json({ id: "local" })));
+        }),
+    );
+    const [here1, next] = [vi.fn(), vi.fn()];
+    rereadByItself(here1);
+    await pass(ASK_AGAIN_MS);
+    expect(asked).toBe(2);
+    // The person moves on; the next page owes one of its own. Both old answers come now.
+    here.pathname = "/clients";
+    rereadByItself(next);
+    hung[0]!();
+    hung[1]!();
+    await pass(0);
+    expect([here1.mock.calls.length, next.mock.calls.length]).toEqual([0, 0]);
+    // Its own question is answered: one read, however many answers follow.
+    await pass(ASK_AGAIN_MS);
+    for (const answer of hung) answer();
+    await pass(60_000);
+    expect([here1.mock.calls.length, next.mock.calls.length]).toEqual([0, 1]);
+  });
+
   it("two at once are one, and the newest is the one made", async () => {
     const [first, second] = [vi.fn(), vi.fn()];
     rereadByItself(first);
@@ -172,5 +273,19 @@ describe("a re-read MaxOff starts by itself", () => {
     events.dispatchEvent(new Event("visibilitychange"));
     await pass(0);
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("but a live update comes in there too, once MaxOff has answered", async () => {
+    doc.visibilityState = "hidden";
+    const refresh = vi.fn();
+    rereadByItself(refresh, { overForms: true });
+    await pass(0);
+    expect([asked, refresh.mock.calls.length]).toEqual([1, 1]);
+    answers = false;
+    rereadByItself(refresh, { overForms: true });
+    await pass(0);
+    answers = true;
+    await pass(NO_ANSWER_MS);
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 });

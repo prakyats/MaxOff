@@ -49,8 +49,11 @@ export async function tellIfUpdated(): Promise<void> {
 
 const anyWordsOrEdit = () => anyEditDirty() || anyWordsHere();
 
-/** What came of it: the page is being read; MaxOff gave no answer; or it isn't this page's to read any more. */
-export type Reread = "read" | "no-answer" | "not-now";
+/**
+ * What came of it: the page is being read; MaxOff gave no answer; the person has moved on, or is moving; or
+ * MaxOff was updated, and what is on this page keeps it here.
+ */
+export type Reread = "read" | "no-answer" | "moved" | "updated";
 
 /** How long MaxOff may take to say it is there. A signal that hangs is no signal. */
 const ANSWER_MS = 8_000;
@@ -72,11 +75,11 @@ export async function rereadPage(refresh: () => void, moving?: "moving"): Promis
   if (newer === null) return "no-answer";
   if (newer && (anySending() || anySendWaiting() || anyWordsOrEdit())) {
     announceAppUpdated();
-    return "not-now";
+    return "updated";
   }
   // Moved on meanwhile: the next page is read anyway.
-  if (location.pathname !== page) return "not-now";
-  if (!moving && document.documentElement.hasAttribute("data-nav-pending")) return "not-now";
+  if (location.pathname !== page) return "moved";
+  if (!moving && document.documentElement.hasAttribute("data-nav-pending")) return "moved";
   refresh();
   return "read";
 }

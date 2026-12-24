@@ -114,7 +114,7 @@ describe("a re-read MaxOff starts by itself", () => {
       }),
     );
     const refresh = vi.fn();
-    expect(await rereadPage(refresh)).toBe("not-now");
+    expect(await rereadPage(refresh)).toBe("moved");
     expect(refresh).not.toHaveBeenCalled();
   });
 
@@ -136,7 +136,7 @@ describe("a re-read MaxOff starts by itself", () => {
     hold(true);
     vi.stubGlobal("fetch", answers("build-2"));
     const refresh = vi.fn();
-    expect(await rereadPage(refresh)).toBe("not-now");
+    expect(await rereadPage(refresh)).toBe("updated");
     expect(refresh).not.toHaveBeenCalled();
     expect(appNotice()).toBe("updated");
     hold(false);

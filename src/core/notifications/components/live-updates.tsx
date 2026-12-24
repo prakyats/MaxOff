@@ -81,6 +81,8 @@ export type LiveUpdatesProps = {
 export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): null {
   // Under an open form too: what others change goes on coming in, and typed words stay.
   const reread = useOwnReread({ overForms: true });
+  // The bell and the badges stand in the frame around the pages, which a move doesn't draw again.
+  const rereadFrame = useOwnReread({ overForms: true, everywhere: true });
   const pathname = usePathname();
   const tokenRef = useRef(token);
   const client = useRef<RealtimeSupabase | null>(null);
@@ -116,12 +118,12 @@ export function LiveUpdates({ memberId, token, expiresIn }: LiveUpdatesProps): n
             schedule(LIVE_REFRESH_RETRY_MS);
             return;
           }
-          reread();
+          rereadFrame();
         }, wait);
       };
       schedule(delay);
     },
-    [reread],
+    [rereadFrame],
   );
 
   // The first join: what came between the server's count and the join (see `catchUpRefreshes`).
