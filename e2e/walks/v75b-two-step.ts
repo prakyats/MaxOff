@@ -5,7 +5,6 @@ import {
   expect,
   type Locator,
   type Page,
-  type Response,
   test,
   type TestInfo,
 } from "@playwright/test";
@@ -86,16 +85,24 @@ export async function fromOffToOff(
   const signIn = async (screen: Page, when: string, next?: string) => {
     const nth = (signIns += 1);
     const start = performance.now();
-    const answers: string[] = [];
-    const hear = (answer: Response) => {
-      if (answer.request().method() !== "POST" || new URL(answer.url()).pathname !== "/login")
-        return;
-      answers.push(`${answer.status()} at ${Math.round(performance.now() - start)} ms`);
+    let answered = "nothing";
+    // The answer first, however long the server takes (up to 5 s after a quiet spell, on `main` too: the log has its
+    // time); from there the page is judged as everywhere else.
+    const pressAndHear = async (target: Locator) => {
+      const answer = screen.waitForResponse(
+        (one) => one.request().method() === "POST" && new URL(one.url()).pathname === "/login",
+      );
+      await press(target);
+      answered = `${(await answer).status()} at ${Math.round(performance.now() - start)} ms`;
     };
-    screen.on("response", hear);
     try {
-      await enterPassword(screen, ADMIN.email, password, { ...(next ? { next } : {}), press });
-      say(`sign-in ${nth} (${when}): ${Math.round(performance.now() - start)} ms`);
+      await enterPassword(screen, ADMIN.email, password, {
+        ...(next ? { next } : {}),
+        press: pressAndHear,
+      });
+      say(
+        `sign-in ${nth} (${when}): answered ${answered}, in at ${Math.round(performance.now() - start)} ms`,
+      );
     } catch (error) {
       // What a person would read there: the form's own line and its button, and whether it still came.
       const form = async () =>
@@ -106,11 +113,9 @@ export async function fromOffToOff(
       const read = await form();
       await screen.waitForTimeout(10_000);
       say(`sign-in ${nth} (${when}) stayed on /login: ${read}`);
-      say(`the server answered: ${answers.join(", ") || "nothing"}`);
+      say(`the server answered: ${answered}`);
       say(`10 s later: ${new URL(screen.url()).pathname}, ${await form()}`);
       throw error;
-    } finally {
-      screen.off("response", hear);
     }
   };
   try {
