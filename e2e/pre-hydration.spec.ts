@@ -456,7 +456,14 @@ test.describe("a tap on the calendar before its script is live is held, never lo
   });
 });
 
-const OPENERS: { role: "staff" | "admin"; path: string; mark: string; dialog: string }[] = [
+const OPENERS: {
+  role: "staff" | "admin" | "owner";
+  path: string;
+  mark: string;
+  dialog: string;
+  /** A row's ⋯ is a menu on a laptop and opens the row's sheet on a phone. */
+  only?: "laptop" | "phone";
+}[] = [
   {
     role: "staff",
     path: "/leave/extra-work",
@@ -473,11 +480,23 @@ const OPENERS: { role: "staff" | "admin"; path: string; mark: string; dialog: st
   { role: "staff", path: "/leave", mark: "request-leave", dialog: '[role="dialog"]' },
   { role: "admin", path: "/tasks", mark: "new-task", dialog: '[data-slot="task-form-dialog"]' },
   // v7.0: the phone's More and Me's Sign out were lost too (found by the calm Approvals' builder).
-  { role: "admin", path: "/today", mark: "more", dialog: '[data-slot="more-sheet"]' },
+  {
+    role: "admin",
+    path: "/today",
+    mark: "more",
+    dialog: '[data-slot="more-sheet"]',
+    only: "phone",
+  },
   { role: "staff", path: "/me", mark: "sign-out", dialog: '[role="alertdialog"]' },
+  // Every ⋯, once in the shared menu button (24 Dec 2026: People's did nothing in the first moment).
+  { role: "owner", path: "/people", mark: "menu", dialog: '[role="menu"]', only: "laptop" },
+  { role: "owner", path: "/people", mark: "card-more", dialog: '[role="dialog"]', only: "phone" },
+  // A menu whose code comes after the page: its stand-in button (`menuStandIn`; a task's and a project's ⋯ too).
+  { role: "owner", path: "/calendar", mark: "calendar-show", dialog: '[role="menu"]' },
+  { role: "staff", path: "/leave", mark: "theme-menu", dialog: '[role="menu"]', only: "laptop" },
 ];
 
-for (const role of ["staff", "admin"] as const) {
+for (const role of ["staff", "admin", "owner"] as const) {
   test.describe(`a tap on a first screen's opener before its script is live is held, never lost (${role})`, () => {
     // main CI 46811816327 (2 Dec 2026): "Add note" tapped in the gap before its chunk hydrated
     // did nothing, so its dialog never came (extra-work.spec:62); likewise Request leave in the
@@ -500,12 +519,10 @@ for (const role of ["staff", "admin"] as const) {
       };
     }
 
-    for (const { path, mark, dialog } of OPENERS.filter((opener) => opener.role === role)) {
-      test(`"${mark}": tapped before hydration, its dialog still opens`, async ({
-        page,
-        isMobile,
-      }) => {
-        test.skip(mark === "more" && !isMobile, "the phone's bar");
+    for (const { path, mark, dialog, only } of OPENERS.filter((opener) => opener.role === role)) {
+      test(`"${mark}": tapped before hydration, its dialog still opens`, async ({ page }, info) => {
+        const phone = info.project.name.startsWith("mobile");
+        test.skip(only !== undefined && (only === "phone") !== phone, `on a ${only}`);
         const release = await beforeHydration(page, path);
         // By its mark, not its role: once the dialog is open the page behind it leaves the tree.
         const opener = page.locator(`[data-hold-tap^="${mark.split(":")[0]}"]:visible`).first();

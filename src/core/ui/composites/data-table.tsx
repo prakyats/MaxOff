@@ -26,6 +26,7 @@ import {
 
 import { cn } from "@/core/lib/utils";
 import { ICONS } from "@/core/ui/icons";
+import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
@@ -502,6 +503,9 @@ function MobileCards<TData>({
                     onClick={() => setOpenId(row.id)}
                     aria-label={card.moreLabel?.(row.original) ?? "More"}
                     data-slot="data-card-more"
+                    // It only opens the row's sheet: a tap before the page works is kept (§14.2 l).
+                    data-hold-tap={`card-more:${row.id}`}
+                    ref={markLive}
                     className="pressable focus-visible:ring-ring text-muted-foreground relative z-10 flex w-11 shrink-0 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset"
                   >
                     <ICONS.more className="size-5" aria-hidden />
@@ -520,6 +524,8 @@ function MobileCards<TData>({
                 <button
                   type="button"
                   onClick={() => setOpenId(row.id)}
+                  data-hold-tap={`card:${row.id}`}
+                  ref={markLive}
                   className={cn(
                     "pressable-row",
                     "focus-visible:ring-ring flex w-full flex-wrap items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
