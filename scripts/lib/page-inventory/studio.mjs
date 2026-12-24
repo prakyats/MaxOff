@@ -37,6 +37,9 @@ const TEAM = /** @type {const} */ ([
   ["onTimeToo", "Ojas Mhatre", "staff"],
   ["noSignal", "Parth Kunder", "staff"],
   ["lateCleared", "Reva Salian", "staff"],
+  // Invited and not here yet; and one who leaves the team (`days.mjs`, once their leave is booked).
+  ["invited", "Sahil Tendulkar", "staff"],
+  ["left", "Urvi Hegde", "staff"],
 ]);
 
 /** What is written by nobody in particular is written in the Owner's name. */
@@ -74,8 +77,8 @@ export async function makeStudio(stack, tag = process.hrtime.bigint().toString(3
       email: people[key]?.email ?? `inventory-${key.toLowerCase()}-${tag}@maxoff.local`,
       phone: `98450${String(20_000 + index * 137)}`,
       role,
-      status: "active",
-      joined_at: joined,
+      status: key === "invited" ? "invited" : "active",
+      joined_at: key === "invited" ? null : joined,
       // Two of the leads have none: a page says so.
       job_title_id: role === "staff" ? titles[index % titles.length]?.id : null,
     })),
@@ -97,7 +100,7 @@ export async function makeStudio(stack, tag = process.hrtime.bigint().toString(3
 
 /** Last month and this month until yesterday, a plain working day each: what the reports count. */
 export async function makePast(/** @type {Studio} */ { db, ids }) {
-  const people = TEAM.map(([key]) => key).filter((key) => key !== "owner");
+  const people = TEAM.map(([key]) => key).filter((key) => key !== "owner" && key !== "invited");
   /** @type {Row[]} */
   const days = [];
   for (let back = 1; back <= 60; back += 1) {

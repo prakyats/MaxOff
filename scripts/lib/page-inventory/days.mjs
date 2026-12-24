@@ -319,6 +319,18 @@ export async function makeDays(studio, { missed }) {
     })
     .catch(missed("leave asked for today"));
 
+  // Somebody whose leave stands in the calendar, and who has left the team since.
+  await booked({
+    member_id: ids.left,
+    type: "leave",
+    start_date: istDay(-6),
+    end_date: istDay(-5),
+    reason: "House move",
+  }).catch(missed("leave of somebody who left"));
+  await db
+    .rpc(owner, "member_deactivate", { member_id: ids.left, reason: "Moved to Pune" })
+    .catch(missed("somebody who left"));
+
   // ── Extra work and claims ────────────────────────────────────────────────────────────────────────
   const extra = (
     /** @type {string} */ kind,
