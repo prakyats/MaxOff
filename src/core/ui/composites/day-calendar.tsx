@@ -100,7 +100,11 @@ export function DayCalendar({
                   // a 44 px cell; 12 px from `sm` up. Words never break mid-word.
                   // eslint-disable-next-line maxoff/design-tokens -- owner-approved 10 px exception (8 Dec 2026)
                   "max-w-full min-w-0 text-[10px] sm:text-xs",
-                  day.status === "late" ? "tabular-nums" : "text-muted-foreground",
+                  day.status === "late"
+                    ? "tabular-nums"
+                    : day.status === "in"
+                      ? "text-day-in"
+                      : "text-muted-foreground",
                 )}
               >
                 {day.word}
