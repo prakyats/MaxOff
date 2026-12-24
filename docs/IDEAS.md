@@ -554,3 +554,7 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **24 Dec 2026, from v7.2's look at large text (not built; on main too), a phone set to 200 %:**
   1. **A message's icon lies over its first letter**, and its words stay small (the toasts, everywhere).
   2. **"Live" and "Not decided" run a few pixels past their day's box** in End of day's and a person's calendar.
+
+## Soft, v4.26.0 (24 Dec 2026)
+- **The laptop's styles wait for no phone:** `soft.css` and the `soft:` classes are 6 KB of the one stylesheet, so a phone reads them too (first paint 10 to 30 ms later on a phone made six times slower, until the file is stored). A file of its own with the laptop's `media` would take that away.
+- **A task's title of 32 to 48 letters** takes two lines at 1280 px in Soft (36 px letters) while its loading outline draws one, so the page moves down 42 px as the task comes in. Without Soft the same happens from about 48 letters. The list that opens the task knows the title: the outline could take its line count from there.
