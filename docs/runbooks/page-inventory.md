@@ -123,6 +123,8 @@ files anybody can read, `owner`, `admin` and `crew` at 1280 and 375 px.
   two minutes on two processors.
 - **What it keeps out of the lists:** the build's own name ("Version <build>") and all data. The database's scheduled jobs
   are off while it reads, since they send alerts every five minutes; they are on again afterwards.
+- **A few lines change with the weekday alone:** "Launch film master" and "Lamp reel four" stand under "This week" or
+  "Later". The test takes both; in a diff they mean nothing.
 - **What it leaves to the whole comparison:** what stands behind every other button (sheets, dialogs, tabs, pickers);
   the other states of a task (new, late, on hold, sent back, cancelled…), of a client and of a project; the empty pages and
   the other days (scenes); other counts and fewer rows. So a big change of a screen still gets `scripts/page-inventory.sh`.
