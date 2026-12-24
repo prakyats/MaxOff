@@ -13,10 +13,10 @@ import {
 } from "@/modules/client-work";
 import { ItemList, type ItemListFilter } from "@/modules/client-work/components/item-list";
 
-import { loadPeople } from "../[id]/client";
+import { loadPeople } from "../../[id]/client";
 
-import { ITEMS_ORIGINS } from "./back";
-import { itemsHelp } from "./copy";
+import { ITEMS_ORIGINS } from "../back";
+import { itemsHelp } from "../copy";
 
 export const metadata: Metadata = { title: "All deliverables" };
 

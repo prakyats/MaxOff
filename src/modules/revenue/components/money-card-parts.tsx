@@ -1,5 +1,6 @@
 import { formatRupees } from "@/core/lib/rupees";
-import { Fact, FactLine } from "@/core/ui/composites/fact-line";
+import { Fact, FactLine, FactLineSkeleton } from "@/core/ui/composites/fact-line";
+import { GhostWords } from "@/core/ui/composites/ghost-words";
 import { LANDING_CELLS, LandingBar, LandingCell } from "@/core/ui/composites/landing-card";
 import { Button } from "@/core/ui/primitives/button";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
@@ -177,11 +178,43 @@ function MaskedCells() {
   );
 }
 
-/** The card's body on a loading screen: the masked boxes exactly (no figure), nothing to tap. */
+/** The card's body on a loading screen: the masked boxes exactly, a grey bar for every word. */
 export function MoneyFiguresSkeleton({ month }: { month: string }) {
   return (
-    <div inert>
-      <MoneyFigures month={month} totals={null} shown={false} />
+    <div aria-hidden className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <div className={HERO}>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm">
+              <strong className="text-xl leading-7 font-semibold tabular-nums">
+                <GhostWords>{MASKED_AMOUNT}</GhostWords>
+              </strong>{" "}
+              <GhostWords>{`of ${MASKED_AMOUNT}`}</GhostWords>
+            </p>
+            <p className="text-sm">
+              <GhostWords>{`Revenue achieved · ${month}`}</GhostWords>
+            </p>
+          </div>
+          <Skeleton className="h-11 w-15 shrink-0 rounded-lg md:h-8" />
+        </div>
+        <LandingBar slot="loading-bar" share={0} />
+      </div>
+      <FactLineSkeleton
+        words={[`${MASKED_AMOUNT} on hold`, "• not priced"]}
+        className="-mt-1.5 gap-x-4 text-xs md:hidden"
+      />
+      <div className={LANDING_CELLS}>
+        <LandingCell
+          slot="loading-cell"
+          figure={<GhostWords>{MASKED_AMOUNT}</GhostWords>}
+          label={<GhostWords>On hold</GhostWords>}
+        />
+        <LandingCell
+          slot="loading-cell"
+          figure={<GhostWords>•</GhostWords>}
+          label={<GhostWords>Not priced</GhostWords>}
+        />
+      </div>
     </div>
   );
 }

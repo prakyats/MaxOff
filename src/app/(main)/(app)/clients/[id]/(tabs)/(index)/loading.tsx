@@ -1,13 +1,14 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { FactRowSkeleton, FactRowsSkeleton } from "@/core/ui/composites/fact-row";
 import { ListRows } from "@/core/ui/composites/list-row";
 import { SectionHeadingSkeleton } from "@/core/ui/composites/page-section";
 import { WorkRowsSkeleton } from "@/core/ui/composites/work-row";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 
 import { ClientDeliverablesSkeleton } from "@/modules/reports";
 
-import { WORK_COLUMNS_CLASS, WORK_ROWS_SHOWN } from "../shape";
+import { WORK_COLUMNS_CLASS, WORK_ROWS_SHOWN } from "../../shape";
 
 /**
  * A client's Work (the calm Clients, owner 23 Dec 2026) traced under the layout's header and tabs, which
@@ -17,10 +18,13 @@ import { WORK_COLUMNS_CLASS, WORK_ROWS_SHOWN } from "../shape";
  * column: the contact with Call, and the last list, the month and the tasks, with Revenue for the Owner
  * alone (the page's own checks; the outline never names money to anyone else).
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const owner = member?.role === "owner";
-  const money = member !== null && can(member.role, "finance.view");
+export default function Loading() {
+  return <ByRole outline={WorkOutline} roles={["owner", "admin"]} />;
+}
+
+function WorkOutline({ role }: { role: ShellRole }) {
+  const owner = role === "owner";
+  const money = can(role, "finance.view");
   return (
     <div
       role="status"

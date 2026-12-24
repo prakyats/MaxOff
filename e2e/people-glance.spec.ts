@@ -191,8 +191,12 @@ for (const role of ["owner", "admin"] as const) {
         const html = await (await context.request.get("/people")).text();
         const outline = html.indexOf('aria-label="Loading People"');
         expect(outline, "the outline is in the page").toBeGreaterThan(-1);
-        const shown = html.indexOf("$RC(", outline);
-        expect(html.slice(outline, shown), "no part of it comes later").not.toContain("$RS(");
+        // It stands in the first piece itself since 24 Dec 2026 (no other loading screen around it): whole,
+        // before whatever follows in a hidden box of its own.
+        const later = html.indexOf('<div hidden id="S:');
+        const rows =
+          html.slice(outline, later === -1 ? undefined : later).split("loading-row").length - 1;
+        expect(rows, "all its rows, and nothing of it comes later").toBeGreaterThanOrEqual(8);
       }
     } finally {
       await context.close();

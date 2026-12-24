@@ -1,0 +1,177 @@
+import { type Page } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
+
+import {
+  holdReads,
+  hydrated,
+  ownSession,
+  type SessionRole,
+  storageStateFor,
+  USERS,
+} from "./helpers";
+
+/**
+ * The first moment of a screen (24 Dec 2026, ARCHITECTURE §14.1): the page's own outline is the first
+ * thing there, never a bare "Loading" nor another page's outline.
+ *
+ * - **A cold opening.** React sends the outermost loading screen with the first piece and, once that is
+ *   painted, waits 300 ms before it shows what stands inside it. So nothing may stand around the page's
+ *   own outline. Its data is held here, so the outline stays.
+ * - **A tap inside the app, to a page never fetched ahead.** The outline waits for nothing: with the
+ *   member's own row held, it is there all the same.
+ */
+
+type Screen = {
+  role: SessionRole;
+  path: string;
+  /** Its own outline, and the part of it that comes first when that isn't it. */
+  own: string;
+  first?: string;
+  /** A read only this page makes: held, so the outline stays. */
+  hold: string;
+  /** Where it is tapped from, and the read that brings the member's row there. */
+  from?: string;
+  row?: string;
+  /** On a phone the link is behind More. */
+  laptopTap?: boolean;
+};
+
+const MEMBER_ROW = "/rest/v1/members";
+/** Today and My Day read the day too, so the row comes with it. */
+const MEMBER_ROW_AND_DAY = "/rest/v1/rpc/session_early";
+
+const SCREENS: readonly Screen[] = [
+  {
+    role: "owner",
+    path: "/today",
+    own: "loading-today",
+    hold: "/rest/v1/rpc/deliverables_behind",
+    from: "/tasks",
+    row: MEMBER_ROW_AND_DAY,
+  },
+  { role: "owner", path: "/tasks", own: "loading-tasks", hold: "/rest/v1/tasks", from: "/today" },
+  {
+    role: "owner",
+    path: "/reports/people",
+    own: "loading-people-report",
+    first: "loading-people-route",
+    hold: "/rest/v1/rpc/report_people_v2",
+  },
+  {
+    role: "owner",
+    path: "/settings/drive",
+    own: "loading-drive",
+    first: "loading-state",
+    hold: "/rest/v1/rpc/drive_status",
+    from: "/settings",
+  },
+  {
+    role: "admin",
+    path: "/reports",
+    own: "loading-admin-reports",
+    hold: "/rest/v1/rpc/report_my_client_board",
+    from: "/today",
+    laptopTap: true,
+  },
+  {
+    role: "admin",
+    path: "/approvals",
+    own: "loading-approvals",
+    hold: "/rest/v1/tasks",
+    from: "/today",
+  },
+  {
+    role: "admin",
+    path: "/leave/attendance",
+    own: "loading-leave-pager",
+    hold: "/rest/v1/rpc/working_day_rule",
+    from: "/leave",
+  },
+  {
+    role: "staff",
+    path: "/my-day",
+    own: "loading-my-day",
+    hold: "/rest/v1/rpc/own_week",
+    from: "/tasks",
+    row: MEMBER_ROW_AND_DAY,
+  },
+  { role: "staff", path: "/tasks", own: "loading-tasks", hold: "/rest/v1/tasks", from: "/my-day" },
+  {
+    role: "staff",
+    path: "/leave/expenses",
+    own: "loading-own-claims",
+    hold: "/rest/v1/expense_claims",
+  },
+];
+
+/** Every loading screen `main` has held since the document began, in order: its name, or "bare". */
+const watchOutlines = () => {
+  const seen: string[] = [];
+  Object.assign(window, { __outlines: seen });
+  const look = () => {
+    for (const each of document.querySelectorAll("main [aria-busy='true']")) {
+      const name =
+        (each.hasAttribute("data-late") ? "bare" : null) ??
+        each.getAttribute("data-slot") ??
+        each.getAttribute("aria-label") ??
+        (each.textContent?.trim() === "Loading" ? "bare" : "unnamed");
+      // React parks a late piece in a hidden box before it puts it in place.
+      if (each.closest("[hidden]") === null && !seen.includes(name)) seen.push(name);
+    }
+  };
+  new MutationObserver(look).observe(document, { childList: true, subtree: true });
+};
+const outlines = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __outlines: string[] }).__outlines);
+
+test.describe.configure({ mode: "parallel" });
+
+for (const { role, path, own, first = own, hold, from, row = MEMBER_ROW, laptopTap } of SCREENS) {
+  test.describe(`${role} ${path}`, () => {
+    test.use({ storageState: storageStateFor(role) });
+
+    test(`a cold opening: its own outline is the first thing there`, async ({ page }) => {
+      const session = await ownSession(page, USERS[role].email, USERS[role].password);
+      const held = await holdReads(hold, session);
+      try {
+        await page.addInitScript(watchOutlines);
+        await page.goto(path, { waitUntil: "commit" });
+        await expect(page.locator(`main [data-slot="${own}"]:visible`).first()).toBeVisible();
+        const seen = await outlines(page);
+        expect(seen, "never a bare Loading").not.toContain("bare");
+        // An outline with no box of its own marked busy says nothing here; another page's would.
+        if (seen.length > 0) expect(seen[0], `in order: ${seen.join(", ")}`).toBe(first);
+      } finally {
+        held.release();
+      }
+    });
+
+    if (from === undefined) return;
+    test(`from ${from}, never fetched ahead: its outline waits for nobody's row`, async ({
+      page,
+    }, info) => {
+      test.skip(
+        laptopTap === true && info.project.name.startsWith("mobile"),
+        "on a phone its link is behind More",
+      );
+      const session = await ownSession(page, USERS[role].email, USERS[role].password);
+      await page.route("**/*", (route) => {
+        const headers = route.request().headers();
+        return headers["next-router-prefetch"] || headers["next-router-segment-prefetch"]
+          ? route.abort()
+          : route.fallback();
+      });
+      await page.goto(from);
+      await hydrated(page);
+      const held = await holdReads(row, session);
+      try {
+        await page.locator(`a[href="${path}"]:visible`).first().click();
+        await expect(page.locator(`main [data-slot="${own}"]:visible`).first()).toBeVisible();
+        expect(held.caught(), "the page itself waits for the member's row").toBe(true);
+      } finally {
+        held.release();
+      }
+    });
+  });
+}

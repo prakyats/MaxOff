@@ -1,12 +1,14 @@
 import { type ReactNode, Suspense } from "react";
 
+import { getCurrentMember } from "@/core/auth/server";
 import { startEarly } from "@/core/lib/start-early";
 import { can } from "@/core/permissions";
-import { requirePermission } from "@/core/permissions/server";
 import { DetailHeader } from "@/core/ui/composites/page-header";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
+import { TabPages } from "@/core/ui/motion/after-first";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { addISTDays, todayIST } from "@/core/time";
+import { RoleSwitch } from "@/core/ui/shell/viewer-role";
 import {
   getTodayPeople,
   PersonTodayLine,
@@ -53,7 +55,8 @@ function backFor(id: string) {
  * Deactivate and the rest, owner decision 2026-09-25). For the Owner, the person's today sits in
  * one line above the tabs (6.2: state, start and end, overtime; Kickoff 6 decision 7).
  *
- * It awaits only the route's id and the viewer (already read for the shell): the header is drawn
+ * It awaits only the route's id: who may open a person is decided by each part and page itself
+ * (`loadPerson`: `team.view`), and what differs by role is the shell's to show (`RoleSwitch`). The header is drawn
  * at once with its back control, and only its name, job title, status and ⋯ stream in, the name and ⋯
  * behind a skeleton of themselves; the today line and tabs stream behind theirs (the tab bar's for
  * the Owner, who nearly always gets one). So a drill-down from People paints this screen's shape
@@ -67,16 +70,22 @@ export default async function PersonLayout({
   children: ReactNode;
   params: Promise<{ id: string }>;
 }) {
-  const [{ id }, viewer] = await Promise.all([params, requirePermission("team.view")]);
+  const { id } = await params;
   // The Owner's today line reads the board (`cache()`d): started with the header's reads.
-  if (can(viewer.role, "attendance.view_all")) startEarly(getTodayPeople());
   // So are the days they are asked to stay (v7.2): the ⋯ and the line under today share one read.
-  if (can(viewer.role, "attendance.decide")) startEarly(readStay(id));
-  const hasMenu = can(viewer.role, "activity.view_all") || can(viewer.role, "team.manage");
+  const started = <T,>(
+    permission: "attendance.view_all" | "attendance.decide",
+    read: () => Promise<T>,
+  ) =>
+    startEarly(
+      getCurrentMember().then((viewer) => (viewer && can(viewer.role, permission) ? read() : null)),
+    );
+  started("attendance.view_all", getTodayPeople);
+  started("attendance.decide", () => readStay(id));
   return (
     <>
       <Suspense fallback={null}>
-        <RecordReadReceipt entity="members" id={id} />
+        <PersonReceipt id={id} />
       </Suspense>
       {/* FINAL 6 / PP-person-1: back · name · status chip (unless active), then the History clock (the Owner's:
           the audit log is his to read) and ⋯. The history is read only when it opens.
@@ -109,16 +118,19 @@ export default async function PersonLayout({
           </Suspense>
         }
         menu={
-          hasMenu ? (
-            <>
-              {can(viewer.role, "activity.view_all") ? <PersonHistoryButton memberId={id} /> : null}
-              {can(viewer.role, "team.manage") ? (
-                <Suspense fallback={<Skeleton aria-hidden className="size-11 rounded-lg" />}>
-                  <PersonMenuFor id={id} />
-                </Suspense>
-              ) : null}
-            </>
-          ) : undefined
+          <RoleSwitch
+            variants={{
+              owner: (
+                <>
+                  <PersonHistoryButton memberId={id} />
+                  <Suspense fallback={<Skeleton aria-hidden className="size-11 rounded-lg" />}>
+                    <PersonMenuFor id={id} />
+                  </Suspense>
+                </>
+              ),
+              admin: null,
+            }}
+          />
         }
         // Two header buttons (History and ⋯) beside the bell, as on the task page: at very large
         // text the bell wraps to a second row rather than pushing the bar past the screen's edge.
@@ -126,19 +138,30 @@ export default async function PersonLayout({
       />
       <Suspense
         fallback={
-          can(viewer.role, "attendance.view_all") ? (
-            <>
-              <PersonTodayLineSkeleton />
-              <TabsSkeleton />
-            </>
-          ) : null
+          <RoleSwitch
+            variants={{
+              owner: (
+                <>
+                  <PersonTodayLineSkeleton />
+                  <TabsSkeleton />
+                </>
+              ),
+              admin: null,
+            }}
+          />
         }
       >
         <PersonViews id={id} />
       </Suspense>
-      {children}
+      <TabPages>{children}</TabPages>
     </>
   );
+}
+
+/** Their alerts about the person count as read once they may open the page (`loadPerson`), never before. */
+async function PersonReceipt({ id }: { id: string }) {
+  await loadPerson(id);
+  return <RecordReadReceipt entity="members" id={id} />;
 }
 
 /** The header's parts that need the person: one `loadPerson` read (`cache()`d) for all of them. */
@@ -161,6 +184,7 @@ async function PersonStatus({ id }: { id: string }) {
 
 async function PersonMenuFor({ id }: { id: string }) {
   const { viewer, person } = await loadPerson(id);
+  if (!can(viewer.role, "team.manage")) return null;
   const stay = staysHere(viewer, person) ? await readStay(id) : null;
   return (
     <PersonMenuWithStay

@@ -4,6 +4,7 @@ import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { TabPages } from "@/core/ui/motion/after-first";
 import { type CompBalance, readOwnCompLeave } from "@/modules/leave";
 import { RequestLeaveButton } from "@/modules/leave/components/request-leave-button";
 
@@ -32,18 +33,19 @@ export default async function LeaveLayout({ children }: { children: ReactNode })
   // The balance and the dates are one read (v2.0 X3, `own_comp_leave()`), shared with the page.
   const ownBalance = readOwnCompLeave();
   ownBalance.catch(() => undefined);
-  const viewer = await getCurrentMember();
   // The Owner (no `attendance.self`) never opens these routes, so the promise is only made for
   // someone who marks attendance; a failed read is caught here, so it is never an unobserved
   // rejection, and the form then offers no comp leave (the database is the rule either way).
   // The working days the form may offer for comp leave come with it (3b review); without them
   // the form falls back to a plain date field.
-  const balance =
-    viewer && can(viewer.role, "attendance.self")
-      ? ownBalance
-          .then(({ balance: own, dates }): CompBalance => (dates ? { ...own, dates } : own))
-          .catch(() => NO_COMP_BALANCE)
-      : Promise.resolve(NO_COMP_BALANCE);
+  // Never waited for here: the header and the tabs stand with the tap.
+  const balance = getCurrentMember()
+    .then(async (viewer): Promise<CompBalance> => {
+      if (!viewer || !can(viewer.role, "attendance.self")) return NO_COMP_BALANCE;
+      const { balance: own, dates } = await ownBalance;
+      return dates ? { ...own, dates } : own;
+    })
+    .catch(() => NO_COMP_BALANCE);
   return (
     <>
       {/* No sentence under the title (owner 23 Dec 2026): Help says it, and a phone's ⓘ. */}
@@ -53,7 +55,7 @@ export default async function LeaveLayout({ children }: { children: ReactNode })
         actions={<RequestLeaveButton today={todayIST()} balance={balance} />}
       />
       <LeaveTabs tabs={LEAVE_TABS} label="Attendance" />
-      {children}
+      <TabPages>{children}</TabPages>
     </>
   );
 }

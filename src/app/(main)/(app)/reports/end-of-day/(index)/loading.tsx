@@ -6,8 +6,8 @@ import { istWeekday, todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import { END_OF_DAY_DESCRIPTION } from "./copy";
-import { EodCalendarLegend, EOD_WEEKDAYS } from "./eod-key";
+import { END_OF_DAY_DESCRIPTION } from "../copy";
+import { EodCalendarLegend, EOD_WEEKDAYS } from "../eod-key";
 import {
   EOD_CALENDAR_CLASS,
   EOD_CALENDAR_PLACES,
@@ -23,7 +23,7 @@ import {
   EOD_PAGER_CLASS,
   EOD_ROW_CLASS,
   EOD_WEEKDAY_CLASS,
-} from "./list-row";
+} from "../list-row";
 
 /**
  * Reports → End of day, traced (§14.1) in the page's own geometry (`list-row.ts`): the header with

@@ -1,7 +1,8 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 
 import { requestsDescription } from "./copy";
 
@@ -9,15 +10,15 @@ import { requestsDescription } from "./copy";
  * Suggested tasks as they render (4.6), traced (ARCHITECTURE §14.1): the header with the page's
  * line for this viewer (and "Suggest a task" for whoever suggests, the FAB on a phone), then
  * "Waiting": two suggestions, each a title over its byline, a line of details and the row of
- * buttons, in one bordered list. The `(app)` layout already read the member (`cache()`), so
- * asking costs no query.
+ * buttons, in one bordered list.
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const suggests = member !== null && can(member.role, "task_requests.create");
-  const description = requestsDescription(
-    member !== null && can(member.role, "task_requests.decide"),
-  );
+export default function Loading() {
+  return <ByRole outline={RequestsOutline} />;
+}
+
+function RequestsOutline({ role }: { role: ShellRole }) {
+  const suggests = can(role, "task_requests.create");
+  const description = requestsDescription(can(role, "task_requests.decide"));
   return (
     <>
       <PageHeader

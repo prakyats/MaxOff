@@ -148,7 +148,10 @@ export function PageHeader({
           </div>
           {help ? <HelpSheet title={title}>{help}</HelpSheet> : null}
           {description ? (
-            <p className="text-muted-foreground mt-1 hidden text-sm md:block">{description}</p>
+            // Empty where only another role has a line (a client's header): no height then.
+            <p className="text-muted-foreground mt-1 hidden text-sm md:block md:empty:hidden">
+              {description}
+            </p>
           ) : null}
         </div>
 
@@ -165,7 +168,11 @@ export function PageHeader({
         ) : null}
 
         {menu || history ? (
-          <div data-slot="page-menu" className="flex shrink-0 items-center md:order-last">
+          // Empty where only another role has a menu (a person's page): no box, no gap.
+          <div
+            data-slot="page-menu"
+            className="flex shrink-0 items-center empty:hidden md:order-last"
+          >
             {history}
             {menu}
           </div>

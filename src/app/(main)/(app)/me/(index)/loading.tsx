@@ -1,19 +1,20 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { cn } from "@/core/lib/utils";
 import { can } from "@/core/permissions";
 import { PageLoading } from "@/core/ui/composites/loading-state";
 import { Card } from "@/core/ui/primitives/card";
 import { Separator } from "@/core/ui/primitives/separator";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 
-import { GUIDE_LINE, ME_DESCRIPTION } from "./copy";
+import { GUIDE_LINE, ME_DESCRIPTION } from "../copy";
 
 /**
  * Traces `page.tsx` row for row (ARCHITECTURE §14.1): who you are (the 40 px photo, the name and the
  * role), Attendance and Claims for whoever marks attendance, Notifications / Two-step sign-in
  * / Theme, How MaxOff works / Your information / Reload app, the red outline "Sign out of
  * this device" and the version. "Your freelancers" is not drawn: few coordinate one, and the screen
- * cannot know who does before the page reads it. Same member check as `my-day/loading.tsx`.
+ * cannot know who does before the page reads it.
  *
  * Every column beside something else is `min-w-0`, as the page's is (3c review, CI red on /me at
  * 200%): a flex or grid column with no minimum takes its widest bar as its own minimum.
@@ -63,9 +64,12 @@ function Unseen({ children, className }: { children: string; className?: string 
   );
 }
 
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const ownPages = member !== null && can(member.role, "attendance.self");
+export default function Loading() {
+  return <ByRole outline={MeOutline} />;
+}
+
+function MeOutline({ role }: { role: ShellRole }) {
+  const ownPages = can(role, "attendance.self");
   return (
     <PageLoading title="Me" description={ME_DESCRIPTION} shape="detail">
       <div

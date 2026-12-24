@@ -1,7 +1,8 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 import { DayColumns, ThisWeekSkeleton } from "@/modules/dashboards";
 import { TaskRowsSkeleton, TaskSectionHeadingSkeleton } from "@/modules/tasks";
 
@@ -17,13 +18,15 @@ import { OwnerTasksSkeleton } from "./owner-tasks";
  * rows, each row with its third line (who is with them, what to hand in), and the links, in the
  * page's own two columns from an 896 px content width; "This week" beside them is its heading and one
  * quiet line, as most weeks have neither a holiday nor their leave. In the `(list)` group so it never
- * wraps a task's page (the 2.9 rule). The `(app)` layout already read the member for this request
- * (`cache()`), so asking costs no query.
+ * wraps a task's page (the 2.9 rule).
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  if (member === null || !can(member.role, "tasks.create")) return <MyTasksLoading />;
-  const owner = member.role === "owner";
+export default function Loading() {
+  return <ByRole outline={TasksOutline} />;
+}
+
+function TasksOutline({ role }: { role: ShellRole }) {
+  if (!can(role, "tasks.create")) return <MyTasksLoading />;
+  const owner = role === "owner";
   return (
     <>
       <PageHeader

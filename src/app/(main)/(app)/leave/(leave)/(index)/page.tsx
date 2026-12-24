@@ -15,7 +15,7 @@ import {
 } from "@/modules/leave";
 import { OwnLeaveList } from "@/modules/leave/components/own-leave-list";
 
-import { LeavePager } from "../leave-nav";
+import { LeavePager } from "../../leave-nav";
 
 /** The Owner has no day: an old link opens the Owner's own screen (v7.5 G5). */
 const OWNER_INSTEAD = { owner: "/approvals" } as const;

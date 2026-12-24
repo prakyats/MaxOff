@@ -1,10 +1,11 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import {
   ApprovalGroupSkeleton,
   ApprovalListSkeleton,
 } from "@/core/ui/composites/approval-group-skeleton";
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 
 import { ApprovalColumns } from "./columns";
 
@@ -14,12 +15,14 @@ const DESCRIPTION = "Everything waiting for your decision, oldest first.";
  * One Approvals screen, grouped, no tabs (2.4), traced row for row. The Owner's (22 Dec 2026): in its
  * two columns, Attendance with its oldest three and "Show all", Leave, then Expenses and the Crew's
  * tasks, each a heading and one-line rows (`ApprovalListSkeleton`). An Admin's: the one group, the tasks
- * they check (4.5), its rows with two actions (`ApprovalGroupSkeleton`). The `(app)` layout already
- * resolved the member for this request (`cache()`), so asking costs no query.
+ * they check (4.5), its rows with two actions (`ApprovalGroupSkeleton`).
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const decides = member !== null && can(member.role, "attendance.decide");
+export default function Loading() {
+  return <ByRole outline={ApprovalsOutline} roles={["owner", "admin"]} />;
+}
+
+function ApprovalsOutline({ role }: { role: ShellRole }) {
+  const decides = can(role, "attendance.decide");
   return (
     <>
       <PageHeader

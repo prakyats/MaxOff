@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { TabPages } from "@/core/ui/motion/after-first";
 
 import { LeaveTabs, WORK_TABS } from "../leave-tabs";
 
@@ -19,7 +20,7 @@ export default function WorkLayout({ children }: { children: ReactNode }) {
     <>
       <PageHeader title="Claims" help={HELP} />
       <LeaveTabs tabs={WORK_TABS} label="Claims" />
-      {children}
+      <TabPages>{children}</TabPages>
     </>
   );
 }

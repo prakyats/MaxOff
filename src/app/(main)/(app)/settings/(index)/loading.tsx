@@ -1,8 +1,11 @@
 import { ChevronRightIcon } from "lucide-react";
 
-import { getCurrentMember } from "@/core/auth/server";
+import { ghostText } from "@/core/lib/ghost-text";
+import { GhostWords } from "@/core/ui/composites/ghost-words";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Badge } from "@/core/ui/primitives/badge";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 
 import {
   GROUP_HEADING_CLASS,
@@ -15,13 +18,13 @@ import {
   SETTINGS_LIST_CLASS,
   settingsDescription,
   settingsGroupsFor,
-} from "./list";
+} from "../list";
 
-/** Text kept in the layout but not shown: a pulsing bar the size of the words. */
+/** A pulsing bar the size of the words, without them: this outline goes to every role (`ByRole`). */
 function Unseen({ children }: { children: string }) {
   return (
     <span className="bg-muted inline-block max-w-full truncate rounded-md align-top text-transparent select-none motion-safe:animate-pulse">
-      {children}
+      {ghostText(children)}
     </span>
   );
 }
@@ -37,13 +40,15 @@ function PendingLine() {
 
 /**
  * Traces `page.tsx` row for row (ARCHITECTURE §14.1), from the classes the two share (`list.ts`):
- * the role's header line, then the role's groups (N3: the heading in its own words, unseen, then
+ * the role's header line, then the role's groups (N3: the heading as long as its words, then
  * the bordered list), each row its name over one line beside the chevron or the "Coming soon" pill,
  * then Help (PP-settings-2), the last group of the same grid.
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const role = member?.role ?? "admin";
+export default function Loading() {
+  return <ByRole outline={SettingsOutline} roles={["owner", "admin"]} />;
+}
+
+function SettingsOutline({ role }: { role: ShellRole }) {
   const description = settingsDescription(role);
 
   return (
@@ -56,20 +61,19 @@ export default async function Loading() {
         data-slot="loading-settings"
       >
         <div aria-hidden className={SETTINGS_LIST_CLASS}>
-          {settingsGroupsFor(role).map((group) => (
-            <section key={group.key}>
+          {settingsGroupsFor(role).map((group, index) => (
+            // By place: a key goes along too, and this outline goes to every role.
+            <section key={index}>
               <h2 className={GROUP_HEADING_CLASS}>
-                <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
-                  {group.label}
-                </span>
+                <GhostWords>{group.label}</GhostWords>
               </h2>
               <ul className={GROUP_LIST_CLASS}>
-                {group.sections.map((section) => (
-                  <li key={section.key}>
+                {group.sections.map((section, index) => (
+                  <li key={index}>
                     {/* The row inside the list item, as the page's link is: the item's divider
                         sits above the 64px row, not inside it. */}
                     <div className={SECTION_ROW_CLASS}>
-                      {/* The name, unseen, is a bar as wide as its words, at every width and text size. */}
+                      {/* The name is a bar as long as its words, at every width and text size. */}
                       <span className={SECTION_WORDS_CLASS}>
                         {section.ready ? (
                           <span className={SECTION_LABEL_CLASS}>
@@ -101,9 +105,7 @@ export default async function Loading() {
           ))}
           <section>
             <h2 className={GROUP_HEADING_CLASS}>
-              <span className="bg-muted rounded-md text-transparent select-none motion-safe:animate-pulse">
-                Help
-              </span>
+              <GhostWords>Help</GhostWords>
             </h2>
             <ul className={GROUP_LIST_CLASS}>
               <li>

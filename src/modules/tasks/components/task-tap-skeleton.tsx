@@ -136,8 +136,8 @@ function show(): void {
     );
     pushed = true;
   }
-  // A copy of the drawing, outside React: the router's commits (its last-resort `(app)` loading
-  // screen first, on the way to this one) unmount the screen tapped from, and this stays. Its
+  // A copy of the drawing, outside React: the router's commit unmounts the screen tapped
+  // from, and this stays. Its
   // links and buttons do nothing (`inert`): the real ones come with the task's own screen.
   const node = document.createElement("div");
   node.setAttribute("data-slot", "tap-skeleton");
@@ -307,8 +307,7 @@ function listen(): void {
  * that boundary: right after a cold reopen the row's prefetch may not have gone yet (the finger's
  * own leaves after the click), and a live update's `router.refresh()` empties what was
  * prefetched. Then the old screen stays up until the server answers (~3 s on a cold Worker in
- * CI), or the router shows the `(app)` group's last-resort loading screen and slides it in, and
- * the task's own skeleton waits for the slide to end (~0.4 s here).
+ * CI).
  *
  * So a plain tap on a link to a task's page (`taskTapTarget`) whose screen is not in the route
  * `TASK_TAP_SKELETON_AFTER_MS` later, while its navigation is under way (`html[data-nav-pending]`)
