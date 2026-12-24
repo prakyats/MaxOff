@@ -186,7 +186,8 @@ async function main() {
     url,
     publishableKey,
     session,
-    "task_types?archived_at=is.null&select=id&order=position.asc&limit=1",
+    // One whose tasks take files (Settings, Task types): any other has no Uploads.
+    "task_types?archived_at=is.null&has_handin=is.true&select=id&order=position.asc&limit=1",
   );
   if (!type) throw new Error("no task type on staging");
   // A deadline three days out for a throwaway test task, never a business date (ADR-0008 is about
@@ -213,7 +214,7 @@ async function main() {
 
   const browser = await chromium.launch();
   try {
-    // 2. Get upload link, on the app's own screen.
+    // 2. An upload link, on the app's own screen.
     const member = await browser.newContext({
       viewport: { width: 1280, height: 900 },
       permissions: ["clipboard-read", "clipboard-write"],
@@ -221,14 +222,14 @@ async function main() {
     await member.addCookies(await cookiesFor(url, publishableKey, session, new URL(base).hostname));
     const app = await member.newPage();
     await app.goto(`${base}/tasks/${taskId}`, { waitUntil: "networkidle" });
-    const card = app.locator('[data-slot="uploads-card"][data-live]');
-    await card.waitFor({ timeout: 30_000 });
-    await card.getByRole("button", { name: "Get upload link" }).click();
-    // The card shows the link masked; Copy link copies it whole (walk, 10 Dec 2026).
-    const copy = card.getByRole("button", { name: "Copy link" });
-    await copy.waitFor({ timeout: 30_000 });
-    await copy.click();
-    await card.getByRole("button", { name: "Copied" }).waitFor({ timeout: 10_000 });
+    const place = app.locator('[data-slot="uploads-place"]');
+    await place.waitFor({ timeout: 30_000 });
+    await place.locator('[data-slot="uploads-button"]').click();
+    const asked = app.locator('[data-slot="uploads-choice"]');
+    await asked.getByRole("button", { name: "Create an upload link" }).click();
+    // The address is never on screen: Copy link copies it, and the window closes once it has.
+    await asked.getByRole("button", { name: "Copy link" }).click({ timeout: 30_000 });
+    await asked.waitFor({ state: "hidden", timeout: 10_000 });
     const link = await app.evaluate(() => navigator.clipboard.readText());
     const token = new URL(link).hash.slice(1);
     mask(token);
@@ -326,19 +327,30 @@ async function main() {
     const foldered = rows.filter((row) => row.relative_path === "Day 1/CAM A").length;
     record("folder", foldered === 2, `${foldered} of 2 kept their folder`);
 
-    // 5. All files received, as the Owner (their own task: it completes).
+    // 5. The end of the link, from its place in the panel; then Mark done, its own step (the Owner's own
+    // task: it completes).
     await app.reload({ waitUntil: "networkidle" });
-    await card.waitFor({ timeout: 30_000 });
-    await app.locator('[data-slot="uploads-received"]').click();
-    const sheet = app.getByRole("alertdialog");
-    await sheet.getByRole("button", { name: /Received, mark Done|Files received/ }).click();
-    await app
-      .locator('[data-slot="uploads-card"][data-state="stopped"]')
-      .waitFor({ timeout: 30_000 });
-    record("all files received", true, "the link stopped");
+    await place
+      .locator('[data-slot="uploads-sender"]')
+      .getByRole("button")
+      .click({ timeout: 30_000 });
+    await app.locator('[data-slot="uploads-stop-link"]').click();
+    const question = app.getByRole("alertdialog");
+    await question.getByRole("button", { name: "Stop link", exact: true }).click();
+    await question.waitFor({ state: "hidden", timeout: 30_000 });
+    const { data: ended } = await service
+      .from("upload_links")
+      .select("stopped_at")
+      .eq("task_id", taskId);
+    record("Stop link", ended?.length === 1 && ended[0].stopped_at !== null, "the link stopped");
+    await asMember(url, publishableKey, session, "rpc/task_submit_done", {
+      method: "POST",
+      body: JSON.stringify({ task_id: taskId }),
+    });
+    record("Mark done", true, "the test task is complete");
   } finally {
     await browser.close();
-    // A run that failed before All files received must not leave a live staging link: stop it as
+    // A run that failed before Stop link must not leave a live staging link: stop it as
     // the Owner (review pass 2). Nothing is deleted; the test task stays.
     const { data: open } = await service
       .from("upload_links")
@@ -351,7 +363,7 @@ async function main() {
         body: JSON.stringify({ p_link_id: link.id }),
       }).catch(() => undefined);
     }
-    // A run that stopped before All files received leaves an open task in the Owner's Needs you:
+    // A run that stopped before Mark done leaves an open task in the Owner's Needs you:
     // cancel it (v4.5.1 G5), through the normal transition with a reason, never deleted. Only this
     // run's own task; a completed one (the usual end) is left as it is.
     const { data: task } = await service.from("tasks").select("state").eq("id", taskId).single();

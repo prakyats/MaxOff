@@ -324,6 +324,37 @@ export async function driveFileFacts(input: {
 }
 
 /**
+ * The file a finished upload made (v5.5; the upload link's rule since v4.5): its own session names it.
+ * When the session can't (Google forgets one after about a week), the id the browser heard is taken if
+ * Google shows it as this row's own file: its name in Drive, its size, its folder. Null: Google has no
+ * such file.
+ */
+export async function driveFinishedFile(input: {
+  service: ServiceSupabase;
+  orgId: string;
+  /** The session as the row keeps it; null when it has none any more. */
+  sealedSession: string | null;
+  recorded: RecordedFile;
+  browserDriveFileId: string;
+  fetchImpl: Fetch;
+  now: Date;
+}): Promise<FileFacts | null> {
+  const { sealedSession, recorded } = input;
+  const facts = (driveFileId: string) => driveFileFacts({ ...input, driveFileId });
+  // Asked together: the two agree on any ordinary call, so this adds no wait.
+  const [status, heard] = await Promise.all([
+    sealedSession
+      ? unsealSession(sealedSession).then((sessionUrl) =>
+          sessionStatus(input.fetchImpl, { sessionUrl, size: recorded.sizeBytes }),
+        )
+      : null,
+    facts(input.browserDriveFileId),
+  ]);
+  if (status?.state !== "complete") return isRecordedFile(heard, recorded) ? heard : null;
+  return heard?.id === status.file.id ? heard : facts(status.file.id);
+}
+
+/**
  * "Removed in Drive" (v4.5, Q7): what Drive says of each of these files, on the organisation's
  * connected account. A file whose check failed is left out (it is marked nothing); with no usable
  * connection nothing is checked at all.
@@ -347,9 +378,13 @@ export async function driveFilesSeen(input: {
 /**
  * What Drive holds under the id is not the file the row records: it was left alone. `gone`: the
  * account that held it has nothing there any more (deleted, or its 30 days in the trash are over).
+ * `otherAccount`: another Google account is connected now, so nothing is known about the file.
  */
 export class NotTheRecordedFileError extends Error {
-  constructor(readonly gone: boolean) {
+  constructor(
+    readonly gone: boolean,
+    readonly otherAccount = false,
+  ) {
     super(
       gone ? "The file is no longer in Drive." : "The file in Drive is not the one recorded here.",
     );
@@ -382,9 +417,8 @@ export async function driveSetTrashed(input: {
       const facts = await fileFacts(input.fetchImpl, connection.accessToken, input.driveFileId);
       const isIt = input.trashed ? isRecordedFile : isStillThatFile;
       if (!isIt(facts, input.recorded)) {
-        throw new NotTheRecordedFileError(
-          facts === null && connection.accountId === input.accountId,
-        );
+        const otherAccount = connection.accountId !== input.accountId;
+        throw new NotTheRecordedFileError(facts === null && !otherAccount, otherAccount);
       }
       await setTrashed(input.fetchImpl, connection.accessToken, {
         fileId: input.driveFileId,

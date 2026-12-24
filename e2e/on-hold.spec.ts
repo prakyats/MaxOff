@@ -317,6 +317,44 @@ test.describe("Crew on a held task", () => {
     expect(refused.message).toBe("INVALID_STATE");
     await removeTasksTitled(prefix);
   });
+
+  test("a hold that comes in while Mark done is open: the window keeps its note and says why it can't go; it never opens by itself later", async ({
+    page,
+  }, info) => {
+    const prefix = `OH open ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const taskId = await ownerTask(`${prefix}caption pass`, 3);
+    for (const step of ["task_acknowledge", "task_start"]) {
+      await rpcAs(staff.email, staff.password, step, { task_id: taskId });
+    }
+    await page.goto(`/tasks/${taskId}`);
+    await taskReady(page);
+    await expect(page.locator("html")).toHaveAttribute("data-live", "on");
+    const markDone = page.locator('[data-slot="task-next-step"]').getByRole("button");
+    await markDone.click();
+    const window_ = page.locator('[data-slot="task-done-dialog"]');
+    const note = window_.getByRole("textbox", { name: "Note (optional)" });
+    await note.fill("Captions are burned in.");
+
+    await rpcAs(owner.email, owner.password, "task_hold", { task_id: taskId, reason: REASON });
+    const line = page.locator('[data-slot="task-hold-line"]');
+    await expect(line).toHaveCount(1);
+    await expect(note).toHaveValue("Captions are burned in.");
+    await window_.getByRole("button", { name: "Mark done" }).click();
+    await expect(window_.locator('[data-slot="form-alert"]')).toContainText(/on hold/i);
+    await window_.getByRole("button", { name: "Cancel" }).click();
+    await expect(window_).toBeHidden();
+
+    await rpcAs(owner.email, owner.password, "task_resume", { task_id: taskId, new_due_at: null });
+    await expect(line).toHaveCount(0);
+    await expect(markDone).toHaveText("Mark done");
+    await expect(window_).toBeHidden();
+    // The words are kept for when it can go, as after any close.
+    await markDone.click();
+    await expect(note).toHaveValue("Captions are burned in.");
+    await window_.getByRole("button", { name: "Cancel" }).click();
+    await removeTasksTitled(prefix);
+  });
 });
 
 test.describe("a project on hold", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { SendHorizontalIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { isSignedOutError } from "@/core/auth/signed-out";
 import { ActionStatus } from "@/core/ui/action/action-status";
@@ -49,7 +49,6 @@ export function ChatComposer({
   onWritingForChange,
   forOptions,
   solid,
-  placeholder,
   onSending,
 }: {
   taskId: string;
@@ -61,8 +60,6 @@ export function ChatComposer({
   forOptions: { id: string; name: string }[];
   /** Send is the layer's one solid commit (the phone's sheet, or a laptop screen without one). */
   solid: boolean;
-  /** "Message Asha…": who the message reaches. */
-  placeholder: string;
   /**
    * Shows the message in the feed at once while it is sent; returns how to take it back when the
    * send fails (the saved message replaces it once the page re-reads).
@@ -71,6 +68,7 @@ export function ChatComposer({
 }) {
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
+  const hint = useHint(field);
   const laptop = useFinePointer();
   const [error, setError] = useState<string | null>(null);
   const action = useAction(
@@ -159,7 +157,7 @@ export function ChatComposer({
           name="comment"
           rows={1}
           maxLength={COMMENT_MAX}
-          placeholder={placeholder}
+          placeholder={hint}
           value={body}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
@@ -198,7 +196,7 @@ export function ChatComposer({
           <SendHorizontalIcon aria-hidden className="size-5" />
         </Button>
       </div>
-      {laptop ? (
+      {laptop && body.trim() !== "" ? (
         <p data-slot="composer-hint" className="text-muted-foreground px-4 text-xs">
           Enter to send · Shift+Enter for a new line
         </p>
@@ -207,4 +205,29 @@ export function ChatComposer({
       <ActionStatus action={action} />
     </form>
   );
+}
+
+/** Whom a message reaches: the people on the task, its Admin and the Owner all read it (22 Dec 2026). */
+const EVERYONE = "Message everyone on this task…";
+const SHORT = "Message the task…";
+
+/** The empty box's words, on one line: the short ones where the whole doesn't fit (large text on a phone). */
+function useHint(field: RefObject<HTMLTextAreaElement | null>): string {
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const box = field.current;
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!box || !pen) return;
+    const read = () => {
+      const style = getComputedStyle(box);
+      pen.font = `${style.fontSize} ${style.fontFamily}`;
+      const sides = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
+      setFits(pen.measureText(EVERYONE).width <= box.clientWidth - sides);
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [field]);
+  return fits ? EVERYONE : SHORT;
 }

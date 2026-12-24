@@ -15,15 +15,12 @@ import {
 import {
   formatSize,
   handInTag,
+  leftOutNote,
   markDoneBlock,
-  minutesLeft,
-  progressLines,
-  statusOf,
+  sizeOf,
+  handedInSummary,
   versionSummary,
 } from "../domain/summary";
-
-const GB = 1024 ** 3;
-const MB = 1024 ** 2;
 
 describe("cleanFileName", () => {
   it("keeps an ordinary name", () => {
@@ -123,52 +120,97 @@ describe("sameFileKey and typeLabel", () => {
 });
 
 describe("summary words", () => {
-  it("names each status with its tone", () => {
-    expect(statusOf("done")).toEqual({ label: "In Drive", tone: "success" });
-    expect(statusOf("failed").tone).toBe("danger");
-    expect(statusOf("missing_in_drive")).toEqual({ label: "Removed in Drive", tone: "neutral" });
-    expect(statusOf("already_added").label).toBe("Already added");
-  });
+  const GB = 1024 ** 3;
+  const MB = 1024 ** 2;
   it("formats sizes the way Drive counts them", () => {
     expect(formatSize(0)).toBe("0 B");
     expect(formatSize(18 * 1024)).toBe("18 KB");
+    expect(formatSize(512.4 * MB)).toBe("512.4 MB");
     expect(formatSize(940 * MB)).toBe("940 MB");
     expect(formatSize(5.4 * GB)).toBe("5.4 GB");
     expect(formatSize(-1)).toBe("0 B");
   });
+  it("says how much of how much, the unit once where they share it", () => {
+    expect(sizeOf(3.1 * GB, 5.4 * GB)).toBe("3.1 of 5.4 GB");
+    expect(sizeOf(900 * MB, 2 * GB)).toBe("900 MB of 2 GB");
+    expect(sizeOf(0, 2 * GB)).toBe("0 B of 2 GB");
+  });
   it("summarises a version", () => {
     expect(versionSummary(14, 6.1 * GB)).toBe("14 files · 6.1 GB");
     expect(versionSummary(1, 2 * MB)).toBe("1 file · 2 MB");
-    expect(versionSummary(0, 0)).toBe("note only");
+    expect(versionSummary(0, 0)).toBe("no files");
+  });
+  it("never counts one that came after Mark done, and says nothing to the Crew of what came by link", () => {
+    const file = (size: number, handedIn: boolean, link: object | null = null) => ({
+      size: size * MB,
+      handedIn,
+      link,
+    });
+    const version = { files: [file(10, true), file(20, true), file(500, false)], link: null };
+    expect(handedInSummary(version, true)).toBe("2 files · 30 MB");
+    expect(handedInSummary(version, false)).toBe("2 files · 30 MB");
+    const byLink = {
+      files: [file(500, false), file(40, true, { sender: "Sam" })],
+      link: { files: 1, bytes: 40 * MB },
+    };
+    expect(handedInSummary(byLink, true)).toBe("1 file · 40 MB");
+    expect(handedInSummary(byLink, false)).toBeNull();
+    expect(handedInSummary({ files: [], link: null }, true)).toBe("no files");
+  });
+  it("tags a version with how many files it holds", () => {
     expect(handInTag(2, 14)).toBe("v2 · 14 files");
+    expect(handInTag(1, 1)).toBe("v1 · 1 file");
     expect(handInTag(1, 0)).toBe("");
   });
   it("makes Mark done wait while files upload", () => {
-    expect(markDoneBlock(0)).toBeNull();
-    expect(markDoneBlock(1)).toBe("1 file is still uploading. Wait for it, or leave it out.");
-    expect(markDoneBlock(2)).toBe("2 files are still uploading. Wait for them, or leave them out.");
+    const waits = (name: string, files: number, mine = false) => ({
+      memberId: name,
+      name,
+      files,
+      mine,
+    });
+    expect(markDoneBlock([])).toBeNull();
+    expect(markDoneBlock([waits("Rohan", 1, true)])).toBe(
+      "You're still uploading 1 file. Wait for it, or leave it out.",
+    );
+    expect(markDoneBlock([waits("Kavya", 3)])).toBe(
+      "Kavya is still uploading 3 files. Wait for them, or leave them out.",
+    );
+    expect(markDoneBlock([waits("Kavya", 3), waits("Rohan", 1, true)])).toBe(
+      "You and Kavya are still uploading 4 files. Wait for them, or leave them out.",
+    );
+    expect(markDoneBlock([waits("Kavya", 1), waits("Sneha", 1), waits("Dev", 1)])).toBe(
+      "3 people are still uploading 3 files. Wait for them, or leave them out.",
+    );
   });
 });
 
-describe("progress", () => {
-  const progress = { done: 8, total: 12, bytesDone: 3.1 * GB, bytesTotal: 5.4 * GB };
-  it("says how many minutes are left at the recent speed", () => {
-    expect(minutesLeft(progress, 0)).toBeNull();
-    expect(minutesLeft(progress, (2.3 * GB) / 350)).toBe(6);
-    expect(minutesLeft({ ...progress, bytesDone: progress.bytesTotal }, 1)).toBe(1);
-  });
-  it("words the headline and the detail", () => {
-    expect(progressLines(progress, (2.3 * GB) / 350, false)).toEqual({
-      headline: "8 of 12 in Drive",
-      detail: "3.1 of 5.4 GB · about 6 min left",
+describe("what a left-out file is still owed in Drive", () => {
+  const file = (more: Partial<Parameters<typeof leftOutNote>[0]> = {}) =>
+    leftOutNote({
+      cleanup: null,
+      cleanupFailed: false,
+      checkDrive: false,
+      trashedAt: null,
+      gone: false,
+      ...more,
     });
-    expect(progressLines(progress, 1, true).detail).toBe("3.1 of 5.4 GB · paused");
-    expect(
-      progressLines({ done: 1, total: 3, bytesDone: 900 * MB, bytesTotal: 2 * GB }, 0, false)
-        .detail,
-    ).toBe("900 MB of 2 GB");
-    expect(
-      progressLines({ ...progress, done: 12, bytesDone: progress.bytesTotal }, 5, false).detail,
-    ).toBe("5.4 of 5.4 GB");
+  it("where it is, once Drive has done its step", () => {
+    expect(file()).toBeNull();
+    expect(file({ trashedAt: "2026-12-22T10:00:00Z" })).toBe(
+      "In Drive's trash, where it can be restored for 30 days.",
+    );
+    expect(file({ gone: true })).toBe("No longer in Drive, so it stays left out.");
+  });
+  it("the step Drive refused, or MaxOff could not take on a guess", () => {
+    expect(file({ cleanup: "trash", cleanupFailed: true })).toBe(
+      "Drive didn't move it to the trash yet.",
+    );
+    expect(file({ cleanup: "cancel", cleanupFailed: true })).toBe(
+      "Drive didn't stop its upload yet.",
+    );
+    expect(file({ cleanup: "untrash", cleanupFailed: true })).toBe("Drive didn't put it back yet.");
+    expect(file({ cleanup: "untrash" })).toBe("Putting it back…");
+    expect(file({ checkDrive: true })).toContain("Check Drive");
   });
 });

@@ -7,6 +7,7 @@ import {
   animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
+  openPanel,
   openThresholdGroups,
   followAuthLink,
   hydrated,
@@ -669,9 +670,7 @@ test.describe("installed: overlays and view controls", () => {
 
     test("/leave: back closes a day's sheet, the next back returns to My Day", async ({ page }) => {
       await openLeave(page);
-      await page.locator('[data-slot="data-card"]').first().click();
-      const sheet = page.locator('[data-slot="detail-sheet"]');
-      await expect(sheet).toBeVisible();
+      const sheet = await openPanel(page.locator('[data-slot="own-day"]').first());
 
       await expectBackStack(page, [
         { closes: sheet, url: /\/leave\/attendance$/ },

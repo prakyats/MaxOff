@@ -8,30 +8,40 @@
 export {
   cleanFileName,
   cleanRelativePath,
-  isRiskyName,
   openVersion,
-  sameFileKey,
-  typeLabel,
   handinFolderPath,
+  isRiskyName,
   versionFolderName,
 } from "./domain/files";
-export type { FileState, LocalState, Progress, StatusTone } from "./domain/summary";
+export type {
+  ReceivedByLink,
+  UploadChoice,
+  UploadChoices,
+  UploadWay,
+  WaitingFor,
+} from "./domain/choices";
+export type { FileState } from "./domain/summary";
 export {
   formatSize,
+  handedInSummary,
+  NO_FILES,
   handInTag,
+  leftOutNote,
   markDoneBlock,
-  progressLines,
-  statusOf,
   versionSummary,
 } from "./domain/summary";
+export type { ListedFile } from "./domain/rows";
+export { byFolderAndName } from "./domain/rows";
+export { sameFileKey } from "./domain/files";
 export {
   checkHandinInDrive,
   failHandinFile,
   finishHandinFile,
+  leaveOutHandinFile,
   readHandinVersions,
   reportHandinProgress,
   startHandinFile,
 } from "./actions/background";
-export type { HandinFile, HandinRead, HandinVersion, StartAnswer } from "./data/handin";
+export type { HandinFile, HandinRead, HandinVersion, LinkFiles, StartAnswer } from "./data/handin";
 export { countHandinFiles, moveRedoneFiles, readHandin, runHandinDailyCheck } from "./data/handin";
 export type { CleanupOutcome } from "./data/handin";

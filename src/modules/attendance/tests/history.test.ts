@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   dayTimes,
   approveDayLabel,
+  dayLine,
   dayStatusLabel,
   dayTimesLine,
   describeEvent,
@@ -361,5 +362,138 @@ describe("a day's leave in its label (v2.0.1)", () => {
     expect(dayStatusLabel("half_day", null)).toBe("Half day");
     expect(dayStatusLabel("leave", { half: null, comp: false, second: null })).toBe("Leave");
     expect(decided({ finalStatus: "present" })).toBe("Present");
+  });
+});
+
+describe("dayLine (the calm Attendance, owner 23 Dec 2026)", () => {
+  // DAY is Thu 24 Sep 2026.
+  const LATER = "2026-09-30";
+  const TAPS = { startedAt: "2026-09-24T04:05:00Z", endedAt: "2026-09-24T12:50:00Z" };
+  const line = (patch: Partial<HistoryDay>, today = LATER) => dayLine(day(patch), today);
+
+  it("is the day and its times when the day was an ordinary one", () => {
+    expect(line(TAPS)).toEqual({
+      day: "Thu 24",
+      times: "9:35 am – 6:20 pm",
+      words: [],
+      waiting: false,
+    });
+  });
+
+  it("says today is still going, and that it waits", () => {
+    const open = { startedAt: "2026-09-24T04:10:00Z", state: "pending_review" as const };
+    expect(line({ ...open, finalStatus: null }, "2026-09-24")).toEqual({
+      day: "Today",
+      times: "Started 9:40 am",
+      words: [],
+      waiting: true,
+    });
+  });
+
+  it("says a late start, with their own reason", () => {
+    expect(line({ ...TAPS, lateMinutes: 22, lateReason: "Flat tyre" }).words).toEqual([
+      { text: "Late 22 min", tone: "attention", why: "Flat tyre" },
+    ]);
+    expect(line({ ...TAPS, lateMinutes: 65 }).words).toEqual([
+      { text: "Late 1 h 5 min", tone: "attention" },
+    ]);
+  });
+
+  it("says when the end was not recorded: once the job flagged it, and before", () => {
+    const missing = [{ text: "End not recorded", tone: "attention" }];
+    const started = { startedAt: "2026-09-24T04:15:00Z" };
+    expect(line({ ...started, endNotRecorded: true })).toMatchObject({
+      times: "9:45 am",
+      words: missing,
+    });
+    expect(line(started, "2026-09-25")).toMatchObject({ times: "9:45 am", words: missing });
+    expect(line({ endNotRecorded: true })).toMatchObject({ times: "Not recorded", words: missing });
+  });
+
+  it("keeps the end of a day whose start is missing", () => {
+    expect(line({ endedAt: TAPS.endedAt })).toMatchObject({
+      times: "Not recorded – 6:20 pm",
+      words: [],
+    });
+  });
+
+  it("says leave, a half day with its half, and a split day", () => {
+    const words = (patch: Partial<HistoryDay>) => line(patch).words.map((word) => word.text);
+    const leave = { submittedChoice: null, finalStatus: "leave" as const };
+    expect(line(leave)).toMatchObject({ times: null, words: [{ text: "Leave", tone: null }] });
+    expect(
+      words({
+        ...TAPS,
+        submittedChoice: null,
+        finalStatus: "half_day",
+        leave: { half: "afternoon", comp: false, second: null },
+      }),
+    ).toEqual(["Half day · afternoon off"]);
+    expect(
+      words({
+        ...leave,
+        leave: { half: "morning", comp: true, second: { half: "afternoon", comp: false } },
+      }),
+    ).toEqual(["Off · ½ comp + ½ leave"]);
+  });
+
+  it("is red only for an absence the Owner has decided", () => {
+    const absent = { submittedChoice: null, finalStatus: "absent" as const };
+    expect(line(absent)).toMatchObject({
+      times: "Not recorded",
+      words: [{ text: "Absent", tone: "danger" }],
+      waiting: false,
+    });
+    expect(line({ ...absent, state: "pending_review" })).toMatchObject({
+      words: [{ text: "Absent (proposed)", tone: null }],
+      waiting: true,
+    });
+  });
+
+  it("says a day off worked, and that the Owner counted it", () => {
+    const off = { text: "Worked on a day off", tone: null };
+    expect(line({ isDayOff: true })).toMatchObject({ times: null, words: [off] });
+    expect(
+      line({
+        isDayOff: true,
+        state: "corrected",
+        events: [event({ action: "corrected", actor: "owner", toStatus: "present" })],
+      }),
+    ).toMatchObject({ times: null, words: [off, { text: "Changed by the Owner", tone: null }] });
+  });
+
+  it("says what else a day had: a day worked on leave, an early leave, overtime from before the notes", () => {
+    const words = (patch: Partial<HistoryDay>) => line(patch).words.map((word) => word.text);
+    expect(words({ finalStatus: "leave", workedOnLeave: true })).toEqual(["Leave", "1 day worked"]);
+    expect(words({ ...TAPS, earlyLeave: "approved" })).toEqual(["Left early, approved"]);
+    expect(words({ ...TAPS, overtimeFlag: true })).toEqual(["Overtime"]);
+    expect(words({ ...TAPS, lateMinutes: 20, earlyLeave: "left_unanswered" })).toEqual([
+      "Late 20 min",
+      "Left early, not answered",
+    ]);
+  });
+
+  it("says when the Owner changed it, and not when the member's own leave did", () => {
+    const corrected = (actor: "owner" | "system") => ({
+      ...TAPS,
+      state: "corrected" as const,
+      events: [event({ action: "corrected", actor, toStatus: "present" })],
+    });
+    expect(line(corrected("owner")).words).toEqual([{ text: "Changed by the Owner", tone: null }]);
+    expect(line(corrected("system")).words).toEqual([]);
+  });
+
+  it("reads Not recorded without any taps on a working day, whatever it came to", () => {
+    expect(line({})).toMatchObject({ times: "Not recorded", words: [] });
+    expect(line({ submittedChoice: null, finalStatus: "half_day" })).toMatchObject({
+      times: "Not recorded",
+      words: [{ text: "Half day", tone: null }],
+    });
+    expect(
+      line({ state: "awaiting_choice", submittedChoice: null, finalStatus: null }),
+    ).toMatchObject({
+      times: "Not recorded",
+      words: [{ text: "Not chosen", tone: "attention" }],
+    });
   });
 });

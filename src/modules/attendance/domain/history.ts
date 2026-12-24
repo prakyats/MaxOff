@@ -99,8 +99,8 @@ export type HistoryDay = {
   leave?: DayLeave | null;
 };
 
-/** "Late 22 min · “Traffic”": a Late start's flag (v1.9 W4; the screens sample §6). */
-function lateFlag(day: Pick<HistoryDay, "lateMinutes" | "lateReason">): string | null {
+/** "Late 22 min", "Late 1 h 5 min": a Late start (v1.9 W4); null for a day that wasn't one. */
+function lateWords(day: Pick<HistoryDay, "lateMinutes">): string | null {
   if (day.lateMinutes == null) return null;
   const minutes =
     day.lateMinutes < 60
@@ -108,7 +108,13 @@ function lateFlag(day: Pick<HistoryDay, "lateMinutes" | "lateReason">): string |
       : day.lateMinutes % 60 === 0
         ? `${Math.floor(day.lateMinutes / 60)} h`
         : `${Math.floor(day.lateMinutes / 60)} h ${day.lateMinutes % 60} min`;
-  return day.lateReason ? `Late ${minutes} · “${day.lateReason}”` : `Late ${minutes}`;
+  return `Late ${minutes}`;
+}
+
+/** "Late 22 min · “Traffic”": the same as a flag, with its reason (the screens sample §6). */
+function lateFlag(day: Pick<HistoryDay, "lateMinutes" | "lateReason">): string | null {
+  const late = lateWords(day);
+  return late && day.lateReason ? `${late} · “${day.lateReason}”` : late;
 }
 
 const EARLY_FLAGS = {
@@ -375,4 +381,90 @@ export function historyDate(date: string): string {
 /** "9:12 am", the IST clock time of an instant. */
 export function clockTime(instant: string): string {
   return formatTime(instant);
+}
+
+/** One thing worth a word on a day's line: "Late 22 min", with a dot when it needs an eye, and why. */
+export type DayWord = {
+  text: string;
+  /** The dot's colour: amber for a late start or a missing end, red for an absence; null for none. */
+  tone: "attention" | "danger" | null;
+  /** The member's own reason ("Flat tyre"), said quietly after it. */
+  why?: string;
+};
+
+/** A day of the member's month as one line (the calm Attendance, owner 23 Dec 2026). */
+export type DayLine = {
+  /** "Today", "Mon 21": the month is above the list. */
+  day: string;
+  /** "9:35 am – 6:20 pm", "Started 9:40 am", "9:45 am", "Not recorded"; null for a day away. */
+  times: string | null;
+  /** Nothing for an ordinary day: it has its times. */
+  words: DayWord[];
+  /** The Owner has not decided it yet. */
+  waiting: boolean;
+};
+
+/**
+ * The day and its times, and **a word only when it was not an ordinary day**: a half day, leave, a day off
+ * worked, a late start, an early leave, an end that was not recorded, a change by the Owner. "Present" and
+ * "Approved" are what an ordinary day is, so they are in the panel the line opens, with the rest. A day still
+ * waiting is waiting, not absent (`PRODUCT` §2): no red until the Owner has decided.
+ */
+export function dayLine(day: HistoryDay, today: string): DayLine {
+  const summary = describeHistoryDay(day);
+  const present = (day.finalStatus ?? day.submittedChoice) === "present";
+  const waiting = day.state === "pending_review";
+  const start = day.startedAt ? clockTime(day.startedAt) : null;
+  const end = day.endedAt ? clockTime(day.endedAt) : null;
+  // Today's day is still open: its end is not missing yet (the nightly flag says when it is).
+  const open = day.workDate >= today && !day.endNotRecorded;
+
+  const said: DayWord[] = [];
+  if (!present) {
+    const absent = !waiting && day.finalStatus === "absent";
+    // Nobody chose anything: amber, as every day still open to a decision.
+    const unchosen = day.state === "awaiting_choice";
+    said.push({
+      text: summary.status,
+      tone: absent ? "danger" : unchosen ? "attention" : null,
+    });
+  }
+  if (day.isDayOff && present) said.push({ text: "Worked on a day off", tone: null });
+  if (day.workedOnLeave) said.push({ text: "1 day worked", tone: null });
+  const late = lateWords(day);
+  if (late) {
+    said.push({
+      text: late,
+      tone: "attention",
+      ...(day.lateReason ? { why: day.lateReason } : {}),
+    });
+  }
+  if (day.earlyLeave) said.push({ text: EARLY_FLAGS[day.earlyLeave], tone: null });
+  if (day.overtimeFlag) said.push({ text: "Overtime", tone: null });
+  if (day.endNotRecorded || (start && !end && !open)) {
+    said.push({ text: "End not recorded", tone: "attention" });
+  }
+  // A change the member's own leave made is that leave, said above.
+  if (day.state === "corrected" && summary.standing === words(SELF).changed) {
+    said.push({ text: summary.standing, tone: null });
+  }
+
+  const times = start
+    ? end
+      ? `${start} – ${end}`
+      : open
+        ? `Started ${start}`
+        : start
+    : end
+      ? `Not recorded – ${end}`
+      : // No taps at all: missing on a working day, nothing to say on leave or a day off.
+        dayTimesLine(day, today) === "—"
+        ? null
+        : "Not recorded";
+  return {
+    day: day.workDate === today ? "Today" : formatIST(istDayStart(day.workDate), "EEE d"),
+    times,
+    words: said,
+    waiting,
+  };
 }

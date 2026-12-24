@@ -13,6 +13,7 @@ import {
   serviceSelect,
   storageStateFor,
   taskTypeId,
+  taskView,
   USERS,
 } from "./helpers";
 import { addISTDays, istInstant, todayIST } from "../src/core/time";
@@ -130,11 +131,8 @@ async function recordScreen(kind: RecordKind, project: string): Promise<Screen> 
       fromToday: "/today",
       view: async (page) => {
         await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", "");
-        // A view (V5a: Activity is the header's History sheet now): Chat on a desktop, Details
-        // on a phone.
-        const other = (page.viewportSize()?.width ?? 1280) >= 768 ? "chat" : "details";
-        await page.locator(`[data-slot="task-tab"][data-view-tab="${other}"]`).click();
-        await expect(page.locator(`[data-slot="task-panel-${other}"]`)).toBeVisible();
+        await taskView(page, "details").click();
+        await expect(page.locator('[data-slot="task-panel-details"]')).toBeVisible();
       },
     };
   }

@@ -201,17 +201,22 @@ export function dayWords(date: ISODate, today: ISODate): { alone: string; inline
   return { alone: words, inline: words };
 }
 
+/** An event's day and time: "Today · 11 am – 1 pm", "Tomorrow · All day", "Mon 21 Dec · 10 am – 11 am". */
+export function eventWhen(
+  event: Pick<EventTask, "eventDate" | "eventStartAt" | "eventEndAt">,
+  today: ISODate,
+): string {
+  const time = bookingTime({ startAt: event.eventStartAt, endAt: event.eventEndAt });
+  return `${dayWords(event.eventDate, today).alone} · ${time}`;
+}
+
 /**
- * "Today · 11:00 am – 1:00 pm · Coastal Cafe", "Tomorrow · All day", "Mon 21 Dec · 10:00 am –
- * 11:00 am": an event task's day, time and place (the approved sample S2, 19 Dec 2026), on the
- * Upcoming rows and, for every role, in place of "Due …" on its normal task rows. An empty place is
- * left out (the owner's empty-field rule).
+ * "Today · 11:00 am – 1:00 pm · Coastal Cafe": an event task's day, time and place (the approved
+ * sample S2, 19 Dec 2026), on the Upcoming rows and, for every role, in place of "Due …" on its
+ * normal task rows. An empty place is left out (the owner's empty-field rule).
  */
 export function upcomingWhen(event: EventTask, today: ISODate): string {
-  const day = dayWords(event.eventDate, today).alone;
-  const time = bookingTime({ startAt: event.eventStartAt, endAt: event.eventEndAt });
-  const place = event.location?.trim();
-  return [day, time, place].filter(Boolean).join(" · ");
+  return [eventWhen(event, today), event.location?.trim()].filter(Boolean).join(" · ");
 }
 
 /**

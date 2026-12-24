@@ -1,12 +1,5 @@
 import { isTaskOverdue } from "@/core/lib/one-truth";
-import {
-  compactTime,
-  formatDateTime,
-  formatIST,
-  formatTime,
-  lateWords,
-  timeRange,
-} from "@/core/time";
+import { formatDateTime, formatTime, lateWords } from "@/core/time";
 
 import type {
   MemberRole,
@@ -105,23 +98,43 @@ export function deadlineLabel(dueAt: string): string {
   return `Due ${formatDateTime(dueAt, "EEE d MMM")}`;
 }
 
-/** An event's day and time: "Shoot on Sat 3 Oct, 10:00 am – 12:00 pm". */
-export function eventLabel(
-  task: Pick<Task, "eventDate" | "eventStartAt" | "eventEndAt">,
-): string | null {
-  if (!task.eventDate) return null;
-  const day = formatIST(`${task.eventDate}T12:00:00+05:30`, "EEE d MMM");
-  if (!task.eventStartAt) return day;
-  // Compact, as every event time (owner 20 Dec 2026): "Sat 3 Oct, 10 am – 12 pm".
-  return task.eventEndAt
-    ? `${day}, ${timeRange(task.eventStartAt, task.eventEndAt)}`
-    : `${day}, ${compactTime(task.eventStartAt)}`;
-}
-
 export function activeAssignees<T extends Pick<TaskAssignee, "removedAt">>(
   assignees: readonly T[],
 ): T[] {
   return assignees.filter((assignee) => assignee.removedAt === null);
+}
+
+/**
+ * The approving Admin is on the task: themselves, or through a freelancer they coordinate (Kickoff 4
+ * decision 34). Their check is skipped then (WORKFLOWS §3.1, `app.task_approver_on_task`).
+ */
+function approverOnTask(
+  task: Pick<Task, "approvingAdminId">,
+  assignees: readonly TaskAssignee[],
+  people: PeopleIndex,
+): boolean {
+  const admin = task.approvingAdminId;
+  if (admin === null) return false;
+  return activeAssignees(assignees).some(({ memberId }) => {
+    const person = people[memberId];
+    return (
+      memberId === admin || (person?.engagement === "freelance" && person.coordinatorId === admin)
+    );
+  });
+}
+
+/**
+ * The others on a task, for the lines that name somebody else: never the viewer, nor a freelancer
+ * they coordinate, whom they answer for themselves (ADR-0013: what is sent to one reaches their
+ * coordinator, and nobody is told of their own tap).
+ */
+export function othersOn<T extends Pick<TaskAssignee, "memberId" | "removedAt">>(
+  assignees: readonly T[],
+  viewer: Pick<TaskViewer, "id" | "coordinates">,
+): T[] {
+  return activeAssignees(assignees).filter(
+    ({ memberId }) => memberId !== viewer.id && !viewer.coordinates.includes(memberId),
+  );
 }
 
 /**
@@ -132,6 +145,7 @@ export function activeAssignees<T extends Pick<TaskAssignee, "removedAt">>(
 export function routeLine(
   task: Pick<Task, "approvingAdminId" | "adminStep" | "primaryOwnerId">,
   assignees: readonly TaskAssignee[],
+  people: PeopleIndex,
   nameOf: (id: string) => string,
   ownerId: string | null = null,
 ): string {
@@ -139,8 +153,7 @@ export function routeLine(
     return "The Owner's own task: Done completes it, with no check or approval";
   }
   if (!task.approvingAdminId) return "The Owner approves it";
-  const onTask = activeAssignees(assignees).some((a) => a.memberId === task.approvingAdminId);
-  if (task.adminStep === "skipped" || onTask) {
+  if (task.adminStep === "skipped" || approverOnTask(task, assignees, people)) {
     return `The Owner approves it (${nameOf(task.approvingAdminId)} is on the task, so no Admin check)`;
   }
   return `${nameOf(task.approvingAdminId)} checks it, then the Owner approves it`;
@@ -155,43 +168,128 @@ export function joinNames(names: readonly string[]): string {
 }
 
 /**
- * Where the task stands and who holds it, one sentence (the first glance, PRODUCT §2): "Waiting
- * for Asha to note it", "With Local Admin for a check", "Changes requested: back with Asha".
- * `nameOf` answers "you" for the viewer.
+ * Where a task stands while nothing waits for the viewer, in as few words as it takes (the final
+ * task page, owner 22 Dec 2026): "Rohan marks it done", "Waiting for Sneha to note it", "Back with
+ * Rohan". The state is the chip's own word, so it isn't said again, and a finished task says
+ * nothing. `nameOf` answers "you" for the viewer.
  */
-export function statusLine(
-  task: Pick<Task, "state" | "adminStep" | "approvingAdminId" | "primaryOwnerId" | "completedAt">,
+export function standingLine(
+  task: Pick<Task, "state" | "approvingAdminId" | "primaryOwnerId">,
   assignees: readonly TaskAssignee[],
   nameOf: (id: string) => string,
-): string {
-  const active = activeAssignees(assignees);
-  const notNoted = active.filter((a) => a.acknowledgedAt === null).map((a) => nameOf(a.memberId));
+): string | null {
   const primary = nameOf(task.primaryOwnerId);
   switch (task.state) {
     case "todo":
     case "in_progress": {
-      if (notNoted.length > 0) return `Waiting for ${joinNames(notNoted)} to note it.`;
-      return task.state === "todo"
-        ? `Everyone has noted it. ${capitalise(primary)} marks it done.`
-        : `In progress. ${capitalise(primary)} marks it done.`;
+      const notNoted = activeAssignees(assignees).filter((a) => a.acknowledgedAt === null);
+      if (notNoted.length > 0) {
+        return `Waiting for ${joinNames(notNoted.map((a) => nameOf(a.memberId)))} to note it`;
+      }
+      return primary === "you" ? "You mark it done" : `${capitalise(primary)} marks it done`;
     }
     case "submitted":
       return task.approvingAdminId
-        ? `Done. Waiting for ${nameOf(task.approvingAdminId)} to check it.`
-        : "Done. Waiting for the Owner's approval.";
+        ? `Waiting for ${nameOf(task.approvingAdminId)} to check it`
+        : "Waiting for the Owner's approval";
     case "admin_approved":
-      return task.adminStep === "required"
-        ? "Checked. Waiting for the Owner's approval."
-        : "Done. Waiting for the Owner's approval.";
+      return "Waiting for the Owner's approval";
     case "changes_requested":
-      return `Changes requested. Back with ${primary}.`;
+      return `Back with ${primary}`;
     case "completed":
-      return task.completedAt
-        ? `Completed on ${formatIST(task.completedAt, "d MMM yyyy")}.`
-        : "Completed.";
     case "cancelled":
-      return "Cancelled.";
+      return null;
   }
+}
+
+/** Which of the others (`othersOn`) hasn't noted it, for whoever has a step of their own. */
+export function notNotedLine(
+  others: readonly Pick<TaskAssignee, "memberId" | "acknowledgedAt">[],
+  nameOf: (id: string) => string,
+): string | null {
+  const missing = others.filter((a) => a.acknowledgedAt === null);
+  if (missing.length === 0) return null;
+  return missing.length === 1
+    ? `${nameOf(missing[0]?.memberId ?? "")} hasn't noted it`
+    : `${missing.length} haven't noted it`;
+}
+
+/**
+ * Why the version now with the reviewers came late, or null when it came in time: the task keeps the
+ * reason of an earlier late one (`tasks.late_reason`), which says nothing about this one. The latest
+ * hand-in's own entry decides; a history read that stops before it leaves the reason standing.
+ */
+export function lateReasonNow(
+  task: Pick<Task, "lateReason">,
+  activity: readonly {
+    entity: string;
+    action: string;
+    at: string;
+    meta: Record<string, unknown>;
+  }[],
+): string | null {
+  let latest: { at: number; late: boolean } | null = null;
+  for (const entry of activity) {
+    if (entry.entity !== "tasks" || typeof entry.meta.late !== "boolean") continue;
+    if (entry.action !== "submitted" && entry.action !== "completed") continue;
+    const at = Date.parse(entry.at);
+    if (latest === null || at > latest.at) latest = { at, late: entry.meta.late };
+  }
+  return latest === null || latest.late ? task.lateReason : null;
+}
+
+/**
+ * Why each version that came late did, from its own line of the history. A line keeps only what changed,
+ * so the same words given again are in the one before it.
+ */
+export function lateReasonsByVersion(
+  activity: readonly {
+    entity: string;
+    action: string;
+    at: string;
+    new: Record<string, unknown>;
+    meta: Record<string, unknown>;
+  }[],
+): Record<number, string> {
+  const byVersion: Record<number, string> = {};
+  let reason: string | null = null;
+  for (const entry of [...activity].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+    if (entry.entity !== "tasks" || typeof entry.meta.late !== "boolean") continue;
+    if (entry.action !== "submitted" && entry.action !== "completed") continue;
+    if (typeof entry.new.late_reason === "string") reason = entry.new.late_reason.trim() || null;
+    const { version, late } = entry.meta;
+    if (late && reason !== null && typeof version === "number") byVersion[version] = reason;
+  }
+  return byVersion;
+}
+
+/** A step that ends with the task somewhere else: handed in, approved or sent back. */
+export type AnsweredStep = "done" | "approved" | "rejected";
+
+/**
+ * Where the task is once `step` has been answered, for the moment before its refreshed page is in
+ * (the owner's walk, 18 Dec 2026: the old status and its live buttons stayed 3 to 5 seconds after
+ * Approve). The database has decided by then; the refreshed page replaces this. `completes`: the
+ * Owner's own task, which Done completes (6b.2). `review`: the step the viewer decided.
+ */
+export function taskAfter(
+  task: Pick<Task, "state" | "adminStep" | "approvingAdminId" | "primaryOwnerId">,
+  assignees: readonly TaskAssignee[],
+  people: PeopleIndex,
+  step: AnsweredStep,
+  by: { completes: boolean; review: "admin" | "owner" | null },
+): Pick<Task, "state" | "adminStep" | "approvingAdminId" | "primaryOwnerId"> {
+  if (step === "rejected") return { ...task, state: "changes_requested" };
+  if (step === "approved") {
+    return by.review === "admin"
+      ? { ...task, state: "admin_approved", adminStep: "required" }
+      : { ...task, state: "completed" };
+  }
+  if (by.completes) return { ...task, state: "completed" };
+  // The Admin step is skipped without an approving Admin, or with one who is on the task (§3.1).
+  return task.approvingAdminId !== null && !approverOnTask(task, assignees, people)
+    ? { ...task, state: "submitted", adminStep: "required" }
+    : { ...task, state: "admin_approved", adminStep: "skipped" };
 }
 
 function capitalise(text: string): string {
@@ -360,8 +458,8 @@ export function taskActions(
       stages: isManager && !final,
     },
     changeApprover: viewer.role === "owner" && !final,
-    // Someone else to ask: the database refuses a reminder that would reach nobody.
-    remind: isManager && !locked && active.some((a) => a.memberId !== viewer.id),
+    // Someone else to ask: a reminder never reaches the one who sends it (`othersOn`).
+    remind: isManager && !locked && othersOn(active, viewer).length > 0,
     commentFor: coordinated.map((a) => a.memberId),
   };
 }

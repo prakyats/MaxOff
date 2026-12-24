@@ -11,6 +11,7 @@ import { useActiveEditor } from "@/core/ui/edit/active-editor";
 import { anyEditDirty } from "@/core/ui/edit/edit-guard";
 
 import { nextScreenFetch } from "@/core/ui/navigation/screen-fetches";
+import { rereadPage } from "@/core/upload/sending";
 
 import { canPull, PULL_MAX_PX, PULL_TRIGGER_PX, pullDistance } from "./pull-rules";
 
@@ -99,8 +100,9 @@ export function PullToRefresh({ tabRoots }: { tabRoots: readonly string[] }) {
       lastPull.current = systemClock().getTime();
       setRefreshing(true);
       const answered = nextScreenFetch(location.pathname + location.search, REFRESH_GIVE_UP_MS);
-      startTransition(() => router.refresh());
-      void answered.then(() => setRefreshing(false));
+      void rereadPage(() => startTransition(() => router.refresh()))
+        .then((read) => (read ? answered : undefined))
+        .then(() => setRefreshing(false));
     };
     // The browser took the gesture over (a scroll, a system gesture): nothing to refresh.
     const onCancel = () => {

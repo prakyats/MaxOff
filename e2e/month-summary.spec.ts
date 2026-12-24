@@ -224,7 +224,10 @@ test("the team's month, one person's month, and the month's claims marked paid",
   await page.context().clearCookies();
   await signIn(page, person(info), "month-local-password");
   await page.goto("/leave/expenses");
-  await expect(page.locator('[data-slot="expense-claim"]').first()).toContainText("Paid on");
+  await expect(page.locator("main section h2")).toHaveText(["Paid · 2"]);
+  await expect(page.locator('[data-slot="expense-claim"]').first()).toContainText(
+    `paid ${formatIST(istDayStart(todayIST()), "d MMM")}`,
+  );
 });
 
 test("v4.5.2: one approved claim marked paid from its own row; the other stays to pay", async ({

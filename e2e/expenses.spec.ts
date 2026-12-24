@@ -10,6 +10,7 @@ import {
   hydrated,
   memberIdOf,
   openApprovals,
+  openPanel,
   openReview,
   resetAttendanceAndLeave,
   resetExpenseClaims,
@@ -44,6 +45,11 @@ const PNG = Buffer.from(
 
 function claimRows(page: Page): Locator {
   return page.locator('[data-slot="expense-claim"]');
+}
+
+/** The groups there are, by where the claims stand; only what is to be paid has a sum. */
+function groupNames(page: Page): Locator {
+  return page.locator("main section h2");
 }
 
 function claimDialog(page: Page): Locator {
@@ -104,7 +110,8 @@ test("claims from the Expenses tab: validation, a small one, a receipt above the
   await expect(dialog).toBeHidden();
   await expect(claimRows(page)).toHaveCount(1);
   await expect(claimRows(page).first()).toContainText("₹250");
-  await expect(claimRows(page).first()).toContainText("Waiting for the Owner");
+  await expect(claimRows(page).first().locator('[data-slot="waiting-sign"]')).toHaveText("Waiting");
+  await expect(groupNames(page)).toHaveText(["Waiting for the Owner · 1"]);
 
   // Above the receipt amount: the photo is needed, then attached through storage.
   await page.getByRole("button", { name: "Add expense" }).click();
@@ -200,19 +207,50 @@ test("the Owner approves one and rejects one; the member reads them and withdraw
   await page.context().clearCookies();
   await signIn(page, email, PASSWORD);
   await page.goto("/leave/expenses");
+  // By where they stand: what is to be paid first, with its sum.
   await expect(claimRows(page)).toHaveCount(3);
+  await expect(groupNames(page)).toHaveText([
+    "To be paid · 1 · ₹1,200.50",
+    "Waiting for the Owner · 1",
+    "Rejected · 1",
+  ]);
   const approved = claimRows(page).filter({ hasText: "Gaffer tape and gels" });
-  await expect(approved).toContainText("Approved · not paid yet");
+  await expect(approved).toContainText("₹1,200.50");
+  const panel = await openPanel(approved);
+  await expect(panel).toContainText("Approved · not paid yet");
+  // The receipt is there to look at, and the whole photo is one tap away.
+  await expect(panel.getByRole("img", { name: "Your receipt" })).toBeVisible();
+  await expect(panel.locator('[data-slot="receipt-link"]')).toHaveAttribute("target", "_blank");
+  await expect(panel.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
+  await page.goBack();
+  await expect(panel).toBeHidden();
   const rejected = claimRows(page).filter({ hasText: "Auto to the Koramangala shoot" });
-  await expect(rejected).toContainText("Rejected");
-  await expect(rejected).toContainText("The Owner: Use the company cab next time");
-  const waiting = claimRows(page).filter({ hasText: "Tea for the crew" });
-  await waiting.getByRole("button", { name: "Withdraw" }).click();
+  await expect(rejected).toContainText("Use the company cab next time");
+  await openPanel(rejected);
+  await expect(panel).toContainText("Rejected");
+  await expect(panel).toContainText("No receipt photo.");
+  await page.goBack();
+  await expect(panel).toBeHidden();
+
+  // Withdrawing asks first, then the claim goes behind the last line and its panel closes.
+  await openPanel(claimRows(page).filter({ hasText: "Tea for the crew" }));
+  await panel.getByRole("button", { name: "Withdraw" }).click();
   const withdraw = page.getByRole("alertdialog", { name: "Withdraw this claim?" });
   await withdraw.getByRole("button", { name: "Withdraw claim" }).click();
   await expect(withdraw).toBeHidden();
-  await expect(waiting).toContainText("Withdrawn");
-  await expect(waiting.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
+  await expect(panel).toBeHidden();
+  await expect(groupNames(page)).toHaveText(["To be paid · 1 · ₹1,200.50", "Rejected · 1"]);
+  // On its own, never in a group's card: the row says that it was taken back.
+  const back = page.locator('[data-slot="claims-taken-back"]');
+  const fold = back.locator('[data-slot="claims-withdrawn"]');
+  await expect(fold).toHaveText("1 withdrawn");
+  await fold.click();
+  const taken = back.locator('[data-slot="expense-claim"]');
+  await expect(taken).toHaveCount(1);
+  await expect(taken).toContainText(/Tea for the crew.* · withdrawn/);
+  await openPanel(taken);
+  await expect(panel).toContainText("Withdrawn");
+  await expect(panel.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
 });
 
 test("Settings → Expenses: the Owner's categories and receipt amount", async ({ page }, info) => {
@@ -315,7 +353,9 @@ test.describe("installed: the back order of the claim form and the Owner's revie
     ]);
   });
 
-  test("back closes the Withdraw confirmation, then leaves Expenses", async ({ page }, info) => {
+  test("back closes the Withdraw confirmation, then the claim, then leaves Expenses", async ({
+    page,
+  }, info) => {
     await resetExpenseClaims(await memberIdOf(person(info)));
     await runInstalled(page);
     await signIn(page, person(info), PASSWORD);
@@ -329,11 +369,13 @@ test.describe("installed: the back order of the claim form and the Owner's revie
     await expect(dialog).toBeHidden();
     // The form's commit backed its entry out, and the category select's (overlay-history, the
     // v3.5 walk): nothing is left behind, so the stack below is My Day, then Expenses.
-    await claimRows(page).first().getByRole("button", { name: "Withdraw" }).click();
+    const claim = await openPanel(claimRows(page).first());
+    await claim.getByRole("button", { name: "Withdraw" }).click();
     const withdraw = page.getByRole("alertdialog", { name: "Withdraw this claim?" });
     await expect(withdraw).toBeVisible();
     await expectBackStack(page, [
       { closes: withdraw, url: /\/leave\/expenses$/ },
+      { closes: claim, url: /\/leave\/expenses$/ },
       { url: /\/my-day$/ },
     ]);
   });

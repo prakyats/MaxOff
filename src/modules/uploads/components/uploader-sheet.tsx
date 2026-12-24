@@ -22,7 +22,7 @@ import { toastResult } from "@/core/ui/toast";
 
 import { eraseUploaderNetwork } from "../actions/links";
 import type { UploaderSheet, UploaderSheetFile } from "../domain/card";
-import { DRIVE_CHECK_BATCH } from "../domain/schemas";
+import { DRIVE_CHECK_BATCH } from "../domain/limits";
 import { showMoreWords } from "../domain/show-more";
 import {
   browserWords,
@@ -35,7 +35,7 @@ import {
   removedGroupWords,
   sheetGroups,
   uploaderLine,
-} from "../domain/card-view";
+} from "../domain/panel-view";
 import { FileName } from "./file-name";
 
 /** Rows the sheet draws at first, and each "Show more" adds. */

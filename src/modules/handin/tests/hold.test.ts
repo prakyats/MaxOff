@@ -61,6 +61,17 @@ describe("a hand-in Google refuses for now", () => {
     expect(released).toEqual([["1", "2", "3", "4", "5"]]);
   });
 
+  it("six on their way already: five seconds, then a little further apart (v5.5)", () => {
+    const { it: held, released } = hold();
+    for (const [round, wait] of [5, 10, 20, 30, 30].entries()) {
+      held.add("g", "g.jpg", "six_at_once");
+      vi.advanceTimersByTime(wait * 1000 - 1);
+      expect(released).toHaveLength(round);
+      vi.advanceTimersByTime(1);
+      expect(released).toHaveLength(round + 1);
+    }
+  });
+
   it("starts from the short wait again once Google has taken a file", () => {
     const { it: held, released } = hold();
     held.add("a", "a", "daily_limit");

@@ -1,4 +1,4 @@
-import { addISTDays, formatIST, formatShortDay, istDayStart } from "@/core/time";
+import { addISTDays, formatIST, formatListDay, formatShortDay, istDayStart } from "@/core/time";
 
 import { formatDays } from "./comp-days";
 import { historyDate } from "./history";
@@ -92,33 +92,33 @@ export function noteDetail(
   return `${what} · ${formatShortDay(note.workDate, today)}`;
 }
 
+/** "Overtime · Fri 18 Dec · 1½ h", "Worked on a day off · Sun 6 Dec": the day in the member's own list. */
+export function noteDay(
+  note: Pick<ExtraWorkNote, "kind" | "workDate" | "durationMinutes">,
+  today: string,
+): string {
+  const parts = [KIND_LABELS[note.kind], formatListDay(note.workDate, today)];
+  if (note.kind === "overtime" && note.durationMinutes)
+    parts.push(durationLabel(note.durationMinutes));
+  return parts.join(" · ");
+}
+
 /**
- * The outcome in the member's words (kickoff 3b decision 13): "Waiting for the Owner", "1 comp
- * leave granted · use by 31 Oct" or the neutral "Reviewed by the Owner", plus "Counted as a day
- * worked" when the Owner said so.
+ * What the Owner answered, in the member's words (kickoff 3b decision 13; owner 23 Dec 2026): `short` on
+ * the row ("1 comp leave granted", or the neutral "Reviewed by the Owner"), `full` in its panel with the
+ * last day to use it. Null while the note waits: the hourglass says that.
  */
-export function noteOutcome(
-  note: Pick<ExtraWorkNote, "state" | "decision" | "dayMarkedWorked" | "credit">,
-  viewpoint: "self" | "owner" = "self",
-): { text: string; status: "submitted" | "approved" | "none" } {
-  if (note.state === "submitted") {
-    return {
-      text: viewpoint === "self" ? "Waiting for the Owner" : "Waiting for you",
-      status: "submitted",
-    };
-  }
-  const worked = note.dayMarkedWorked ? " · Counted as a day worked" : "";
+export function noteAnswer(
+  note: Pick<ExtraWorkNote, "state" | "decision" | "credit">,
+): { short: string; full: string; granted: boolean } | null {
+  if (note.state === "submitted") return null;
   if (note.decision === "granted" && note.credit) {
-    const days = formatDays(note.credit.days);
-    return {
-      text: `${days} comp leave granted · use by ${formatIST(istDayStart(note.credit.expiresOn), "d MMM")}${worked}`,
-      status: "approved",
-    };
+    const short = `${formatDays(note.credit.days)} comp leave granted`;
+    const useBy = formatIST(istDayStart(note.credit.expiresOn), "d MMM");
+    return { short, full: `${short} · use by ${useBy}`, granted: true };
   }
-  return {
-    text: `${viewpoint === "self" ? "Reviewed by the Owner" : "Reviewed"}${worked}`,
-    status: "none",
-  };
+  const reviewed = "Reviewed by the Owner";
+  return { short: reviewed, full: reviewed, granted: false };
 }
 
 /** Whether a day may still take a note: today or up to 7 days back. */

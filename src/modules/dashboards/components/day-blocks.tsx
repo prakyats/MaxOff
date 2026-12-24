@@ -386,7 +386,8 @@ function WhenAndName({
       >
         {when}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
+      {/* `max-w-full`: under its time, the name is no wider than the row, whatever its longest word. */}
+      <span className="flex max-w-full min-w-0 flex-1 flex-col">
         <span
           data-slot="week-row-title"
           className={cn("break-words", whole ? null : "line-clamp-2")}

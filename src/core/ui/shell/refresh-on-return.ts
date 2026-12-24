@@ -12,6 +12,7 @@ import {
   pageFreshness,
   restoredNeedsRefresh,
 } from "@/core/ui/navigation/history-freshness";
+import { rereadPage } from "@/core/upload/sending";
 
 /**
  * Refresh on return (ARCHITECTURE §14.2 i, task 2.7b). Pull-to-refresh is off on purpose (2.7:
@@ -26,7 +27,8 @@ import {
  * history cache whatever its age, so a screen older than the same 30 s is re-read in place right
  * after it is shown (`history-freshness.ts`): the cached view appears at once, then another
  * person's change since arrives. Under the same guards; never for an overlay closing (the same
- * address), and never when the router fetches that screen anew by itself.
+ * address), and never when the router fetches that screen anew by itself. While this device sends
+ * files, only when MaxOff answers (v5.5, `rereadPage`).
  *
  * **A decision sent as the page before was left** (Approve, then a reload, 22 Dec 2026) is recorded
  * while this page is being read, so the row it decided can still be on it. The page then reads
@@ -84,7 +86,7 @@ export function RefreshOnReturn(): null {
       )
         return;
       lastRefresh = now;
-      router.refresh();
+      void rereadPage(() => router.refresh());
     };
     // After the router's own handling of the back (the restore is queued first, then this
     // refresh of the screen it restored): the next task, never a timer.
@@ -102,7 +104,7 @@ export function RefreshOnReturn(): null {
         });
         if (!stale) return;
         lastRefresh = now;
-        router.refresh();
+        void rereadPage(() => router.refresh());
       };
       channel.port2.postMessage(null);
     };
@@ -110,7 +112,7 @@ export function RefreshOnReturn(): null {
       ? window.setTimeout(() => {
           if (anySendWaiting() || anyEditDirty() || signedOutShown()) return;
           lastRefresh = systemClock().getTime();
-          router.refresh();
+          void rereadPage(() => router.refresh());
         }, SENT_AT_LEAVING_SETTLES_MS)
       : undefined;
     const stopHearing = onHistoryMove(onRestored);

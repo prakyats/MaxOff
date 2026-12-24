@@ -32,8 +32,12 @@ let changed: string[];
 /** Every call that reached Google, looks included. */
 let calls = 0;
 let googleDown = false;
-/** What the upload session answers: the finished file's id, or still open. */
-let session: string | "open";
+/** Google answers, but puts nothing into its trash. */
+let trashDown = false;
+/** What the upload session answers: the finished file's id, still open, cancelled, or not known any more. */
+let session: string | "open" | "cancelled" | "forgotten";
+/** Google answers, but its lists don't. */
+let listDown = false;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -44,11 +48,16 @@ const googleFetch = (async (input: string | URL | Request, init?: RequestInit) =
   if (url.pathname.startsWith("/upload/")) {
     if (init?.method === "DELETE") {
       changed.push("cancel");
-      return new Response(null, { status: 204 });
+      // From now on Google answers that it was cancelled.
+      session = "cancelled";
+      return new Response(null, { status: 499 });
     }
+    if (session === "cancelled") return new Response(null, { status: 499 });
+    if (session === "forgotten") return json({}, 404);
     return session === "open" ? new Response(null, { status: 308 }) : json({ id: session });
   }
   const id = decodeURIComponent(/\/drive\/v3\/files\/([^/?]+)$/.exec(url.pathname)?.[1] ?? "");
+  if (!id && listDown) return json({}, 503);
   if (!id) {
     // files.list, as MaxOff asks for a left-out file: its name, in its folder, not in the trash.
     const [, name, parent] =
@@ -69,6 +78,7 @@ const googleFetch = (async (input: string | URL | Request, init?: RequestInit) =
   const file = drive[id];
   if (!file) return json({}, 404);
   if (init?.method === "PATCH") {
+    if (trashDown) return json({}, 503);
     const { trashed } = JSON.parse(String(init.body)) as { trashed: boolean };
     file.trashed = trashed;
     changed.push(`${trashed ? "trash" : "restore"} ${id}`);
@@ -82,6 +92,8 @@ const googleFetch = (async (input: string | URL | Request, init?: RequestInit) =
 let row: Record<string, unknown>;
 /** What `handin_versions` answers (the read's own test). */
 let read: unknown;
+/** What the database says of a file Google holds: whole, or not the bytes that were sent. */
+let arrives: "whole" | "damaged";
 
 const client = {
   async rpc(name: string, args: Record<string, unknown> = {}) {
@@ -89,8 +101,14 @@ const client = {
     if (name === "handin_file_drive") return { data: [{ ...row }], error: null };
     if (name === "handin_file_failed") row = { ...row, state: "failed", reason: args.p_reason };
     if (name === "handin_file_done") {
-      row = { ...row, state: "done", drive_file_id: args.p_drive_file_id };
-      return { data: "done", error: null };
+      const state = arrives === "whole" ? "done" : "failed";
+      row = { ...row, state, drive_file_id: args.p_drive_file_id };
+      return { data: state, error: null };
+    }
+    if (name === "handin_damaged_put_away") {
+      const left = (row.damaged_copies as string[]).filter((id) => id !== args.p_drive_file_id);
+      row = { ...row, damaged_copies: left };
+      changed.push(`${args.p_trashed ? "noted" : "left alone"} ${String(args.p_drive_file_id)}`);
     }
     if (name === "handin_left_out_finished") {
       if (row.trashed_at || row.cleanup === "trash" || row.cleanup === "untrash") {
@@ -110,25 +128,42 @@ const client = {
     if (name === "handin_versions") return { data: read, error: null };
     return { data: null, error: null };
   },
+  /** Each table holds one row, and what is asked of it is respected. */
   from(table: string) {
+    const held: Record<string, unknown> =
+      table === "tasks"
+        ? { org_id: "org-1", id: "task-1" }
+        : table === "drive_account"
+          ? {
+              org_id: "org-1",
+              google_sub: "acct-1",
+              state: "connected",
+              refresh_token_encrypted: sealed.refresh,
+              access_token_encrypted: sealed.access,
+              token_expires_at: "2099-01-01T00:00:00Z",
+              root_folder_id: "root-1",
+            }
+          : { ...row };
+    let found = true;
+    const same = (column: string, value: unknown) =>
+      Array.isArray(held[column])
+        ? `{${(held[column] as string[]).join(",")}}` === value
+        : held[column] === value;
+    const ask = (matches: boolean) => {
+      found &&= matches;
+      return chain;
+    };
     const chain = {
       select: () => chain,
-      eq: () => chain,
-      single: async () => ({
-        data: table === "tasks" ? { org_id: "org-1" } : { ...row },
-        error: null,
-      }),
-      maybeSingle: async () => ({
-        data: {
-          org_id: "org-1",
-          google_sub: "acct-1",
-          refresh_token_encrypted: sealed.refresh,
-          access_token_encrypted: sealed.access,
-          token_expires_at: "2099-01-01T00:00:00Z",
-          root_folder_id: "root-1",
-        },
-        error: null,
-      }),
+      eq: (column: string, value: unknown) => ask(same(column, value)),
+      in: (column: string, values: unknown[]) => ask(values.includes(held[column])),
+      not: (column: string, _: "eq", value: unknown) => ask(!same(column, value)),
+      limit: () => chain,
+      single: async () => ({ data: held, error: null }),
+      maybeSingle: async () => ({ data: found ? held : null, error: null }),
+      // A list, once it is awaited.
+      then: (use: (answer: { data: unknown[]; error: null }) => unknown) =>
+        Promise.resolve({ data: found ? [held] : [], error: null }).then(use),
     };
     return chain;
   },
@@ -148,7 +183,8 @@ const sealed = {
   session: await encryptToken(SESSION, KEY),
 };
 
-const { finishFile, leaveOut, putBack, readHandin, retryCleanup } = await import("../data/handin");
+const { finishFile, leaveOut, putBack, readHandin, retryCleanup, runHandinDailyCheck } =
+  await import("../data/handin");
 
 function file(name = NAME): InDrive {
   return {
@@ -205,9 +241,12 @@ const ANY_OTHER_ID = [...NOT_THIS_FILE, ["nothing Google shows", "deleted"]] as 
 
 beforeEach(() => {
   googleDown = false;
+  trashDown = false;
+  listDown = false;
   changed = [];
   calls = 0;
   session = "open";
+  arrives = "whole";
   drive = { mine: file() };
   row = {
     id: "file-1",
@@ -221,6 +260,7 @@ beforeEach(() => {
     drive_file_id: null,
     session_uri_encrypted: null,
     cancel_session_encrypted: null,
+    damaged_copies: [],
     cleanup: null,
     trashed_at: null,
     error: null,
@@ -301,6 +341,19 @@ describe("a finish call for a file already left out", () => {
     expect(row).toMatchObject({ drive_file_id: "mine", cleanup: null, trashed_at: "now" });
   });
 
+  it("Try again finishes one whose session was cancelled before Drive stopped answering", async () => {
+    row = { ...row, cleanup: "cancel", cancel_session_encrypted: sealed.session };
+    drive = { mine: file() };
+    listDown = true;
+    await expect(leaveOut("file-1", null)).resolves.toEqual({ step: "cancel", ok: false });
+    expect(changed).toEqual(["cancel"]);
+    listDown = false;
+    await expect(retryCleanup("file-1", null)).resolves.toEqual({ step: "trash", ok: true });
+    // Its last bytes had landed after all: found in its folder, and put away.
+    expect(changed).toEqual(["cancel", "trash mine"]);
+    expect(row).toMatchObject({ cleanup: null, trashed_at: "now" });
+  });
+
   it('stops an upload still open, and says "check Drive" when its folder cannot tell', async () => {
     row = { ...row, cleanup: "cancel", cancel_session_encrypted: sealed.session };
     drive = { mine: file(), twin: file() };
@@ -335,6 +388,178 @@ describe("a finish call for a file still on its way", () => {
     drive = { mine: file() };
     await expect(finish("mine")).resolves.toBe("done");
     expect(row).toMatchObject({ state: "done", drive_file_id: "mine" });
+  });
+
+  describe("which file it is, Google says (v5.5)", () => {
+    beforeEach(() => {
+      row = { ...row, state: "uploading", session_uri_encrypted: sealed.session };
+      drive = { ...others(), twin: file(), mine: file() };
+      session = "mine";
+    });
+
+    it("asks its own upload and the file together, and records it", async () => {
+      await expect(finish("mine")).resolves.toBe("done");
+      expect(row).toMatchObject({ state: "done", drive_file_id: "mine" });
+      expect(calls).toBe(2);
+    });
+
+    it.each([...ANY_OTHER_ID, ["just like it", "twin"] as const])(
+      "records the upload's own file when it is asked with one that is %s",
+      async (_, id) => {
+        await expect(finish(id)).resolves.toBe("done");
+        expect(row).toMatchObject({ state: "done", drive_file_id: "mine" });
+      },
+    );
+
+    it.each(["forgotten", "open"])(
+      "takes the browser's id only for the row's own file when its upload is %s",
+      async (state) => {
+        session = state;
+        for (const [, id] of ANY_OTHER_ID) {
+          row = { ...row, state: "uploading", reason: null };
+          await expect(finish(id)).resolves.toBe("failed");
+          expect(row).toMatchObject({ state: "failed", reason: "unreadable", drive_file_id: null });
+        }
+        row = { ...row, state: "uploading" };
+        await expect(finish("mine")).resolves.toBe("done");
+        expect(row).toMatchObject({ state: "done", drive_file_id: "mine" });
+      },
+    );
+
+    it("decides nothing when Google cannot be asked", async () => {
+      googleDown = true;
+      await expect(finish("mine")).rejects.toThrow();
+      expect(row).toMatchObject({ state: "uploading", drive_file_id: null });
+    });
+  });
+});
+
+describe("a copy that arrived damaged, once the file is sent again (v5.5)", () => {
+  beforeEach(() => {
+    row = {
+      ...row,
+      state: "uploading",
+      session_uri_encrypted: sealed.session,
+      damaged_copies: ["bad"],
+    };
+    // Beside the good one, under the same name and as big.
+    drive = { bad: file(), mine: file() };
+    session = "mine";
+  });
+
+  it("goes to Drive's trash only once the good one is in", async () => {
+    await expect(finish("mine")).resolves.toBe("done");
+    expect(changed).toEqual(["trash bad", "noted bad"]);
+    expect(row).toMatchObject({ state: "done", drive_file_id: "mine", damaged_copies: [] });
+    expect(drive.mine!.trashed).toBe(false);
+  });
+
+  it("stays where it is when the next one arrives damaged too", async () => {
+    arrives = "damaged";
+    await expect(finish("mine")).resolves.toBe("failed");
+    expect(changed).toEqual([]);
+    expect(row.damaged_copies).toEqual(["bad"]);
+  });
+
+  it("all of them go when it took more than one try", async () => {
+    row.damaged_copies = ["worse", "bad"];
+    drive.worse = file();
+    await finish("mine");
+    expect(changed).toEqual(["trash worse", "noted worse", "trash bad", "noted bad"]);
+  });
+
+  it.each([
+    ["moved", () => ({ ...file(), parents: ["another-task"] })],
+    ["renamed", () => file("keep this.mov")],
+  ])("stays as it is when somebody %s it since", async (_, now) => {
+    drive.bad = now();
+    await expect(finish("mine")).resolves.toBe("done");
+    expect(changed).toEqual(["left alone bad"]);
+  });
+
+  const morning = (day: number) => runHandinDailyCheck(new Date(`2026-12-${day}T03:35:00Z`));
+
+  it("is looked at again in the morning when Drive didn't take it; the good one is in all the same", async () => {
+    trashDown = true;
+    await expect(finish("mine")).resolves.toBe("done");
+    expect(row).toMatchObject({ state: "done", drive_file_id: "mine", damaged_copies: ["bad"] });
+    await morning(24);
+    expect(changed).toEqual([]);
+    expect(row.damaged_copies).toEqual(["bad"]);
+    trashDown = false;
+    await morning(25);
+    expect(changed).toEqual(["trash bad", "noted bad"]);
+    await morning(26);
+    expect(changed).toHaveLength(2);
+  });
+
+  it("in the morning too it stays while the file is still on its way", async () => {
+    await morning(24);
+    expect(changed).toEqual([]);
+    expect(row.damaged_copies).toEqual(["bad"]);
+  });
+
+  it("a file left out while Drive didn't answer is put away whole the next morning", async () => {
+    row = {
+      ...row,
+      state: "left_out",
+      cleanup: "cancel",
+      cancel_session_encrypted: sealed.session,
+    };
+    trashDown = true;
+    await expect(leaveOut("file-1", null)).resolves.toEqual({ step: "cancel", ok: false });
+    expect(row).toMatchObject({ damaged_copies: ["bad"], cleanup: "cancel" });
+    trashDown = false;
+    await morning(24);
+    expect(changed).toEqual(["trash bad", "noted bad", "trash mine"]);
+    expect(row).toMatchObject({ damaged_copies: [], cleanup: null, trashed_at: "now" });
+  });
+
+  it("stays remembered while another Google account is connected: nobody looked for it", async () => {
+    row = { ...row, state: "done", drive_file_id: "mine", account_sub: "acct-0" };
+    drive = {};
+    await morning(24);
+    expect(calls).toBe(0);
+    row = { ...row, state: "left_out", cleanup: "trash" };
+    await expect(leaveOut("file-1", null)).resolves.toEqual({
+      step: "trash",
+      ok: false,
+      checkDrive: true,
+    });
+    expect(changed).toEqual([]);
+    expect(row.damaged_copies).toEqual(["bad"]);
+  });
+
+  it("goes first when the file is left out while it is sent again, so its folder can tell what else came", async () => {
+    row = {
+      ...row,
+      state: "left_out",
+      cleanup: "cancel",
+      cancel_session_encrypted: sealed.session,
+    };
+    session = "forgotten";
+    await expect(leaveOut("file-1", null)).resolves.toEqual({ step: "trash", ok: true });
+    expect(changed).toEqual(["trash bad", "noted bad", "trash mine"]);
+    expect(row).toMatchObject({ drive_file_id: "mine", damaged_copies: [], trashed_at: "now" });
+  });
+
+  it("and Try again is offered when Drive didn't take it", async () => {
+    row = {
+      ...row,
+      state: "left_out",
+      cleanup: "cancel",
+      cancel_session_encrypted: sealed.session,
+    };
+    googleDown = true;
+    await expect(leaveOut("file-1", null)).resolves.toEqual({ step: "cancel", ok: false });
+    expect(row).toMatchObject({ damaged_copies: ["bad"], cleanup: "cancel" });
+  });
+
+  it("a Put back brings the good one back, never a damaged one", async () => {
+    row = { ...row, state: "left_out", drive_file_id: "mine", cleanup: "untrash" };
+    drive.mine!.trashed = true;
+    await expect(putBack("file-1", null)).resolves.toEqual({ step: "untrash", ok: true });
+    expect(changed).toEqual(["restore mine"]);
   });
 });
 

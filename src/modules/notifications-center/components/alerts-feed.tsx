@@ -1,14 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
+import type { Result } from "@/core/errors";
 import type { InboxCursor, InboxRow } from "@/core/notifications/inbox";
-import { useAction } from "@/core/ui/action/use-action";
 import { ActionStatus } from "@/core/ui/action/action-status";
+import { useAction } from "@/core/ui/action/use-action";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError } from "@/core/ui/toast";
 
-import { loadOlderAlerts } from "../actions/inbox";
+import { loadOlderAlerts, loadOlderLines } from "../actions/inbox";
+import type { AlertLine } from "../domain/calm-lines";
+
+import { AlertLines } from "./alert-lines";
 import { NotificationList } from "./notification-list";
 
 /**
@@ -19,27 +23,53 @@ import { NotificationList } from "./notification-list";
  * (ARCHITECTURE §14.2 d). The page draws it with a fresh `key` on every server render, so a new
  * read starts it from the newest again.
  */
-export function AlertsFeed({
-  rows: first,
-  next: firstNext,
-  unreadOnly,
-  today,
-  countedAt,
-}: {
-  rows: InboxRow[];
+type Feed<Row> = {
+  rows: Row[];
   next: InboxCursor | null;
   unreadOnly: boolean;
   today: string;
   countedAt: number;
+};
+
+/** The Crew's: every alert with its whole text. */
+export function AlertsFeed({ today, countedAt, ...feed }: Feed<InboxRow>) {
+  return (
+    <Older {...feed} load={loadOlderAlerts}>
+      {(rows) => <NotificationList rows={rows} today={today} countedAt={countedAt} />}
+    </Older>
+  );
+}
+
+/** The Owner's and an Admin's: a line an alert, one person's of one kind on one day on one line. */
+export function AlertLinesFeed({ today, countedAt, ...feed }: Feed<AlertLine>) {
+  return (
+    <Older {...feed} load={loadOlderLines}>
+      {(lines) => <AlertLines lines={lines} today={today} countedAt={countedAt} />}
+    </Older>
+  );
+}
+
+function Older<Row extends { id: string }>({
+  rows: first,
+  next: firstNext,
+  unreadOnly,
+  load,
+  children,
+}: Pick<Feed<Row>, "rows" | "next" | "unreadOnly"> & {
+  load: (input: {
+    before: InboxCursor;
+    unreadOnly: boolean;
+  }) => Promise<Result<{ rows: Row[]; next: InboxCursor | null }>>;
+  children: (rows: Row[]) => ReactNode;
 }) {
-  const [older, setOlder] = useState<InboxRow[]>([]);
+  const [older, setOlder] = useState<Row[]>([]);
   const [next, setNext] = useState<InboxCursor | null>(firstNext);
   const [problem, setProblem] = useState<string | null>(null);
 
   const more = useAction(
     async (before: InboxCursor) => {
       setProblem(null);
-      const result = await loadOlderAlerts({ before, unreadOnly });
+      const result = await load({ before, unreadOnly });
       if (!result.ok) {
         const summary = describeError(result.error);
         setProblem(summary.description ?? summary.title);
@@ -57,7 +87,7 @@ export function AlertsFeed({
 
   return (
     <>
-      <NotificationList rows={[...first, ...older]} today={today} countedAt={countedAt} />
+      {children([...first, ...older])}
       {next ? (
         <div data-slot="alerts-more" className="mt-4 flex flex-col items-center gap-2">
           <Button

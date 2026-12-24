@@ -3,7 +3,15 @@ import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { formatDateTime, formatHour, formatShortDay, formatTime, formatWallTime } from "./ist";
+import {
+  formatDateTime,
+  formatHour,
+  formatListDay,
+  formatShortDay,
+  formatTime,
+  formatWallTime,
+  isYearAway,
+} from "./ist";
 
 describe("formatTime (B1: one time format)", () => {
   it("is lower-case on the 12-hour clock, in IST", () => {
@@ -14,6 +22,23 @@ describe("formatTime (B1: one time format)", () => {
   it("shows midnight and noon as 12", () => {
     expect(formatTime("2026-10-19T18:30:00Z")).toBe("12 am");
     expect(formatTime("2026-10-19T06:30:00Z")).toBe("12 pm");
+  });
+});
+
+describe("formatListDay (the calm Attendance and Claims, 23 Dec 2026)", () => {
+  const TODAY = "2026-12-23";
+  it("says the day and its month, and the year only once it is a year away", () => {
+    expect(formatListDay("2026-12-14", TODAY)).toBe("Mon 14 Dec");
+    expect(formatListDay("2027-01-08", TODAY)).toBe("Fri 8 Jan");
+    expect(formatListDay("2025-12-24", TODAY)).toBe("Wed 24 Dec");
+    expect(formatListDay("2025-12-23", TODAY)).toBe("Tue 23 Dec 2025");
+    expect(formatListDay("2025-11-03", TODAY)).toBe("Mon 3 Nov 2025");
+  });
+  it("counts a year from the same day, 29 February included", () => {
+    expect(isYearAway("2027-12-22", TODAY)).toBe(false);
+    expect(isYearAway("2027-12-23", TODAY)).toBe(true);
+    expect(isYearAway("2027-02-28", "2028-02-29")).toBe(true);
+    expect(isYearAway("2027-03-01", "2028-02-29")).toBe(false);
   });
 });
 

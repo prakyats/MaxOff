@@ -62,7 +62,7 @@ describe("barStuck: the Work | Chat bar sticks once the header has scrolled away
 
 describe("the chat's lines", () => {
   const you = { name: "You", noted: true, self: true };
-  const asha = { name: "Asha Kumar", noted: true, self: false };
+  const asha = { name: "Asha", noted: true, self: false };
   const ravi = { name: "Ravi", noted: false, self: false };
 
   it("notedLine: the People card's key line in the chat head", () => {
@@ -73,8 +73,11 @@ describe("the chat's lines", () => {
     expect(notedLine([asha, ravi, you])).toBe("2 of 3 noted");
   });
 
-  it("enlargedTitle: the task and the others on it by first name", () => {
+  it("enlargedTitle: the task and the others on it, by the names the page gives them", () => {
     expect(enlargedTitle("Edit", [asha, you])).toBe("Edit · chat with Asha");
+    // Two who share a first name keep the letter that tells them apart (`nameShortener`).
+    const two = ["Asha K.", "Asha R."].map((name) => ({ name, noted: true, self: false }));
+    expect(enlargedTitle("Edit", two)).toBe("Edit · chat with Asha K., Asha R.");
     expect(enlargedTitle("Edit", [asha, ravi])).toBe("Edit · chat with Asha, Ravi");
     expect(enlargedTitle("Edit", [you])).toBe("Edit · Chat");
     expect(enlargedTitle("Edit", [])).toBe("Edit · Chat");

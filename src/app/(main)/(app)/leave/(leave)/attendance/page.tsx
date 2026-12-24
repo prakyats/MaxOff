@@ -5,7 +5,7 @@ import { withSessionUserId } from "@/core/auth/server";
 import { requirePermission } from "@/core/permissions/server";
 import { addISTDays, todayIST, toISTDate } from "@/core/time";
 import { getNoteDays, historyMonth, listDays, monthLabel, monthOf } from "@/modules/attendance";
-import { AttendanceHistory } from "@/modules/attendance/components/attendance-history";
+import { OwnAttendanceDays } from "@/modules/attendance/components/own-attendance-days";
 import { getOwnMember } from "@/modules/team";
 
 import { LeavePager } from "../../leave-nav";
@@ -14,9 +14,9 @@ export const metadata: Metadata = { title: "Attendance" };
 
 /**
  * The member's own attendance, one IST month at a time, from the month of their first
- * attendance day to this one (owner decision 2026-09-24). The last 7 days carry **Add note**
- * (an overtime note, or "I worked that day" on a day off, 3b.2), since the strip on the home
- * screen is one line.
+ * attendance day to this one (owner decision 2026-09-24): a line a day, its times and a word only when it
+ * was not an ordinary one (owner 23 Dec 2026). The last 7 days carry **Add overtime note** (or "I worked
+ * that day" on a day off, 3b.2) in the day a tap opens, since the strip on the home screen is one line.
  */
 export default async function LeaveAttendancePage({
   searchParams,
@@ -47,8 +47,9 @@ export default async function LeaveAttendancePage({
         next={next ? href(next) : null}
         previousLabel="Previous month"
         nextLabel="Next month"
+        compact
       />
-      <AttendanceHistory
+      <OwnAttendanceDays
         days={days}
         monthName={monthLabel(month)}
         today={today}
