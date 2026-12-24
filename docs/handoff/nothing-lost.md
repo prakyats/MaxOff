@@ -51,6 +51,8 @@ other way … don't remove anything explicitly without asking me." A test tool; 
 - `pnpm check` green on v4.26.0.
 - `e2e/windows-at-once.spec.ts` on this branch: main's own red from the 25th of a month (the menu's "Start January"), mended
   by the smooth-motion session, taken in here because this branch is merged first.
+- `e2e/lost-answer.spec.ts` likewise: the first run of #276 was red there alone, from the same date. On a phone the
+  question about the next month pushes a line under two messages; the test now waits until they have gone.
 - Every version of the release line was read with the whole comparison, laptop and phone: nothing gone without the owner's
   yes. Those readings opened six of Help's topics a section; from the source, none of its topics or links has gone since
   v4.10.3, and the six topics that became much shorter follow their redesigned screens.
