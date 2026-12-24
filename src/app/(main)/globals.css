@@ -1117,6 +1117,31 @@ html:has([data-slot="bulk-bar"]) {
   }
 }
 
+/* Going back with Shift+Tab on a laptop, what takes the focus stops below the top bar, and on the task
+ * page (its Work / Chat bar sticks there too) below that bar. Only the keyboard's focus: a press never
+ * moves the page. In `base`: a part's own `scroll-mt-*` still wins. */
+@layer base {
+  @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+    main :focus-visible {
+      scroll-margin-top: calc(var(--app-top-bar-h) + var(--focus-room, 0.5rem));
+    }
+    main :is([data-slot^="task-panel-"], [data-slot="task-now"]) {
+      --focus-room: 4.5rem;
+    }
+    /* The task page in two columns has no such bar, and its right side stands still: more room there
+     * would move the page at every Tab. */
+    @container (min-width: 50rem) {
+      main :is([data-slot^="task-panel-"], [data-slot="task-now"]) {
+        --focus-room: 0.5rem;
+      }
+    }
+    /* A long list's heading row sticks under the top bar (DataTable, from 1024 px). */
+    main tbody :focus-visible {
+      scroll-margin-top: calc(var(--app-top-bar-h) + 3.75rem);
+    }
+  }
+}
+
 /* A screen that fits the viewport (the calendar; the owner's laptop changes and phone walk of
  * 2026-10-08). The screen marks the part that fits `data-fit-viewport="laptop"` (from `md` up: the
  * Week and Day) or `"phone"` (below `md`: every size of the phone calendar). `main` is then a
