@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 
 import {
   awayAndBack,
+  hideAndShow,
   holdScreenOnce,
   hydrated,
   pageHeader,
@@ -315,6 +316,30 @@ test.describe("a slow signal: a list comes back where it was left", () => {
     await page.evaluate(() => window.scrollTo(0, 5));
     await page.clock.runFor(500);
     expect(await place(page)).toBe(5);
+  });
+
+  // The app put away and opened again, then Back at once: the person's own answer comes after it, and
+  // is drawn once more, address and all, while the list is still on its way.
+  test("back while the screen left is still being read again", async ({ page, isMobile }) => {
+    const y = await deepInPeople(page, isMobile);
+    const href = (await row(page).nth(LAST).getAttribute("href")) ?? "";
+    await row(page).nth(LAST).click();
+    await expect(page.locator('[data-slot="editable-record"]').first()).toBeVisible();
+    const person = await holdScreenOnce(page, href);
+    await page.clock.fastForward(31_000);
+    await hideAndShow(page);
+    await expect.poll(() => person.asked()).toBe(true);
+
+    const list = await holdScreenOnce(page, "/people");
+    await page.goBack();
+    await person.release();
+    await expect.poll(() => list.asked()).toBe(true);
+    await expect(outline(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/people$/);
+    await page.clock.runFor(2_500);
+    await list.release();
+    await expect(row(page).nth(LAST)).toBeInViewport();
+    await expect.poll(() => place(page)).toBe(y);
   });
 
   test("back while the screen tapped is still on its way", async ({ page, isMobile }) => {

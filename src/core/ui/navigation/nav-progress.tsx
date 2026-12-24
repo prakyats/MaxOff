@@ -232,6 +232,12 @@ export function NavProgress() {
     const freshness = pageFreshness(now());
     const places = new BackPlaces();
     let letGoOfPlace = () => {};
+    // The screen a back has just left: it stays on the glass until the next is there, and what was
+    // still coming for it (the app put away and opened again) may be drawn, address and all, first.
+    // That is neither the screen come back to nor a move away from it (`holdsPlace`).
+    let leftByBack: string | null = null;
+    let backTo: string | null = null;
+    const holdsPlace = (address: string) => address === backTo || address === leftByBack;
     let commits = 0;
 
     const clear = () => {
@@ -378,10 +384,13 @@ export function NavProgress() {
       begin(shown, "history", from);
       noteHistoryMove(shown);
       letGoOfPlace();
+      leftByBack = from;
+      backTo = shown;
       const place = places.take(shown);
       const drawnBefore = commits;
       // Not on the screen being left, which stays on the glass until the router draws the next.
-      if (place) letGoOfPlace = holdScroll(place, undefined, () => commits > drawnBefore);
+      const drawn = () => commits > drawnBefore && shown === backTo;
+      if (place) letGoOfPlace = holdScroll(place, undefined, drawn);
     };
     const onUnload = () => {
       unloading = true;
@@ -533,7 +542,7 @@ export function NavProgress() {
       const before = shown;
       realReplace.call(this, data, unused, url);
       showing(here());
-      if (shown !== before) letGoOfPlace();
+      if (shown !== before && !holdsPlace(shown)) letGoOfPlace();
       if (committing(data)) committed();
     };
     window.history.pushState = pushState;
