@@ -1,6 +1,6 @@
 # your-answers: handoff (v4.25.0)
 
-Branch `your-answers`, on v4.22.1 (`small-fixes`); joined on v7.2's final head at the end. Nothing pushed. The Owner's answers of 24 Dec 2026, and what the walk of the calm Clients (v4.21.0) found. Each piece is its own commit with its author's test.
+Branch `your-answers`, on v4.24.0 (`weak-signal-clear-late`). Nothing pushed. The Owner's answers of 24 Dec 2026, and what the walk of the calm Clients (v4.21.0) found. Each piece is its own commit with its author's test.
 
 | Piece | Where | Its test |
 |---|---|---|
