@@ -1,8 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
+
+import { guideFor, topicCount } from "@/modules/guide";
 
 import { compare, likeness, table } from "../scripts/lib/page-inventory/compare.mjs";
 import { openerCheck, provedOpeners, routesOf } from "../scripts/lib/page-inventory/openers.mjs";
@@ -811,6 +813,21 @@ describe("the list of pages", () => {
       (route) => !NOT_LISTED.test(route) && !listed.has(route.replace(/\[\w+\]/g, "[]")),
     );
     expect(missing).toEqual([]);
+  });
+
+  it("has every topic of Help folded out in the lists", () => {
+    // Twice some were left closed and nothing said so (25 Dec 2026). Each topic says once what it is for.
+    for (const [role, who] of [
+      ["owner", "owner"],
+      ["admin", "admin"],
+      ["staff", "crew"],
+    ] as const)
+      for (const width of [1280, 375]) {
+        const list = readFileSync(`e2e/inventory/${who}-${width}.txt`, "utf8");
+        expect(list.match(/^ {2}text “What it's for: /gm), `${who} ${width}`).toHaveLength(
+          topicCount(guideFor(role).sections),
+        );
+      }
   });
 
   it("keeps every address for every role that opens it", () => {

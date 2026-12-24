@@ -791,14 +791,24 @@ title Me
 title How MaxOff works
 -- Alerts and your phone
   link “Open Alerts” → /notifications [guide-link] in a row
+  link “Open Me” → /me [guide-link] in a row
   text “Alerts holds your notifications, each one a tap away from what it is about. It is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like <time>.” [guide-topic-body] of /notifications in a row
+  text “Allow notifications when asked.” [guide-steps] in a row
   text “An alert is one line: who did what, then the one thing worth knowing. The rest is on the screen it opens. An hourglass means it still waits for you. When one person does the same thing several times in a day, it is one line, such as “Ria finished # task”: tap it to see them under it. “#+” means older ones of that day are still to come: “Show older” brings them.” [guide-topic-body] of /notifications in a row
   text “Choose All or Unread. Unread says how many.” [guide-steps] in a row
+  text “Good to know: Do this on every device you use.” [guide-note] of /me in a row
+  text “On an iPhone, first add MaxOff to the Home Screen and open it from there.” [guide-steps] in a row
+  text “Open Me and tap Notifications.” [guide-steps] in a row
+  text “Push notifications are set up per device. The list of your devices says where your notifications go.” [guide-topic-body] of /me in a row
   text “Tap Mark all read when you are done.” [guide-steps] in a row
+  text “Tap Turn on (or Turn on here).” [guide-steps] in a row
   text “Tap an alert to open what it is about.” [guide-steps] in a row
   text “Tap the bell.” [guide-steps] in a row
   text “What happens next: The alert opens its screen, and the back control then reads Alerts. Mark all read clears the count.” [guide-next] of /notifications in a row
+  text “What happens next: When it works it says “Notifications are on for this device”.” [guide-next] of /me in a row
   text “What it's for: Open each alert and clear your unread count.” [guide-purpose] of /notifications in a row
+  text “What it's for: Set up push notifications once on each phone or laptop.” [guide-purpose] of /me in a row
+  row “Good to know: Do this on every device you use.” + “Open Me” + “Push notifications are set up per device. The list of your devices says where your notifications go.” + “What happens next: When it works it says “Notifications are on for this device”.” + “What it's for: Set up push notifications once on each phone or laptop.” → /me [guide-purpose]
   row “Alerts holds your notifications, each one a tap away from what it is about. It is one list grouped by day: Today, Yesterday, Earlier this week, then Older. “Show older” at the end adds the next ones. Each row starts with the photo (or initials) of the person who caused it, or a bell when MaxOff sent it itself. An unread alert has a red dot, a bold title and a slightly lighter row; times read like <time>.” + “An alert is one line: who did what, then the one thing worth knowing. The rest is on the screen it opens. An hourglass means it still waits for you. When one person does the same thing several times in a day, it is one line, such as “Ria finished # task”: tap it to see them under it. “#+” means older ones of that day are still to come: “Show older” brings them.” + “Open Alerts” + “What happens next: The alert opens its screen, and the back control then reads Alerts. Mark all read clears the count.” + “What it's for: Open each alert and clear your unread count.” → /notifications [guide-purpose]
 -- Calendar
   button “A day opened from the calendar, its tasks due listed, with the New task on this day button highlighted.” [guide-shot] in a row
@@ -953,10 +963,12 @@ title How MaxOff works
 -- Help and troubleshooting
   link “Open Me” → /me [guide-link] in a row
   link “Open Your information” → /me/privacy [guide-link] in a row
+  text “An iPhone sends notifications only to MaxOff when it is installed on the Home Screen. On Android, notifications work in the browser; installing is optional.” [guide-topic-body] of /me in a row
   text “Check the list of your devices, just above it. Tap "Remove" next to a device you no longer use, then confirm.” [guide-steps] in a row
   text “Everyone on the team sees everyone's photo beside their name: in task chat, on a task's people, in the calendar's day, in Alerts and on the screens that list people. The Owner and Admins also see it on the rows waiting for their decision (on a task, whoever handed it in), on Today, on the Tasks tab's rows (whose task it is) and when picking people for a task. Without a photo, your initials show on a colour that is always yours. A photo never appears inside the calendar's month boxes or long tables.” [guide-topic-body] of /me in a row
   text “Good to know: If you think you should see it, ask the Owner.” [guide-note] in a row
   text “Good to know: On an iPhone, install MaxOff on the Home Screen first. Notifications will not work from Safari.” [guide-note] of /me in a row
+  text “Good to know: Turn notifications on from the installed app, not from Safari. Turning them on in Safari will not reach your Home Screen app.” [guide-note] of /me in a row
   text “Good to know: With your phone's data saver on, MaxOff fetches nothing ahead of a tap: it waits until you open a screen, to save your data.” [guide-note] in a row
   text “Good to know: You rarely need to: going back to a screen you saw <length> or more ago read it again from the server, and so doe coming back to the app after a while, so other people' change arrive by themselve. What you is typing stay as it is.” [guide-note] of /me in a row
   text “Good to know: Your phone makes a small copy for lists, so photos load quickly. The original is kept as you chose it.” [guide-note] of /me in a row
@@ -969,19 +981,24 @@ title How MaxOff works
   text “Notifications are turned on for each device separately. Open Me and tap "Notifications": you turn them on for this device there, see the list of your devices and send a test.” [guide-topic-body] of /me in a row
   text “On Me, tap "Notifications", then "Turn on". If it says "Turn on here", your phone has them on but this app does not yet.” [guide-steps] in a row
   text “On the same screen, find "Send a test notification" and tap "Send test". It goes to every device you turned on, also in quiet hours.” [guide-steps] in a row
+  text “Open MaxOff from its new icon.” [guide-steps] in a row
+  text “Open MaxOff in Safari and tap Share.” [guide-steps] in a row
   text “Open Me and tap your name.” [guide-steps] in a row
   text “Open Me, scroll to the bottom and read out the "Version …" line.” [guide-steps] in a row
   text “Open Me.” [guide-steps] in a row
   text “Opening a screen that is not for your role shows No access. It names what was blocked and who it is for, such as “The team list is for the Owner and Admins”. The button takes you back to your home screen.” [guide-topic-body] in a row
   text “Pull down on the screen to refresh it, or close it and open it again.” [guide-steps] in a row
+  text “Sign in again. The installed app keeps its own sign-in.” [guide-steps] in a row
   text “Some buttons are the Owner’s: client states, assigning an Admin, deciding attendance, leave and expenses, final task approval, Task types and Thresholds. Others depend on the step: Approve appears only after the primary owner marks a task done; Edit task and Cancel task appear only on tasks you created or approve; a completed project is read-only until it is reopened; a deliverable’s button says Mark done only once every stage is ticked (sooner, it is in the deliverable’s own ⋯); Edit N in Select mode counts only open deliverables; and there is no New project on an Inactive client.” [guide-topic-body] in a row
   text “Still stuck? Open Me and tap "Reload app". MaxOff starts again from the beginning.” [guide-steps] in a row
   text “Tap "Add photo" (or "Change photo"), choose a picture and tap "Save photo".” [guide-steps] in a row
+  text “Tap "Add to Home Screen", then "Add".” [guide-steps] in a row
   text “Tap "Your information".” [guide-steps] in a row
   text “Tap a line to read the rest of it.” [guide-steps] in a row
   text “The more exactly you describe the problem, the faster it is fixed. At the very bottom of Me is a line that reads "Version …". Include it when you ask for help.” [guide-topic-body] of /me in a row
   text “Wait for the question "Did it arrive?" and answer it.” [guide-steps] in a row
   text “What it's for: A screen for another role says who it is for.” [guide-purpose] in a row
+  text “What it's for: An iPhone only notifies the installed app.” [guide-purpose] of /me in a row
   text “What it's for: Pull down to refresh, or reload the app.” [guide-purpose] of /me in a row
   text “What it's for: Tell the Owner what you did and the version on Me.” [guide-purpose] of /me in a row
   text “What it's for: The outline comes first; names and numbers always come fresh.” [guide-purpose] in a row
@@ -994,6 +1011,7 @@ title How MaxOff works
   row “Good to know: If you think you should see it, ask the Owner.” + “Opening a screen that is not for your role shows No access. It names what was blocked and who it is for, such as “The team list is for the Owner and Admins”. The button takes you back to your home screen.” + “What it's for: A screen for another role says who it is for.” [guide-purpose]
   row “Good to know: With your phone's data saver on, MaxOff fetches nothing ahead of a tap: it waits until you open a screen, to save your data.” + “What it's for: The outline comes first; names and numbers always come fresh.” + “When you tap, the screen's outline appears at once, then its content fills in. Names and numbers always come fresh from the server, never from an old copy, so what you read is what is true now.” [guide-purpose]
   row “Some buttons are the Owner’s: client states, assigning an Admin, deciding attendance, leave and expenses, final task approval, Task types and Thresholds. Others depend on the step: Approve appears only after the primary owner marks a task done; Edit task and Cancel task appear only on tasks you created or approve; a completed project is read-only until it is reopened; a deliverable’s button says Mark done only once every stage is ticked (sooner, it is in the deliverable’s own ⋯); Edit N in Select mode counts only open deliverables; and there is no New project on an Inactive client.” + “What it's for: Usually your role, or the step the item is at.” [guide-purpose]
+  row “An iPhone sends notifications only to MaxOff when it is installed on the Home Screen. On Android, notifications work in the browser; installing is optional.” + “Good to know: Turn notifications on from the installed app, not from Safari. Turning them on in Safari will not reach your Home Screen app.” + “Open Me” + “What it's for: An iPhone only notifies the installed app.” → /me [guide-purpose]
   row “Everyone on the team sees everyone's photo beside their name: in task chat, on a task's people, in the calendar's day, in Alerts and on the screens that list people. The Owner and Admins also see it on the rows waiting for their decision (on a task, whoever handed it in), on Today, on the Tasks tab's rows (whose task it is) and when picking people for a task. Without a photo, your initials show on a colour that is always yours. A photo never appears inside the calendar's month boxes or long tables.” + “Good to know: Your phone makes a small copy for lists, so photos load quickly. The original is kept as you chose it.” + “Open Me” + “What it's for: Your photo shows beside your name for the whole team.” → /me [guide-purpose]
   row “Good to know: On an iPhone, install MaxOff on the Home Screen first. Notifications will not work from Safari.” + “Notifications are turned on for each device separately. Open Me and tap "Notifications": you turn them on for this device there, see the list of your devices and send a test.” + “Open Me” + “What it's for: Turn them on, send a test, and check your devices.” → /me [guide-purpose]
   row “Good to know: "MaxOff was updated" at the top means a new version came out while this screen was open. Nothing is lost and nothing was saved twice: tap "Reload" to carry on with the new version.” + “Good to know: You rarely need to: going back to a screen you saw <length> or more ago read it again from the server, and so doe coming back to the app after a while, so other people' change arrive by themselve. What you is typing stay as it is.” + “If a screen looks old or stuck, it usually just needs a fresh look at the data.” + “Open Me” + “What it's for: Pull down to refresh, or reload the app.” → /me [guide-purpose]
@@ -1003,6 +1021,7 @@ title How MaxOff works
   button “Client deliverables with the filter open and Overdue highlighted.” [guide-shot] in a row
   button “Stage presets with the Add preset button highlighted.” [guide-shot] in a row
   button “The Deliverables list sheet with the first line's Stages button highlighted.” [guide-shot] in a row
+  button “The Save as template dialog with the Template name field highlighted.” [guide-shot] in a row
   link “Open All deliverables” → /clients/items [guide-link] in a row
   link “Open Templates” → /settings/templates [guide-link] in a row
   link “Open Unfinished deliverables” → /clients/items/decide [guide-link] in a row
@@ -1020,17 +1039,22 @@ title How MaxOff works
   text “Good to know: Carry forward is hidden on an Inactive client. Close or leave those pending.” [guide-note] of /clients/items/decide in a row
   text “Good to know: On the day a deliverable is planned, at <time>, you get one alert with all of that day’s, such as “# deliverable is due today”. Tap it, and mark each one done when it is delivered. It come once, never by email, and only for your Active client. One still open the next morning is in the overdue alert; if it stay open, the Owner is told a day later.” [guide-note] of /clients/items in a row
   text “Good to know: The card shows from <length> before the month’ last day to <length> after (a weekly project: from its last <length> to <length> after), once per cycle. Either answer is kept and the card goe.” [guide-note] in a row
+  text “Good to know: The template is a copy. The project you saved it from stays as it is.” [guide-note] in a row
   text “Good to know: There is no template picker for deliverables inside New project. Pick the deliverable template when you build the project template, or use Start from in Add deliverable.” [guide-note] of /settings/templates in a row
   text “Make a deliverable template. In Settings, Templates, add “Reel” and give it stage groups, for example Edit and Review.” [guide-steps] in a row
   text “Make stage presets. In Settings, Templates, Stage presets, add “Edit” (Rough cut, Fine cut) and “Review” (Internal check, Final check).” [guide-steps] in a row
+  text “Name it, for example “Monthly retainer”.” [guide-steps] in a row
   text “Narrow by client or by project, or search by name.” [guide-steps] in a row
   text “Near the end of a month, a repeating project that gained deliverables this cycle asks “Keep ‹Month›’s extra deliverables next month?” (a weekly one: “next week?”). It lists the ones added this cycle that are not on the Deliverables list and says: “Yes adds them to the deliverables list from ‹Month›; No leaves the list as it is.”” [guide-topic-body] in a row
+  text “Next time, pick it under Start from in New project.” [guide-steps] in a row
   text “On a recurring project, ⋯ then Deliverables list holds one row per line. Every month starts with these. Open Stages on a line to change its stage groups, and add lines with × N.” [guide-topic-body] in a row
+  text “Once a month looks right, save it so the next retainer starts from it.” [guide-topic-body] in a row
   text “Open Clients, then tap All deliverables under the list.” [guide-steps] in a row
   text “Open the link, or Unfinished deliverables from Today.” [guide-steps] in a row
   text “Open the project and read the card at the top.” [guide-steps] in a row
   text “Open the project and stay on the current cycle.” [guide-steps] in a row
   text “Open the project and tap ⋯, then Deliverables list.” [guide-steps] in a row
+  text “Open the project and tap ⋯, then Save as template.” [guide-steps] in a row
   text “Or tap No: the list stays as it is.” [guide-steps] in a row
   text “Rename or add lines, and open Stages on a line to change them.” [guide-steps] in a row
   text “Select the rows, or select none to act on all.” [guide-steps] in a row
@@ -1041,6 +1065,7 @@ title How MaxOff works
   text “Tap Yes, keep them to add them to the Deliverables list.” [guide-steps] in a row
   text “Tap a row to open that deliverable.” [guide-steps] in a row
   text “The Deliverables list sheet with the first line's Stages button highlighted.” [guide-shot] in a row
+  text “The Save as template dialog with the Template name field highlighted.” [guide-shot] in a row
   text “This month needs one more Post? Add it to the running cycle.” [guide-topic-body] in a row
   text “To change one deliverable’s stages, open it and tap Edit stages.” [guide-steps] in a row
   text “To get ahead, tap ⋯ and Start ‹period› and confirm “Start ‹period› now?”.” [guide-steps] in a row
@@ -1050,6 +1075,7 @@ title How MaxOff works
   text “What happens next: Its project opens on the deliverable’s own month, with the deliverable open over it.” [guide-next] of /clients/items in a row
   text “What happens next: The change applies to this month only. Editing stages on a deliverable changes that deliverable only.” [guide-next] in a row
   text “What happens next: The next cycle is made by itself. A recurring project gets its current period’s cycle as soon as you create it.” [guide-next] in a row
+  text “What happens next: The next retainer starts from that template.” [guide-next] in a row
   text “What happens next: This month’s cycle appears at once. A new one is made every month.” [guide-next] of /settings/templates in a row
   text “What happens next: Yes adds them for later cycles only: this month and any cycle already started stay as they are. The toast says, for example, “# deliverable added to the deliverable list from <month>”.” [guide-next] in a row
   text “What it's for: A new cycle starts at #:# IST, filled from the Deliverable list.” [guide-purpose] in a row
@@ -1058,6 +1084,7 @@ title How MaxOff works
   text “What it's for: At month end, say whether this month’s extras repeat.” [guide-purpose] in a row
   text “What it's for: Build work that comes back every month, from presets to a renewing project.” [guide-purpose] of /settings/templates in a row
   text “What it's for: Carry forward, Leave pending or Close when a cycle ends.” [guide-purpose] of /clients/items/decide in a row
+  text “What it's for: Keep the shape of a month that worked.” [guide-purpose] in a row
   text “What it's for: What every new month starts with.” [guide-purpose] in a row
   text “What it's for: Where unfinished deliverables from an ended cycle are decided.” [guide-purpose] of /clients/items/decide in a row
   text “When a cycle ends with open deliverables, the project shows a link: “‹period› has ended: N unfinished deliverables to decide”. It opens the Unfinished deliverables screen, grouped by project and cycle.” [guide-topic-body] of /clients/items/decide in a row
@@ -1066,9 +1093,11 @@ title How MaxOff works
   row “Good to know: Add deliverable affects this cycle only. To change what every month starts with, edit the Deliverables list.” + “This month needs one more Post? Add it to the running cycle.” + “What happens next: The change applies to this month only. Editing stages on a deliverable changes that deliverable only.” + “What it's for: Add a deliverable or edit stages for one month only.” [guide-purpose]
   row “Good to know: Add deliverable on the project page adds to the running month only. The list stays as it is.” + “On a recurring project, ⋯ then Deliverables list holds one row per line. Every month starts with these. Open Stages on a line to change its stage groups, and add lines with × N.” + “What it's for: What every new month starts with.” + “While this month is running, an add asks “Also add ‹title› to ‹<month>›?”. Add to ‹<month>› too also adds it to this month, with its stages; From ‹<month>› starts it next month.” [guide-purpose]
   row “Good to know: The card shows from <length> before the month’ last day to <length> after (a weekly project: from its last <length> to <length> after), once per cycle. Either answer is kept and the card goe.” + “Near the end of a month, a repeating project that gained deliverables this cycle asks “Keep ‹Month›’s extra deliverables next month?” (a weekly one: “next week?”). It lists the ones added this cycle that are not on the Deliverables list and says: “Yes adds them to the deliverables list from ‹Month›; No leaves the list as it is.”” + “What happens next: Yes adds them for later cycles only: this month and any cycle already started stay as they are. The toast says, for example, “# deliverable added to the deliverable list from <month>”.” + “What it's for: At month end, say whether this month’s extras repeat.” [guide-purpose]
+  row “Good to know: The template is a copy. The project you saved it from stays as it is.” + “Once a month looks right, save it so the next retainer starts from it.” + “What happens next: The next retainer starts from that template.” + “What it's for: Keep the shape of a month that worked.” [guide-purpose]
   row “Client deliverables with the filter open and Overdue highlighted.” + “Under State choose Open, "Overdue" (highlighted: the late ones only) or On hold.” + “[Client deliverables with the filter open and Overdue highlighted.]” [guide-steps]
   row “Make stage presets. In Settings, Templates, Stage presets, add “Edit” (Rough cut, Fine cut) and “Review” (Internal check, Final check).” + “Stage presets with the Add preset button highlighted.” + “[Stage presets with the Add preset button highlighted.]” [guide-steps]
   row “Open the project and tap ⋯, then Deliverables list.” + “The Deliverables list sheet with the first line's Stages button highlighted.” + “[The Deliverables list sheet with the first line's Stages button highlighted.]” [guide-steps]
+  row “Open the project and tap ⋯, then Save as template.” + “The Save as template dialog with the Template name field highlighted.” + “[The Save as template dialog with the Template name field highlighted.]” [guide-steps]
   row “All deliverables groups them by when they need you: Late, This week (up to <date>), Later, No date and On hold. Each row has its date, client and project (and the month, when it is another one), how far it is and the stage it waits for (“Next: Script”).” + “Good to know: On the day a deliverable is planned, at <time>, you get one alert with all of that day’s, such as “# deliverable is due today”. Tap it, and mark each one done when it is delivered. It come once, never by email, and only for your Active client. One still open the next morning is in the overdue alert; if it stay open, the Owner is told a day later.” + “Open All deliverables” + “What happens next: Its project opens on the deliverable’s own month, with the deliverable open over it.” + “What it's for: All open deliverables of the clients you run, late first.” → /clients/items [guide-purpose]
   row “Good to know: Carry forward is hidden on an Inactive client. Close or leave those pending.” + “Open Unfinished deliverables” + “What happens next: A carried deliverable shows “Carried from …” in the next cycle.” + “What it's for: Carry forward, Leave pending or Close when a cycle ends.” + “When a cycle ends with open deliverables, the project shows a link: “‹period› has ended: N unfinished deliverables to decide”. It opens the Unfinished deliverables screen, grouped by project and cycle.” → /clients/items/decide [guide-purpose]
   row “Open Unfinished deliverables” + “Unfinished deliverables says: carry forward, leave pending or close what an ended cycle left open. Each cycle has Carry N forward and Leave N pending. Each row has Close…, which asks Not needed or Not delivered, then why. A carried deliverable shows “Carried from …” in the next cycle. When nothing is waiting it says “Nothing to decide.”” + “What it's for: Where unfinished deliverables from an ended cycle are decided.” → /clients/items/decide [guide-purpose]
@@ -1104,34 +1133,43 @@ title How MaxOff works
   button “Stage presets with the Add preset button highlighted.” [guide-shot] in a row
   button “Templates with the search box highlighted.” [guide-shot] in a row
   button “The Add a project template form with the How many field highlighted.” [guide-shot] in a row
+  button “The Save as template dialog with the Template name field highlighted.” [guide-shot] in a row
   link “Open Stage presets” → /settings/templates#presets [guide-link] in a row
   link “Open Templates” → /settings/templates [guide-link] in a row
   text “A deliverable template holds a Name and its stage groups, with a preview.” [guide-topic-body] of /settings/templates in a row
   text “A project template has a Name, Repeats, Default stage groups, Deliverables (with × N), a Description and field defaults. A preview follows the form.” [guide-topic-body] of /settings/templates in a row
+  text “A project template keeps the structure only: the repeat, the default stage groups and the deliverables with their stages, never the description or custom field values. A deliverable template keeps its stage groups, with no ticks or dates.” [guide-topic-body] in a row
   text “A stage preset is a flat list of stages you reuse. Each row shows who made it.” [guide-topic-body] of /settings/templates#presets in a row
   text “Add the deliverables, using "How many" (highlighted) for × N where it helps.” [guide-steps] in a row
   text “Check the preview and tap Add template (on a phone, Preview and save).” [guide-steps] in a row
   text “Check the preview, then tap Add template. On a phone the button is Preview and save: the preview opens as its own step, and Back to editing returns to the form.” [guide-steps] in a row
   text “Edit or archive one of your own. Archive asks first.” [guide-steps] in a row
+  text “Edit the "Template name" (highlighted).” [guide-steps] in a row
   text “Enter the Name and choose Repeats.” [guide-steps] in a row
   text “Enter the Name and the Stages in order (up to #).” [guide-steps] in a row
   text “Good to know: A template is copied into a project when you use it, so later template edits never change existing projects. Only the Owner can delete a template for good; work made from it keeps everything, and a project's Details then read “Template: ‹name› (deleted)”.” [guide-note] of /settings/templates in a row
   text “Good to know: A template is copied into a project when you use it, so later template edits never change existing projects.” [guide-note] of /settings/templates in a row
+  text “Good to know: The original stays as it is.” [guide-note] in a row
   text “Good to know: Using a template copies its stages. Later template edits do not change work already made from it.” [guide-note] of /settings/templates in a row
   text “Good to know: You can edit or archive only the presets you made. Archive stops new projects from offering it, with Undo in its message for a few seconds; later, "Archived (n)" at the foot of the list has Restore. Projects that already used it keep their stages.” [guide-note] of /settings/templates#presets in a row
   text “Name it and build its stage groups.” [guide-steps] in a row
   text “Open Settings, then Templates, and use the search box (highlighted).” [guide-steps] in a row
   text “Open Settings, then Templates.” [guide-steps] in a row
   text “Open Settings, then Templates: Stage presets is the first section (on a phone, the Presets tab).” [guide-steps] in a row
+  text “Open the project or deliverable and tap ⋯.” [guide-steps] in a row
+  text “Save.” [guide-steps] in a row
   text “Stage presets with the Add preset button highlighted.” [guide-shot] in a row
   text “Tap Add preset.” [guide-steps] in a row
   text “Tap Preview on a stage preset, deliverable or project template to see what work made from it gets.” [guide-steps] in a row
+  text “Tap Save as template.” [guide-steps] in a row
   text “Tap "Add deliverable template" beside Deliverable templates.” [guide-steps] in a row
   text “Tap "Add preset" (highlighted) to add a preset.” [guide-steps] in a row
   text “Tap "Add project template" beside Project templates.” [guide-steps] in a row
   text “Templates is one page: Stage presets, Deliverable templates and Project templates, then, under a line, Task templates (on a phone, four tabs), with one search box for all of them. Every stage preset, deliverable and project template row has a Preview button, and a tap on one of your own opens it to change. On a laptop, point at your own row and a pencil and an archive box (“Archive ‹name›”) appear in place of the ⋯ (a finger taps the ⋯ instead; on a tablet they are always there); on a phone they are in the row’s ⋯. You edit and archive only the templates you made. The Owner can do it for any; one you cannot change says so under its name, such as “by Sample Admin” [guide-topic-body] of /settings/templates in a row
   text “Templates with the search box highlighted.” [guide-shot] in a row
   text “The Add a project template form with the How many field highlighted.” [guide-shot] in a row
+  text “The Save as template dialog with the Template name field highlighted.” [guide-shot] in a row
+  text “What happens next: A message offers Open templates.” [guide-next] in a row
   text “What happens next: An archived template stops being offered: the message “‹name› archived” has Undo for a few seconds, and “Archived (n)” at the foot of the list has Restore later. The question's Archive button is plain, not red: nothing is destroyed.” [guide-next] of /settings/templates in a row
   text “What happens next: The preset appears in the list and can be used when you build stages.” [guide-next] of /settings/templates#presets in a row
   text “What happens next: The toast says “Added ‹name›: + Add deliverable offers it”. Use it from Start from in Add deliverable, or when building a project template.” [guide-next] of /settings/templates in a row
@@ -1139,9 +1177,12 @@ title How MaxOff works
   text “What it's for: Save a name and stage groups for a deliverable you repeat.” [guide-purpose] of /settings/templates in a row
   text “What it's for: Save a reusable list of stages in Settings.” [guide-purpose] of /settings/templates#presets in a row
   text “What it's for: Save a whole project shape: repeat, groups and deliverables.” [guide-purpose] of /settings/templates in a row
+  text “What it's for: Turn a good project or deliverable into a template.” [guide-purpose] in a row
   text “What it's for: You edit and archive your own; templates are copied, never linked.” [guide-purpose] of /settings/templates in a row
   text “view only”, and keeps Preview. With none yet, a list says so, such as “No project templates yet: Add one to start projects faster.”” [guide-topic-body] of /settings/templates in a row
+  row “A project template keeps the structure only: the repeat, the default stage groups and the deliverables with their stages, never the description or custom field values. A deliverable template keeps its stage groups, with no ticks or dates.” + “Good to know: The original stays as it is.” + “What happens next: A message offers Open templates.” + “What it's for: Turn a good project or deliverable into a template.” [guide-purpose]
   row “Add the deliverables, using "How many" (highlighted) for × N where it helps.” + “The Add a project template form with the How many field highlighted.” + “[The Add a project template form with the How many field highlighted.]” [guide-steps]
+  row “Edit the "Template name" (highlighted).” + “The Save as template dialog with the Template name field highlighted.” + “[The Save as template dialog with the Template name field highlighted.]” [guide-steps]
   row “Open Settings, then Templates, and use the search box (highlighted).” + “Templates with the search box highlighted.” + “[Templates with the search box highlighted.]” [guide-steps]
   row “Stage presets with the Add preset button highlighted.” + “Tap "Add preset" (highlighted) to add a preset.” + “[Stage presets with the Add preset button highlighted.]” [guide-steps]
   row “A deliverable template holds a Name and its stage groups, with a preview.” + “Good to know: Using a template copies its stages. Later template edits do not change work already made from it.” + “Open Templates” + “What happens next: The toast says “Added ‹name›: + Add deliverable offers it”. Use it from Start from in Add deliverable, or when building a project template.” + “What it's for: Save a name and stage groups for a deliverable you repeat.” → /settings/templates [guide-purpose]
@@ -1164,6 +1205,7 @@ title How MaxOff works
   button “The deliverables in Select mode with Reel # and Reel # selected, and Edit # highlighted in the bar.” [guide-shot] in a row
   button “The project's Put on hold sheet with its reason written and the Put on hold button highlighted.” [guide-shot] in a row
   button “The project's deliverables, with Reel #'s Video steps line opened to its stage chips and highlighted.” [guide-shot] in a row
+  button “The project's ⋯ menu open with Copy schedule as text highlighted.” [guide-shot] in a row
   button “The project's ⋯ menu open with Put on hold… highlighted.” [guide-shot] in a row
   button “The question Complete the project too? on a one-time project's last deliverable, with Mark done and complete project highlighted and Mark done only beside it.” [guide-shot] in a row
   link “Open Clients” → /clients [guide-link] in a row
@@ -1194,6 +1236,7 @@ title How MaxOff works
   text “Enter the Title.” [guide-steps] in a row
   text “Example: A #-stage reel: Concept starts at Concept note, Shoot at Shoot planning, Post at Rough cut.” [guide-example] in a row
   text “Example: Identical neighbours collapse, so Reel # to # show as one card with ×#. Tap it to see the names.” [guide-example] in a row
+  text “Example: The text starts with the project and the month in bold, then each planned date (“<date>”) with its deliverables, and “Not planned yet” last. A done one says “(done)”.” [guide-example] in a row
   text “Example: “Reel {n}” starting at # rename three deliverable to Reel #, Reel # and Reel #, in the list’s order.” [guide-example] in a row
   text “Example: “Reel” × # make Reel # to Reel #. × # keep the name exactly as typed.” [guide-example] in a row
   text “Fill in the deliverables.” [guide-steps] in a row
@@ -1211,6 +1254,7 @@ title How MaxOff works
   text “Good to know: Edit N counts only the open deliverables you selected. An edit is all or nothing: if one of them cannot change, nothing changes and the message names it.” [guide-note] in a row
   text “Good to know: For any other stage, or to untick one, open the deliverable: tap anywhere else on its row. Stages tick only while it is open.” [guide-note] in a row
   text “Good to know: How often a project repeats cannot change later. Everything else stays editable. There is no New project on an Inactive client.” [guide-note] of /clients in a row
+  text “Good to know: If the browser does not allow copying, it says “The schedule could not be copied”. Try again, or copy from a laptop.” [guide-note] in a row
   text “Good to know: It joins this cycle only. The Deliverables list for next month stays as it is, until the month-end question “Keep ‹Month›’s extra deliverables next month?”. The button is hidden once the cycle has ended.” [guide-note] in a row
   text “Good to know: It works on open deliverables only. Reopen a done one first.” [guide-note] in a row
   text “Good to know: Mark N done asks you to confirm. Read the number before you do.” [guide-note] in a row
@@ -1241,6 +1285,7 @@ title How MaxOff works
   text “Open the project and tap Add deliverable (Add on a phone), beside Deliverables.” [guide-steps] in a row
   text “Open the project and tap the clock (History) in the header.” [guide-steps] in a row
   text “Open the project and tap ⋯.” [guide-steps] in a row
+  text “Open the project on the cycle you want.” [guide-steps] in a row
   text “Open the project, tap ⋯ and choose Put on hold… (highlighted).” [guide-steps] in a row
   text “Optionally tap Start from a template and pick one; it shows as a chip.” [guide-steps] in a row
   text “Or tap Mark done only: the deliverable is marked as usual, with its Undo, and the project stays open.” [guide-steps] in a row
@@ -1248,6 +1293,7 @@ title How MaxOff works
   text “Read the ring (highlighted).” [guide-steps] in a row
   text “Read the toast “Grouped the stages of ‹deliverable›”.” [guide-steps] in a row
   text “Read the toast “Marked ‹title› done”.” [guide-steps] in a row
+  text “Read the toast “Schedule copied: paste it into WhatsApp”, then paste it into the chat.” [guide-steps] in a row
   text “Read the toast, such as “Added Revision #”.” [guide-steps] in a row
   text “Read the toast, such as “Ticked Video steps” [guide-steps] in a row
   text “Reel #'s sheet with its ⋯ menu open and Another revision round highlighted.” [guide-shot] in a row
@@ -1278,6 +1324,7 @@ title How MaxOff works
   text “Tap the rows you want: a tap anywhere on a row selects it. Select all takes every row.” [guide-steps] in a row
   text “Tap the stage where each new group starts (“Start a group here”). The first group always starts at the first stage. Tap it again to undo.” [guide-steps] in a row
   text “Tap “Next: ‹stage›” on the row to tick that stage.” [guide-steps] in a row
+  text “Tap ⋯, then Copy schedule as text (highlighted).” [guide-steps] in a row
   text “Tap ⋯, then Edit stages, to add, rename or remove stages for this deliverable only.” [guide-steps] in a row
   text “Templates with the search box highlighted.” [guide-shot] in a row
   text “The Add a project template form with the How many field highlighted.” [guide-shot] in a row
@@ -1291,6 +1338,7 @@ title How MaxOff works
   text “The project ⋯ menu has Edit details, Default stages, Deliverables list (repeating projects), Save as template, Copy schedule as text, Complete project, and Cancel project… with a reason.” [guide-topic-body] in a row
   text “The project's Put on hold sheet with its reason written and the Put on hold button highlighted.” [guide-shot] in a row
   text “The project's deliverables, with Reel #'s Video steps line opened to its stage chips and highlighted.” [guide-shot] in a row
+  text “The project's ⋯ menu open with Copy schedule as text highlighted.” [guide-shot] in a row
   text “The project's ⋯ menu open with Put on hold… highlighted.” [guide-shot] in a row
   text “The question Complete the project too? on a one-time project's last deliverable, with Mark done and complete project highlighted and Mark done only beside it.” [guide-shot] in a row
   text “Tick any stage presets you want, in the order you tick them. Each becomes one group.” [guide-steps] in a row
@@ -1304,6 +1352,7 @@ title How MaxOff works
   text “Use the chips All, Deliverables, Stages and Project to narrow it.” [guide-steps] in a row
   text “What happens next: A banner reads “Completed: read-only.” Every change is refused until you reopen the project.” [guide-next] in a row
   text “What happens next: A reopened deliverable stops counting as done until it is done again. A closed one stays in the cycle as closed.” [guide-next] in a row
+  text “What happens next: Closed and carried deliverables are left out: they are not this cycle’s work.” [guide-next] in a row
   text “What happens next: Create project saves exactly what the preview shows.” [guide-next] in a row
   text “What happens next: The action applies to every selected row.” [guide-next] in a row
   text “What happens next: The deliverable counts as approved straight away and its ticks lock.” [guide-next] in a row
@@ -1319,6 +1368,7 @@ title How MaxOff works
   text “What happens next: Your report shows “On hold” [guide-next] of /clients/items?filter=on_hold in a row
   text “What happens next: Your ticks and edits are saved and added to the History. Ticked boxes are plain, never red.” [guide-next] in a row
   text “What it's for: Add one mid-cycle without changing the list.” [guide-purpose] in a row
+  text “What it's for: Copy the shown cycle's plan as plain text.” [guide-purpose] in a row
   text “What it's for: Done is the approval. It counts straight away.” [guide-purpose] in a row
   text “What it's for: Finish, cancel or bring back a project from its ⋯ menu.” [guide-purpose] in a row
   text “What it's for: It opens at its next stage. Tick, edit and add notes.” [guide-purpose] in a row
@@ -1348,6 +1398,7 @@ title How MaxOff works
   row “A template fills the repeat, the default stage groups, the deliverables, and the description and custom fields if they are empty. The Start from a template button opens the library: “Preview one to see what it gives, then Use this template.” Search by template name or deliverable title. The chosen template shows as a chip on Basics.” + “Good to know: Using a template overwrites the repeat, the groups and the deliverables you already typed.” + “What happens next: The form fills in from the template.” + “What it's for: Pick a template, or search and preview them.” [guide-purpose]
   row “Each open deliverable’s row has one button that names its next stage, so you can move it on without opening it. The same button is on a client’s Work and on Today.” + “Good to know: For any other stage, or to untick one, open the deliverable: tap anywhere else on its row. Stages tick only while it is open.” + “What happens next: The row’s bar and the ring move at once, and the tick is added to the History.” + “What it's for: One tap on a row moves the deliverable on.” [guide-purpose]
   row “Example: Identical neighbours collapse, so Reel # to # show as one card with ×#. Tap it to see the names.” + “Good to know: Nothing is saved until you tap Create project.” + “The preview sits beside the deliverables on a laptop, and step #, Preview & create, shows it on every screen. It shows one card per deliverable, tagged Default stages or Own stages, with its stage groups.” + “What happens next: Create project saves exactly what the preview shows.” + “What it's for: See what Create project makes before anything is saved.” [guide-purpose]
+  row “Example: The text starts with the project and the month in bold, then each planned date (“<date>”) with its deliverables, and “Not planned yet” last. A done one says “(done)”.” + “Good to know: If the browser does not allow copying, it says “The schedule could not be copied”. Try again, or copy from a laptop.” + “What happens next: Closed and carried deliverables are left out: they are not this cycle’s work.” + “What it's for: Copy the shown cycle's plan as plain text.” [guide-purpose]
   row “Example: “Reel {n}” starting at # rename three deliverable to Reel #, Reel # and Reel #, in the list’s order.” + “Good to know: Deliverables with no planned date: every working morning at <time>, while any are left, you get “# deliverable need a date” (by client); tapping it open Set date on Today. A client and a project list them on top, each with “+ Date”; on a client, Set date give them all one at once. If one goe # working day without a date, the Owner is told too, naming the oldest. Until then each say No date (amber), and one still not done when its month or week end count as late. You can also select them and use Set planned date….” + “Good to know: Edit N counts only the open deliverables you selected. An edit is all or nothing: if one of them cannot change, nothing changes and the message names it.” + “Select the deliverables, tap Edit N in the bar and pick an edit. Each opens a sheet that names what it changes.” + “What happens next: The toast says what changed, such as “Renamed # deliverable”.” + “What it's for: Plan, move dates, add a stage group or rename, all in one go.” [guide-purpose]
   row “Example: “Reel” × # make Reel # to Reel #. × # keep the name exactly as typed.” + “Good to know: Presets become groups in the order you tick them.” + “In the Add deliverables box, type a Deliverable name and How many (# to #). Tick presets to give them their own stages, or leave none ticked to use the default stages.” + “What happens next: The rows join the list and the preview.” + “What it's for: One name and a number makes Reel #, Reel # and so on.” [guide-purpose]
   row “For client work there is no separate approval step. Once every stage is ticked, the button on the row (and at the foot of the panel) changes from “Next: ‹stage›” to Mark done. A deliverable with no stages always says Mark done.” + “Good to know: After <length> the Undo is gone. Use Reopen… to send it back.” + “Good to know: To mark one done before every stage is ticked, open it and tap ⋯, then Mark done…. It asks first (“# stage isn’t ticked”).” + “What happens next: The deliverable counts as approved straight away and its ticks lock.” + “What it's for: Done is the approval. It counts straight away.” [guide-purpose]
@@ -1372,6 +1423,7 @@ title How MaxOff works
   row “Open the project, tap ⋯ and choose Put on hold… (highlighted).” + “The project's ⋯ menu open with Put on hold… highlighted.” + “[The project's ⋯ menu open with Put on hold… highlighted.]” [guide-steps]
   row “Set "How many" (highlighted).” + “The Add a project template form with the How many field highlighted.” + “[The Add a project template form with the How many field highlighted.]” [guide-steps]
   row “Tap “Next: ‹stage›” on the row to tick that stage.” + “The project's deliverables, with Reel #'s Video steps line opened to its stage chips and highlighted.” + “[The project's deliverables, with Reel #'s Video steps line opened to its stage chips and highlighted.]” [guide-steps]
+  row “Tap ⋯, then Copy schedule as text (highlighted).” + “The project's ⋯ menu open with Copy schedule as text highlighted.” + “[The project's ⋯ menu open with Copy schedule as text highlighted.]” [guide-steps]
   row “Tap ⋯, then Edit stages, to add, rename or remove stages for this deliverable only.” + “The Stages of Reel # sheet with Add from a preset highlighted.” + “[The Stages of Reel # sheet with Add from a preset highlighted.]” [guide-steps]
   row “The deliverables in Select mode with Reel # and Reel # selected, and Edit # highlighted in the bar.” + “Use the bar at the bottom: Mark N done (it asks “Mark N deliverables done?” first), Tick a stage then “Tick ‹stage› on N”, or Edit N (highlighted).” + “[The deliverables in Select mode with Reel # and Reel # selected, and Edit # highlighted in the bar.]” [guide-steps]
   row “The project's Put on hold sheet with its reason written and the Put on hold button highlighted.” + “Write why, then tap Put on hold (highlighted).” + “[The project's Put on hold sheet with its reason written and the Put on hold button highlighted.]” [guide-steps]

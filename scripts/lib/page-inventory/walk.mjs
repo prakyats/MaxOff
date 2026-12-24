@@ -534,14 +534,14 @@ export async function startWalk({
         if (menus && !thing.menu && !thing.fold) return false;
         if (!["button", "tab", "item", "select"].includes(thing.kind)) return false;
         const name = words.read(thing.name);
-        if (
-          NEVER.test(name) ||
-          (!thing.opens && PLAIN.test(name)) ||
-          /-close$/.test(thing.own ?? "")
-        )
-          return false;
-        if (thing.opens || canOpen({ own: thing.own, slot: thing.slot, name: thing.name }))
-          return true;
+        if (/-close$/.test(thing.own ?? "")) return false;
+        const opens =
+          thing.opens || canOpen({ own: thing.own, slot: thing.slot, name: thing.name });
+        // By its name it acts. Not so a fold: Help's "Save as a template" is a topic, and only opens.
+        const acts = !thing.fold && NEVER.test(name);
+        if (!acts && !thing.fold && !thing.opens && PLAIN.test(name)) return false;
+        if (opens && !acts) return true;
+        if (acts && !opens) return false;
         notOpened.add(`${where}: ${name || thing.slot}`);
         return false;
       });
