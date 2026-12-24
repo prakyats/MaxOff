@@ -78,7 +78,7 @@ export function BillingHistory({
       <summary className={BILLING_SUMMARY} data-slot="billing-history-toggle">
         <span className={BILLING_ROW_TEXT}>
           <span className="font-medium">Billing history</span>
-          <span className="text-muted-foreground truncate text-xs">
+          <span className="text-muted-foreground text-xs">
             Every change to amounts, prices and billing, newest first
           </span>
         </span>

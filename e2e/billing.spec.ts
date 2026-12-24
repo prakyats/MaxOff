@@ -587,6 +587,9 @@ test.describe("the Owner's Billing", () => {
       for (const part of ["billing-category", "billing-amount", "billing-history"]) {
         await expect(billing.locator(`[data-slot="${part}"]`), part).toBeVisible();
       }
+      // What the line says is whole at every width (the owner's walk, 24 Dec 2026: "newest…").
+      const said = billing.getByText("Every change to amounts, prices and billing, newest first");
+      expect(await said.evaluate((line) => line.scrollWidth - line.clientWidth)).toBe(0);
       await expect(billing.locator('[data-slot="billing-cycle"]')).toHaveCount(0);
       await expect(billing.locator('[data-slot="billing-billed"]')).toHaveCount(0);
     } finally {
