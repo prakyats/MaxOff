@@ -4,6 +4,7 @@ import { addISTDays, istInstant, todayIST } from "../src/core/time";
 import { expect, test } from "./fixtures";
 import {
   expectSettled,
+  holdNextRefresh,
   hydrated,
   memberIdOf,
   removeClientFixture,
@@ -45,8 +46,16 @@ async function open(page: Page, path: string): Promise<void> {
   await page.waitForLoadState("networkidle");
 }
 
-/** Opens the ⋯, reads it for a moment, then takes the page's timers away and picks `line`. */
-async function pick(page: Page, more: string | RegExp, line: string): Promise<void> {
+/**
+ * Opens the ⋯, reads it for a moment, then takes the page's timers away and picks `line`. `asked`: what else the page
+ * asks for is there (never, while a test holds a request).
+ */
+async function pick(
+  page: Page,
+  more: string | RegExp,
+  line: string,
+  asked = () => page.waitForLoadState("networkidle"),
+): Promise<void> {
   const opener =
     more === "item-more"
       ? page.locator('[data-slot="item-more"]')
@@ -54,7 +63,7 @@ async function pick(page: Page, more: string | RegExp, line: string): Promise<vo
   await opener.click();
   const item = page.getByRole("menuitem", { name: line, exact: true });
   await expect(item).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await asked();
   await page.evaluate(() => {
     const held = window as Held;
     held.__hold = true;
@@ -140,6 +149,33 @@ test("each window behind a ⋯ comes without waiting for a timer", async ({ page
   }
   await cancel(taskId);
   await removeClientFixture(client);
+});
+
+test("Edit comes also while the page is being read again", async ({ page }, info) => {
+  // The page is read again on coming back to it and with each new alert. React draws every transition under way
+  // together, so a window drawn in one stood back until the server had answered (found by a reader, 24 Dec 2026).
+  const taskId = await task(`At once again ${info.project.name}`);
+  const path = `/tasks/${taskId}`;
+  await open(page, path);
+  // Its code and the day's answer come with the ⋯ the first time: they are here before the re-read is held.
+  await page.getByRole("button", { name: "Task actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Edit task" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.goBack();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  const again = await holdNextRefresh(page, path);
+  try {
+    await page.evaluate(() =>
+      (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh(),
+    );
+    await again.held;
+    await pick(page, "Task actions", "Edit task", () => Promise.resolve());
+    await expect(page.getByRole("dialog", { name: "Edit task" })).toBeVisible();
+  } finally {
+    again.release();
+  }
+  await cancel(taskId);
 });
 
 test("a window whose code can't be had says so on the page, as before", async ({ page }, info) => {

@@ -39,8 +39,6 @@ const KEEPS_ITS_SCREEN: Readonly<Record<string, readonly string[]>> = {
     "core/ui/shell/pull-to-refresh.tsx",
     "modules/calendar/components/calendar-screen.tsx",
     "core/ui/composites/read-again.tsx",
-    // "Edit task" draws its form beside the tap; its save is the form's own.
-    "modules/tasks/components/task-menu.tsx",
   ],
   "its action is for people without a session (page-posts.ts)": [
     "core/auth/components/continue-form.tsx",

@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useState } from "react";
+import { useState } from "react";
 
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
 import { AfterPage } from "@/core/ui/lazy/after-page";
@@ -126,8 +126,11 @@ export function TaskMenu({
   const pick = (key: TaskMenuPick) => {
     if (key === "done" || key === "takeOver") setDialog(key);
     else if (key === "resume") resume.start();
-    // The form is a lot to draw: the tap is answered first (the menu goes), and the form is drawn meanwhile.
-    else if (key === "edit") startTransition(() => setOpen("edit"));
+    // The form is a lot to draw: the tap paints first (the menu goes), then the form, a frame and a task later. Not
+    // in a transition: those under way are drawn together, so while the page is read again, or a stage is being
+    // ticked, the form would wait for that answer with nothing on the screen (24 Dec 2026).
+    else if (key === "edit")
+      window.requestAnimationFrame(() => window.setTimeout(() => setOpen("edit"), 0));
     else {
       if (key === "stage") setStageLoaded(true);
       setOpen(key);
