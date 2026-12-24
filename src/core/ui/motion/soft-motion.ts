@@ -110,10 +110,8 @@ function keepOldPage(): void {
   const start = (arg?: ViewTransitionUpdateCallback | StartViewTransitionOptions | null) => {
     const update = typeof arg === "function" ? arg : arg?.update;
     // The installed app's own slide has its names and its time (`slide.ts`).
-    // So has the change between light and dark (`theme-fade.ts`).
     const typed = typeof arg === "object" && [...(arg?.types ?? [])].length > 0 && canSlide();
-    const named =
-      typed || root.hasAttribute("data-nav-slide") || root.hasAttribute("data-theme-fade");
+    const named = typed || root.hasAttribute("data-nav-slide");
     if (calm() || named || !update) return real(arg as never);
     if (oldPage !== null) return atOnce(update);
     const from = document.querySelector(ROUTE);
@@ -209,7 +207,10 @@ function wordsOf(link: Element): Words | null {
   return best;
 }
 
-/** The new page's title starts where its words were tapped, a laptop's only (a phone slides). */
+/** Words travel only this part of the window's width: across the whole page they would fly. */
+const NEAR = 1 / 4;
+
+/** The new page's title starts where its words were tapped, if near; a laptop's only (a phone slides). */
 function fly(within: ParentNode): void {
   if (tapped === null || !wide) return;
   const gone = performance.now() - tapped.at;
@@ -223,6 +224,7 @@ function fly(within: ParentNode): void {
   const own = title.getBoundingClientRect();
   const x = tapped.left - box.left;
   const y = tapped.middle - (box.top + box.height / 2);
+  if (Math.hypot(x, y) > window.innerWidth * NEAR) return;
   title.style.transformOrigin = `${box.left - own.left}px ${box.top + box.height / 2 - own.top}px`;
   tapped = null;
   const over = () => (title.style.transformOrigin = "");

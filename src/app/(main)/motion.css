@@ -121,23 +121,6 @@ html
   }
 }
 
-/* Light and dark: the old look as a picture that fades above the new one. */
-html[data-theme-fade] {
-  view-transition-name: old-look;
-  & [data-slot="top-bar"],
-  & [data-slot="bottom-nav"] {
-    view-transition-name: none;
-  }
-}
-::view-transition-old(old-look) {
-  animation: old-look-out var(--motion-slow) var(--motion-soft) both;
-}
-@keyframes old-look-out {
-  to {
-    opacity: 0;
-  }
-}
-
 /* A band that comes to the foot of the screen (no connection, a new version). */
 @media (prefers-reduced-motion: no-preference) {
   :is([data-slot="offline-banner"], [data-slot="app-updated"], [data-slot="signed-out-notice"]) {

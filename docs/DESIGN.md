@@ -599,21 +599,21 @@ the table lists every screen using it and what V5a changed (before → after).
 | `--motion-fast` | 120 ms | press and hover feedback, a tick |
 | `--motion-out` | 160 ms | whatever leaves: the page left, a window, an outline's bars |
 | `--motion-base` | 200 ms | a page, a window, a tab's part, a fold, a line that comes |
-| `--motion-slow` | 280 ms | a panel, a phone's sheet, words that travel to a title, light and dark |
+| `--motion-slow` | 280 ms | a panel, a phone's sheet, words that travel to a title |
 | `--motion-soft` | `cubic-bezier(0.22, 0.8, 0.24, 1)` | every movement below (fast start, long soft landing) |
 | `--motion-ease` | `cubic-bezier(0, 0, 0.2, 1)` | the parts older than that: the phone's page slide (260 ms), menus on a phone |
 
 **Between any two states (owner, 24 Dec 2026).** `core/ui/motion/soft-motion.ts`, loaded after the page, and
 `motion.css`. Pages and parts hold no motion of their own; the two files look at what changed:
 - **Page to page and "‹ Back":** the page left stays as one picture and fades above the new one; a tapped line's words
-  travel to the title (laptop). **The outline** dissolves into the page: what says the same in both stands still.
+  travel to the title (laptop, and only from nearby: a quarter of the window's width). **The outline** dissolves into the page: what says the same in both stands still.
 - **Windows, panels, sheets, questions, menus:** in and out, the veil with them, also where their owner takes them
   away whole. **Tabs:** the plate glides, the part under it comes in. **Folds, "Show all", Edit:** what is under them
   glides to its new place. **Lists:** a line that leaves fades, the rest closes up; a new one comes in.
 - **It decides how, never when.** The new state is whole and tappable from its first frame; a finger or a key ends
   every movement. Only `transform` and `opacity`. Read places at finger-down, never at the click (a slow machine works
   the page's styles out twice otherwise, +200 ms).
-- **Stays plain, on purpose:** a browser's own Back and Forward and a phone's back gesture (the browser has changed the
+- **Stays plain, on purpose:** light and dark (a cut since v2.0); a browser's own Back and Forward and a phone's back gesture (the browser has changed the
   page before a script may keep the old one); the outline a tap draws itself when the router is slow; the first load; a
   re-read that changes nothing; a dragged line. The laptop menu's narrow and wide keep their own movement.
 

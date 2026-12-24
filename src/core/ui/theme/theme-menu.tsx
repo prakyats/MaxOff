@@ -10,7 +10,6 @@ import {
   DropdownMenuTrigger,
 } from "@/core/ui/primitives/dropdown-menu";
 
-import { fadeTheme } from "./theme-fade";
 import { ThemeMenuTrigger } from "./theme-menu-trigger";
 import { THEME_OPTIONS } from "./theme-options";
 
@@ -33,10 +32,7 @@ export function ThemeMenu({
         <ThemeMenuTrigger className={className} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup
-          value={theme ?? "system"}
-          onValueChange={(value) => fadeTheme(() => setTheme(value))}
-        >
+        <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
           {THEME_OPTIONS.map(({ value, label, Icon }) => (
             <DropdownMenuRadioItem key={value} value={value} data-dismiss="">
               <Icon aria-hidden />
