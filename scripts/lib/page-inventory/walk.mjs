@@ -213,11 +213,12 @@ function partOf(/** @type {string[]} */ at, /** @type {{ read(text: string): str
  *   canOpen: (control: { own?: string | undefined, slot: string, name: string }) => boolean,
  *   tabs?: number, only?: RegExp | null, follow?: boolean, log?: (line: string) => void,
  *   most?: number, deepest?: number, sure?: number, kinds?: number, narrow?: number,
- *   menus?: boolean,
+ *   menus?: boolean, cookies?: Record<string, string>,
  * }} WalkOptions `follow`: open what the pages link to as well; `most`, `deepest`: presses a page may
  *   take and how deep; `sure`: on how many pages a sheet must say the same before it is taken to say it
  *   on the rest; `kinds`: behind the same button on many lines, so many kinds of line are opened;
- *   `menus`: only what opens a menu is pressed, and what folds a part of the page out, all of those at once; `narrow`: each page once more in a window that wide, without loading it again or pressing anything
+ *   `menus`: only what opens a menu is pressed, and what folds a part of the page out, all of those at once; `narrow`: each page once more in a window that wide, without loading it again or pressing anything;
+ *   `cookies`: what the device remembers from before ("maxoff-sidebar": "rail", the narrow menu)
  * @typedef {{ path: string, page: string }} Listed
  */
 
@@ -256,6 +257,7 @@ export async function startWalk({
   kinds = 6,
   narrow = 0,
   menus = false,
+  cookies = {},
 }) {
   const phone = width < 768;
   const context = await browser.newContext({
@@ -268,6 +270,11 @@ export async function startWalk({
     reducedMotion: "reduce",
     bypassCSP: true, // for the style below
   });
+  await context.addCookies(
+    Object.entries(cookies).flatMap(([name, value]) =>
+      [app, base].map((url) => ({ name, value, url })),
+    ),
+  );
   // Nothing takes time to slide in or fade out: a sheet is there, and gone, at once.
   await context.addInitScript(() => {
     const style = document.createElement("style");

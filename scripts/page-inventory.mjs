@@ -8,7 +8,7 @@
 //   node scripts/page-inventory.mjs read --studio studio.json --base http://localhost:3201 \
 //        --source <checkout> --out <folder> [--scene <name>] [--role owner,admin,staff]
 //        [--also "<page>=<role>,<role>;…"]
-//        [--width 1280,375] [--only <regex>] [--tabs 2]
+//        [--width 1280,375] [--only <regex>] [--tabs 2] [--cookies "maxoff-sidebar=rail"]
 //   node scripts/page-inventory.mjs compare --live <folder> --new <folder> [--out table.md]
 //   node scripts/page-inventory.mjs save      # `pnpm inventory`: writes e2e/inventory/ from this checkout
 import { spawnSync } from "node:child_process";
@@ -135,6 +135,13 @@ if (mode === "studio") {
             tabs: Number(args.tabs ?? { owner: 3, admin: 2, staff: 1 }[known]),
             only: args.only ? new RegExp(args.only) : null,
             follow: args.follow !== "no" && !scene,
+            // What the device remembers: --cookies "maxoff-sidebar=rail", the laptop's narrow menu.
+            cookies: Object.fromEntries(
+              (args.cookies ?? "")
+                .split(";")
+                .filter(Boolean)
+                .map((each) => each.split("=")),
+            ),
             log: args.log === "yes" ? say : () => {},
           });
           if (args.scene) {
