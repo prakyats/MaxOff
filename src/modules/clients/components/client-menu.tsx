@@ -62,12 +62,8 @@ export function ClientMenu({
 
   return (
     <>
-      <DropdownMenu
-        onOpenChange={(open) => {
-          // Edit alone (an Admin's menu) opens no window.
-          if (open && canManage) ClientActionDialog.ahead();
-        }}
-      >
+      {/* Edit alone (an Admin's menu) opens no window. */}
+      <DropdownMenu ahead={canManage ? ClientActionDialog.ahead : undefined}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"

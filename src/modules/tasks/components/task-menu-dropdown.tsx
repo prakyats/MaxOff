@@ -32,6 +32,8 @@ export type TaskMenuDropdownProps = {
   onPick: (key: TaskMenuPick) => void;
   /** The menu is opening by a tap here (the stand-in says so itself). */
   onOpen: () => void;
+  /** Asks for the code of the windows its lines lead to. */
+  ahead: () => void;
   /** The stand-in was tapped before this code had arrived: open at once. */
   defaultOpen: boolean;
 };
@@ -47,10 +49,12 @@ export function TaskMenuDropdown({
   entries,
   onPick,
   onOpen,
+  ahead,
   defaultOpen,
 }: TaskMenuDropdownProps) {
   return (
     <DropdownMenu
+      ahead={ahead}
       defaultOpen={defaultOpen}
       onOpenChange={(open) => {
         if (open) onOpen();

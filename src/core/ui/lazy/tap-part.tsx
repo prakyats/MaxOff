@@ -3,8 +3,8 @@
 import { type ComponentType, useEffect, useState } from "react";
 
 /**
- * A part a tap opens (a dialog, a sheet): its code comes with that tap, or a moment before it (`ahead`, as the
- * menu that leads to it opens), and is drawn **as soon as it is there**.
+ * A part a tap opens (a dialog, a sheet): its code comes a moment before that tap (`ahead`: as the ⋯ that leads to
+ * it is reached or opens, `DropdownMenu`), or with it, and is drawn **as soon as it is there**.
  *
  * **Why not `next/dynamic`** (the owner's walk, 24 Dec 2026): it draws the part behind an empty Suspense boundary,
  * and React keeps whatever follows such a boundary back until 300 ms after it first stood empty, also when the

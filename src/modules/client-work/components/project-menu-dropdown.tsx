@@ -23,6 +23,8 @@ export type ProjectMenuDropdownProps = {
   onPick: (key: MenuEntry["key"]) => void;
   /** "Copy schedule as text"; null: not offered. */
   onCopySchedule: (() => void) | null;
+  /** Asks for the code of the windows its lines lead to. */
+  ahead: () => void;
   /** The stand-in was tapped before this code had arrived: open at once. */
   defaultOpen: boolean;
 };
@@ -38,10 +40,11 @@ export function ProjectMenuDropdown({
   lifecycle,
   onPick,
   onCopySchedule,
+  ahead,
   defaultOpen,
 }: ProjectMenuDropdownProps) {
   return (
-    <DropdownMenu defaultOpen={defaultOpen}>
+    <DropdownMenu ahead={ahead} defaultOpen={defaultOpen}>
       <DropdownMenuTrigger asChild>
         <ProjectMenuTrigger name={name} />
       </DropdownMenuTrigger>

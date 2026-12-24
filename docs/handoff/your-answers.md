@@ -11,6 +11,7 @@ Branch `your-answers`, on v4.24.0 (`weak-signal-clear-late`). Nothing pushed. Th
 | A person's Month counts what its tap opens | `people/[id]/month/page.tsx`, `tasks/domain/person-counts.ts` | `owner-review.spec.ts`, unit |
 | Reports: long names whole | `tasks-by-person.tsx`, `month-summary.tsx`, `expenses-to-pay-card.tsx` (`docs/handoff/reports-names.md`) | `reports-glance.spec.ts` |
 | New project's form as soon as its code is there | `new-project-button.tsx` (`tapPart`) | `windows-at-once.spec.ts`: the page's timers taken away, so any wait turns it red |
+| Every window behind a ⋯ is asked for as the ⋯ is reached (mouse, keyboard) or opens, not by the tap on its line (the owner's walk 2, 24 Dec 2026: 0.28 to 0.43 s of empty screen at a first opening) | `DropdownMenu`'s `ahead`, `reachedFor` (`press-on-lift.ts`), `WhenShown` for a phone's sheet of actions; the Done sheet and Add deliverable are a `tapPart` too | `windows-at-once.spec.ts`: from the tap on no script is asked for, every line of a task's, person's, client's, project's and deliverable's ⋯; a new line has to be named there |
 | The line under Billing history whole; + Date in the middle of its row | `billing-history.tsx`; `ListRow`'s `actionsAcross` | `billing.spec.ts`; `client-overview.spec.ts` |
 | Leave requests, a person's leave and Expenses on a laptop: one set of columns | `plain-list.tsx` (`PlainGroups`, `inColumns`) | `leave.spec.ts`, `expenses.spec.ts` |
 | A long sign-in email goes on at the @ | `person-facts.tsx` | `team.spec.ts` |

@@ -6,8 +6,10 @@ import {
   expectSettled,
   holdNextRefresh,
   hydrated,
+  inviteFixturePerson,
   memberIdOf,
   removeClientFixture,
+  removeFixturePerson,
   rpcAs,
   serviceInsert,
   serviceSelect,
@@ -170,6 +172,173 @@ test("each window behind a ⋯ comes without waiting for a timer", async ({ page
   await removeClientFixture(client);
 });
 
+/** The lines of a ⋯ that open no window: they act at once, change the page, or answer in the list. */
+const NO_WINDOW =
+  /^(Edit|Select deliverables|Copy schedule as text|Another revision round|Move up|Move down)$/;
+
+/**
+ * On a real line the first opening left the screen empty for 0.3 to 0.4 s: the window's code was asked for by the tap
+ * (the owner's walk, 24 Dec 2026). Counted, not timed: with the ⋯ opened once, no line's tap asks for a script.
+ */
+async function noTapFetches(
+  page: Page,
+  path: string,
+  more: string | RegExp,
+  windows: readonly string[],
+  /** This one's lines, first in its ⋯, that open no window here though they do elsewhere. */
+  inPlace: readonly string[] = [],
+): Promise<void> {
+  await open(page, path);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script") asked.push(new URL(request.url()).pathname);
+  });
+  const opener =
+    more === "item-more"
+      ? page.locator('[data-slot="item-more"]')
+      : page.getByRole("button", { name: more }).first();
+  const under = await page.locator('[role="dialog"], [role="alertdialog"]').count();
+  await opener.click();
+  await expect(page.getByRole("menuitem").first()).toBeVisible();
+  // A new line is a new window to make ready: it belongs in the list, or in `NO_WINDOW`.
+  const lines = (await page.getByRole("menuitem").allInnerTexts()).map((line) => line.trim());
+  expect(lines.filter((line) => !NO_WINDOW.test(line))).toEqual([...inPlace, ...windows]);
+  for (const [at, line] of windows.entries()) {
+    await test.step(line, async () => {
+      if (at > 0) await opener.click();
+      const target = page.getByRole("menuitem", { name: line, exact: true });
+      await expect(target).toBeVisible();
+      asked.length = 0;
+      await target.click();
+      const box = page.locator('[role="dialog"], [role="alertdialog"]').nth(under);
+      await expect(box).toBeVisible();
+      expect.soft(asked, `${line}: files its tap asked for`).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(box).toBeHidden();
+      // Faster than a person can be: a ⋯ pressed while its last menu still fades (100 ms) shuts again.
+      await expect(page.locator('[role="menu"]')).toHaveCount(0);
+    });
+  }
+}
+
+test("no line's first tap fetches a file: a task's ⋯", async ({ page }, info) => {
+  const taskId = await task(`Ahead ${info.project.name}`);
+  await noTapFetches(page, `/tasks/${taskId}`, "Task actions", [
+    "Edit task",
+    "Add a stage",
+    "Change approver",
+    "Put on hold…",
+    "Cancel task",
+  ]);
+  await cancel(taskId);
+});
+
+test("no line's first tap fetches a file: a person's ⋯", async ({ page }, info) => {
+  const invited = `ahead-${info.project.name}@maxoff.local`;
+  const person = await inviteFixturePerson(invited, `Ahead ${info.project.name}`);
+  const [freelancer] = await serviceSelect<{ id: string }>(
+    `members?full_name=eq.Test List Freelancer (${info.project.name})&select=id`,
+  );
+  const more = /^Actions for /;
+  await noTapFetches(page, `/people/${await memberIdOf(USERS.staff.email)}`, more, [
+    "Change sign-in email",
+    "Deactivate",
+  ]);
+  await noTapFetches(page, `/people/${person.id}`, more, [
+    "Change sign-in email",
+    "Copy invite link",
+    "Revoke invite",
+  ]);
+  await noTapFetches(page, `/people/${freelancer!.id}`, more, [
+    "Change coordinator",
+    "Invite as employee",
+    "Deactivate",
+  ]);
+  await removeFixturePerson(invited);
+});
+
+test("no line's first tap fetches a file: a client's, a project's and a deliverable's ⋯", async ({
+  page,
+}, info) => {
+  test.slow();
+  const client = `Ahead ${info.project.name}`;
+  await removeClientFixture(client);
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  const { id: clientId } = await serviceInsert<{ id: string }>("clients", {
+    org_id: org?.id,
+    name: client,
+    admin_id: await memberIdOf(admin.email),
+  });
+  await rpcAs(owner.email, owner.password, "client_activate", { client_id: clientId });
+  const project = await rpcAs<string>(admin.email, admin.password, "project_create", {
+    client_id: clientId,
+    name: "Ahead reels",
+    recurrence: "monthly",
+    // Long enough to be offered in groups.
+    stages: ["Script", "Shoot", "Edit", "Sound", "Colour", "Captions", "Review", "Export", "Post"],
+    items: ["Reel 1"],
+  });
+  const [item] = await serviceSelect<{ id: string }>(
+    `project_items?project_id=eq.${project}&select=id`,
+  );
+  const work = `/clients/${clientId}/projects/${project}`;
+  await noTapFetches(
+    page,
+    `/clients/${clientId}`,
+    /^Actions for /,
+    ["Change who runs it", "Pause", "Close"],
+    ["Edit details"],
+  );
+  await noTapFetches(page, work, /^Actions for /, [
+    "Add deliverable",
+    "Edit details",
+    "Default stages",
+    "Deliverables list",
+    "Save as template",
+    "Put on hold…",
+    "Complete project",
+    "Cancel project…",
+  ]);
+  await noTapFetches(page, `${work}?item=${item!.id}`, "item-more", [
+    "Mark done…",
+    "Edit stages",
+    "Group stages…",
+    "Save as template",
+  ]);
+  await removeClientFixture(client);
+});
+
+test("a mouse that reaches a ⋯ has its windows' code asked for, before it opens", async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "a mouse's");
+  const taskId = await task("Ahead of the click");
+  const person = `/people/${await memberIdOf(USERS.staff.email)}`;
+  for (const [path, more, line] of [
+    [`/tasks/${taskId}`, "Task actions", "Change approver"],
+    [person, /^Actions for /, "Change sign-in email"],
+  ] as const) {
+    await open(page, path);
+    let asked = 0;
+    const count = (request: { resourceType: () => string }) => {
+      if (request.resourceType() === "script") asked += 1;
+    };
+    page.on("request", count);
+    const opener = page.getByRole("button", { name: more }).first();
+    await opener.hover();
+    await expect.poll(() => asked, "asked for as the mouse is there").toBeGreaterThan(0);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    // Asked for once: nothing more with the click, nor with the line.
+    asked = 0;
+    await opener.click();
+    await page.getByRole("menuitem", { name: line, exact: true }).click();
+    await expect(page.getByRole("dialog").or(page.getByRole("alertdialog"))).toBeVisible();
+    expect(asked, `${line}: files asked for by the clicks`).toBe(0);
+    page.off("request", count);
+  }
+  await cancel(taskId);
+});
+
 test("Edit comes also while the page is being read again", async ({ page }, info) => {
   // The page is read again on coming back to it and with each new alert. React draws every transition under way
   // together, so a window drawn in one stood back until the server had answered (found by a reader, 24 Dec 2026).
@@ -199,13 +368,23 @@ test("Edit comes also while the page is being read again", async ({ page }, info
 
 test("a window whose code can't be had says so on the page, as before", async ({ page }, info) => {
   const taskId = await task(`At once lost ${info.project.name}`);
+  const more = page.getByRole("button", { name: "Task actions" });
+  const line = page.getByRole("menuitem", { name: "Add a stage" });
+  const lost = "**/_next/static/chunks/**";
+  // Lost while the ⋯ asked for it, and back by the tap: the tap asks again.
   await open(page, `/tasks/${taskId}`);
-  await page.getByRole("button", { name: "Task actions" }).click();
-  await expect(page.getByRole("menuitem", { name: "Add a stage" })).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  await page.route("**/_next/static/chunks/**", (route) => route.abort());
-  await page.getByRole("menuitem", { name: "Add a stage" }).click();
+  await page.route(lost, (route) => route.abort());
+  await more.click();
+  await expect(line).toBeVisible();
+  await page.unroute(lost);
+  await line.click();
+  await expect(page.getByRole("dialog", { name: "Add a stage" })).toBeVisible();
+  // Lost for good.
+  await open(page, `/tasks/${taskId}`);
+  await page.route(lost, (route) => route.abort());
+  await more.click();
+  await line.click();
   await expect(page.getByRole("button", { name: "Reload" }).first()).toBeVisible();
-  await page.unroute("**/_next/static/chunks/**");
+  await page.unroute(lost);
   await cancel(taskId);
 });

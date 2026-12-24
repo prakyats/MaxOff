@@ -46,6 +46,7 @@ export function PersonMenu({
     issueLink,
     reactivate,
     resetTwoStep,
+    ahead,
     dialogs,
   } = useMemberDialogs();
   const actions = memberActions({ id: viewerId, canManage: true }, member);
@@ -62,7 +63,7 @@ export function PersonMenu({
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu ahead={() => ahead(actions)}>
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"

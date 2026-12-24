@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import type { FieldDefinition } from "@/core/custom-fields";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
+import { reachedFor } from "@/core/ui/lazy/press-on-lift";
 import { requestEdit } from "@/core/ui/edit/edit-requests";
 import { tapPart } from "@/core/ui/lazy/tap-part";
 
@@ -14,6 +15,7 @@ import type { ProjectState, Recurrence } from "../domain/types";
 
 import type { StagePresetOption } from "@/core/ui/stage-groups/editing";
 
+import { AddItemDialog } from "./add-item-part";
 import { deliverablesKey } from "./deliverables-requests";
 import type { GroupedStageRow } from "./grouped-stages-sheet";
 import type { MenuEntry } from "./project-menu-dropdown";
@@ -31,7 +33,7 @@ const loadDropdown = () =>
 
 /**
  * The menu's dialogs and sheets (the forms, the custom fields, the list editors) load after the
- * page, on the first pick, and stay mounted (ARCHITECTURE §19; the 7B review's S2).
+ * page, as ⋯ is reached or opens, and stay mounted from the first pick (ARCHITECTURE §19; the 7B review's S2).
  */
 const ProjectMenuLayers = tapPart(() =>
   import("./project-menu-layers").then((module) => module.ProjectMenuLayers),
@@ -128,6 +130,11 @@ export function ProjectMenu({
   ].filter((entry): entry is MenuEntry => entry !== null);
   if (entries.length === 0 && lifecycle.length === 0 && schedule === null) return null;
 
+  const windowsAhead = () => {
+    if (canManage || canComplete) ProjectMenuLayers.ahead();
+    if (deliverables?.add) AddItemDialog.ahead();
+  };
+
   async function copySchedule(text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -149,6 +156,7 @@ export function ProjectMenu({
           lifecycle,
           onPick: pick,
           onCopySchedule: schedule !== null ? () => void copySchedule(schedule) : null,
+          ahead: windowsAhead,
           defaultOpen: wanted,
         }}
         fallback={
@@ -157,6 +165,7 @@ export function ProjectMenu({
             aria-haspopup="menu"
             aria-expanded={false}
             data-state="closed"
+            {...reachedFor(windowsAhead)}
             {...menuStandInPress(() => setWanted(true))}
           />
         }
