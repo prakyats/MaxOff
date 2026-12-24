@@ -50,6 +50,12 @@ function signed(/** @type {string} */ secret, /** @type {string} */ memberId) {
 }
 
 /**
+ * Straight after a reset the API may still know the database as it was halfway through the migrations:
+ * a table, column or function it has not read yet. Such a request never ran, so it is asked again.
+ */
+const UNREAD = /"code":"PGRST(?:002|202|204|205)"/;
+
+/**
  * The local stack's API: as a person (their own rules) or as the service role, in the name of
  * `memberId` when it is given.
  * @param {Stack} stack
@@ -83,13 +89,17 @@ export function api(stack, memberId) {
     /** @type {string} */ path,
     /** @type {RequestInit} */ init,
   ) => {
-    const answer = await fetch(`${stack.url}/rest/v1/${path}`, {
-      ...init,
-      headers: { ...auth, "content-type": "application/json", prefer: "return=representation" },
-    });
-    const text = await answer.text();
-    if (!answer.ok) throw new Error(`${init.method ?? "GET"} ${path}: ${answer.status} ${text}`);
-    return text ? JSON.parse(text) : null;
+    for (let tries = 1; ; tries += 1) {
+      const answer = await fetch(`${stack.url}/rest/v1/${path}`, {
+        ...init,
+        headers: { ...auth, "content-type": "application/json", prefer: "return=representation" },
+      });
+      const text = await answer.text();
+      if (answer.ok) return text ? JSON.parse(text) : null;
+      if (!UNREAD.test(text) || tries === 80)
+        throw new Error(`${init.method ?? "GET"} ${path}: ${answer.status} ${text}`);
+      await new Promise((done) => setTimeout(done, 250));
+    }
   };
   /** @type {Record<string, string>} */
   const service = {

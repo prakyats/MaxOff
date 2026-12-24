@@ -41,6 +41,10 @@ describe("words that hold for any data", () => {
     ],
     ["Meeting 8 – 9:30 pm · booked by Local A", ["Meeting <time>", "booked by {person}"]],
     ["until Thu 24", ["until <date>"]],
+    // Over New Year both ends carry their year.
+    ["Wed 30 Dec 2026 – Sat 2 Jan 2027", ["<date>"]],
+    ["Fri, 8 Jan – Sat, 9 Jan 2027", ["<date>"]],
+    ["No revenue Nov 2026–Jan 2027", ["No revenue <month>"]],
     ["2 days late", ["<length> late"]],
     ["16 h late", ["<length> late"]],
     ["December 2026 · ₹1,20,000 of ₹2 lakh", ["<month>", "₹# of ₹#"]],

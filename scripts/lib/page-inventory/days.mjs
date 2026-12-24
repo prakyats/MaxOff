@@ -158,18 +158,27 @@ export async function makeDays(studio, { missed }) {
   ]);
   // In the last ten days, and once more within last month: on the 1st this month holds none of them.
   const lastMonth = Number(today.slice(8));
+  /**
+   * Two days of fever, booked below: a fortnight ago, or in the month's first days while it is young (a
+   * person's page counts this month's leave), and early last month. Never on the weekly day off, whose own
+   * work the lists show: one day then.
+   */
+  const young = Math.max(2, Math.min(14, lastMonth - 1));
+  const start = isOff(-young) ? young - 1 : young;
+  const fever = [
+    { back: start, until: isOff(1 - start) ? start : start - 1 },
+    { back: lastMonth + 25, until: lastMonth + 24 },
+  ];
   const spans = /** @type {const} */ ([
-    [1, 10],
+    [1, start > 10 ? 10 : 13],
     [lastMonth + 11, lastMonth + 22],
   ]);
-  /** Two days of fever, booked below, a fortnight ago and early last month. */
-  const fever = [14, lastMonth + 25];
   for (const [who, [first, last]] of [ids.staff, ids.admin].flatMap((who) =>
     spans.map((span) => /** @type {const} */ ([who, span])),
   )) {
     let next = 0;
     for (let back = first; back <= last; back += 1) {
-      if (fever.some((start) => back === start || back === start - 1)) continue;
+      if (fever.some((ill) => back <= ill.back && back >= ill.until)) continue;
       if (isOff(-back)) {
         await day(who, -back, {
           ...(back <= 10 ? waiting : present(-back)),
@@ -294,14 +303,28 @@ export async function makeDays(studio, { missed }) {
     source: "owner",
     reason: "The studio is painted",
   });
-  for (const back of fever) {
-    await booked({
+  for (const { back, until } of fever) {
+    const ill = await booked({
       member_id: ids.staff,
       type: "leave",
       start_date: istDay(-back),
-      end_date: istDay(1 - back),
+      end_date: istDay(-until),
       reason: "Fever",
     });
+    // As the app keeps a day of leave: `makePast` had them at work.
+    for (let ago = back; ago >= until; ago -= 1) {
+      await day(ids.staff, -ago, {
+        state: "approved",
+        submitted_choice: null,
+        final_status: "leave",
+        proposed_by_system: true,
+        started_at: null,
+        ended_at: null,
+        decided_by: null,
+        decided_at: at(-ago, "09:00"),
+        leave_request_id: ill.id,
+      });
+    }
   }
   // Away today, until later; half a day and still booked; and asked for this morning.
   const away = { type: "leave", start_date: today, end_date: today, reason: "Personal work" };
@@ -348,6 +371,19 @@ export async function makeDays(studio, { missed }) {
   await extra("day_off", 4, "Edited the lamp teaser at home.", null).catch(
     missed("day off worked"),
   );
+  // Yesterday is last month on the 1st: last month has one of its own on every day.
+  await db
+    .insert("extra_work_notes", {
+      member_id: ids.staff,
+      kind: "overtime",
+      work_date: istDay(-(lastMonth + 14)),
+      note: "The render took the evening.",
+      duration_minutes: 90,
+      state: "reviewed",
+      decision: "no_comp_leave",
+      ...decided,
+    })
+    .catch(missed("last month's overtime"));
   const settled = await extra("overtime", 3, "Backed up the drives.", 60).catch(missed("overtime"));
   if (settled) {
     await db

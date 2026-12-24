@@ -254,12 +254,13 @@ export async function makeRows(studio, { log = () => {} } = {}) {
   for (const id of [ids.project, ids.projectOwn, ids.projectHeld]) {
     await db.update(`project_items?project_id=eq.${id}`, { created_at: long });
   }
-  // Late, today, this week, later; five to eight have no date (the "needs a date" card).
+  // Late, today, soon and past any end of this week, never tomorrow: All deliverables stand under "This
+  // week" and "Later", and on a Sunday tomorrow is later. Five to eight have no date ("needs a date").
   const planned = /** @type {const} */ ([
     ["Lamp reel two", -2],
     ["Lamp reel three", 0],
     ["Lamp reel four", 2],
-    ["Festival poster", 5],
+    ["Festival poster", 8],
   ]);
   for (const [title, days] of planned) {
     await db.update(`project_items?id=eq.${itemId(title)}`, { planned_date: istDay(days) });
@@ -267,7 +268,7 @@ export async function makeRows(studio, { log = () => {} } = {}) {
   const [once] = await itemsOf(ids.projectOnce);
   if (once) {
     await tick(once.id, 2);
-    await db.update(`project_items?id=eq.${once.id}`, { planned_date: istDay(1) });
+    await db.update(`project_items?id=eq.${once.id}`, { planned_date: istDay(3) });
   }
   for (const finished of [ids.projectDone, ids.projectLong]) {
     const [done] = await itemsOf(finished);

@@ -31,10 +31,13 @@ const RULES = /** @type {readonly (readonly [RegExp, string])[]} */ ([
   ],
   [new RegExp(`\\b${CLOCK}`, "g"), "<time>"],
   [/\b(?:noon|midnight)\b/g, "<time>"],
-  [new RegExp(`\\b(?:${WEEKDAY} )?\\d{1,2}(?: ${MONTH})?\\s?[–-]\\s?${DAY}`, "g"), "<date>"],
+  [
+    new RegExp(`\\b(?:${WEEKDAY},? )?\\d{1,2}(?: ${MONTH}(?:,? \\d{4})?)?\\s?[–-]\\s?${DAY}`, "g"),
+    "<date>",
+  ],
   [new RegExp(`\\b${DAY}\\b`, "g"), "<date>"],
   [new RegExp(`\\b${MONTH} \\d{1,2}(?:, \\d{4})?\\b`, "g"), "<date>"],
-  [new RegExp(`\\b${MONTH}\\s?[–-]\\s?${MONTH}\\b`, "g"), "<month>"],
+  [new RegExp(`\\b${MONTH}(?: \\d{4})?\\s?[–-]\\s?${MONTH}(?: \\d{4})?\\b`, "g"), "<month>"],
   [new RegExp(`\\b${MONTH} \\d{4}\\b`, "g"), "<month>"],
   [new RegExp(`\\b${WEEKDAY}\\b(?: \\d{1,2}\\b)?`, "g"), "<date>"],
   [
