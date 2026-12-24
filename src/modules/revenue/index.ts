@@ -8,16 +8,16 @@
  *
  * Client components are not exported here: a route imports them one file at a time from
  * `components/` (ADR-0011 amendment, task 2.8), because a barrel is not tree-shaken per route.
- * `BillingSection` and `BillingSkeleton` are server components (the section's sheets are client
- * code it loads on the first tap), and so are the Revenue page's `RevenueReport` and
+ * `BillingRow` is a server component (its panel and the section's sheets are client code loaded on
+ * the first tap), and so are the Revenue page's `RevenueReport` and
  * `RevenueSkeleton` (its month and category controls are `ViewLink`s), and the Owner's Today
  * line `TodayRevenueLine` (v2.5 review: it reads nothing; its tap is client code loaded after the
- * page, which asks `GET /api/revenue/month-totals` → `readTodayRevenue`).
+ * page, which asks `GET /api/revenue/month-totals` → `readTodayRevenue`). `ClientRevenueLine`, the
+ * Owner's line on one client (v4.16), is the same: `GET /api/revenue/client-month` →
+ * `readClientRevenue`.
  */
-export { BillingSection } from "./components/billing-section";
-export { BillingSkeleton } from "./components/billing-skeleton";
+export { BillingRow } from "./components/billing-row";
 export { readProjectBilling } from "./data/billing";
-export { oneTimeStatusExpected } from "./domain/billing";
 export type { BillingRecurrence, ProjectBilling } from "./domain/billing";
 export { RevenueReport } from "./components/revenue-report";
 export { RevenueSkeleton } from "./components/revenue-skeleton";
@@ -66,8 +66,10 @@ export type {
 } from "./domain/month-close";
 export { TodayRevenueLine } from "./components/today-revenue-line";
 export { TodayRevenueLineSkeleton } from "./components/today-revenue-parts";
+export { ClientRevenueLine } from "./components/client-revenue-line";
 export {
   readBillingHistoryPage,
+  readClientRevenue,
   readTodayRevenue,
   type BillingHistoryPage,
 } from "./actions/background";

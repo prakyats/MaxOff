@@ -6,8 +6,8 @@
  * The parent of a path is the path one segment up (`/tasks/<id>` → `/tasks`, `/leave/attendance`
  * → `/leave`, `/settings/templates` → `/settings`); a top-level screen (`/approvals`,
  * `/notifications`) sits on the role's home. Extra work & expenses (`/leave/extra-work`,
- * `/leave/expenses`) sits on Me, where its row is (5B decision 3), not on Attendance & leave.
- * Query strings and hashes stay with the target.
+ * `/leave/expenses`) sits on Me, where its row is (5B decision 3), not on Attendance & leave; a client's
+ * project on the client, its contact on the client's About. Query strings and hashes stay with the target.
  */
 export const OPEN_PATH = "/open";
 
@@ -45,10 +45,25 @@ const PARENTS: Readonly<Record<string, string>> = {
   "/leave/expenses": "/me",
 };
 
+/**
+ * Records whose "one segment up" is no screen to stand on. A client's projects are on its Work and its
+ * contacts on its About (the calm Clients, 23 Dec 2026): `/clients/<id>/projects` only redirects now, and
+ * a redirect laid under a deep link overtakes the record and leaves the person on the client. A month's
+ * close is opened from Revenue. `deep-link.test.ts` holds every screen of the app to this.
+ */
+const RECORD_PARENTS: readonly (readonly [record: RegExp, parent: string])[] = [
+  [/^(\/clients\/[^/]+)\/projects\/[^/]+$/, "$1"],
+  [/^(\/clients\/[^/]+)\/contacts\/[^/]+$/, "$1/about"],
+  [/^\/reports\/close\/[^/]+$/, "/reports/revenue"],
+];
+
 export function parentOf(path: string, home: string): string {
   const pathname = path.split(/[?#]/)[0] ?? "/";
-  const fixed = PARENTS[pathname.replace(/\/$/, "")];
+  const here = pathname.replace(/\/$/, "");
+  const fixed = PARENTS[here];
   if (fixed) return fixed;
+  const record = RECORD_PARENTS.find(([pattern]) => pattern.test(here));
+  if (record) return here.replace(record[0], record[1]);
   const segments = pathname.split("/").filter(Boolean);
   if (segments.length <= 1) return home;
   return `/${segments.slice(0, -1).join("/")}`;

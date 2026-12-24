@@ -3,12 +3,14 @@ import type { Locator, Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   answerStartPrompt,
+  billingPanel,
   expectBackStack,
   expectNoHorizontalScroll,
   expectSettled,
   holdReads,
   hydrated,
   memberIdOf,
+  openBilling,
   ownSession,
   removeClientFixture,
   rpcAs,
@@ -138,7 +140,8 @@ async function cycleIn(
   return { id: cycle.id, label };
 }
 
-const section = (page: Page) => page.locator('[data-slot="project-billing"]');
+/** The project's Billing, in the panel its line opens. */
+const section = billingPanel;
 const row = (page: Page, slot: string) => section(page).locator(`[data-slot="${slot}"]`);
 const valueOf = (locator: Locator) => locator.locator('[data-slot="billing-value"]');
 const sheet = (page: Page, title: string) => page.getByRole("dialog", { name: title });
@@ -146,11 +149,12 @@ const fieldError = (dialog: Locator) => dialog.locator('[data-slot="field-error"
 const historyRows = (page: Page) =>
   row(page, "billing-history").locator('[data-slot="billing-history-what"]');
 
+/** The project's page with its Billing open. */
 async function openProject(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await hydrated(page);
   await expectSettled(page);
-  await expect(section(page)).toBeVisible();
+  await openBilling(page);
 }
 
 test.describe("the Owner's Billing section, v2.5", () => {
@@ -494,11 +498,14 @@ test.describe("the Owner's Billing section, v2.5", () => {
         hasText: "Late extra",
       });
       await expect(added.locator('[data-slot="billing-price"]')).toHaveText("Not priced");
-      // The address's anchor is the section's own heading.
-      await expect(section(page).locator("h2#project-billing")).toHaveText("Billing");
-      // The section streams in after the browser's own jump to the anchor, so it is brought into
-      // view when it appears: on a phone the Owner lands on Billing, not at the top of the page.
-      await expect(section(page).locator("h2#project-billing")).toBeInViewport();
+      // The address's anchor is the page's Billing line: arriving there opens its panel, so the
+      // Owner lands on Billing, not at the top of the page. Closed, the anchor leaves the address
+      // (a reload would open it again), and the line says what is missing.
+      await expect(section(page)).toBeInViewport();
+      await page.keyboard.press("Escape");
+      await expect(section(page)).toBeHidden();
+      await expect(page).toHaveURL(new RegExp(`/projects/${projectId}\\?cycle=${next.id}$`));
+      await expect(page.locator("#project-billing")).toHaveText(/^Billing\s*1 not priced$/);
     } finally {
       await removeClientFixture(name);
     }
@@ -842,7 +849,7 @@ test.describe("installed: v2.5's sheets and parts (§14.2)", () => {
       await page.goto("/today");
       await page.goto(path);
       await hydrated(page);
-      await expect(section(page)).toBeVisible();
+      await openBilling(page);
 
       await row(page, "billing-billed").getByRole("button", { name: "Mark billed" }).click();
       const mark = sheet(page, "Mark billed");
@@ -870,8 +877,12 @@ test.describe("installed: v2.5's sheets and parts (§14.2)", () => {
         .click();
       const share = sheet(page, "Back to share");
       await expect(share).toBeVisible();
-      // Backing out changes nothing, and the next back leaves the project.
-      await expectBackStack(page, [{ closes: share, url: here }, { url: /\/today$/ }]);
+      // Backing out changes nothing; the next back closes Billing, and one more leaves the project.
+      await expectBackStack(page, [
+        { closes: share, url: here },
+        { closes: section(page), url: here },
+        { url: /\/today$/ },
+      ]);
       const read = await rpcAs<{
         items: { title: string; method: string }[];
         cycle: { billing_status: string };
@@ -886,7 +897,7 @@ test.describe("installed: v2.5's sheets and parts (§14.2)", () => {
     }
   });
 
-  test("Mark not billed and Back to calculated close on back, then the project is left", async ({
+  test("Mark not billed and Back to calculated close on back, then Billing, then the project is left", async ({
     page,
   }, info) => {
     const name = nameOf(info, "installed undo");
@@ -913,6 +924,7 @@ test.describe("installed: v2.5's sheets and parts (§14.2)", () => {
       await page.goto("/today");
       await page.goto(path);
       await hydrated(page);
+      await openBilling(page);
       await row(page, "billing-billed").getByRole("button", { name: "Mark not billed" }).click();
       const unmark = sheet(page, "Mark not billed");
       await expect(unmark).toBeVisible();
@@ -920,7 +932,11 @@ test.describe("installed: v2.5's sheets and parts (§14.2)", () => {
       await row(page, "billing-adjust").getByRole("button", { name: "Back to calculated" }).click();
       const clear = sheet(page, "Back to calculated");
       await expect(clear).toBeVisible();
-      await expectBackStack(page, [{ closes: clear, url: here }, { url: /\/today$/ }]);
+      await expectBackStack(page, [
+        { closes: clear, url: here },
+        { closes: section(page), url: here },
+        { url: /\/today$/ },
+      ]);
       const read = await rpcAs<{ cycle: { billing_status: string; override: unknown } }>(
         owner.email,
         owner.password,

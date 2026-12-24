@@ -30,6 +30,8 @@ const NOT_GUIDED: Record<string, string> = {
   "/open": "a redirect for notification links: it never draws a screen",
   "/me/guide": "the guide itself",
   "/settings/stage-presets": "a redirect to Settings → Templates (6b.6)",
+  "/clients/[id]/projects": "a redirect to the client's Work (the calm Clients, 23 Dec 2026)",
+  "/clients/[id]/brand": "a redirect to the client's About (the calm Clients, 23 Dec 2026)",
 };
 
 const CLIENT_LEADS: readonly MemberRole[] = ["owner", "admin"];
@@ -41,10 +43,9 @@ const CLIENT_LEADS: readonly MemberRole[] = ["owner", "admin"];
  */
 const AUDIENCE: Record<string, readonly MemberRole[]> = {
   "/clients/[id]": CLIENT_LEADS,
+  "/clients/[id]/about": CLIENT_LEADS,
   "/clients/[id]/activity": CLIENT_LEADS,
-  "/clients/[id]/brand": CLIENT_LEADS,
   "/clients/[id]/contacts/[contactId]": CLIENT_LEADS,
-  "/clients/[id]/projects": CLIENT_LEADS,
   "/clients/[id]/projects/[projectId]": CLIENT_LEADS,
   "/people/[id]/attendance": ["owner"],
   "/people/[id]/leave": ["owner"],
@@ -54,15 +55,14 @@ const AUDIENCE: Record<string, readonly MemberRole[]> = {
 
 /**
  * The gaps on 26 Nov 2026 (main 3d237d0): role → routes no topic of theirs links to. Some are tabs a
- * parent topic describes without a link of its own (a client's Brand tab); the v8.0 audit decides
+ * parent topic describes without a link of its own (a client's About tab); the v8.0 audit decides
  * each one: a link on the topic that describes it, or a new topic.
  */
 const KNOWN_GAPS: Record<MemberRole, readonly string[]> = {
   owner: [
+    "/clients/[id]/about",
     "/clients/[id]/activity",
-    "/clients/[id]/brand",
     "/clients/[id]/contacts/[contactId]",
-    "/clients/[id]/projects",
     "/clients/[id]/projects/[projectId]",
     "/people/[id]",
     "/people/[id]/attendance",
@@ -75,10 +75,9 @@ const KNOWN_GAPS: Record<MemberRole, readonly string[]> = {
     "/settings/company",
   ],
   admin: [
+    "/clients/[id]/about",
     "/clients/[id]/activity",
-    "/clients/[id]/brand",
     "/clients/[id]/contacts/[contactId]",
-    "/clients/[id]/projects",
     "/clients/[id]/projects/[projectId]",
     "/leave/expenses",
     "/my-day",

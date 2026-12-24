@@ -4,11 +4,14 @@ import { expect, test } from "./fixtures";
 import {
   animationsSettled,
   answerStartPrompt,
+  billingPanel,
+  billingRow,
   expectNoHorizontalScroll,
   expectSettled,
   holdReads,
   hydrated,
   memberIdOf,
+  openBilling,
   ownSession,
   removeClientFixture,
   rpcAs,
@@ -24,12 +27,13 @@ import {
 import { addISTDays, formatIST, istDayStart, todayIST } from "../src/core/time";
 
 /**
- * A project's Billing section (v2.1 "Money in", unit 9.2; DATA-MODEL §7, WORKFLOWS §6): the
- * Owner sets a retainer's first amount and sees Potential, changes the category, prices a
- * deliverable the client's Admin added; on a one-time project sets the amount, records an advance
- * and marks it returned; each sheet says what is wrong with an amount in words. **The client's
- * Admin has no Billing section, no request for it, and no amount anywhere in the page** (invariant
- * 2). And the section streams in behind a skeleton that traces it, moving nothing above.
+ * A project's Billing (v2.1 "Money in", unit 9.2; the calm Clients, 23 Dec 2026; DATA-MODEL §7,
+ * WORKFLOWS §6): **one line at the end of the project's page** with one word and never an amount, and
+ * the panel it opens. There the Owner sets a retainer's first amount and sees Potential, changes the
+ * category, prices a deliverable the client's Admin added; on a one-time project sets the amount,
+ * records an advance and marks it returned; each sheet says what is wrong with an amount in words.
+ * **The client's Admin has no Billing line, no request for it, and no amount anywhere in the page**
+ * (invariant 2). And the line streams in behind an outline of itself, moving nothing.
  *
  * Every client is named for its test and project and removed first (`removeClientFixture`, which
  * removes its billing rows too), so the spec re-runs on a used database and never reads another
@@ -112,21 +116,20 @@ async function earlierCycle(projectId: string): Promise<{ id: string; label: str
   return { id: cycle.id, label };
 }
 
-const section = (page: Page) => page.locator('[data-slot="project-billing"]');
+/** The section, once its panel is open. */
+const section = billingPanel;
 const valueOf = (row: Locator) => row.locator('[data-slot="billing-value"]');
 const figure = (page: Page, name: "potential" | "achieved" | "remaining") =>
   section(page).locator(`[data-slot="billing-${name}"] dd`);
 const sheet = (page: Page, title: string) => page.getByRole("dialog", { name: title });
 const fieldError = (dialog: Locator) => dialog.locator('[data-slot="field-error"]');
 
-test.describe("the Owner's Billing section", () => {
+test.describe("the Owner's Billing", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("tapped before hydration, an added deliverable's price opens its own sheet (#191 review)", async ({
+  test("tapped before hydration, the line opens its panel; there each price opens its own sheet (#191 review)", async ({
     page,
   }, info) => {
-    // Each Billing button holds its tap under its own name: a shared one would let a tap on the
-    // second row, swapped before it went live, open the first row's sheet.
     const clientId = await workClient(nameOf(info, "held tap"));
     const projectId = await makeProject(clientId, "Billing held", { items: ["Reel 1"] });
     const cycle = await cycleOf(projectId);
@@ -140,16 +143,19 @@ test.describe("the Owner's Billing section", () => {
       held.push(route);
     });
     await page.goto(`/clients/${clientId}/projects/${projectId}`, { waitUntil: "commit" });
-    const second = section(page).getByRole("button", { name: "Set price of Extra two" });
-    await expect(second).toBeVisible();
-    await expect(second, "the tap lands before hydration").not.toHaveAttribute("data-live");
+    const line = billingRow(page).getByRole("button");
+    await expect(line).toBeVisible();
+    await expect(line, "the tap lands before hydration").not.toHaveAttribute("data-live");
     // Playwright's click waits for the button to stand still (the page is still streaming) and
     // to be the one under the pointer; it does not wait for hydration.
-    await second.click();
+    await line.click();
     flow = true;
     for (const route of held.splice(0)) await route.fallback();
+    await expect(section(page), "the held tap opened the panel").toBeVisible();
+    // Each button names its own row: the second deliverable's price, never the first's.
+    await section(page).getByRole("button", { name: "Set price of Extra two" }).click();
     const price = sheet(page, "Set the price");
-    await expect(price, "the held tap opened the tapped row's sheet").toContainText("Extra two");
+    await expect(price).toContainText("Extra two");
     await expect(price).not.toContainText("Extra one");
   });
 
@@ -164,10 +170,14 @@ test.describe("the Owner's Billing section", () => {
     await hydrated(page);
     await expectSettled(page);
 
-    const billing = section(page);
+    // The page's line: one word, never an amount. It opens the panel, titled by it.
+    await expect(billingRow(page)).toHaveText(/^Billing\s*No amount set$/);
+    const billing = await openBilling(page);
     const category = billing.locator('[data-slot="billing-category"]');
     const amount = billing.locator('[data-slot="billing-amount"]');
-    await expect(billing.getByRole("heading", { name: "Billing", exact: true })).toBeVisible();
+    const panel = page.locator('[data-slot="review-sheet"]').filter({ has: billing });
+    await expect(panel.getByRole("heading", { name: "Billing", exact: true })).toBeVisible();
+    await expect(panel).toContainText("Billing reels");
     // The default category follows the repeat; nothing is priced yet.
     await expect(valueOf(category)).toHaveText("Retainer");
     await expect(amount).toContainText("Amount per month");
@@ -236,6 +246,8 @@ test.describe("the Owner's Billing section", () => {
     });
     await page.reload();
     await hydrated(page);
+    await expect(billingRow(page)).toHaveText(/^Billing\s*1 not priced$/);
+    await openBilling(page);
     const added = billing.locator('[data-slot="billing-added"]');
     await expect(added).toContainText("Added this month");
     const row = added.locator('[data-slot="billing-added-row"]', { hasText: "Extra poster" });
@@ -270,6 +282,10 @@ test.describe("the Owner's Billing section", () => {
     ).toBeVisible();
     await expect(figure(page, "potential"), "the price comes on top").toHaveText("₹45,000");
     await expect(figure(page, "remaining")).toHaveText("₹45,000");
+    // Priced, the line says where its bill stands, still with no amount.
+    await page.keyboard.press("Escape");
+    await expect(billing).toBeHidden();
+    await expect(billingRow(page)).toHaveText(/^Billing\s*Not billed$/);
 
     await removeClientFixture(nameOf(info, "retainer"));
   });
@@ -288,7 +304,7 @@ test.describe("the Owner's Billing section", () => {
     await hydrated(page);
     await expectSettled(page);
 
-    const billing = section(page);
+    const billing = await openBilling(page);
     const amount = billing.locator('[data-slot="billing-amount"]');
     const advances = billing.locator('[data-slot="billing-advances"]');
     await expect(valueOf(billing.locator('[data-slot="billing-category"]'))).toHaveText("Project");
@@ -361,6 +377,7 @@ test.describe("the Owner's Billing section", () => {
     // It is all still there on a fresh page (which has no toast on screen), and it fits.
     await page.reload();
     await hydrated(page);
+    await openBilling(page);
     await expect(row.locator('[data-slot="billing-advance-returned"]')).toContainText(
       "Returned on",
     );
@@ -388,7 +405,7 @@ test.describe("the Owner's Billing section", () => {
       // The month in view has its amount: no such control.
       await page.goto(path);
       await hydrated(page);
-      const billing = section(page);
+      const billing = await openBilling(page);
       await expect(figure(page, "potential")).toHaveText("₹40,000");
       await expect(billing.locator('[data-slot="billing-cycle-amount"]')).toHaveCount(0);
 
@@ -396,6 +413,8 @@ test.describe("the Owner's Billing section", () => {
       await page.goto(`${path}?cycle=${earlier.id}`);
       await hydrated(page);
       await expectSettled(page);
+      await expect(billingRow(page)).toHaveText(/^Billing\s*No amount set$/);
+      await openBilling(page);
       await expect(billing.locator('[data-slot="billing-cycle"]')).toContainText(
         `${earlier.label} · No amount set`,
       );
@@ -441,7 +460,7 @@ test.describe("the Owner's Billing section", () => {
     }
   });
 
-  test("a billing read that fails stays in the section: the page is intact, Try again re-reads", async ({
+  test("a billing read that fails stays in its line and panel: the page is intact, Try again re-reads", async ({
     page,
   }, info) => {
     const clientId = await workClient(nameOf(info, "error"));
@@ -459,17 +478,18 @@ test.describe("the Owner's Billing section", () => {
     try {
       await page.goto(`/clients/${clientId}/projects/${projectId}`);
       await hydrated(page);
-      const billing = section(page);
-      await expect(billing.locator('[data-slot="billing-error"]')).toContainText(
-        "Billing couldn't load.",
-      );
+      await expect(billingRow(page)).toHaveText(/^Billing\s*Couldn't load$/);
       await expect.poll(() => failing.caught(), { message: "the billing read failed" }).toBe(true);
       // The rest of the project page is the Owner's own, in full: not the error page.
       await expect(page.locator('[data-slot="error-state"]')).toHaveCount(0);
       await expect(page.getByRole("heading", { name: "Billing error", level: 1 })).toBeVisible();
       await expect(page.locator('[data-slot="item-row"]', { hasText: "Reel 1" })).toBeVisible();
-      await expect(page.locator('[data-slot="project-details-grid"]')).toBeVisible();
-      // No amount and no control in the failed section, only the retry.
+      await expect(page.locator('[data-slot="project-details-row"]')).toBeVisible();
+      // No amount and no control in the panel, only the retry.
+      const billing = await openBilling(page);
+      await expect(billing.locator('[data-slot="billing-error"]')).toContainText(
+        "Billing couldn't load.",
+      );
       await expect(billing.locator('[data-slot="billing-amount"]')).toHaveCount(0);
       await expect(billing).not.toContainText("₹");
       await expectNoHorizontalScroll(page);
@@ -482,165 +502,71 @@ test.describe("the Owner's Billing section", () => {
       await expect(valueOf(billing.locator('[data-slot="billing-amount"]'))).toHaveText("₹40,000");
       await expect(billing.locator('[data-slot="billing-error"]')).toHaveCount(0);
       expect(await page.evaluate(() => history.length)).toBe(entries);
+      await expect(billingRow(page)).toHaveText(/^Billing\s*Not billed$/);
     } finally {
       failing.release();
       await removeClientFixture(nameOf(info, "error"));
     }
   });
 
-  test("the section streams in behind a skeleton that traces it; nothing above moves", async ({
+  test("the line streams in behind an outline of itself: nothing on the page moves", async ({
     page,
   }, info) => {
-    const clientId = await workClient(nameOf(info, "skeleton"));
-    const projectId = await makeProject(clientId, "Billing skeleton", { items: ["Reel 1"] });
-    await rpcAs(owner.email, owner.password, "billing_set_project", {
-      project_id: projectId,
-      amount: 40000,
-      set_amount: true,
-      category: null,
-    });
+    const clientId = await workClient(nameOf(info, "outline"));
+    const projectId = await makeProject(clientId, "Billing outline", { items: ["Reel 1"] });
     // A session of this test's own, so only this page's billing read is held.
     const session = await ownSession(page, owner.email, owner.password);
     const held = await holdReads("/rest/v1/rpc/project_billing_read", session);
-    const tops = (selectors: Record<string, string>) =>
+    const boxes = (selectors: Record<string, string>) =>
       page.evaluate((points) => {
-        const found: Record<string, number | null> = {};
+        const found: Record<string, { top: number; height: number } | null> = {};
         for (const [name, selector] of Object.entries(points)) {
           const element = [...document.querySelectorAll<HTMLElement>(selector)].find(
             (candidate) =>
               candidate.getBoundingClientRect().height > 0 && candidate.checkVisibility(),
           );
-          found[name] = element ? element.getBoundingClientRect().top + window.scrollY : null;
+          const box = element?.getBoundingClientRect();
+          found[name] = box ? { top: box.top + window.scrollY, height: box.height } : null;
         }
         return found;
       }, selectors);
-    const ABOVE = {
+    const AROUND = {
       "the deliverables": '[data-slot="item-row"]',
-      details: '[data-slot="project-details-grid"]',
+      Details: '[data-slot="project-details-row"]',
     };
+    const OUTLINE = '[data-slot="project-more"] > li[aria-hidden]';
     try {
       await page.goto(`/clients/${clientId}/projects/${projectId}`, { waitUntil: "commit" });
-      const skeleton = page.locator('[data-slot="billing-skeleton"]');
-      // The page is in (its header, its deliverables, Details) while Billing still waits.
-      await expect(skeleton).toBeVisible();
-      await expect(page.locator('[data-slot="project-details-grid"]')).toBeVisible();
+      // The page is in (its deliverables, Details) while Billing still waits.
+      await expect(page.locator(OUTLINE)).toBeVisible();
+      await expect(page.locator('[data-slot="project-details-row"]')).toBeVisible();
       await expect.poll(() => held.caught(), { message: "the billing read is held" }).toBe(true);
-      await expect(section(page)).toHaveCount(0);
-      const before = await tops({
-        ...ABOVE,
-        heading: '[data-slot="billing-skeleton"] > :first-child',
-        card: '[data-slot="billing-skeleton"] > :nth-child(2)',
-        "the category row": '[data-slot="billing-skeleton"] [data-row]:nth-child(1)',
-        "the amount row": '[data-slot="billing-skeleton"] [data-row]:nth-child(2)',
-        "the cycle's figures": '[data-slot="billing-skeleton"] [data-row]:nth-child(3)',
-        // v2.5: Billed, Adjust, the planned deliverables and Billing history, fixed rows.
-        "the Billed row": '[data-slot="billing-skeleton-billed"]',
-        "the Adjust row": '[data-slot="billing-skeleton-adjust"]',
-        "the planned deliverables": '[data-slot="billing-skeleton-planned"]',
-        "Billing history": '[data-slot="billing-skeleton-history"]',
-      });
-      const skeletonHeight = (await skeleton.boundingBox())?.height ?? 0;
-      await expectNoHorizontalScroll(page);
-
+      await expect(billingRow(page)).toHaveCount(0);
+      const before = await boxes({ ...AROUND, Billing: OUTLINE });
       held.release();
-      await expect(skeleton).toHaveCount(0);
-      await expect(section(page)).toBeVisible();
+      await expect(billingRow(page)).toBeVisible();
+      await expect(page.locator(OUTLINE)).toHaveCount(0);
       await hydrated(page);
       await expectSettled(page);
-      const after = await tops({
-        ...ABOVE,
-        heading: '[data-slot="project-billing"] > h2',
-        card: '[data-slot="project-billing"] > div',
-        "the category row": '[data-slot="billing-category"]',
-        "the amount row": '[data-slot="billing-amount"]',
-        "the cycle's figures": '[data-slot="billing-cycle"]',
-        "the Billed row": '[data-slot="billing-billed"]',
-        "the Adjust row": '[data-slot="billing-adjust"]',
-        "the planned deliverables": '[data-slot="billing-planned"]',
-        "Billing history": '[data-slot="billing-history"]',
-      });
-      const moved = Object.keys(before).flatMap((name) => {
-        const from = before[name];
-        const to = after[name];
-        if (from === null || from === undefined) return [`${name}: not in the skeleton`];
-        if (to === null || to === undefined) return [`${name}: not on the page`];
-        return Math.abs(to - from) > 1 ? [`${name}: ${from.toFixed(1)} → ${to.toFixed(1)}`] : [];
-      });
-      expect(moved, "nothing moves when the billing arrives").toEqual([]);
-      // With nothing added, the section is exactly as tall as its skeleton.
-      const sectionHeight = (await section(page).boundingBox())?.height ?? 0;
-      expect(Math.abs(sectionHeight - skeletonHeight), "the skeleton's height").toBeLessThanOrEqual(
-        1,
-      );
+      const after = await boxes({ ...AROUND, Billing: '[data-slot="project-billing-row"]' });
+      for (const name of Object.keys(before)) {
+        expect(before[name], `${name}: there while Billing waits`).not.toBeNull();
+        expect(after[name], `${name}: there after`).not.toBeNull();
+        expect(Math.abs(after[name]!.top - before[name]!.top), `${name} moved`).toBeLessThanOrEqual(
+          1,
+        );
+        expect(
+          Math.abs(after[name]!.height - before[name]!.height),
+          `${name}'s height`,
+        ).toBeLessThanOrEqual(1);
+      }
     } finally {
       held.release();
-      await removeClientFixture(nameOf(info, "skeleton"));
+      await removeClientFixture(nameOf(info, "outline"));
     }
   });
-});
 
-test.describe("the Billing skeleton's other shapes (9.2 review)", () => {
-  test.use({ storageState: storageStateFor("owner") });
-
-  /** The tops (in the page) of the first visible match of each selector. */
-  const tops = (page: Page, selectors: Record<string, string>) =>
-    page.evaluate((points) => {
-      const found: Record<string, number | null> = {};
-      for (const [name, selector] of Object.entries(points)) {
-        const element = [...document.querySelectorAll<HTMLElement>(selector)].find(
-          (candidate) =>
-            candidate.getBoundingClientRect().height > 0 && candidate.checkVisibility(),
-        );
-        found[name] = element ? element.getBoundingClientRect().top + window.scrollY : null;
-      }
-      return found;
-    }, selectors);
-
-  /** Holds the billing read, measures the skeleton, releases, measures the section. */
-  async function traced(
-    page: Page,
-    path: string,
-    points: Record<string, { held: string; settled: string }>,
-  ): Promise<void> {
-    const session = await ownSession(page, owner.email, owner.password);
-    const held = await holdReads("/rest/v1/rpc/project_billing_read", session);
-    try {
-      await page.goto(path, { waitUntil: "commit" });
-      const skeleton = page.locator('[data-slot="billing-skeleton"]');
-      await expect(skeleton).toBeVisible();
-      await expect.poll(() => held.caught(), { message: "the billing read is held" }).toBe(true);
-      const before = await tops(
-        page,
-        Object.fromEntries(Object.entries(points).map(([name, point]) => [name, point.held])),
-      );
-      const skeletonHeight = (await skeleton.boundingBox())?.height ?? 0;
-      held.release();
-      await expect(skeleton).toHaveCount(0);
-      await expect(section(page)).toBeVisible();
-      await hydrated(page);
-      await expectSettled(page);
-      const after = await tops(
-        page,
-        Object.fromEntries(Object.entries(points).map(([name, point]) => [name, point.settled])),
-      );
-      const moved = Object.keys(points).flatMap((name) => {
-        const from = before[name];
-        const to = after[name];
-        if (from === null || from === undefined) return [`${name}: not in the skeleton`];
-        if (to === null || to === undefined) return [`${name}: not on the page`];
-        return Math.abs(to - from) > 1 ? [`${name}: ${from.toFixed(1)} → ${to.toFixed(1)}`] : [];
-      });
-      expect(moved, "nothing moves when the billing arrives").toEqual([]);
-      const sectionHeight = (await section(page).boundingBox())?.height ?? 0;
-      expect(Math.abs(sectionHeight - skeletonHeight), "the skeleton's height").toBeLessThanOrEqual(
-        1,
-      );
-    } finally {
-      held.release();
-    }
-  }
-
-  test("a retainer with no cycle in view: Category and Amount only, the same height", async ({
+  test("a retainer with no cycle in view has its category, its amount and its history only", async ({
     page,
   }, info) => {
     const clientId = await workClient(nameOf(info, "no cycle"));
@@ -654,32 +580,21 @@ test.describe("the Billing skeleton's other shapes (9.2 review)", () => {
       "the fixture has no cycle",
     ).toEqual([]);
     try {
-      await traced(page, `/clients/${clientId}/projects/${projectId}`, {
-        heading: {
-          held: '[data-slot="billing-skeleton"] > :first-child',
-          settled: '[data-slot="project-billing"] > h2',
-        },
-        "the category row": {
-          held: '[data-slot="billing-skeleton"] [data-row]:nth-child(1)',
-          settled: '[data-slot="billing-category"]',
-        },
-        "the amount row": {
-          held: '[data-slot="billing-skeleton"] [data-row]:nth-child(2)',
-          settled: '[data-slot="billing-amount"]',
-        },
-        // v2.5: without a cycle, Billing history alone follows.
-        "Billing history": {
-          held: '[data-slot="billing-skeleton-history"]',
-          settled: '[data-slot="billing-history"]',
-        },
-      });
-      await expect(section(page).locator('[data-slot="billing-cycle"]')).toHaveCount(0);
+      await page.goto(`/clients/${clientId}/projects/${projectId}`);
+      await hydrated(page);
+      await expect(billingRow(page)).toHaveText(/^Billing\s*No amount set$/);
+      const billing = await openBilling(page);
+      for (const part of ["billing-category", "billing-amount", "billing-history"]) {
+        await expect(billing.locator(`[data-slot="${part}"]`), part).toBeVisible();
+      }
+      await expect(billing.locator('[data-slot="billing-cycle"]')).toHaveCount(0);
+      await expect(billing.locator('[data-slot="billing-billed"]')).toHaveCount(0);
     } finally {
       await removeClientFixture(nameOf(info, "no cycle"));
     }
   });
 
-  test("a one-time project past its date: the status line is traced, Advances does not move", async ({
+  test("a one-time project past its date says when it was due, over its advances", async ({
     page,
   }, info) => {
     const clientId = await workClient(nameOf(info, "late"));
@@ -699,30 +614,17 @@ test.describe("the Billing skeleton's other shapes (9.2 review)", () => {
       delivery_date: addISTDays(todayIST(), -2),
     });
     try {
-      await traced(page, `/clients/${clientId}/projects/${projectId}`, {
-        "the amount row": {
-          held: '[data-slot="billing-skeleton"] [data-row]:nth-child(2)',
-          settled: '[data-slot="billing-amount"]',
-        },
-        "the status line": {
-          held: '[data-slot="billing-skeleton-status"]',
-          settled: '[data-slot="billing-status"]',
-        },
-        // v2.5: Billed (through the project's one cycle) and Billing history, then Advances.
-        "the Billed row": {
-          held: '[data-slot="billing-skeleton-billed"]',
-          settled: '[data-slot="billing-billed"]',
-        },
-        "Billing history": {
-          held: '[data-slot="billing-skeleton-history"]',
-          settled: '[data-slot="billing-history"]',
-        },
-        advances: {
-          held: '[data-slot="billing-skeleton"] [data-row]:nth-child(6)',
-          settled: '[data-slot="billing-advances"]',
-        },
-      });
-      await expect(section(page).locator('[data-slot="billing-status"]')).toContainText("Was due");
+      await page.goto(`/clients/${clientId}/projects/${projectId}`);
+      await hydrated(page);
+      await expect(billingRow(page)).toHaveText(/^Billing\s*Not billed$/);
+      const billing = await openBilling(page);
+      await expect(billing.locator('[data-slot="billing-status"]')).toContainText("Was due");
+      const [status, advances] = await Promise.all(
+        ["billing-status", "billing-advances"].map((part) =>
+          billing.locator(`[data-slot="${part}"]`).boundingBox(),
+        ),
+      );
+      expect(advances!.y).toBeGreaterThan(status!.y);
     } finally {
       await removeClientFixture(nameOf(info, "late"));
     }
@@ -732,9 +634,7 @@ test.describe("the Billing skeleton's other shapes (9.2 review)", () => {
 test.describe("the client's Admin", () => {
   test.use({ storageState: storageStateFor("admin") });
 
-  test("no Billing section, no request for it, and no amount in the page", async ({
-    page,
-  }, info) => {
+  test("no Billing line, no request for it, and no amount in the page", async ({ page }, info) => {
     const clientId = await workClient(nameOf(info, "admin"));
     const projectId = await makeProject(clientId, "Billing sealed", { items: ["Reel 1"] });
     const cycle = await cycleOf(projectId);
@@ -776,11 +676,13 @@ test.describe("the client's Admin", () => {
       await expect(
         page.locator('[data-slot="item-row"]', { hasText: "Sealed extra" }),
       ).toBeVisible();
-      await expect(page.locator('[data-slot="project-details-grid"]')).toBeVisible();
+      // Details is the last list's one line: neither Billing nor an outline of it.
+      await expect(page.locator('[data-slot="project-more"] > li')).toHaveCount(1);
+      await expect(page.locator('[data-slot="project-details-row"]')).toBeVisible();
+      await expect(billingRow(page)).toHaveCount(0);
       await expect(section(page)).toHaveCount(0);
-      await expect(page.locator('[data-slot="billing-skeleton"]')).toHaveCount(0);
       await expect(page.locator('[data-slot^="billing-"]')).toHaveCount(0);
-      await expect(page.getByRole("heading", { name: "Billing", exact: true })).toHaveCount(0);
+      await expect(page.getByText("Billing", { exact: true })).toHaveCount(0);
 
       // The page's HTML (with its inlined payload) and the router's own payload for the same page.
       const html = await (await page.request.get(path)).text();
@@ -804,7 +706,7 @@ test.describe("the client's Admin", () => {
         for (const secret of ["43,21,987", "6,78,123", "50,00,110"]) {
           expect(body.includes(secret), `${what} holds no ${secret}`).toBe(false);
         }
-        expect(body.includes("project-billing"), `${what} has no Billing section`).toBe(false);
+        expect(body.includes("project-billing"), `${what} has no Billing line`).toBe(false);
         expect(
           // v2.5's rows too: Billed, the adjustment, the planned values, the history.
           /No amount set|Not priced|Amount per month|Not billed|Mark billed|System calculated|Owner adjusted|Planned deliverables|Billing history/.test(

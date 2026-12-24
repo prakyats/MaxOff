@@ -71,7 +71,8 @@ const STATIC_SCREENS: Screen[] = [
   { path: "/tasks/all", parent: "/tasks" },
   { path: "/tasks/requests", parent: "/tasks" },
   { path: "/today/people", parent: "/today" },
-  { path: "/clients/items", parent: "/today" },
+  // Under Clients; the Owner's and an Admin's Today open it too (the calm Clients, 23 Dec 2026).
+  { path: "/clients/items", parent: "/clients", fromToday: "/today" },
   { path: "/clients/items/decide", parent: "/today" },
   { path: "/me/guide", parent: "/me" },
   { path: "/reports/month", parent: "/reports" },
@@ -150,7 +151,7 @@ async function recordScreen(kind: RecordKind, project: string): Promise<Screen> 
     );
     return {
       path: `/clients/${client.id}/projects/${projectId}`,
-      parent: `/clients/${client.id}/projects`,
+      parent: `/clients/${client.id}`,
       fromToday: "/today",
     };
   }
@@ -159,7 +160,10 @@ async function recordScreen(kind: RecordKind, project: string): Promise<Screen> 
     client_id: client.id,
     name: "Contact",
   });
-  return { path: `/clients/${client.id}/contacts/${contact.id}`, parent: `/clients/${client.id}` };
+  return {
+    path: `/clients/${client.id}/contacts/${contact.id}`,
+    parent: `/clients/${client.id}/about`,
+  };
 }
 
 const exactly = (path: string) => new RegExp(`^[^?#]*//[^/]+${path.replace(/[.?]/g, "\\$&")}$`);
@@ -205,7 +209,10 @@ async function tapBack(
  * backed out), on a laptop the theme menu by a click outside (its entry is left spent; the account
  * menu this used went in v3.4).
  */
-async function openAndDismissOverlay(page: Page, phone: boolean): Promise<void> {
+async function openAndDismissOverlay(page: Page, phone: boolean, parent: string): Promise<void> {
+  // This screen, not the one before it: a push changes the address first, and what is on screen
+  // until the new one arrives is settled too (red on a loaded machine, 23 Dec 2026).
+  await expect(backControl(page)).toHaveAttribute("href", parent);
   if (phone) {
     await page.locator('[data-slot="bottom-nav"] [data-nav="more"]').click();
     const sheet = page.locator('[data-slot="more-sheet"]');
@@ -259,7 +266,7 @@ async function sweep(page: Page, screen: Screen, phone: boolean, fresh: () => Pr
   // (d) an overlay opened and closed by hand first: still one tap (the owner's no-op).
   await open(page, screen.parent);
   await drillTo(page, screen.path);
-  await openAndDismissOverlay(page, phone);
+  await openAndDismissOverlay(page, phone, screen.parent);
   await tapBack(page, screen.parent, `${screen.path} (d) after an overlay`);
 
   // (e) a view changed first: a replace, so one tap still lands on the parent.
@@ -312,7 +319,7 @@ test.describe("without the Navigation API (an iPhone before Safari 26.2)", () =>
     await drillTo(page, "/settings/job-titles");
     await tapBack(page, "/settings", "no API: the parent");
     await drillTo(page, "/settings/job-titles");
-    await openAndDismissOverlay(page, phone);
+    await openAndDismissOverlay(page, phone, "/settings");
     await tapBack(page, "/settings", "no API, after an overlay: still one tap");
     // No overlay entry is left above the screen (the ✕ backed it out, or the back control did
     // first): the parent replaced the screen's own entry.

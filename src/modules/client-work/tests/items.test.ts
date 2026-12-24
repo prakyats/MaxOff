@@ -29,9 +29,12 @@ import {
   clientProgressLine,
   clientWorkLine,
   dueByClient,
+  projectAlert,
+  projectFact,
   progressByClient,
   projectSummaries,
   readyToComplete,
+  type ProjectSummary,
 } from "../domain/projects";
 import { movedNames, nameRows } from "../domain/positions";
 import { activityPageSchema, createProjectSchema, updateBlueprintSchema } from "../domain/schemas";
@@ -207,7 +210,7 @@ describe("the Item list's words (amendment D4)", () => {
     });
     const words = itemListCopy(periods!);
     expect(words.description).toBe(
-      "Every month starts with these, from November 2026. To add something to October 2026, use + Add deliverable on the project page.",
+      "Every month starts with these, from November 2026. To add something to October 2026, use Add deliverable on the project page.",
     );
     expect(words.added("Reel 4")).toBe("Reel 4 added from November 2026");
     expect(words.removeDescription).toBe(
@@ -281,7 +284,7 @@ describe("the Item list's words (amendment D4)", () => {
       fromIsNext: true,
     });
     expect(itemListCopy(periods!).description).toBe(
-      "Every week starts with these, from 12–18 Oct 2026. To add something to 5–11 Oct 2026, use + Add deliverable on the project page.",
+      "Every week starts with these, from 12–18 Oct 2026. To add something to 5–11 Oct 2026, use Add deliverable on the project page.",
     );
     expect(itemListPeriods("weekly", TODAY, [], true)?.from).toBe("5–11 Oct 2026");
     expect(itemListPeriods("one_time", TODAY, [], true)).toBeNull();
@@ -328,7 +331,7 @@ describe("the cross-client list", () => {
   });
 });
 
-describe("the Projects tab", () => {
+describe("a client's projects, on its Work", () => {
   const project = (over: Partial<Project>): Project => ({
     id: "p",
     clientId: "c",
@@ -349,7 +352,7 @@ describe("the Projects tab", () => {
     ...over,
   });
 
-  it("shows each working project's current cycle and progress, working ones first", () => {
+  it("says how each project repeats and when it is due, working ones first", () => {
     const summaries = projectSummaries(
       [
         project({
@@ -372,12 +375,15 @@ describe("the Projects tab", () => {
         },
       ],
     );
-    expect(summaries.map((summary) => [summary.id, summary.meta, summary.progress])).toEqual([
-      ["p", "Monthly · October 2026", "1/2 done"],
-      ["q", "Weekly · no current cycle", "No deliverables in this cycle."],
-      // A finished project has no current cycle: no progress line.
-      ["done", "One-time · delivery 20 Oct", null],
+    expect(
+      summaries.map((summary) => [summary.id, summary.repeats, summary.delivery, summary.finished]),
+    ).toEqual([
+      ["p", "Monthly", null, false],
+      ["q", "Weekly", null, false],
+      ["done", "One-time", "20 Oct", true],
     ]);
+    // Without the items' stages there is nothing to count, so no bar.
+    expect(summaries.every((summary) => summary.meter === null)).toBe(true);
   });
 
   it("reads On hold only for a working project with a hold (X1; X5+ M6)", () => {
@@ -404,6 +410,45 @@ describe("the Projects tab", () => {
     });
   });
 
+  it("gives each project one fact: the date for the Owner, how it repeats too for an Admin", () => {
+    const meter = { units: 2 } as NonNullable<ProjectSummary["meter"]>;
+    const summary = (over: Partial<ProjectSummary>): ProjectSummary => ({
+      id: "p",
+      name: "Monthly reels",
+      state: "in_progress",
+      stateLabel: "In progress",
+      repeats: "Monthly",
+      delivery: null,
+      meter,
+      finished: false,
+      readyToComplete: false,
+      held: false,
+      ...over,
+    });
+    expect(projectFact(summary({}), false)).toBeUndefined();
+    expect(projectFact(summary({}), true)).toBe("Monthly");
+    const film = summary({ repeats: "One-time", delivery: "3 Jan" });
+    expect(projectFact(film, false)).toBe("3 Jan");
+    expect(projectFact(film, true)).toBe("One-time · 3 Jan");
+    // Nothing in this month, or every one of it closed: said, or the row would look finished.
+    expect(projectFact(summary({ meter: null }), false)).toBe("Nothing planned");
+    expect(projectFact(summary({ meter: null }), true)).toBe("Monthly · Nothing planned");
+    // What is still open from another month is said, or the project would look empty (19 Dec 2026).
+    expect(projectFact(summary({ meter: null }), false, 2)).toBe(
+      "Nothing planned · 2 open from another month",
+    );
+    expect(projectFact(summary({}), false, 2)).toBeUndefined();
+    // On hold and ready to complete are said with a dot instead; a finished one is its state.
+    const held = summary({ meter: null, held: true });
+    expect(projectFact(held, true)).toBe("Monthly");
+    expect(projectAlert(held)).toEqual({ label: "On hold", tone: "attention" });
+    expect(projectAlert(summary({ readyToComplete: true }))?.label).toBe("Ready to complete");
+    expect(projectAlert(summary({}))).toBeNull();
+    expect(projectFact(summary({ finished: true, stateLabel: "Completed" }), true)).toBe(
+      "Completed",
+    );
+  });
+
   it("adds up each client's current cycles (Today's My clients)", () => {
     const sums = progressByClient([
       {
@@ -427,12 +472,12 @@ describe("the Projects tab", () => {
   it("says what is open and done on a client's work (the Clients list), never money", () => {
     // One item is open (done, open and approved count; the cancelled one is closed): "1 open",
     // where total − done − closed said 0 (the Owner's audit, 19 Dec 2026).
-    expect(clientWorkLine({ total: 3, done: 2, closed: 1 })).toBe("1 open · 2/3 done");
+    expect(clientWorkLine({ total: 3, done: 2, closed: 1 })).toBe("1 open · 2 of 3 done");
     // total already leaves out the cancelled one: 12 − 9 = 3 open, never 2 (the Owner's audit).
-    expect(clientWorkLine({ total: 12, done: 9, closed: 1 })).toBe("3 open · 9/12 done");
+    expect(clientWorkLine({ total: 12, done: 9, closed: 1 })).toBe("3 open · 9 of 12 done");
     // v4.7.2: open counts every cycle's open work (earlier periods too), done/total this cycle's.
     expect(clientWorkLine({ total: 12, done: 9, closed: 1, openItems: 5 })).toBe(
-      "5 open · 9/12 done",
+      "5 open · 9 of 12 done",
     );
     expect(clientWorkLine({ total: 0, done: 0, closed: 0, openItems: 2 })).toBe("2 open");
     expect(clientWorkLine({ total: 0, done: 0, closed: 1, openItems: 0 })).toBeNull();
@@ -468,9 +513,6 @@ describe("an item's view (Q5 (b), decisions 7, 12, amendment D)", () => {
       stage({ id: "sx", name: "Old", position: "a2", archived: true }),
       stage({ id: "so", itemId: "other", name: "Other's" }),
     ],
-    lastChanges: {
-      i1: { text: "ticked Script on Reel 1", by: "Ravi", at: "2026-10-02T00:00:00Z" },
-    },
     reviews: [
       {
         itemId: "i1",
@@ -517,7 +559,6 @@ describe("an item's view (Q5 (b), decisions 7, 12, amendment D)", () => {
         done: false,
       },
     ]);
-    expect(view.lastChange?.text).toBe("ticked Script on Reel 1");
     expect(view.carriedFrom).toBe("Carried from September");
     expect(view.planned?.overdue).toBe(true);
     expect(view.rules).toMatchObject({ ticks: true, markDone: true, reopen: false, editAll: true });
@@ -531,6 +572,12 @@ describe("an item's view (Q5 (b), decisions 7, 12, amendment D)", () => {
     ).toBe("done");
     expect(rowAction({ ...ticked, stages: [] })).toBe("done");
     expect(rowAction({ ...ticked, rules: { ...ticked.rules, ticks: false } })).toBeNull();
+    // Of a project on hold: nothing to tap, with stages left, every one ticked or none at all.
+    const held = itemView(item(), { ...context, held: true });
+    const allTicked = held.stages.map((stage) => ({ ...stage, done: true }));
+    for (const stages of [held.stages, allTicked, []]) {
+      expect(rowAction({ ...held, stages })).toBeNull();
+    }
   });
 
   it("reads an Admin's reopen as Reopened", () => {
@@ -1069,11 +1116,37 @@ describe("a held project's deliverables (v1.9 W8, ADR-0016)", () => {
       clientName: "Yamuna",
       adminId: null,
       cycleLabel: "October 2026",
+      cyclePeriodEnd: "2026-10-31",
+      deliveryDate: null,
     };
     expect(itemRowView(row, TODAY).onHold).toBe(false);
-    expect(itemRowView(row, TODAY).planned?.overdue).toBe(true);
+    expect(itemRowView(row, TODAY).due.status).toBe("late");
     const held = itemRowView({ ...row, projectHeldAt: "2026-10-05T04:00:00Z" }, TODAY);
     expect(held.onHold).toBe(true);
-    expect(held.planned?.overdue).toBe(false);
+    expect(held.due).toEqual({ status: "on_hold", when: "1 Oct", late: null });
+  });
+
+  it("opens the deliverable itself, and names the stage it waits for", () => {
+    const row = {
+      ...item({ id: "i1", projectId: "p1", cycleId: "c1" }),
+      projectName: "Monthly Social",
+      clientId: "c",
+      clientName: "Yamuna",
+      adminId: null,
+      cycleLabel: "October 2026",
+      cyclePeriodEnd: "2026-10-31",
+      deliveryDate: null,
+    };
+    expect(itemRowView(row, TODAY).href).toBe("/clients/c/projects/p1?cycle=c1&item=i1");
+    const stages = [
+      { name: "Shoot", done: true },
+      { name: "Edit", done: false },
+      { name: "Posted", done: false },
+    ];
+    expect(itemRowView(row, TODAY, stages)).toMatchObject({
+      nextStage: "Edit",
+      meter: { done: 1, total: 3 },
+    });
+    expect(itemRowView(row, TODAY).nextStage).toBeNull();
   });
 });

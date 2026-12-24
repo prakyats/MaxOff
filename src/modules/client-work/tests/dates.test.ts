@@ -6,7 +6,6 @@ import {
   dateCardTitle,
   needDateTitle,
   needsDate,
-  nextUpByProject,
   picksByDate,
   saveDatesLabel,
   undatedByClient,
@@ -112,19 +111,6 @@ describe("the revised client Overview (owner 17 Dec 2026)", () => {
       undatedSince: "2026-12-15",
       ...extra,
     }) as ClientOpenItem;
-
-  it("each project's next: the earliest planned, undated after dated; none for a held project", () => {
-    const next = nextUpByProject([
-      item("a", "p1", null),
-      item("b", "p1", "2026-12-20"),
-      item("c", "p1", "2026-12-09"),
-      item("d", "p2", null),
-      item("e", "p3", "2026-12-18", { projectHeldAt: "2026-12-01T00:00:00Z" }),
-    ]);
-    expect(next.get("p1")?.id).toBe("c");
-    expect(next.get("p2")?.id).toBe("d");
-    expect(next.has("p3")).toBe(false);
-  });
 
   it("what needs a date: undated, period not ended, working; the longest undated first", () => {
     const rows = clientUndated(

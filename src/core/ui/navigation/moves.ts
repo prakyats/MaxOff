@@ -18,7 +18,7 @@
  * over: the page beneath them is the real previous page.
  *
  * Returns how many entries to go back to reach that page when it is the labelled `parent`, an
- * ancestor of it in the same drill-down (`/clients/1` under `/clients/1/projects`), or one of
+ * ancestor of it in the same drill-down (`/clients/1` under `/clients/1/about`), or one of
  * `from`: the other screens this one is drilled into from (a task from the calendar), each an
  * exact pathname or a prefix written `/reports/end-of-day/*`. Otherwise 0: the parent, by
  * replace (opened directly, from a notification, from a screen it was not drilled from, or no

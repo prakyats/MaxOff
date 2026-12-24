@@ -92,7 +92,8 @@ export function rowParts({ opens, actions }: { opens: boolean; actions: boolean 
  * the chips under the meta line, right-aligned and whole, and keeps ⋯ and › on the title line.
  */
 const ROW_GRID =
-  "grid min-w-0 grid-cols-[minmax(6rem,1fr)_auto] content-center items-center gap-x-3 gap-y-0.5";
+  // Under 12rem (a phone at 200 % text) the title gives way too, or the row's button is pushed off the screen.
+  "grid min-w-0 grid-cols-[minmax(6rem,1fr)_auto] content-center items-center gap-x-3 gap-y-0.5 @max-[12rem]/row:grid-cols-[minmax(0,1fr)_auto]";
 /** Content narrower than 18rem: the chips leave the title line for a line of their own. */
 const NARROW_TRAILING = "@max-[18rem]/row:contents";
 const NARROW_CHIPS =

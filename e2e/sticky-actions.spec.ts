@@ -24,10 +24,12 @@ test.describe("the sticky save bar never covers the last field (§14.1)", () => 
   test.use({ storageState: storageStateFor("owner") });
   test.skip(({ isMobile }) => !isMobile, "the bar is fixed only below 768px");
 
+  /** A person's record, or a part of a client's About, by its heading. */
   const record = (page: Page, title: string) =>
-    page.locator('[data-slot="editable-record"]', {
-      has: page.getByRole("heading", { name: title, exact: true }),
-    });
+    page.locator(
+      '[data-slot="editable-record"], [data-slot="client-details"], [data-slot="client-own-notes"]',
+      { has: page.getByRole("heading", { name: title, exact: true }) },
+    );
 
   /** The last form control of the record, and the bar, after scrolling to the very end. */
   async function lastFieldClearsTheBar(page: Page, title: string, label: string) {
@@ -196,7 +198,7 @@ test.describe("the sticky save bar never covers the last field (§14.1)", () => 
     });
   });
 
-  test("on a client's Details", async ({ page }, info) => {
+  test("on a client's About: Details, and Your notes at its very end", async ({ page }, info) => {
     const name = `Test Client Sticky (${info.project.name})`;
     await removeClientFixture(name);
     const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
@@ -204,7 +206,10 @@ test.describe("the sticky save bar never covers the last field (§14.1)", () => 
       org_id: org?.id,
       name,
       admin_id: await memberIdOf(USERS.admin.email),
+      // What they asked for, as most clients have: the notes under it start below the fold.
+      requirements: Array.from({ length: 8 }, (_, n) => `${n + 1}. Reel ${n + 1}`).join("\n"),
     });
-    await check(page, `/clients/${client.id}`, "Details");
+    await check(page, `/clients/${client.id}/about`, "Details");
+    await check(page, `/clients/${client.id}/about`, "Your notes");
   });
 });

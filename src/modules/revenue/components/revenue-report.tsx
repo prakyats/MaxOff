@@ -49,7 +49,7 @@ import {
 } from "../domain/closed-month";
 import { type CloseLink, closeHref, closeLink } from "../domain/month-close-view";
 
-import { BillingRetry } from "./billing-retry";
+import { ReadAgain } from "@/core/ui/composites/read-again";
 import { RevenueClientRow } from "./revenue-client-row";
 import { RevenueHbCells } from "./revenue-hb";
 import { BillingSheetButton } from "./billing-sheet-button";
@@ -144,7 +144,7 @@ export async function RevenueReport({
               <p className="font-medium">Revenue couldn&apos;t load.</p>
               <p className="text-muted-foreground text-xs">Nothing was changed.</p>
             </div>
-            <BillingRetry slot="revenue-retry" />
+            <ReadAgain slot="revenue-retry" />
           </div>
         </div>
       </div>

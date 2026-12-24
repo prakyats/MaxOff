@@ -44,18 +44,18 @@ import {
   BILLING_FIGURES_GRID,
   BILLING_ROW,
   BILLING_ROW_TEXT,
-  BILLING_SECTION,
   BILLING_SUMMARY,
 } from "./billing-layout";
 import { BillingHistory } from "./billing-history";
-import { BillingArrival } from "./billing-arrival";
-import { BillingRetry } from "./billing-retry";
+import { ReadAgain } from "@/core/ui/composites/read-again";
 import { BillingSheetButton } from "./billing-sheet-button";
 
 /**
- * A project's **Billing** section (9.2, v2.1 "Money in"; PRODUCT §4.9, WORKFLOWS §6, DATA-MODEL
- * §7): **the Owner's alone**. The project page renders it, and starts its read, only for a viewer
- * with `finance.view`; an Admin's page has neither the section nor its request (invariant 2).
+ * A project's **Billing** (9.2, v2.1 "Money in"; PRODUCT §4.9, WORKFLOWS §6, DATA-MODEL §7): **the
+ * Owner's alone**. The project page renders it, and starts its read, only for a viewer with
+ * `finance.view`; an Admin's page has neither the section nor its request (invariant 2). Since the calm
+ * Clients (owner 23 Dec 2026) it is what the page's Billing line opens (`BillingRow`), so the panel's
+ * title is its heading.
  *
  * A retainer: its category, its amount per month or week, the cycle in view (Potential ·
  * Achieved · Remaining) and the deliverables added on top of that cycle, each with its price or
@@ -89,7 +89,7 @@ export async function BillingSection({
   /**
    * A retainer's cycle shows On hold and Closed, not achieved under its figures (owner, 3 Dec
    * 2026): the page decides it from what it knows without the money read (held, or a cancelled
-   * deliverable in the cycle), so `BillingSkeleton` draws the same line.
+   * deliverable in the cycle).
    */
   parts?: boolean;
 }) {
@@ -108,15 +108,7 @@ export async function BillingSection({
   // The month the project's own line counts in: its amount (one-time), Adjust and planned values.
   const lineClosed = billingLineClosed(billing, closed);
   return (
-    <section
-      aria-labelledby="project-billing"
-      className={BILLING_SECTION}
-      data-slot="project-billing"
-    >
-      <h2 id="project-billing" className="text-sm font-medium">
-        Billing
-      </h2>
-      <BillingArrival />
+    <section aria-label="Billing" data-slot="project-billing">
       <div className={BILLING_CARD}>
         <div className={BILLING_ROW} data-slot="billing-category">
           <div className={BILLING_ROW_TEXT}>
@@ -380,19 +372,10 @@ function PlannedList({
   );
 }
 
-/** The section when its read failed: the heading stays, the card says so and offers a retry. */
+/** The section when its read failed: the card says so and offers a retry. */
 function BillingError() {
   return (
-    <section
-      aria-labelledby="project-billing"
-      className={BILLING_SECTION}
-      data-slot="project-billing"
-      data-state="error"
-    >
-      <h2 id="project-billing" className="text-sm font-medium">
-        Billing
-      </h2>
-      <BillingArrival />
+    <section aria-label="Billing" data-slot="project-billing" data-state="error">
       <div className={BILLING_CARD}>
         <div className={BILLING_ROW} role="alert" data-slot="billing-error">
           <div className={BILLING_ROW_TEXT}>
@@ -401,7 +384,7 @@ function BillingError() {
               The rest of the project is fine. Nothing was changed.
             </p>
           </div>
-          <BillingRetry />
+          <ReadAgain slot="billing-retry" />
         </div>
       </div>
     </section>
@@ -419,9 +402,8 @@ function Figure({ label, value, slot }: { label: string; value: number; slot: st
 
 /**
  * The cycle in view: its figures, then (v2.5) Billed, Adjust, the planned deliverables' values
- * and Billing history, each a fixed row the skeleton draws too; then what varies with the data
- * (an earlier cycle's own amount, the deliverables added on top), which only grows downward.
- * Without a cycle in view, Billing history alone.
+ * and Billing history; then what varies with the data (an earlier cycle's own amount, the deliverables
+ * added on top). Without a cycle in view, Billing history alone.
  */
 function RetainerRows({
   billing,

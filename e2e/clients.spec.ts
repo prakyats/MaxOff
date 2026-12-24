@@ -22,11 +22,11 @@ import { addISTDays, todayIST } from "../src/core/time";
 
 /**
  * The client screens (task 3.4, PRODUCT §4.4, kickoff 3 decisions 17-18): the list with its
- * search and filters (the Owner's opens on Active), "New client", the page's views (Overview,
- * Brand, Activity), details, contacts, brand and the Owner's notes through the edit pattern, the
- * Owner's lifecycle and Admin assignment behind ⋯ with named confirmations, the state banner, an
- * Admin's scope, Staff kept out, and the back order of every new screen and overlay installed at
- * 375 and 430 px (§14.2).
+ * search and filters (the Owner's opens on Active), "New client", About's details, contacts, brand
+ * and the Owner's notes through the edit pattern, the Owner's lifecycle and Admin assignment behind ⋯
+ * with named confirmations, the state banner, an Admin's scope, Staff kept out, and the back order of
+ * every new screen and overlay installed at 375 and 430 px (§14.2). Work, the client's first view, is
+ * `client-overview.spec.ts`.
  *
  * Every client is named for its test and project and removed first (`removeClientFixture`), so
  * projects never race and the spec re-runs on a used database.
@@ -54,20 +54,25 @@ async function activateAsOwner(clientId: string): Promise<void> {
   await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", { client_id: clientId });
 }
 
+/** A part of About (or the contact's own record), by its heading: read first, changed through Edit. */
 const record = (page: Page, title: string) =>
-  page.locator('[data-slot="editable-record"]', {
-    has: page.getByRole("heading", { name: title, exact: true }),
-  });
+  page.locator("section", { has: page.getByRole("heading", { name: title, exact: true }) });
 const confirmation = (page: Page) => page.getByRole("alertdialog", { name: "Save these changes?" });
 const banner = (page: Page) => page.locator('[data-slot="client-state-banner"]');
 const menu = (page: Page, name: string) =>
   page.getByRole("button", { name: `Actions for ${name}`, exact: true });
 
-async function openClient(page: Page, clientId: string, name: string) {
-  await page.goto(`/clients/${clientId}`);
+/** The client's page: Work, or `/about`. */
+async function openClient(page: Page, clientId: string, name: string, view = "") {
+  await page.goto(`/clients/${clientId}${view}`);
   await expect(pageHeader(page)).toContainText(name);
   await hydrated(page);
 }
+
+/** The clients list, at every width, and one client's row in it. */
+const clientList = (page: Page) => page.locator('[data-slot="clients"]');
+const clientRow = (page: Page, name: string) =>
+  page.locator('[data-slot="client-row"]', { hasText: name });
 
 test.describe("the Owner", () => {
   test.use({ storageState: storageStateFor("owner") });
@@ -108,9 +113,7 @@ test.describe("the Owner", () => {
     await hydrated(page);
     const search = page.locator('[data-slot="data-search"] input');
     await search.fill(`(${info.project.name})`);
-    const list = page.locator(
-      info.project.name === "desktop" ? "table" : '[data-slot="data-cards"]',
-    );
+    const list = clientList(page);
     await expect(list).toContainText(active);
     await expect(list).not.toContainText(draft);
     // Search text never enters the URL (ARCHITECTURE §18.2, phase 3 review).
@@ -129,6 +132,47 @@ test.describe("the Owner", () => {
     await expect(search).toHaveValue("");
     await expect(page.locator('[data-filter="state"]')).toHaveText("All states");
     await expect(page).not.toHaveURL(/q=/);
+  });
+
+  test("a laptop's list can be ordered by how many deliverables are open, and each line says it", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "desktop", "a phone keeps the list's own order");
+    const few = nameOf(info, "Order few");
+    const many = nameOf(info, "Order many");
+    for (const [name, items] of [
+      [few, ["One"]],
+      [many, ["One", "Two", "Three"]],
+    ] as const) {
+      const id = await seedClient(name, USERS.owner.email);
+      await activateAsOwner(id);
+      await rpcAs(USERS.owner.email, USERS.owner.password, "project_create", {
+        client_id: id,
+        name: "Reels",
+        recurrence: "monthly",
+        stages: [],
+        items,
+      });
+    }
+    await page.goto("/clients");
+    await hydrated(page);
+    await page.locator('[data-slot="data-search"] input').fill("Order ");
+    const rows = clientList(page).locator('[data-slot="client-row"]');
+    const byWork = page
+      .locator('[data-slot="clients-order"]')
+      .getByRole("button", { name: "Deliverables" });
+    await byWork.click();
+    await expect(rows).toHaveText([
+      new RegExp(`Order many.*3 open`),
+      new RegExp(`Order few.*1 open`),
+    ]);
+    await byWork.click();
+    await expect(rows).toHaveText([
+      new RegExp(`Order few.*1 open`),
+      new RegExp(`Order many.*3 open`),
+    ]);
+    await removeClientFixture(few);
+    await removeClientFixture(many);
   });
 
   test("a paused client with open work is named under the Active list, and a tap shows it (v4.7.2)", async ({
@@ -150,10 +194,7 @@ test.describe("the Owner", () => {
     await hydrated(page);
     const search = page.locator('[data-slot="data-search"] input');
     await search.fill(`(${info.project.name})`);
-    const list = page.locator(
-      info.project.name === "desktop" ? "table" : '[data-slot="data-cards"]',
-    );
-    await expect(list).not.toContainText(paused);
+    await expect(clientRow(page, paused)).toHaveCount(0);
     // The Active list says a client it hides still has open work, never out of sight (the
     // Owner's audit, 19 Dec 2026). Other tests' clients may count too, so the number is a pattern.
     const hidden = page.locator('[data-slot="clients-hidden-with-work"]');
@@ -173,12 +214,8 @@ test.describe("the Owner", () => {
     await expect(page.locator('[data-filter="state"]')).toHaveText("All states");
     await expect(page).toHaveURL(/state=all/);
     await expect(hidden).toBeHidden();
-    // Its line counts the open deliverables of every cycle: two, none done.
-    const row =
-      info.project.name === "desktop"
-        ? list.locator("tr", { hasText: paused })
-        : list.locator('[data-slot="data-card"]', { hasText: paused });
-    await expect(row).toContainText("2 open");
+    // The Owner's row is the name and one fact; a state is said only when it is not Active.
+    await expect(clientRow(page, paused)).toContainText(`${paused} · Paused`);
   });
 
   test("a client whose only open work is undated in an ended cycle reads late, not Nothing due (v4.7.2)", async ({
@@ -213,13 +250,7 @@ test.describe("the Owner", () => {
     await page.goto("/clients");
     await hydrated(page);
     await page.locator('[data-slot="data-search"] input').fill(name);
-    const list = page.locator(
-      info.project.name === "desktop" ? "table" : '[data-slot="data-cards"]',
-    );
-    const row =
-      info.project.name === "desktop"
-        ? list.locator("tr", { hasText: name })
-        : list.locator('[data-slot="data-card"]', { hasText: name });
+    const row = clientRow(page, name);
     await expect(row).toContainText("1 late");
     await expect(row).not.toContainText("Nothing due");
   });
@@ -227,7 +258,7 @@ test.describe("the Owner", () => {
   test("edits the details through the edit pattern, naming each change", async ({ page }, info) => {
     const name = nameOf(info, "Details");
     const id = await seedClient(name);
-    await openClient(page, id, name);
+    await openClient(page, id, name, "/about");
     const details = record(page, "Details");
     await expect(details.getByRole("textbox")).toHaveCount(0);
 
@@ -256,11 +287,9 @@ test.describe("the Owner", () => {
       "href",
       "https://sharma.example",
     );
-    // The Drive folder is on the first glance, opening in a new tab.
-    await expect(page.locator('[data-slot="drive-link"]')).toHaveAttribute("target", "_blank");
 
     // The Owner's own notes, and the history names who did what.
-    const notes = record(page, "Owner's notes");
+    const notes = record(page, "Your notes");
     await notes.locator('[data-slot="edit-record"]').click();
     await page.getByLabel("Only you see these").fill("Pays late, always polite.");
     await notes.locator('[data-slot="save-record"]').click();
@@ -272,6 +301,12 @@ test.describe("the Owner", () => {
     const history = page.locator('[data-slot="history-sheet"] [data-slot="client-activity"]');
     await expect(history).toContainText("changed the GSTIN, website and Drive link");
     await expect(history).toContainText("changed the Owner's notes");
+    await page.keyboard.press("Escape");
+    await expect(history).toHaveCount(0);
+
+    // The Drive folder is a row of Work, opening in a new tab.
+    await page.locator('[data-slot="client-tabs"]').getByRole("link", { name: "Work" }).click();
+    await expect(page.locator('[data-slot="client-drive"] a')).toHaveAttribute("target", "_blank");
   });
 
   test("deletes a draft nothing else uses, edited or not; a used draft says it stays (V5b-0 item 8)", async ({
@@ -343,6 +378,7 @@ test.describe("the Owner", () => {
     await page.getByRole("button", { name: `Pause ${name}` }).click();
     await expect(banner(page)).toContainText("Paused");
     // Paused stays editable (kickoff 3 decision 17).
+    await page.locator('[data-slot="client-tabs"]').getByRole("link", { name: "About" }).click();
     await expect(record(page, "Details").locator('[data-slot="edit-record"]')).toBeVisible();
 
     await menu(page, name).click();
@@ -373,10 +409,10 @@ test.describe("the Owner", () => {
   }, info) => {
     const name = nameOf(info, "Contacts");
     const id = await seedClient(name);
-    await openClient(page, id, name);
+    await openClient(page, id, name, "/about");
 
     for (const person of ["Meera Rao", "Arjun Das"]) {
-      await page.getByRole("button", { name: "Add contact" }).click();
+      await page.getByRole("button", { name: "Add a contact" }).click();
       const sheet = page.getByRole("dialog", { name: "Add a contact" });
       await sheet.getByLabel("Name").fill(person);
       await sheet.getByLabel("Phone").fill("98450 12345");
@@ -384,14 +420,20 @@ test.describe("the Owner", () => {
       await expect(page.getByText(`${person} added`)).toBeVisible();
       await expect(sheet).toBeHidden();
     }
+    // The primary contact leads the list; each has their number and Call.
     const rows = page.locator('[data-slot="contact-row"]');
-    await expect(rows.filter({ hasText: "Meera Rao" })).toContainText("Primary");
-    await expect(page.locator('[data-slot="call-primary"]')).toHaveAttribute(
+    await expect(rows.first()).toContainText("Meera Rao");
+    await expect(rows.first()).toHaveAttribute("data-primary", "");
+    await expect(rows.first()).toContainText("98450 12345");
+    await expect(rows.first().locator('[data-slot="call-contact"]')).toHaveAttribute(
       "href",
       "tel:9845012345",
     );
 
-    await rows.filter({ hasText: "Meera Rao" }).click();
+    await rows
+      .filter({ hasText: "Meera Rao" })
+      .getByRole("link", { name: "Meera Rao", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
     await hydrated(page);
     await menu(page, "Meera Rao").click();
@@ -407,8 +449,8 @@ test.describe("the Owner", () => {
     // The confirmation's commit backed its entry out, and the select's picked on the way
     // (overlay-history, the v3.5 walk): one back returns to the client, as after the back gesture.
     await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`/clients/${id}$`));
-    await expect(rows.filter({ hasText: "Arjun Das" })).toContainText("Primary");
+    await expect(page).toHaveURL(new RegExp(`/clients/${id}/about$`));
+    await expect(rows.filter({ hasText: "Arjun Das" })).toHaveAttribute("data-primary", "");
     // An archived contact leaves the list for the collapsed "Archived (1)" at its foot.
     await expect(rows.filter({ hasText: "Meera Rao" })).toHaveCount(0);
     const archived = page.locator('[data-slot="archived-section"]');
@@ -425,13 +467,12 @@ test.describe("the Owner", () => {
     const name = nameOf(info, "Brand");
     const id = await seedClient(name);
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.goto(`/clients/${id}/brand`);
-    await expect(pageHeader(page)).toContainText(name);
-    await hydrated(page);
+    await openClient(page, id, name, "/about");
 
     const brand = record(page, "Brand");
-    await expect(brand).toContainText("No colours yet");
+    await expect(brand).toContainText("No logo, colours or fonts yet.");
     await brand.locator('[data-slot="edit-record"]').click();
+    await expect(brand).toContainText("No colours yet");
     await brand.getByRole("button", { name: "Add colour" }).click();
     await page.getByLabel("Colour 1 name", { exact: true }).fill("Primary");
     // The hex field takes what is typed or pasted as # and six upper-case digits.
@@ -464,13 +505,13 @@ test.describe("the Owner", () => {
     await confirmation(page).getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Brand saved")).toBeVisible();
 
-    // Read mode: a swatch per colour (chip, name, hex) in order; a tap copies the hex.
+    // Read mode: a swatch and its name per colour, in order; a tap copies the hex, its name says it.
     const swatches = brand.locator('[data-slot="brand-color"]');
     await expect(swatches).toHaveCount(2);
-    await expect(swatches.first()).toContainText("Ink");
-    await expect(swatches.nth(1)).toContainText("#E11D48");
-    await expect(brand.locator('[data-slot="brand-font"]')).toContainText("Inter");
-    await expect(brand.locator('[data-slot="brand-font"]')).toContainText("headings");
+    // Its name, and its code to read.
+    await expect(swatches.first()).toHaveText("Ink#111111");
+    await expect(swatches.nth(1)).toHaveAccessibleName("Primary #E11D48. Copy the hex value");
+    await expect(brand.locator('[data-slot="brand-fonts"]')).toHaveText("Inter (headings) · fonts");
     await swatches.nth(1).click();
     await expect(page.getByText("Copied #E11D48")).toBeVisible();
 
@@ -482,24 +523,41 @@ test.describe("the Owner", () => {
     await confirmation(page).getByRole("button", { name: "Save" }).click();
     await expect(swatches).toHaveCount(1);
 
-    await page.getByRole("button", { name: "Add logo" }).click();
+    // The logo is changed inside Edit, and saved as it is chosen.
+    await brand.locator('[data-slot="edit-record"]').click();
+    await brand.getByRole("button", { name: "Add logo" }).click();
     const sheet = page.locator('[data-slot="image-upload-sheet"]');
     await page
       .locator('[data-slot="image-upload-input"]')
       .setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: PNG });
     await sheet.getByRole("button", { name: "Save logo" }).click();
     await expect(page.getByText(`${name} logo saved`)).toBeVisible();
-    await expect(page.locator('[data-slot="client-brand"] [data-slot="file-image"]')).toBeVisible();
+    await brand.getByRole("button", { name: "Cancel" }).click();
+    await expect(brand.locator('[data-slot="edit-record"]')).toBeVisible();
+    await expect(brand.locator('[data-slot="file-image"]')).toBeVisible();
 
     await page.goto("/clients?state=all");
+    await hydrated(page);
     await page.locator('[data-slot="data-search"] input').fill(name);
-    const shown = page.locator('[data-slot="file-image"]').filter({ visible: true }).first();
-    await expect(shown).toBeVisible();
+    await expect(clientRow(page, name).locator('[data-slot="file-image"]')).toBeVisible();
   });
 });
 
 test.describe("an Admin", () => {
   test.use({ storageState: storageStateFor("admin") });
+
+  test("a client of theirs with nothing running says so, and that nothing is due", async ({
+    page,
+  }, info) => {
+    const name = nameOf(info, "Quiet");
+    await activateAsOwner(await seedClient(name, USERS.admin.email));
+    await page.goto("/clients");
+    await hydrated(page);
+    await page.locator('[data-slot="data-search"] input').fill(name);
+    await expect(clientRow(page, name)).toContainText("Nothing running now");
+    await expect(clientRow(page, name)).toContainText("Nothing due");
+    await removeClientFixture(name);
+  });
 
   test("sees their client, edits it, and never the Owner's notes or lifecycle", async ({
     page,
@@ -508,6 +566,13 @@ test.describe("an Admin", () => {
     const other = nameOf(info, "Not theirs");
     const id = await seedClient(mine, USERS.admin.email);
     await activateAsOwner(id);
+    await rpcAs(USERS.admin.email, USERS.admin.password, "project_create", {
+      client_id: id,
+      name: "Monthly posts",
+      recurrence: "monthly",
+      stages: [],
+      items: ["Post", "Reel"],
+    });
     await rpcAs(USERS.owner.email, USERS.owner.password, "client_pause", { client_id: id });
     const otherId = await seedClient(other);
 
@@ -517,42 +582,46 @@ test.describe("an Admin", () => {
     // picker (`client-work.spec.ts`).
     await expect(page.getByRole("button", { name: "New client" })).toHaveCount(1);
     await page.locator('[data-slot="data-search"] input').fill(`(${info.project.name})`);
-    const list = page.locator(
-      info.project.name === "desktop" ? "table" : '[data-slot="data-cards"]',
-    );
     // An Admin's list opens on Active too (3B review): the paused client waits behind "All
     // states"; another Admin's client never shows.
     await expect(page.locator('[data-filter="state"]')).toHaveText("Active");
-    await expect(list).not.toContainText(mine);
+    await expect(clientRow(page, mine)).toHaveCount(0);
     await page.locator('[data-filter="state"]').click();
     await page.getByRole("option", { name: "All states" }).click();
-    await expect(list).toContainText(mine);
-    await expect(list).not.toContainText(other);
+    // An Admin's row also says how much is open and done: every cycle's, then this one's.
+    await expect(clientRow(page, mine)).toContainText(`${mine} · Paused`);
+    await expect(clientRow(page, mine)).toContainText("2 open · 0 of 2 done");
+    await expect(clientRow(page, other)).toHaveCount(0);
 
     await openClient(page, id, mine);
     await expect(banner(page)).toContainText("Only the Owner can change this.");
-    await expect(page.getByText("Owner's notes")).toHaveCount(0);
     await menu(page, mine).click();
     await expect(page.getByRole("menuitem", { name: "Edit details" })).toBeVisible();
     // Nor the Owner's Delete of a draft (V5a 6c).
     await expect(
       page.getByRole("menuitem", { name: /Admin|runs it|Pause|Close|Activate|Delete/ }),
     ).toHaveCount(0);
-    // Edit details from the ⋯ starts the edit pattern.
+    // Edit details from the ⋯ opens About, already editing.
     await page.getByRole("menuitem", { name: "Edit details" }).click();
+    await expect(page).toHaveURL(new RegExp(`/clients/${id}/about$`));
     await page.getByLabel("City").fill("Mangaluru");
     await record(page, "Details").locator('[data-slot="save-record"]').click();
     await expect(confirmation(page)).toContainText(`${mine}'s city will be set to Mangaluru.`);
     await confirmation(page).getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Details saved")).toBeVisible();
+    // The Owner's notes are not a part of an Admin's About.
+    await expect(record(page, "Brand")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your notes" })).toHaveCount(0);
+    await expect(page.getByText("Only you see these")).toHaveCount(0);
 
     // Another Admin's client, or none of theirs, is not found.
     await page.goto(`/clients/${otherId}`);
     await expect(page.getByText("Page not found")).toBeVisible();
   });
-  // v2.0 X3 (advisor, #89): the Overview's one read (`client_overview()`) carries the Owner's notes
+
+  // v2.0 X3 (advisor, #89): the client's one read (`client_overview()`) carries the Owner's notes
   // only where RLS shows them; an Admin's page, its HTML and its RSC payload, never holds them.
-  test("the Owner's notes never reach the Admin's client page, not even in its data", async ({
+  test("the Owner's notes never reach the Admin's client pages, not even in their data", async ({
     page,
     browser,
   }, info) => {
@@ -571,23 +640,26 @@ test.describe("an Admin", () => {
     );
     expect(row?.owner_notes).toBe(secret);
 
-    const html = await page.request.get(`/clients/${id}`);
-    expect(html.status()).toBe(200);
-    const htmlBody = await html.text();
-    expect(htmlBody, "the Admin's page rendered their client").toContain(name);
-    expect(htmlBody, "the page never holds the Owner's note").not.toContain(secret);
-    const flight = await page.request.get(`/clients/${id}`, { headers: { RSC: "1" } });
-    expect(flight.status()).toBe(200);
-    expect(await flight.text(), "nor its RSC payload").not.toContain(secret);
+    for (const path of [`/clients/${id}`, `/clients/${id}/about`]) {
+      const html = await page.request.get(path);
+      expect(html.status()).toBe(200);
+      const htmlBody = await html.text();
+      expect(htmlBody, `${path}: the Admin's page rendered their client`).toContain(name);
+      expect(htmlBody, `${path}: the page never holds the Owner's note`).not.toContain(secret);
+      const flight = await page.request.get(path, { headers: { RSC: "1" } });
+      expect(flight.status()).toBe(200);
+      expect(await flight.text(), `${path}: nor its RSC payload`).not.toContain(secret);
+    }
 
-    // The control: the same page as the Owner does hold the note, so the checks above look for
-    // something the page would carry if RLS let it through.
+    // The control: About as the Owner does hold the note, so the checks above look for something
+    // the page would carry if RLS let it through.
+    const about = `/clients/${id}/about`;
     const owner = await browser.newContext({ storageState: storageStateFor("owner") });
     try {
-      const ownerHtml = await owner.request.get(`/clients/${id}`);
+      const ownerHtml = await owner.request.get(about);
       expect(ownerHtml.status()).toBe(200);
       expect(await ownerHtml.text(), "the Owner's page holds the note").toContain(secret);
-      const ownerFlight = await owner.request.get(`/clients/${id}`, { headers: { RSC: "1" } });
+      const ownerFlight = await owner.request.get(about, { headers: { RSC: "1" } });
       expect(await ownerFlight.text(), "and its RSC payload").toContain(secret);
     } finally {
       await owner.close();
@@ -628,44 +700,42 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     await page.getByRole("option", { name: "All states" }).click();
     await page.locator('[data-slot="data-search"] input').fill(name);
 
-    const card = page.locator('[data-slot="data-card"]', { hasText: name });
-    // ⋯ opens the Owner's sheet; back closes it.
-    await card.getByRole("button", { name: `More for ${name}` }).click();
-    const sheet = page.locator('[data-slot="detail-sheet"]');
-    await expect(sheet.getByRole("button", { name: "Choose who runs it" })).toBeVisible();
-    await expectBackStack(page, [{ closes: sheet, url: /\/clients\?/ }]);
-
-    await card.locator('[data-slot="data-card-link"]').click();
+    // The row opens the client, and nothing else is on it (who runs it is on the client's page).
+    const row = clientRow(page, name);
+    await expect(row.getByRole("button")).toHaveCount(0);
+    await row.getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/clients/${id}$`));
     await hydrated(page);
     const tabs = page.locator('[data-slot="client-tabs"]');
-    await tabs.getByRole("link", { name: "Brand" }).click();
-    await expect(page).toHaveURL(/\/brand$/);
-    // Three tabs (V5a): the history is the header's History sheet, a layer back closes, and
-    // the old Activity path opens it on the Overview (replaced, no history).
-    await expect(tabs.getByRole("link")).toHaveText(["Overview", "Projects", "Brand"]);
+    // Two tabs (the calm Clients): Work and About. The history is the header's History sheet, a
+    // layer back closes, and the old Activity path opens it on Work (replaced, no history).
+    await expect(tabs.getByRole("link")).toHaveText(["Work", "About"]);
+    await tabs.getByRole("link", { name: "About" }).click();
+    await expect(page).toHaveURL(/\/about$/);
     await page.locator('[data-slot="history-open"]:visible').click();
     const historySheet = page.locator(
       '[data-slot="review-sheet"]:has([data-slot="history-sheet"])',
     );
     await expect(historySheet).toBeVisible();
-    await expectBackStack(page, [{ closes: historySheet, url: /\/brand$/ }]);
+    await expectBackStack(page, [{ closes: historySheet, url: /\/about$/ }]);
 
-    // The header's ⋯ is a layer.
+    // The header's ⋯ is a layer. Edit details from Work switches to About (a replace) and starts
+    // editing.
+    await tabs.getByRole("link", { name: "Work" }).click();
+    await expect(page).toHaveURL(new RegExp(`/clients/${id}$`));
     await menu(page, name).click();
     const items = page.getByRole("menu");
     await expect(items).toBeVisible();
-    // Edit details from another view switches to Overview (a replace) and starts editing.
     await page.getByRole("menuitem", { name: "Edit details" }).click();
-    await expect(page).toHaveURL(new RegExp(`/clients/${id}$`));
+    await expect(page).toHaveURL(/\/about$/);
     await expect(record(page, "Details").locator('[data-slot="save-record"]')).toBeVisible();
     // Back with nothing changed leaves edit mode; the next back leaves the client for the list.
     await page.goBack();
     await expect(record(page, "Details").locator('[data-slot="edit-record"]')).toBeVisible();
     await expectBackStack(page, [{ url: /\/clients\?/ }, { url: /\/today$/ }]);
 
-    // The old Activity tab's address: the Overview with the History sheet open, the address
-    // cleaned by replace. The redirect runs after the shell has streamed, so Next finishes it as
+    // The old Activity tab's address: Work with the History sheet open, the address cleaned by
+    // replace. The redirect runs after the shell has streamed, so Next finishes it as
     // a document load (as the /forbidden bounce does): the old link's own answer.
     reloadGuard.allow(/\/clients\/[^/]+\?history=1$/);
     await page.goto(`/clients/${id}/activity`);
@@ -685,12 +755,12 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     await expect(create).toBeVisible();
     await expectBackStack(page, [{ closes: create, url: /\/clients$/ }]);
 
-    await page.goto(`/clients/${id}`);
+    await page.goto(`/clients/${id}/about`);
     await hydrated(page);
-    await page.getByRole("button", { name: "Add contact" }).click();
+    await page.getByRole("button", { name: "Add a contact" }).click();
     const add = page.getByRole("dialog", { name: "Add a contact" });
     await expect(add).toBeVisible();
-    await expectBackStack(page, [{ closes: add, url: new RegExp(`/clients/${id}$`) }]);
+    await expectBackStack(page, [{ closes: add, url: new RegExp(`/clients/${id}/about$`) }]);
   });
 
   test("a contact is one level deeper; back returns to the client", async ({ page }, info) => {
@@ -706,7 +776,11 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     await runInstalled(page);
     await page.goto(`/clients/${id}`);
     await hydrated(page);
-    await page.locator('[data-slot="contact-row"]', { hasText: "Kavya Shetty" }).click();
+    // Work's one contact, the primary, opens too: back returns to Work.
+    await page
+      .locator('[data-slot="contact-row"]')
+      .getByRole("link", { name: "Kavya Shetty", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
     await hydrated(page);
     // Edit from the contact's ⋯; back leaves edit mode, then the contact.
@@ -799,12 +873,12 @@ test.describe("installed on a phone: the back order of the client screens (§14.
       contact_id: gone,
     });
     await runInstalled(page);
-    await page.goto(`/clients/${id}`);
+    await page.goto(`/clients/${id}/about`);
     await hydrated(page);
 
     // The archived contact waits under "Archived (1)": opening it adds no history (a view
     // control, §14.2 d); its row's ⋯ (the Owner's Delete) is a sheet that back closes.
-    const overview = new RegExp(`/clients/${id}$`);
+    const about = new RegExp(`/clients/${id}/about$`);
     const archived = page.locator('[data-slot="archived-section"]');
     await archived.locator('[data-slot="archived-toggle"]').click();
     const oldRow = archived.locator('[data-slot="archived-item"]', { hasText: "Old Contact" });
@@ -814,10 +888,13 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     const rowSheet = page.locator('[data-slot="archived-item-actions"]');
     await expect(rowSheet).toBeVisible();
     await expect(rowSheet.getByRole("button", { name: "Delete" })).toBeVisible();
-    await expectBackStack(page, [{ closes: rowSheet, url: overview }]);
+    await expectBackStack(page, [{ closes: rowSheet, url: about }]);
 
     // A contact that is not the primary: ⋯, Make primary, Archive.
-    await page.locator('[data-slot="contact-row"]', { hasText: "Arjun Das" }).click();
+    await page
+      .locator('[data-slot="contact-row"]')
+      .getByRole("link", { name: "Arjun Das", exact: true })
+      .click();
     const otherPage = new RegExp(`/contacts/${other}$`);
     await expect(page).toHaveURL(otherPage);
     await hydrated(page);
@@ -841,7 +918,7 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     await expect(archiveOther).toBeVisible();
     await expectBackStack(page, [{ closes: archiveOther, url: otherPage }]);
     // The contact is still one back from the client.
-    await expectBackStack(page, [{ url: new RegExp(`/clients/${id}$`) }]);
+    await expectBackStack(page, [{ url: about }]);
 
     // The primary: Archive asks for the next primary through a select, a sheet on a phone.
     const primaryPage = new RegExp(`/contacts/${primary}$`);
@@ -871,13 +948,14 @@ test.describe("installed on a phone: the back order of the client screens (§14.
   test("the logo sheet and the remove-logo confirmation close on back", async ({ page }, info) => {
     const name = nameOf(info, "Logo back");
     const id = await seedClient(name);
-    const here = new RegExp(`/clients/${id}/brand$`);
+    const here = new RegExp(`/clients/${id}/about$`);
     const sheet = page.locator('[data-slot="image-upload-sheet"]');
+    const brand = record(page, "Brand");
     await runInstalled(page);
-    await page.goto(`/clients/${id}/brand`);
-    await expect(pageHeader(page)).toContainText(name);
-    await hydrated(page);
+    await openClient(page, id, name, "/about");
 
+    // The logo is changed inside the brand's Edit, a layer under this one.
+    await brand.locator('[data-slot="edit-record"]').click();
     await page.getByRole("button", { name: "Add logo" }).click();
     await expect(sheet).toBeVisible();
     await expectBackStack(page, [{ closes: sheet, url: here }]);
@@ -899,8 +977,12 @@ test.describe("installed on a phone: the back order of the client screens (§14.
       { closes: remove, url: here },
       { closes: sheet, url: here },
     ]);
-    // Nothing was removed.
+    // Nothing was removed, and Edit is still open: one more back leaves it.
     await expect(page.getByRole("button", { name: "Change logo" })).toBeVisible();
+    await expectBackStack(page, [
+      { closes: brand.locator('[data-slot="save-record"]'), url: here },
+    ]);
+    await expect(brand.locator('[data-slot="file-image"]')).toBeVisible();
   });
 
   test("brand edit mode is a layer; back with a change asks Discard changes?", async ({
@@ -912,16 +994,14 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     const discard = page.getByRole("alertdialog", { name: "Discard changes?" });
     await runInstalled(page);
     await page.goto("/clients");
-    await page.goto(`/clients/${id}/brand`);
-    await expect(pageHeader(page)).toContainText(name);
-    await hydrated(page);
+    await openClient(page, id, name, "/about");
 
     // Nothing changed: one back leaves edit mode, the page stays.
     await brand.locator('[data-slot="edit-record"]').click();
     await expect(brand.locator('[data-slot="save-record"]')).toBeVisible();
     await page.goBack();
     await expect(brand.locator('[data-slot="edit-record"]')).toBeVisible();
-    await expect(page).toHaveURL(/\/brand$/);
+    await expect(page).toHaveURL(/\/about$/);
 
     // A change: back asks; back on the dialog keeps editing; Discard leaves edit mode.
     await brand.locator('[data-slot="edit-record"]').click();
@@ -929,7 +1009,7 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     await page.getByLabel("Colour 1 name", { exact: true }).fill("Primary");
     await page.goBack();
     await expect(discard).toBeVisible();
-    await expect(page).toHaveURL(/\/brand$/);
+    await expect(page).toHaveURL(/\/about$/);
     await page.goBack();
     await expect(discard).toBeHidden();
     await expect(page.getByLabel("Colour 1 name", { exact: true })).toHaveValue("Primary");
@@ -937,7 +1017,7 @@ test.describe("installed on a phone: the back order of the client screens (§14.
     await expect(discard).toBeVisible();
     await discard.getByRole("button", { name: "Discard changes" }).click();
     await expect(brand.locator('[data-slot="edit-record"]')).toBeVisible();
-    await expect(brand).toContainText("No colours yet");
+    await expect(brand).toContainText("No logo, colours or fonts yet.");
 
     // Every way out backed its entry out: one back leaves the client for the list.
     await expectBackStack(page, [{ url: /\/clients$/ }]);

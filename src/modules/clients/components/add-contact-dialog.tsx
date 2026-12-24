@@ -1,6 +1,6 @@
 "use client";
 
-import { UserPlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -34,10 +34,10 @@ type Draft = { name: string; designation: string; email: string; phone: string }
 const EMPTY: Draft = { name: "", designation: "", email: "", phone: "" };
 
 /**
- * "Add contact" on a client's Overview (3.4): name (required), designation, email, phone and the
- * contact custom fields. The first live contact becomes the primary one by trigger (kickoff 3
- * decision 4). A bottom sheet on a phone; its one red button adds the contact, and the sheet
- * closes back to the Overview, which now lists them.
+ * **"+ Add"** beside a client's Contacts on About (3.4; the calm Clients, owner 23 Dec 2026): name
+ * (required), designation, email, phone and the contact custom fields. The first live contact becomes
+ * the primary one by trigger (kickoff 3 decision 4). A bottom sheet on a phone; its one solid button
+ * adds the contact, and the sheet closes back to About, which now lists them.
  */
 export function AddContactDialog({
   clientId,
@@ -95,9 +95,9 @@ export function AddContactDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="secondary" data-slot="add-contact">
-          <UserPlusIcon aria-hidden />
-          Add contact
+        <Button variant="ghost" size="sm" data-slot="add-contact" aria-label="Add a contact">
+          <PlusIcon aria-hidden />
+          Add
         </Button>
       </DialogTrigger>
       <DialogContent>

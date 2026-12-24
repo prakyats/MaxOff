@@ -4,8 +4,17 @@ import type { ReactNode } from "react";
 
 import { customFieldsExtra } from "@/core/custom-fields/components/custom-fields-extra";
 import type { MemberOption } from "@/core/custom-fields/components/custom-fields-form";
-import type { FieldDefinition } from "@/core/custom-fields";
-import { EditableRecord, type EditableField } from "@/core/ui/composites/editable-record";
+import {
+  CustomFieldCells,
+  CustomFieldsView,
+} from "@/core/custom-fields/components/custom-fields-view";
+import { describeValue, type FieldDefinition } from "@/core/custom-fields";
+import {
+  EditableRecord,
+  type EditableField,
+  RECORD_CELL,
+  RecordCells,
+} from "@/core/ui/composites/editable-record";
 
 import { updateClient, updateOwnerNotes } from "../actions/clients";
 import { type Client, clientEditKey } from "../domain/clients";
@@ -20,17 +29,35 @@ import {
   CLIENT_URL_MAX,
 } from "../domain/limits";
 
+import { LabelledText } from "./labelled-text";
+
 type DetailField =
   "name" | "legalName" | "gstin" | "phone" | "email" | "website" | "driveUrl" | "address" | "city";
 
 type NotesField = "requirements" | "notes";
 
 /**
+ * What About says, in this order: the name is the page's title, and the Drive folder a row of its own
+ * on Work. Edit holds them all, in the form's own order.
+ */
+const SHOWN: readonly DetailField[] = [
+  "website",
+  "city",
+  "legalName",
+  "gstin",
+  "phone",
+  "email",
+  "address",
+];
+
+/**
  * A client's details (3.4, PRODUCT §4.4) through the edit pattern: read-only first, Edit for
  * the Owner and the client's Admin (`clients.edit_assigned`), or from the header's ⋯ (Edit
  * details). The client's custom fields are part of the same record, so a required one is checked
  * when this form is saved (WORKFLOWS §4a). Paused and Inactive clients stay editable (kickoff 3).
- * `addField` (composed by the page, from `modules/settings`) closes the edit form's fields.
+ * **Only what is filled in** shows, two to a line (the calm Clients, owner 23 Dec 2026), and the empty
+ * ones are one line, "Add details · 3 not added" (21 Oct 2026); Edit shows every field. `addField` (composed by the page, from `modules/settings`) closes the edit form's
+ * fields.
  */
 export function ClientDetails({
   client,
@@ -142,11 +169,44 @@ export function ClientDetails({
     edit: () => null,
     read: () => null,
   };
+  const shown = SHOWN.flatMap((name) =>
+    fields.filter((field) => field.name === name && field.value),
+  );
+  const filled = definitions.filter(
+    (definition) => describeValue(definition, client.customFields[definition.key]) !== null,
+  );
 
   return (
     <EditableRecord<DetailField, Record<string, unknown>>
+      look="section"
+      slot="client-details"
       title="Details"
       subject={client.name}
+      empty={shown.length + filled.length === 0 ? "No details yet." : undefined}
+      // The Drive folder is Work's own row; its field counts here, where it is added.
+      missing={
+        fields.filter((field) => !field.value).length +
+        definitions.filter((definition) => definition.archivedAt === null).length -
+        filled.filter((definition) => definition.archivedAt === null).length
+      }
+      read={
+        <>
+          {/* The archived ones that still hold a value stay under their own heading (kickoff 3). */}
+          <RecordCells fields={shown}>
+            <CustomFieldCells
+              definitions={filled}
+              values={client.customFields}
+              cellClassName={RECORD_CELL}
+            />
+          </RecordCells>
+          <CustomFieldsView
+            definitions={definitions}
+            values={client.customFields}
+            archivedOnly
+            className="mt-4"
+          />
+        </>
+      }
       fields={fields}
       extra={
         addField
@@ -162,7 +222,6 @@ export function ClientDetails({
           : custom
       }
       canEdit={canEdit}
-      foldEmpty
       editKey={clientEditKey(client.id)}
       savedMessage="Details saved"
       onSave={(values, customFields) =>
@@ -172,7 +231,10 @@ export function ClientDetails({
   );
 }
 
-/** Requirements and notes: long text, their own record so the details stay short (3.4). */
+/**
+ * What the client asked for: the requirements, then the notes, quieter; long text, so their own record
+ * (3.4; the calm Clients, owner 23 Dec 2026).
+ */
 export function ClientNotes({ client, canEdit }: { client: Client; canEdit: boolean }) {
   const fields: EditableField<NotesField>[] = [
     {
@@ -198,11 +260,24 @@ export function ClientNotes({ client, canEdit }: { client: Client; canEdit: bool
   ];
   return (
     <EditableRecord<NotesField>
-      title="Requirements and notes"
+      look="section"
+      slot="client-asked"
+      title="What they asked for"
       subject={client.name}
       fields={fields}
       canEdit={canEdit}
-      foldEmpty
+      empty={client.requirements || client.notes ? undefined : "Nothing noted yet."}
+      missing={[client.requirements, client.notes].filter((value) => !value).length}
+      read={
+        <div className="flex flex-col gap-3">
+          <LabelledText
+            slot="client-requirements"
+            label="Requirements"
+            text={client.requirements}
+          />
+          <LabelledText slot="client-notes" label="Notes" text={client.notes} />
+        </div>
+      }
       savedMessage="Saved"
       onSave={(values) => updateClient({ clientId: client.id, ...values })}
     />
@@ -216,8 +291,12 @@ export function ClientNotes({ client, canEdit }: { client: Client; canEdit: bool
 export function OwnerNotes({ client, notes }: { client: Client; notes: string | null }) {
   return (
     <EditableRecord<"ownerNotes">
-      title="Owner's notes"
+      look="section"
+      slot="client-own-notes"
+      title="Your notes"
       subject={client.name}
+      empty={notes ? undefined : "Only you see these."}
+      read={<p className="break-words whitespace-pre-wrap">{notes}</p>}
       fields={[
         {
           name: "ownerNotes",
@@ -227,7 +306,6 @@ export function OwnerNotes({ client, notes }: { client: Client; notes: string | 
           kind: "textarea",
           display: "multiline",
           rows: 4,
-          emptyLabel: "No notes yet",
           input: { maxLength: CLIENT_OWNER_NOTES_MAX },
         },
       ]}

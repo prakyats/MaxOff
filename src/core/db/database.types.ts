@@ -8458,6 +8458,7 @@ export type Database = {
           stage_name: string;
         }[];
       };
+      revenue_client_month_read: { Args: { client_id: string }; Returns: Json };
       revenue_month_read: { Args: { month?: string }; Returns: Json };
       revenue_month_totals: { Args: never; Returns: Json };
       revenue_months_summary: {

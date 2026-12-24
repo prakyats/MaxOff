@@ -15,7 +15,7 @@ import {
   type WaitingRow,
 } from "../domain/month-close-view";
 
-import { BillingRetry } from "./billing-retry";
+import { ReadAgain } from "@/core/ui/composites/read-again";
 import {
   CLOSE_BARS,
   CLOSE_CARD,
@@ -77,7 +77,7 @@ export async function MonthCloseScreen({
                 <p className="font-medium">This month couldn&apos;t load.</p>
                 <p className="text-muted-foreground text-xs">Nothing was changed.</p>
               </div>
-              <BillingRetry slot="month-close-retry" />
+              <ReadAgain slot="month-close-retry" />
             </div>
           </div>
         </section>

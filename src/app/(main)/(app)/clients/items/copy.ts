@@ -1,6 +1,6 @@
-/** The cross-client list's description per role: the page and its loading screen share it. */
-export function itemsDescription(owner: boolean): string {
+/** All deliverables' help per role (the phone's ⓘ): the page and its loading screen share it. */
+export function itemsHelp(owner: boolean): string {
   return owner
-    ? "Every client's open deliverables, by Admin."
-    : "The open deliverables of the clients you run.";
+    ? "Every client's open deliverables, what is late first."
+    : "The open deliverables of the clients you run, what is late first.";
 }

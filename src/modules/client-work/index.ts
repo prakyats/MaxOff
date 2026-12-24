@@ -36,22 +36,28 @@ export {
   type ItemFilter,
   type Progress,
 } from "./domain/items";
+export { dueGroupOf, dueOf, otherMonth, sortByDue, whenWords } from "./domain/due";
 export {
-  completeWords,
+  dueAlert,
+  dueGroups,
+  type Due,
+  type DueGroupKey,
+  type DueStatus,
+} from "./domain/due-words";
+export {
   cycleMeter,
   itemMeter,
   meterLine,
-  meterPace,
-  needsYouPills,
   type CycleMeter,
   type MeterItem,
-  type NeedsYouPill,
 } from "./domain/progress";
 export {
   clientDueOf,
   clientProgressLine,
   clientWorkLine,
   dueByClient,
+  projectAlert,
+  projectFact,
   progressByClient,
   projectSummaries,
   isLastOpenOfOneTime,
@@ -89,7 +95,6 @@ export {
   type ItemStageView,
   type ItemView,
   type ItemViewContext,
-  type LastChange,
 } from "./domain/views";
 export {
   CLOSE_KINDS,
@@ -120,7 +125,6 @@ export {
   ACTIVITY_KINDS,
   describeProjectActivity,
   INTERNAL_KEYS,
-  lastChangeOf,
   type ActivityKind,
   type ActivityPage,
   type ActivityLine as ProjectActivityLine,
@@ -158,7 +162,6 @@ export {
   listItems,
   listItemsById,
   listItemStages,
-  listLastChanges,
   listOnHold,
   listProjectsActivity,
   listResumeRows,
@@ -230,16 +233,14 @@ export {
   clientUndated,
   dateCardTitle,
   deliverablesWords,
-  needDateTitle,
   needsDate,
-  nextUpByProject,
   picksByDate,
   saveDatesLabel,
   undatedByClient,
-  waitingWords,
   type ClientOpenItem,
   type UndatedClient,
   type UndatedDeliverable,
+  waitingWords,
 } from "./domain/dates";
 export { listMyUndated } from "./data/dates";
 export {
@@ -247,7 +248,6 @@ export {
   readDeliverableTemplateOptions,
   readProjectActivity,
 } from "./actions/background";
-/** The project page's deliverable columns (6b.11 (6)), for its skeleton to trace. */
-export { DELIVERABLE_COLUMNS, PROGRESS_GRID } from "./components/deliverable-columns";
+export { StageProgress } from "./components/stage-progress";
 export { TodayItemWords } from "./components/today-item-words";
 export { readProjectPage } from "./data/project-page";

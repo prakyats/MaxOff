@@ -41,7 +41,7 @@ import { createClient, createOwnClient } from "../actions/clients";
 import { assigneeLabel } from "../domain/clients";
 import { CLIENT_NAME_MAX } from "../domain/limits";
 
-import type { AdminOption } from "./use-client-actions";
+import type { AdminOption } from "./client-action-dialogs";
 
 const NONE = "__none__";
 

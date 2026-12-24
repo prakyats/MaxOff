@@ -27,10 +27,13 @@ export function ViewLink({
   children,
   icon = false,
   className,
+  contentClassName,
   ...props
 }: Omit<ComponentProps<typeof Link>, "replace"> & {
   /** The child is a single icon: while pending it is swapped for a spinner of the same size. */
   icon?: boolean;
+  /** The box around the children, when they are laid out as a row (a list's last row). */
+  contentClassName?: string;
 }) {
   return (
     // `data-view-link` lets the pre-hydration script replace too (task 2.8).
@@ -41,12 +44,22 @@ export function ViewLink({
       {...{ [VIEW_LINK_ATTRIBUTE]: "" }}
       ref={markLive}
     >
-      <ViewLinkContent icon={icon}>{children}</ViewLinkContent>
+      <ViewLinkContent icon={icon} className={contentClassName}>
+        {children}
+      </ViewLinkContent>
     </Link>
   );
 }
 
-function ViewLinkContent({ icon, children }: { icon: boolean; children: ReactNode }) {
+function ViewLinkContent({
+  icon,
+  className,
+  children,
+}: {
+  icon: boolean;
+  className?: string | undefined;
+  children: ReactNode;
+}) {
   const { pending } = useLinkStatus();
   if (icon) {
     return pending ? (
@@ -58,7 +71,9 @@ function ViewLinkContent({ icon, children }: { icon: boolean; children: ReactNod
   return (
     <span
       data-slot={pending ? "view-link-pending" : undefined}
-      className={pending ? "animate-pulse opacity-60 motion-reduce:animate-none" : undefined}
+      className={
+        cn(className, pending && "animate-pulse opacity-60 motion-reduce:animate-none") || undefined
+      }
     >
       {children}
     </span>

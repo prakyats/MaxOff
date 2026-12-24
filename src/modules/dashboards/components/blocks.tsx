@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/core/lib/utils";
 import { type ApprovalWaiting, CompactLine } from "@/core/ui/composites/compact-line";
 import { DrillLink } from "@/core/ui/composites/drill-link";
+import { MORE_ROW } from "@/core/ui/composites/fact-row";
 import { type AvatarPerson } from "@/core/ui/composites/person-avatar";
 import {
   APPROVAL_ROW_BUTTON,
@@ -25,54 +26,13 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
  * the same rows, heights and columns (ARCHITECTURE §14.1).
  */
 
-/** A section: its heading ("Needs you · 3") and its rows. */
-export function DashSection({
-  title,
-  slot,
-  count,
-  children,
-  action,
-  hint,
-}: {
-  title: string;
-  slot: string;
-  count?: number;
-  children: ReactNode;
-  /** One short muted line under the heading: what the section holds and what a tap does. */
-  hint?: string;
-  /** A neutral control beside the heading ("Suggest a task"). */
-  action?: ReactNode;
-}) {
-  const id = `${slot}-title`;
-  return (
-    <section aria-labelledby={id} data-slot={slot} className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-h-5 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 id={id} className="text-sm font-semibold">
-          {title}
-          {count !== undefined && count > 0 ? (
-            <span className="text-muted-foreground font-normal"> · {count}</span>
-          ) : null}
-        </h2>
-        {action}
-      </div>
-      {hint ? (
-        <p className="text-muted-foreground -mt-1 text-xs break-words" data-slot={`${slot}-hint`}>
-          {hint}
-        </p>
-      ) : null}
-      {children}
-    </section>
-  );
-}
-
-/** A section heading's skeleton: the `h2`'s 20px line box. */
-export function DashSectionHeadingSkeleton({ width = "w-28" }: { width?: string }) {
-  return (
-    <div className="flex h-5 min-w-0 items-center">
-      <Skeleton className={cn("h-4 max-w-full", width)} />
-    </div>
-  );
-}
+// The calm rows and the sections live in core since the calm Clients (every screen draws them); the
+// names stay here.
+export { FactRow, FactRowsSkeleton, MoreRow } from "@/core/ui/composites/fact-row";
+export {
+  PageSection as DashSection,
+  SectionHeadingSkeleton as DashSectionHeadingSkeleton,
+} from "@/core/ui/composites/page-section";
 
 /** One bordered block of rows, divided (§14.1 cards). */
 export function RowList({
@@ -151,46 +111,6 @@ export function LinkRow({
   );
 }
 
-/** The look of a card's last row, "See all 14" opening in place included (`ShowFirst`). */
-const MORE_ROW =
-  "text-muted-foreground focus-visible:ring-ring flex min-h-11 items-center justify-between gap-3 px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset";
-
-/**
- * A card's last row when it holds more than it shows: "+3 more", "See all 8", "See the week". Quiet, so
- * the rows above it lead (owner 22 Dec 2026). `tab`: another tab, else a drill-down (§14.2 b).
- */
-export function MoreRow({
-  href,
-  slot,
-  tab = false,
-  children,
-}: {
-  href: string;
-  slot: string;
-  tab?: boolean;
-  children: ReactNode;
-}) {
-  const content = (
-    <>
-      <span className="min-w-0 break-words">{children}</span>
-      <ChevronRightIcon className="text-faint size-4 shrink-0" aria-hidden />
-    </>
-  );
-  return (
-    <li data-slot={slot}>
-      {tab ? (
-        <Link href={href} className={cn("pressable-row", MORE_ROW)}>
-          {content}
-        </Link>
-      ) : (
-        <DrillLink href={href} className={MORE_ROW}>
-          {content}
-        </DrillLink>
-      )}
-    </li>
-  );
-}
-
 /**
  * One person's several approvals folded into one row of the Owner's Today Needs you (L8): the name,
  * what is waiting ("5 days proposed absent") and how long the oldest has waited, with Review, the
@@ -236,114 +156,6 @@ export function ApprovalPersonRow({
         </span>
       </Link>
     </li>
-  );
-}
-
-/** A fact row's box: 48 px on one line, taller where it stacks. */
-const FACT_ROW = "flex min-h-12 items-center gap-3 px-4 py-2";
-
-/**
- * A row of the Owner's Today that only opens (owner 22 Dec 2026): **a name, its one fact, ›**, the
- * same line as a Needs you row (`CompactLine`), with nothing to decide on it. Attention's rows, the
- * Owner's own tasks and the Owner's Tasks tab. `person` leads with the photo of whom it is about; when the title does not
- * name them, `personNamed` false says so to a screen reader and in the tooltip.
- */
-export function FactRow({
-  slot,
-  kind,
-  href,
-  waitForTab,
-  person,
-  personNamed = false,
-  lead,
-  title,
-  marker,
-  fact,
-  alert,
-  data,
-}: {
-  slot: string;
-  /** What the row is, for a screen's specs ("overdue", "not_noted"). */
-  kind?: string;
-  /** More `data-*` attributes on the row, for a screen's specs (`{ "data-task": id }`). */
-  data?: { [key: `data-${string}`]: string | undefined };
-  href: string;
-  /** Its prefetch waits for this tab's (`tab-prefetch-gate.ts`; a task's row on Today). */
-  waitForTab?: string | undefined;
-  person?: AvatarPerson | undefined;
-  personNamed?: boolean;
-  /** In the photo's place when the row is about no one person (`RowMark`). */
-  lead?: ReactNode;
-  title: string;
-  /** Beside the title: new comments. */
-  marker?: ReactNode;
-  /** Plain words ("Today, 4:30 pm"). */
-  fact?: string;
-  /** A dot and words: what is wrong ("17 h late" red, "Not noted · 24 h" amber). */
-  alert?: { label: string; tone: "attention" | "danger" };
-}) {
-  const named = person && !personNamed ? person.name : null;
-  return (
-    <li {...data} data-slot={slot} data-kind={kind} className="min-w-0">
-      <DrillLink
-        href={href}
-        {...(waitForTab ? { waitForTab } : {})}
-        {...(named ? { title: named } : {})}
-        className={cn(
-          "focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset",
-          FACT_ROW,
-        )}
-      >
-        <CompactLine
-          avatar={person}
-          lead={lead}
-          title={
-            <>
-              {title}
-              {named ? <span className="sr-only">, {named}</span> : null}
-            </>
-          }
-          marker={marker}
-          detail={fact}
-          waiting={alert}
-        />
-        <ChevronRightIcon className="text-faint size-4 shrink-0" aria-hidden />
-      </DrillLink>
-    </li>
-  );
-}
-
-/**
- * `rows` skeleton rows of a `RowList` of `FactRow`s: the photo, the name and its fact, on one line
- * from 26 rem and the fact under the name on a phone (`CompactLine`), then ›.
- */
-export function FactRowsSkeleton({ rows }: { rows: number }) {
-  return (
-    <ul
-      aria-hidden
-      data-slot="loading-fact-rows"
-      className="border-border divide-border bg-card shadow-raised divide-y overflow-hidden rounded-lg border"
-    >
-      {Array.from({ length: rows }, (_, row) => (
-        <li key={row}>
-          {/* The row's box inside the divider, as the link's. */}
-          <div className={FACT_ROW}>
-            <span className="@container/line flex min-w-0 flex-1 items-center gap-3">
-              <Skeleton className="size-7 shrink-0 rounded-full" />
-              <span className="flex min-w-0 flex-1 flex-col @min-[26rem]/line:flex-row @min-[26rem]/line:justify-between">
-                <span className="flex h-5 min-w-0 items-center">
-                  <Skeleton className="h-3.5 w-44 max-w-full" />
-                </span>
-                <span className="flex h-5 min-w-0 items-center">
-                  <Skeleton className="h-3.5 w-36 max-w-full" />
-                </span>
-              </span>
-            </span>
-            <Skeleton className="size-4 shrink-0" />
-          </div>
-        </li>
-      ))}
-    </ul>
   );
 }
 

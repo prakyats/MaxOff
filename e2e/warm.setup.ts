@@ -52,7 +52,7 @@ const ROUTES = [
   // A client's screens (3.4): the seed has no client, and a 404 from an unknown one still loads
   // each route's code, which is the first-render cost this step pays up front.
   `/clients/${NO_CLIENT}`,
-  `/clients/${NO_CLIENT}/brand`,
+  `/clients/${NO_CLIENT}/about`,
   `/clients/${NO_CLIENT}/activity`,
   `/clients/${NO_CLIENT}/contacts/${NO_CLIENT}`,
   // A task's page (4.4): an unknown id is a 404 that still loads the route's code.
