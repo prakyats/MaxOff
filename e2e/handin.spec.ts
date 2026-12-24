@@ -1,4 +1,7 @@
-import type { Page, TestInfo } from "@playwright/test";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import type { Locator, Page, Route, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -8,8 +11,11 @@ import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time"
 import { E2E_DRIVE_TOKEN_KEY, FAKE_GOOGLE_URL } from "./fake-google-config";
 
 import {
+  animationsSettled,
+  expectBackStack,
   expectNoHorizontalScroll,
   hydrated,
+  insertAs,
   memberIdOf,
   removeTaskTypesNamed,
   removeTasksTitled,
@@ -22,19 +28,19 @@ import {
   signIn,
   storageStateFor,
   taskTypeId,
+  uploadsReady,
   USERS,
 } from "./helpers";
 
 /**
- * v5.0 Hand in work, the screens (WORKFLOWS §5C; the sample `docs/design/v50-hand-in-sample.html`,
- * approved on autopilot #89 7162602164): the Hand-in panel on the task page for the Crew primary (the
- * open version, Add, Leave out, no Drive link), the reviewer (the version handed in, Open in Drive
- * and the version's folder, Q6), the Mark done sheet's line, the Approvals row's "v1 · 2 files",
- * and Drive needing a reconnect. Files are recorded rows (nothing reaches Google in the run): the
- * upload itself is v4.5's engine's, tested there. The Drive connection is one row per
- * organisation, so this file runs in the serial organisation-wide chain (playwright.config.ts
- * `WORKING_HOURS_SPECS`: 1280, then 375, then 430 px). Leave out's confirm is a layer: installed,
- * back closes it (ARCHITECTURE §14.2).
+ * The files people add to a task (v5.0 "Hand in work", WORKFLOWS §5C; one Uploads place since v5.5,
+ * approved by the owner on 22 Dec 2026): what whoever does the work sees, adds and leaves out; what a
+ * reviewer opens; Mark done's lines; the Approvals row's "v1 · 2 files"; Drive needing a reconnect; and
+ * a file's one row from the pick to Drive, whatever re-reads the page meanwhile. Uploads run against
+ * the fake Google (`e2e/fake-google.ts`); the other files are recorded rows. The upload link is
+ * `uploads-card.spec.ts`. The Drive connection is one row per organisation, so this file runs in the
+ * serial organisation-wide chain (playwright.config.ts `WORKING_HOURS_SPECS`: 1280, then 375, then
+ * 430 px). ✕'s question and the panel are layers: installed, back closes them (ARCHITECTURE §14.2).
  */
 test.describe.configure({ mode: "serial" });
 
@@ -119,20 +125,203 @@ async function fileInDrive(
   });
 }
 
-async function taskReady(page: Page) {
-  await hydrated(page);
-  await expect(page.locator('[data-slot="task-tabs"]')).toHaveAttribute("data-live", /.*/);
+// --- the fake Google (e2e/fake-google.ts): real sessions, trash and moves, and refusals ----------
+
+const FAKE_ACCOUNT = "fake-account";
+
+async function fakeGoogle(path: string): Promise<unknown> {
+  const response = await fetch(`${FAKE_GOOGLE_URL}/__fake/${path}`);
+  return response.json();
 }
 
-const card = (page: Page) => page.locator('[data-slot="handin-card"]');
+type FakeFile = { id: string; name: string; size: number; trashed: boolean; parents: string[] };
+type FakeDriveState = {
+  cancelled: string[];
+  sessions: { name: string; done: boolean }[];
+  files: FakeFile[];
+};
 
-test.describe("the Crew primary", () => {
+const fakeState = () => fakeGoogle("state") as Promise<FakeDriveState>;
+const fakeFile = async (name: string) => (await fakeState()).files.find((f) => f.name === name);
+const trashed = async (name: string) => (await fakeFile(name))?.trashed;
+
+/** The studio's Drive connected to the fake Google: a sealed refresh token and the root folder. */
+async function connectFakeDrive(): Promise<void> {
+  await fakeGoogle("reset");
+  const org = await orgId();
+  await serviceDelete("drive_folders?id=not.is.null");
+  await serviceDelete("drive_folder_claims?account_sub=not.is.null");
+  await serviceDelete("drive_account?org_id=not.is.null");
+  await serviceInsert("drive_account", {
+    org_id: org,
+    google_email: "test-drive@example.com",
+    google_sub: FAKE_ACCOUNT,
+    refresh_token_encrypted: await encryptToken("fake-refresh", E2E_DRIVE_TOKEN_KEY),
+    state: "connected",
+    connected_by: await memberIdOf(owner.email),
+    connected_at: systemClock().toISOString(),
+    quota_total_bytes: 2_000_000_000_000,
+    quota_used_bytes: 1_000_000_000_000,
+    quota_checked_at: systemClock().toISOString(),
+  });
+  await serviceInsert("drive_folders", {
+    org_id: org,
+    account_sub: FAKE_ACCOUNT,
+    kind: "root",
+    drive_folder_id: "fake-root",
+    name: "MaxOff",
+  });
+}
+
+// --- the Uploads place ------------------------------------------------------------------------------
+
+const place = (page: Page) => page.locator('[data-slot="uploads-place"]');
+/** One file's row on the card, by the name it was added with. */
+const fileRow = (page: Page, name: string) =>
+  place(page).locator('[data-slot="uploads-file"]', { hasText: name });
+const leaveButton = (page: Page, name: string) =>
+  fileRow(page, name).getByRole("button", { name: `Leave out ${name}` });
+const leftOutRow = (page: Page) => place(page).locator('[data-slot="uploads-left-out"]');
+/** The panel behind the card's quiet rows, and a file's row in it, by its name in Drive. */
+const panel = (page: Page) => page.locator('[data-slot="uploads-details"]');
+const panelRow = (page: Page, name: string) =>
+  panel(page).locator('[data-slot="uploads-file-details"]', { hasText: name });
+const leftOutFile = (page: Page, name: string) =>
+  panel(page).locator('[data-slot="uploads-left-out-file"]', { hasText: name });
+const question = (page: Page, name: string) =>
+  page.getByRole("alertdialog", { name: `Leave out ${name}?` });
+const toastSaying = (page: Page, text: string | RegExp) =>
+  page.locator("[data-sonner-toast]", { hasText: text }).first();
+const doneWindow = (page: Page) => page.getByRole("dialog", { name: "Mark done" });
+const wide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 768;
+
+/** Picks files through the card's own picker. */
+async function addFiles(page: Page, files: { name: string; bytes: number; fill?: number }[]) {
+  await place(page)
+    .locator('[data-slot="uploads-files-input"]')
+    .setInputFiles(
+      files.map((file) => ({
+        name: file.name,
+        mimeType: "image/jpeg",
+        buffer: Buffer.alloc(file.bytes, file.fill ?? file.name.length),
+      })),
+    );
+}
+
+/** Its row says In Drive: Google has it. MaxOff's own record says so a moment later (poll for it). */
+async function inDrive(page: Page, name: string) {
+  await expect(fileRow(page, name)).toContainText("In Drive", { timeout: 20_000 });
+}
+
+/** ✕ and its question, answered. */
+async function leaveOut(page: Page, name: string) {
+  await leaveButton(page, name).click();
+  await question(page, name).getByRole("button", { name: "Leave it out" }).click();
+  await expect(question(page, name)).toBeHidden();
+}
+
+/** The panel, from a file's own row (for whoever does the work the row holds ✕ and ↗ too). */
+async function openRow(page: Page, name: string) {
+  await fileRow(page, name).locator('[data-slot="row-open"]').click();
+  await expect(panel(page)).toBeVisible();
+}
+
+async function openLeftOut(page: Page) {
+  await leftOutRow(page).getByRole("button").click();
+  await expect(panel(page)).toBeVisible();
+}
+
+async function closePanel(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeHidden();
+}
+
+/** Counts a file's rows on every frame until it is asked: the fewest and the most there were. */
+async function watchRows(page: Page, name: string) {
+  const watching = await page.evaluateHandle((text) => {
+    const seen = { fewest: Number.POSITIVE_INFINITY, most: 0, on: true };
+    const look = () => {
+      if (!seen.on) return;
+      const rows = [...document.querySelectorAll('[data-slot="uploads-file"]')].filter(
+        (row) => row.textContent?.includes(text) && row.checkVisibility(),
+      ).length;
+      seen.fewest = Math.min(seen.fewest, rows);
+      seen.most = Math.max(seen.most, rows);
+      requestAnimationFrame(look);
+    };
+    look();
+    return seen;
+  }, name);
+  return () =>
+    watching.evaluate((seen) => {
+      seen.on = false;
+      return { fewest: seen.fewest, most: seen.most };
+    });
+}
+
+/**
+ * Calls to `url` go to `how` until the answer is called; from then on they pass. The route itself stays: taken
+ * away (`unroute`), Chrome 153 now and then never lets go of a request that is just leaving, any request of the
+ * page, and here that is the next piece of a file (CI, 24 Dec 2026: "Uploading 2%" for good, nothing sent).
+ */
+async function cutOff(
+  page: Page,
+  url: string,
+  how: (route: Route) => Promise<void>,
+): Promise<() => void> {
+  let on = true;
+  await page.route(url, (route) => (on ? how(route) : route.fallback()));
+  return () => {
+    on = false;
+  };
+}
+
+/** The page reads itself again (an RSC answer for this task that is no prefetch), once `because` ran. */
+async function reRead(page: Page, taskId: string, because: () => Promise<unknown>) {
+  const answer = page.waitForResponse(
+    (response) =>
+      response.request().headers()["rsc"] === "1" &&
+      !response.request().headers()["next-router-prefetch"] &&
+      new URL(response.url()).pathname === `/tasks/${taskId}`,
+  );
+  await because();
+  await (await answer).finished();
+}
+
+test.describe("whoever does the work", () => {
   test.use({ storageState: storageStateFor("staff") });
 
-  test("the open version: files in Drive, Add, Leave out (back closes its confirm), Mark done's line", async ({
+  test("nothing in yet: one line and one button that opens the picker at once", async ({
     page,
   }, info) => {
-    // The fake Google: Leave out moves a file in Drive to its trash (owner 18 Dec 2026).
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}empty`);
+    await started(taskId);
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    await expect(place(page)).toHaveText(/^No files yet\.(Pick a folder)?Upload files$/);
+    await expectNoHorizontalScroll(page);
+    // One way: no question, the picker itself.
+    const chooser = page.waitForEvent("filechooser");
+    await place(page).getByRole("button", { name: "Upload files" }).click();
+    const picker = await chooser;
+    expect(picker.isMultiple()).toBe(true);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await picker.setFiles([
+      { name: "cover.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(1200, 1) },
+    ]);
+    await inDrive(page, "cover.jpg");
+    await expect(place(page).getByRole("button", { name: "Add more" })).toBeVisible();
+    // The same file again: said, not added twice.
+    await addFiles(page, [{ name: "cover.jpg", bytes: 1200, fill: 1 }]);
+    await expect(toastSaying(page, "cover.jpg is already in.")).toBeVisible();
+    await expect(place(page).locator('[data-slot="uploads-file"]')).toHaveCount(1);
+  });
+
+  test("their files in full, ✕ and its question (back closes it), Mark done's line", async ({
+    page,
+  }, info) => {
     await connectFakeDrive();
     await removeTasksTitled(prefixOf(info));
     const taskId = await handinTask(`${prefixOf(info)}brand reel`);
@@ -142,47 +331,98 @@ test.describe("the Crew primary", () => {
     await runInstalled(page);
     await page.goto("/my-day");
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
 
-    await expect(card(page).getByRole("heading", { name: "Hand-in" })).toBeVisible();
-    await expect(card(page)).toContainText("v1 · not handed in yet");
-    await expect(card(page).locator('[data-slot="handin-file"]:visible')).toHaveCount(2);
-    await expect(card(page).locator('[data-slot="handin-file"]').first()).toContainText("In Drive");
+    await expect(place(page).getByRole("heading", { name: "Uploads" })).toBeVisible();
+    await expect(place(page).locator('[data-slot="uploads-file"]')).toHaveCount(2);
+    await expect(fileRow(page, "C0041.MP4")).toContainText("1.8 GB · In Drive");
     // Q6: the Crew never get a Drive link.
-    await expect(card(page).locator('[data-slot="handin-open-file"]')).toHaveCount(0);
-    await expect(card(page).locator('[data-slot="handin-add"]')).toBeVisible();
+    await expect(place(page).locator('a[href*="drive.google.com"]')).toHaveCount(0);
     await expectNoHorizontalScroll(page);
+    // A tap on a file opens everything about it; back closes that, and the task stays.
+    await openRow(page, "C0041.MP4");
+    await expect(page.getByRole("dialog", { name: "Uploads" })).toContainText("2 files · 1.8 GB");
+    await expect(panelRow(page, "C0041.MP4")).toContainText(/1\.8 GB · You · \d/);
+    await expectBackStack(page, [{ closes: panel(page), url: new RegExp(`/tasks/${taskId}$`) }]);
 
-    // Leave out: a layer; back closes it and the task stays.
-    await card(page).getByRole("button", { name: "Leave out IMG_2210.HEIC" }).click();
-    const confirm = page.getByRole("alertdialog", { name: "Leave out IMG_2210.HEIC?" });
-    await expect(confirm).toBeVisible();
-    await expect(confirm).toContainText("moves to Drive's trash");
+    // The question is a layer: back closes it and the task stays.
+    await leaveButton(page, "IMG_2210.HEIC").click();
+    await expect(question(page, "IMG_2210.HEIC")).toContainText(
+      "It goes to Drive's trash. You can put it back until the task is marked done.",
+    );
     await page.goBack();
-    await expect(confirm).toBeHidden();
+    await expect(question(page, "IMG_2210.HEIC")).toBeHidden();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
 
-    await card(page).getByRole("button", { name: "Leave out IMG_2210.HEIC" }).click();
-    await confirm.getByRole("button", { name: "Move to trash" }).click();
-    await expect(confirm).toBeHidden();
-    await expect(card(page).locator('[data-slot="handin-file"]:visible')).toHaveCount(1);
-    await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
+    await leaveOut(page, "IMG_2210.HEIC");
+    await expect(fileRow(page, "IMG_2210.HEIC")).toHaveCount(0);
+    await expect(leftOutRow(page)).toHaveText("1 left out");
     const [row] = await serviceSelect<{ state: string }>(
       `handin_files?task_id=eq.${taskId}&name=eq.IMG_2210.HEIC&select=state`,
     );
     expect(row?.state).toBe("left_out");
 
-    // Mark done says what is handed in.
-    await page.getByRole("button", { name: "Mark done" }).first().click();
-    const done = page.getByRole("dialog", { name: "Mark done" });
-    await expect(done.locator('[data-slot="handin-done-line"]')).toContainText(
-      "Hand-in v1 · 1 file",
+    // The panel is one layer: back closes it, and the next back leaves the task.
+    await openLeftOut(page);
+    await expect(leftOutFile(page, "IMG_2210.HEIC")).toContainText(
+      "3.1 MB · You · left out by you",
     );
-    await page.goBack();
-    await expect(done).toBeHidden();
+    await expectBackStack(page, [{ closes: panel(page), url: new RegExp(`/tasks/${taskId}$`) }]);
+
+    // Mark done says what goes with it.
+    await page.getByRole("button", { name: "Mark done" }).first().click();
+    await expect(doneWindow(page).locator('[data-slot="uploads-done"]')).toHaveText(
+      "1 file1.8 GB · all in Drive",
+    );
+    await expectBackStack(page, [
+      { closes: doneWindow(page), url: new RegExp(`/tasks/${taskId}$`) },
+      { url: /\/my-day$/ },
+    ]);
   });
 
-  test("Drive needing a reconnect: no Add, the reason, Mark done still works", async ({
+  test("a colleague's file in brief; a stuck one says so, and Mark done stops waiting for it", async ({
+    page,
+  }, info) => {
+    await driveRow("connected");
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}together`);
+    const coming = async (name: string, by: string, minutesAgo: number) => {
+      const then = new Date(systemClock().getTime() - minutesAgo * 60_000).toISOString();
+      return serviceInsert("handin_files", {
+        org_id: await orgId(),
+        task_id: taskId,
+        version: 1,
+        added_by: await memberIdOf(by),
+        name,
+        relative_path: "",
+        size_bytes: 4_000_000,
+        state: "uploading",
+        account_sub: ACCOUNT,
+        session_uri_encrypted: "v1.placeholder.placeholder",
+        session_opened_at: then,
+        last_moved_at: then,
+        created_at: then,
+        updated_at: then,
+      });
+    };
+    await coming("hers.mov", USERS.admin.email, 1);
+    await coming("mine.mov", staff.email, 16);
+    await started(taskId);
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    await expect(fileRow(page, "hers.mov")).toContainText(/ · Uploading$/);
+    await expect(fileRow(page, "mine.mov")).toContainText("Stuck · Add it again to finish it.");
+    await page.getByRole("button", { name: "Mark done" }).first().click();
+    await expect(doneWindow(page).locator('[data-slot="uploads-done"]')).toContainText(
+      "is still uploading 1 file. Wait for it, or leave it out.",
+    );
+    // The stuck one would stay behind: said before it is marked done.
+    await expect(doneWindow(page).locator('[data-slot="uploads-done-behind"]')).toHaveText(
+      "1 file isn't in and won't be handed in.",
+    );
+  });
+
+  test("Drive needing a reconnect: one quiet line, no button, and Mark done still works", async ({
     page,
   }, info) => {
     await driveRow("needs_reconnect");
@@ -190,25 +430,25 @@ test.describe("the Crew primary", () => {
     const taskId = await handinTask(`${prefixOf(info)}menu photos`);
     await started(taskId);
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    await expect(card(page).locator('[data-slot="handin-drive-off"]')).toContainText(
-      "Handing in files is off until the Owner reconnects Google Drive",
+    await uploadsReady(page);
+    await expect(place(page)).toHaveText(
+      "Uploads start again once the Owner reconnects Google Drive. You can still mark the task done.",
     );
-    await expect(card(page).locator('[data-slot="handin-add"]')).toHaveCount(0);
+    await expect(place(page).getByRole("button")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Mark done" }).first()).toBeVisible();
     await driveRow("connected");
   });
 });
 
-test.describe("Has hand-in, the Owner's per-type setting", () => {
+test.describe("Takes files, the Owner's per-type setting", () => {
   test.use({ storageState: storageStateFor("owner") });
 
-  test("turned off in Settings → Task types, its tasks show no Hand-in panel and still mark done", async ({
+  test("turned off in Settings → Task types, its tasks have no Uploads and still mark done", async ({
     page,
     browser,
   }, info) => {
-    // v5.0 "Has hand-in" (owner 25 Nov 2026): on for every type to start with; the Owner turns it
-    // off for a type with nothing to hand in.
+    // v5.0 "Has hand-in" (owner 25 Nov 2026), "Takes files" since v5.5: on for every type to start
+    // with; the Owner turns it off for a type with nothing to add.
     await driveRow("connected");
     await removeTasksTitled(prefixOf(info));
     const typeName = `${prefixOf(info)}Call`;
@@ -230,12 +470,12 @@ test.describe("Has hand-in, the Owner's per-type setting", () => {
     // On a phone a Settings row's Edit sits in its ⋯ sheet (V2, P2).
     await rowAction(page, row, typeName, "Edit");
     const edit = page.getByRole("dialog", { name: `Edit ${typeName}` });
-    const box = edit.getByRole("checkbox", { name: "Has hand-in" });
+    const box = edit.getByRole("checkbox", { name: "Takes files" });
     await expect(box).toBeChecked();
     await box.click();
     await edit.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Task type saved")).toBeVisible();
-    await expect(row).toContainText("Normal · no hand-in");
+    await expect(row).toContainText("Normal · no files");
 
     const staffId = await memberIdOf(staff.email);
     const taskId = await rpcAs<string>(owner.email, owner.password, "task_create", {
@@ -254,13 +494,12 @@ test.describe("Has hand-in, the Owner's per-type setting", () => {
     try {
       const crewPage = await crew.newPage();
       await crewPage.goto(`/tasks/${taskId}`);
-      await taskReady(crewPage);
+      await hydrated(crewPage);
       await expect(crewPage.getByRole("button", { name: "Mark done" }).first()).toBeVisible();
-      await expect(card(crewPage)).toHaveCount(0);
+      await expect(place(crewPage)).toHaveCount(0);
       await crewPage.getByRole("button", { name: "Mark done" }).first().click();
-      const done = crewPage.getByRole("dialog", { name: "Mark done" });
-      await expect(done).toBeVisible();
-      await expect(done.locator('[data-slot="handin-done-line"]')).toHaveCount(0);
+      await expect(doneWindow(crewPage)).toBeVisible();
+      await expect(doneWindow(crewPage).locator('[data-slot="uploads-done"]')).toHaveCount(0);
     } finally {
       await crew.close();
       await removeTasksTitled(prefixOf(info));
@@ -272,9 +511,10 @@ test.describe("Has hand-in, the Owner's per-type setting", () => {
 test.describe("the approving Admin", () => {
   test.use({ storageState: storageStateFor("admin") });
 
-  test("the version handed in: Open in Drive and the folder, and Approvals says v1 · 2 files", async ({
+  test("what was handed in: names that open in Drive, the rest in the panel, and Approvals says v1 · 2 files", async ({
     page,
   }, info) => {
+    await connectFakeDrive();
     await driveRow("connected");
     await removeTasksTitled(prefixOf(info));
     const title = `${prefixOf(info)}cafe reel`;
@@ -294,26 +534,44 @@ test.describe("the approving Admin", () => {
       note: "Final cut is C0061",
     });
 
+    await runInstalled(page);
+    await page.goto("/approvals");
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    // v5.0 layout: the Hand-in panel's chip, then the version's own line.
-    await expect(card(page)).toContainText("Handed in");
-    await expect(card(page).locator('[data-slot="handin-version"]')).toContainText("v1 · ");
-    await expect(card(page).locator('[data-slot="handin-version"]')).toContainText("2 files");
-    const open = card(page).getByRole("link", { name: "Open C0061.MP4 in Drive" });
+    await uploadsReady(page);
+    // Names only, each opening in Drive from its own mark, a web page or program with a word of care;
+    // nobody adds from Mark done on.
+    await expect(place(page).locator('[data-slot="uploads-list"]')).toHaveText(
+      /^C0061\.MP4preview\.htmlCheck before opening$/,
+    );
+    await expect(place(page).locator('[data-slot="uploads-button"]')).toHaveCount(0);
+    const open = fileRow(page, "C0061.MP4").getByRole("link", {
+      name: "Open C0061.MP4 in Drive",
+    });
     await expect(open).toHaveAttribute("href", /^https:\/\/drive\.google\.com\/file\/d\/e2e-/);
     await expect(open).toHaveAttribute("target", "_blank");
-    await expect(card(page).locator('[data-slot="handin-folder-link"]')).toHaveAttribute(
+    await expect(place(page).locator('[data-slot="uploads-folder"]')).toHaveAttribute(
       "href",
       "https://drive.google.com/drive/folders/e2e-folder-v1",
     );
-    // A risky type is flagged, never blocked (v4.5 Q13, Q4).
-    await expect(
-      card(page).locator('[data-slot="handin-file"]', { hasText: "preview.html" }),
-    ).toContainText("Check before opening");
-    await expect(card(page).locator('[data-slot="handin-add"]')).toHaveCount(0);
+    await expect(page.locator('[data-slot="task-hand-in-note"]')).toContainText(
+      "Final cut is C0061",
+    );
     await expectNoHorizontalScroll(page);
+
+    // One tap in: who and when, sizes, and a program or web page flagged, never blocked (Q13, Q4).
+    await fileRow(page, "C0061.MP4").getByRole("button").click();
+    await expect(page.getByRole("dialog", { name: "Uploads" })).toContainText("2 files · 2.2 GB");
+    await expect(panel(page)).toContainText(/Handed in by .+, \d{1,2} \w{3}, /);
+    await expect(panelRow(page, "C0061.MP4")).toContainText("2.2 GB");
+    await expect(panelRow(page, "preview.html")).toContainText("Check before opening");
+    await expectBackStack(page, [
+      { closes: panel(page), url: new RegExp(`/tasks/${taskId}$`) },
+      { url: /\/approvals$/ },
+    ]);
+
     // Request changes lists the version's files to tick for redo (owner 18 Dec 2026), then the reason.
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
     await page.getByRole("button", { name: "Request changes" }).first().click();
     const reason = page.getByRole("dialog", { name: "Request changes" });
     await expect(reason.locator('[data-slot="task-redo-files"]')).toContainText(
@@ -329,12 +587,227 @@ test.describe("the approving Admin", () => {
     await expect(page.getByText(title)).toBeVisible();
     await expect(page.locator("body")).toContainText("v1 · 2 files");
   });
+
+  test("a task of their own: each file opens in Drive from its row, a web page with a word of care, and a tap on the row says the rest", async ({
+    page,
+  }, info) => {
+    await connectFakeDrive();
+    await driveRow("connected");
+    await removeTasksTitled(prefixOf(info));
+    const adminId = await memberIdOf(USERS.admin.email);
+    const taskId = await rpcAs<string>(owner.email, owner.password, "task_create", {
+      title: `${prefixOf(info)}admin's own`,
+      description: null,
+      task_type_id: await taskTypeId("Normal"),
+      client_id: null,
+      priority: "medium",
+      due_at: istInstant(addISTDays(todayIST(), 3), "18:00"),
+      assignee_ids: [adminId],
+      primary_owner_id: adminId,
+      approving_admin_id: null,
+    });
+    await fileInDrive(taskId, "C0071.MP4", 2_400_000_000, USERS.admin.email);
+    await fileInDrive(taskId, "preview.html", 18_000, USERS.admin.email);
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    await expect(fileRow(page, "C0071.MP4")).toContainText(/2\.2 GB · In Drive$/);
+    await expect(fileRow(page, "preview.html")).toContainText(
+      "18 KB · In Drive · Check before opening",
+    );
+    const open = fileRow(page, "C0071.MP4").getByRole("link", { name: "Open C0071.MP4 in Drive" });
+    await expect(open).toHaveAttribute("href", /^https:\/\/drive\.google\.com\/file\/d\/e2e-/);
+    await expect(open).toHaveAttribute("target", "_blank");
+    // ✕ and ↗ side by side, in the row and in the panel: each a whole target, neither over the other.
+    const apart = async (cross: Locator, elsewhere: Locator, least: number) => {
+      const [a, b] = [(await cross.boundingBox())!, (await elsewhere.boundingBox())!];
+      for (const { width, height } of [a, b])
+        expect(Math.min(width, height)).toBeGreaterThanOrEqual(least);
+      expect(a.x + a.width, "✕ ends where ↗ starts").toBeLessThanOrEqual(b.x + 0.5);
+    };
+    await apart(leaveButton(page, "C0071.MP4"), open, wide(page) ? 32 : 44);
+    await expectNoHorizontalScroll(page);
+    // ↗ and ✕ keep their own taps; the rest of the row opens the panel.
+    await openRow(page, "C0071.MP4");
+    await expect(panelRow(page, "C0071.MP4")).toContainText(/2\.2 GB · You · \d/);
+    await animationsSettled(page);
+    await apart(
+      panelRow(page, "C0071.MP4").getByRole("button", { name: /^Leave out/ }),
+      panelRow(page, "C0071.MP4").getByRole("link", { name: /in Drive$/ }),
+      wide(page) ? 32 : 44,
+    );
+    await closePanel(page);
+    await leaveButton(page, "C0071.MP4").click();
+    await expect(question(page, "C0071.MP4")).toBeVisible();
+  });
+
+  test("a long list of files to redo is cut through a name, so it is seen to go on", async ({
+    page,
+  }, info) => {
+    await connectFakeDrive();
+    await driveRow("connected");
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}seven files`);
+    for (let n = 1; n <= 7; n += 1) {
+      await fileInDrive(taskId, `photo-${n}.jpg`, 1_000 * n, staff.email);
+    }
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    await page.getByRole("button", { name: "Request changes" }).first().click();
+    const list = page
+      .getByRole("dialog", { name: "Request changes" })
+      .getByRole("list", { name: "Which files need redoing?" });
+    await expect(list.getByRole("checkbox")).toHaveCount(7);
+    // How much of the row at the list's lower edge is in sight.
+    const seen = await list.evaluate((ul) => {
+      const edge = ul.getBoundingClientRect().bottom;
+      const rows = [...ul.children].map((row) => row.getBoundingClientRect());
+      const cut = rows.find((row) => row.top < edge && row.bottom > edge + 1);
+      return cut ? (edge - cut.top) / cut.height : 1;
+    });
+    expect(seen).toBeGreaterThan(0.25);
+    expect(seen).toBeLessThan(0.75);
+  });
+
+  test("adds files too: under their own name, theirs to leave out and put back; the Crew read whose they are", async ({
+    page,
+    browser,
+  }, info) => {
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}admin adds`);
+    const phone = !wide(page);
+    if (phone) await runInstalled(page);
+    await page.goto("/tasks");
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    await place(page).getByRole("button", { name: "Uploads" }).click();
+    const asked = page.locator('[data-slot="uploads-choice"]');
+    const chooser = page.waitForEvent("filechooser");
+    await asked.getByRole("button", { name: "Upload files" }).click();
+    await (
+      await chooser
+    ).setFiles([{ name: "logo.png", mimeType: "image/png", buffer: Buffer.alloc(1700, 3) }]);
+    await expect(asked).toBeHidden();
+    // Names only on an Admin's card: a word while it is on its way, none once it is in.
+    const row = fileRow(page, "logo.png");
+    await expect(row).toBeVisible();
+    await expect(row.locator('[data-slot="row-state"]')).toHaveCount(0, { timeout: 20_000 });
+    await expect(row.getByRole("link", { name: "Open logo.png in Drive" })).toBeVisible();
+
+    // Everything else is in the panel, ✕ too; its question is a layer over the panel.
+    await row.getByRole("button").click();
+    const mine = panelRow(page, "logo.png");
+    await expect(mine).toContainText("2 KB · You · ");
+    const leave = mine.getByRole("button", { name: "Leave out logo.png" });
+    await leave.click();
+    await expect(question(page, "logo.png")).toBeVisible();
+    if (phone) {
+      await page.goBack();
+      await expect(question(page, "logo.png")).toBeHidden();
+      await expect(panel(page)).toBeVisible();
+      await leave.click();
+    }
+    await question(page, "logo.png").getByRole("button", { name: "Leave it out" }).click();
+    await expect.poll(() => trashed("v1 - logo.png")).toBe(true);
+    await leftOutFile(page, "logo.png")
+      .getByRole("button", { name: /^Put back/ })
+      .click();
+    await expect(mine).toBeVisible();
+    await expect.poll(() => trashed("v1 - logo.png")).toBe(false);
+    if (phone) {
+      await expectBackStack(page, [
+        { closes: panel(page), url: new RegExp(`/tasks/${taskId}$`) },
+        { url: /\/tasks$/ },
+      ]);
+    }
+    const [record] = await serviceSelect<{ added_by: string; on_behalf_of: string | null }>(
+      `handin_files?task_id=eq.${taskId}&select=added_by,on_behalf_of`,
+    );
+    expect(record).toEqual({
+      added_by: await memberIdOf(USERS.admin.email),
+      on_behalf_of: null,
+    });
+
+    const crew = await browser.newContext({ storageState: storageStateFor("staff") });
+    const crewPage = await crew.newPage();
+    await crewPage.goto(`/tasks/${taskId}`);
+    await uploadsReady(crewPage);
+    await expect(fileRow(crewPage, "logo.png")).toContainText(/\S+ · In Drive/);
+    await expect(fileRow(crewPage, "logo.png").getByRole("link")).toHaveCount(0);
+    await crew.close();
+  });
+
+  test("the only file taken out in the panel: the panel goes, and doesn't come back by itself with the next one", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same at every width");
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    await page.goto(`/tasks/${await handinTask(`${prefixOf(info)}emptied`)}`);
+    await uploadsReady(page);
+    await addFiles(page, [{ name: "nothing.jpg", bytes: 0 }]);
+    await fileRow(page, "nothing.jpg").getByRole("button").click();
+    const refused = panelRow(page, "nothing.jpg");
+    await expect(refused).toContainText("This file is empty.");
+    await refused.getByRole("button", { name: "Leave out nothing.jpg" }).click();
+    await expect(place(page)).toHaveAttribute("data-empty", "");
+    await expect(panel(page)).toHaveCount(0);
+    await addFiles(page, [{ name: "logo.png", bytes: 1700 }]);
+    await expect(
+      fileRow(page, "logo.png").getByRole("link", { name: "Open logo.png in Drive" }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(panel(page)).toHaveCount(0);
+  });
+
+  test("handed in without files: a reviewer is told so, in one line", async ({ page }, info) => {
+    await driveRow("connected");
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}captions`);
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId, note: "Done" });
+    await page.goto(`/tasks/${taskId}`);
+    await hydrated(page);
+    // Who and when beside it, and it stays once the task is complete.
+    const noted = /^Handed in with a note only\. .+, .+ [ap]m$/;
+    await expect(place(page)).toHaveText(noted);
+    for (const { email, password } of [USERS.admin, owner])
+      await rpcAs(email, password, "task_review", { task_id: taskId, decision: "approved" });
+    await page.goto(`/tasks/${taskId}`);
+    await hydrated(page);
+    await expect(place(page)).toHaveText(noted);
+
+    // The only one there was is left out: it still says so, and who did it is one tap in.
+    await connectFakeDrive();
+    const emptied = await handinTask(`${prefixOf(info)}all left out`);
+    await fileInDrive(emptied, "wrong.mp4", 5_000_000, staff.email);
+    const [file] = await serviceSelect<{ id: string }>(
+      `handin_files?task_id=eq.${emptied}&select=id`,
+    );
+    await rpcAs(staff.email, staff.password, "handin_file_left_out", { p_file_id: file!.id });
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: emptied });
+    await page.goto(`/tasks/${emptied}`);
+    await uploadsReady(page);
+    await expect(place(page)).toContainText(/Handed in without files\. .+ [ap]m1 left out/);
+    await openLeftOut(page);
+    await expect(leftOutFile(page, "wrong.mp4")).toContainText(/4\.8 MB · .+ · left out by /);
+  });
 });
 
-test.describe("the Crew primary, uploading", () => {
+test.describe("adding files (fake Google)", () => {
   test.use({ storageState: storageStateFor("staff") });
 
-  test("moving around MaxOff keeps an upload going; back on the task, the card shows it (fake Google)", async ({
+  /** The task open on its page, the fake Drive connected. */
+  async function openTask(page: Page, info: TestInfo, title: string): Promise<string> {
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}${title}`);
+    await started(taskId);
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    return taskId;
+  }
+
+  test("moving around MaxOff keeps an upload going; back on the task, its row shows it", async ({
     page,
   }, info) => {
     await driveRow("connected");
@@ -412,141 +885,114 @@ test.describe("the Crew primary, uploading", () => {
     });
 
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    await expect(card(page).locator('[data-slot="handin-add"]')).toBeVisible();
+    await uploadsReady(page);
     // A marker that a full reload would wipe.
     await page.evaluate(() => {
       (window as unknown as { __stay?: boolean }).__stay = true;
     });
-    await card(page)
-      .locator('[data-slot="handin-file-input"]')
-      .setInputFiles({
-        name: "long-take.mov",
-        mimeType: "video/quicktime",
-        buffer: Buffer.alloc(size, 7),
-      });
+    await addFiles(page, [{ name: "long-take.mov", bytes: size }]);
     await sawFirst;
-    await expect(card(page).locator('[data-slot="handin-keep-open"]')).toBeVisible();
+    await expect(place(page).locator('[data-slot="uploads-keep-open"]')).toHaveText(
+      "Keep MaxOff open until it's in.",
+    );
 
     // Away to another screen inside MaxOff (a client navigation, the app's own link), then the
     // held chunk goes through.
     await page.locator('a[href="/my-day"]:visible').first().click();
     await expect(page).toHaveURL(/\/my-day$/);
+    // Closing MaxOff would stop it, on this screen as on the task: the browser asks first.
+    const closingAsks = () =>
+      page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+    expect(await closingAsks()).toBe(true);
     release();
     await expect.poll(() => finished, { message: "the upload finished while away" }).toBe(true);
     expect(received).toBe(size);
+    expect(await closingAsks()).toBe(false);
 
-    // Back on the task (history back, still a client navigation): the card re-attaches to the
-    // running engine and shows the file.
+    // Back on the task (history back, still a client navigation): the card finds the running engine
+    // again and shows the file.
     await page.goBack();
-    await taskReady(page);
-    await expect(
-      card(page).locator('[data-slot="handin-local-file"]', { hasText: "long-take.mov" }),
-    ).toHaveAttribute("data-state", "done");
+    await uploadsReady(page);
+    await expect(fileRow(page, "long-take.mov")).toHaveAttribute("data-state", "in");
     expect(await page.evaluate(() => (window as unknown as { __stay?: boolean }).__stay)).toBe(
       true,
     );
   });
-});
 
-// =============================================================================================
-// Owner 18 Dec 2026 (ADR-0010 amendment; WORKFLOWS §5C): Leave out frees the space, one task
-// folder with "v‹n› - ‹name›", the files to redo, "Earlier versions". Against the fake Google
-// (e2e/fake-google.ts): real sessions, real trash and moves, and refusals to retry.
-// =============================================================================================
-
-const FAKE_ACCOUNT = "fake-account";
-
-async function fakeGoogle(path: string): Promise<unknown> {
-  const response = await fetch(`${FAKE_GOOGLE_URL}/__fake/${path}`);
-  return response.json();
-}
-
-type FakeFile = { id: string; name: string; size: number; trashed: boolean; parents: string[] };
-type FakeDriveState = {
-  cancelled: string[];
-  sessions: { name: string; done: boolean }[];
-  files: FakeFile[];
-};
-
-const fakeState = () => fakeGoogle("state") as Promise<FakeDriveState>;
-const fakeFile = async (name: string) => (await fakeState()).files.find((f) => f.name === name);
-
-/** The studio's Drive connected to the fake Google: a sealed refresh token and the root folder. */
-async function connectFakeDrive(): Promise<void> {
-  await fakeGoogle("reset");
-  const org = await orgId();
-  await serviceDelete("drive_folders?id=not.is.null");
-  await serviceDelete("drive_folder_claims?account_sub=not.is.null");
-  await serviceDelete("drive_account?org_id=not.is.null");
-  await serviceInsert("drive_account", {
-    org_id: org,
-    google_email: "test-drive@example.com",
-    google_sub: FAKE_ACCOUNT,
-    refresh_token_encrypted: await encryptToken("fake-refresh", E2E_DRIVE_TOKEN_KEY),
-    state: "connected",
-    connected_by: await memberIdOf(owner.email),
-    connected_at: systemClock().toISOString(),
-    quota_total_bytes: 2_000_000_000_000,
-    quota_used_bytes: 1_000_000_000_000,
-    quota_checked_at: systemClock().toISOString(),
-  });
-  await serviceInsert("drive_folders", {
-    org_id: org,
-    account_sub: FAKE_ACCOUNT,
-    kind: "root",
-    drive_folder_id: "fake-root",
-    name: "MaxOff",
-  });
-}
-
-/** Adds files through the Hand-in panel's own picker and waits until each says In Drive. */
-async function addThroughPanel(page: Page, files: { name: string; bytes: number }[]) {
-  const input = card(page).locator('[data-slot="handin-file-input"]');
-  await expect(input).toHaveCount(1);
-  await input.setInputFiles(
-    files.map((file) => ({
-      name: file.name,
-      mimeType: "image/jpeg",
-      buffer: Buffer.alloc(file.bytes, file.name.length),
-    })),
-  );
-}
-
-/**
- * The live channel never opens on this page. A notification's live event (this task's own "New
- * task" can arrive a second late) re-reads the page, and a re-read that lands as the file starts
- * swaps the local row for the server's: what these tests check is the local row itself.
- */
-async function withoutLiveUpdates(page: Page) {
-  await page.routeWebSocket(/\/realtime\/v1\//, () => {});
-}
-
-async function inDrive(page: Page, name: string) {
-  await expect(
-    card(page).locator('[data-slot="handin-file"]', { hasText: name }).first(),
-  ).toContainText("In Drive", { timeout: 20_000 });
-}
-
-test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
-  test.use({ storageState: storageStateFor("staff") });
-
-  test("one task folder, v1 - names; Leave out trashes, Put back restores, a refused trash is tried again", async ({
+  test("one row and one ✕ from the pick to Drive: notices re-read the page meanwhile, and no tap is lost", async ({
     page,
   }, info) => {
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}trash`);
-    await started(taskId);
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    const taskId = await openTask(page, info, "one row");
+    // Notices reach this page from here on.
+    await expect(page.locator("html")).toHaveAttribute("data-live", "on", { timeout: 20_000 });
+    const noticed = (body: string) =>
+      reRead(page, taskId, () =>
+        insertAs(USERS.admin.email, USERS.admin.password, "task_comments", {
+          task_id: taskId,
+          body,
+        }),
+      );
 
-    await addThroughPanel(page, [
+    // MaxOff's answer and the line are both slow, so every step of the way can be seen.
+    await fakeGoogle("slow/2000");
+    await fakeGoogle(`rate/${200 * 1024}`);
+    await addFiles(page, [{ name: "swap.mov", bytes: 6 * 1024 * 1024 }]);
+    const row = fileRow(page, "swap.mov");
+    await expect(row).toHaveCount(1);
+    const rows = await watchRows(page, "swap.mov");
+    const picked = (await leaveButton(page, "swap.mov").elementHandle())!;
+    /** The very element that came with the pick: one put in its place would lose a tap on it. */
+    const same = async () =>
+      picked.evaluate(
+        (first, now) => first === now && first.isConnected,
+        await leaveButton(page, "swap.mov").elementHandle(),
+      );
+
+    // A notice before MaxOff has answered for the file, then the answer itself.
+    await expect(row).not.toHaveAttribute("data-known", /.*/);
+    await noticed("Is the end card in?");
+    expect(await same()).toBe(true);
+    await fakeGoogle("slow/0");
+    await expect(row).toHaveAttribute("data-known", "");
+    expect(await same()).toBe(true);
+
+    // On its way: now the page's own read has the file too, and it is the same row.
+    await expect(row).toContainText(/Uploading \d+%/);
+    await noticed("And the music?");
+    await expect(row).toContainText(/Uploading \d+%/);
+    expect(await same()).toBe(true);
+
+    // A finger on ✕ while the page re-reads itself: the tap still counts.
+    const at = (await picked.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await noticed("Send it when you can.");
+    await page.mouse.up();
+    await expect(question(page, "swap.mov")).toContainText(
+      "It won't be handed in. You can add it again.",
+    );
+    await question(page, "swap.mov").getByRole("button", { name: "Keep it" }).click();
+    await expect(question(page, "swap.mov")).toBeHidden();
+
+    // In Drive, then read again by the page: the same row to the end, never two and never none.
+    await reRead(page, taskId, async () => {
+      await fakeGoogle("rate/0");
+      await inDrive(page, "swap.mov");
+    });
+    expect(await same()).toBe(true);
+    expect(await rows()).toEqual({ fewest: 1, most: 1 });
+  });
+
+  test("one task folder, v1 - names; ✕ trashes, Put back restores, a refused trash is tried again", async ({
+    page,
+  }, info) => {
+    const taskId = await openTask(page, info, "trash");
+    await addFiles(page, [
       { name: "photo1.jpg", bytes: 1200 },
       { name: "photo2.jpg", bytes: 1300 },
     ]);
-    await inDrive(page, "v1 - photo1.jpg");
-    await inDrive(page, "v1 - photo2.jpg");
+    await inDrive(page, "photo1.jpg");
+    await inDrive(page, "photo2.jpg");
     // One task folder: the files sit straight in it, named with their version; no v1 folder.
     const state = await fakeState();
     expect(state.files.map((f) => f.name)).toEqual(
@@ -557,47 +1003,38 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     const two = await fakeFile("v1 - photo2.jpg");
     expect(one?.parents).toEqual(two?.parents);
 
-    // Leave out a file in Drive: a red confirm, then Drive's trash.
-    const row = card(page).locator('[data-slot="handin-file"]', { hasText: "v1 - photo2.jpg" });
-    await row.getByRole("button", { name: "Leave out v1 - photo2.jpg" }).click();
-    const confirm = page.getByRole("alertdialog", { name: "Leave out v1 - photo2.jpg?" });
-    await expect(confirm).toContainText("moves to Drive's trash");
-    await confirm.getByRole("button", { name: "Move to trash" }).click();
-    await expect(
-      page.locator("[data-sonner-toast]", {
-        hasText: "Moved to Drive's trash. It can be restored there for 30 days.",
-      }),
-    ).toBeVisible();
-    await expect.poll(async () => (await fakeFile("v1 - photo2.jpg"))?.trashed).toBe(true);
+    // Left out: Drive's trash, and Put back is on the message itself.
+    await leaveOut(page, "photo2.jpg");
+    const said = toastSaying(page, "Moved to Drive's trash");
+    await expect(said).toBeVisible();
+    await expect.poll(() => trashed("v1 - photo2.jpg")).toBe(true);
+    await said.getByRole("button", { name: "Put back" }).click();
+    await expect.poll(() => trashed("v1 - photo2.jpg")).toBe(false);
+    await inDrive(page, "photo2.jpg");
 
-    // Put back, from the left-out list.
-    await card(page).locator('[data-slot="handin-show-all"]').click();
-    const left = card(page).locator('[data-slot="handin-file"]', { hasText: "v1 - photo2.jpg" });
-    await expect(left.locator('[data-slot="handin-file-note"]')).toHaveText(
-      "Moved to Drive's trash. It can be restored there for 30 days.",
-    );
+    // And in the panel, until the task is marked done.
+    await leaveOut(page, "photo2.jpg");
+    await expect.poll(() => trashed("v1 - photo2.jpg")).toBe(true);
+    await openLeftOut(page);
+    const left = leftOutFile(page, "v1 - photo2.jpg");
+    const note = left.locator('[data-slot="row-note"]');
+    await expect(note).toHaveText("In Drive's trash, where it can be restored for 30 days.");
     await left.getByRole("button", { name: "Put back v1 - photo2.jpg" }).click();
-    await expect.poll(async () => (await fakeFile("v1 - photo2.jpg"))?.trashed).toBe(false);
-    await inDrive(page, "v1 - photo2.jpg");
+    await expect.poll(() => trashed("v1 - photo2.jpg")).toBe(false);
+    await expect(panelRow(page, "v1 - photo2.jpg")).toBeVisible();
+    await closePanel(page);
 
-    // Drive refuses the next trash: the file is kept, the row says so, Try again trashes it.
+    // Drive refuses the next trash: the file is left out, its row says what is owed, Try again does it.
     await fakeGoogle("patch-fail/1");
-    const again = card(page).locator('[data-slot="handin-file"]', { hasText: "v1 - photo2.jpg" });
-    await again.getByRole("button", { name: "Leave out v1 - photo2.jpg" }).click();
-    await page
-      .getByRole("alertdialog", { name: "Leave out v1 - photo2.jpg?" })
-      .getByRole("button", { name: "Move to trash" })
-      .click();
-    await expect(page.getByText(/Drive didn't move it to the trash/).first()).toBeVisible();
-    expect((await fakeFile("v1 - photo2.jpg"))?.trashed).toBe(false);
-    const failed = card(page).locator('[data-slot="handin-file"]:visible', {
-      hasText: "v1 - photo2.jpg",
-    });
-    await expect(failed.locator('[data-slot="handin-file-note"]')).toHaveText(
-      "Drive didn't move it to the trash yet.",
-    );
-    await failed.getByRole("button", { name: "Try again for v1 - photo2.jpg" }).click();
-    await expect.poll(async () => (await fakeFile("v1 - photo2.jpg"))?.trashed).toBe(true);
+    await leaveOut(page, "photo2.jpg");
+    await expect(
+      toastSaying(page, "Drive didn't move it to the trash. Try again on the file."),
+    ).toBeVisible();
+    expect(await trashed("v1 - photo2.jpg")).toBe(false);
+    await openLeftOut(page);
+    await expect(note).toHaveText("Drive didn't move it to the trash yet.");
+    await left.getByRole("button", { name: "Try again: v1 - photo2.jpg" }).click();
+    await expect.poll(() => trashed("v1 - photo2.jpg")).toBe(true);
     const [record] = await serviceSelect<{
       state: string;
       trashed_at: string | null;
@@ -605,524 +1042,137 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     }>(`handin_files?task_id=eq.${taskId}&name=eq.photo2.jpg&select=state,trashed_at,cleanup`);
     expect(record).toMatchObject({ state: "left_out", cleanup: null });
     expect(record?.trashed_at).not.toBeNull();
-    expect((await fakeState()).files.find((f) => f.name === "v1 - photo1.jpg")?.trashed).toBe(
-      false,
-    );
+    expect(await trashed("v1 - photo1.jpg")).toBe(false);
   });
 
-  test("Leave out while uploading stops it at once: the session is cancelled, nothing is kept, it never starts again", async ({
+  test("left out here and put back from another device: it shows here again", async ({
+    page,
+    context,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const taskId = await openTask(page, info, "elsewhere");
+    await expect(page.locator("html")).toHaveAttribute("data-live", "on", { timeout: 20_000 });
+    await addFiles(page, [{ name: "shared.jpg", bytes: 1250 }]);
+    await inDrive(page, "shared.jpg");
+    await leaveOut(page, "shared.jpg");
+    await expect(leftOutRow(page)).toHaveText("1 left out");
+
+    const other = await context.newPage();
+    await other.goto(`/tasks/${taskId}`);
+    await uploadsReady(other);
+    await openLeftOut(other);
+    await leftOutFile(other, "shared.jpg")
+      .getByRole("button", { name: /^Put back/ })
+      .click();
+    await expect.poll(() => trashed("v1 - shared.jpg")).toBe(false);
+    await other.close();
+
+    await reRead(page, taskId, () =>
+      insertAs(USERS.admin.email, USERS.admin.password, "task_comments", {
+        task_id: taskId,
+        body: "It was the right one.",
+      }),
+    );
+    await inDrive(page, "shared.jpg");
+    await expect(leftOutRow(page)).toHaveCount(0);
+  });
+
+  test("Leave out that never reached MaxOff: the question says so, and Keep it means the file goes on", async ({
     page,
   }, info) => {
-    test.skip(
-      (page.viewportSize()?.width ?? 0) < 768,
-      "once, at 1280: the same calls at every width",
-    );
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}cancel`);
-    await started(taskId);
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    // A slow line: the 6 MB file is still on its way when it is left out.
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const taskId = await openTask(page, info, "keep it");
     await fakeGoogle(`rate/${200 * 1024}`);
-    await addThroughPanel(page, [{ name: "big.jpg", bytes: 6 * 1024 * 1024 }]);
+    await addFiles(page, [{ name: "keep.mov", bytes: 6 * 1024 * 1024 }]);
+    await expect(fileRow(page, "keep.mov")).toContainText(/Uploading \d+%/);
+    // The connection drops under the tap's own call.
+    const back = await cutOff(page, "**/tasks/**", (route) =>
+      route.request().headers()["next-action"] ? route.abort() : route.fallback(),
+    );
+    await leaveButton(page, "keep.mov").click();
+    await question(page, "keep.mov").getByRole("button", { name: "Leave it out" }).click();
+    await expect(question(page, "keep.mov").getByRole("alert")).toBeVisible();
+    back();
+    await question(page, "keep.mov").getByRole("button", { name: "Keep it" }).click();
+    await expect(question(page, "keep.mov")).toBeHidden();
+    await expect(fileRow(page, "keep.mov")).toContainText(/Uploading|Starting|Waiting/);
+    await fakeGoogle("rate/0");
+    await inDrive(page, "keep.mov");
     await expect
-      .poll(async () => (await fakeState()).sessions.some((s) => s.name === "v1 - big.jpg"))
-      .toBe(true);
-    // Staying on the page (the owner's re-walk, 19 Dec: the adder's own row had no Leave out): the
-    // row on its way has its Leave out. Its session is open at Google before the answer reaches the
-    // page, so wait for the row to know its file (data-known): only then does Leave out confirm.
-    // Once the card lists the file "Uploading", the adder hides its own row (v4.7.0, one row per
-    // file) and the card's row carries the same Leave out, so either is the file's one row (CI run
-    // 50492976015 shard 13: a re-read before the tap left it waiting for a row correctly gone).
-    const row = card(page)
-      .locator(
-        '[data-slot="handin-local-file"][data-state="uploading"][data-known], [data-slot="handin-file"][data-state="uploading"]',
-        { hasText: "big.jpg" },
+      .poll(() =>
+        serviceSelect<{ state: string }>(`handin_files?task_id=eq.${taskId}&select=state`),
       )
-      .filter({ visible: true });
-    await row.getByRole("button", { name: /^Leave out (v1 - )?big\.jpg$/ }).click();
-    const confirm = page.getByRole("alertdialog", { name: /Leave out/ });
-    await expect(confirm).toContainText("If it already reached Drive, it goes to Drive's trash");
-    // One row for the file at every moment (the Owner's re-check, 19 Dec 2026: for about 1.5 s it
-    // showed twice, "Uploading" and "Left out"): counted on every frame for 3 s from the tap.
-    const most = page.evaluate(async () => {
-      const rows = () =>
-        [
-          ...document.querySelectorAll(
-            '[data-slot="handin-local-file"], [data-slot="handin-file"]',
-          ),
-        ].filter((row) => row.textContent?.includes("big.jpg") && row.checkVisibility()).length;
-      let highest = 0;
-      const end = performance.now() + 3000;
-      while (performance.now() < end) {
-        highest = Math.max(highest, rows());
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-      }
-      return highest;
-    });
-    await confirm.getByRole("button", { name: "Stop and leave out" }).click();
-    expect(await most).toBeLessThanOrEqual(1);
+      .toEqual([{ state: "done" }]);
+  });
+
+  test("✕ while a file uploads: it goes with the tap, its session is cancelled, nothing is kept", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const taskId = await openTask(page, info, "cancel");
+    // A slow line: the small file lands first and the page re-reads, so the server lists the big one
+    // too (the Owner's re-check, 19 Dec 2026: it then showed twice for a moment).
+    await fakeGoogle(`rate/${200 * 1024}`);
+    await addFiles(page, [
+      { name: "small.jpg", bytes: 64 * 1024 },
+      { name: "big.jpg", bytes: 6 * 1024 * 1024 },
+    ]);
+    await inDrive(page, "small.jpg");
+    await expect(fileRow(page, "big.jpg")).toContainText("Uploading");
+    await leaveButton(page, "big.jpg").click();
+    const rows = await watchRows(page, "big.jpg");
+    // Google answers the server's stop slowly, as on a real line (it is asked three times): the page's
+    // next read comes late.
+    await fakeGoogle("slow/700");
+    await question(page, "big.jpg").getByRole("button", { name: "Leave it out" }).click();
+    // The row goes with the tap, not when the page re-reads it about 2 s later.
+    await expect(fileRow(page, "big.jpg")).toHaveCount(0, { timeout: 500 });
+    await expect(question(page, "big.jpg")).toBeHidden();
+    await fakeGoogle("slow/0");
     await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - big.jpg");
     await fakeGoogle("rate/0");
+    await expect(leftOutRow(page)).toHaveText("1 left out");
+    expect((await rows()).most).toBe(1);
+
     // Nothing kept, and the engine never opened a second session for it.
     await page.waitForTimeout(1500);
     const after = await fakeState();
     expect(after.files.some((f) => f.name.includes("big.jpg"))).toBe(false);
     expect(after.sessions.filter((s) => s.name === "v1 - big.jpg")).toHaveLength(0);
-    const rows = await serviceSelect<{ state: string; cleanup: string | null }>(
-      `handin_files?task_id=eq.${taskId}&select=state,cleanup`,
-    );
-    expect(rows).toEqual([{ state: "left_out", cleanup: null }]);
-    // Out of the list being sent, and counted as left out (F4).
-    await expect(
-      card(page).locator('[data-slot="handin-local-file"]', { hasText: "big.jpg" }),
-    ).toHaveCount(0);
-    await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
+    const read = () =>
+      serviceSelect<{ id: string; state: string; cleanup: string | null }>(
+        `handin_files?task_id=eq.${taskId}&name=eq.big.jpg&select=id,state,cleanup`,
+      );
+    const [record] = await read();
+    expect(record).toMatchObject({ state: "left_out", cleanup: null });
     // A finish call that still arrives changes nothing in Drive.
-    const [left] = await serviceSelect<{ id: string }>(
-      `handin_files?task_id=eq.${taskId}&select=id`,
-    );
-    const folder = (await fakeState()).files.find((f) => f.id.startsWith("folder-"));
+    const folder = after.files.find((f) => f.id.startsWith("folder-"));
     const late = await page.request.post("/api/handin/finish", {
-      data: { fileId: left!.id, driveFileId: folder!.id, localMd5: null },
+      data: { fileId: record!.id, driveFileId: folder!.id, localMd5: null },
       headers: { origin: new URL(page.url()).origin },
     });
     expect(await late.json()).toMatchObject({ ok: true, data: { state: "failed" } });
     expect((await fakeState()).files.filter((f) => f.trashed)).toEqual([]);
-  });
 
-  test("a refused Put back can be tapped again; a file gone from Drive stays left out, says so, and the task is marked done without it", async ({
-    page,
-  }, info) => {
-    test.skip((page.viewportSize()?.width ?? 0) < 768, "once, at 1280");
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}emptied`);
-    await started(taskId);
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    await addThroughPanel(page, [
-      { name: "kept.jpg", bytes: 1400 },
-      { name: "gone.jpg", bytes: 1500 },
-    ]);
-    await inDrive(page, "v1 - kept.jpg");
-    await inDrive(page, "v1 - gone.jpg");
-    const row = card(page).locator('[data-slot="handin-file"]:visible', {
-      hasText: "v1 - gone.jpg",
-    });
-    const leaveOut = async () => {
-      await row.getByRole("button", { name: "Leave out v1 - gone.jpg" }).click();
-      await page
-        .getByRole("alertdialog", { name: "Leave out v1 - gone.jpg?" })
-        .getByRole("button", { name: "Move to trash" })
-        .click();
-      await expect.poll(async () => (await fakeFile("v1 - gone.jpg"))?.trashed).toBe(true);
-    };
-    const note = row.locator('[data-slot="handin-file-note"]');
-    const putBack = row.getByRole("button", { name: "Put back v1 - gone.jpg" });
-    const toast = (text: string) => page.locator("[data-sonner-toast]", { hasText: text });
-
-    // Drive refuses once: nothing changed, and Put back is still there.
-    await leaveOut();
-    await card(page).locator('[data-slot="handin-show-all"]').click();
-    await fakeGoogle("patch-fail/1");
-    await putBack.click();
-    await expect(toast("Tap Put back to try again.")).toBeVisible();
-    await expect(note).toHaveText("Drive didn't put it back.");
-    await putBack.click();
-    await expect.poll(async () => (await fakeFile("v1 - gone.jpg"))?.trashed).toBe(false);
-    await inDrive(page, "v1 - gone.jpg");
-
-    // Left out again, then somebody empties Drive's trash: there is nothing to put back.
-    await leaveOut();
-    await fakeGoogle(`remove/${(await fakeFile("v1 - gone.jpg"))!.id}`);
-    await expect(card(page).locator('[data-slot="handin-show-all"]')).toBeVisible();
-    if (!(await putBack.isVisible())) {
-      await card(page).locator('[data-slot="handin-show-all"]').click();
-    }
-    await putBack.click();
-    await expect(toast("is no longer in Drive, so it stays left out.")).toBeVisible();
-    await expect(note).toHaveText("No longer in Drive, so it stays left out.");
-    await expect(row.getByRole("button")).toHaveCount(0);
-
-    // Added again on the same page, as the message says: a new file of the version.
-    await expect(card(page).locator('[data-slot="handin-progress"]')).toContainText("1 of 1");
-    await addThroughPanel(page, [{ name: "gone.jpg", bytes: 1500 }]);
-    await inDrive(page, "v1 - gone (2).jpg");
-    await expect(card(page).locator('[data-slot="handin-progress"]')).toContainText("2 of 2");
-    await expect(note).toHaveText("No longer in Drive, so it stays left out.");
-
-    // And the task is marked done with the two files that are there.
-    await page.getByRole("button", { name: "Mark done" }).first().click();
-    const done = page.getByRole("dialog", { name: "Mark done" });
-    await expect(done.locator('[data-slot="handin-done-line"]')).toContainText(
-      "Hand-in v1 · 2 files",
-    );
-    await done.getByRole("button", { name: "Mark done", exact: true }).click();
+    // The same file picked again is a new one of the version.
+    await addFiles(page, [{ name: "big.jpg", bytes: 6 * 1024 * 1024 }]);
+    await inDrive(page, "big.jpg");
     await expect
-      .poll(async () =>
-        serviceSelect<{ state: string }>(`tasks?id=eq.${taskId}&select=state`).then(
-          ([task]) => task?.state,
-        ),
-      )
-      .toBe("submitted");
+      .poll(async () => (await read()).map((one) => one.state).sort())
+      .toEqual(["done", "left_out"]);
   });
 
-  test("Google's daily limit: the files wait and start by themselves; one left out meanwhile never starts", async ({
+  test("✕ before MaxOff knows the file: it stops at once, with no question, and nothing is kept", async ({
     page,
   }, info) => {
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}limit`);
-    await started(taskId);
-    // The page's own clock, to move 15 minutes on without waiting for them.
-    await page.clock.install();
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    await fakeGoogle("daily-limit/on");
-    await addThroughPanel(page, [
-      { name: "one.jpg", bytes: 1600 },
-      { name: "two.jpg", bytes: 1700 },
-    ]);
-    const band = card(page).locator('[data-slot="handin-keep-open"]');
-    await expect(band).toHaveAttribute("data-hold", "daily_limit", { timeout: 15_000 });
-    await expect(band).toContainText(
-      "Paused by Google's daily upload limit. Keep MaxOff open: the files carry on by themselves when Google allows it.",
-    );
-    const waiting = (name: string) =>
-      card(page)
-        .locator('[data-slot="handin-local-file"]:visible, [data-slot="handin-file"]:visible', {
-          hasText: name,
-        })
-        .first();
-    await expect(waiting("one.jpg")).toContainText("Waiting");
-    await expect(waiting("two.jpg")).toContainText("Waiting");
-    await expectNoHorizontalScroll(page);
-    // Still part of the hand-in: Mark done waits for them, as for any file on its way.
-    const rows = await serviceSelect<{ state: string }>(
-      `handin_files?task_id=eq.${taskId}&select=state`,
-    );
-    expect(new Set(rows.map((row) => row.state))).toEqual(new Set(["uploading"]));
-
-    // One is left out while it waits.
-    await waiting("two.jpg")
-      .getByRole("button", { name: /^Leave out (v1 - )?two\.jpg$/ })
-      .click();
-    await page
-      .getByRole("alertdialog", { name: /Leave out/ })
-      .getByRole("button", { name: "Stop and leave out" })
-      .click();
-    await expect
-      .poll(async () =>
-        serviceSelect<{ state: string }>(
-          `handin_files?task_id=eq.${taskId}&name=eq.two.jpg&select=state`,
-        ).then(([row]) => row?.state),
-      )
-      .toBe("left_out");
-
-    // Google allows it again; 15 minutes later the page asks by itself.
-    await fakeGoogle("daily-limit/off");
-    await page.clock.fastForward("15:30");
-    await inDrive(page, "one.jpg");
-    await expect(band).toHaveCount(0);
-    const state = await fakeState();
-    expect(state.files.map((file) => file.name).filter((name) => /one|two/.test(name))).toEqual([
-      "v1 - one.jpg",
-    ]);
-  });
-
-  /** A task's recorded files, in the order they were added. */
-  const recorded = (taskId: string) =>
-    serviceSelect<{ id: string; name: string; state: string }>(
-      `handin_files?task_id=eq.${taskId}&select=id,name,state&order=created_at,name`,
-    );
-  /**
-   * How each stands. Asked until it is so where a file was sent: the page says "In Drive" as soon as
-   * Google has the file, and the server hears it a moment later.
-   */
-  const states = async (taskId: string) =>
-    (await recorded(taskId)).map((file) => `${file.name} ${file.state}`);
-  /** The hand-in files the fake Drive holds (its folders have other names). */
-  const driveNames = async () =>
-    (await fakeState()).files.map((file) => file.name).filter((name) => name.startsWith("v1 - "));
-
-  test("a file left out on another device while it waits for Google stays out; chosen again, it goes", async ({
-    page,
-  }, info) => {
-    test.skip(
-      (page.viewportSize()?.width ?? 0) < 768,
-      "once, at 1280: the same calls at every width",
-    );
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}elsewhere`);
-    await started(taskId);
-    await page.clock.install();
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    await fakeGoogle("daily-limit/on");
-    await addThroughPanel(page, [
-      { name: "stays-out.jpg", bytes: 1600 },
-      { name: "again.jpg", bytes: 1700 },
-    ]);
-    const band = card(page).locator('[data-slot="handin-keep-open"]');
-    await expect(band).toHaveAttribute("data-hold", "daily_limit", { timeout: 15_000 });
-    await expect.poll(async () => (await recorded(taskId)).length).toBe(2);
-    for (const { id } of await recorded(taskId)) {
-      await rpcAs(staff.email, staff.password, "handin_file_left_out", { p_file_id: id });
-    }
-
-    // Back on this device, the page reads it, and one of the two is chosen again.
-    await page.clock.fastForward("00:31");
-    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("2 left out");
-    await addThroughPanel(page, [{ name: "again.jpg", bytes: 1700 }]);
-
-    await fakeGoogle("daily-limit/off");
-    await page.clock.fastForward("15:30");
-    // A new file of the version, so with a name of its own.
-    await inDrive(page, "again (2).jpg");
-    await expect(band).toHaveCount(0);
-    expect(await driveNames()).toEqual(["v1 - again (2).jpg"]);
-    await expect
-      .poll(async () => (await states(taskId)).sort())
-      .toEqual(["again.jpg done", "again.jpg left_out", "stays-out.jpg left_out"]);
-  });
-
-  test("left out as it asks Google once more after a wait: it stays out", async ({
-    page,
-  }, info) => {
-    test.skip(
-      (page.viewportSize()?.width ?? 0) < 768,
-      "once, at 1280: the same calls at every width",
-    );
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}asks again`);
-    await started(taskId);
-    await page.clock.install();
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    await fakeGoogle("daily-limit/on");
-    await addThroughPanel(page, [{ name: "late.jpg", bytes: 1600 }]);
-    const band = card(page).locator('[data-slot="handin-keep-open"]');
-    await expect(band).toHaveAttribute("data-hold", "daily_limit", { timeout: 15_000 });
-
-    // It asks again by itself. Google still takes nothing, and that answer is on its way…
-    let deliver!: () => void;
-    const delivered = new Promise<void>((resolve) => (deliver = resolve));
-    let asked!: () => void;
-    const asking = new Promise<void>((resolve) => (asked = resolve));
-    await page.route("**/api/handin/start", async (route) => {
-      const response = await route.fetch();
-      asked();
-      await delivered;
-      await route.fulfill({ response });
-    });
-    await page.clock.fastForward("15:30");
-    await asking;
-    // …as the person leaves the file out.
-    await card(page)
-      .getByRole("button", { name: /^Leave out (v1 - )?late\.jpg$/ })
-      .first()
-      .click();
-    await page
-      .getByRole("alertdialog", { name: /Leave out/ })
-      .getByRole("button", { name: "Stop and leave out" })
-      .click();
-    await expect.poll(async () => (await recorded(taskId))[0]?.state).toBe("left_out");
-    const answer = page.waitForResponse("**/api/handin/start");
-    deliver();
-    await (await answer).finished();
-
-    // An hour later Google allows it, and another file goes: the one left out doesn't.
-    await fakeGoogle("daily-limit/off");
-    await page.clock.fastForward("01:00:30");
-    await addThroughPanel(page, [{ name: "next.jpg", bytes: 1700 }]);
-    await inDrive(page, "next.jpg");
-    await expect(band).toHaveCount(0);
-    expect(await driveNames()).toEqual(["v1 - next.jpg"]);
-    await expect.poll(() => states(taskId)).toEqual(["late.jpg left_out", "next.jpg done"]);
-  });
-
-  test("left out on another device in the middle of its upload: it stops and stays out", async ({
-    page,
-    browser,
-  }, info) => {
-    test.skip(
-      (page.viewportSize()?.width ?? 0) < 768,
-      "once, at 1280: the same calls at every width",
-    );
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}half way`);
-    await started(taskId);
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    // A slow line, and a file of two chunks: the first is on its way when the file is left out.
-    await fakeGoogle(`rate/${200 * 1024}`);
-    await addThroughPanel(page, [{ name: "half.jpg", bytes: 9 * 1024 * 1024 }]);
-    await expect
-      .poll(async () => (await fakeState()).sessions.some((s) => s.name === "v1 - half.jpg"))
-      .toBe(true);
-
-    const otherDevice = await browser.newContext({ storageState: storageStateFor("staff") });
-    const other = await otherDevice.newPage();
-    await other.goto(`/tasks/${taskId}`);
-    await taskReady(other);
-    await card(other).getByRole("button", { name: "Leave out v1 - half.jpg" }).click();
-    await other
-      .getByRole("alertdialog", { name: /Leave out/ })
-      .getByRole("button", { name: "Stop and leave out" })
-      .click();
-    await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - half.jpg");
-    await otherDevice.close();
-    await fakeGoogle("rate/0");
-
-    // Here the next chunk finds its session gone: the page asks for the file again, and hears that
-    // it was left out.
-    await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out", {
-      timeout: 20_000,
-    });
-    await expect(card(page).locator('[data-slot="handin-keep-open"]')).toHaveCount(0);
-    expect(await driveNames()).toEqual([]);
-    expect(await states(taskId)).toEqual(["half.jpg left_out"]);
-  });
-
-  test("Leave out from the list's own Uploading row: the file shows once at every moment, then counts as left out", async ({
-    page,
-  }, info) => {
-    test.skip(
-      (page.viewportSize()?.width ?? 0) < 768,
-      "once, at 1280: the same calls at every width",
-    );
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}listed`);
-    await started(taskId);
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    // A slow line: the small file lands first and the page re-reads, so the list shows the big one
-    // "Uploading" (the Owner's re-check, 19 Dec 2026, where it then showed twice for a moment).
-    await fakeGoogle(`rate/${200 * 1024}`);
-    await addThroughPanel(page, [
-      { name: "small.jpg", bytes: 64 * 1024 },
-      { name: "big.jpg", bytes: 6 * 1024 * 1024 },
-    ]);
-    const listed = card(page).locator('[data-slot="handin-file"]', { hasText: "big.jpg" });
-    await expect(listed).toContainText("Uploading", { timeout: 20_000 });
-    await listed.getByRole("button", { name: "Leave out v1 - big.jpg" }).click();
-    const confirm = page.getByRole("alertdialog", { name: /Leave out/ });
-    await expect(confirm).toContainText("If it already reached Drive, it goes to Drive's trash");
-    const most = page.evaluate(async () => {
-      const rows = () =>
-        [
-          ...document.querySelectorAll(
-            '[data-slot="handin-local-file"], [data-slot="handin-file"]',
-          ),
-        ].filter((row) => row.textContent?.includes("big.jpg") && row.checkVisibility()).length;
-      let highest = 0;
-      const end = performance.now() + 3000;
-      while (performance.now() < end) {
-        highest = Math.max(highest, rows());
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-      }
-      return highest;
-    });
-    // Google answers the server's stop slowly, as on a real line: the page's re-read comes late.
-    await fakeGoogle("slow/1500");
-    await confirm.getByRole("button", { name: "Stop and leave out" }).click();
-    // The row says "Left out" from the tap, not when the page re-reads it about 2 s later (the
-    // Owner's re-check, 19 Dec 2026).
-    await expect(
-      listed.locator('[data-status] [data-slot="status-badge-label"]').first(),
-    ).toHaveText("Left out", {
-      timeout: 500,
-    });
-    // And its Leave out goes with it (the Owner's check, 19 Dec 2026: it stayed about 1.8 s).
-    // (The element itself: the open confirm hides the page from the accessibility tree.)
-    await expect(listed.locator('[data-slot="handin-leave-out"]')).toHaveCount(0, {
-      timeout: 500,
-    });
-    expect(await most).toBeLessThanOrEqual(1);
-    await fakeGoogle("slow/0");
-    await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - big.jpg");
-    await fakeGoogle("rate/0");
-    // Out of the list being sent (its "Left out" row waits folded under "1 left out").
-    await expect(
-      card(page)
-        .locator('[data-slot="handin-local-file"], [data-slot="handin-file"]', {
-          hasText: "big.jpg",
-        })
-        .filter({ visible: true }),
-    ).toHaveCount(0);
-    await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
-  });
-
-  test("the row's Leave out is one button from adding to sending: a tap as the server answers is never lost", async ({
-    page,
-  }, info) => {
-    test.skip(
-      (page.viewportSize()?.width ?? 0) < 768,
-      "once, at 1280: the same calls at every width",
-    );
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}onebutton`);
-    await started(taskId);
-    await withoutLiveUpdates(page);
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    // The start answer is on its way; the row's Leave out is already there.
-    await fakeGoogle("slow/1500");
-    await fakeGoogle(`rate/${200 * 1024}`);
-    await addThroughPanel(page, [{ name: "swap.jpg", bytes: 6 * 1024 * 1024 }]);
-    const early = card(page).locator('[data-slot="handin-local-file"]:not([data-known])', {
-      hasText: "swap.jpg",
-    });
-    const before = await early.getByRole("button", { name: "Leave out swap.jpg" }).elementHandle();
-    await fakeGoogle("slow/0");
-    const known = card(page).locator('[data-slot="handin-local-file"][data-known]', {
-      hasText: "swap.jpg",
-    });
-    await expect(known).toHaveCount(1);
-    // The same button, not a new one put in its place as the file id arrived (the Owner's check,
-    // 19 Dec 2026: a tap at that instant opened nothing).
-    const after = await known.getByRole("button", { name: "Leave out swap.jpg" }).elementHandle();
-    expect(await before!.evaluate((node, other) => node === other && node.isConnected, after)).toBe(
-      true,
-    );
-    // Known now: it asks first.
-    await known.getByRole("button", { name: "Leave out swap.jpg" }).click();
-    const confirm = page.getByRole("alertdialog", { name: /Leave out/ });
-    await confirm.getByRole("button", { name: "Stop and leave out" }).click();
-    await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - swap.jpg");
-    await fakeGoogle("rate/0");
-  });
-
-  test("Leave out before the file is known stops it at once, without a confirm: left out, nothing kept, no second session", async ({
-    page,
-  }, info) => {
-    test.skip(
-      (page.viewportSize()?.width ?? 0) < 768,
-      "once, at 1280: the same calls at every width",
-    );
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}early`);
-    await started(taskId);
-    await withoutLiveUpdates(page);
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    // A slow network: every Google call answers late, so the start answer is still on its way.
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const taskId = await openTask(page, info, "early");
+    // Every Google call answers late, so the start answer is still on its way.
     await fakeGoogle("slow/2500");
-    await addThroughPanel(page, [{ name: "early.jpg", bytes: 1024 * 1024 }]);
-    const row = card(page).locator('[data-slot="handin-local-file"]:not([data-known])', {
-      hasText: "early.jpg",
-    });
-    await row.getByRole("button", { name: "Leave out early.jpg" }).click();
-    // Nothing has been sent yet, so it stops at once: no confirm.
+    await addFiles(page, [{ name: "early.jpg", bytes: 1024 * 1024 }]);
+    await expect(fileRow(page, "early.jpg")).not.toHaveAttribute("data-known", /.*/);
+    await leaveButton(page, "early.jpg").click();
+    await expect(fileRow(page, "early.jpg")).toHaveCount(0);
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await fakeGoogle("slow/0");
     // The session the server was opening is left out too, then cancelled at Google.
@@ -1138,64 +1188,679 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     const after = await fakeState();
     expect(after.files.some((f) => f.name.includes("early.jpg"))).toBe(false);
     expect(after.sessions.filter((s) => s.name === "v1 - early.jpg")).toHaveLength(0);
+    await expect(leftOutRow(page)).toHaveText("1 left out");
+  });
+
+  test("no answer from MaxOff is no refusal: the file waits and goes by itself; a refused one has Try again", async ({
+    page,
+  }, info) => {
+    const taskId = await openTask(page, info, "again");
+    // The connection drops as the file is picked.
+    const back = await cutOff(page, "**/api/handin/start", (route) => route.abort());
+    await addFiles(page, [{ name: "patient.jpg", bytes: 1800 }]);
+    await expect(fileRow(page, "patient.jpg")).toContainText("Waiting");
+    back();
+    await inDrive(page, "patient.jpg");
+
+    // MaxOff says no for now: said in words, red, with Try again on the row.
+    const room = await cutOff(page, "**/api/handin/start", (route) =>
+      route.fulfill({ json: { ok: true, data: { kind: "refused", refused: "no_space" } } }),
+    );
+    await addFiles(page, [{ name: "refused.jpg", bytes: 1900 }]);
+    const refused = fileRow(page, "refused.jpg");
+    await expect(refused).toContainText(
+      "Not added · The studio's Drive is nearly full. The Owner has been told.",
+    );
+    await expectNoHorizontalScroll(page);
+    // MaxOff has no row for it: Mark done counts it all the same, from this device.
+    await page.getByRole("button", { name: "Mark done" }).first().click();
+    await expect(doneWindow(page).locator('[data-slot="uploads-done"]')).toHaveText(
+      /^1 file isn't in and won't be handed in\.1 file\d+(\.\d+)? KB$/,
+    );
+    await page.keyboard.press("Escape");
+    await expect(doneWindow(page)).toBeHidden();
+    room();
+    await refused.getByRole("button", { name: "Try again: refused.jpg" }).click();
+    await inDrive(page, "refused.jpg");
+    await expect
+      .poll(() =>
+        serviceSelect<{ name: string; state: string }>(
+          `handin_files?task_id=eq.${taskId}&select=name,state&order=name`,
+        ),
+      )
+      .toEqual([
+        { name: "patient.jpg", state: "done" },
+        { name: "refused.jpg", state: "done" },
+      ]);
+  });
+
+  test("signing out with files on their way: it is said first, and the next person never sends them", async ({
+    browser,
+  }, info) => {
+    // Its own sign-in: signing out would end the one the other stories share.
+    const context = await browser.newContext(info.project.use as object);
+    await context.clearCookies();
+    const page = await context.newPage();
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}shared laptop`);
+    await started(taskId);
+    // The page's own clock, to move minutes on without waiting for them.
+    await page.clock.install();
+    await signIn(page, staff.email, staff.password);
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    // Nothing starts yet: all of them wait on this device.
+    const back = await cutOff(page, "**/api/handin/start", (route) => route.abort());
+    await addFiles(page, [
+      { name: "mine-1.jpg", bytes: 1800 },
+      { name: "mine-2.jpg", bytes: 1900 },
+    ]);
+    await expect(fileRow(page, "mine-2.jpg")).toContainText("Waiting");
+    // Inside MaxOff, as a person moves: loading a page anew would end them.
+    await page.locator('a[href="/me"]:visible').first().click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Sign out of this device?" });
+    await expect(confirm.locator('[data-slot="logout-sending"]')).toHaveText(
+      "Your files are still uploading. Signing out stops them: add them again to finish.",
+    );
+    await confirm.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/login\?reason=signed_out$/);
+    back();
+    let asked = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/api/handin/")) asked += 1;
+    });
+    await page.getByLabel("Email").fill(USERS.admin.email);
+    await page.getByLabel("Password", { exact: true }).fill(USERS.admin.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+    // A file that waits asks again within a minute: three pass, and nothing does.
+    for (let minute = 0; minute < 3; minute += 1) {
+      await page.clock.fastForward("01:00");
+      await page.waitForTimeout(500);
+    }
+    expect(asked).toBe(0);
+    expect(await serviceSelect(`handin_files?task_id=eq.${taskId}&select=id`)).toEqual([]);
+    await context.close();
+  });
+
+  test("the signal drops just as a file gets in: the page isn't loaded again, and the rest goes on", async ({
+    page,
+    context,
+  }, info) => {
+    const taskId = await openTask(page, info, "signal");
+    // A full page load would wipe this, or ask first.
+    await page.evaluate(() => {
+      (window as unknown as { __stay?: boolean }).__stay = true;
+    });
+    const asked: string[] = [];
+    page.on("dialog", (dialog) => {
+      asked.push(dialog.type());
+      void dialog.dismiss().catch(() => undefined);
+    });
+    // The small one gets in, the big one is still on its way.
+    await fakeGoogle(`rate/${200 * 1024}`);
+    const settled = page.waitForResponse("**/api/handin/finish");
+    await addFiles(page, [
+      { name: "first.jpg", bytes: 64 * 1024 },
+      { name: "second.jpg", bytes: 2 * 1024 * 1024 },
+    ]);
+    await settled;
+    await context.setOffline(true);
+    // Longer than the page waits before it reads itself again after a file's end.
+    await page.waitForTimeout(3500);
+    await expect(fileRow(page, "second.jpg")).toContainText("Waiting for a connection");
+    await expect(fileRow(page, "first.jpg")).toContainText("In Drive");
+    await context.setOffline(false);
+    await fakeGoogle("rate/0");
+    await inDrive(page, "second.jpg");
+    expect(asked).toEqual([]);
+    expect(await page.evaluate(() => (window as unknown as { __stay?: boolean }).__stay)).toBe(
+      true,
+    );
+    await expect
+      .poll(() =>
+        serviceSelect<{ state: string }>(`handin_files?task_id=eq.${taskId}&select=state`),
+      )
+      .toEqual([{ state: "done" }, { state: "done" }]);
+  });
+
+  test("in Drive, another task, and back within seconds: the file is still on its task", async ({
+    page,
+  }, info) => {
+    const taskId = await openTask(page, info, "back soon");
+    const other = await handinTask(`${prefixOf(info)}other`);
+    await started(other);
+    await addFiles(page, [{ name: "quick.jpg", bytes: 2100 }]);
+    await inDrive(page, "quick.jpg");
+    // Away before the page has read itself again, then back to the page as it was.
+    await page.evaluate(
+      (path) =>
+        (
+          window as unknown as { next: { router: { push: (to: string) => void } } }
+        ).next.router.push(path),
+      `/tasks/${other}`,
+    );
+    await page.waitForURL(`**/tasks/${other}`);
+    await uploadsReady(page);
+    await expect(fileRow(page, "quick.jpg")).toHaveCount(0);
+    await page.goBack();
+    await page.waitForURL(`**/tasks/${taskId}`);
+    await uploadsReady(page);
+    await expect(fileRow(page, "quick.jpg")).toContainText("In Drive");
+  });
+
+  test("changes asked for, MaxOff never closed: the next version starts empty, and takes the same file again", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const taskId = await openTask(page, info, "second version");
+    await addFiles(page, [{ name: "first.jpg", bytes: 1600 }]);
+    await inDrive(page, "first.jpg");
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId, note: null });
+    await rpcAs(USERS.admin.email, USERS.admin.password, "task_review_files", {
+      p_task_id: taskId,
+      p_reason: "Once more",
+      p_file_ids: [],
+    });
+
+    // Away to another screen, and back to the task through the menu: nothing is loaded anew.
+    await page.locator('a[href="/my-day"]:visible').first().click();
+    await expect(page).toHaveURL(/\/my-day$/);
+    await page.locator('a[href="/tasks"]:visible').first().click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await page.locator(`a[href="/tasks/${taskId}"]:visible`).first().click();
+    await uploadsReady(page);
+    await expect(place(page)).toContainText("Once more");
+    // Version 1's file is behind its own row, and none of it stands on the new one.
+    await expect(fileRow(page, "first.jpg")).toHaveCount(0);
+    await addFiles(page, [{ name: "first.jpg", bytes: 1600 }]);
+    await inDrive(page, "first.jpg");
+    await expect
+      .poll(() =>
+        serviceSelect<{ version: number; state: string }>(
+          `handin_files?task_id=eq.${taskId}&select=version,state&order=version`,
+        ),
+      )
+      .toEqual([
+        { version: 1, state: "done" },
+        { version: 2, state: "done" },
+      ]);
+    expect(await fakeFile("v2 - first.jpg")).toBeDefined();
+  });
+
+  test("a colleague got the same file in first: said by name, and theirs is there", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const taskId = await openTask(page, info, "same file");
+    // Behind this page, which still says there is nothing.
+    await fileInDrive(taskId, "logo.png", 2300, USERS.admin.email);
+    await expect(fileRow(page, "logo.png")).toHaveCount(0);
+    await addFiles(page, [{ name: "logo.png", bytes: 2300 }]);
+    await expect(toastSaying(page, "logo.png is already in.")).toBeVisible();
+    await expect(fileRow(page, "logo.png")).toHaveAttribute("data-state", "in");
+    expect(
+      await serviceSelect<{ state: string }>(`handin_files?task_id=eq.${taskId}&select=state`),
+    ).toEqual([{ state: "done" }]);
+  });
+
+  test("damaged on the way: the row says so, and adding it again sends it again", async ({
+    page,
+  }, info) => {
+    const taskId = await openTask(page, info, "damaged");
+    await fakeGoogle(`damage/${encodeURIComponent("v1 - clip.mp4")}`);
+    await addFiles(page, [{ name: "clip.mp4", bytes: 5000 }]);
+    await expect(fileRow(page, "clip.mp4")).toContainText(
+      "Failed · It was damaged on the way. Add it again.",
+      { timeout: 15_000 },
+    );
+    await expectNoHorizontalScroll(page);
+    await addFiles(page, [{ name: "clip.mp4", bytes: 5000 }]);
+    await expect
+      .poll(
+        () =>
+          serviceSelect<{ state: string; failed_reason: string | null }>(
+            `handin_files?task_id=eq.${taskId}&select=state,failed_reason`,
+          ),
+        { timeout: 15_000 },
+      )
+      .toEqual([{ state: "done", failed_reason: null }]);
+    await inDrive(page, "clip.mp4");
+    await expect(page.locator("[data-sonner-toast]", { hasText: "already in" })).toHaveCount(0);
+    // The good one is in, and only then the damaged one goes to Drive's trash: its folder holds one file of that name.
+    const [kept] = await serviceSelect<{ drive_file_id: string }>(
+      `handin_files?task_id=eq.${taskId}&select=drive_file_id`,
+    );
+    await expect
+      .poll(async () => {
+        const { files } = await fakeState();
+        const folder = files.find((file) => file.id === kept!.drive_file_id)!.parents[0]!;
+        return files
+          .filter((file) => file.parents.includes(folder))
+          .map((file) => [file.name, file.trashed, file.id === kept!.drive_file_id]);
+      })
+      .toEqual([
+        ["v1 - clip.mp4", true, false],
+        ["v1 - clip.mp4", false, true],
+      ]);
+  });
+
+  test("a double tap on a waiting file's ✕ takes that one only, not the next that moved under it", async ({
+    page,
+  }, info) => {
+    await openTask(page, info, "double tap");
+    // Every Google call answers late, so MaxOff knows neither yet: ✕ asks nothing.
+    await fakeGoogle("slow/2500");
+    await addFiles(page, [
+      { name: "a-first.jpg", bytes: 2400 },
+      { name: "b-second.jpg", bytes: 2500 },
+    ]);
+    await expect(fileRow(page, "b-second.jpg")).toBeVisible();
+    await leaveButton(page, "a-first.jpg").dblclick();
+    await expect(fileRow(page, "a-first.jpg")).toHaveCount(0);
+    await fakeGoogle("slow/0");
+    await inDrive(page, "b-second.jpg");
+  });
+
+  test("more than six at once, and ✕ on one that was starting: the others wait their turn and all get in", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    test.slow();
+    const taskId = await openTask(page, info, "six");
+    await fakeGoogle("slow/1500");
+    const names = Array.from({ length: 8 }, (_, index) => `shot-${index + 1}.jpg`);
+    await addFiles(
+      page,
+      names.map((name, index) => ({ name, bytes: 3000 + index })),
+    );
+    await leaveButton(page, "shot-1.jpg").click();
+    const seen = await page.evaluateHandle(() => {
+      const found = { refused: false };
+      const look = () => {
+        if (
+          document.querySelector('[data-slot="uploads-list"]')?.textContent?.includes("Not added")
+        )
+          found.refused = true;
+        requestAnimationFrame(look);
+      };
+      look();
+      return found;
+    });
+    for (const name of names.slice(1)) {
+      await expect
+        .poll(
+          async () =>
+            (
+              await serviceSelect<{ state: string }>(
+                `handin_files?task_id=eq.${taskId}&name=eq.${name}&select=state`,
+              )
+            ).map((one) => one.state),
+          { timeout: 40_000, message: name },
+        )
+        .toEqual(["done"]);
+    }
+    expect(await seen.evaluate((found) => found.refused)).toBe(false);
+    await fakeGoogle("slow/0");
+    await expect(place(page).locator('[data-slot="uploads-keep-open"]')).toHaveCount(0);
+  });
+
+  test("a folder dropped on the page: every file in it, its hidden ones too", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "a phone has nothing to drop");
+    const taskId = await openTask(page, info, "drop");
+    const shoot = info.outputPath("Shoot day");
+    await mkdir(join(shoot, "Cam B"), { recursive: true });
+    await writeFile(join(shoot, "a-roll.mov"), Buffer.alloc(1500, 1));
+    await writeFile(join(shoot, "Cam B", "b-roll.mov"), Buffer.alloc(1600, 2));
+    await writeFile(join(shoot, ".DS_Store"), "x");
+    // One the computer won't hand over (a path too long, no right to it): the browser says so on asking.
+    await writeFile(join(shoot, "Cam B", "locked.mov"), "x");
+    await page.evaluate(() => {
+      const as = (entry: FileSystemEntry): FileSystemEntry => {
+        const { name, isFile, isDirectory } = entry;
+        if (name === "locked.mov") {
+          const file = (_: unknown, no: (error: DOMException) => void) =>
+            no(new DOMException("", "NotReadableError"));
+          return { name, isFile, isDirectory, file } as unknown as FileSystemEntry;
+        }
+        if (isFile) return entry;
+        const createReader = () => {
+          const reader = (entry as FileSystemDirectoryEntry).createReader();
+          return {
+            readEntries: (ok: (entries: FileSystemEntry[]) => void, no: () => void) =>
+              reader.readEntries((entries) => ok(entries.map(as)), no),
+          };
+        };
+        return { name, isFile, isDirectory, createReader } as unknown as FileSystemEntry;
+      };
+      const get = DataTransferItem.prototype.webkitGetAsEntry;
+      DataTransferItem.prototype.webkitGetAsEntry = function () {
+        const entry = get.call(this);
+        return entry && as(entry);
+      };
+    });
+
+    const cdp = await page.context().newCDPSession(page);
+    const drag = (type: "dragEnter" | "dragOver" | "drop") =>
+      cdp.send("Input.dispatchDragEvent", {
+        type,
+        x: 400,
+        y: 400,
+        data: { items: [], files: [shoot], dragOperationsMask: 1 },
+      });
+    await drag("dragEnter");
+    await drag("dragOver");
+    await expect(place(page).locator('[data-slot="uploads-drop"]')).toHaveText("Drop to upload");
+    await drag("drop");
+    await expect(place(page).locator('[data-slot="uploads-drop"]')).toHaveCount(0);
+    // Nothing of the team's own is left out by itself: whoever sees it is not to go takes it out.
+    for (const name of [".DS_Store", "a-roll.mov", "b-roll.mov"]) await inDrive(page, name);
     await expect(
-      card(page).locator('[data-slot="handin-local-file"]', { hasText: "early.jpg" }),
-    ).toHaveCount(0);
-    await expect(card(page).locator('[data-slot="handin-show-all"]')).toHaveText("1 left out");
+      toastSaying(page, "Couldn't read Cam B/locked.mov. Add it on its own."),
+    ).toBeVisible();
+    const rows = await serviceSelect<{ name: string; relative_path: string }>(
+      `handin_files?task_id=eq.${taskId}&select=name,relative_path&order=name`,
+    );
+    expect(rows).toHaveLength(3);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { name: ".DS_Store", relative_path: "Shoot day" },
+        { name: "a-roll.mov", relative_path: "Shoot day" },
+        { name: "b-roll.mov", relative_path: "Shoot day/Cam B" },
+      ]),
+    );
+  });
+
+  test("a refused Put back can be tapped again; a file gone from Drive stays left out, says so, and the task is marked done without it", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280");
+    const taskId = await openTask(page, info, "emptied");
+    await addFiles(page, [
+      { name: "kept.jpg", bytes: 1400 },
+      { name: "gone.jpg", bytes: 1500 },
+    ]);
+    await inDrive(page, "kept.jpg");
+    await inDrive(page, "gone.jpg");
+    const left = leftOutFile(page, "v1 - gone.jpg");
+    const note = left.locator('[data-slot="row-note"]');
+    const putBack = left.getByRole("button", { name: "Put back v1 - gone.jpg" });
+
+    // Drive refuses once: nothing changed, and Put back is still there.
+    await leaveOut(page, "gone.jpg");
+    await expect.poll(() => trashed("v1 - gone.jpg")).toBe(true);
+    await openLeftOut(page);
+    await fakeGoogle("patch-fail/1");
+    await putBack.click();
+    await expect(toastSaying(page, "Tap Put back to try again.")).toBeVisible();
+    await expect(note).toHaveText("Drive didn't put it back.");
+    await putBack.click();
+    await expect.poll(() => trashed("v1 - gone.jpg")).toBe(false);
+    await expect(panelRow(page, "v1 - gone.jpg")).toBeVisible();
+    await closePanel(page);
+
+    // Left out again, then somebody empties Drive's trash: there is nothing to put back.
+    await leaveOut(page, "gone.jpg");
+    await expect.poll(() => trashed("v1 - gone.jpg")).toBe(true);
+    await fakeGoogle(`remove/${(await fakeFile("v1 - gone.jpg"))!.id}`);
+    await openLeftOut(page);
+    await putBack.click();
+    await expect(toastSaying(page, "is no longer in Drive, so it stays left out.")).toBeVisible();
+    await expect(note).toHaveText("No longer in Drive, so it stays left out.");
+    await expect(left.getByRole("button")).toHaveCount(0);
+    await closePanel(page);
+
+    // Added again on the same page, as the message says: a new file of the version.
+    await addFiles(page, [{ name: "gone.jpg", bytes: 1500 }]);
+    await inDrive(page, "gone.jpg");
+    await expect.poll(() => trashed("v1 - gone (2).jpg")).toBe(false);
+    await expect(leftOutRow(page)).toHaveText("1 left out");
+
+    // And the task is marked done with the two files that are there.
+    await page.getByRole("button", { name: "Mark done" }).first().click();
+    await expect(doneWindow(page).locator('[data-slot="uploads-done"]')).toContainText("2 files");
+    await doneWindow(page).getByRole("button", { name: "Mark done", exact: true }).click();
+    await expect
+      .poll(async () =>
+        serviceSelect<{ state: string }>(`tasks?id=eq.${taskId}&select=state`).then(
+          ([task]) => task?.state,
+        ),
+      )
+      .toBe("submitted");
+    // Closed: nothing to add or leave out, and whoever looks for the button is told what to do.
+    await expect(place(page).locator('[data-slot="uploads-held"]')).toHaveText(
+      "To add more, ask for changes.",
+    );
+    await expect(place(page).getByRole("button", { name: /^(Add more|Leave out)/ })).toHaveCount(0);
+  });
+
+  test("Google's daily limit: the files wait and start by themselves; one left out meanwhile never starts", async ({
+    page,
+  }, info) => {
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}limit`);
+    await started(taskId);
+    // The page's own clock, to move 15 minutes on without waiting for them.
+    await page.clock.install();
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    await fakeGoogle("daily-limit/on");
+    await addFiles(page, [
+      { name: "one.jpg", bytes: 1600 },
+      { name: "two.jpg", bytes: 1700 },
+    ]);
+    const foot = place(page).locator('[data-slot="uploads-keep-open"]');
+    await expect(foot).toHaveText(
+      "Google's daily limit is reached. Keep MaxOff open: the files carry on by themselves. Or add them again later. 0 of 2 so far.",
+      { timeout: 15_000 },
+    );
+    // Read out as it changes: the words, never the count.
+    await expect(foot.getByRole("status")).toHaveText(
+      "Google's daily limit is reached. Keep MaxOff open: the files carry on by themselves. Or add them again later.",
+    );
+    await expect(fileRow(page, "one.jpg")).toContainText("Waiting");
+    await expect(fileRow(page, "two.jpg")).toContainText("Waiting");
+    await expectNoHorizontalScroll(page);
+    // On another device of theirs nothing carries on by itself: it says what to do.
+    const other = await page.context().newPage();
+    await other.goto(`/tasks/${taskId}`);
+    await expect(fileRow(other, "one.jpg")).toContainText(
+      "Waiting for Google · Add it again to carry on.",
+    );
+    await other.close();
+    // Still part of the version: Mark done waits for them, as for any file on its way.
+    const rows = await serviceSelect<{ state: string }>(
+      `handin_files?task_id=eq.${taskId}&select=state`,
+    );
+    expect(new Set(rows.map((row) => row.state))).toEqual(new Set(["uploading"]));
+
+    // One is left out while it waits.
+    await leaveOut(page, "two.jpg");
+    await expect
+      .poll(async () =>
+        serviceSelect<{ state: string }>(
+          `handin_files?task_id=eq.${taskId}&name=eq.two.jpg&select=state`,
+        ).then(([row]) => row?.state),
+      )
+      .toBe("left_out");
+
+    // Google allows it again; 15 minutes later the page asks by itself.
+    await fakeGoogle("daily-limit/off");
+    await page.clock.fastForward("15:30");
+    await inDrive(page, "one.jpg");
+    await expect(foot).toHaveCount(0);
+    const state = await fakeState();
+    expect(state.files.map((file) => file.name).filter((name) => /one|two/.test(name))).toEqual([
+      "v1 - one.jpg",
+    ]);
+  });
+
+  /** A task's recorded files, in the order they were added. */
+  const recorded = (taskId: string) =>
+    serviceSelect<{ id: string; name: string; state: string }>(
+      `handin_files?task_id=eq.${taskId}&select=id,name,state&order=created_at,name`,
+    );
+  const states = async (taskId: string) =>
+    (await recorded(taskId)).map((file) => `${file.name} ${file.state}`);
+  /** The task's files the fake Drive holds (its folders have other names). */
+  const driveNames = async () =>
+    (await fakeState()).files.map((file) => file.name).filter((name) => name.startsWith("v1 - "));
+
+  /** The task open with Google's daily limit on, and the page's own clock to move on by hand. */
+  async function openLimited(page: Page, info: TestInfo, title: string) {
+    await connectFakeDrive();
+    await removeTasksTitled(prefixOf(info));
+    const taskId = await handinTask(`${prefixOf(info)}${title}`);
+    await started(taskId);
+    await page.clock.install();
+    await page.goto(`/tasks/${taskId}`);
+    await uploadsReady(page);
+    await fakeGoogle("daily-limit/on");
+    return { taskId, foot: place(page).locator('[data-slot="uploads-keep-open"]') };
+  }
+
+  test("left out on another device while it waits for Google: it stops here too; picked again, it goes", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const { taskId, foot } = await openLimited(page, info, "elsewhere waits");
+    await addFiles(page, [
+      { name: "stays-out.jpg", bytes: 1600 },
+      { name: "again.jpg", bytes: 1700 },
+    ]);
+    await expect(foot).toContainText("Google's daily limit is reached.", { timeout: 15_000 });
+    await expect.poll(async () => (await recorded(taskId)).length).toBe(2);
+    for (const { id } of await recorded(taskId)) {
+      await rpcAs(staff.email, staff.password, "handin_file_left_out", { p_file_id: id });
+    }
+
+    // Back on this device, the page reads it: both are gone, and nothing here is on its way.
+    await page.clock.fastForward("00:31");
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(leftOutRow(page)).toHaveText("2 left out");
+    await expect(place(page).locator('[data-slot="uploads-file"]')).toHaveCount(0);
+    await expect(foot).toHaveCount(0);
+
+    await addFiles(page, [{ name: "again.jpg", bytes: 1700 }]);
+    await expect(fileRow(page, "again.jpg")).toContainText("Waiting");
+    await fakeGoogle("daily-limit/off");
+    await page.clock.fastForward("15:30");
+    await inDrive(page, "again.jpg");
+    await expect(foot).toHaveCount(0);
+    // A new file of the version, so with a name of its own in Drive.
+    expect(await driveNames()).toEqual(["v1 - again (2).jpg"]);
+    await expect
+      .poll(async () => (await states(taskId)).sort())
+      .toEqual(["again.jpg done", "again.jpg left_out", "stays-out.jpg left_out"]);
+  });
+
+  test("left out as it asks Google once more after a wait: it stays out", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const { taskId, foot } = await openLimited(page, info, "asks again");
+    await addFiles(page, [{ name: "late.jpg", bytes: 1600 }]);
+    await expect(foot).toContainText("Google's daily limit is reached.", { timeout: 15_000 });
+
+    // It asks again by itself. Google still takes nothing, and that answer is on its way…
+    let deliver!: () => void;
+    const delivered = new Promise<void>((resolve) => (deliver = resolve));
+    let asked!: () => void;
+    const asking = new Promise<void>((resolve) => (asked = resolve));
+    await page.route("**/api/handin/start", async (route) => {
+      const response = await route.fetch();
+      asked();
+      await delivered;
+      await route.fulfill({ response });
+    });
+    await page.clock.fastForward("15:30");
+    await asking;
+    // …as the person leaves the file out.
+    await leaveOut(page, "late.jpg");
+    await expect.poll(() => states(taskId)).toEqual(["late.jpg left_out"]);
+    const answer = page.waitForResponse("**/api/handin/start");
+    deliver();
+    await (await answer).finished();
+
+    // An hour later Google allows it, and another file goes: the one left out doesn't.
+    await fakeGoogle("daily-limit/off");
+    await page.clock.fastForward("01:00:30");
+    await addFiles(page, [{ name: "next.jpg", bytes: 1700 }]);
+    await inDrive(page, "next.jpg");
+    await expect(foot).toHaveCount(0);
+    expect(await driveNames()).toEqual(["v1 - next.jpg"]);
+    await expect.poll(() => states(taskId)).toEqual(["late.jpg left_out", "next.jpg done"]);
+  });
+
+  test("left out on another device in the middle of its upload: it stops here and stays out", async ({
+    page,
+    context,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const taskId = await openTask(page, info, "half way");
+    // A slow line, and a file of two chunks: the first is on its way when the file is left out.
+    await fakeGoogle(`rate/${200 * 1024}`);
+    await addFiles(page, [{ name: "half.jpg", bytes: 9 * 1024 * 1024 }]);
+    await expect
+      .poll(async () => (await fakeState()).sessions.some((one) => one.name === "v1 - half.jpg"))
+      .toBe(true);
+
+    const other = await context.newPage();
+    await other.goto(`/tasks/${taskId}`);
+    await uploadsReady(other);
+    await leaveOut(other, "half.jpg");
+    await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - half.jpg");
+    await other.close();
+    await fakeGoogle("rate/0");
+
+    // Here the next chunk finds its session gone: the page asks for the file again, and hears that it
+    // was left out.
+    await expect(leftOutRow(page)).toHaveText("1 left out", { timeout: 20_000 });
+    await expect(fileRow(page, "half.jpg")).toHaveCount(0);
+    await expect(place(page).locator('[data-slot="uploads-keep-open"]')).toHaveCount(0);
+    expect(await driveNames()).toEqual([]);
+    expect(await states(taskId)).toEqual(["half.jpg left_out"]);
   });
 
   /**
    * The owner's re-walk (19 Dec): a file left out while it still read "Uploading" had finished at
-   * Google; the whole file stayed in Drive. Two orders, both against the fake Google, the browser's
+   * Google; the whole file stayed in Drive. Three orders, against the fake Google, the browser's
    * finish call held back so the server still has the file as uploading.
    */
   async function finishedButUnknown(page: Page, taskId: string, name: string) {
     let finishBody: string | null = null;
-    await page.route("**/api/handin/finish", async (route) => {
+    const back = await cutOff(page, "**/api/handin/finish", async (route) => {
       finishBody = route.request().postData();
       await route.abort();
     });
-    await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
-    await addThroughPanel(page, [{ name, bytes: 3000 }]);
+    await addFiles(page, [{ name, bytes: 3000 }]);
     await expect
       .poll(async () => (await fakeState()).sessions.find((s) => s.name === `v1 - ${name}`)?.done)
       .toBe(true);
     await expect.poll(() => finishBody).not.toBeNull();
-    await page.unroute("**/api/handin/finish");
-    // A fresh page: this device no longer sends it; the server still has it as uploading.
+    // A fresh page: this device no longer sends it; the server still has it as uploading. The call is
+    // held back until then, because a lost one is sent again.
     await page.reload();
-    await taskReady(page);
+    await uploadsReady(page);
+    back();
+    await expect(fileRow(page, name)).toHaveAttribute("data-state", "uploading");
     return finishBody as unknown as string;
-  }
-
-  async function leaveOutServerRow(page: Page, name: string) {
-    const row = card(page).locator('[data-slot="handin-file"][data-state="uploading"]', {
-      hasText: name,
-    });
-    await row.getByRole("button", { name: /Leave out/ }).click();
-    await page
-      .getByRole("alertdialog", { name: /Leave out/ })
-      .getByRole("button", { name: "Stop and leave out" })
-      .click();
   }
 
   test("left out after it finished at Google: the file goes to the trash, never 'nothing kept'", async ({
     page,
   }, info) => {
-    test.skip((page.viewportSize()?.width ?? 0) < 768, "once, at 1280");
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}finished`);
-    await started(taskId);
+    test.skip(!wide(page), "once, at 1280");
+    const taskId = await openTask(page, info, "finished");
     await finishedButUnknown(page, taskId, "done.jpg");
-    await leaveOutServerRow(page, "done.jpg");
-    await expect(
-      page.locator("[data-sonner-toast]", {
-        hasText: "Moved to Drive's trash. It can be restored there for 30 days.",
-      }),
-    ).toBeVisible();
-    await expect.poll(async () => (await fakeFile("v1 - done.jpg"))?.trashed).toBe(true);
+    await leaveOut(page, "done.jpg");
+    await expect(toastSaying(page, "Moved to Drive's trash")).toBeVisible();
+    await expect.poll(() => trashed("v1 - done.jpg")).toBe(true);
     const [record] = await serviceSelect<{ state: string; trashed_at: string | null }>(
       `handin_files?task_id=eq.${taskId}&select=state,trashed_at`,
     );
@@ -1206,11 +1871,8 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
   test("the last chunk lands while the cancel is on its way, then the late finish call: still trashed", async ({
     page,
   }, info) => {
-    test.skip((page.viewportSize()?.width ?? 0) < 768, "once, at 1280");
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}race`);
-    await started(taskId);
+    test.skip(!wide(page), "once, at 1280");
+    const taskId = await openTask(page, info, "race");
     const finishBody = await finishedButUnknown(page, taskId, "race.jpg");
     // Somebody put the same file into that folder by hand: never taken for MaxOff's own.
     const landed = (await fakeFile("v1 - race.jpg"))!;
@@ -1219,9 +1881,9 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     // Google answers the status question as if still open: the Worker cancels, then checks the
     // folder and finds the file that landed.
     await fakeGoogle(`status-incomplete/${encodeURIComponent("v1 - race.jpg")}`);
-    await leaveOutServerRow(page, "race.jpg");
+    await leaveOut(page, "race.jpg");
     await expect.poll(async () => (await fakeState()).cancelled).toContain("v1 - race.jpg");
-    await expect.poll(async () => (await fakeFile("v1 - race.jpg"))?.trashed).toBe(true);
+    await expect.poll(() => trashed("v1 - race.jpg")).toBe(true);
     expect((await fakeState()).files.find((f) => f.id === "by-hand")?.trashed).toBe(false);
     // The browser's finish call, late: the file stays left out and trashed.
     const late = await page.request.post("/api/handin/finish", {
@@ -1236,23 +1898,20 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
     }>(`handin_files?task_id=eq.${taskId}&select=state,trashed_at,cleanup`);
     expect(record).toMatchObject({ state: "left_out", cleanup: null });
     expect(record?.trashed_at).not.toBeNull();
-    expect((await fakeFile("v1 - race.jpg"))?.trashed).toBe(true);
+    expect(await trashed("v1 - race.jpg")).toBe(true);
   });
 
   test("Google forgot the session and two files share its name and size: nothing trashed, 'check Drive'", async ({
     page,
   }, info) => {
-    test.skip((page.viewportSize()?.width ?? 0) < 768, "once, at 1280");
-    await connectFakeDrive();
-    await removeTasksTitled(prefixOf(info));
-    const taskId = await handinTask(`${prefixOf(info)}unsure`);
-    await started(taskId);
+    test.skip(!wide(page), "once, at 1280");
+    const taskId = await openTask(page, info, "unsure");
     await finishedButUnknown(page, taskId, "dup.jpg");
     // The session forgotten (so the folder is asked), and a second file with the same name and size.
     await fakeGoogle(`forget-finished/${encodeURIComponent("v1 - dup.jpg")}`);
     await fakeGoogle(`copy/${encodeURIComponent("v1 - dup.jpg")}`);
-    await leaveOutServerRow(page, "dup.jpg");
-    await expect(page.locator("[data-sonner-toast]", { hasText: "Check Drive" })).toBeVisible();
+    await leaveOut(page, "dup.jpg");
+    await expect(toastSaying(page, "Check Drive")).toBeVisible();
     const named = (await fakeState()).files.filter((f) => f.name === "v1 - dup.jpg");
     expect(named).toHaveLength(2);
     expect(named.every((f) => !f.trashed)).toBe(true);
@@ -1267,8 +1926,9 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
       cleanup_error: "check_drive",
     });
     // The row says so, with no Try again (it would find the same).
-    const row = card(page).locator('[data-slot="handin-file"]:visible', { hasText: "dup.jpg" });
-    await expect(row.locator('[data-slot="handin-file-note"]')).toContainText("Check Drive");
+    await openLeftOut(page);
+    const row = leftOutFile(page, "dup.jpg");
+    await expect(row.locator('[data-slot="row-note"]')).toContainText("Check Drive");
     await expect(row.getByRole("button", { name: /Try again/ })).toHaveCount(0);
   });
 });
@@ -1276,7 +1936,7 @@ test.describe("Leave out frees the space (owner 18 Dec, fake Google)", () => {
 test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google)", () => {
   test.use({ storageState: storageStateFor("admin") });
 
-  test("the reviewer ticks a file; the Crew read it; the next hand-in moves it into Earlier versions (a refused move is retried)", async ({
+  test("the reviewer ticks a file; the Crew read why; the next version moves it into Earlier versions (a refused move is retried)", async ({
     page,
     browser,
   }, info) => {
@@ -1284,24 +1944,25 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
     await removeTasksTitled(prefixOf(info));
     const taskId = await handinTask(`${prefixOf(info)}redo`);
     await started(taskId);
-    // The Crew add two photos through the panel and mark it done.
+    // The Crew add two photos and mark it done.
     const crew = await browser.newContext({ storageState: storageStateFor("staff") });
     const crewPage = await crew.newPage();
     await crewPage.goto(`/tasks/${taskId}`);
-    await taskReady(crewPage);
-    await addThroughPanel(crewPage, [
+    await uploadsReady(crewPage);
+    await expect(crewPage.locator("html")).toHaveAttribute("data-live", "on", { timeout: 20_000 });
+    await addFiles(crewPage, [
       { name: "photo1.jpg", bytes: 1100 },
       { name: "photo3.jpg", bytes: 1400 },
     ]);
-    await inDrive(crewPage, "v1 - photo1.jpg");
-    await inDrive(crewPage, "v1 - photo3.jpg");
+    await inDrive(crewPage, "photo1.jpg");
+    await inDrive(crewPage, "photo3.jpg");
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId, note: "v1" });
 
     // The approving Admin: Request changes lists v1's files to tick.
-    const phone = (page.viewportSize()?.width ?? 0) < 768;
+    const phone = !wide(page);
     if (phone) await runInstalled(page);
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     await page.getByRole("button", { name: "Request changes" }).first().click();
     const sheet = page.getByRole("dialog", { name: "Request changes" });
     await expect(sheet.locator('[data-slot="task-redo-files"]')).toContainText("v1 - photo1.jpg");
@@ -1320,21 +1981,43 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
       `task_reviews?task_id=eq.${taskId}&select=reason&order=at.desc&limit=1`,
     );
     expect(review?.reason).toBe("The third photo is blurred\nRedo: v1 - photo3.jpg");
+    // The task's folder opens as before, with nothing in version 2 yet.
+    await expect(place(page).getByRole("heading")).toHaveText("Uploads v2");
+    await expect(place(page).locator('[data-slot="uploads-folder"]')).toHaveAttribute(
+      "href",
+      /^https:\/\/drive\.google\.com\/drive\/folders\//,
+    );
 
-    // The Crew see it named, and marked on v1; they redo it as v2 and mark it done.
-    await crewPage.reload();
-    await taskReady(crewPage);
-    await expect(card(crewPage)).toContainText("Redo: v1 - photo3.jpg");
-    await addThroughPanel(crewPage, [{ name: "photo3.jpg", bytes: 1500 }]);
-    await inDrive(crewPage, "v2 - photo3.jpg");
+    // The Crew never left the page: it reads itself again. What was asked is at the top, version 1 is one
+    // line, and version 2 is empty: nothing this device sent for version 1 is taken for a file of it.
+    await expect(place(crewPage).getByRole("heading")).toHaveText("Uploads v2", {
+      timeout: 15_000,
+    });
+    await expect(place(crewPage).locator('[data-slot="uploads-file"]')).toHaveCount(0);
+    await expect(place(crewPage).locator('[data-slot="uploads-asked"]')).toContainText(
+      /asked: The third photo is blurred\s*Redo: v1 - photo3\.jpg/,
+    );
+    const before = place(crewPage).locator('[data-slot="uploads-version"]');
+    await expect(before).toHaveText("Version 1Sent back");
+    await expectNoHorizontalScroll(crewPage);
+    await before.getByRole("button").click();
+    await expect(panel(crewPage).locator('[data-slot="uploads-earlier"]')).toContainText(
+      /Handed in by .+, \d{1,2} \w{3}, .+ · 2 files · 2 KB/,
+    );
+    await expect(panelRow(crewPage, "v1 - photo3.jpg")).toContainText("To redo");
+    await closePanel(crewPage);
+    // The very same file again is a new one of version 2, never "already in".
+    await addFiles(crewPage, [{ name: "photo3.jpg", bytes: 1400 }]);
+    await inDrive(crewPage, "photo3.jpg");
+    await expect.poll(() => trashed("v2 - photo3.jpg")).toBe(false);
     await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
     await crew.close();
 
-    // Drive refuses the first move: the file stays, the panel says it is on its way; the next
-    // look moves it into "Earlier versions".
+    // Drive refuses the first move: the file stays, its row says it is on its way; the next look
+    // moves it into "Earlier versions".
     await fakeGoogle("patch-fail/1");
     await page.goto(`/tasks/${taskId}`);
-    await taskReady(page);
+    await uploadsReady(page);
     await expect
       .poll(async () => {
         const [redo] = await serviceSelect<{
@@ -1346,7 +2029,7 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
       .toBe(true);
     await expect(async () => {
       await page.reload();
-      await taskReady(page);
+      await uploadsReady(page);
       const earlier = (await fakeState()).files.find((f) => f.name === "Earlier versions");
       expect(earlier).toBeTruthy();
       expect((await fakeFile("v1 - photo3.jpg"))?.parents).toEqual([earlier!.id]);
@@ -1355,18 +2038,12 @@ test.describe("the files to redo and Earlier versions (owner 18 Dec, fake Google
     const top = (await fakeFile("v1 - photo1.jpg"))?.parents;
     expect((await fakeFile("v2 - photo3.jpg"))?.parents).toEqual(top);
     await page.reload();
-    await taskReady(page);
-    await page.locator('[data-slot="handin-version-option"]', { hasText: "v1" }).click();
-    const moved = card(page).locator('[data-slot="handin-file"]:visible', {
-      hasText: "v1 - photo3.jpg",
-    });
+    await uploadsReady(page);
+    await place(page).locator('[data-slot="uploads-version"]').getByRole("button").click();
+    const moved = panelRow(page, "v1 - photo3.jpg");
     await expect(moved).toContainText("Redone in v2");
-    await expect(moved.locator('[data-slot="handin-file-note"]')).toHaveText(
-      'In "Earlier versions"',
-    );
-    await expect(card(page).locator('[data-slot="handin-folder-link"]').first()).toHaveText(
-      /Open the folder in Drive/,
-    );
+    await expect(moved).toContainText('In "Earlier versions"');
+    await expect(place(page).locator('[data-slot="uploads-folder"]')).toHaveCount(1);
   });
 });
 
@@ -1384,7 +2061,7 @@ test.describe("a freelancer's coordinator who isn't on the task (fake Google)", 
   test("adds a file for them and leaves it out: when they only help, and on hold", async ({
     page,
   }, info) => {
-    test.skip((page.viewportSize()?.width ?? 0) < 768, "once, at 1280");
+    test.skip(!wide(page), "once, at 1280");
     await connectFakeDrive();
     await removeTasksTitled(prefixOf(info));
     const staffId = await memberIdOf(staff.email);
@@ -1410,21 +2087,17 @@ test.describe("a freelancer's coordinator who isn't on the task (fake Google)", 
     await signIn(page, coordinator.email, coordinator.password);
     for (const taskId of [helping, held]) {
       await page.goto(`/tasks/${taskId}`);
-      await taskReady(page);
-      await addThroughPanel(page, [{ name: "theirs.jpg", bytes: 1500 }]);
-      await inDrive(page, "v1 - theirs.jpg");
+      await uploadsReady(page);
+      await addFiles(page, [{ name: "theirs.jpg", bytes: 1500 }]);
+      await inDrive(page, "theirs.jpg");
       const read = () =>
         serviceSelect<{ state: string; on_behalf_of: string; left_out_by: string | null }>(
           `handin_files?task_id=eq.${taskId}&select=state,on_behalf_of,left_out_by`,
         );
-      expect(await read()).toEqual([
-        { state: "done", on_behalf_of: freelancerId, left_out_by: null },
-      ]);
-      await card(page)
-        .locator('[data-slot="handin-file"]:visible', { hasText: "theirs.jpg" })
-        .getByRole("button", { name: /^Leave out/ })
-        .click();
-      await page.getByRole("alertdialog").getByRole("button", { name: "Move to trash" }).click();
+      await expect
+        .poll(read)
+        .toEqual([{ state: "done", on_behalf_of: freelancerId, left_out_by: null }]);
+      await leaveOut(page, "theirs.jpg");
       // The page's own answer, before this test leaves the page: the row is written a moment earlier.
       await expect(
         page.locator("[data-sonner-toast]", { hasText: "Moved to Drive's trash" }),

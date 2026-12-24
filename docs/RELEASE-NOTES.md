@@ -4,6 +4,41 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.18.0: One Uploads place, and the task page's new layout (`uploads-one-place`)
+
+**Not released yet.** Ships on its own tag after its PR run, speed gate and the Owner's walk
+(`docs/handoff/uploads-one-place-owner-walk-script.md`). The pictures were approved on 22 Dec 2026.
+
+### What everyone will notice (Owner, Admins, Crew)
+- **A task on a laptop has two sides.** The work on the left; your next step at the top right, and under it Chat or
+  Details. The right side stays while you scroll. On a phone everything is where it was, with less on it.
+- **The first line says when and where:** a shoot's day, time and place without a tap.
+- **The status changes the moment you tap** Mark done, Approve or Request changes.
+- **Files have one place, "Uploads".** One button opens only the ways you can use. A file is one row from the pick to
+  Drive, with one ✕ that asks first.
+
+### What the Crew will notice
+- **Upload files** ("Add more" once there are some). A picked or dropped folder keeps its folders, and every file in it goes.
+- **MaxOff asks before it is closed while files are on their way,** on any screen.
+- **A stuck file no longer holds Mark done.** One that hasn't moved for 15 minutes says "Stuck"; add it again and it goes on.
+- **"12 files received by link":** how many came from outside, and nothing else. It stays under a version that was sent back.
+
+### What the Owner and Admins will notice
+- **An Admin can add files to a task they run** without being on it, and create its upload link.
+- **What came by the upload link belongs to the version:** counted, handed in, and ticked to redo like the others.
+- **Stop link asks first,** with a tick to tell whoever marks the task done that the files are in.
+- **"Has hand-in" is now "Takes files"** in Settings → Task types. On release day: off for Meeting, on for Shoot.
+
+### What happens on its own
+- A file that came damaged is sent again when it is added again. Once the good one is in, the damaged copy goes to Drive's
+  trash.
+- Two database changes. No file and no record is touched, except that files received by link before are placed in the
+  version they came for.
+
+### Also
+- **One very long word** in a task's name no longer makes Tasks by day wider than the phone.
+- **"Who's on it?" in New task** always asks who is free now, also after a task's ⋯ was opened for the same day.
+
 ## v4.17.1: Small repairs (`small-repairs`)
 
 **Not released yet.** No new read, nothing looks different unless the fault was there. One migration, for the part nobody sees.

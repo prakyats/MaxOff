@@ -42,6 +42,8 @@ export const MODAL_FOOTER = [
   "max-md:[&>[data-dismiss]]:text-muted-foreground max-md:[&>[data-dismiss]]:border-transparent max-md:[&>[data-dismiss]]:bg-transparent",
   "bg-popover -mx-4 -mb-[calc(1rem+var(--app-safe-bottom))] flex flex-col-reverse gap-2 border-t p-4 pb-[calc(1rem+var(--app-safe-bottom))] *:w-full",
   "md:m-0 md:flex-row md:justify-end md:border-0 md:bg-transparent md:p-0 md:*:w-auto",
+  // Large text on a phone: a button whose words no longer fit on a line takes two (v5.5).
+  "max-md:[&>[data-slot=button]]:h-auto max-md:[&>[data-slot=button]]:min-h-11 max-md:[&>[data-slot=button]]:py-1 max-md:[&>[data-slot=button]]:whitespace-normal",
 ].join(" ");
 
 /** The grab handle at the top of the sheet. Visual only on phones; the close button still closes. */

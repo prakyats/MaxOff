@@ -35,6 +35,7 @@ const EMPTY = {
   submissions: [],
   reviews: [],
   activity: [],
+  turns: [],
   last_read: null,
   coordinators: [],
   freelancers: [],
@@ -104,6 +105,7 @@ describe("readTaskPage (v2.0 X3: a task's page in one read)", () => {
     const page = await readTaskPage("t1");
     expect(page.assignees[0]).toMatchObject({ memberId: "m1", isPrimary: true });
     expect(page.stages[0]).toMatchObject({ id: "s1", name: "Cut" });
+    expect(page.turns).toEqual([]);
     expect(page.activity[0]).toMatchObject({ action: "created", new: { title: "A" }, old: {} });
     expect(page.lastRead).toBe("2026-11-05T11:00:00+00:00");
     expect(page.freelancers).toEqual(["f1"]);

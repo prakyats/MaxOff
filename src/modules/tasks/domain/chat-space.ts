@@ -49,7 +49,10 @@ export function barStuck(barTop: number, stickAt: number, scrollY: number): bool
   return scrollY > 0 && barTop <= stickAt + 0.5;
 }
 
-/** A person on the task, for the chat's lines: their name ("You" for the reader) and Task Noted. */
+/**
+ * A person on the task, for the chat's lines: their first name ("Asha K." when two share it; "You"
+ * for the reader) and Task Noted.
+ */
 export type ChatSpacePerson = { name: string; noted: boolean; self: boolean };
 
 /**
@@ -66,10 +69,10 @@ export function notedLine(people: readonly ChatSpacePerson[]): string | null {
 
 /**
  * The enlarged chat's title (the sample's "Edit · chat with PShetty"): the task's title and the
- * others on it by their first names, up to three then "+n"; only the reader on it, "Chat".
+ * others on it, up to three then "+n"; only the reader on it, "Chat".
  */
 export function enlargedTitle(title: string, people: readonly ChatSpacePerson[]): string {
-  const others = people.filter((person) => !person.self).map((person) => firstName(person.name));
+  const others = people.filter((person) => !person.self).map((person) => person.name);
   if (others.length === 0) return `${title} · Chat`;
   const shown = others.slice(0, 3).join(", ");
   const more = others.length > 3 ? ` +${others.length - 3}` : "";
@@ -83,8 +86,4 @@ export function enlargedTitle(title: string, people: readonly ChatSpacePerson[])
 export function enlargedLine(state: string, relative: string | null): string {
   if (!relative) return state;
   return `${state} · ${relative.charAt(0).toUpperCase()}${relative.slice(1)}`;
-}
-
-function firstName(name: string): string {
-  return name.split(/\s+/)[0] ?? name;
 }

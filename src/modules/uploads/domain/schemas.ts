@@ -4,6 +4,8 @@
  */
 import { z } from "zod";
 
+import { DRIVE_CHECK_BATCH } from "./limits";
+
 const uuid = (what: string) => z.uuid({ error: `Unknown ${what}.` });
 
 export const taskIdSchema = z.object({ taskId: uuid("task") });
@@ -23,9 +25,6 @@ export const filesReceivedSchema = z.object({
 });
 
 /** The sheet's own files, checked in Drive after the sheet is on screen (Q7). */
-/** Files one "Removed in Drive" check asks about (review 1, M3); a longer list goes in turns. */
-export const DRIVE_CHECK_BATCH = 100;
-
 export const driveCheckSchema = z.object({
   uploaderId: uuid("uploader"),
   // At most DRIVE_CHECK_BATCH per call (review 1, M3); the sheet sends a long list in turns.

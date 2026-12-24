@@ -1,8 +1,10 @@
 import { formatIST, formatTime, overdueWords, spanWords, toISTDate } from "@/core/time";
 
-import { isFinal, isLocked, statusLine, type ActingFor, type TaskActions } from "./task";
-import type { Task, TaskAssignee, TaskReview, TaskState, TaskSubmission } from "./types";
+import { isFinal, type ActingFor, type TaskActions } from "./task";
+import type { Task, TaskReview, TaskSubmission } from "./types";
+import { eventWhen } from "./upcoming";
 import { parseTaskView, TASK_VIEWS, type TaskView } from "./views";
+import { eventWindow } from "./warnings";
 
 export { parseTaskView, TASK_VIEWS, type TaskView };
 
@@ -118,56 +120,69 @@ export function moreSteps(
   return more;
 }
 
+/** What the page's first line says of time and place (the final task page, owner 22 Dec 2026). */
+export type WhenAndWhere = {
+  /** A shoot, visit or meeting: its day and time, "Today · 10 am – 1 pm". */
+  event: string | null;
+  place: string | null;
+  /** The deadline; left out when it is the event's own end (`eventWindow`) and nothing is late. */
+  deadline: { text: string; overdue: boolean } | null;
+  /** A completed task's day, "22 Dec" ("22 Dec 2025" of another year), in place of a date to meet. */
+  completedOn: string | null;
+};
+
+/** The first line in the viewer's day (IST), the deadline with its distance: "in 5 h", "overdue 2 h". */
+export function whenAndWhere(
+  task: Pick<
+    Task,
+    "state" | "dueAt" | "eventDate" | "eventStartAt" | "eventEndAt" | "location" | "completedAt"
+  > & { heldAt?: string | null },
+  now: Date,
+): WhenAndWhere {
+  const today = toISTDate(now);
+  const event = task.eventDate
+    ? eventWhen(
+        {
+          eventDate: task.eventDate,
+          eventStartAt: task.eventStartAt,
+          eventEndAt: task.eventEndAt,
+        },
+        today,
+      )
+    : null;
+  const { label, relative, overdue } = relativeDeadline(task, now);
+  const window = event === null ? null : eventWindow(task.eventStartAt, task.eventEndAt);
+  const said =
+    task.state === "completed" ||
+    (window !== null && !overdue && Date.parse(window.endAt) === Date.parse(task.dueAt));
+  const completed = task.state === "completed" ? task.completedAt : null;
+  return {
+    event,
+    place: event === null ? null : (task.location?.trim() ?? null) || null,
+    deadline: said ? null : { text: relative ? `${label} · ${relative}` : label, overdue },
+    completedOn: completed
+      ? formatIST(
+          completed,
+          toISTDate(completed).slice(0, 4) === today.slice(0, 4) ? "d MMM" : "d MMM yyyy",
+        )
+      : null,
+  };
+}
+
+/** A long brief folds to this many lines for whoever wrote it or only checks it (`TaskBriefText`). */
+const BRIEF_LINES = 4;
+
 /**
- * "What's needed from you" (decision 26): the next step in a sentence, or, when nothing waits for
- * the viewer, where the task stands. `nameOf` answers "you" for the viewer; `forName` names the
- * freelancer a coordinator acts for.
+ * Whether a brief is long enough to fold where a line holds about `perLine` characters. Two answers
+ * are asked of it, a phone's and a laptop's, before the page is drawn, so nothing moves once it is
+ * in. One line more than the fold is shown whole: "Show all" takes as much room.
  */
-export function neededLine(input: {
-  task: Pick<Task, "state" | "adminStep" | "approvingAdminId" | "primaryOwnerId" | "completedAt">;
-  assignees: readonly TaskAssignee[];
-  next: NextStep | null;
-  nameOf: (memberId: string) => string;
-}): string {
-  const { task, next, nameOf } = input;
-  const forName = (acting: ActingFor) => (acting.onBehalfOf ? nameOf(acting.onBehalfOf) : null);
-  if (next) {
-    switch (next.kind) {
-      case "note": {
-        const who = forName(next.acting);
-        return who
-          ? `Note it for ${who} when ${who} has seen it.`
-          : "Tap Task Noted to say you've seen it.";
-      }
-      case "start": {
-        const who = forName(next.acting);
-        return who ? `Start work for ${who} when ${who} begins.` : "Start work when you begin.";
-      }
-      case "done": {
-        const who = forName(next.acting);
-        // 6b.2: the Owner's own task completes on Done (nobody is above the Owner).
-        if (next.completes) {
-          return next.again
-            ? "Changes were asked for. Fix them, then mark it done again: that completes it."
-            : "Mark it done when the work is finished: that completes it.";
-        }
-        if (next.again) {
-          return who
-            ? `Changes were asked for. Mark it done again for ${who} once they're fixed.`
-            : "Changes were asked for. Fix them, then mark it done again.";
-        }
-        return who
-          ? `Mark it done for ${who} when the work is finished.`
-          : "Mark it done when the work is finished.";
-      }
-      case "review":
-        return next.step === "admin"
-          ? "Check the hand-in, then approve it or ask for changes."
-          : "Approve it to complete the task, or ask for changes.";
-    }
-  }
-  const status = statusLine(task, input.assignees, nameOf);
-  return isFinal(task.state) ? status : `Nothing needed from you now. ${status}`;
+export function briefFolds(text: string, perLine: number): boolean {
+  const lines = text
+    .trim()
+    .split("\n")
+    .reduce((count, line) => count + Math.max(1, Math.ceil(line.length / perLine)), 0);
+  return lines > BRIEF_LINES + 1;
 }
 
 // The views (27, 32) ------------------------------------------------------------------------------
@@ -176,9 +191,9 @@ export function neededLine(input: {
 export const HISTORY_ARRIVAL = { tab: "activity" } as const;
 
 /**
- * What a screen shows for the view chosen (decision 32): a phone has no Chat view (Chat is a
- * full-height sheet over the page) and a desktop no Details view (Details is the right panel), so
- * either falls back to Work there.
+ * What a screen shows for the view chosen (decision 32), where the views' bar is: a phone has no Chat
+ * view (Chat is a full-height sheet over the page) and one column on a laptop no Details view (Details
+ * is under the work), so either falls back to Work there.
  */
 export function shownView(view: TaskView, desktop: boolean): TaskView {
   if (view === "chat" && !desktop) return "work";
@@ -196,15 +211,6 @@ export function viewQuery(search: string, view: TaskView): string {
   else params.set("tab", view);
   const query = params.toString();
   return query ? `?${query}` : "";
-}
-
-/**
- * The hand-in leads the Work view once the task is handed in and locked (submitted, waiting for
- * the Owner, completed), so a reviewer lands on it (decision 32); while the task is with its
- * people (and after a cancel) the stages lead and the earlier hand-in follows them.
- */
-export function handInFirst(state: TaskState): boolean {
-  return isLocked(state) && state !== "cancelled";
 }
 
 /**
@@ -236,9 +242,9 @@ export function reopenAfterHandIn(
   return { at: reopen.at, reason: reason || null };
 }
 
-/** `Earlier hand-in · reopened 16 Oct: "simple"`, the collapsed hand-in's one line. */
+/** `Handed in before · reopened 16 Oct: "simple"`, the one line of a note written before a reopen. */
 export function earlierHandInLabel(reopen: HandInReopen): string {
-  const when = `Earlier hand-in · reopened ${formatIST(reopen.at, "d MMM")}`;
+  const when = `Handed in before · reopened ${formatIST(reopen.at, "d MMM")}`;
   return reopen.reason ? `${when}: "${reopen.reason}"` : when;
 }
 
@@ -274,6 +280,14 @@ export function newestCommentAt(comments: readonly { createdAt: string }[]): str
 /** The composer's "Writing as" choice for the viewer themselves (a freelancer's id otherwise). */
 export const WRITING_AS_SELF = "__self__";
 
+/**
+ * Who a message is written for now: the freelancer chosen while the viewer still writes for them, else
+ * the viewer (someone else coordinates them since, or they are off the task).
+ */
+export function writingAs(chosen: string, options: readonly { id: string }[]): string {
+  return options.some((option) => option.id === chosen) ? chosen : WRITING_AS_SELF;
+}
+
 /** The Chat tab's label (decision 28): "Chat", or "Chat · 2 new". */
 export function chatLabel(unread: number): string {
   return unread > 0 ? `Chat · ${unread} new` : "Chat";
@@ -304,4 +318,12 @@ export function sendBacksByVersion(
       byVersion[answered.version] = { reviewerId: review.reviewerId, reason: review.reason };
   }
   return byVersion;
+}
+
+/** Request changes sends the files ticked and still in the list: one removed in Drive meanwhile can't be unticked. */
+export function tickedOf(
+  choices: readonly { id: string }[],
+  ticked: ReadonlySet<string>,
+): string[] {
+  return choices.filter((choice) => ticked.has(choice.id)).map((choice) => choice.id);
 }

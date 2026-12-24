@@ -1,4 +1,4 @@
-import { nameParts } from "../domain/card-view";
+import { nameParts } from "../domain/panel-view";
 
 /**
  * A file's name on one line, cut in the middle where the row runs out of room ("VID_2026_…_01.mp4"),

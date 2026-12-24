@@ -15,7 +15,7 @@
 -- Neutral names and documentation addresses only (example.com, 198.51.100.0/24).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(448);
+select plan(452);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -146,6 +146,33 @@ begin
     end if;
   end loop;
   return n;
+end;
+$$;
+-- The same eight calls by someone who may make them: each one's answer on the link as it is (each is undone).
+-- Making a link where one works already is INVALID_STATE for them (never FORBIDDEN).
+create function pg_temp.answers(t uuid, l uuid, u uuid) returns text[] language plpgsql as $$
+declare
+  q text;
+  v_answer text;
+  v text[] := '{}';
+begin
+  foreach q in array array[
+    format('select public.upload_card(%L)', t),
+    format('select public.upload_uploader_files(%L)', u),
+    format('select public.upload_link_secret(%L, false)', l),
+    format('select public.upload_link_create(%L)', t),
+    format('select public.upload_link_stop(%L)', l),
+    format('select public.upload_link_renew(%L)', t),
+    format('select public.upload_files_received(%L, false, null)', l),
+    format('select public.upload_uploader_erase_network(%L)', u)] loop
+    begin
+      v_answer := pg_temp.code(q);
+      raise exception 'undo';
+    exception when raise_exception then
+      v := v || v_answer;
+    end;
+  end loop;
+  return v;
 end;
 $$;
 -- Select, insert, update and delete on the six tables: how many were refused for lack of privilege.
@@ -348,8 +375,9 @@ select is(pg_temp.tables_denied(), 24::bigint, 'anon: refused on all six');
 -- 2. Who "the task's Admin" is
 -- =====================================================================================================
 select pg_temp.as_system();
-select is(app.upload_recipients(pg_temp.fx('t1')), array[pg_temp.fx('adm_c'), pg_temp.fx('adm_a')],
-  'recipients, a task with an approver: its creator and its approving Admin (not the Owner)');
+select is(app.upload_recipients(pg_temp.fx('t1')),
+  array[pg_temp.fx('adm_c'), pg_temp.fx('adm_a'), pg_temp.fx('adm_k'), pg_temp.fx('adm_s')],
+  'recipients, a task with an approver: its creator, its approving Admin and (v5.5) the Admin who coordinates a freelancer on it and the Admin on it; not the Owner');
 select is(app.upload_recipients(pg_temp.fx('t2')), array[pg_temp.fx('owner'), pg_temp.fx('adm_k')],
   'recipients, the Owner''s task for a freelancer: the Owner (creator, no approver) and the coordinating Admin');
 select is(app.upload_recipients(pg_temp.fx('t3')), array[pg_temp.fx('adm_c'), pg_temp.fx('owner')],
@@ -361,8 +389,12 @@ select ok(app.upload_manager(pg_temp.fx('t1')), 'manager: the creator Admin');
 select pg_temp.as_member('adm_a');
 select ok(app.upload_manager(pg_temp.fx('t1')), 'manager: the approving Admin');
 select pg_temp.as_member('adm_k');
-select ok(app.upload_manager(pg_temp.fx('t2')) and not app.upload_manager(pg_temp.fx('t1')),
-  'manager: the coordinator of the freelancer primary owner, not of a freelancer who is only an assignee');
+select ok(app.upload_manager(pg_temp.fx('t2')) and app.upload_manager(pg_temp.fx('t1')),
+  'manager: the Admin who coordinates a freelancer on the task, primary owner or not (v5.5, owner 22 Dec 2026)');
+select ok(not app.upload_manager(pg_temp.fx('t9')), 'manager: not on a task none of their freelancers is on');
+select pg_temp.as_member('adm_s');
+select ok(app.upload_manager(pg_temp.fx('t1')) and not app.upload_manager(pg_temp.fx('t9')),
+  'manager: an Admin on the task (v5.5), on that task only');
 select pg_temp.as_member('adm_o');
 select ok(not app.upload_manager(pg_temp.fx('t1')), 'manager: not the client''s Admin through the label');
 select pg_temp.as_member('crew_k');
@@ -540,9 +572,12 @@ select is((select count(*) from public.upload_uploaders where link_id = pg_temp.
 select pg_temp.as_member('adm_o');
 select is(pg_temp.matrix(pg_temp.fx('t1'), pg_temp.fx('l1'), pg_temp.fx('u_sam'), 'FORBIDDEN'), 8::bigint,
   'the client''s Admin (sees the task through its label): FORBIDDEN on all eight');
+select pg_temp.as_member('adm_c');
+select is(pg_temp.answers(pg_temp.fx('t1'), pg_temp.fx('l1'), pg_temp.fx('u_sam')),
+  array['ok', 'ok', 'ok', 'INVALID_STATE', 'ok', 'ok', 'ok', 'FORBIDDEN'], 'the creator Admin: all but erasing network details (the Owner''s)');
 select pg_temp.as_member('adm_k');
-select is(pg_temp.matrix(pg_temp.fx('t1'), pg_temp.fx('l1'), pg_temp.fx('u_sam'), 'FORBIDDEN'), 8::bigint,
-  'the coordinator of a freelancer who is only an assignee: FORBIDDEN on all eight');
+select is(pg_temp.answers(pg_temp.fx('t1'), pg_temp.fx('l1'), pg_temp.fx('u_sam')),
+  array['ok', 'ok', 'ok', 'INVALID_STATE', 'ok', 'ok', 'ok', 'FORBIDDEN'], 'the Admin who coordinates a freelancer on the task: the same (v5.5, owner 22 Dec 2026)');
 select pg_temp.as_member('crew');
 select is(pg_temp.matrix(pg_temp.fx('t1'), pg_temp.fx('l1'), pg_temp.fx('u_sam'), 'FORBIDDEN'), 8::bigint,
   'a Crew assignee and primary owner: FORBIDDEN on all eight');
@@ -550,16 +585,16 @@ select pg_temp.as_member('crew_k');
 select is(pg_temp.matrix(pg_temp.fx('t1'), pg_temp.fx('l1'), pg_temp.fx('u_sam'), 'FORBIDDEN'), 8::bigint,
   'a Crew coordinator of a freelancer on the task: FORBIDDEN on all eight');
 select pg_temp.as_member('adm_s');
-select is(pg_temp.matrix(pg_temp.fx('t1'), pg_temp.fx('l1'), pg_temp.fx('u_sam'), 'FORBIDDEN'), 8::bigint,
-  'an Admin assignee who is not the primary owner, the creator or the approver: FORBIDDEN on all eight');
+select is(pg_temp.answers(pg_temp.fx('t1'), pg_temp.fx('l1'), pg_temp.fx('u_sam')),
+  array['ok', 'ok', 'ok', 'INVALID_STATE', 'ok', 'ok', 'ok', 'FORBIDDEN'], 'an Admin on the task who neither made nor approves it: the same (v5.5)');
 select pg_temp.as_member('owner');
 insert into fx select 'l11', public.upload_link_create(pg_temp.fx('t11'));
 select pg_temp.as_service();
 select public.upload_link_seal(pg_temp.fx('l11'), pg_temp.h('tok-11'));
 insert into fx select 'u_11', (public.upload_register(pg_temp.h('tok-11'), pg_temp.h('dev-11'), 'Ana', null, null) ->> 'uploader_id')::uuid;
 select pg_temp.as_member('adm_p');
-select is(pg_temp.matrix(pg_temp.fx('t11'), pg_temp.fx('l11'), pg_temp.fx('u_11'), 'FORBIDDEN'), 8::bigint,
-  'an Admin primary owner who is neither the creator nor the approver: FORBIDDEN on all eight');
+select is(pg_temp.answers(pg_temp.fx('t11'), pg_temp.fx('l11'), pg_temp.fx('u_11')),
+  array['ok', 'ok', 'ok', 'INVALID_STATE', 'ok', 'ok', 'ok', 'FORBIDDEN'], 'an Admin primary owner who neither made nor approves it: the same (v5.5)');
 select pg_temp.as_member('adm_x');
 select is(pg_temp.matrix(pg_temp.fx('t1'), pg_temp.fx('l1'), pg_temp.fx('u_sam'), 'NOT_FOUND'), 8::bigint,
   'an Admin who does not see the task: NOT_FOUND on all eight');
@@ -1562,10 +1597,12 @@ select pg_temp.as_member('owner');
 select ok((select count(*) from public.activity_log where entity like 'upload\_%' and meta ->> 'task_id' = pg_temp.fx('t1')::text) > 0,
   'the Owner reads it (activity.view_all)');
 select pg_temp.as_member('adm_k');
-select is((select count(*) from public.activity_log where entity like 'upload\_%' and meta ->> 'task_id' = pg_temp.fx('t1')::text), 0::bigint,
-  'the coordinator of a freelancer who is only an assignee reads none of it');
+select ok((select count(*) from public.activity_log where entity like 'upload\_%' and meta ->> 'task_id' = pg_temp.fx('t1')::text) > 0,
+  'the Admin who coordinates a freelancer on the task reads it too (v5.5: one of the task''s Admins)');
 select ok((select count(*) from public.activity_log where entity like 'upload\_%' and meta ->> 'task_id' = pg_temp.fx('t2')::text) > 0,
-  'but reads the task where their freelancer is the primary owner');
+  'and the task where their freelancer is the primary owner');
+select is((select count(*) from public.activity_log where entity like 'upload\_%' and meta ->> 'task_id' = pg_temp.fx('t9')::text), 0::bigint,
+  'none of a task no freelancer of theirs is on');
 select pg_temp.as_member('adm_o');
 select is((select count(*) from public.activity_log where entity like 'upload\_%'), 0::bigint, 'the client''s Admin reads none');
 select pg_temp.as_member('crew');

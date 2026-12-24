@@ -3,11 +3,10 @@ import { describe, expect, it } from "vitest";
 import { istInstant } from "@/core/time";
 
 import {
+  briefFolds,
   chatLabel,
   earlierHandInLabel,
-  handInFirst,
   moreSteps,
-  neededLine,
   newestCommentAt,
   nextStep,
   HISTORY_ARRIVAL,
@@ -16,9 +15,13 @@ import {
   reopenAfterHandIn,
   sendBacksByVersion,
   shownView,
+  tickedOf,
   unreadCount,
   unreadLabel,
   viewQuery,
+  whenAndWhere,
+  WRITING_AS_SELF,
+  writingAs,
 } from "../domain/page";
 import { taskActions, type TaskActions, type TaskViewer } from "../domain/task";
 import type { PeopleIndex, Task, TaskAssignee, TaskState } from "../domain/types";
@@ -86,13 +89,6 @@ const staff = (id: string, coordinates: string[] = []): TaskViewer => ({
   role: "staff",
   coordinates,
 });
-const nameOf = (id: string) =>
-  id === "asha"
-    ? "you"
-    : ({ kiran: "Kiran Das", bala: "Bala Freelance", ravi: "Ravi Kumar", admin: "Local Admin" }[
-        id
-      ] ?? "Someone");
-
 describe("relativeDeadline (Kickoff 4 decision 26)", () => {
   // Thursday 1 Oct 2026, 3 pm IST.
   const now = new Date(istInstant("2026-10-01", "15:00"));
@@ -271,50 +267,116 @@ describe("nextStep and moreSteps: one step at a time (decision 26)", () => {
   });
 });
 
-describe("neededLine: what is needed from the viewer (decision 26)", () => {
-  const assignees = [assignee("asha", { isPrimary: true, acknowledgedAt: NOTED })];
-  const line = (next: ReturnType<typeof nextStep>, overrides: Partial<Task> = {}) =>
-    neededLine({ task: task(overrides), assignees, next, nameOf });
+describe("whenAndWhere: the first line's time and place (the final task page, 22 Dec 2026)", () => {
+  // Thursday 1 Oct 2026, 3 pm IST.
+  const now = new Date(istInstant("2026-10-01", "15:00"));
+  const shoot = (overrides: Partial<Task> = {}) =>
+    task({
+      eventDate: "2026-10-01",
+      eventStartAt: istInstant("2026-10-01", "10:00"),
+      eventEndAt: istInstant("2026-10-01", "13:00"),
+      location: " 14 Hill Road ",
+      ...overrides,
+    });
 
-  it("says the next step in a sentence", () => {
-    expect(line({ kind: "note", acting: { onBehalfOf: null } })).toBe(
-      "Tap Task Noted to say you've seen it.",
-    );
-    expect(line({ kind: "note", acting: { onBehalfOf: "bala" } })).toBe(
-      "Note it for Bala Freelance when Bala Freelance has seen it.",
-    );
-    expect(line({ kind: "start", acting: { onBehalfOf: null } })).toBe(
-      "Start work when you begin.",
-    );
-    expect(
-      line({ kind: "done", acting: { onBehalfOf: null }, again: false, completes: false }),
-    ).toBe("Mark it done when the work is finished.");
-    // 6b.2: the Owner's own task completes on Done.
-    expect(
-      line({ kind: "done", acting: { onBehalfOf: null }, again: false, completes: true }),
-    ).toBe("Mark it done when the work is finished: that completes it.");
-    expect(
-      line({ kind: "done", acting: { onBehalfOf: null }, again: true, completes: false }),
-    ).toBe("Changes were asked for. Fix them, then mark it done again.");
-    expect(
-      line({ kind: "done", acting: { onBehalfOf: "bala" }, again: false, completes: false }),
-    ).toBe("Mark it done for Bala Freelance when the work is finished.");
-    expect(line({ kind: "review", step: "admin" })).toBe(
-      "Check the hand-in, then approve it or ask for changes.",
-    );
-    expect(line({ kind: "review", step: "owner" })).toBe(
-      "Approve it to complete the task, or ask for changes.",
-    );
+  it("says the deadline and how far it is", () => {
+    expect(whenAndWhere(task(), now)).toEqual({
+      event: null,
+      place: null,
+      deadline: { text: "Due today 6 pm · in 3 h", overdue: false },
+      completedOn: null,
+    });
+    expect(whenAndWhere(task({ dueAt: istInstant("2026-10-02", "18:00") }), now).deadline).toEqual({
+      text: "Due tomorrow 6 pm · in 1 day",
+      overdue: false,
+    });
+    expect(whenAndWhere(task({ dueAt: istInstant("2026-09-30", "18:00") }), now).deadline).toEqual({
+      text: "Due yesterday 6 pm · overdue 21 h",
+      overdue: true,
+    });
   });
 
-  it("says where the task stands when nothing waits for the viewer", () => {
-    expect(line(null, { state: "submitted" })).toBe(
-      "Nothing needed from you now. Done. Waiting for Local Admin to check it.",
+  it("leads a shoot, visit or meeting with its day, time and place", () => {
+    const line = whenAndWhere(shoot(), now);
+    expect(line.event).toBe("Today · 10 am – 1 pm");
+    expect(line.place).toBe("14 Hill Road");
+    // Due at another moment than the event ends: both are worth knowing.
+    expect(line.deadline?.text).toBe("Due today 6 pm · in 3 h");
+    expect(whenAndWhere(shoot({ location: "  " }), now).place).toBeNull();
+    // A place without an event is not on this line (the task has no day to be there).
+    expect(whenAndWhere(task({ location: "Studio" }), now).place).toBeNull();
+  });
+
+  it("leaves the deadline out when the event ends then, unless it is late", () => {
+    const ends = {
+      dueAt: istInstant("2026-10-01", "17:00"),
+      eventEndAt: istInstant("2026-10-01", "17:00"),
+    };
+    expect(whenAndWhere(shoot(ends), now).deadline).toBeNull();
+    const late = new Date(istInstant("2026-10-01", "19:00"));
+    expect(whenAndWhere(shoot(ends), late).deadline).toEqual({
+      text: "Due today 5 pm · overdue 2 h",
+      overdue: true,
+    });
+  });
+
+  it("says an event's time once when it has only a start: it is an hour long, and due then", () => {
+    const starts = {
+      dueAt: istInstant("2026-10-02", "11:00"),
+      eventDate: "2026-10-02",
+      eventStartAt: istInstant("2026-10-02", "10:00"),
+      eventEndAt: null,
+    };
+    const line = whenAndWhere(shoot(starts), now);
+    expect(line.event).toBe("Tomorrow · 10 – 11 am");
+    expect(line.deadline).toBeNull();
+    // Work due at another time than it ends: both are said.
+    const later = whenAndWhere(shoot({ ...starts, dueAt: istInstant("2026-10-02", "18:00") }), now);
+    expect(later.deadline?.text).toBe("Due tomorrow 6 pm · in 1 day");
+  });
+
+  it("gives a completed task its day, and no date to meet", () => {
+    const done = whenAndWhere(
+      task({ state: "completed", completedAt: istInstant("2026-09-30", "20:00") }),
+      now,
     );
-    expect(line(null, { state: "in_progress", primaryOwnerId: "kiran" })).toBe(
-      "Nothing needed from you now. In progress. Kiran Das marks it done.",
-    );
-    expect(line(null, { state: "cancelled" })).toBe("Cancelled.");
+    expect(done.deadline).toBeNull();
+    expect(done.completedOn).toBe("30 Sep");
+    // Another year's says so, as a deadline does.
+    const old = task({ state: "completed", completedAt: istInstant("2025-12-31", "20:00") });
+    expect(whenAndWhere(old, now).completedOn).toBe("31 Dec 2025");
+    expect(whenAndWhere(task({ state: "cancelled" }), now)).toMatchObject({
+      deadline: { text: "Due today 6 pm", overdue: false },
+      completedOn: null,
+    });
+  });
+
+  it("never calls a held task late", () => {
+    const held = task({ dueAt: istInstant("2026-09-30", "18:00"), heldAt: NOTED });
+    expect(whenAndWhere(held, now).deadline).toEqual({
+      text: "Due yesterday 6 pm",
+      overdue: false,
+    });
+  });
+});
+
+describe("briefFolds: what folds is known before the page is drawn", () => {
+  it("folds a long brief, counting the lines written and the ones a long line takes", () => {
+    expect(briefFolds("One line.", 80)).toBe(false);
+    expect(briefFolds("1\n2\n3\n4\n5\n6", 80)).toBe(true);
+    expect(briefFolds("x".repeat(80 * 5 + 1), 80)).toBe(true);
+    expect(briefFolds(`${"x".repeat(81)}\n3\n\n5\n6`, 80)).toBe(true);
+  });
+
+  it("shows one line more than the fold whole: Show all would take as much room", () => {
+    expect(briefFolds("1\n2\n3\n4\n5\n", 80)).toBe(false);
+    expect(briefFolds("x".repeat(80 * 5), 80)).toBe(false);
+  });
+
+  it("answers for a phone and a laptop apart", () => {
+    const text = "x".repeat(300);
+    expect(briefFolds(text, 48)).toBe(true);
+    expect(briefFolds(text, 85)).toBe(false);
   });
 });
 
@@ -338,19 +400,17 @@ describe("the views (decisions 27, 32)", () => {
     expect(shownView("details", false)).toBe("details");
   });
 
+  it("writes as the viewer again once the freelancer isn't theirs to write for", () => {
+    expect(writingAs("asha", [{ id: "asha" }])).toBe("asha");
+    expect(writingAs(WRITING_AS_SELF, [{ id: "asha" }])).toBe(WRITING_AS_SELF);
+    expect(writingAs("asha", [{ id: "ravi" }])).toBe(WRITING_AS_SELF);
+    expect(writingAs("asha", [])).toBe(WRITING_AS_SELF);
+  });
+
   it("keeps the view in the query, leaving Work (the landing view) out", () => {
     expect(viewQuery("", "chat")).toBe("?tab=chat");
     expect(viewQuery("?tab=chat", "work")).toBe("");
     expect(viewQuery("?tab=chat&x=1", "details")).toBe("?tab=details&x=1");
-  });
-
-  it("puts the hand-in first once the task is handed in and locked", () => {
-    expect(handInFirst("submitted")).toBe(true);
-    expect(handInFirst("admin_approved")).toBe(true);
-    expect(handInFirst("completed")).toBe(true);
-    for (const state of ["todo", "in_progress", "changes_requested", "cancelled"] as const) {
-      expect(handInFirst(state)).toBe(false);
-    }
   });
 });
 
@@ -399,7 +459,7 @@ describe("a hand-in after a reopen (B5)", () => {
     ]);
     expect(reopen).toEqual({ at: "2026-10-16T06:00:00Z", reason: "simple" });
     expect(reopen && earlierHandInLabel(reopen)).toBe(
-      'Earlier hand-in · reopened 16 Oct: "simple"',
+      'Handed in before · reopened 16 Oct: "simple"',
     );
   });
 
@@ -414,7 +474,7 @@ describe("a hand-in after a reopen (B5)", () => {
       entry("reopened", "2026-10-12T06:00:00Z", { reason: "first" }),
       entry("reopened", "2026-10-16T06:00:00Z"),
     ]);
-    expect(reopen && earlierHandInLabel(reopen)).toBe("Earlier hand-in · reopened 16 Oct");
+    expect(reopen && earlierHandInLabel(reopen)).toBe("Handed in before · reopened 16 Oct");
   });
 });
 
@@ -457,5 +517,12 @@ describe("sendBacksByVersion: each send-back on the version it sent back (v5.0)"
         ],
       ),
     ).toEqual({});
+  });
+});
+
+describe("Request changes sends only ticks still in the list", () => {
+  it("a file removed in Drive while the window is open goes with its tick", () => {
+    expect(tickedOf([{ id: "a" }, { id: "c" }], new Set(["b", "c"]))).toEqual(["c"]);
+    expect(tickedOf([{ id: "a" }], new Set(["b"]))).toEqual([]);
   });
 });

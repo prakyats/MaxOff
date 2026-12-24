@@ -133,7 +133,8 @@ describe("the sheet's Drive check", () => {
   });
 
   it("takes at most 100 files per call; a longer list is refused, never cut silently (review 1, M3)", async () => {
-    const { DRIVE_CHECK_BATCH, driveCheckSchema } = await import("../domain/schemas");
+    const { DRIVE_CHECK_BATCH } = await import("../domain/limits");
+    const { driveCheckSchema } = await import("../domain/schemas");
     const ids = (n: number) =>
       Array.from({ length: n }, (_, i) => `55555555-5555-4555-8555-${String(i).padStart(12, "0")}`);
     expect(DRIVE_CHECK_BATCH).toBe(100);

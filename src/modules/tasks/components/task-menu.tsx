@@ -35,12 +35,19 @@ const ApproverDialog = dynamic(
   { ssr: false },
 );
 
-type Open = "edit" | "approver" | "cancel" | "reopen" | "hold" | null;
+/** Loaded on the first tap of Add a stage, then kept, so a typed name survives a back. */
+const AddStageDialog = dynamic(
+  () => import("./task-stage-dialog").then((module) => module.AddStageDialog),
+  { ssr: false },
+);
+
+type Open = "edit" | "stage" | "approver" | "cancel" | "reopen" | "hold" | null;
 
 /**
  * The task page's ⋯ (4.4; PERMISSIONS §3; Kickoff 4 decision 26: "everything else under ⋯"):
  * the viewer's other work beside the next step (Mark done while Start work is the step; the
- * Owner's "Decide it yourself" at a waiting Admin step), then Edit, Change approver (the Owner),
+ * Owner's "Decide it yourself" at a waiting Admin step), then Edit, **Add a stage** while the task
+ * has none (the page shows no empty checklist, owner 22 Dec 2026), Change approver (the Owner),
  * Cancel and Reopen for the task's creator, its approving Admin and the Owner; **Put on hold…** and
  * **Resume…** for its creator and the Owner (v1.9 W8, the sample §1). Occasional actions,
  * one tap deeper than the next step (PRODUCT §2). A layer like every menu (§14.2 a); each item
@@ -54,6 +61,7 @@ export function TaskMenu({
   admins,
   manage,
   changeApprover,
+  addStage,
   more,
   doneLabel,
   hold,
@@ -65,6 +73,8 @@ export function TaskMenu({
   admins: AdminOption[];
   manage: TaskActions["manage"];
   changeApprover: boolean;
+  /** The task has no stages and the viewer may add them. */
+  addStage: boolean;
   more: MoreStep[];
   /** "Mark done", "Mark done again", "Mark done for Asha". */
   doneLabel: string;
@@ -75,6 +85,7 @@ export function TaskMenu({
   hold: { hold: boolean; resume: boolean; told: string; facts: ResumeFacts };
 }) {
   const [open, setOpen] = useState<Open>(null);
+  const [stageLoaded, setStageLoaded] = useState(false);
   // The stand-in was tapped before the dropdown's code arrived: it opens as soon as it does.
   const [wanted, setWanted] = useState(false);
   const { setDialog } = useTaskView();
@@ -91,6 +102,7 @@ export function TaskMenu({
   ];
   const managed: TaskMenuEntry[] = [
     ...(manage.edit && setup ? [{ key: "edit" as const, label: "Edit task" }] : []),
+    ...(addStage ? [{ key: "stage" as const, label: "Add a stage" }] : []),
     ...(changeApprover ? [{ key: "approver" as const, label: "Change approver" }] : []),
     ...(manage.reopen ? [{ key: "reopen" as const, label: "Reopen task" }] : []),
     ...(hold.hold
@@ -115,7 +127,10 @@ export function TaskMenu({
   const pick = (key: TaskMenuPick) => {
     if (key === "done" || key === "takeOver") setDialog(key);
     else if (key === "resume") resume.start();
-    else setOpen(key);
+    else {
+      if (key === "stage") setStageLoaded(true);
+      setOpen(key);
+    }
   };
 
   // Edit is made ready as the menu opens, while it is read: the form's code, or nothing is drawn for a
@@ -161,6 +176,9 @@ export function TaskMenu({
           mode={{ kind: "edit", task, assignees, clientName }}
           onClose={() => setOpen(null)}
         />
+      ) : null}
+      {stageLoaded ? (
+        <AddStageDialog open={open === "stage"} onClose={() => setOpen(null)} taskId={task.id} />
       ) : null}
       {open === "approver" ? (
         <ApproverDialog

@@ -18,8 +18,8 @@ import { remindTask } from "../actions/tasks";
  * while the hour of anyone's last one runs, the button says when it can be used again and waits.
  * An outlined button (never a second solid action on the layer) naming whom it reaches ("Remind
  * Sam and Ria"); no confirmation, because the database refuses a second reminder within the hour.
- * Where it sits: a phone's own row under the "needed" callout; a laptop's next-step box, at its
- * right end (the task chat height sample, owner 23 Oct).
+ * Where it sits: a phone's own row under the line on where the task stands; on a laptop at the end
+ * of the same line, at the top of the right side.
  */
 export function TaskRemind({
   taskId,
@@ -59,8 +59,6 @@ export function TaskRemind({
   });
 
   return (
-    // On a laptop it sits at the right end of the next-step box (task chat height, owner 23 Oct);
-    // a phone keeps it on its own row under the box, as before.
     <div
       data-slot="task-remind"
       className="flex min-w-0 flex-col items-start gap-1 md:shrink-0 md:items-end"
@@ -69,7 +67,7 @@ export function TaskRemind({
         type="button"
         variant="secondary"
         commits
-        className="h-auto min-h-11 whitespace-normal"
+        className="h-auto min-h-11 whitespace-normal @min-[50rem]:min-h-9"
         pending={action.pending}
         pendingLabel="Sending…"
         disabled={wait !== null}
