@@ -114,7 +114,7 @@ export async function makeDays(studio, { missed }) {
       .rpc(owner, "attendance_stay_plan_set", {
         member_id: ids.staff,
         work_date: istDay(ahead),
-        until: istAt(istDay(ahead), "23:45"),
+        until: istAt(istDay(ahead), "23:55"),
       })
       .catch(missed("a later day to stay on"));
     if (plan) break;

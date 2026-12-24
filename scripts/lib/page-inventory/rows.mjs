@@ -472,7 +472,8 @@ export async function makeRows(studio, { log = () => {} } = {}) {
     due_at: dueOn(Math.max(day, 1)),
   });
   const running = /** @type {const} */ ([iso(-40), iso(150)]);
-  const later = /** @type {const} */ ([iso(160, "23:20"), iso(220)]);
+  // It ends after the working day, which ends at 23:50 at the latest.
+  const later = /** @type {const} */ ([iso(160, "23:20"), iso(220, "23:55")]);
   await task("taskShoot", "Lamp product shoot", {
     people: [ids.staff, ids.unreachable],
     stages: [],

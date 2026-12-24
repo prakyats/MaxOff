@@ -31,12 +31,17 @@ other way … don't remove anything explicitly without asking me." A test tool; 
 - On main `b0c56c0b4` (v4.26.0, the Soft look), its lists written there: against v4.25.0 only the guide's words differ.
 - Tried with the stack's clock moved to 26 other days and hours, 26 Nov to 31 Jan, every weekday, the 1st and the 31st among
   them: the same lists (25 of them on v4.25.0, 31 Jan on v4.26.0).
+- **At any hour too** (found by the two-step session, 24 Dec 22:43 IST, mended that night): three rows were cut off by the
+  day's end or its beginning. The Stay until was refused from 20:45, the shoot no longer ended after the working day from
+  20:48, and an upload that had stopped was not yet "Stuck" until 00:25. The rows were made at every hour of a day, and the
+  test is green at 00:03, 00:10, 01:30, 06:05, 10:00, 20:30, 20:50, 22:43 and 23:40.
+- **From 23:50 to midnight it does not hold:** today's deadlines pass one by one then. A run in CI takes 11 to 15
+  minutes and none starts between 23:29 and 00:01 (`scripts/wait-for-ist-day.mjs`), so it is done before.
 - `pnpm check` green on v4.26.0.
 - Every version of the release line was read with the whole comparison, laptop and phone: nothing gone without the owner's yes.
 - The line in CLAUDE.md's Definition of Done: the owner's yes of 24 Dec 2026 ("Yes to all three", point 3, through the advisor).
-- **Goes in as the second small release of 25 Dec**, behind two-step sign-in as each person's own (advisor). On that head:
-  merge `main`, take `/settings/sign-in` out of `PAGES` (that release removes the page), `pnpm db:reset && pnpm inventory`,
-  look at the difference, `pnpm db:reset`, `pnpm check`, then ask for the push.
+- **Goes in first on 25 Dec** (advisor, 24 Dec), so every release after it is held by it. The next one, two-step sign-in as
+  each person's own, takes Settings' "Sign-in" away: it takes `/settings/sign-in` out of `PAGES` and writes its own lists.
 - Any merge of `main` that changes a screen: `pnpm db:reset && pnpm inventory`, look at the difference, commit it,
   `pnpm db:reset`.
 

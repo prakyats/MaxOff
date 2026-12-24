@@ -21,10 +21,13 @@ const ACCOUNT = "inventory-account";
 export async function makeFiles(studio, { task, note, missed }) {
   const { db, orgId, ids } = studio;
   const { owner, admin, staff } = studio.people;
-  const { iso } = clockOf(istDay());
+  const { iso, ago } = clockOf(istDay());
   const later = new Date(Date.parse(iso(0)) + 86_400_000).toISOString();
   // "Looks finished" and "Stuck" count minutes from these: long past in every reading.
   const old = { created_at: iso(-90), updated_at: iso(-80) };
+  // An upload is "Stuck" a quarter of an hour after the last of these: kept inside today, it would still be
+  // moving just after midnight.
+  const stopped = { session_opened_at: ago(60), last_moved_at: ago(40), updated_at: ago(80) };
   await db.insert("drive_account", {
     org_id: orgId,
     google_email: "studio-drive@example.com",
@@ -138,8 +141,8 @@ export async function makeFiles(studio, { task, note, missed }) {
       size_bytes: 1_400_000_000,
       state: "uploading",
       session_uri_encrypted: "v1.placeholder.placeholder",
-      session_opened_at: iso(-60),
-      last_moved_at: iso(-40),
+      ...stopped,
+      created_at: ago(90),
       bytes_at_google: 500_000_000,
     });
     await sent(alex, {
@@ -187,8 +190,7 @@ export async function makeFiles(studio, { task, note, missed }) {
     size_bytes: 990_000_000,
     state: "uploading",
     session_uri_encrypted: "v1.placeholder.placeholder",
-    session_opened_at: iso(-60),
-    last_moved_at: iso(-40),
+    ...stopped,
     bytes_at_google: 200_000_000,
   });
   await file(ids.taskFiles, {

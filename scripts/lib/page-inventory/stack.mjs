@@ -157,9 +157,11 @@ export function api(stack, memberId) {
  * @param {string} today
  */
 export function clockOf(today, at = now()) {
+  const step = 300_000;
+  const near = (/** @type {number} */ minutes) =>
+    Math.round((at.getTime() + minutes * 60_000) / step) * step;
   const iso = (/** @type {number} */ minutes, latest = "23:50") => {
-    const step = 300_000;
-    const wanted = Math.round((at.getTime() + minutes * 60_000) / step) * step;
+    const wanted = near(minutes);
     const first = Date.parse(istAt(today, "00:10"));
     const last = Date.parse(istAt(today, latest));
     return new Date(Math.min(Math.max(wanted, first), last)).toISOString();
@@ -167,5 +169,7 @@ export function clockOf(today, at = now()) {
   /** The same as an Indian clock says it: "18:35". */
   const clock = (/** @type {number} */ minutes, latest = "23:50") =>
     new Date(Date.parse(iso(minutes, latest)) + IST_MINUTES * 60_000).toISOString().slice(11, 16);
-  return { iso, clock };
+  /** So many minutes ago, last evening too: for what the app counts in minutes, not in days. */
+  const ago = (/** @type {number} */ minutes) => new Date(near(-minutes)).toISOString();
+  return { iso, clock, ago };
 }
