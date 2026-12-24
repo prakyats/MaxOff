@@ -64,7 +64,7 @@ env:
   # Placeholders so `core/db` env checks pass at build time. Nothing in CI reaches a database
   # through them; pgTAP talks to the local stack the `db` job starts.
   NEXT_PUBLIC_APP_URL: http://localhost:3000
-  NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+  NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:24321
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
 
 jobs:
@@ -263,15 +263,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      # First, before any connection (checkout, setup, pnpm install, downloads): Supabase's local
-      # ports (supabase/config.toml, the hold proxy's 54331, the fake Google's 54332) sit inside Linux's ephemeral range
-      # (32768-60999), and a socket opened before the reservation keeps the port it was handed
-      # (open, or 60 s in TIME_WAIT). Reserved later, a setup connection could already hold 54322
-      # or 54324: "failed to bind host port … address already in use" (runs 47058394383,
-      # 47115447677, 3 Dec 2026). Reserved first, the kernel never hands them out as a source port.
-      - name: Reserve the local stack's ports
-        if: needs.changes.outputs.tested != 'true'
-        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54332
       - uses: actions/checkout@v4
         if: needs.changes.outputs.tested != 'true'
       - uses: pnpm/action-setup@v4
@@ -283,17 +274,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
         if: needs.changes.outputs.tested != 'true'
-      # Evidence, never a retry: any socket on the stack's ports before it starts, named with its
-      # owner, so an "address already in use" says who held the port.
+      # The local stack's ports (supabase/config.toml, the hold proxy's 24331, the fake Google's
+      # 24332) sit below the range Linux hands to outgoing connections (32768-60999). Inside it, a
+      # connection could hold one before the stack started, and reserving them as the first step was
+      # still too late for the runner's own ("failed to bind host port", run 51239174779, 23 Dec
+      # 2026). Evidence, never a retry: any socket on them before the stack starts, with its owner.
       - name: Nothing holds the local stack's ports
         if: needs.changes.outputs.tested != 'true'
         run: |
-          held="$(sudo ss -tanpH '( sport >= :54320 and sport <= :54332 )' || true)"
+          held="$(sudo ss -tanpH '( sport >= :24320 and sport <= :24332 )' || true)"
           if [ -n "$held" ]; then
             echo "$held"
             echo "::warning title=Port held before supabase start::$(echo "$held" | head -3 | tr '\n' ' ')"
           else
-            echo "No socket on 54320-54332."
+            echo "No socket on 24320-24332. This machine hands out $(tr '\t' '-' < /proc/sys/net/ipv4/ip_local_port_range)."
           fi
       # Only Postgres is needed for pgTAP; skipping the other services keeps the job short.
       - run: pnpm supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
@@ -348,14 +342,6 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.shards) }}
     steps:
-      # First, before any connection (checkout, setup, pnpm install, downloads): Supabase's local
-      # ports (supabase/config.toml, the hold proxy's 54331, the fake Google's 54332) sit inside Linux's ephemeral range
-      # (32768-60999), and a socket opened before the reservation keeps the port it was handed
-      # (open, or 60 s in TIME_WAIT). Reserved later, a setup connection could already hold 54322
-      # or 54324: "failed to bind host port … address already in use" (runs 47058394383,
-      # 47115447677, 3 Dec 2026). Reserved first, the kernel never hands them out as a source port.
-      - name: Reserve the local stack's ports
-        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54332
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -370,16 +356,16 @@ jobs:
       # waits until 00:01 IST first, before the database exists, so the server, Postgres and the
       # attendance jobs all agree on "today" from the first spec to the last.
       - run: node scripts/wait-for-ist-day.mjs
-      # Evidence, never a retry: any socket on the stack's ports before it starts, named with its
-      # owner, so an "address already in use" says who held the port.
+      # Evidence, never a retry: any socket on the stack's ports before it starts, with its owner
+      # (why they sit below 32768: the pgTAP job).
       - name: Nothing holds the local stack's ports
         run: |
-          held="$(sudo ss -tanpH '( sport >= :54320 and sport <= :54332 )' || true)"
+          held="$(sudo ss -tanpH '( sport >= :24320 and sport <= :24332 )' || true)"
           if [ -n "$held" ]; then
             echo "$held"
             echo "::warning title=Port held before supabase start::$(echo "$held" | head -3 | tr '\n' ' ')"
           else
-            echo "No socket on 54320-54332."
+            echo "No socket on 24320-24332. This machine hands out $(tr '\t' '-' < /proc/sys/net/ipv4/ip_local_port_range)."
           fi
       # The browser, the database and the file storage at once (ci-balance): each mostly waits for its
       # own downloads, and one after another they took 20 s more. Each writes its own log, printed
@@ -440,7 +426,7 @@ jobs:
           path: .next/cache
           key: nextjs-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'next.config.*') }}
           restore-keys: nextjs-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-      - run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54331 pnpm build
+      - run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:24331 pnpm build
       # A blob report per step, all in blob-report/ whether it passed or not (the `playwright report`
       # job merges them into one HTML report); the github reporter keeps failures annotated on the
       # run. One worker per shard, never more. `setup` (the sign-ins) runs first in each shard, as
@@ -583,14 +569,6 @@ jobs:
       matrix:
         role: [owner, admin, staff]
     steps:
-      # First, before any connection (checkout, setup, pnpm install, downloads): Supabase's local
-      # ports (supabase/config.toml, the hold proxy's 54331, the fake Google's 54332) sit inside Linux's ephemeral range
-      # (32768-60999), and a socket opened before the reservation keeps the port it was handed
-      # (open, or 60 s in TIME_WAIT). Reserved later, a setup connection could already hold 54322
-      # or 54324: "failed to bind host port … address already in use" (runs 47058394383,
-      # 47115447677, 3 Dec 2026). Reserved first, the kernel never hands them out as a source port.
-      - name: Reserve the local stack's ports
-        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54332
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -617,16 +595,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm install --frozen-lockfile
         working-directory: ${{ runner.temp }}/ab-base
-      # Evidence, never a retry: any socket on the stack's ports before it starts, named with its
-      # owner, so an "address already in use" says who held the port.
+      # Evidence, never a retry: any socket on the stack's ports before it starts, with its owner
+      # (why they sit below 32768: the pgTAP job).
       - name: Nothing holds the local stack's ports
         run: |
-          held="$(sudo ss -tanpH '( sport >= :54320 and sport <= :54332 )' || true)"
+          held="$(sudo ss -tanpH '( sport >= :24320 and sport <= :24332 )' || true)"
           if [ -n "$held" ]; then
             echo "$held"
             echo "::warning title=Port held before supabase start::$(echo "$held" | head -3 | tr '\n' ' ')"
           else
-            echo "No socket on 54320-54332."
+            echo "No socket on 24320-24332. This machine hands out $(tr '\t' '-' < /proc/sys/net/ipv4/ip_local_port_range)."
           fi
       # The head's schema (migrations are expand-only, so the base runs on it as main runs on a
       # database a release ahead) and seed.sql, as the e2e job starts it.

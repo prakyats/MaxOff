@@ -3,7 +3,7 @@
 // and performance work, 2026-09-28). Re-run it after any change to a screen's reads.
 //
 //   node scripts/measure-nav.mjs [--base http://localhost:3300] [--runs 3] [--as owner,staff]
-//                                [--proxy 54399 --upstream http://127.0.0.1:54321]
+//                                [--proxy 24399 --upstream http://127.0.0.1:24321]
 //                                [--throttle 4g] [--screens /today,/leave] [--flow] [--installed]
 //
 // `--flow` measures what a person feels instead: on a warm app at 375 px, each bottom-bar tab
@@ -85,7 +85,7 @@ const t0 = performance.now();
 const now = () => performance.now() - t0;
 let proxy;
 if (args.proxy) {
-  const upstream = new URL(args.upstream ?? "http://127.0.0.1:54321");
+  const upstream = new URL(args.upstream ?? "http://127.0.0.1:24321");
   proxy = http.createServer((req, res) => {
     const entry = {
       method: req.method,

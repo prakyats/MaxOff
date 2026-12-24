@@ -9,7 +9,7 @@ vi.mock("@supabase/ssr", () => ({
   createServerClient: () => ({ auth: { getClaims: claims } }),
 }));
 vi.mock("@/core/db", () => ({
-  publicSupabaseEnv: () => ({ url: "http://127.0.0.1:54321", publishableKey: "pk" }),
+  publicSupabaseEnv: () => ({ url: "http://127.0.0.1:24321", publishableKey: "pk" }),
   sessionCookieOptions: () => ({ httpOnly: true, sameSite: "lax", secure: false }),
 }));
 

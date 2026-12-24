@@ -489,8 +489,8 @@ export async function resetAttendanceAndLeaveOf(email: string): Promise<void> {
   await resetAttendanceAndLeave((member as { id: string }).id);
 }
 
-/** The local stack's Mailpit (config.toml `[local_smtp]`, port 54324). */
-const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+/** The local stack's Mailpit (config.toml `[local_smtp]`, port 24324). */
+const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:24324";
 
 type MailpitSearch = { messages: Array<{ ID: string; Created: string }> };
 type MailpitMessage = { HTML: string; Text: string };

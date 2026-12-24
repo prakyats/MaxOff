@@ -16,3 +16,5 @@ The evidence step names the holder. If it's a socket that can't be prevented (e.
 
 ## Proof
 Only this PR's own run and the following runs can prove it: the stack jobs start, and their evidence step logs "No socket on 54320-54331". Track the IDEAS entry.
+
+**23 Dec 2026: a clash showed, held by the runner's own program. The ports moved: `fix-ci-ports.md`.**

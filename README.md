@@ -49,7 +49,7 @@ the local stack (the deploy workflow never seeds), and the passwords are fixture
 | `gate-<kind>-<project>@maxoff.local` | `gate-local-password` | 12 Admin/Staff accounts used only by `e2e/working-day.spec.ts` (the Start/End day flow, 3b.1; the name dates from the 2.2 day gate) (kind: staff, admin, leave, half; project: desktop, mobile, mobile-lg), because a person has one attendance day per date |
 | `alerts-<role>-<project>@maxoff.local` | `alerts-local-password` | 6 Staff/Admin accounts used only by `e2e/notifications.spec.ts` (the bell and Alerts, 5.1) (role: staff, admin; project: desktop, mobile, mobile-lg), because unread counts and Mark all read are per person |
 
-Password-reset emails from the local stack land in Mailpit: http://127.0.0.1:54324.
+Password-reset emails from the local stack land in Mailpit: http://127.0.0.1:24324.
 
 ### The first Owner on a hosted project
 
@@ -112,7 +112,7 @@ is emailed by Supabase Auth, see "Hosted auth settings").
 | `pnpm test:e2e` · `pnpm test:e2e:ui` | Playwright in `e2e/`: builds and runs `next start` on port 3100, signs in as the seeded local users (the stack must be up and reset) and proves the build is locked down. Run it whenever a user flow changed |
 | `pnpm check` | typecheck + lint + format + unit tests + pgTAP + build. **Must pass before any commit.** Needs Docker Desktop running and `pnpm db:start` done first |
 
-Studio for the local stack: http://127.0.0.1:54323 once `pnpm db:start` is up.
+Studio for the local stack: http://127.0.0.1:24323 once `pnpm db:start` is up.
 
 ## Continuous integration
 
