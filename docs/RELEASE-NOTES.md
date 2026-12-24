@@ -13,9 +13,9 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
   and a deliverable's.
 - **On a slow laptop** such a window could open with no cursor in its field, so what you typed went nowhere until you clicked.
   The cursor now stays in the field.
-- **On a laptop a list is as wide as its longest line.** All tasks' State filter broke "With the reviewers" and "Changes
-  requested" in two.
 - **A client's page** no longer moves a hair when who runs it comes in under the name (since v4.21.0).
+- **A sign-in that is over at that very moment** (a password reset, or a new one set elsewhere) says "Please sign in again." The form
+  came back empty, without a word.
 - **The daily Google Drive check** renewed its access twice when files from an upload link were waiting to be checked. It renews once.
 
 **What the Crew will notice:** nothing they need to know.
