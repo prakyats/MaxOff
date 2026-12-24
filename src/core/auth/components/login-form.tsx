@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import type { Result } from "@/core/errors";
+import { answered } from "@/core/ui/action/answered";
 import { FormField } from "@/core/ui/composites/form-field";
 import { PasswordInput } from "@/core/ui/composites/password-input";
 import { Button } from "@/core/ui/primitives/button";
@@ -22,11 +23,13 @@ import { FormAlert } from "./form-alert";
 export function LoginForm({ next }: { next?: string | undefined }) {
   const [state, formAction, pending] = useActionState(
     async (_previous: Result<never> | null, formData: FormData) =>
-      login({
-        email: String(formData.get("email") ?? ""),
-        password: String(formData.get("password") ?? ""),
-        ...(next ? { next } : {}),
-      }),
+      answered(() =>
+        login({
+          email: String(formData.get("email") ?? ""),
+          password: String(formData.get("password") ?? ""),
+          ...(next ? { next } : {}),
+        }),
+      ),
     null,
   );
   const error = state && !state.ok ? state.error : null;

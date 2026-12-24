@@ -12,6 +12,7 @@ import {
   type ServerSupabase,
 } from "@/core/db/server";
 import { once } from "@/core/db/first-reads";
+import { isDbTimeout } from "@/core/errors/db-timeout";
 import { systemClock } from "@/core/time";
 import type { MemberRole } from "@/core/permissions";
 import { displayName } from "@/core/lib/display-name";
@@ -74,7 +75,8 @@ export const NOT_A_MEMBER_PATH = {
  * once `getClaims()` has verified the session, and only when the verified id is the row's (a
  * token that does not verify is `none` whatever came back). When the early read failed (say the
  * token it carried had just expired and `getClaims()` renewed it) the row is read again the usual
- * way, whose failure is the retryable error as before.
+ * way, whose failure is the retryable error as before. One that ran into the time limit (10 s,
+ * `core/db/timeout.ts`) is that error at once: a second read would only wait as long again.
  */
 export const getSessionState = cache(async (): Promise<SessionState> => {
   // The shell's read when this request's layout started it; the member row alone otherwise.
@@ -82,6 +84,7 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   const userId = await getSessionUserId();
   if (!userId) return { kind: "none" };
   const started = await early;
+  if (started?.id === userId && isDbTimeout(started.result.error)) throw started.result.error;
   const { data: row, error } =
     started && started.id === userId && !started.result.error && started.result.data
       ? { data: started.result.data.member, error: null }
@@ -269,6 +272,10 @@ export async function readBeforeCheck<T>(
   const early = sessionEarly();
   const userId = await getSessionUserId();
   const started = await early;
+  // Out of time already: asking again would only wait as long again (`getSessionState`).
+  if (started && started.id === userId && isDbTimeout(started.result.error)) {
+    return { data: null, error: started.result.error };
+  }
   const picked =
     started &&
     userId &&

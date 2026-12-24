@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 
 import { cn } from "@/core/lib/utils";
 import type { ListKey } from "@/core/lists";
+import { answered } from "@/core/ui/action/answered";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import {
@@ -75,15 +76,16 @@ export function ListManager({
   const archived = items.filter((item) => item.archivedAt);
 
   async function restore(item: ManagedListItem): Promise<void> {
-    toastResult(await setListItemArchived({ listKey, id: item.id, archived: false }), {
-      success: `${item.name} restored`,
-    });
+    toastResult(
+      await answered(() => setListItemArchived({ listKey, id: item.id, archived: false })),
+      { success: `${item.name} restored` },
+    );
   }
   const thing = labels.singular.toLowerCase();
 
   async function move(item: ManagedListItem, direction: "up" | "down"): Promise<void> {
     setBusyId(item.id);
-    toastResult(await moveListItemBy({ listKey, id: item.id, direction }));
+    toastResult(await answered(() => moveListItemBy({ listKey, id: item.id, direction })));
     setBusyId(null);
   }
 
@@ -182,8 +184,8 @@ export function ListManager({
             toastResult(await setListItemArchived({ listKey, id, archived: true }), {
               success: `${name} archived`,
               undo: () =>
-                void setListItemArchived({ listKey, id, archived: false }).then((result) =>
-                  toastResult(result),
+                void answered(() => setListItemArchived({ listKey, id, archived: false })).then(
+                  (result) => toastResult(result),
                 ),
             });
             setArchiving(null);

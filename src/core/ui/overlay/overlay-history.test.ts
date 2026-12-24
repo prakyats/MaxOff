@@ -12,10 +12,15 @@ import {
   createCloseOverlaysThen,
   createWhenOnPageEntry,
   keepMarker,
+  leavesPage,
   NAV_PENDING,
   type PageEntryEnv,
+  SAVE_HOLDS_BACK_MS,
   shouldBackOut,
 } from "./overlay-history";
+import { ACTION_SLOW_MS } from "../action/network-error";
+import { FIRST_ON_BACK } from "../navigation/attributes";
+import { PRE_HYDRATION_SCRIPT } from "../navigation/pre-hydration";
 import { NAV_PENDING_ATTRIBUTE } from "../navigation/progress";
 
 /**
@@ -105,6 +110,21 @@ describe("keepMarker (the marker survives Next's replaceState)", () => {
   });
 });
 
+describe("leavesPage (an entry another page takes over is that page's own, v7.0)", () => {
+  const here = "https://app.example/approvals?view=days";
+  it("is true for a replace that puts another page there: an installed tab, a view of a record", () => {
+    expect(leavesPage("/tasks", here)).toBe(true);
+    expect(leavesPage("https://app.example/people/1/leave", here)).toBe(true);
+    expect(leavesPage(new URL("https://app.example/today"), here)).toBe(true);
+  });
+  it("is false on the same page: Next's own rewrites, a view's address, no address", () => {
+    expect(leavesPage("/approvals", here)).toBe(false);
+    expect(leavesPage("/approvals?view=tasks#top", here)).toBe(false);
+    expect(leavesPage(null, here)).toBe(false);
+    expect(leavesPage(undefined, here)).toBe(false);
+  });
+});
+
 describe("overlay-history wiring", () => {
   const hook = readFileSync(new URL("./overlay-history.ts", import.meta.url), "utf8");
 
@@ -123,7 +143,44 @@ describe("overlay-history wiring", () => {
 
   it("closes only the topmost overlay on back", () => {
     // Nested case: a confirm dialog over a detail sheet. Back must take one, not both.
-    expect(body("onPopState")).toContain("const top = open.pop();");
+    expect(body("onPopState")).toContain(": open.length - 1;");
+    expect(body("onPopState")).toContain("open.splice(at, 1)");
+  });
+
+  it("a step back of its own closes the layer it was asked for, and none opened since (v7.0)", () => {
+    // It lands late on a busy phone: Start day's prompt had gone by itself, "End your day?" was open,
+    // and closed under the finger.
+    expect(body("onPopState")).toContain("open.findIndex((entry) => entry === asked.layer)");
+    expect(body("onPopState")).toMatch(/closing\?\.close\(\);[\s\S]*schedule\(\);\s*return;/);
+    expect(body("stepBackForCaller")).toContain("layer: open[open.length - 1] ?? null");
+    expect(body("reconcile"), "nothing is pushed while one is on its way").toContain(
+      "if (landing()) return;",
+    );
+    // One that never lands (its page put away and brought back) is waited for 5 s, never for ever.
+    expect(body("landing")).toContain("performance.now() - step.at < STEP_LOST_MS");
+    // Every move goes through the two places that note what it is for.
+    expect(hook.match(/window\.history\.(back|go)\(/g)).toHaveLength(2);
+    expect(body("stepBack")).toContain("window.history.back()");
+    expect(body("stepBackForCaller")).toContain("window.history.go(");
+  });
+
+  it("closeOverlaysThen leaves nothing over the page, and nothing moves beside its caller (v7.0)", () => {
+    // A list's pick on a phone leaves an entry over the form's: one move takes both.
+    expect(body("stepBackForCaller")).toContain("pushedCount - Math.max(0, open.length - 1)");
+    expect(hook).toContain("back: stepBackForCaller,");
+    // The form had gone by itself (its row re-read): a step of ours there took the task it opened away.
+    expect(body("onPopState")).toContain("if (!asked?.callers) stepBack();");
+  });
+
+  it("what comes while a closed layer's step back is landing waits for it (v7.0)", () => {
+    // A link tapped in between: `held-tap.test.ts`. Only for a closed layer's step: a second tap on
+    // the link that is closing its own sheet is never a second move.
+    expect(hook).toContain("landing: () => landing()?.callers === false,");
+    expect(body("startListening")).toContain('window.addEventListener("click", onLinkTap, true);');
+    // A form's own way out right after a list closed inside it: two steps are never under way.
+    expect(body("closeOverlaysThen")).toMatch(
+      /if \(landing\(\)\?\.callers === false\) \{[\s\S]*onceLanded\(\(\) => void closeThen\(fn\)\);/,
+    );
   });
 
   it("never pops while reconciling, so a navigation from inside an overlay survives", () => {
@@ -140,13 +197,62 @@ describe("overlay-history wiring", () => {
     // landed (a second back in flight is absorbed by the browser).
     expect(body("backOutDismissed")).toContain("shouldBackOut({");
     expect(body("backOutDismissed")).toContain("navigating: navigating(),");
-    expect(body("backOutDismissed")).toContain("window.history.back()");
+    expect(body("backOutDismissed")).toContain("stepBack();");
     expect(body("closingOnDismiss")).toContain(".event === dismissEvent");
-    expect(body("reconcile")).toContain("if (backOutInFlight) return;");
-    expect(body("onPopState")).toContain("if (backOutInFlight) {");
-    // The close that counts: a dismissal in its own event, or the layer a commit was noted on.
+    expect(body("reconcile")).toContain("if (landing()) return;");
+    expect(body("onPopState")).toContain("const backedOut = asked !== null && backOutInFlight;");
+    expect(body("onPopState")).toContain("if (backedOut) {");
+    // The close that counts: a dismissal in its own event, or a layer a commit was noted on (a
+    // question over a sheet closes both, one after the other).
     expect(hook).toContain(
-      "if (closingOnDismiss() || committedLayer === entry) backOutOwed = true;",
+      "if (closingOnDismiss() || (committedOn !== null && entry.id <= committedOn)) {",
+    );
+  });
+
+  it("a layer that closes while its run still goes is taken along once the run is over (v7.0)", () => {
+    // A menu's "Mark done": the first back after it did nothing.
+    expect(body("takeAlong")).toContain("if (!layer?.left) return;");
+    for (const name of ["noteCommitted", "noteFailed"]) {
+      expect(body(name), name).toContain("takeAlong(layer);");
+      // A form refuses a back while it saves, which took its entry: still there, it takes one again.
+      expect(body(name), name).toContain("reclaimed(layer)");
+    }
+    // Two impatient backs while it saves: the first gives the entry back at once, for as long as a save
+    // is not yet called slow; one that never ends must hold nobody.
+    expect(body("onPopState")).toContain(
+      "if (!asked && closing && closing.savingSince !== null) askedWhileSaving = closing;",
+    );
+    expect(body("keepRefused")).toContain("< SAVE_HOLDS_BACK_MS) reclaimed(layer);");
+    expect(SAVE_HOLDS_BACK_MS).toBe(ACTION_SLOW_MS);
+    const answered = readFileSync(new URL("../action/answered.ts", import.meta.url), "utf8");
+    expect(answered).toMatch(/const result = await call\(\);\s*noteCommitted\(layer\);/);
+    // An action that leads to another page has not failed: a question that stepped back for it takes no
+    // entry again, or the page under it stays beneath the next (Sign out, then back: the app again).
+    const leavesFirst =
+      /catch \(error\) \{\s*if \(isNextsOwn\(error\)\) throw error;\s*noteFailed\(layer\);/;
+    expect(answered).toMatch(leavesFirst);
+    const useAction = readFileSync(new URL("../action/use-action.ts", import.meta.url), "utf8");
+    expect(useAction).toMatch(leavesFirst);
+  });
+
+  it("closes at once on back, though the screen is still being read again (v7.0)", () => {
+    // Next's restore of the page already on screen waited for the re-read's answer, and every tap
+    // with it (e2e/refresh.spec). It is spared it: heard first, the popstate has no state left.
+    expect(body("onPopState")).toContain("if (onlyALayer(asked)) keepFromNext(event);");
+    expect(body("keepFromNext")).toContain('"state"');
+    expect(body("startListening")).toContain("[FIRST_ON_BACK]: onPopState");
+    expect(PRE_HYDRATION_SCRIPT).toContain(`window.${FIRST_ON_BACK}=null;`);
+    // Next must leave such a popstate alone, before anything else it does with one.
+    const next = appRouter.match(/const onPopState = \(event\)=>\{[\s\S]*?\n {8}\};/)?.[0] ?? "";
+    expect(next).toMatch(
+      /^const onPopState = \(event\)=>\{\s*if \(!event\.state\) \{[^}]*return;\s*\}/,
+    );
+    // Only for a layer's entry over the page on screen, and never against a back that cancels a move.
+    expect(body("onlyALayer")).toContain("shownAddress() !==");
+    expect(body("onlyALayer")).toContain("(open.length > 0 && !navigating())");
+    // Where it landed is read first: the calendar's filters ask for a step of their own as they close.
+    expect(body("onPopState")).toMatch(
+      /const \[closing\][\s\S]*pushedCount = entriesHere\(\);[\s\S]*closing\?\.close\(\);/,
     );
   });
 
@@ -171,20 +277,15 @@ describe("overlay-history wiring", () => {
     expect(action).toContain("const layer = commitLayer();");
     expect(action).toMatch(/await latest\.current\(\.\.\.args\);\s*noteCommitted\(layer\);/);
     // Any pointer or key input, a popstate, and the app's two ways to navigate from a layer.
-    expect(body("onInput")).toContain("committedLayer = null;");
-    expect(body("onPopState")).toContain("committedLayer = null;");
-    expect(body("closeOverlaysThen")).toContain("committedLayer = null;");
-    expect(body("whenOnPageEntry")).toContain("committedLayer = null;");
-    // A run that saw a back press or a navigation from its layer before it answered notes none.
-    expect(body("noteCommitted")).toContain("epoch === leaveEpoch");
-    for (const name of ["onPopState", "closeOverlaysThen", "whenOnPageEntry"]) {
-      expect(body(name), name).toContain("leaveEpoch += 1;");
-    }
+    expect(body("onInput")).toContain("committedOn = null;");
+    expect(body("onPopState")).toContain("committedOn = null;");
+    expect(body("closeOverlaysThen")).toContain("committedOn = null;");
+    expect(body("whenOnPageEntry")).toContain("committedOn = null;");
   });
 
   it("skips a spent entry instead of making a back press look ignored", () => {
     expect(body("onPopState")).toContain("historyState()[MARKER] !== undefined");
-    expect(body("onPopState")).toContain("window.history.back()");
+    expect(body("onPopState")).toContain("stepBack();");
   });
 
   it("reuses a spent entry so open and close cannot pile entries up", () => {
@@ -192,8 +293,17 @@ describe("overlay-history wiring", () => {
   });
 
   it("resyncs from where the browser landed, not from a running count", () => {
-    expect(body("onPopState")).toContain("pushedCount = open.length;");
+    // From the entry's own marker, never from the open layers: one left spent was forgotten then.
+    expect(body("onPopState")).not.toContain("pushedCount = open.length;");
+    expect(body("onPopState")).toContain("pushedCount = entriesHere();");
     expect(body("onPopState")).toContain("pushedCount = 0;");
+  });
+
+  it("a back press takes along an entry left spent under the layer it closes, never one of ours", () => {
+    expect(body("onPopState")).toContain("const asked = landing();");
+    expect(body("onPopState")).toContain(
+      "if (!asked && pushedCount > open.length) backOutOwed = true;",
+    );
   });
 
   it("preserves the existing history state when pushing", () => {

@@ -26,9 +26,13 @@ function Dialog({
   open,
   defaultOpen,
   onOpenChange,
+  asking,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  const [isOpen, setOpen] = useOverlayOpenState({ open, defaultOpen, onOpenChange });
+}: React.ComponentProps<typeof DialogPrimitive.Root> & {
+  /** "Discard this claim?" stands over it (`useDraftGuard`): the question is the layer now. */
+  asking?: boolean;
+}) {
+  const [isOpen, setOpen] = useOverlayOpenState({ open, defaultOpen, onOpenChange, asking });
   const opening = useModalOpening(isOpen);
   return (
     <ModalOpening.Provider value={opening}>

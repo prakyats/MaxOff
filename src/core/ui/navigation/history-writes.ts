@@ -21,3 +21,15 @@ export function ownHistoryWrite(write: () => void): void {
 export function writingOwnHistory(): boolean {
   return depth > 0;
 }
+
+let shown: string | null = null;
+
+/** The address on screen, path and query: the last one written or restored (`NavProgress` says so). */
+export function noteShownAddress(address: string): void {
+  shown = address;
+}
+
+/** That address, still the one before while a back or forward is being told; null before hydration. */
+export function shownAddress(): string | null {
+  return shown;
+}

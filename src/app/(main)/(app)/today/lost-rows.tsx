@@ -101,6 +101,7 @@ export function keepsThePage<P extends object>(
 ) {
   const kept: { Rows: ComponentType<P> } = { Rows };
   const again = async () => {
+    // eslint-disable-next-line maxoff/answered-action -- a file, not a save; `LostRows` catches it and says so
     kept.Rows = await load();
     return kept.Rows;
   };

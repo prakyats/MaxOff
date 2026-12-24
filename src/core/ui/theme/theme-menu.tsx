@@ -34,7 +34,7 @@ export function ThemeMenu({
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
           {THEME_OPTIONS.map(({ value, label, Icon }) => (
-            <DropdownMenuRadioItem key={value} value={value}>
+            <DropdownMenuRadioItem key={value} value={value} data-dismiss="">
               <Icon aria-hidden />
               {label}
             </DropdownMenuRadioItem>

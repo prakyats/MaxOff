@@ -5,6 +5,8 @@ export interface ResultError {
   code: ErrorCode;
   message: string;
   fieldErrors?: FieldErrors;
+  /** The browser's own answer (`answered`): MaxOff was updated or the sign-in had ended, so nothing ran. */
+  notRun?: true;
 }
 
 /**

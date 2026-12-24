@@ -31,7 +31,10 @@ insert into api_app values
   ('stage_groups_check'), ('task_manager'), ('task_on_behalf_ok'), ('task_request_visible'),
   ('task_visible'),
   -- v4.5: the task's Admins, read by the activity_log policy.
-  ('upload_manager');
+  ('upload_manager'),
+  -- v7.0: a create sent again (migration v70_request_keys). The *_once functions run as the caller and ask these for
+  -- the key's row, which is always the caller's own (`member_id = auth.uid()`).
+  ('request_claim'), ('request_done');
 
 -- The public functions the app calls through the API (each checks its caller itself).
 create temporary table api_public (name text primary key) on commit drop;

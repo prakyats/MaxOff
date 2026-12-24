@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { ActionStatus } from "@/core/ui/action/action-status";
+import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { Button } from "@/core/ui/primitives/button";
 import {
@@ -47,25 +49,26 @@ export function SetCloseKindDialog({
 }) {
   const [value, setValue] = useState<CloseKindValue>(item.kind ?? "not_needed");
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const closeKind = value === CLEAR_KIND ? null : value;
-    if (closeKind === item.kind) {
-      onOpenChange(false);
-      return;
+  const closeKind = value === CLEAR_KIND ? null : value;
+  const action = useAction(async () => {
+    // The kind it has already: nothing to save, the dialog just closes.
+    if (closeKind !== item.kind) {
+      const result = await setCloseKind({ itemId: item.id, closeKind });
+      if (!result.ok) {
+        const { title, description } = describeError(result.error);
+        setError(description ?? title);
+        return;
+      }
+      toastResult(result, { success: closeKind ? "Close kind saved" : "Close kind cleared" });
     }
-    setPending(true);
-    const result = await setCloseKind({ itemId: item.id, closeKind });
-    setPending(false);
-    if (!result.ok) {
-      const { title, description } = describeError(result.error);
-      setError(description ?? title);
-      return;
-    }
-    toastResult(result, { success: closeKind ? "Close kind saved" : "Close kind cleared" });
     onOpenChange(false);
+  });
+  const { pending } = action;
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    action.run();
   }
 
   return (
@@ -95,6 +98,7 @@ export function SetCloseKindDialog({
             clearable={item.kind !== null}
           />
           {error ? <ErrorText slot="form-alert">{error}</ErrorText> : null}
+          <ActionStatus action={action} />
           <DialogFooter>
             <Button
               type="button"

@@ -14,7 +14,9 @@ import {
   deliverablesIssue,
   stageGroupsIssue,
 } from "@/core/lib/stage-groups";
-import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { ActionStatus } from "@/core/ui/action/action-status";
+import { useAction } from "@/core/ui/action/use-action";
+import { LeaveQuestion } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { Button } from "@/core/ui/primitives/button";
@@ -101,7 +103,6 @@ export function ProjectTemplateDialog({
   const [fields, setFields] = useState<CustomFieldValues>(template?.fieldDefaults ?? {});
   const [errors, setErrors] = useState<Errors>({});
   const [summary, setSummary] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
   const [phase, setPhase] = useState<"form" | "preview" | "discard">("form");
   const snapshot = () =>
     JSON.stringify([name, description, recurrence, stageGroups, deliverables, fields]);
@@ -110,9 +111,46 @@ export function ProjectTemplateDialog({
   const editing = template !== undefined;
   const commitLabel = editing ? "Save template" : "Add template";
 
+  const action = useAction(
+    async () => {
+      const values = {
+        name,
+        ...(description.trim() ? { description } : {}),
+        recurrence,
+        stageGroups,
+        deliverables,
+        fieldDefaults: fields,
+      };
+      const result = template
+        ? await updateProjectTemplate({ templateId: template.id, ...values })
+        : await createProjectTemplate(values);
+      if (!result.ok) {
+        const fieldErrors = result.error.fieldErrors ?? {};
+        setErrors(fieldErrors);
+        const { title, description: detail } = describeError(result.error);
+        setSummary(
+          result.error.fieldErrors
+            ? (Object.values(fieldErrors)[0]?.[0] ?? null)
+            : (detail ?? title),
+        );
+        setPhase("form");
+        return result;
+      }
+      toastResult(result, {
+        success: template
+          ? `Saved ${name.trim()}`
+          : `Added ${name.trim()}: New project offers it under Start from`,
+      });
+      onClose();
+      return result;
+    },
+    { creates: !template },
+  );
+  const { pending } = action;
+
   function requestClose() {
     if (pending) return;
-    if (dirty) setPhase("discard");
+    if (dirty || action.unanswered) setPhase("discard");
     else onClose();
   }
 
@@ -133,44 +171,12 @@ export function ProjectTemplateDialog({
     return first === undefined;
   }
 
-  async function save() {
-    setPending(true);
-    const values = {
-      name,
-      ...(description.trim() ? { description } : {}),
-      recurrence,
-      stageGroups,
-      deliverables,
-      fieldDefaults: fields,
-    };
-    const result = template
-      ? await updateProjectTemplate({ templateId: template.id, ...values })
-      : await createProjectTemplate(values);
-    setPending(false);
-    if (!result.ok) {
-      const fieldErrors = result.error.fieldErrors ?? {};
-      setErrors(fieldErrors);
-      const { title, description: detail } = describeError(result.error);
-      setSummary(
-        result.error.fieldErrors ? (Object.values(fieldErrors)[0]?.[0] ?? null) : (detail ?? title),
-      );
-      setPhase("form");
-      return;
-    }
-    toastResult(result, {
-      success: template
-        ? `Saved ${name.trim()}`
-        : `Added ${name.trim()}: New project offers it under Start from`,
-    });
-    onClose();
-  }
-
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!check()) return;
     // A phone sees what it will save first (6b.16 (a)); a laptop has the preview beside the form.
     if (desktop === false) setPhase("preview");
-    else void save();
+    else action.run();
   }
 
   const stageGroupErrors = messagesFor(errors, "stageGroups");
@@ -303,6 +309,7 @@ export function ProjectTemplateDialog({
                 </div>
               </aside>
             </div>
+            {phase === "form" ? <ActionStatus action={action} /> : null}
             <DialogFooter>
               <Button
                 type="button"
@@ -342,12 +349,14 @@ export function ProjectTemplateDialog({
             </DialogDescription>
           </DialogHeader>
           <DeliverablesPreview deliverables={deliverables} defaults={stageGroups} />
+          <ActionStatus action={action} />
           <DialogFooter>
             <Button
               type="button"
               variant="secondary"
               disabled={pending}
               onClick={() => setPhase("form")}
+              data-dismiss=""
             >
               Back to editing
             </Button>
@@ -356,28 +365,23 @@ export function ProjectTemplateDialog({
               variant="primary"
               pending={pending}
               pendingLabel="Saving…"
-              onClick={() => void save()}
+              onClick={() => action.run()}
             >
               {commitLabel}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={phase === "discard"}
-        onOpenChange={(open) => {
-          if (!open) setPhase("form");
-        }}
+        onKeep={() => setPhase("form")}
+        onLeave={onClose}
+        unanswered={action.unanswered}
         title={editing ? "Discard your changes?" : "Discard this template?"}
         description={
           editing ? "The template stays as it was." : "What you typed has not been saved."
         }
         confirmLabel={editing ? "Discard changes" : "Discard template"}
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          onClose();
-        }}
       />
     </>
   );

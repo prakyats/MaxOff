@@ -1,9 +1,12 @@
-import { type Page, type Request, type TestInfo } from "@playwright/test";
+import { type Request, type TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
 import { todayIST } from "../src/core/time";
 import {
+  expectPageOnTop,
+  hideAndShow,
+  holdScreenOnce,
   hydrated,
   memberIdOf,
   pageHeader,
@@ -42,19 +45,6 @@ const person = (info: TestInfo) => ({
 async function renameAs(info: TestInfo, fullName: string) {
   const { id, email } = person(info);
   await patchAs(email, PASSWORD, `members?id=eq.${id}`, { full_name: fullName });
-}
-
-/** The app going to the background and coming back: `visibilitychange`, as a phone fires it. */
-async function hideAndShow(page: Page) {
-  for (const state of ["hidden", "visible"] as const) {
-    await page.evaluate((visibility) => {
-      Object.defineProperty(document, "visibilityState", {
-        value: visibility,
-        configurable: true,
-      });
-      document.dispatchEvent(new Event("visibilitychange"));
-    }, state);
-  }
 }
 
 /** The page's own data fetched again: an RSC request for it that is not a link prefetch. */
@@ -118,6 +108,62 @@ test("what is open stays open through the refresh", async ({ page, isMobile }) =
   await refreshed;
   await expect(sheet).toBeVisible();
   await expect(page).toHaveURL(/\/people$/);
+});
+
+test("a form closes at once, and the app goes on, while the screen is still being read again", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/people");
+  await hydrated(page);
+  const add = page.getByRole("button", { name: "Add person", exact: true });
+  const form = page.locator('[data-slot="dialog-content"]');
+  await add.click();
+  await expect(form).toBeVisible();
+
+  await page.clock.fastForward(31_000);
+  const read = await holdScreenOnce(page, "/people");
+  await hideAndShow(page);
+  await expect.poll(read.asked, { message: "the screen is asked for again" }).toBe(true);
+  // On a weak signal that answer takes seconds. Until it came, a back closed nothing, and after a form's
+  // ✕ no tap was answered: Next restored the page already on screen, and waited for it (v7.0).
+  await page.goBack();
+  await expect(form).toBeHidden({ timeout: 1_000 });
+  await add.click();
+  await expect(form).toBeVisible({ timeout: 1_000 });
+  await form.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(form).toBeHidden({ timeout: 1_000 });
+  await expectPageOnTop(page);
+  await add.click();
+  await expect(form).toBeVisible({ timeout: 1_000 });
+  await read.release();
+  await expect(form).toBeVisible();
+  await expect(page).toHaveURL(/\/people$/);
+});
+
+test('"Discard" closes its form at once, while the screen is still being read again', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/clients");
+  await hydrated(page);
+  await page.getByRole("button", { name: "New client" }).first().click();
+  const form = page.getByRole("dialog", { name: "New client" });
+  await form.getByLabel("Client name").fill("Typed, never saved");
+  await page.goBack();
+  const ask = page.getByRole("alertdialog", { name: "Discard this client?" });
+  await expect(ask).toBeVisible();
+
+  await page.clock.fastForward(31_000);
+  const read = await holdScreenOnce(page, "/clients");
+  await hideAndShow(page);
+  await expect.poll(read.asked, { message: "the screen is asked for again" }).toBe(true);
+  // What a commit closed before its first await was drawn together with the router's re-read (v7.0).
+  await ask.getByRole("button", { name: "Discard client" }).click();
+  await expect(ask).toBeHidden({ timeout: 1_000 });
+  await expect(form).toBeHidden({ timeout: 1_000 });
+  await expectPageOnTop(page);
+  await read.release();
 });
 
 test.describe("a form opened from an empty list", () => {

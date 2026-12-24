@@ -29,6 +29,7 @@ import {
   navStage,
   type NavStage,
   type NavTrack,
+  stillArriving,
   trackBegin,
   trackCommit,
   trackFetch,
@@ -43,8 +44,10 @@ import {
   TAB_TOP_ATTRIBUTE,
   VIEW_LINK_ATTRIBUTE,
 } from "./attributes";
+import { BackPlaces } from "./back-places";
 import { noteHistoryMove, pageFreshness } from "./history-freshness";
-import { writingOwnHistory } from "./history-writes";
+import { noteShownAddress, writingOwnHistory } from "./history-writes";
+import { holdScroll } from "./hold-scroll";
 import { entryPaths } from "./entries";
 import { backSteps, tabMove } from "./moves";
 import {
@@ -67,11 +70,18 @@ const UNLOAD_GRACE_MS = 2_000;
  * drawn anything, so the move alone is not arrival).
  */
 const SKELETON = 'main :is([data-slot="loading-state"], [data-slot="tap-skeleton"])';
+/** Any part of the screen still drawn as an outline: every one is made of these (`Skeleton`). */
+const OUTLINE = 'main [data-slot="skeleton"]';
+/** The route's wrapper: another element once the router has drawn another screen in it. */
+const ROUTE = '#main > [data-slot="route"]';
 /** Anything that owns the screen while open: the status line waits until it has closed. */
 const OVERLAY = '[role="dialog"], [role="alertdialog"]';
 
-/** How a navigation began: it decides what Retry repeats (§14.2 i). */
-type Kind = "tap" | "router" | "history";
+/**
+ * How a navigation began, or that it has landed on its address with its screen still arriving: it
+ * decides what Retry repeats (§14.2 i).
+ */
+type Kind = "tap" | "router" | "history" | "landed";
 
 /** Whether the app runs installed: a tab move then replaces (§14.2 c). */
 function standalone(): boolean {
@@ -162,7 +172,11 @@ export function NavProgressBar() {
  * - after 8 s shows one quiet line, "Still loading" with **Retry**: the tapped link clicked again
  *   (the same move, no extra history entry), or, for a back or forward, the screen it reached
  *   asked for again; after 25 s Retry loads the destination in full with the same move
- *   (`fullLoadMove`). Never while a dialog or sheet is open, never a layer, never a history entry.
+ *   (`fullLoadMove`). Never while a dialog or sheet is open, never a layer, never a history entry;
+ * - **the line comes after the bar has gone too**, at the same 8 s, while the new screen still
+ *   waits for its answer (`follow`, v7.0): the router has most outlines ready and moves to them at
+ *   once, which ends the bar, and on a weak signal the outline then just stayed. Only the line:
+ *   `data-nav-pending` means the router is moving, and what waits for that to end is not kept.
  */
 export function NavProgress() {
   const router = useRouter();
@@ -177,6 +191,11 @@ export function NavProgress() {
     // forward. At a `popstate` it is still the address before the move, so a move to the same
     // address (an overlay closing) is told apart.
     let shown = here();
+    const showing = (address: string) => {
+      shown = address;
+      noteShownAddress(address);
+    };
+    showing(shown);
     let startedAt = 0;
     let from = "";
     let movedAt = 0;
@@ -184,11 +203,15 @@ export function NavProgress() {
     // The router's counted fetches and commits for the navigation under way (`NavTrack`): when
     // they end it is `navigationDone`'s rule.
     let track: NavTrack = NAV_TRACK_START;
+    // The latest counted fetch, until its answer is in to its last byte (`stillArriving`).
+    let asked: { at: number } | null = null;
+    // The screen the navigation left, as it was drawn then (`ROUTE`).
+    let left: Element | null = null;
     // For `NavArrival`: the move as the person made it, and the router's last request for a screen
     // (a tap's own goes out before its move begins).
     let leaving: NavDeparture | null = null;
-    let asked = "";
-    let askedAt = 0;
+    let lastAsked = "";
+    let lastAskedAt = 0;
     let unloading = false;
     let unloadTimer = 0;
     let doneTimer = 0;
@@ -197,8 +220,12 @@ export function NavProgress() {
 
     const pending = () => html.hasAttribute(NAV_PENDING_ATTRIBUTE);
     const now = () => systemClock().getTime();
-    // How old each screen is, for a back or forward (`history-freshness.ts`).
+    // How old each screen is, for a back or forward (`history-freshness.ts`), and where each was
+    // left, for the back to it (`back-places.ts`).
     const freshness = pageFreshness(now());
+    const places = new BackPlaces();
+    let letGoOfPlace = () => {};
+    let commits = 0;
 
     const clear = () => {
       window.cancelAnimationFrame(frame);
@@ -220,8 +247,35 @@ export function NavProgress() {
       window.clearTimeout(doneTimer);
       doneTimer = window.setTimeout(() => html.removeAttribute(NAV_DONE_ATTRIBUTE), DONE_MS);
       if (!move) return;
-      const detail: NavArrival = { ...move, asked, askedAt };
+      const detail: NavArrival = { ...move, asked: lastAsked, askedAt: lastAskedAt };
       window.dispatchEvent(new CustomEvent(NAV_ARRIVED_EVENT, { detail }));
+    };
+
+    // The slow line's turn, by the time since the tap.
+    const sayHowLong = () => {
+      const next = navStage(now() - startedAt);
+      const covered = document.querySelector(OVERLAY) !== null;
+      setStage(next === "working" || covered ? null : next);
+    };
+
+    // The router is done moving and the screen's answer is still coming in: only the line is left
+    // to say so, until the screen is whole.
+    const follow = () => {
+      if (asked === null) return;
+      kind.current = "landed";
+      ticker = window.setInterval(() => {
+        const arriving = stillArriving({
+          answering: asked !== null,
+          outlined: document.querySelector(OUTLINE) !== null,
+          unchanged: document.querySelector(ROUTE) === left,
+        });
+        if (arriving) {
+          sayHowLong();
+          return;
+        }
+        window.clearInterval(ticker);
+        setStage(null);
+      }, 500);
     };
 
     // One loop per navigation: arrival, standing down, and the slow line.
@@ -243,6 +297,7 @@ export function NavProgress() {
         });
         if (done) {
           finish();
+          follow();
           return;
         }
         const quiet = track.inFlight.length === 0 && !track.fetched;
@@ -253,11 +308,7 @@ export function NavProgress() {
         frame = window.requestAnimationFrame(check);
       };
       frame = window.requestAnimationFrame(check);
-      ticker = window.setInterval(() => {
-        const next = navStage(now() - startedAt);
-        const covered = document.querySelector(OVERLAY) !== null;
-        setStage(next === "working" || covered ? null : next);
-      }, 500);
+      ticker = window.setInterval(sayHowLong, 500);
     };
 
     // A navigation begins (a tap marked the document already, or the router started one).
@@ -279,6 +330,9 @@ export function NavProgress() {
       kind.current = how;
       // A tap's own router fetch went out before this (`headingElsewhere`): it still counts.
       track = trackBegin(track, origin);
+      // One from before the tap, or still out at a back, is for a screen nobody waits for now.
+      if (asked && (how === "history" || asked.at < startedAt)) asked = null;
+      left = document.querySelector(ROUTE);
       movedAt = 0;
       settledAt = 0;
       if (to) destination.current = to;
@@ -304,10 +358,15 @@ export function NavProgress() {
     // dialog goes back to the entry beneath at the same address (§14.2 a).
     const onPopState = () => {
       const from = shown;
-      shown = here();
+      showing(here());
       if (shown === from) return;
       begin(shown, "history", from);
       noteHistoryMove(shown);
+      letGoOfPlace();
+      const place = places.take(shown);
+      const drawnBefore = commits;
+      // Not on the screen being left, which stays on the glass until the router draws the next.
+      if (place) letGoOfPlace = holdScroll(place, undefined, () => commits > drawnBefore);
     };
     const onUnload = () => {
       unloading = true;
@@ -360,10 +419,14 @@ export function NavProgress() {
         response.then(report, report);
         return response;
       };
-      const send = () => {
+      const send = (inFull?: () => void) => {
         const answer = realFetch(input, init);
         answer.then(noteScreenAnswer, () => {});
-        endOnCompletion(answer, noteRouterFetchStarted());
+        const ended = noteRouterFetchStarted();
+        endOnCompletion(answer, () => {
+          ended();
+          inFull?.();
+        });
         return answer;
       };
       // The screen's data is as of now; a refresh of the screen you are on (refresh on return,
@@ -381,10 +444,15 @@ export function NavProgress() {
         track = trackSettle(track, to, failed);
         settledAt = now();
       };
-      asked = full;
-      askedAt = now();
+      lastAsked = full;
+      lastAskedAt = now();
+      const mine = { at: lastAskedAt };
+      asked = mine;
+      const answered = send(() => {
+        if (asked === mine) asked = null;
+      });
       return reported(
-        send().then(
+        answered.then(
           (response) => {
             settle(false);
             return response;
@@ -406,17 +474,43 @@ export function NavProgress() {
     const committing = (data: unknown) =>
       !writingOwnHistory() && typeof data === "object" && data !== null && "__NA" in data;
     const committed = () => {
+      commits += 1;
       track = trackCommit(track);
       noteRouterCommitted();
     };
+    // The browser already stands on another entry than the one the app knows: a back has landed
+    // there, and its `popstate` (a task of its own) is still to come. What the router draws now is
+    // the screen of the back before it, and its address, written here, would take this entry's
+    // place: the second back did nothing, and its screen was gone from the history (v7.0,
+    // `back-gesture.spec`). So it is left out: the `popstate` brings the right screen.
+    let listening = true;
+    const late = (data: unknown) => listening && committing(data) && here() !== shown;
     const pushState: History["pushState"] = function (this: History, data, unused, url) {
+      if (late(data)) {
+        committed();
+        return;
+      }
+      // Read before the push, and only for one that may leave the screen (a layer's entry names no
+      // address): the router pushes just before it draws the next screen, shorter as a rule.
+      const y = url ? window.scrollY : 0;
+      const before = shown;
       realPush.call(this, data, unused, url);
-      shown = here();
+      showing(here());
+      if (shown !== before) {
+        letGoOfPlace();
+        places.pushed(before, y, shown);
+      }
       if (committing(data)) committed();
     };
     const replaceState: History["replaceState"] = function (this: History, data, unused, url) {
+      if (late(data)) {
+        committed();
+        return;
+      }
+      const before = shown;
       realReplace.call(this, data, unused, url);
-      shown = here();
+      showing(here());
+      if (shown !== before) letGoOfPlace();
       if (committing(data)) committed();
     };
     window.history.pushState = pushState;
@@ -427,6 +521,8 @@ export function NavProgress() {
     window.addEventListener("beforeunload", onUnload);
     html.setAttribute(NAV_READY_ATTRIBUTE, "");
     return () => {
+      listening = false;
+      letGoOfPlace();
       html.removeAttribute(NAV_READY_ATTRIBUTE);
       if (window.fetch === patched) window.fetch = realFetch;
       if (window.history.pushState === pushState) window.history.pushState = realPush;
@@ -444,9 +540,10 @@ export function NavProgress() {
   const retry = () => {
     const to = destination.current;
     const link = document.querySelector<HTMLElement>(`[${NAV_TARGET_ATTRIBUTE}]`);
-    // A back or forward (a `popstate`) already stands on its address: repeating it would go one
-    // level further, so the screen there is asked for again (at 25 s, loaded in full) instead.
-    if (kind.current === "history") {
+    // A back or forward (a `popstate`) already stands on its address, and so does a move that has
+    // landed: repeating it would go one level further (or nowhere), so the screen there is asked
+    // for again (at 25 s, loaded in full) instead.
+    if (kind.current === "history" || kind.current === "landed") {
       if (stage === "stuck") window.location.reload();
       else router.refresh();
       return;

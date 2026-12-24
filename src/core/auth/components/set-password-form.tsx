@@ -3,13 +3,13 @@
 import { useActionState } from "react";
 
 import type { Result } from "@/core/errors";
+import { answered } from "@/core/ui/action/answered";
 import { FormField } from "@/core/ui/composites/form-field";
 import { PasswordInput } from "@/core/ui/composites/password-input";
 import { Button } from "@/core/ui/primitives/button";
 
 import { setPassword } from "../actions";
 import { PASSWORD_MIN_LENGTH } from "../password-rules";
-import { unlessSignedOut } from "../signed-out";
 
 import { FormAlert } from "./form-alert";
 
@@ -20,13 +20,13 @@ import { FormAlert } from "./form-alert";
  */
 export function SetPasswordForm({ placeholder = false }: { placeholder?: boolean }) {
   const [state, formAction, pending] = useActionState(
-    async (previous: Result<never> | null, formData: FormData) =>
-      (await unlessSignedOut(
+    async (_previous: Result<never> | null, formData: FormData) =>
+      answered(() =>
         setPassword({
           password: String(formData.get("password") ?? ""),
           confirm: String(formData.get("confirm") ?? ""),
         }),
-      )) ?? previous,
+      ),
     null,
   );
   const error = state && !state.ok ? state.error : null;

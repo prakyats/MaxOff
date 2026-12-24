@@ -3,10 +3,7 @@
 import { SendHorizontalIcon } from "lucide-react";
 import { type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 
-import { isSignedOutError } from "@/core/auth/signed-out";
 import { ActionStatus } from "@/core/ui/action/action-status";
-import { isStaleDeployError } from "@/core/ui/action/stale-deploy";
-import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { keyIntent } from "@/core/ui/keyboard/keys";
 import { finePointer, useFinePointer } from "@/core/ui/keyboard/pointer";
@@ -20,15 +17,17 @@ import {
 } from "@/core/ui/primitives/select";
 import { Textarea } from "@/core/ui/primitives/textarea";
 
-import { addTaskComment } from "../actions/tasks";
 import { COMMENT_MAX } from "../domain/limits";
 import { WRITING_AS_SELF } from "../domain/page";
 
+import type { ChatOutbox } from "./use-chat-outbox";
+
 /**
- * Chat's composer (Kickoff 4 decision 28), loaded after the page (`task-chat.tsx`). The draft is
- * the caller's (it outlives a back and the sheet). A create (ARCHITECTURE §14.1): after a lost
- * reply it offers no Retry, which could post it twice. A freelancer's coordinator picks who is
- * writing: themselves or the freelancer ("Ravi for Asha", ADR-0013); the guard checks it again.
+ * Chat's composer (Kickoff 4 decision 28), loaded after the page (`task-chat.tsx`). The draft and
+ * the messages on their way are the caller's (they outlive a back and the sheet, `useChatOutbox`):
+ * a message leaves the box with the tap, so the box is free for the next one while it is sent. A
+ * freelancer's coordinator picks who is writing: themselves or the freelancer ("Ravi for Asha",
+ * ADR-0013); the guard checks it again.
  *
  * **The look (v1.8 V5b E, the approved chat sample):** a rounded field that grows with the text up
  * to five lines, and a round Send beside it. **Send's colour (colour rule, Kickoff 4 decision
@@ -42,85 +41,44 @@ import { WRITING_AS_SELF } from "../domain/page";
  * composing, never a blank message, never while a send is pending; focus stays in the field.
  */
 export function ChatComposer({
-  taskId,
   body,
   onBodyChange,
   writingFor,
   onWritingForChange,
   forOptions,
   solid,
-  onSending,
+  outbox,
 }: {
-  taskId: string;
   body: string;
-  /** The box's new words, or how to make them from the ones there now. */
-  onBodyChange: (body: string | ((now: string) => string)) => void;
+  onBodyChange: (body: string) => void;
   writingFor: string;
   onWritingForChange: (writingFor: string) => void;
   forOptions: { id: string; name: string }[];
   /** Send is the layer's one solid commit (the phone's sheet, or a laptop screen without one). */
   solid: boolean;
-  /**
-   * Shows the message in the feed at once while it is sent; returns how to take it back when the
-   * send fails (the saved message replaces it once the page re-reads).
-   */
-  onSending?: (body: string) => () => void;
+  outbox: ChatOutbox;
 }) {
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const hint = useHint(field);
   const laptop = useFinePointer();
-  const [error, setError] = useState<string | null>(null);
-  const action = useAction(
-    async (sent: string, takeBack?: () => void) => {
-      // Its words go back to the box, above anything typed there meanwhile. A message the feed never
-      // showed is still there.
-      const giveBack = () => {
-        if (!takeBack) return;
-        takeBack();
-        onBodyChange((since) => (since.trim() ? `${sent}\n${since}` : sent));
-      };
-      const result = await addTaskComment({
-        taskId,
-        body: sent,
-        onBehalfOf: writingFor === WRITING_AS_SELF ? null : writingFor,
-      }).catch((error: unknown) => {
-        // Nothing was sent (signed out, or a tab from before an update); the notice at the top says
-        // why. After a lost reply it may have been.
-        if (isSignedOutError(error) || isStaleDeployError(error)) giveBack();
-        throw error;
-      });
-      if (!result.ok) {
-        giveBack();
-        setError(result.error.fieldErrors?.body?.[0] ?? result.error.message);
-        return;
-      }
-      // The saved message replaces the one on its way as the page re-reads; never left behind if that
-      // is slow. Shown in the feed, it left the box with the tap: what is there now is the next message.
-      if (takeBack) window.setTimeout(takeBack, 5000);
-      else onBodyChange("");
-      // Ready for the next message on a laptop (a clicked Send took the focus); on a phone the
-      // keyboard is never opened again by itself.
-      if (finePointer()) field.current?.focus();
-    },
-    { creates: true },
-  );
+  const [empty, setEmpty] = useState(false);
+  const { action, refused } = outbox;
   const { pending } = action;
+  const error = empty ? "Write something first." : refused;
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     if (!body.trim()) {
-      setError("Write something first.");
+      setEmpty(true);
       return;
     }
-    // At once: the message in the feed as "Sending…", and the field cleared for the next one.
-    // Done here, before the run: a state update inside the action's transition would wait for
-    // the send to finish (walk 18 Dec: the text stayed greyed in the box until it was saved).
-    const sent = body;
-    const takeBack = onSending?.(sent);
-    if (takeBack) onBodyChange("");
-    action.run(sent, takeBack);
+    outbox.send(body, writingFor === WRITING_AS_SELF ? null : writingFor);
+    onBodyChange("");
+    // Ready for the next message on a laptop (a clicked Send took the focus); on a phone the
+    // keyboard is never opened again by itself.
+    if (finePointer()) field.current?.focus();
   }
 
   return (
@@ -168,7 +126,8 @@ export function ChatComposer({
           keyHint={false}
           onChange={(event) => {
             onBodyChange(event.target.value);
-            setError(null);
+            setEmpty(false);
+            if (refused) outbox.forgetRefusal();
           }}
           onKeyDown={(event) => {
             const intent = keyIntent(event, {

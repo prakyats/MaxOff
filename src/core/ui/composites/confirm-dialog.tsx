@@ -42,6 +42,7 @@ export function ConfirmDialog({
   confirmHidden = false,
   destructive = false,
   approve = false,
+  leaves = false,
   children,
 }: {
   open: boolean;
@@ -71,11 +72,17 @@ export function ConfirmDialog({
    * the Forest green `approve` (colour plan, ADR-0015 amendment 2026-10-21).
    */
   approve?: boolean;
+  /** It only leaves a form (`LeaveQuestion`) and saves nothing: it works with no connection too. */
+  leaves?: boolean;
   /** Optional extra content between the description and the buttons. */
   children?: ReactNode;
 }) {
   const action = useAction(
     async () => {
+      // Out of the run's transition first: a form that "Discard" closes at once was drawn together with
+      // the router's re-read of the screen, and on a weak signal waited for it (v7.0). Here, not in
+      // `useAction`: a change drawn ahead of its answer (`useOptimistic`, a stage's tick) belongs in one.
+      await null;
       const keepOpen = (await onConfirm()) === false;
       if (!keepOpen) onOpenChange(false);
     },
@@ -101,6 +108,7 @@ export function ConfirmDialog({
               variant={destructive ? "danger" : approve ? "approve" : "primary"}
               onClick={() => action.run()}
               disabled={confirmDisabled}
+              {...(leaves ? { commits: false } : {})}
               pending={pending}
               pendingLabel={pendingLabel ?? workingLabel(confirmLabel)}
             >

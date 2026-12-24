@@ -6,7 +6,9 @@ import { addISTDays, istWeekday, systemClock, todayIST } from "../src/core/time"
 
 import {
   expectBackStack,
+  expectPageOnTop,
   hydrated,
+  lateStepBack,
   memberIdOf,
   openMoreOptions,
   pageHeader,
@@ -223,6 +225,34 @@ test.describe("task requests and templates, the flows", () => {
     await page.goto("/tasks/requests");
     await expect(requestRow(page, title)).toContainText("Made a task");
     await expect(requestRow(page, title).getByRole("button")).toHaveCount(0);
+  });
+
+  test("Make it a task on a busy phone: the form goes with its row, and the new task still opens", async ({
+    page,
+  }, info) => {
+    await fresh(info);
+    const title = `${prefixOf(info)}poster for the launch`;
+    await suggest(info, title);
+    const step = await lateStepBack(page);
+    await signInAs(page, USERS.owner);
+    await page.goto("/tasks");
+    await page.goto("/tasks/requests");
+    await hydrated(page);
+    await requestRow(page, title).getByRole("button", { name: "Make it a task" }).click();
+    const form = page.locator('[data-slot="task-form-dialog"]');
+    // On a phone, each value picked from a list leaves its entry over the form's.
+    await chooseTaskType(page, form, "Normal");
+    await addTaskPeople(page, form, [people(info).staff.name]);
+    await form.getByLabel("Deadline").fill(workingDay(24));
+    await step.hold();
+    await form.getByRole("button", { name: "Create task" }).click();
+    // The list is read again with the answer: the suggestion is no longer waiting, and its form goes.
+    await expect(form).toBeHidden();
+    await step.release();
+    await step.landed();
+    await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
+    await expect(pageHeader(page)).toContainText(title);
+    await expectBackStack(page, [{ url: /\/tasks\/requests$/ }, { url: /\/tasks$/ }]);
   });
 
   test("an Admin's suggestion with their client: the Owner's task is checked first by that Admin", async ({
@@ -552,6 +582,7 @@ test.describe("task requests and templates, installed: back and large text", () 
     await expect(discard).toBeHidden();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(tasks);
+    await expectPageOnTop(page);
 
     // "Your suggestions" is a drill-down: its back goes to Tasks, then home.
     await page.locator('[data-slot="tasks-requests"]:visible').click();
@@ -632,6 +663,12 @@ test.describe("task requests and templates, installed: back and large text", () 
     await page.goBack();
     await expect(discard).toBeHidden();
     await expect(add.getByLabel("Name")).toHaveValue(name);
+    await page.goBack();
+    await discard.getByRole("button", { name: "Discard template" }).click();
+    await expect(add).toBeHidden();
+    await expectPageOnTop(page);
+    await page.locator('[data-slot="add-template"]:visible').click();
+    await add.getByLabel("Name").fill(name);
     await add.getByLabel("Description").fill("For the back spec.");
     await add.getByRole("button", { name: "Add template" }).click();
     await expect(page.getByText("Template added")).toBeVisible();
@@ -701,6 +738,7 @@ test.describe("task requests and templates, installed: back and large text", () 
     await discard.getByRole("button", { name: "Discard task" }).click();
     await expect(form).toBeHidden();
     await expect(page).toHaveURL(tasks);
+    await expectPageOnTop(page);
   });
 
   test("Suggested tasks, the Suggest dialog, Templates and its dialog fit at 130% and 200% text", async ({

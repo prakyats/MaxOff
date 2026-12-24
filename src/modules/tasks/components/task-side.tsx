@@ -4,6 +4,7 @@ import { Maximize2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
 
 import { chatLabel } from "../domain/page";
@@ -34,6 +35,9 @@ export function TaskSideHead({
     return (
       <button
         type="button"
+        // A tap before the page is alive is held for it, as on the phone's bar (`TaskTabs`).
+        ref={markLive}
+        data-hold-tap={`task-view:${name}`}
         data-slot="task-side-option"
         data-side-view={name}
         aria-current={current ? "true" : undefined}

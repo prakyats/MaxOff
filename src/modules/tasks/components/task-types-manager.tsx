@@ -11,6 +11,7 @@ import {
   rulesFromDraft,
 } from "@/core/lib/reminder-rules";
 import { cn } from "@/core/lib/utils";
+import { answered } from "@/core/ui/action/answered";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
@@ -94,14 +95,15 @@ export function TaskTypesManager({
   const { active, archived } = splitTaskTypes(types);
 
   async function restore(type: TaskTypeSetting): Promise<void> {
-    toastResult(await setTaskTypeArchived({ taskTypeId: type.id, archived: false }), {
-      success: `${type.name} restored`,
-    });
+    toastResult(
+      await answered(() => setTaskTypeArchived({ taskTypeId: type.id, archived: false })),
+      { success: `${type.name} restored` },
+    );
   }
 
   async function run(id: string, call: () => Promise<Result<null>>, success?: string) {
     setBusyId(id);
-    toastResult(await call(), success ? { success } : undefined);
+    toastResult(await answered(call), success ? { success } : undefined);
     setBusyId(null);
   }
 
@@ -203,8 +205,8 @@ export function TaskTypesManager({
             toastResult(await setTaskTypeArchived({ taskTypeId: id, archived: true }), {
               success: `${name} archived`,
               undo: () =>
-                void setTaskTypeArchived({ taskTypeId: id, archived: false }).then((result) =>
-                  toastResult(result),
+                void answered(() => setTaskTypeArchived({ taskTypeId: id, archived: false })).then(
+                  (result) => toastResult(result),
                 ),
             });
             setArchiving(null);

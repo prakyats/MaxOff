@@ -8,6 +8,7 @@ import {
   animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
+  expectPageOnTop,
   hydrated,
   memberIdOf,
   openMoreOptions,
@@ -1630,6 +1631,7 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await expect(discard).toBeHidden();
       await expect(dialog).toBeHidden();
       await expect(page).toHaveURL(/\/tasks$/);
+      await expectPageOnTop(page);
 
       // A new task opens on its page; back returns to Tasks, never to the form, then home.
       await page.getByRole("button", { name: "New task" }).click();
@@ -1739,19 +1741,9 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await expect(discard).toBeHidden();
       await expect(dialog).toBeHidden();
       await expect(page).toHaveURL(/\/tasks$/);
-      // Discarded by its button, the layers' entries are still under the screen, spent: the next
-      // back lands on them and the app goes on by itself to Tasks (as after Create, above); the
-      // one after leaves Tasks. It waits for the app's own move, or the browser absorbs it.
-      await expectBackStack(page, [{ url: /\/tasks$/ }]);
-      await expect
-        .poll(
-          () =>
-            page.evaluate(
-              () => (history.state as Record<string, unknown> | null)?.maxoffOverlay ?? null,
-            ),
-          { message: "back ends on Tasks itself, past the layers' spent entries" },
-        )
-        .toBeNull();
+      // The question and the form go together and take their entries with them, so the next back
+      // leaves Tasks (it took two: the form came back for a moment and kept its entry).
+      await expectPageOnTop(page);
       await expectBackStack(page, [{ url: /\/today$/ }]);
     });
 
@@ -1922,6 +1914,7 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await expect(discard).toBeHidden();
       await expect(dialog).toBeHidden();
       await expect(page).toHaveURL(url);
+      await expectPageOnTop(page);
       await expect(pageHeader(page)).toContainText(`${prefix}waiting`);
       await expect(pageHeader(page)).not.toContainText("renamed");
     });
@@ -1961,6 +1954,44 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await step(page).getByRole("button", { name: "Task Noted" }).click();
       await expect(step(page).getByRole("button", { name: "Start work" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Task Noted" })).toHaveCount(0);
+    });
+
+    test("back from a task just noted returns to the place in the list", async ({ page }, info) => {
+      // Saving anything on a task drops the list the phone kept, so back reads it again: it came
+      // in at the top, however good the signal (v7.0, `navigation/back-places.ts`).
+      const prefix = `Place ${info.project.name} `;
+      await removeTasksTitled(prefix);
+      const away = person("away", info);
+      const awayId = await memberIdOf(away.email);
+      for (const name of ["A", "B", "C", "D", "E"]) {
+        await ownerCreates({
+          title: `${prefix}${name}`,
+          assignees: [awayId],
+          primary: awayId,
+          due: istInstant(workingDay(23), "18:00"),
+        });
+      }
+      await runInstalled(page);
+      await page.context().clearCookies();
+      await signIn(page, away.email, PASSWORD);
+      await page.goto("/tasks");
+      await hydrated(page);
+      // Five tasks fit on a phone: their rows, never the loading screen's, are made tall.
+      await page.addStyleTag({ content: 'main [data-slot="task-row"] { min-height: 24rem }' });
+      const rows = page.locator('main [data-slot="task-row"]').filter({ hasText: prefix });
+      await expect(rows).toHaveCount(5);
+      await rows.nth(3).scrollIntoViewIfNeeded();
+      const place = () => page.evaluate(() => Math.round(window.scrollY));
+      const y = await place();
+      expect(y).toBeGreaterThan(page.viewportSize()?.height ?? 0);
+
+      await rows.nth(3).getByRole("link").first().click();
+      await step(page).getByRole("button", { name: "Task Noted" }).click();
+      await expect(step(page).getByRole("button", { name: "Start work" })).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/tasks$/);
+      await expect(rows).toHaveCount(5);
+      await expect.poll(place).toBe(y);
     });
   });
 });

@@ -1,4 +1,4 @@
-import { type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -7,10 +7,13 @@ import {
   animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
+  expectPageOnTop,
   openPanel,
   openThresholdGroups,
+  pageHeader,
   followAuthLink,
   hydrated,
+  lateStepBack,
   memberIdOf,
   openBilling,
   openItem,
@@ -236,6 +239,29 @@ test.describe("installed: overlays and view controls", () => {
       await expect(sheet).toBeVisible();
 
       await expectBackStack(page, [{ closes: sheet, url: /\/people$/ }]);
+    });
+
+    test("a person's view tapped while they are being edited: back closes a sheet there and stays", async ({
+      page,
+    }) => {
+      await page.goto("/people");
+      await hydrated(page);
+      const person = await memberIdOf(USERS.staff.email);
+      await page.goto(`/people/${person}`);
+      await hydrated(page);
+      await page.locator('[data-slot="edit-record"]:visible').first().click();
+      await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+      await page
+        .locator(`a[data-view-link][href="/people/${person}/leave"]:visible`)
+        .first()
+        .click();
+      await expect(page).toHaveURL(/\/leave$/);
+      await hydrated(page);
+      // The Leave view stands in the edit's own entry: it is the view's now, never a layer's (v7.0).
+      await page.locator('[data-slot="history-open"]').click();
+      const history = page.locator('[data-slot="review-sheet"]');
+      await expect(history).toBeVisible();
+      await expectBackStack(page, [{ closes: history, url: /\/leave$/ }]);
     });
 
     test("/settings/days-off: back closes the Add holiday dialog, the next back leaves", async ({
@@ -670,6 +696,59 @@ test.describe("installed: overlays and view controls", () => {
       await expect(page).toHaveURL(url);
     }
 
+    test("a tab tapped while Me is being edited: back from there goes home, and a form there asks", async ({
+      page,
+    }) => {
+      await runInstalled(page);
+      await page.goto("/my-day");
+      await hydrated(page);
+      const tab = (key: string) => page.locator(`[data-slot="bottom-nav"] [data-nav="${key}"]`);
+      // The welcome after an invite has the profile on the page itself; elsewhere it is in a sheet over Me.
+      await page.goto("/me?welcome=1");
+      await hydrated(page);
+      await page.locator('[data-slot="edit-record"]:visible').first().click();
+      await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+      // Nothing changed: the tab goes, and takes no part of Me with it (v7.0: Tasks stood in the edit's
+      // own entry over Me, a back from a form there went to Me, and what was typed was gone).
+      await tab("tasks").click();
+      await expect(page).toHaveURL(/\/tasks$/);
+      await hydrated(page);
+      await page.locator('[data-slot="suggest-task"]:visible').first().click();
+      const form = page.getByRole("dialog", { name: "Suggest a task" });
+      await form.getByLabel("What needs doing").fill("A reel for the launch");
+      await page.goBack();
+      const ask = page.getByRole("alertdialog", { name: "Discard this suggestion?" });
+      await expect(ask).toBeVisible();
+      await expect(page).toHaveURL(/\/tasks$/);
+      await ask.getByRole("button", { name: "Keep editing" }).click();
+      await expect(form.getByLabel("What needs doing")).toHaveValue("A reel for the launch");
+      await page.goBack();
+      await ask.getByRole("button", { name: "Discard suggestion" }).click();
+      await expect(form).toBeHidden();
+      await expectBackStack(page, [{ url: /\/my-day$/ }]);
+    });
+
+    test("the tab one is on, tapped again with its view in the address: no step more on the way back", async ({
+      page,
+    }) => {
+      await runInstalled(page);
+      await page.goto("/my-day");
+      await hydrated(page);
+      const tab = page.locator('[data-slot="bottom-nav"] [data-nav="calendar"]');
+      await tab.click();
+      await expect(page).toHaveURL(/\/calendar$/);
+      // Another day of the month: its view is in the address, by hand.
+      await page
+        .locator(`[data-hold-tap^="day:"]:not([data-hold-tap="day:${todayIST()}"]):visible`)
+        .first()
+        .click();
+      await expect(page).toHaveURL(/\/calendar\?/);
+      await tab.click();
+      await expect(page).toHaveURL(/\/calendar$/);
+      // v7.0: the plain address stood on top of that day's, so the first back showed the calendar again.
+      await expectBackStack(page, [{ url: /\/my-day$/ }]);
+    });
+
     test("/leave: back closes a day's sheet, the next back returns to My Day", async ({ page }) => {
       await openLeave(page);
       const sheet = await openPanel(page.locator('[data-slot="own-day"]').first());
@@ -1074,6 +1153,172 @@ test.describe("tab history", () => {
   });
 });
 
+/**
+ * Two backs, the second made before the first is on screen (v7.0). The browser moves to the second
+ * back's entry first and tells the app in a task of its own, a moment later (`popstate`). On a busy
+ * phone the first back's screen could be drawn in between, and the router wrote that screen's
+ * address over the entry just reached: the second back did nothing, and the screen it was for was
+ * gone from the history. (Traced on `main` with the phone slowed six times: 1 round in 16 to 32.)
+ *
+ * That order is made here every time: the drawing waits (React's turn is held, as a busy phone
+ * holds it) until the browser has moved on, and the second `popstate` is told after it.
+ */
+test.describe("installed: two quick backs", () => {
+  test.use({ storageState: storageStateFor("owner") });
+  test.skip(({ isMobile }) => !isMobile, "the installed app is a phone");
+
+  type Phone = {
+    /** While set, what React wants to draw waits; `draw` lets it. */
+    busy: boolean;
+    draw: () => void;
+    /** While set, the next `popstate` is kept; `tell` then delivers it. */
+    late: boolean;
+    tell: (() => void) | null;
+  };
+  const phone = <T>(page: Page, act: (phone: Phone) => T) =>
+    page.evaluate(`(${act.toString()})(window.__phone)`) as Promise<T>;
+
+  /** A phone whose drawing, and whose telling of a back, wait for the check. Before the first `goto`. */
+  async function busyPhone(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+      const turns: VoidFunction[] = [];
+      const turn = window.queueMicrotask.bind(window);
+      const state: Phone = {
+        busy: false,
+        draw: () => {
+          state.busy = false;
+          for (const job of turns.splice(0)) turn(job);
+        },
+        late: false,
+        tell: null,
+      };
+      Object.assign(window, { __phone: state });
+      window.queueMicrotask = (job) => {
+        if (state.busy) turns.push(job);
+        else turn(job);
+      };
+      window.addEventListener(
+        "popstate",
+        (event) => {
+          if (!state.late || !event.isTrusted) return;
+          state.late = false;
+          event.stopImmediatePropagation();
+          state.tell = () =>
+            window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+        },
+        { capture: true },
+      );
+    });
+  }
+
+  test("both count, though the first one's screen is drawn late", async ({ page }) => {
+    await runInstalled(page);
+    await busyPhone(page);
+    const title = (name: string) => pageHeader(page).getByRole("heading", { name });
+
+    await page.goto("/today");
+    await hydrated(page);
+    await page.locator('[data-slot="bottom-nav"] [data-nav="tasks"]').click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await expect(title("Tasks")).toBeVisible();
+    await page.locator('[data-slot="header-bell"]:visible').click();
+    await expect(page).toHaveURL(/\/notifications$/);
+    await expect(title("Alerts")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const depth = await page.evaluate(() => history.length);
+
+    await phone(page, (state) => {
+      state.busy = true;
+      history.back();
+    });
+    await expect(page).toHaveURL(/\/tasks$/);
+    await phone(page, (state) => {
+      state.late = true;
+      history.back();
+    });
+    await page.waitForFunction("window.__phone.tell !== null");
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(title("Alerts"), "the first back is not drawn yet").toBeVisible();
+    await phone(page, (state) => state.draw());
+    await expect(title("Tasks")).toBeVisible();
+
+    await phone(page, (state) => state.tell?.());
+    await expect(title("Today")).toBeVisible();
+    await expect(page).toHaveURL(/\/today$/);
+    // Every screen is still in the history, each where it was.
+    expect(await page.evaluate(() => history.length)).toBe(depth);
+    await page.goForward();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await expect(title("Tasks")).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(/\/notifications$/);
+    await expect(title("Alerts")).toBeVisible();
+    await expectBackStack(page, [{ url: /\/tasks$/ }, { url: /\/today$/ }]);
+  });
+});
+
+/**
+ * A layer's own way out takes its entry along (§14.2 a) a moment after it closed: on a busy phone,
+ * after the next tap. That tap still leads where it says (v7.0; found by CI runs whose steps back
+ * landed late): the header's back went two pages up, a link did nothing.
+ */
+test.describe("a tap in the moment after a layer closes", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  /** Days off, two pages above Today: Add holiday is cancelled, and its step back is on its way. */
+  async function cancelled(page: Page, isMobile: boolean) {
+    const step = await lateStepBack(page);
+    if (isMobile) await runInstalled(page);
+    await page.goto("/today");
+    await page.goto("/settings");
+    await hydrated(page);
+    await page.locator('main a[href="/settings/days-off"]').click();
+    await expect(page).toHaveURL(/\/settings\/days-off$/);
+    await expect(pageHeader(page).getByRole("heading", { name: "Days off" })).toBeVisible();
+    const add = page.getByRole("button", { name: "Add holiday" });
+    const form = page.getByRole("dialog", { name: "Add a holiday" });
+    await add.click();
+    await expect(form).toBeVisible();
+    await step.hold();
+    await form.getByRole("button", { name: "Cancel" }).click();
+    await expect(form).toBeHidden();
+    return { add, form, landed: step.landed };
+  }
+
+  test("the header's back goes up one page", async ({ page, isMobile }) => {
+    const { landed } = await cancelled(page, isMobile);
+    await page.locator('[data-slot="page-back"]:visible').click();
+    await landed();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(pageHeader(page).getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expectBackStack(page, [{ url: /\/today$/ }]);
+  });
+
+  test("a link opens its page, and back returns", async ({ page, isMobile }) => {
+    const { landed } = await cancelled(page, isMobile);
+    const bar = page.locator(isMobile ? '[data-slot="bottom-nav"]' : '[data-slot="sidebar"]');
+    await bar.locator('a[href="/tasks"]').click();
+    await landed();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await expect(pageHeader(page).getByRole("heading", { name: "Tasks" })).toBeVisible();
+    await expectBackStack(page, [{ url: /\/settings\/days-off$/ }, { url: /\/settings$/ }]);
+  });
+
+  test("a form opened again stays, back closes it, the next back leaves", async ({
+    page,
+    isMobile,
+  }) => {
+    const { add, form, landed } = await cancelled(page, isMobile);
+    await add.click();
+    await landed();
+    await expect(form).toBeVisible();
+    await expectBackStack(page, [
+      { closes: form, url: /\/settings\/days-off$/ },
+      { url: /\/settings$/ },
+    ]);
+  });
+});
+
 test.describe("on desktop too", () => {
   test.use({ storageState: storageStateFor("owner") });
   test.skip(({ isMobile }) => Boolean(isMobile), "the phone cases are above");
@@ -1346,9 +1591,15 @@ test.describe("installed: the Owner's Billing sheets on a project (v2.1, 9.2)", 
     const amount = page.getByRole("dialog", { name: "Set this month's amount" });
     await expect(amount).toBeVisible();
     await amount.getByLabel("Amount (₹)").fill("25000");
-    // Backing out saves nothing; the next back closes Billing, and one more leaves the project.
+    // An amount typed: back asks first (§14.2 f, v7.0). Discarding it saves nothing; the next back
+    // closes Billing, and one more leaves the project.
+    await page.goBack();
+    const ask = page.getByRole("alertdialog", { name: "Discard this change?" });
+    await expect(ask).toBeVisible();
+    await ask.getByRole("button", { name: "Discard change" }).click();
+    await expect(amount).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`cycle=${earlier.id}$`));
     await expectBackStack(page, [
-      { closes: amount, url: new RegExp(`cycle=${earlier.id}$`) },
       { closes: billing, url: new RegExp(`cycle=${earlier.id}$`) },
       { url: /\/today$/ },
     ]);
@@ -1468,5 +1719,214 @@ test.describe("installed: a one-time project's last deliverable (v2.1, kickoff 9
     );
     expect(project?.state, "and completed nothing").toBe("open");
     await removeClientFixture(name);
+  });
+});
+
+/**
+ * §14.2 f on the forms whose fields live in the form itself (v7.0, `useDraftGuard`): nothing typed,
+ * a way out closes at once; something typed, each asks first, and the form stays as it was under the
+ * question. New task, New project and the edit pages have had it since they were made.
+ */
+test.describe("installed: a form asks before it loses what was typed", () => {
+  test.skip(({ isMobile }) => !isMobile, "the installed app is a phone");
+
+  /** Opens `form`, types `words` in `field`, and tries every way out. Ends with the form closed. */
+  async function tryEveryWayOut(
+    page: Page,
+    open: () => Promise<void>,
+    form: Locator,
+    field: Locator,
+    words: string,
+    what: string,
+    /** The layer it opens from, which stays: Billing over its project. */
+    under?: Locator,
+  ) {
+    const here = new URL(page.url()).pathname;
+    const stays = () => expect(page, "still on the page").toHaveURL((url) => url.pathname === here);
+    const ask = page.getByRole("alertdialog", { name: `Discard this ${what}?` });
+    await open();
+    await expect(form).toBeVisible();
+    // Come to and left alone, or put back as it was: nothing to ask.
+    const before = await field.inputValue();
+    await field.fill(words);
+    await field.fill(before);
+    await page.goBack();
+    await expect(form).toBeHidden();
+    await stays();
+
+    await open();
+    await field.fill(words);
+    await page.goBack();
+    await expect(ask).toBeVisible();
+    // Back on the question keeps editing, and so does its button.
+    await page.goBack();
+    await expect(ask).toBeHidden();
+    await expect(field, "back kept what was typed").toHaveValue(words);
+    await form.getByRole("button", { name: "Close" }).click();
+    await expect(ask).toBeVisible();
+    await ask.getByRole("button", { name: "Keep editing" }).click();
+    await expect(ask).toBeHidden();
+    await expect(field, "Keep editing kept it").toHaveValue(words);
+    await stays();
+
+    await form.getByRole("button", { name: "Cancel" }).click();
+    await ask.getByRole("button", { name: `Discard ${what}` }).click();
+    await expect(ask).toBeHidden();
+    await expect(form).toBeHidden();
+    await stays();
+    if (under) await expect(under).toBeVisible();
+    else await expectPageOnTop(page);
+  }
+
+  test("Crew: a value picked from a list in a form leaves nothing behind for the next back", async ({
+    page,
+  }) => {
+    // The list is a sheet of its own on a phone, and a pick closed it without a step back: its entry
+    // stayed, and once the form had gone too the next back did nothing (v7.0, on main as well).
+    await runInstalled(page);
+    await page.context().clearCookies();
+    await signIn(page, USERS.staff.email, USERS.staff.password);
+    await page.goto("/leave/expenses");
+    await hydrated(page);
+    await page.getByRole("button", { name: "Add expense" }).first().click();
+    const claim = page.locator('[data-slot="expense-claim-dialog"]');
+    await claim.getByLabel("Category").click();
+    const list = page.locator('[data-slot="select-sheet"]');
+    await list.getByRole("option", { name: "Travel", exact: true }).click();
+    await expect(list).toBeHidden();
+    await expect(claim.getByLabel("Category")).toHaveText("Travel");
+    // Nothing typed, so back closes the form at once.
+    await expectBackStack(page, [{ closes: claim, url: /\/leave\/expenses$/ }]);
+    await expectPageOnTop(page);
+  });
+
+  test("Crew: a leave request, a claim and an extra work note", async ({ page }, info) => {
+    const email = `refresh-${info.project.name}@maxoff.local`;
+    await resetAttendanceAndLeave(await memberIdOf(email));
+    await runInstalled(page);
+    await page.context().clearCookies();
+    await signIn(page, email, "refresh-local-password");
+    await page.goto("/my-day");
+    await hydrated(page);
+
+    await page.goto("/leave");
+    await hydrated(page);
+    const leave = page.getByRole("dialog", { name: "Request leave" });
+    await tryEveryWayOut(
+      page,
+      () => page.getByRole("button", { name: "Request leave" }).click(),
+      leave,
+      leave.getByLabel("Reason (optional)"),
+      "My sister's wedding",
+      "leave request",
+    );
+
+    await page.goto("/leave/expenses");
+    await hydrated(page);
+    const claim = page.locator('[data-slot="expense-claim-dialog"]');
+    await tryEveryWayOut(
+      page,
+      () => page.getByRole("button", { name: "Add expense" }).click(),
+      claim,
+      claim.getByLabel("Amount (₹)"),
+      "250",
+      "claim",
+    );
+
+    await page.goto("/leave/extra-work");
+    await hydrated(page);
+    const note = page.locator('[data-slot="extra-work-note-dialog"]');
+    await tryEveryWayOut(
+      page,
+      () => page.getByRole("button", { name: "Add note" }).click(),
+      note,
+      note.getByLabel("What you worked on"),
+      "Colour grade for the wedding film",
+      "note",
+    );
+    // Nothing of ours is left in the history: one back leaves the page.
+    await expectBackStack(page, [{ url: /\/leave\/expenses$/ }]);
+  });
+
+  test("the Owner: a new client, a contact and a billing amount", async ({ page }, info) => {
+    const name = `Back drafts (${info.project.name})`;
+    await removeClientFixture(name);
+    try {
+      const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+      const client = await serviceInsert<{ id: string }>("clients", {
+        org_id: org?.id,
+        name,
+        admin_id: await memberIdOf(USERS.admin.email),
+      });
+      await rpcAs(USERS.owner.email, USERS.owner.password, "client_activate", {
+        client_id: client.id,
+      });
+      const projectId = await rpcAs<string>(
+        USERS.admin.email,
+        USERS.admin.password,
+        "project_create",
+        {
+          client_id: client.id,
+          name: "Back film",
+          recurrence: "one_time",
+          stages: [],
+          items: ["Final cut"],
+          delivery_date: addISTDays(todayIST(), 10),
+        },
+      );
+      // An advance is taken against an amount.
+      await rpcAs(USERS.owner.email, USERS.owner.password, "billing_set_project", {
+        project_id: projectId,
+        amount: 60000,
+        set_amount: true,
+        category: null,
+      });
+      await runInstalled(page);
+      await page.context().clearCookies();
+      await signIn(page, USERS.owner.email, USERS.owner.password);
+      await page.goto("/clients");
+      await hydrated(page);
+      const made = page.getByRole("dialog", { name: "New client" });
+      await tryEveryWayOut(
+        page,
+        () => page.getByRole("button", { name: "New client" }).click(),
+        made,
+        made.getByLabel("Client name"),
+        "Neel & Sons",
+        "client",
+      );
+
+      await page.goto(`/clients/${client.id}/about`);
+      await hydrated(page);
+      const contact = page.getByRole("dialog", { name: "Add a contact" });
+      await tryEveryWayOut(
+        page,
+        () => page.getByRole("button", { name: "Add a contact" }).click(),
+        contact,
+        contact.getByLabel("Name", { exact: true }),
+        "Asha Rao",
+        "contact",
+      );
+
+      await page.goto(`/clients/${client.id}/projects/${projectId}`);
+      await hydrated(page);
+      const billing = await openBilling(page);
+      const advance = page.getByRole("dialog", { name: "Record an advance" });
+      await tryEveryWayOut(
+        page,
+        () => billing.getByRole("button", { name: "Record advance" }).click(),
+        advance,
+        advance.getByRole("textbox", { name: "Amount" }),
+        "20000",
+        "change",
+        billing,
+      );
+      await expectBackStack(page, [
+        { closes: billing, url: new RegExp(`/projects/${projectId}$`) },
+        { url: new RegExp(`/clients/${client.id}/about$`) },
+      ]);
+    } finally {
+      await removeClientFixture(name);
+    }
   });
 });

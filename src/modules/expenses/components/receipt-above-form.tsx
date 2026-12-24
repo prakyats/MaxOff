@@ -3,8 +3,8 @@
 import { useActionState, useState } from "react";
 import { toast } from "sonner";
 
-import { unlessSignedOut } from "@/core/auth/signed-out";
 import type { Result } from "@/core/errors";
+import { answered } from "@/core/ui/action/answered";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { StickyActions } from "@/core/ui/composites/sticky-actions";
@@ -23,7 +23,7 @@ export function ReceiptAboveForm({ receiptAbove }: { receiptAbove: number }) {
   // Controlled, like the pay day's: an amount that wasn't saved stays in the field.
   const [amount, setAmount] = useState(String(receiptAbove));
   const [state, formAction, pending] = useActionState(
-    async (previous: Result<null> | null, formData: FormData) => {
+    async (_previous: Result<null> | null, formData: FormData) => {
       const text = String(formData.get("receiptAbove") ?? "").trim();
       const value = text === "0" ? 0 : parseAmount(text);
       if (value === null) {
@@ -36,8 +36,7 @@ export function ReceiptAboveForm({ receiptAbove }: { receiptAbove: number }) {
           },
         } satisfies Result<null>;
       }
-      const result = await unlessSignedOut(updateExpenseReceiptAbove({ receiptAbove: value }));
-      if (!result) return previous;
+      const result = await answered(() => updateExpenseReceiptAbove({ receiptAbove: value }));
       if (result.ok) toast.success("Receipt amount saved");
       return result;
     },

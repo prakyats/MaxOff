@@ -804,6 +804,84 @@ export async function hydrated(page: Page): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-chrome", /.+/);
 }
 
+/** The app going to the background and coming back: `visibilitychange`, as a phone fires it. */
+export async function hideAndShow(page: Page): Promise<void> {
+  for (const state of ["hidden", "visible"] as const) {
+    await page.evaluate((visibility) => {
+      Object.defineProperty(document, "visibilityState", {
+        value: visibility,
+        configurable: true,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  }
+}
+
+/**
+ * Nobody else's change reaches this page by itself: its live updates connect, and nothing comes. For
+ * a check that holds or counts a screen's own requests: a notification to the same person, from
+ * whatever runs beside it, would read the screen again. Before `page.goto`.
+ */
+export async function withoutLiveUpdates(page: Page): Promise<void> {
+  await page.routeWebSocket(/\/realtime\/v1\/websocket/, () => {});
+}
+
+/**
+ * The first request that `match` picks, once it is over and answered with 200. Under either name: Chrome 153, CI's
+ * own, reports most prefetch answers the page has read to their end as aborted, and
+ * `response.finished()` never returns for those.
+ */
+export async function requestOver(page: Page, match: (request: Request) => boolean) {
+  const request = await new Promise<Request>((resolve) => {
+    const over = (each: Request) => {
+      if (match(each)) resolve(each);
+    };
+    page.on("requestfinished", over);
+    page.on("requestfailed", over);
+  });
+  expect((await request.response())?.status(), request.url()).toBe(200);
+}
+
+/** The router asking for a screen itself, not ahead of a tap. */
+export function asksForScreen(request: Request, path: string): boolean {
+  const headers = request.headers();
+  return (
+    headers["rsc"] === "1" &&
+    !headers["next-router-prefetch"] &&
+    new URL(request.url()).pathname === path
+  );
+}
+
+/**
+ * The app put away and opened again more than 30 s later: the screen is read again, and the router
+ * forgets every other one it kept (as it does when anything is saved). The page's clock must be
+ * installed (`page.clock.install()`).
+ */
+export async function awayAndBack(page: Page): Promise<void> {
+  const path = new URL(page.url()).pathname;
+  const read = requestOver(page, (request) => asksForScreen(request, path));
+  await page.clock.fastForward(31_000);
+  await hideAndShow(page);
+  await read;
+  await page.waitForLoadState("networkidle");
+}
+
+/** Holds the next fetch of a screen (`asksForScreen`) until `release()`. */
+export async function holdScreenOnce(page: Page, path: string) {
+  let held: Route | null = null;
+  await page.route("**/*", (route) => {
+    if (held !== null || !asksForScreen(route.request(), path)) return route.fallback();
+    held = route;
+    return undefined;
+  });
+  return {
+    asked: () => held !== null,
+    release: async () => {
+      await held?.fallback();
+    },
+  };
+}
+
 /** A task's Uploads place is hydrated (v5.5): its button and its hidden pickers answer from here. */
 export async function uploadsReady(page: Page): Promise<void> {
   await hydrated(page);
@@ -984,6 +1062,56 @@ export async function expectBackStack(page: Page, steps: readonly BackStep[]): P
 }
 
 /**
+ * The page's own history entry is on top: every layer that closed took its own with it, so the next
+ * back leaves the page (ARCHITECTURE §14.2 a). Waits for the last step back to land.
+ */
+export async function expectPageOnTop(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => (history.state as Record<string, unknown> | null)?.maxoffOverlay ?? null,
+        ),
+      { message: "no closed layer's entry is left on top of the page" },
+    )
+    .toBeNull();
+}
+
+/**
+ * The app's own step back (a closed layer's entry, ARCHITECTURE §14.2 a) lands late, as on a busy
+ * phone: the next one after `hold()` waits for the tap that follows, and lands once that tap has been
+ * answered (or on `release()`). Set up before the first `goto`; `landed()` waits for it.
+ */
+export async function lateStepBack(page: Page) {
+  await page.addInitScript(() => {
+    const go = history.go.bind(history);
+    const step = { held: false, asked: 0, onItsWay: false, release: () => {} };
+    Object.assign(window, { __lateStep: step });
+    history.go = (by = 0) => {
+      if (!step.held) return go(by);
+      step.held = false;
+      step.asked = by;
+    };
+    history.back = () => history.go(-1);
+    step.release = () => {
+      const by = step.asked;
+      if (by === 0) return;
+      step.asked = 0;
+      setTimeout(() => {
+        window.addEventListener("popstate", () => (step.onItsWay = false), { once: true });
+        go(by);
+      }, 30);
+    };
+    window.addEventListener("click", step.release, { capture: true });
+  });
+  return {
+    hold: () => page.evaluate("Object.assign(window.__lateStep, { held: true, onItsWay: true })"),
+    release: () => page.evaluate("window.__lateStep.release()"),
+    landed: () => page.waitForFunction("!window.__lateStep.onItsWay"),
+  };
+}
+
+/**
  * Removes custom field definitions a spec adds, by key (3.2), so it re-runs on a database an
  * earlier run used. The audit rows about them stay, as history should.
  */
@@ -1054,6 +1182,12 @@ export async function removeClientFixture(name: string): Promise<void> {
     await serviceRest(`clients?id=eq.${id}`, { method: "DELETE" });
   }
 }
+
+/** A 2×2 PNG (red): a real image to decode and preview, small enough to go up in one PUT. */
+export const RED_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DwHwyBBAMDABbdBP38ONcyAAAAAElFTkSuQmCC",
+  "base64",
+);
 
 /** The seeded member's id for an email, through the service role (fixtures only). */
 export async function memberIdOf(email: string): Promise<string> {
@@ -1375,6 +1509,7 @@ export async function holdReads(
   path: string,
   session: string,
   answer: "wait" | "jwt-expired" = "wait",
+  options: { afterWrite?: boolean } = {},
 ): Promise<{ caught: () => boolean; release: () => void; active: () => Promise<number> }> {
   let caught = false;
   const request = httpRequest(`${HOLD_PROXY_URL}/__hold`, {
@@ -1401,7 +1536,7 @@ export async function holdReads(
         }
       });
     });
-    request.end(JSON.stringify({ path, session, answer }));
+    request.end(JSON.stringify({ path, session, answer, afterWrite: options.afterWrite === true }));
   });
   return {
     caught: () => caught,

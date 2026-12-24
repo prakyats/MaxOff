@@ -18,8 +18,9 @@ import {
 } from "@/core/lib/stage-groups";
 import { cn } from "@/core/lib/utils";
 import { ActionStatus } from "@/core/ui/action/action-status";
-import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { LeaveQuestion } from "@/core/ui/composites/leave-question";
 import { useAction } from "@/core/ui/action/use-action";
+import { useRequestKey } from "@/core/ui/action/use-request-key";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { FormField } from "@/core/ui/composites/form-field";
@@ -255,6 +256,8 @@ export function NewProjectDialog({
     };
   });
 
+  // One per opening (v7.0 unit 2): a Retry after a lost reply is never a second project.
+  const { key: requestKey } = useRequestKey();
   const action = useAction(
     async () => {
       const result = await createGroupedProject({
@@ -267,12 +270,13 @@ export function NewProjectDialog({
         deliverables,
         ...(templateId ? { templateId } : {}),
         customFields,
+        requestKey,
       });
       if (!result.ok) {
         setError(result.error);
         // A refusal is shown on the step that holds the field, where it can be fixed.
         backTo(errorStep(result.error));
-        return;
+        return result;
       }
       leaving.current = true;
       const href = `/clients/${clientId}/projects/${result.data.id}`;
@@ -282,10 +286,11 @@ export function NewProjectDialog({
       };
       // The steps' entries first, then the dialog's: none stays under the new page.
       backOut(at, () => closeOverlaysThen(go));
+      return result;
     },
-    { creates: true },
+    { creates: true, keyed: true },
   );
-  const { pending } = action;
+  const { pending, unanswered } = action;
   const dirty =
     templateId !== "" ||
     name !== "" ||
@@ -671,19 +676,14 @@ export function NewProjectDialog({
           }}
         />
       ) : null}
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={phase === "discard"}
-        onOpenChange={(next) => {
-          if (!next) setPhase("form");
-        }}
+        onKeep={() => setPhase("form")}
+        onLeave={onClose}
+        unanswered={unanswered}
         title="Discard this project?"
         description="What you typed has not been saved."
         confirmLabel="Discard project"
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          onClose();
-        }}
       />
     </>
   );

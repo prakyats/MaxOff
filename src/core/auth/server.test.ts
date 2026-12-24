@@ -1,6 +1,8 @@
 import type * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DB_TIMEOUT_MARKER } from "@/core/errors/db-timeout";
+
 /**
  * The member row leaves first (6b.19, ARCHITECTURE §19 "Six connections"): a Worker invocation
  * opens at most six subrequests at a time and queues the rest in start order, and every screen's
@@ -108,6 +110,9 @@ vi.mock("@/core/db/server", () => ({
     );
   },
 }));
+
+/** As postgrest-js reports `core/db/timeout.ts`'s limit. */
+const TIMED_OUT = { message: `TimeoutError: ${DB_TIMEOUT_MARKER}` };
 
 const {
   endDeadSession,
@@ -219,6 +224,15 @@ describe("getSessionState: the shell's one early read leaves first (6b.19, v2.0 
       { client: "token", table: "session_early", id: null },
       { client: "session", table: "members", id: "m-1" },
     ]);
+  });
+
+  it("does not ask the row again when the early read ran into the time limit", async () => {
+    signIn(tokenFor("m-1"));
+    getClaims.mockResolvedValue({ data: { claims: { sub: "m-1" } }, error: null });
+    rpcAnswers.token = async () => ({ data: null, error: TIMED_OUT, status: 0 });
+    startShellRead();
+    await expect(getSessionState()).rejects.toEqual(TIMED_OUT);
+    expect(reads.map(({ client: kind }) => kind)).toEqual(["token"]);
   });
 
   it("keeps a failure of the usual read a retryable error, never 'inactive'", async () => {
@@ -351,6 +365,14 @@ describe("readBeforeCheck: a part of the early read, kept only once the check ve
     rpcAnswers.token = async () => ({ data: null, error: { message: "timeout" }, status: 500 });
     await expect(ownDay()).resolves.toMatchObject({ data: "usual" });
     expect(reads.map((read) => read.client)).toEqual(["token", "session"]);
+  });
+
+  it("does not ask again when the early read ran into the time limit", async () => {
+    signIn(tokenFor("m-1"));
+    getClaims.mockResolvedValue({ data: { claims: { sub: "m-1" } }, error: null });
+    rpcAnswers.token = async () => ({ data: null, error: TIMED_OUT, status: 0 });
+    await expect(ownDay()).resolves.toEqual({ data: null, error: TIMED_OUT });
+    expect(reads.map(({ client: kind }) => kind)).toEqual(["token"]);
   });
 
   it("asks again the usual way when the token claims someone the check did not verify", async () => {

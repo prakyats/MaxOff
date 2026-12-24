@@ -6,7 +6,12 @@ import { useEffect } from "react";
 
 import { describeBoundaryError } from "@/core/errors/boundary";
 import { captureException } from "@/core/observability/client";
-import { APP_UPDATED_TITLE, isStaleDeployError } from "@/core/ui/action/stale-deploy";
+import {
+  APP_UPDATED_TITLE,
+  isNetworkError,
+  isStaleDeployError,
+  NETWORK_ERROR_SCREEN,
+} from "@/core/ui/action/stale-deploy";
 import { ErrorState } from "@/core/ui/composites/error-state";
 import { Button } from "@/core/ui/primitives/button";
 
@@ -43,8 +48,9 @@ export default function AppError({
     );
   }
 
-  // A transient session failure says "still signed in, try again" (2.6); the rest is generic.
-  const copy = describeBoundaryError(error);
+  // The connection dropped while the screen was coming in says so (v7.0). A transient session
+  // failure says "still signed in, try again" (2.6); the rest is generic.
+  const copy = isNetworkError(error) ? NETWORK_ERROR_SCREEN : describeBoundaryError(error);
   return (
     <ErrorState
       title={copy.title}

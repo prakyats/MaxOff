@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, use, useEffect, useState } from "react";
+import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
 
 import type { ResultError } from "@/core/errors";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
+import { DiscardDraft, useDraftGuard } from "@/core/ui/composites/draft-guard";
 import { FormField } from "@/core/ui/composites/form-field";
 import { Button } from "@/core/ui/primitives/button";
 import {
@@ -116,30 +117,48 @@ export function LeaveFormDialog({
   /** It went to the Owner: the panel it was opened from closes with it. */
   onSent?: () => void;
 }) {
-  const [pending, setPending] = useState(false);
+  const sending = useRef(false);
+  const onSending = useCallback((now: boolean) => {
+    sending.current = now;
+  }, []);
+  const [unanswered, setUnanswered] = useState(false);
+  const guard = useDraftGuard({ busy: sending, close: onClose, unanswered });
   return (
-    <Dialog open onOpenChange={(open) => (open || pending ? undefined : onClose())}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{original ? "Change this leave" : "Request leave"}</DialogTitle>
-          <DialogDescription>
-            {original
-              ? `Now: ${leaveWhat(original)} on ${leaveDates(original.startDate, original.endDate)}. It stays as it is until the Owner decides.`
-              : "The Owner approves or declines it. You can withdraw it while it waits."}
-          </DialogDescription>
-        </DialogHeader>
-        <Suspense fallback={<FormSkeleton />}>
-          <LeaveForm
-            today={today}
-            original={original}
-            balance={original || !balance ? null : balance}
-            onClose={onClose}
-            onSent={onSent}
-            onPending={setPending}
-          />
-        </Suspense>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog
+        open
+        asking={guard.asking}
+        onOpenChange={(open) => (open ? undefined : guard.requestClose())}
+      >
+        <DialogContent {...guard.fields}>
+          <DialogHeader>
+            <DialogTitle>{original ? "Change this leave" : "Request leave"}</DialogTitle>
+            <DialogDescription>
+              {original
+                ? `Now: ${leaveWhat(original)} on ${leaveDates(original.startDate, original.endDate)}. It stays as it is until the Owner decides.`
+                : "The Owner approves or declines it. You can withdraw it while it waits."}
+            </DialogDescription>
+          </DialogHeader>
+          <Suspense fallback={<FormSkeleton />}>
+            <LeaveForm
+              today={today}
+              original={original}
+              balance={original || !balance ? null : balance}
+              onClose={onClose}
+              onSent={onSent}
+              onCancel={guard.requestClose}
+              onSending={onSending}
+              onUnanswered={setUnanswered}
+            />
+          </Suspense>
+        </DialogContent>
+      </Dialog>
+      <DiscardDraft
+        guard={guard}
+        what={original ? "change" : "leave request"}
+        sendAgain={original !== undefined}
+      />
+    </>
   );
 }
 
@@ -180,15 +199,21 @@ function LeaveForm({
   original,
   balance,
   onClose,
+  onCancel,
   onSent,
-  onPending,
+  onSending,
+  onUnanswered,
 }: {
   today: string;
   original?: OwnLeaveRequest | undefined;
   balance: Promise<CompBalance> | null;
   onClose: () => void;
+  onCancel: () => void;
   onSent?: (() => void) | undefined;
-  onPending: (pending: boolean) => void;
+  /** The dialog around the form cannot close while the request is on its way. */
+  onSending: (sending: boolean) => void;
+  /** No answer came: the request may be with the Owner already. */
+  onUnanswered: (unanswered: boolean) => void;
 }) {
   const comp = balance ? use(balance) : NO_BALANCE;
   const compKinds = original ? [] : compKindsAvailable(comp);
@@ -246,13 +271,12 @@ function LeaveForm({
       } else {
         setError(result.error);
       }
+      return result;
     },
-    { creates: !original },
+    { creates: !original, onSending },
   );
-  const { pending } = action;
-  // The dialog around the form cannot close while the request is on its way (a failed one ends
-  // pending too, so the dialog can close again).
-  useEffect(() => onPending(pending), [onPending, pending]);
+  const { pending, unanswered } = action;
+  useEffect(() => onUnanswered(unanswered), [onUnanswered, unanswered]);
 
   function chooseKind(next: Kind) {
     setKind(next);
@@ -421,7 +445,7 @@ function LeaveForm({
         <Button
           type="button"
           variant="secondary"
-          onClick={onClose}
+          onClick={onCancel}
           disabled={pending}
           data-dismiss=""
         >
