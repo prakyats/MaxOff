@@ -257,7 +257,7 @@ insert into app_internal values
   -- v7.5: two-step sign-in's rule, read by the two helpers and sign_in_status() only, a new Admin's trigger, the
   -- app that goes with an Admin's own off, and the Owner's written recovery (migration v75_two_step_switch, pgTAP
   -- 207-208); and what the helpers ask when one of a member's two columns is set (migration v75_two_step_helpers)
-  ('signed_in_at'), ('sign_in_owed'), ('members_second_step'), ('second_step_app_gone'), ('second_step_recover'),
+  ('signed_in_at'), ('sign_in_owed'), ('members_second_step'), ('second_step_app_gone'), ('second_step_recover'), ('second_step_all_off'),
   ('session_counts'),
   -- v5.5 (ADR-0020): the shared half of drive_connect_complete's two signatures, which run as its owner
   -- (migration drive_two_google_apps, pgTAP 211)

@@ -21,7 +21,6 @@ import {
   serviceSelect,
   serviceUpdate,
   signIn,
-  startPrompt,
   storageStateFor,
   supabaseAuth,
   USERS,
@@ -386,6 +385,8 @@ test("Crew: invited, they join with a password, and turn theirs on in Me", async
 
 test("Crew: a new sign-in asks for the code before the day starts", async ({ page }, info) => {
   const { email } = crewOf(info);
+  // Here for a while already: their sign-in lands on My Day, not on a new joiner's welcome.
+  await serviceDelete(`member_onboarding?member_id=eq.${await memberIdOf(email)}`);
   await enterPassword(page, email, crewPassword);
   // Nothing of the day behind it: only the code, and what to do without the phone.
   await codeScreen(page, "Enter your code");
@@ -400,7 +401,6 @@ test("Crew: a new sign-in asks for the code before the day starts", async ({ pag
   );
   await passCode(page, email);
   await expect(page).toHaveURL(/\/my-day$/);
-  await expect(startPrompt(page)).toBeVisible();
   await answerStartPrompt(page);
   sessions.set("crew", await page.context().storageState());
 });

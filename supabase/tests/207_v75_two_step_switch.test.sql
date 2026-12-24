@@ -3,10 +3,11 @@
 -- with a code entered just now; (2) the one rule: who owes a code, for each kind of sign-in; (3) the choice, every
 -- path for every role; (4) nobody else's is touched; (5) the functions the version before still calls; (6) what a
 -- sign-in is told about itself; (7) a new role, a new person, and who reads what; (8) the Owner resets somebody's
--- lost phone, whether it is on or off; (9) the Owner's own written way back in. Neutral names only.
+-- lost phone, whether it is on or off; (9) the Owner's own written way back in; (10) off for everybody, for
+-- a version without the code's screen. Neutral names only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(180);
+select plan(188);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -418,6 +419,20 @@ select is((select count(*) from public.members), 0::bigint, 'the lost phone is o
 select pg_temp.as_member('owner', now() + interval '1 second');
 select is((select m.role::text from public.members m where m.id = pg_temp.fx('owner')), 'owner', 'and a password signs the Owner in');
 select pg_temp.as_system();
+
+-- 10. Off for everybody, for a version without the code's screen -----------------------------------------------
+select ok(not has_function_privilege('authenticated', 'app.second_step_all_off()', 'execute') and not has_function_privilege('anon', 'app.second_step_all_off()', 'execute'),
+  'nobody runs it through the app');
+select pg_temp.app_code('admin2');
+insert into auth.sessions (id, user_id, created_at, updated_at, aal) values (gen_random_uuid(), pg_temp.fx('admin2'), now(), now(), 'aal2');
+create temporary table before_off as select pg_temp.asked() as asked, (select count(*) from auth.sessions) as open;
+select is((select asked from before_off), 'admin, staff', 'two have it on, and another has only set an app up');
+select matches(app.second_step_all_off(), '^Two-step sign-in is off for everybody \(3 had it', 'run from the dashboard, it says for how many');
+select is(pg_temp.asked(), null, 'off for everybody');
+select is((select count(*) from auth.mfa_factors f join public.members m on m.id = f.user_id), 0::bigint, 'their apps are gone');
+select is((select count(*) from auth.sessions), (select open from before_off), 'and nobody is signed out');
+select matches(pg_temp.history('admin'), 'second_step_off by nobody$', 'with a line in their history');
+select matches(pg_temp.history('admin2'), 'second_step_off by nobody$', 'and in theirs');
 
 select * from finish();
 rollback;

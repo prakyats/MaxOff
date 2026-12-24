@@ -11,8 +11,9 @@
 -- 3. public.two_step_offered(members): yes, on one's own row, for the same version.
 -- 4. app.members_second_step(): a new role takes nothing away.
 -- 5. app.second_step_recover(): the Owner's own lost phone touches the Owner alone.
+-- 6. app.second_step_all_off(): new, for the day a version without the code's screen has to come back.
 --
--- Expand-only: the same signatures and grants. Nobody has it on yet where it is live. pgTAP 207, 208 and 210.
+-- Expand-only: the same signatures and grants, one function more. Nobody has it on yet where it is live. pgTAP 207, 208 and 210.
 
 -- 1. Their own choice --------------------------------------------------------------------------------------
 create or replace function public.second_step_choose(p_on boolean)
@@ -155,8 +156,44 @@ comment on function app.second_step_recover() is
   'app and signs them out everywhere, alerts on their devices too. Nobody else''s is touched. Never the API role. '
   'History members / second_step_recovered.';
 
--- 6. What the column means now ------------------------------------------------------------------------------
+-- 6. Before going back to a version without the code's screen ----------------------------------------------------
+create function app.second_step_all_off()
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member public.members;
+  v_count integer := 0;
+begin
+  for v_member in
+    select m.* from public.members m
+    where m.second_step_since is not null or exists (select 1 from auth.mfa_factors f where f.user_id = m.id)
+    order by m.id for no key update
+  loop
+    -- With the app, or a new password would still take its code. No session ends.
+    if v_member.second_step_since is null then
+      perform app.second_step_app_gone(v_member);
+    else
+      delete from auth.mfa_factors where user_id = v_member.id;
+      perform set_config('app.audit_override', jsonb_build_object('action', 'second_step_off')::text, true);
+      update public.members set second_step_since = null where id = v_member.id;
+    end if;
+    v_count := v_count + 1;
+  end loop;
+  return format('Two-step sign-in is off for everybody (%s had it, or had set an app up). Nobody is signed out.', v_count);
+end;
+$$;
+comment on function app.second_step_all_off() is
+  'v7.5: before going back to a version without the code''s screen (docs/runbooks/incident.md): run from the '
+  'Supabase dashboard''s SQL editor, it turns two-step sign-in off for everybody and removes their authenticator apps. No '
+  'session ends. Never the API role. History members / second_step_off, by nobody, on each row.';
+revoke all on function app.second_step_all_off() from public, anon, authenticated;
+grant execute on function app.second_step_all_off() to service_role;
+
+-- 7. What the column means now ------------------------------------------------------------------------------
 comment on column public.members.second_step_since is
   'v7.5: two-step sign-in (ADR-0019): since when this person''s sign-ins need the code. Null: they do not, which is '
   'the default. Their own choice, for every role (owner 24 Dec 2026). Written only by second_step_choose(), '
-  'second_step_reset(), app.second_step_recover() and app.members_second_step().';
+  'second_step_reset(), app.second_step_recover(), app.second_step_all_off() and app.members_second_step().';
