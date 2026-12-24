@@ -64,7 +64,7 @@ export async function makeFiles(studio, { task, note, missed }) {
       state: "done",
       drive_parent_id: "inventory-folder",
       drive_file_id: `inventory-${orgId.slice(0, 8)}-${drive}`,
-      done_at: iso(-35),
+      done_at: iso(-80),
       check_kind: "md5",
       ...more,
     };
@@ -78,7 +78,10 @@ export async function makeFiles(studio, { task, note, missed }) {
       relative_path: "",
       drive_folder_id: `inventory-folder-${taskId}-${version}`,
     });
-  /** Three senders: one on the task, one with every kind of trouble, one who said "I'm done". */
+  /**
+   * Three senders: one on the task, one with every kind of trouble, one who said "I'm done". All of it more
+   * than an hour ago: a page says "50 min ago" first and the time from then on, and two readings must agree.
+   */
   const senders = async (
     /** @type {string | undefined} */ taskId,
     /** @type {string} */ linkId,
@@ -92,24 +95,24 @@ export async function makeFiles(studio, { task, note, missed }) {
           name_key: name.toLowerCase(),
           folder_name: name,
           ip: "203.0.113.7",
-          first_file_at: iso(-55),
+          first_file_at: iso(-110),
           ...more,
         })
       ).id;
     const sam = await sender("Sam", {
       on_task: true,
       matched_member_id: ids.staff,
-      last_activity_at: iso(-30),
+      last_activity_at: iso(-75),
     });
     const alex = await sender("Alex", {
       device_label: "phone · Android",
-      last_activity_at: iso(-20),
+      last_activity_at: iso(-70),
       declared_files: 6,
-      declared_at: iso(-50),
+      declared_at: iso(-100),
     });
     const jordan = await sender("Jordan", {
-      said_done_at: iso(-30),
-      last_activity_at: iso(-30),
+      said_done_at: iso(-75),
+      last_activity_at: iso(-75),
       hidden_skipped: 2,
     });
     const sent = (/** @type {string} */ who, /** @type {Row} */ row) =>
@@ -217,9 +220,9 @@ export async function makeFiles(studio, { task, note, missed }) {
       name: "Priya",
       name_key: "priya",
       folder_name: "Priya",
-      said_done_at: iso(-30),
-      first_file_at: iso(-50),
-      last_activity_at: iso(-30),
+      said_done_at: iso(-75),
+      first_file_at: iso(-110),
+      last_activity_at: iso(-75),
     });
     await db.insert("upload_files", {
       org_id: orgId,
