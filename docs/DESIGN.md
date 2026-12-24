@@ -218,7 +218,7 @@ scale inside a frame; the app keeps the approved scale of FINAL 3 (12/14/16/18/2
 | The Owner's Approvals' columns (22 Dec 2026) | `ApprovalColumns` (`app/…/approvals/columns.tsx`): people beside money and work, `3fr 2fr` from a 56rem content width, as `DayColumns`; a side alone stands in the left column |
 | Tasks by day (the calm Tasks, owner 22 Dec 2026) | `AgendaDay` / `AgendaTask` (`modules/dashboards/components/day-blocks.tsx`): a day's name, then a line a task, **when, then the name**, as This week on the Owner's Today. One word at the end only for Urgent or High, the comment bubble only with new comments; its state, quietly ("Waiting for check"), only on a task handed in whose day has gone by. `AgendaSkeleton` traces it |
 | A leave request still waiting (owner, 22 Dec 2026, every screen) | `LeaveWaiting` (`modules/calendar`): the amber hourglass beside the first name; the words only on hover, for a screen reader and on the request itself. The Owner's and Admins' laptop month draws the same in its amber bar (`WaitingWords`, `month-grid.tsx`). Words stay where someone reads one request: New task's people list, a Crew member's own calendar. It is in `core/ui/composites/leave-waiting.tsx` since the calm People pages, for People and Everyone today |
-| A day as lines (the calm Calendar, owner 22 Dec 2026) | `DayLines` (`modules/calendar/components/day-lines.tsx`): **when, the type's dot, what, who**, a client and a place quietly under the title, then what is due ("Due 6 pm"). By the list's own width: columns from 38 rem (as wide as the longest time, so titles start in one line), else the title on the full width with the time and the people under it. `CrewLists` beside or under it: Booked · On leave · Free, plain lines, each only with someone in it. The Week (`WeekTable`) says the same lines in its What's on, a booking no event there says as a quiet line ("booked by Vikram"), names whole everywhere. Since the calm People pages the month's pop-up and the phone's day sheet are the same lines (`CalmDay` with `popup`), 32 rem wide at most; `CrewLists` then says how many are booked ("Booked · 3") |
+| A day as lines (the calm Calendar, owner 22 Dec 2026) | `DayLines` (`modules/calendar/components/day-lines.tsx`): **when, the type's dot, what, who**, a client and a place quietly under the title, then what is due ("Due 6 pm"). By the list's own width: columns from 38 rem (as wide as the longest time, so titles start in one line), else the title on the full width with the time and the people under it. `CrewLists` beside or under it: Booked · On leave · Free, plain lines, each only with someone in it. The Week (`WeekTable`) says the same lines in its What's on, a booking no event there says as a quiet line ("booked by Vikram"), names whole everywhere. Since the calm People pages the month's pop-up and the phone's day sheet are the same lines (`CalmDay` with `popup`), 32 rem wide at most (on a laptop the month's day window is `DaySoft` instead, §9); `CrewLists` then says how many are booked ("Booked · 3") |
 | The Owner's list row (the calm Clients, owner 23 Dec 2026) | `FactRow` (`core/ui/composites/fact-row.tsx`): `CompactLine`'s name and one fact with ›, by an address or `onOpen` over the page; `trailing` (a short bar) stands before the ›, `note` says a state quietly beside the name ("· Draft"). `MoreRow` ("All 9 open") and `FoldedRows` (a plain `<details>`: "1 done", "2 finished") end a list; `FactRowsSkeleton` traces it |
 | An Admin's working row (the calm Clients, owner 23 Dec 2026) | `WorkRow` (`core/ui/composites/work-row.tsx`): the name, never cut; a quiet line under it (when · where); what is wrong as a dot and words; a short bar; **one button** and ›. The whole row opens, the button is a target of its own above it. By the row's own width (26 rem): narrower, what is wrong goes under the name and the bar's figures join the quiet line. `WorkRowsSkeleton` traces it. A button inside a row is `ROW_BUTTON` (`row-metrics.ts`): 44 px on a phone, 28 from `md` |
 | A block that is one line (the calm Clients, owner 23 Dec 2026) | `PanelRow` (`core/ui/composites/panel-row.tsx`): its name, its one fact and ›; the rest opens over the page (`ReviewSheet`). A project's Details and Billing, a client's month. `anchor` opens it from an address (`#project-billing`) |
@@ -574,6 +574,11 @@ No `rounded-xs`, `rounded-2xl` and above, no `rounded-[…]` (lint).
   destructive question's way out names what is kept ("Keep project" beside "Cancel project"); a
   line is written for the person reading it (no "the Owner changes this" to the Owner).
 
+- **Shared shapes are values** (22 Dec 2026). A button's and a field's height, the corners, the quiet
+  button's fill and line, a row's height, name and fact, a page's title: each is a value in `globals.css`
+  (`--button-h`, `--field-h`, `--control-radius`, `--button-fill`, `--row-h`, `--title-size`…) that the
+  parts read. A skeleton that stands for a button reads the same value, never a number.
+
 ## 6a. Patterns: one per concept (the consistency sweep, owner 2026-10-21, V5a)
 The advisor's rules (the owner may adjust them on the walk). Each concept has **one** pattern;
 the table lists every screen using it and what V5a changed (before → after).
@@ -618,3 +623,42 @@ nature. New tokens on the way: `scrim` (the veil behind a dialog, sheet or
 phone menu sheet: 10% black light, 30% dark), `logo-foreground` (the logo tile's white M), the
 `hairline-b` utility (a sticky table header's rule) and `--app-top-bar-h`. Emails (HTML mail clients have no CSS variables) and
 the theme-colour metas are exceptions by nature and stay listed.
+
+## 9. Soft: the laptop's look (owner, 22 Dec 2026; ADR-0021)
+On a laptop MaxOff is Soft: sheets that lift off an even ground with a breath of light, quiet type,
+round buttons, a quiet menu, panels that float. **The phone keeps everything above** ("The phone look will stay as it is"), and so do a
+phone held sideways, a tablet and a window of 768 px or less. Where this section and the ones above
+differ, this one wins on a laptop. Every value is in `src/app/(main)/soft.css`; none is typed in a screen.
+
+| Part | On a laptop |
+|---|---|
+| Behind the page | almost black in dark (`#09090c`), a cool off-white in light, with **two dull lights at its top corners only** (`ground`, from `glow-warm` and `glow-blue`), painted and never blurred; from half way down the page is one even colour, and never a light at its foot (owner, 24 Dec: "Keep the dark mode as dark as possible", "The entire page should look even"). **They belong to the screen:** one still layer as big as the window; pages scroll over it, and nothing on it has a flat page colour of its own. Never amber: amber means waiting |
+| Under the bell | what scrolls there is gone, and the same light stands in its place: no line, no tint, no word half dim. What sticks under it is a card, or is cut out of the same light (`background-attachment: fixed` on `ground`, only for something that small) |
+| The scrollbar | the page's own, 14 px, its track in the page's light; a short page keeps that width free, so the bell never moves. A window's ends before the round corners |
+| Greys | one family, all but neutral with a breath of violet: page, card, menu, window step up evenly, dark and light. **Depth comes from the step, the line of light and the shadow, not from colour** |
+| A list, a card | dark: a grey sheet, 72 % of rgb(44 44 50), so it looks the same wherever it stands, with a line of light along its top; one inside another is a step lighter; light: white at 92 % with an ink hairline. The edge is light (`edge`, `card-ring`), not an outline. Where rows pass beneath: `card-solid`, `muted-solid`, the same tone made solid |
+| Shadows | two layers: a short close one (it lies here) and a wide soft one (how high): `elevation-1` a card, `-2` a menu, `-3` a window or panel; ink in light |
+| Labels | glass in their own hue at 9 to 18 %, the word in that hue's light (dark) or deep (light) tone; all kinds one way |
+| Contrast | words 7:1, quiet words and labels 4.5:1, lines of a field and a box 3:1, a card against the page 1.2:1 in dark without its shadow, each where a light is strongest (`soft-look.test.ts`) |
+| Corners | list 24, window and panel 32, menu 18, small tile 16, field and menu row 14, button round, marks (a checkbox, the logo) 6 |
+| Buttons | 36 px high, a small one 32. `secondary` is a filled pill with no outline: white glass on the page, a quiet fill on a sheet. The solid ones keep their colours and stay one per layer |
+| Fields | 36 px high, a light fill and a line of 3:1 or more |
+| Type | a page's title 30 / 36, a group's heading 15 / 20, a row's name 15.5 / 21, its one fact 13.5 / 19. Everything else keeps §2 |
+| Rows | 56 px high, a short one 46 |
+| A state | a tinted pill with its word and no dot inside; a dot that stands alone stays. Red words are `--destructive`, a little lighter than the phone's in dark |
+| A long name | goes on in a second line, never cut (`CompactLine`, `ListRow`, the task rows) |
+| The frame | the menu is no card: its side is the page itself a few notches quieter (`--sidebar`, see-through), from the window's top to its foot, with one fine line to the page that fades out at both ends (`--sidebar-border`). In it only the line one is on is raised; the narrow menu's number stands beside its icon. The bell floats 14 px off the edges; the title sits beside the bell; what sticks starts 68 px down (`--app-top-bar-h`) |
+| A side panel | floats at the top right, 432 px wide and as tall as what it holds, its facts in small tiles; it arrives from its own edge in 320 ms |
+| The day from the calendar's month | `DaySoft` (`modules/calendar/components/day-soft.tsx`), the one part built another way: work left, people right ("Busy", full names, the kind of task), one column with one side empty, for the Crew and below 1152 px; as wide as its content, 32 rem to 60 % of the screen |
+| Asked for less | `prefers-reduced-transparency` or `prefers-contrast: more`: no lights, every sheet solid; more contrast also gives the outlines back |
+
+**Four habits for a new screen:**
+1. A list's row is the shared one (`CompactLine`, `ListRow`): it takes the look by itself.
+2. A height that stands for a button or a field reads `--button-h` or `--field-h`; the chosen part of a
+   switch is `bg-segment`; a quiet button drawn by hand reads `button-line`, `button-fill` and
+   `button-fill-hover`.
+3. `cn` takes `text-name`, `text-group` and `text-title` for colours: never put one beside a text colour
+   in the same `cn`.
+4. A `soft:` class is for a part that changes shape, not value, in a screen only when the part exists nowhere
+   else. A **shared** part's look goes into `soft.css`, by its slot: it costs no JavaScript there. `soft.css`
+   wins over every class, so a page that wants another size has its rule there too.

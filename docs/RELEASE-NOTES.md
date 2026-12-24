@@ -4,6 +4,48 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.26.0: Soft, the laptop's new look (`soft-main`)
+
+**Not released yet.** No migration, no new screen, no new permission. Every page of every role on a laptop.
+
+**What ships (the Owner's approved pictures, 22 to 24 Dec 2026):** on a laptop MaxOff has a new look, called Soft: sheets that
+float over an almost black page (a cool white one in light) with two dull lights at its top that stand still while it scrolls, quiet
+titles, round buttons. **Nothing moved and nothing is gone:** every word,
+number, button and link of every page was read beside the page without Soft and is the same, but for what is named here.
+
+### What everyone will notice on a laptop (Owner, Admins, Crew)
+- **The new look, on every page at once.** The side menu is a quieter side of the page with a fine line,
+  only the line you are on is raised, the bell floats, and a page's title stands beside the bell, so the
+  page itself starts a little higher.
+- **A line's details** open in a panel as tall as what it holds, not in a wall over the whole height.
+- **A label's words carry its colour alone:** the small dot inside "To do", "In progress" and the like is gone. A dot that stands
+  on its own stays. "4 days late" and "Waiting 2 days" are coloured labels.
+- **A name too long for its line goes on in a second one** instead of being cut.
+- **The bell** is at the top right.
+- **Two small things:** the page's scrollbar is thinner and keeps its room on short pages, so nothing moves sideways from one page
+  to the next; and in light, alerts already read lie on a very soft grey, so the unread ones stand out.
+- **Red words and red outlines** (Reject, Withdraw, an error) are a little lighter in dark, so they read well on the new sheets.
+  The solid red buttons keep their red.
+- **A day opened from the calendar's month** counts its events and what is due together, "Tasks · n", with the time first and "Due"
+  before a deadline ("Due 6 pm"). The separate heading "Due · n" is gone.
+
+### What the Owner and the Admins will notice
+- **The people of that day, beside its work:** the work on the left, the people on the right, as wide as what it holds and never more
+  than 60 % of the screen. It says **"Busy · n" where it said "Booked · n", full names where it said first names and "You", and
+  the kind of task** ("Shoot / Site Visit") with who booked them under each name. Somebody whose leave request waits stands under
+  On leave with the amber hourglass.
+
+### What stays as it is
+- **Phones and tablets, to the last pixel, but for Help.** Also a window as narrow as a phone's, the upload page outsiders see, and
+  every email. Help has one text for every screen: a few of its sentences now say where the bell is, what is "marked red" or
+  "marked amber", and how a laptop opens a day.
+- **Every address, every alert, every right.** Whoever asks their laptop for less transparency or more contrast gets solid sheets.
+
+**What the Crew will notice:** the new look on a laptop, and there a day opened from the month with "Tasks · n" and "Due 6 pm" on the
+line, no "Due · n" heading. On their phones nothing, but for a sentence or two in Help.
+
+**After the release, on its own:** nothing runs. A laptop that has MaxOff open gets the look when it next loads a page.
+
 ## v4.25.0: Your answers of 24 December, and small things from the walks (`your-answers`)
 
 **Not released yet.** Two expand-only migrations, both of functions only. No new screen, no new permission.
