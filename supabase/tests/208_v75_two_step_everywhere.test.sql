@@ -402,7 +402,9 @@ insert into public.push_subscriptions (member_id, endpoint, p256dh, auth, platfo
 update public.org_settings set quiet_hours_start = (now() at time zone 'Asia/Kolkata' + interval '2 hours')::time(0),
   quiet_hours_end = (now() at time zone 'Asia/Kolkata' + interval '3 hours')::time(0) where org_id = pg_temp.fx('org');
 select pg_temp.as_service();
-select is((select count(distinct c.recipient_id) from public.push_claim(now(), 50) c where c.recipient_id in (pg_temp.fx('owner'), pg_temp.fx('admin'))), 2::bigint,
+-- 1000, not the app's 50: the five-minute job may have run since the reset, and then an alert for each of the
+-- seed's people (131 "start your day") stands in the queue before these two.
+select is((select count(distinct c.recipient_id) from public.push_claim(now(), 1000) c where c.recipient_id in (pg_temp.fx('owner'), pg_temp.fx('admin'))), 2::bigint,
   'and sent to both');
 
 -- An upload by link, from the name to the last byte.
