@@ -29,8 +29,9 @@ other way … don't remove anything explicitly without asking me." A test tool; 
 
 ## State (24 Dec 2026, evening)
 - On main `b0c56c0b4` (v4.26.0, the Soft look), its lists written there: against v4.25.0 only the guide's words differ.
-- Tried with the stack's clock moved to 27 other days and hours, 26 Nov to 31 Jan, every weekday, the 1st and the 31st among
-  them: the same lists.
+- Tried with the stack's clock moved to 26 other days and hours, 26 Nov to 31 Jan, every weekday, the 1st and the 31st among
+  them: the same lists (25 of them on v4.25.0, 31 Jan on v4.26.0).
+- `pnpm check` green on v4.26.0.
 - Every version of the release line was read with the whole comparison, laptop and phone: nothing gone without the owner's yes.
 - The line in CLAUDE.md's Definition of Done: the owner's yes of 24 Dec 2026 ("Yes to all three", point 3, through the advisor).
 - **Goes in as the second small release of 25 Dec**, behind two-step sign-in as each person's own (advisor). On that head:
