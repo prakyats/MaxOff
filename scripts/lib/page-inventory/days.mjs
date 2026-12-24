@@ -160,14 +160,16 @@ export async function makeDays(studio, { missed }) {
   const lastMonth = Number(today.slice(8));
   /**
    * Two days of fever, booked below: a fortnight ago, or in the month's first days while it is young (a
-   * person's page counts this month's leave), and early last month. Never on the weekly day off, whose own
-   * work the lists show: one day then.
+   * person's page counts this month's leave), and early last month. Never on the weekly day off: this
+   * month's is one day long then, and last month's stands beside it, the one day off there nobody worked.
    */
   const young = Math.max(2, Math.min(14, lastMonth - 1));
   const start = isOff(-young) ? young - 1 : young;
+  const early = lastMonth + 25;
+  const beside = isOff(-early) ? early - 1 : isOff(1 - early) ? early + 1 : early;
   const fever = [
     { back: start, until: isOff(1 - start) ? start : start - 1 },
-    { back: lastMonth + 25, until: lastMonth + 24 },
+    { back: beside, until: beside - 1 },
   ];
   const spans = /** @type {const} */ ([
     [1, start > 10 ? 10 : 13],
