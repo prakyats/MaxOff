@@ -4,6 +4,24 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.22.1: Windows come at once (`steady-tests`)
+
+**Not released yet.** After v4.22.0. No migration, no new screen.
+
+- **"Edit task" and the other windows behind a ⋯ come at once.** The first time on a page the menu went, and for up to half a
+  second nothing was on the screen. Now the window is there before the menu is gone: a task's, a person's, a client's, a project's
+  and a deliverable's.
+- **On a slow laptop** such a window could open with no cursor in its field, so what you typed went nowhere until you clicked.
+  The cursor now stays in the field.
+- **On a laptop a list is as wide as its longest line.** All tasks' State filter broke "With the reviewers" and "Changes
+  requested" in two.
+- **A client's page** no longer moves a hair when who runs it comes in under the name (since v4.21.0).
+- **The daily Google Drive check** renewed its access twice when files from an upload link were waiting to be checked. It renews once.
+
+**What the Crew will notice:** nothing they need to know.
+
+**After the release, on its own:** nothing new runs. The rest is in the tests.
+
 ## v4.22.0: A shorter Me, Your information, and two-step sign-in (`phase-v75b`)
 
 **Not released yet.** Expand-only migrations. Two-step sign-in is **off** until the Owner turns it on: the release changes
@@ -77,7 +95,6 @@ off is one tap in, with Back to the same place.
 Migrations `v416_due_today_reminder` and `v416_client_month_revenue` (both expand-only: a new kind of notice, and one
 Owner-only read of one client's month; no table, column or job). Old addresses still open: a client's Projects opens Work,
 its Brand opens About.
-
 ## v4.20.0: The calm People pages (`calm-people`)
 
 **Not released yet.** After v4.19.1. It ships on its own tag after its PR run, speed gate and the Owner's walk.
