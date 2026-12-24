@@ -31,7 +31,7 @@ amended; WORKFLOWS §1c has the rule.
 ## What works differently, and whose yes
 | Change | For | Yes |
 |---|---|---|
-| Each person's own, in place of the Owner's switch; Settings' Sign-in line and page go, with their words ("Each Admin can then turn it on for themselves, in Me.", "Everyone keeps the code they set up") | everybody | the owner, 24 Dec; the pictures wait for the owner's yes |
+| Each person's own, in place of the Owner's switch; Settings' Sign-in line and page go, with their words ("Each Admin can then turn it on for themselves, in Me.", "Everyone keeps the code they set up") | everybody | the owner, 24 Dec; both pictures, 13:34: "Two-step is right" |
 | Crew have the line | Crew | the owner, 24 Dec |
 | An Admin need not wait for the Owner | Admin | the owner, 24 Dec |
 | The Owner's off removes their own app, as everybody's does | the Owner | follows from it; told with the pictures |
