@@ -202,6 +202,33 @@ describe("what became of each thing", () => {
     expect(went).toMatchObject({ status: "moved", now: "/leave" });
   });
 
+  it("tells what left one page from what only stands somewhere else now", () => {
+    const link = { kind: "link", name: "Approvals", to: "/approvals" };
+    const on = (page: string, items = [link]) => ({ page, items });
+    const left = (live: Told[], fresh: Told[]) =>
+      compare(inventory(live), inventory(fresh)).findings.map((finding) => finding.left ?? false);
+    // The other page had it all along: the permanent test counts it as gone from this one.
+    expect(
+      left([nav, on("/today"), on("/people")], [nav, on("/today", []), on("/people")]),
+    ).toEqual([true]);
+    expect(left([nav, on("/today")], [nav, on("/today", []), on("/clients")])).toEqual([false]);
+  });
+
+  it("tells what is new on a page although another page says the same", () => {
+    const stay = { kind: "button", name: "Stay until…" };
+    const live = [
+      { page: "/today", items: [stay] },
+      { page: "/people", items: [{ name: "The team" }] },
+    ];
+    const fresh = [
+      { page: "/today", items: [stay] },
+      { page: "/people", items: [{ name: "The team" }, stay, { name: "Since June" }] },
+    ];
+    const { added, here } = compare(inventory(live), inventory(fresh));
+    expect(added.map(({ what }) => what)).toEqual(["Since June"]);
+    expect(here).toEqual([{ page: "/people", place: "", what: "Stay until…" }]);
+  });
+
   it("says when words became a picture that only a screen reader still names", () => {
     const name = { name: "Leave requested", part: "Team today" };
     expect(

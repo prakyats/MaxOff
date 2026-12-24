@@ -17,13 +17,16 @@ import { beyond } from "./words.mjs";
  *   status: "gone" | "line" | "unseen" | "moved" | "heard" | "reworded" | "fewer" | "number",
  *   page: string, address: string, place: string, part: string, what: string, kind: string,
  *   now: string, taps: number | null, beside?: string, lines?: string[], numbers?: string[],
+ *   left?: true,
  * }} Finding `beside`: what it stood with in one row, when only that is lost, and `lines` the records
  *   whose rows those are; `numbers`: what a lone
  *   figure said, so a reader knows which one it was; "unseen": it stood behind a button that is still
  *   there, and this reading did not see what the button opens now; "line": one record's line went from
- *   a list that is still there, `what` says whose
+ *   a list that is still there, `what` says whose; `left`: moved nowhere, it left this page and another
+ *   one had it all along
  * @typedef {{ page: string, place: string, what: string }} Added
- * @typedef {{ findings: Finding[], same: number, added: Added[] }} Comparison
+ * @typedef {{ findings: Finding[], same: number, added: Added[], here: Added[] }} Comparison `added`: words
+ *   this role had on no page; `here`: new on that page, though another page says the same
  */
 
 const PRESSED = new Set(["button", "tab", "item", "select", "choice", "field", "option"]);
@@ -567,6 +570,7 @@ export function compare(live, fresh) {
             ...base,
             now: `${whereIs(page, found.place)}${wasThere(found) ? ", as before" : ""}`,
             taps: found.taps,
+            ...(wasThere(found) && found.place.page !== page ? { left: true } : {}),
           });
           continue;
         }
@@ -796,21 +800,28 @@ export function compare(live, fresh) {
   }
 
   const had = new Set(live.places.flatMap((place) => place.items.map(keyOf)));
+  const hadHere = new Set(
+    live.places.flatMap((place) => place.items.map((item) => `${place.page} ${keyOf(item)}`)),
+  );
   /** @type {Added[]} */
   const added = [];
+  /** @type {Added[]} */
+  const here = [];
   for (const place of fresh.places) {
     for (const item of place.items) {
       const key = keyOf(item);
-      if (had.has(key) || (isText(item) && onlyData(item.name))) continue;
-      had.add(key);
-      added.push({
+      const onIt = `${place.page} ${key}`;
+      if (hadHere.has(onIt) || (isText(item) && onlyData(item.name))) continue;
+      hadHere.add(onIt);
+      (had.has(key) ? here : added).push({
         page: place.page,
         place: placeName(place),
         what: item.to === undefined ? item.name : `${item.name} → ${item.to}`,
       });
+      had.add(key);
     }
   }
-  return { findings, same, added };
+  return { findings, same, added, here };
 }
 
 const SECTIONS = /** @type {const} */ ([

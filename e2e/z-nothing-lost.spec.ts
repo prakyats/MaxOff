@@ -136,7 +136,7 @@ test("nothing is gone without the owner's yes", () => {
       wrong.push(...now.warnings.filter((warning) => !warning.includes(": answered with /")));
       const file = `${FOLDER}/${who}-${width}.txt`;
       const kept = existsSync(file) ? fromText(readFileSync(file, "utf8")) : { places: [] };
-      const { findings, added } = compare({ ...now, ...kept, role, width }, now);
+      const { findings, added, here } = compare({ ...now, ...kept, role, width }, now);
       const allowed = ({ page, what }: Finding) =>
         removals.some(
           (yes) => (yes.who === "all" || yes.who === who) && yes.page === page && yes.what === what,
@@ -145,6 +145,8 @@ test("nothing is gone without the owner's yes", () => {
         const lost =
           each.status === "gone" ||
           each.status === "unseen" ||
+          // Another page had it all along: from this one it is gone.
+          each.left === true ||
           (each.status === "line" && each.now === "");
         // A list in another order may fold away another line of it: still there, one tap further.
         if (each.status === "line" && !lost) continue;
@@ -155,10 +157,11 @@ test("nothing is gone without the owner's yes", () => {
           changed.push(`${who} ${width}, ${each.page}: ${each.what} is now ${each.now}`);
         else if (!allowed(each))
           gone.push(
-            `${istDay()} | ${who} | ${each.page} | ${each.what} | (his words) (${width} px, stood in ${spot})`,
+            `${istDay()} | ${who} | ${each.page} | ${each.what} | (the owner's words) (${width} px, stood in ${spot}${each.left ? `; still on ${each.now}` : ""})`,
           );
       }
-      for (const { page, what } of added)
+      // Words another page says already are new here as well: a list without them would not miss them.
+      for (const { page, what } of [...added, ...here])
         (moving(page) ? later : changed).push(`${who} ${width}, ${page}: new: ${what}`);
       const kinds = new Set(kept.places.map(({ page }) => page));
       const places = [

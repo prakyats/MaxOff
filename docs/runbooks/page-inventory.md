@@ -96,7 +96,8 @@ files anybody can read, `owner`, `admin` and `crew` at 1280 and 375 px.
 
 - **Something is gone:** red, always. Put it back; or, with the owner's yes, add the line the test prints to
   `e2e/inventory/removed-with-approval.txt` with the date and the owner's words.
-- **Something is new, moved or in other words:** red until the files are made again. `pnpm db:reset && pnpm inventory`,
+- **It left one page and another had it all along:** that is gone as well. Each place counts on its own.
+- **Something is new on a page, moved or in other words:** red until the files are made again. `pnpm db:reset && pnpm inventory`,
   look at the difference, commit it, and `pnpm db:reset` once more. `pnpm inventory` refuses to write while something is
   gone without a yes. A file edited by hand to get past it shows in the pull request as deleted lines.
 - **Which pages:** every address of the app once, for every role that opens it (a unit test holds that), and of a task,
