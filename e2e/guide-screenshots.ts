@@ -799,6 +799,9 @@ async function settle(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => {
+      // One that follows the page's scroll, not the clock, has no end to wait for (Soft's fade
+      // under the bell).
+      if (animation.timeline !== document.timeline) return true;
       const iterations = animation.effect?.getComputedTiming().iterations;
       return iterations === Infinity || animation.playState !== "running";
     }),

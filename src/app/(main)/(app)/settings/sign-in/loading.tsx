@@ -25,7 +25,7 @@ export default function Loading() {
                 <Skeleton className="h-3.5 w-full max-w-lg" />
               </span>
             </div>
-            <Skeleton className="h-11 w-20 rounded-lg md:h-8" />
+            <Skeleton className="h-11 w-20 rounded-lg md:h-(--button-h)" />
           </div>
         </Card>
         <span className="sr-only">Loading Sign-in</span>

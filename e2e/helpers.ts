@@ -1223,11 +1223,34 @@ export async function dockTop(page: Page): Promise<number> {
 export async function animationsSettled(page: Page): Promise<void> {
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => {
+      // One that follows the page's scroll, not the clock, has no end to wait for (Soft's fade
+      // under the bell).
+      if (animation.timeline !== document.timeline) return true;
       const iterations = animation.effect?.getComputedTiming().iterations;
       return iterations === Infinity || animation.playState !== "running";
     }),
   );
 }
+
+/** Whether this window has Soft, the laptop's look (ADR-0021): there the menu and the bell float. */
+export const inSoft = (page: Page): Promise<boolean> =>
+  page.evaluate(
+    () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-gap")) > 0,
+  );
+
+/**
+ * What a quiet button's fill draws as on this spot: nothing in the look phones and tablets have,
+ * a light see-through fill in the laptop's (Soft, ADR-0021). Never the solid of a commit.
+ */
+export const quietFill = (button: Locator): Promise<string> =>
+  button.evaluate((element) => {
+    const probe = document.createElement("span");
+    probe.style.backgroundColor = "var(--button-fill)";
+    element.parentElement?.append(probe);
+    const fill = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return fill;
+  });
 
 /** Where the page is scrolled to, once it has stood still for ten frames. */
 export const scrollPlace = (page: Page): Promise<number> =>

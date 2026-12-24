@@ -565,7 +565,7 @@ function FoldedEmpty({ count, onAdd }: { count: number; onAdd: (() => void) | nu
   return (
     <p
       data-slot="record-folded"
-      className="mt-2 -mb-1 flex min-h-11 flex-wrap items-center gap-x-2 md:min-h-8"
+      className="mt-2 -mb-1 flex min-h-11 flex-wrap items-center gap-x-2 md:min-h-(--button-h)"
     >
       {onAdd ? (
         <Button

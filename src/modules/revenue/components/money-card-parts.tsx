@@ -38,7 +38,7 @@ function Toggle({
     <Button
       type="button"
       variant="secondary"
-      className="h-11 shrink-0 md:h-8"
+      className="h-11 shrink-0 md:h-(--button-h)"
       aria-expanded={shown}
       aria-label={shown ? "Hide the revenue figures" : "Show the revenue figures"}
       data-slot="money-toggle"

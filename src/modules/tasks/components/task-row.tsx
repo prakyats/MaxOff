@@ -80,7 +80,11 @@ export function TaskRow({
       // Block and cut themselves: an inline span would run on past its cut parent's box, reaching
       // past the screen's edge at large text (the `expectNoHorizontalScroll` sweep).
       title={
-        <span data-slot="task-row-title" className={cut}>
+        <span
+          data-slot="task-row-title"
+          // Soft: it wraps, and the row's own title keeps it to two lines.
+          className={cn(cut, "soft:overflow-visible soft:break-words soft:whitespace-normal")}
+        >
           {title}
         </span>
       }

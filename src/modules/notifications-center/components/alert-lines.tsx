@@ -198,7 +198,7 @@ function Words({
       <span className="flex max-w-full min-w-0 items-center gap-2">
         <span
           data-slot="notification-title"
-          className="min-w-0 text-sm font-medium break-words group-data-[unread]/row:font-semibold"
+          className="text-name min-w-0 font-medium break-words group-data-[unread]/row:font-semibold"
         >
           {title}
         </span>
@@ -208,7 +208,7 @@ function Words({
         <span
           data-slot="notification-body"
           className={cn(
-            "text-muted-foreground max-w-full min-w-0 text-xs break-words md:text-sm",
+            "text-muted-foreground max-w-full min-w-0 text-xs break-words md:text-(length:--fact-size) md:leading-(--fact-line)",
             // As much as the whole width held in three lines: on a phone the time stands beside them.
             cut && "line-clamp-6 md:line-clamp-3",
           )}

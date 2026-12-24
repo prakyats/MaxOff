@@ -50,7 +50,7 @@ export function ClientWorkRowsSkeleton({
               </span>
             )}
             {item === null ? (
-              <Skeleton className="ml-auto h-11 w-24 shrink-0 rounded-lg md:h-8" />
+              <Skeleton className="ml-auto h-11 w-24 shrink-0 rounded-lg md:h-(--button-h)" />
             ) : action === "done" ? (
               <span className={BUTTON}>Mark done</span>
             ) : action ? (

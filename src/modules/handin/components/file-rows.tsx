@@ -146,7 +146,7 @@ function FullRow({
             <OpenElsewhere
               href={row.href}
               label={`Open ${row.name} in Drive`}
-              className="-my-1.5 max-md:-mr-2.5 md:my-0 md:size-8"
+              className="-my-1.5 max-md:-mr-2.5 md:my-0 md:size-(--button-h)"
             />
           ) : null}
         </>
@@ -175,7 +175,7 @@ export function RowActions({
       {again ? (
         <Button
           variant="secondary"
-          className="h-11 md:h-8"
+          className="h-11 md:h-(--button-h)"
           data-slot="uploads-again"
           aria-label={`Try again: ${row.name}`}
           onClick={() => onAgain(row)}
@@ -191,7 +191,7 @@ export function RowActions({
           data-slot="uploads-leave-out"
           onClick={() => onLeave(row)}
           className={cn(
-            "text-muted-foreground -my-1.5 size-11 shrink-0 md:my-0 md:size-8",
+            "text-muted-foreground -my-1.5 size-11 shrink-0 md:my-0 md:size-(--button-h)",
             last && "max-md:-mr-2.5",
           )}
         >

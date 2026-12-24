@@ -293,7 +293,9 @@ export function TaskFormDialog({
         }}
       >
         <DialogContent
-          className={typed ? "md:max-w-4xl" : "md:max-w-xl"}
+          className={
+            typed ? "soft:md:max-w-[56.5rem] md:max-w-4xl" : "soft:md:max-w-[36.5rem] md:max-w-xl"
+          }
           data-slot="task-form-dialog"
           onMouseDown={keepEmptyTitle}
         >
@@ -349,7 +351,7 @@ function FieldSkeleton({ className, trace }: { className?: string; trace?: strin
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <Skeleton className="h-3.5 w-20" />
-      <Skeleton className="h-11 w-full md:h-8" data-trace={trace} />
+      <Skeleton className="h-11 w-full md:h-(--button-h)" data-trace={trace} />
     </div>
   );
 }
@@ -364,9 +366,9 @@ function FieldSkeleton({ className, trace }: { className?: string; trace?: strin
 function FormSkeleton({ typed }: { typed: boolean }) {
   // The form's own foot: a band across the sheet on a phone, a ruled row on a laptop.
   const footer = (
-    <div className="bg-popover -mx-4 -mb-[calc(1rem+var(--app-safe-bottom))] flex flex-col-reverse gap-2 border-t p-4 pb-[calc(1rem+var(--app-safe-bottom))] md:-mb-4 md:flex-row md:justify-end md:px-4 md:py-3">
-      <Skeleton className="h-11 w-full md:h-8 md:w-20" data-trace="cancel" />
-      <Skeleton className="h-11 w-full md:h-8 md:w-28" data-trace="submit" />
+    <div className="bg-popover -mx-4 -mb-[calc(1rem+var(--app-safe-bottom))] flex flex-col-reverse gap-2 border-t p-4 pb-[calc(1rem+var(--app-safe-bottom))] md:-mx-(--dialog-p) md:-mb-(--dialog-p) md:flex-row md:justify-end md:px-(--dialog-p) md:py-3">
+      <Skeleton className="h-11 w-full md:h-(--button-h) md:w-20" data-trace="cancel" />
+      <Skeleton className="h-11 w-full md:h-(--button-h) md:w-28" data-trace="submit" />
     </div>
   );
   if (!typed) {
@@ -374,7 +376,7 @@ function FormSkeleton({ typed }: { typed: boolean }) {
       <div aria-hidden className="flex flex-col gap-4" data-slot="task-form-skeleton">
         <div className="flex flex-col gap-1.5">
           <Skeleton className="h-3.5 w-10" />
-          <Skeleton className="h-11 w-full md:h-8" data-trace="type" />
+          <Skeleton className="h-11 w-full md:h-(--button-h)" data-trace="type" />
           {/* The hint's line box (`text-xs`, 16px), so the Title under it does not move. */}
           <div className="flex h-4 items-center">
             <Skeleton className="h-3 w-64 max-w-full" />
@@ -398,13 +400,13 @@ function FormSkeleton({ typed }: { typed: boolean }) {
           <FieldSkeleton />
           <div className="flex flex-col gap-1.5">
             <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="h-11 w-40 rounded-full md:h-8" />
+            <Skeleton className="h-11 w-40 rounded-full md:h-(--button-h)" />
           </div>
         </div>
         <div className="border-border hidden min-w-0 flex-col gap-2 border-l pl-6 md:flex">
           <Skeleton className="h-4 w-28" />
           <Skeleton className="h-3 w-44" />
-          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-(--field-h) w-full" />
           {[0, 1, 2, 3, 4].map((row) => (
             <Skeleton key={row} className="h-11 w-full" />
           ))}
@@ -1265,7 +1267,7 @@ function TaskForm({
                   <Button
                     type="button"
                     variant="secondary"
-                    className="h-11 rounded-full border-dashed px-3 md:h-8"
+                    className="h-11 rounded-full border-dashed px-3 md:h-(--button-h)"
                     aria-invalid={errors.assigneeIds ? true : undefined}
                     aria-haspopup={desktop ? undefined : "dialog"}
                     data-slot="add-person"
@@ -1320,7 +1322,7 @@ function TaskForm({
           {type && isEvent ? (
             <>
               <div
-                className="border-border bg-muted/40 rounded-card flex items-center justify-between gap-3 border px-3 py-2"
+                className="border-border bg-muted/40 rounded-card soft:gap-2 soft:pr-1.5 flex items-center justify-between gap-3 border px-3 py-2"
                 data-slot="task-done-by"
                 data-follows={draft.dueFollowsEvent ? "" : undefined}
               >
@@ -1351,7 +1353,7 @@ function TaskForm({
                   <Button
                     type="button"
                     variant="secondary"
-                    className="h-11 shrink-0 md:h-8"
+                    className="h-11 shrink-0 md:h-(--button-h)"
                     onClick={() => setChangingDeadline(true)}
                   >
                     Change
@@ -1604,7 +1606,7 @@ function TaskForm({
       <ActionStatus action={action} />
 
       {/* Pinned on a laptop too since v6.0: with the people beside it the form is taller. */}
-      <DialogFooter className="md:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 md:-mx-4 md:-mb-4 md:items-center md:border-t md:px-4 md:py-3">
+      <DialogFooter className="md:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 md:bottom-[calc(-1*var(--dialog-p)-var(--app-safe-bottom))] md:-mx-(--dialog-p) md:-mb-(--dialog-p) md:items-center md:border-t md:px-(--dialog-p) md:py-3">
         {type ? (
           <p
             className="text-muted-foreground min-w-0 truncate text-sm max-md:hidden md:mr-auto"

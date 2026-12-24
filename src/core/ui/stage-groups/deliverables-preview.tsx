@@ -60,7 +60,7 @@ export function DeliverablesPreview({
               key={tile.id}
               data-slot="preview-stat"
               data-stat={tile.id}
-              className="bg-muted/60 flex min-w-0 flex-col rounded-lg px-2.5 py-2"
+              className="bg-muted/60 rounded-tile flex min-w-0 flex-col px-2.5 py-2"
             >
               <span className="text-lg leading-tight font-semibold tabular-nums">
                 {tile.figure}
@@ -161,7 +161,7 @@ function EntryCard({ entry }: { entry: PreviewEntry }) {
     <li
       ref={card}
       data-slot="preview-deliverable"
-      className="border-border motion-safe:data-changed:bg-muted flex min-w-0 flex-col gap-2 rounded-lg border p-2.5 motion-safe:transition-colors motion-safe:duration-500"
+      className="border-border motion-safe:data-changed:bg-muted rounded-tile flex min-w-0 flex-col gap-2 border p-2.5 motion-safe:transition-colors motion-safe:duration-500"
     >
       {run ? (
         <button

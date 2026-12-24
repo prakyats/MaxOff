@@ -1,0 +1,192 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import { SOFT_QUERY } from "../viewport/use-soft-look";
+import { contrastRgb, hexToRgb, over, type Rgb } from "./tint-contrast";
+
+/**
+ * Soft, the laptop's look (`soft.css`; owner, 22 Dec 2026): who gets it, that it sets only values
+ * the parts read, and that every word reads at AA on its see-through sheets, wherever a light falls.
+ */
+const read = (path: string) =>
+  readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+const soft = read("../../../app/(main)/soft.css").trim();
+const globals = read("../../../app/(main)/globals.css");
+
+/** A laptop: the layout with the side menu, and a mouse or a trackpad as the main pointer. */
+const LAPTOP = "@media (width > 48rem) and (hover: hover) and (pointer: fine) {";
+
+/** The text inside the braces that open at `selector {`. */
+function block(css: string, selector: string): string {
+  const start = css.indexOf(`${selector} {`);
+  if (start < 0) throw new Error(`${selector} not found`);
+  const open = css.indexOf("{", start);
+  let depth = 0;
+  for (let at = open; at < css.length; at += 1) {
+    if (css[at] === "{") depth += 1;
+    if (css[at] === "}") depth -= 1;
+    if (depth === 0) return css.slice(open + 1, at);
+  }
+  throw new Error(`${selector} never closes`);
+}
+
+function values(css: string): Record<string, string> {
+  return Object.fromEntries(
+    [...css.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]?.trim()]),
+  );
+}
+
+const root = values(block(globals, ":root"));
+const light = { ...root, ...values(block(soft, 'html[data-look="soft"]')) };
+const THEMES = {
+  light,
+  dark: {
+    ...light,
+    ...values(block(globals, "\n.dark")),
+    ...values(block(soft, 'html[data-look="soft"]')),
+    ...values(block(soft, 'html[data-look="soft"].dark')),
+  },
+};
+type Values = Record<string, string>;
+
+function colour(theme: Values, name: string): { rgb: Rgb; alpha: number } {
+  const value = theme[name] ?? "";
+  const other = /^var\(--([a-z0-9-]+)\)$/.exec(value)?.[1];
+  if (other) return colour(theme, other);
+  if (value.startsWith("#")) return { rgb: hexToRgb(value), alpha: 1 };
+  if (value === "transparent") return { rgb: [0, 0, 0], alpha: 0 };
+  const parts = /^rgb\(\s*(\d+) (\d+) (\d+)(?: \/ ([\d.]+))?\s*\)$/.exec(value);
+  if (!parts) throw new Error(`--${name}: ${value} is not a plain colour`);
+  return {
+    rgb: [Number(parts[1]), Number(parts[2]), Number(parts[3])],
+    alpha: Number(parts[4] ?? 1),
+  };
+}
+const paint = (theme: Values, names: readonly string[], page: Rgb) =>
+  names.reduce<Rgb>((under, name) => {
+    const { rgb, alpha } = colour(theme, name);
+    return over(rgb, alpha, under);
+  }, page);
+
+/** How much of a light's core a word can meet from 769 px up: warm, blue, and the one below. */
+const REACH = [0.55, 0.76, 1];
+function pages(theme: Values): Rgb[] {
+  const plain = colour(theme, "background").rgb;
+  const lights = [
+    ...(theme["ground"] ?? "").matchAll(/rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\),\s*transparent/g),
+  ];
+  expect(lights, "three lights").toHaveLength(3);
+  return [
+    plain,
+    ...lights.map((l, index) =>
+      over([Number(l[1]), Number(l[2]), Number(l[3])], Number(l[4]) * (REACH[index] ?? 1), plain),
+    ),
+  ];
+}
+
+const WORDS = ["foreground", "muted-foreground"];
+const ON: readonly (readonly [fills: string[], words: string[]])[] = [
+  [[], WORDS],
+  [["card"], WORDS],
+  [["card", "muted"], WORDS],
+  [["card", "neutral-soft"], WORDS],
+  [["card", "button-fill"], WORDS],
+  [["card", "row-unread"], WORDS],
+  [["card", "today"], WORDS],
+  [["cell"], WORDS],
+  [["muted"], WORDS],
+  [["popover"], WORDS],
+  [["popover", "muted"], WORDS],
+  [["sidebar"], WORDS],
+  [[], ["destructive"]],
+  [["card"], ["destructive"]],
+  [["popover"], ["destructive"]],
+  [["button-fill"], ["foreground"]],
+  [["muted", "segment"], ["foreground"]],
+  [["sidebar", "sidebar-accent"], ["foreground"]],
+  ...["danger", "attention", "success", "info", "neutral"].flatMap((tone) =>
+    ["card", "popover"].map(
+      (sheet) =>
+        [
+          [sheet, `${tone}-soft`],
+          [tone, "foreground"],
+        ] as [string[], string[]],
+    ),
+  ),
+];
+
+describe("Soft reaches a laptop only", () => {
+  it("everything in soft.css sits inside the one laptop rule", () => {
+    expect(soft.startsWith(LAPTOP)).toBe(true);
+    expect(`${LAPTOP}${block(soft, LAPTOP.slice(0, -2))}}`).toBe(soft);
+  });
+
+  it("the parts' own soft: classes follow the same rule", () => {
+    expect(block(globals, "@custom-variant soft").trim().startsWith(LAPTOP)).toBe(true);
+  });
+
+  it("and so does useSoftLook, for what is built another way", () => {
+    expect(`@media ${SOFT_QUERY} {`).toBe(LAPTOP);
+  });
+
+  it("gives a card its edge as a value: a border-color here would win over every state's own line", () => {
+    const rules = [...soft.matchAll(/([^{};]+)\{([^{}]*)\}/g)];
+    const wins = rules.filter(
+      ([, on, sets]) => /\.border\b|\.bg-/.test(on!) && /border-color/.test(sets!),
+    );
+    expect(wins.map(([, on]) => on?.trim())).toEqual([]);
+  });
+
+  it("sets only values the parts read", () => {
+    const known = new Set(Object.keys(values(globals)));
+    const unknown = Object.keys(values(soft)).filter((name) => !known.has(name));
+    expect(unknown).toEqual([]);
+  });
+});
+
+describe("words on Soft's sheets read at AA, wherever a light falls", () => {
+  for (const [name, theme] of Object.entries(THEMES)) {
+    it(name, () => {
+      const low = pages(theme).flatMap((page, at) =>
+        ON.flatMap(([fills, words]) =>
+          words
+            .map((word) => ({
+              where: `${word} on ${fills.join(" + ") || "the page"}, light ${at}`,
+              ratio: contrastRgb(colour(theme, word).rgb, paint(theme, fills, page)),
+            }))
+            .filter(({ ratio }) => ratio < 4.5),
+        ),
+      );
+      expect(low).toEqual([]);
+    });
+
+    it(`${name}: a red line chosen in a menu, on its own tint`, () => {
+      const red = colour(theme, "destructive").rgb;
+      const tint = name === "dark" ? 0.2 : 0.1;
+      const line = over(red, tint, colour(theme, "popover").rgb);
+      expect(contrastRgb(red, line)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
+describe("the line of a box to tick is 3 to 1, on the page and on every sheet, wherever a light falls", () => {
+  for (const [name, theme] of Object.entries(THEMES)) {
+    it(name, () => {
+      const line = colour(theme, "control-border").rgb;
+      const low = pages(theme).flatMap((page, at) =>
+        [[], ["card"], ["popover"], ["popover", "muted"]]
+          .map((fills) => ({
+            where: `on ${fills.join(" + ") || "the page"}, light ${at}`,
+            ratio: contrastRgb(line, paint(theme, fills, page)),
+          }))
+          .filter(({ ratio }) => ratio < 3),
+      );
+      expect(low).toEqual([]);
+    });
+  }
+});

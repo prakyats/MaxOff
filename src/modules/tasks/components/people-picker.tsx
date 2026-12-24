@@ -208,7 +208,7 @@ function PickerGroup({
     <section aria-labelledby={id} data-slot={slot} data-count={count} className="flex flex-col">
       <h3
         id={id}
-        className="bg-muted text-muted-foreground border-border sticky top-0 z-10 border-b px-3 py-2 text-xs font-semibold tracking-wide uppercase"
+        className="bg-muted-solid text-muted-foreground border-border sticky top-0 z-10 border-b px-3 py-2 text-xs font-semibold tracking-wide uppercase"
       >
         {title}
         {/* The count beside the heading is the laptop's, as the sample. */}

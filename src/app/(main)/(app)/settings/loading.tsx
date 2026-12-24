@@ -77,7 +77,7 @@ export default async function Loading() {
                           </span>
                         ) : (
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="flex-[1_1_8rem] text-sm leading-5 font-medium">
+                            <span className="text-name flex-[1_1_8rem]">
                               <Unseen>{section.label}</Unseen>
                             </span>
                             <Badge variant="outline" className="shrink-0 font-normal">

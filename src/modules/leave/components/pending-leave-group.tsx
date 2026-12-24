@@ -117,7 +117,7 @@ export function PendingLeaveGroup({
               {/* On a laptop its words line up with the panel's: the three on one line, or, with a long
                   name, the link above the two decisions, which stay together. */}
               {onPage ? null : (
-                <Button variant="ghost" asChild className="md:-ms-2.5 md:me-auto">
+                <Button variant="ghost" asChild className="soft:-ms-4 md:-ms-2.5 md:me-auto">
                   <OverlayLink href={`/people/${review.memberId}/leave`}>
                     {displayName(review.memberName)}&apos;s leave
                   </OverlayLink>

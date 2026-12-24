@@ -23,7 +23,7 @@ export const DOT_SLOT = "flex w-[7px] shrink-0 items-center";
 export const WHOLE_ALERT = "flex min-h-16 w-full min-w-0 items-start gap-3 px-4 py-3 text-left";
 /** The Owner's and an Admin's: 48 px on a laptop, 56 px on a phone, as every calm row. */
 export const LINE =
-  "flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-2 text-left md:min-h-12";
+  "flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-2 text-left md:min-h-(--row-h)";
 /** Its words: the title, then its detail beside it on a laptop where both fit, else under it, as on a phone. */
 export const LINE_WORDS =
   "flex min-w-0 flex-1 flex-col md:flex-row md:flex-wrap md:items-baseline md:gap-x-4";
@@ -45,7 +45,7 @@ export function AlertsSkeleton({ calm, rows = 5 }: { calm: boolean; rows?: numbe
           calm ? (
             <li key={index} className={LINE}>
               <span className={DOT_SLOT} />
-              <Skeleton className="size-7 shrink-0 rounded-full" />
+              <Skeleton className="soft:size-8.5 size-7 shrink-0 rounded-full" />
               <span className={LINE_WORDS}>
                 <LineBar width="w-48" />
                 <span className="flex h-4 min-w-0 items-center md:h-5">
@@ -57,10 +57,10 @@ export function AlertsSkeleton({ calm, rows = 5 }: { calm: boolean; rows?: numbe
           ) : (
             <li key={index} className={WHOLE_ALERT}>
               <span className={cn(DOT_SLOT, "h-7")} />
-              <Skeleton className="mt-0.5 size-7 shrink-0 rounded-full" />
+              <Skeleton className="soft:size-8.5 mt-0.5 size-7 shrink-0 rounded-full" />
               <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                  <LineBar width="w-48" className={CARD_ROW_TITLE} />
+                  <LineBar width="w-48" className={cn("h-(--name-line)", CARD_ROW_TITLE)} />
                   <LineBar width="w-14" className={CARD_ROW_TRAILING} />
                 </span>
                 <span className="flex h-4 min-w-0 items-center">

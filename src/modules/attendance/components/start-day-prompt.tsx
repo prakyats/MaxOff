@@ -159,7 +159,7 @@ export function StartDayPrompt({ memberId, workDate }: { memberId: string; workD
               {/* Its words wrap: on one line at very large text it pushed the sheet past the phone. */}
               <Button
                 variant="secondary"
-                className="h-auto min-h-11 whitespace-normal md:min-h-8"
+                className="h-auto min-h-11 whitespace-normal md:min-h-(--button-h)"
                 onClick={() => setView("leave")}
               >
                 On leave today? Choose leave

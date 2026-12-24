@@ -19,7 +19,7 @@ export function HomeMark() {
     >
       <span
         aria-hidden
-        className="bg-logo text-logo-foreground flex size-7 items-center justify-center rounded-md text-xs font-semibold"
+        className="bg-logo text-logo-foreground rounded-mark flex size-7 items-center justify-center text-xs font-semibold"
       >
         M
       </span>

@@ -28,8 +28,10 @@ export function PrivacyNotice({ unseen = false }: { unseen?: boolean }) {
         <details key={section.heading} className="group">
           <summary className="pressable-row focus-visible:ring-ring flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
             <span className="flex min-w-0 flex-1 flex-col text-sm">
-              <span className="font-medium">{words(section.heading)}</span>
-              <span className="text-muted-foreground">{words(section.short)}</span>
+              <span className="text-name">{words(section.heading)}</span>
+              <span className="text-muted-foreground text-(length:--fact-size) leading-(--fact-line)">
+                {words(section.short)}
+              </span>
             </span>
             <ChevronDownIcon
               aria-hidden

@@ -17,11 +17,11 @@ export default function Loading() {
         <Skeleton className="h-12 w-full rounded-lg" />
       </div>
       <div className="flex flex-col gap-1">
-        <Skeleton className="h-11 w-full rounded-lg md:h-8" />
-        <span className="flex h-11 items-center justify-center md:h-8">
+        <Skeleton className="h-11 w-full rounded-lg md:h-(--button-h)" />
+        <span className="flex h-11 items-center justify-center md:h-(--button-h)">
           <Skeleton className="h-4 w-32" />
         </span>
-        <span className="flex h-11 items-center justify-center md:h-8">
+        <span className="flex h-11 items-center justify-center md:h-(--button-h)">
           <Skeleton className="h-4 w-16" />
         </span>
       </div>

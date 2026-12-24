@@ -31,11 +31,15 @@ export function TopBar({
   return (
     <header
       data-slot="top-bar"
-      className="border-border bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-30 hidden h-14 items-center gap-2 border-b px-4 backdrop-blur md:flex"
+      className="border-border bg-background/95 supports-[backdrop-filter]:bg-background/80 soft:pointer-events-none soft:-mb-(--app-top-bar-h) soft:h-(--app-top-bar-h) soft:items-start soft:border-transparent soft:bg-transparent soft:px-6 soft:pt-(--app-gap) soft:backdrop-blur-none sticky top-0 z-30 hidden h-14 items-center gap-2 border-b px-4 backdrop-blur md:flex"
     >
       {/* Each control is its own 44 px hit area, 8 px apart, so the bell's count never touches
-          the theme toggle beside it (owner, #89 comment 6338991185). */}
-      <div data-slot="top-bar-controls" className="ml-auto flex items-center gap-2 *:size-11">
+          the theme toggle beside it (owner, #89 comment 6338991185). In Soft the three share one
+          pill, 4 px apart: the longest count ("99+") still ends before the next one starts. */}
+      <div
+        data-slot="top-bar-controls"
+        className="soft:pointer-events-auto soft:gap-1 soft:rounded-full soft:border soft:border-edge soft:bg-popover soft:px-1 soft:shadow-pill ml-auto flex items-center gap-2 *:size-11"
+      >
         <Button variant="ghost" size="icon" asChild>
           <Link href="/notifications" data-slot="top-bar-bell" className="relative">
             {/* The count's centre sits on the 20 px glyph's top-right corner (`NavBadgeMark`). */}

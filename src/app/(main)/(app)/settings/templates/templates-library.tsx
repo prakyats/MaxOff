@@ -140,7 +140,7 @@ export function TemplatesLibrary({
             className={cn(
               TEMPLATE_TAB_ITEM_CLASS,
               "pressable text-muted-foreground focus-visible:ring-ring rounded-control flex flex-col items-center justify-center px-2 text-xs font-medium outline-none focus-visible:ring-2",
-              tab === section.key && "bg-background text-foreground shadow-raised",
+              tab === section.key && "bg-segment text-foreground shadow-raised",
             )}
           >
             <span className="max-w-full truncate">{section.tab}</span>

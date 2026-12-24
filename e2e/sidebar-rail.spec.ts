@@ -266,17 +266,24 @@ for (const { role, home, labels } of ROLES) {
       await page.goto(home);
       await hydrated(page);
       const nav = sidebar(page);
-      const iconsX = () =>
-        nav
+      // From the menu's own inner edge: in the laptop's look (ADR-0021) it floats, so it no longer
+      // starts at the window's.
+      const edge = () =>
+        nav.evaluate((menu) => menu.getBoundingClientRect().x + (menu as HTMLElement).clientLeft);
+      const iconsX = async () => {
+        const from = await edge();
+        const icons = await nav
           .locator("[data-nav] svg, [data-slot=sidebar-help] svg")
-          .evaluateAll((icons) => icons.map((icon) => Math.round(icon.getBoundingClientRect().x)));
+          .evaluateAll((all) => all.map((icon) => icon.getBoundingClientRect().x));
+        return icons.map((x) => Math.round(x - from));
+      };
       const markOf = async () => {
         const marks = page.locator('[data-slot="sidebar-head"] span[aria-hidden]').filter({
           hasText: "M",
           visible: true,
         });
         const box = await marks.first().boundingBox();
-        return { x: Math.round(box?.x ?? -1), y: Math.round(box?.y ?? -1) };
+        return { x: Math.round((box?.x ?? -1) - (await edge())), y: Math.round(box?.y ?? -1) };
       };
       const fullIcons = await iconsX();
       const fullMark = await markOf();
@@ -353,10 +360,7 @@ for (const { role, home, labels } of ROLES) {
       const collapse = await record("rail");
       expect(collapse.state).toBe("rail");
       const widths = collapse.frames.map((frame) => frame.width);
-      // In between: the width moved through several frames, never back.
-      expect(widths.filter((width) => width > RAIL_PX && width < FULL_PX).length).toBeGreaterThan(
-        4,
-      );
+      // Never back.
       widths.forEach((width, index) => {
         if (index > 0) expect(width).toBeLessThanOrEqual((widths[index - 1] ?? width) + 0.5);
       });
@@ -368,14 +372,53 @@ for (const { role, home, labels } of ROLES) {
 
       const expand = await record("full");
       expect(expand.state).toBe("full");
-      const grow = expand.frames.map((frame) => frame.width);
-      expect(grow.filter((width) => width > RAIL_PX && width < FULL_PX).length).toBeGreaterThan(4);
       for (const frame of expand.frames) {
         expect(frame.wrapped).toBe(false);
         if (frame.width < FULL_PX - 0.5) expect(frame.opacity).toBeLessThan(0.05);
       }
       // And the labels are back once it has grown.
       expect(expand.frames.at(-1)?.opacity).toBe(1);
+
+      // The width travels, it never jumps: the same move held at twelve steps of its own clock, each
+      // step nearer its end than the one before. (A count of drawn frames measured the machine: five
+      // here with no graphics chip, fewer in the laptop's look.)
+      for (const [target, end] of [
+        ["rail", RAIL_PX],
+        ["full", FULL_PX],
+      ] as const) {
+        await expect(nav).not.toHaveAttribute("data-quiet");
+        const steps = await page.evaluate(async () => {
+          const aside = document.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
+          const widthMove = () =>
+            aside
+              .getAnimations()
+              .find((move) => move instanceof CSSTransition && move.transitionProperty === "width");
+          aside.querySelector<HTMLElement>('[data-slot="sidebar-toggle"]')!.click();
+          const pressed = performance.now();
+          while (!widthMove() && performance.now() - pressed < 2000)
+            await new Promise(requestAnimationFrame);
+          const move = widthMove();
+          if (!move) return [];
+          move.pause();
+          const length = Number(move.effect?.getComputedTiming().duration);
+          const at = Array.from({ length: 12 }, (_, step) => {
+            move.currentTime = (length * step) / 12;
+            return aside.getBoundingClientRect().width;
+          });
+          move.play();
+          return at;
+        });
+        expect(steps, `${target}: the width moves`).toHaveLength(12);
+        steps.forEach((width, index) => {
+          if (index === 0) return;
+          const before = steps[index - 1] ?? width;
+          expect(Math.abs(width - end), `${target}, step ${index}`).toBeLessThan(
+            Math.abs(before - end),
+          );
+        });
+        await expect(nav).toHaveAttribute("data-state", target);
+        await expect.poll(() => widthOf(page, '[data-slot="sidebar"]')).toBe(end);
+      }
     });
 
     test("with reduced motion the switch is instant", async ({ page }) => {

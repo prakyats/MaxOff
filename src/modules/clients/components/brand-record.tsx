@@ -186,7 +186,7 @@ function BrandGlance({
                   data-slot="brand-color"
                   aria-label={`${row.name} ${row.hex}. Copy the hex value`}
                   onClick={() => void copyHex(row)}
-                  className="pressable focus-visible:ring-ring flex min-h-11 max-w-full min-w-11 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 md:min-h-8"
+                  className="pressable focus-visible:ring-ring flex min-h-11 max-w-full min-w-11 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-2 md:min-h-(--button-h)"
                 >
                   <span
                     aria-hidden

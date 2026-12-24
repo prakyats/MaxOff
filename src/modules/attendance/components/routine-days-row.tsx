@@ -209,7 +209,9 @@ function RoutineDaysList({ days }: { days: readonly PendingDay[] }) {
             }}
             size={20}
           />
-          <span className="min-w-0 flex-1 truncate font-medium">{day.memberName}</span>
+          <span className="soft:break-words soft:whitespace-normal min-w-0 flex-1 truncate font-medium">
+            {day.memberName}
+          </span>
           <span className="text-muted-foreground shrink-0 tabular-nums">
             {day.startedAt ? `Started ${clockTime(day.startedAt)}` : "Started"}
           </span>

@@ -20,7 +20,7 @@ import { APPROVAL_LIST, APPROVAL_SHOW_ALL } from "./row-metrics";
 
 /** A row's line, and its place in the list's columns. */
 export const PLAIN_ROW =
-  "flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-2 text-left text-sm md:min-h-12";
+  "flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-2 text-left text-sm md:min-h-(--row-h)";
 export const PLAIN_ROW_COLUMNS =
   "@min-[38rem]/list:col-span-full @min-[38rem]/list:grid @min-[38rem]/list:grid-cols-subgrid @min-[38rem]/list:gap-x-6";
 /** The row's ›: 12 px after its last cell, as where it isn't in columns (their gap is 24 px). */
@@ -29,7 +29,7 @@ const OPENS_SIGN_COLUMNS = "@min-[38rem]/list:-ml-3";
 const OPENS = "focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset";
 const HEADING = "col-span-full mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2";
 /** The heading's height beside the tab's button (44 px on a phone, 32 px on a laptop), and alone. */
-const HEADING_WITH_ACTION = "min-h-11 md:min-h-8";
+const HEADING_WITH_ACTION = "min-h-11 md:min-h-(--button-h)";
 const HEADING_ALONE = "min-h-5";
 const GROUP = "@container/list min-w-0 not-first:mt-6";
 /** A group whose columns are the list's (`PlainGroups`): from 38 rem it hands them on to its card. */
@@ -78,7 +78,7 @@ export function PlainGroup({
       className={inColumns ? GROUP_IN_COLUMNS : GROUP}
     >
       <div className={cn(HEADING, action ? HEADING_WITH_ACTION : HEADING_ALONE)}>
-        <h2 id={`${id}-title`} className="text-sm font-semibold">
+        <h2 id={`${id}-title`} className="text-group font-semibold">
           {title}
           {note ? (
             <span className="text-muted-foreground font-normal tabular-nums"> · {note}</span>
@@ -169,7 +169,7 @@ export function PlainRow({
           "pressable-row",
           PLAIN_ROW,
           OPENS,
-          low && "min-h-12",
+          low && "min-h-12 md:min-h-12",
           inColumns && PLAIN_ROW_COLUMNS,
         )}
       >
@@ -307,7 +307,10 @@ export function PlainRowsSkeleton({
       {names ? <PlainNames {...names} /> : null}
       {head}
       {Array.from({ length: rows }, (_, index) => (
-        <li key={index} className={cn(PLAIN_ROW, low && "min-h-12", columns && PLAIN_ROW_COLUMNS)}>
+        <li
+          key={index}
+          className={cn(PLAIN_ROW, low && "min-h-12 md:min-h-12", columns && PLAIN_ROW_COLUMNS)}
+        >
           {children}
           <ChevronRightIcon
             className={cn("text-faint", OPENS_SIGN, columns && OPENS_SIGN_COLUMNS)}

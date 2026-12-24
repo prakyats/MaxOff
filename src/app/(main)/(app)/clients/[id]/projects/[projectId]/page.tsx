@@ -463,7 +463,7 @@ export default async function ProjectPage({
             cycleId={chosen.id}
             heading={
               <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                <h2 id="cycle-items-title" className="min-w-0 text-sm font-semibold break-words">
+                <h2 id="cycle-items-title" className="text-group min-w-0 font-semibold break-words">
                   Deliverables
                 </h2>
                 {ring || stateChip ? (
@@ -612,7 +612,7 @@ function CycleTabs({
       {other(previous, "Previous")}
       <span
         aria-current="page"
-        className={cn(CYCLE_TAB, "bg-background text-foreground shadow-raised")}
+        className={cn(CYCLE_TAB, "bg-segment text-foreground shadow-raised")}
         data-slot="cycle-tab"
       >
         {/* The chosen tab opens nothing: its label wraps (the truncation rule). */}

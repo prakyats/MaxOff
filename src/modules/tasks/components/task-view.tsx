@@ -332,10 +332,10 @@ export function TaskViewPanel({
 
 /** The chosen look of a tab, per view and layout, in CSS (like the panels). */
 const ACTIVE: Record<TaskView, string> = {
-  work: "data-[view=work]:bg-background data-[view=work]:text-foreground data-[view=work]:shadow-sm max-md:data-[view=chat]:bg-background max-md:data-[view=chat]:text-foreground max-md:data-[view=chat]:shadow-sm md:data-[view=details]:bg-background md:data-[view=details]:text-foreground md:data-[view=details]:shadow-sm",
-  chat: "md:data-[view=chat]:bg-background md:data-[view=chat]:text-foreground md:data-[view=chat]:shadow-sm",
+  work: "data-[view=work]:bg-segment data-[view=work]:text-foreground data-[view=work]:shadow-sm max-md:data-[view=chat]:bg-segment max-md:data-[view=chat]:text-foreground max-md:data-[view=chat]:shadow-sm md:data-[view=details]:bg-segment md:data-[view=details]:text-foreground md:data-[view=details]:shadow-sm",
+  chat: "md:data-[view=chat]:bg-segment md:data-[view=chat]:text-foreground md:data-[view=chat]:shadow-sm",
   details:
-    "data-[view=details]:bg-background data-[view=details]:text-foreground data-[view=details]:shadow-sm",
+    "data-[view=details]:bg-segment data-[view=details]:text-foreground data-[view=details]:shadow-sm",
 };
 
 /** What the stuck bar says beside the tabs (the sample's "Edit · overdue 4 days"). */
@@ -409,7 +409,7 @@ export function TaskTabs({
       // A laptop's bar sticks under the top bar with the same left edge; once stuck, a hairline
       // under it (transparent until then, so nothing moves when it sticks). In two columns it is as
       // tall as nothing, and takes back the gap it adds.
-      className="bg-background md:data-[stuck=true]:border-border sticky top-[var(--app-page-header-h,2.75rem)] z-10 -mx-4 border-b px-4 py-2 md:top-(--app-top-bar-h) md:z-20 md:mx-0 md:flex md:min-w-0 md:items-center md:gap-2 md:border-transparent md:px-0 md:py-2 @min-[50rem]:-mb-4 @min-[50rem]:h-0 @min-[50rem]:border-0 @min-[50rem]:py-0"
+      className="bg-background md:data-[stuck=true]:border-border soft:data-[stuck=false]:bg-transparent sticky top-[var(--app-page-header-h,2.75rem)] z-10 -mx-4 border-b px-4 py-2 md:top-(--app-top-bar-h) md:z-20 md:mx-0 md:flex md:min-w-0 md:items-center md:gap-2 md:border-transparent md:px-0 md:py-2 @min-[50rem]:-mb-4 @min-[50rem]:h-0 @min-[50rem]:border-0 @min-[50rem]:py-0"
     >
       <div
         ref={(element) => {
@@ -459,8 +459,9 @@ export function TaskTabs({
         aria-hidden={stuck ? undefined : true}
         className={cn(
           "text-muted-foreground hidden min-w-0 truncate text-sm",
+          // Soft: the strip above it is the page's too, where the fade under the bell is already clear.
           stuck &&
-            "@min-[50rem]:bg-background @min-[50rem]:border-border md:ml-1.5 md:block @min-[50rem]:absolute @min-[50rem]:inset-x-0 @min-[50rem]:top-0 @min-[50rem]:ml-0 @min-[50rem]:flex @min-[50rem]:h-10 @min-[50rem]:items-center @min-[50rem]:border-b",
+            "soft:@min-[50rem]:before:absolute soft:@min-[50rem]:before:inset-x-0 soft:@min-[50rem]:before:-top-5 soft:@min-[50rem]:before:h-6 soft:@min-[50rem]:before:bg-background soft:@min-[50rem]:overflow-visible @min-[50rem]:bg-background @min-[50rem]:border-border md:ml-1.5 md:block @min-[50rem]:absolute @min-[50rem]:inset-x-0 @min-[50rem]:top-0 @min-[50rem]:ml-0 @min-[50rem]:flex @min-[50rem]:h-10 @min-[50rem]:items-center @min-[50rem]:border-b",
         )}
       >
         {/* In two columns a long name is cut before the deadline is. */}

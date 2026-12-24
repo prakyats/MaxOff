@@ -105,7 +105,7 @@ export function DeliverableRow({
             lead: (
               <label
                 data-slot="item-select"
-                className="-ml-2 flex size-11 shrink-0 cursor-pointer items-center justify-center after:absolute after:inset-0 md:h-8"
+                className="-ml-2 flex size-11 shrink-0 cursor-pointer items-center justify-center after:absolute after:inset-0 md:h-(--button-h)"
               >
                 <Checkbox
                   aria-label={`Select ${item.title}`}

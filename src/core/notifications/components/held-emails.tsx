@@ -36,7 +36,7 @@ export function HeldEmailsList({ held }: { held: HeldEmails }) {
             )}
           >
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-sm font-medium break-words">{line.title}</span>
+              <span className="text-name break-words">{line.title}</span>
               <StatusDot
                 status={`held_${line.day}`}
                 tone={line.day === "today" ? "attention" : "neutral"}

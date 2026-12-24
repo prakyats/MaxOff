@@ -122,7 +122,7 @@ export function ChatComposer({
           aria-keyshortcuts={laptop ? "Enter" : undefined}
           // Grows with the text up to five lines (16px type and 24px lines on a phone, 14px and
           // 20px from `md`), then scrolls inside itself.
-          className="rounded-composer bg-background dark:bg-background field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none px-4 py-2.5 md:max-h-31"
+          className="rounded-composer bg-background dark:bg-background soft:bg-field field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none px-4 py-2.5 md:max-h-31"
           keyHint={false}
           onChange={(event) => {
             onBodyChange(event.target.value);

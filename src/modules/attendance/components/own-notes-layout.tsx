@@ -15,7 +15,7 @@ export function OwnNotesListSkeleton() {
     <>
       <PlainGroupSkeleton
         rows={3}
-        action={<Skeleton className="h-11 w-24 rounded-lg md:h-8 md:w-20" />}
+        action={<Skeleton className="h-11 w-24 rounded-lg md:h-(--button-h) md:w-20" />}
         columns={OWN_NOTES_COLUMNS}
       >
         <span className="flex min-w-0 flex-1 flex-col @min-[38rem]/list:contents">

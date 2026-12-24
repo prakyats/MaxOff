@@ -369,7 +369,7 @@ export function MonthGrid({
                       // selection's outline (the design gate, 23 Oct; kept on the phone by the
                       // owner's correction of 23 Oct).
                       isSelected && !isToday ? "border-foreground" : "border-border/60",
-                      isToday ? "bg-today" : day?.weeklyOff ? "bg-muted/50" : "bg-card/40",
+                      isToday ? "bg-today" : day?.weeklyOff ? "bg-off-day" : "bg-cell",
                       !inMonth(date) && "opacity-45",
                       "active:bg-muted/60",
                     )}

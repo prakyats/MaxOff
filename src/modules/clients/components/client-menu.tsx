@@ -74,7 +74,7 @@ export function ClientMenu({
             size="icon"
             aria-label={`Actions for ${client.name}`}
             data-slot="client-menu"
-            className="size-11 md:size-8"
+            className="size-11 md:size-(--button-h)"
           >
             <MoreHorizontalIcon aria-hidden />
           </Button>

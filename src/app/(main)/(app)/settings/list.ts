@@ -98,7 +98,7 @@ export const SETTINGS_LIST_CLASS =
   "grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2";
 
 /** A group's heading: small, quiet, above its list. */
-export const GROUP_HEADING_CLASS = "text-muted-foreground mb-2 px-1 text-sm font-medium";
+export const GROUP_HEADING_CLASS = "text-muted-foreground mb-2 px-1 text-group font-medium";
 
 /** A group's list of rows. */
 export const GROUP_LIST_CLASS =
@@ -111,10 +111,11 @@ export const SECTION_ROW_CLASS = "relative flex min-h-16 items-center gap-2 px-4
 export const SECTION_WORDS_CLASS = "flex min-w-0 flex-1 flex-col";
 
 /** The name, inside the row's link. */
-export const SECTION_LABEL_CLASS = "block truncate text-sm leading-5 font-medium";
+export const SECTION_LABEL_CLASS = "text-name block truncate";
 
 /** The one line under the name: what is set now; one line at every width, 20 px. */
-export const SECTION_LINE_CLASS = "text-muted-foreground block truncate text-sm leading-5";
+export const SECTION_LINE_CLASS =
+  "text-muted-foreground block truncate text-(length:--fact-size) leading-(--fact-line)";
 
 /** That line while its words are on their way: a bar in the line's own 20 px. */
 export const LINE_PENDING_CLASS =

@@ -16,7 +16,7 @@ export function TaskMenuTrigger(props: ComponentProps<typeof Button>) {
       variant="ghost"
       size="icon"
       aria-label="Task actions"
-      className="size-11 md:size-8"
+      className="size-11 md:size-(--button-h)"
       {...props}
       // After the spread: Radix's trigger passes its own `data-slot`, and this one is the button's.
       data-slot="task-menu"

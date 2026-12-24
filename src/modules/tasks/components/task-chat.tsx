@@ -331,7 +331,7 @@ export function TaskChat({
                     <div
                       data-slot="task-chat-composer-row"
                       className={cn(
-                        "bg-card border-t px-3 pt-2.5 pb-2 @min-[50rem]:pb-2.5",
+                        "bg-card soft:bg-transparent border-t px-3 pt-2.5 pb-2 @min-[50rem]:pb-2.5",
                         bare && "@min-[50rem]:border-t-0",
                       )}
                     >
@@ -365,7 +365,7 @@ export function TaskChat({
             );
           }}
           aria-describedby="task-chat-enlarged-description"
-          className="bg-card border-border rounded-sheet mx-auto max-w-6xl gap-0 overflow-hidden border p-0 shadow-lg data-[side=bottom]:inset-x-15 data-[side=bottom]:top-6 data-[side=bottom]:bottom-6 data-[side=bottom]:h-auto"
+          className="bg-card soft:bg-popover border-border rounded-panel mx-auto max-w-6xl gap-0 overflow-hidden border p-0 shadow-lg data-[side=bottom]:inset-x-15 data-[side=bottom]:top-6 data-[side=bottom]:bottom-6 data-[side=bottom]:h-auto"
         >
           <SheetHeader className="border-border flex-row items-center gap-2.5 border-b py-1.5 pr-1.5 pl-4">
             <ChatFaces people={people} />
@@ -393,7 +393,10 @@ export function TaskChat({
             </SheetClose>
           </SheetHeader>
           {big ? feed : null}
-          <div data-slot="task-chat-composer-row" className="bg-card border-t px-3 pt-2.5 pb-2">
+          <div
+            data-slot="task-chat-composer-row"
+            className="bg-card soft:bg-transparent border-t px-3 pt-2.5 pb-2"
+          >
             {big ? composer : null}
           </div>
         </SheetContent>

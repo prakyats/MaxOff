@@ -61,7 +61,7 @@ export const CREW_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                "Look for the bell. On a phone it sits in the title bar of each page. On a laptop it is in the top bar.",
+                "Look for the bell. On a phone it sits in the title bar of each page. On a laptop it is at the top right.",
                 'Tap the bell to open "Alerts".',
               ],
             },

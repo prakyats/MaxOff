@@ -198,7 +198,7 @@ export function FieldDefinitionsManager({
                     className={SETTINGS_ROW}
                   >
                     <div className={cn("flex min-w-0 flex-col gap-0.5", CARD_ROW_TITLE)}>
-                      <span className="text-sm font-medium break-words">
+                      <span className="text-name break-words">
                         {definition.label}
                         {definition.required ? <span aria-label="required"> *</span> : null}
                       </span>

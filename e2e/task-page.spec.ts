@@ -13,12 +13,14 @@ import {
   expectSettled,
   holdReads,
   hydrated,
+  inSoft,
   insertAs,
   memberIdOf,
   noFilesType,
   openApprovals,
   openKeyboard,
   ownSession,
+  quietFill,
   removeClientFixture,
   removeTasksTitled,
   rpcAs,
@@ -2235,8 +2237,26 @@ test.describe("the laptop's chat", () => {
   test.skip(({ isMobile }) => Boolean(isMobile), "laptop only; a phone's is below");
   test.use({ storageState: storageStateFor("owner") });
 
-  /** The top bar's foot: where the bar sticks. */
-  const TOP_BAR = 56;
+  /** The top bar's foot: where the bar sticks: 56 px, or 68 in the laptop's look (ADR-0021). */
+  const topBarFoot = async (page: Page) => {
+    const bar = await box(page.locator('[data-slot="top-bar"]'));
+    const foot = Math.round(bar.y + bar.height);
+    expect(foot).toBe((await inSoft(page)) ? 68 : 56);
+    return foot;
+  };
+  /**
+   * The title has gone: off the screen, or in the laptop's look behind the solid part of the fade under
+   * the bell (its first 76%).
+   */
+  const expectTitleGone = async (page: Page, barFoot: number) => {
+    const limit = (await inSoft(page)) ? barFoot * 0.76 : 0;
+    await expect
+      .poll(async () => {
+        const title = await box(page.locator('[data-slot="page-header"] h1'));
+        return title.y + title.height;
+      })
+      .toBeLessThanOrEqual(limit);
+  };
   /** The page's foot padding under the panel. */
   const FOOT = 24;
   const band = (page: Page) => page.locator('[data-slot="task-tabs-band"]');
@@ -2324,7 +2344,7 @@ test.describe("the laptop's chat", () => {
       await expect(standing(page)).toHaveText(/^Waiting for Test\b.* to note it$/);
       const remind = right.locator('[data-slot="task-remind"] button');
       await expect(remind).toHaveText(/^Remind /);
-      await expect(remind).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(remind).toHaveCSS("background-color", await quietFill(remind));
       const remindBox = await box(remind);
       expect(Math.round(remindBox.x + remindBox.width)).toBe(Math.round(beside.x + beside.width));
 
@@ -2350,12 +2370,13 @@ test.describe("the laptop's chat", () => {
       await page.locator('[data-slot="task-stages"] summary').click();
       await page.mouse.move(beside.x - 40, 200);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await expect(page.locator('[data-slot="page-header"] h1')).not.toBeInViewport();
+      const barFoot = await topBarFoot(page);
+      await expectTitleGone(page, barFoot);
       expect(await box(right)).toEqual(beside);
       await expect(composer).toBeInViewport();
       await expect(line).toHaveText(new RegExp(`^${prefix}edit · in \\d+ days$`));
       const lineBox = await box(line);
-      expect(Math.round(lineBox.y)).toBe(TOP_BAR);
+      expect(Math.round(lineBox.y)).toBe(barFoot);
       expect(lineBox.height).toBeLessThanOrEqual(40);
       expect([lineBox.x, lineBox.width].map(Math.round)).toEqual(
         [work.x, work.width].map(Math.round),
@@ -2449,11 +2470,12 @@ test.describe("the laptop's chat", () => {
 
     // Scrolled until the panel's own place: the header has gone, the bar is stuck under the top bar
     // with the task named beside it, and the panel fills the screen under it.
-    const reach = Math.ceil(opening.y - (TOP_BAR + bandBox.height + 16));
+    const barFoot = await topBarFoot(page);
+    const reach = Math.ceil(opening.y - (barFoot + bandBox.height + 16));
     await page.mouse.move(size.width - 40, 200);
     await page.evaluate((top) => window.scrollTo(0, top), reach);
     await expect(band(page)).toHaveAttribute("data-stuck", "true");
-    await expect.poll(async () => Math.round((await box(band(page))).y)).toBe(TOP_BAR);
+    await expect.poll(async () => Math.round((await box(band(page))).y)).toBe(barFoot);
     const context = page.locator('[data-slot="task-tabs-context"]');
     await expect(context).toBeVisible();
     await expect(context).toContainText(`${prefix}edit · in `);
@@ -2464,7 +2486,7 @@ test.describe("the laptop's chat", () => {
     expect(fullLoads, "the page loaded once: no full load during the walk").toBe(1);
     expect((await box(chatPanel(page))).height).toBeGreaterThan(opening.height);
     await expect(composer).toBeInViewport();
-    await expect(page.locator('[data-slot="page-header"] h1')).not.toBeInViewport();
+    await expectTitleGone(page, barFoot);
 
     // Back at the top, the header is there again and the bar is not stuck.
     await page.evaluate(() => window.scrollTo(0, 0));

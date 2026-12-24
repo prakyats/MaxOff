@@ -166,7 +166,7 @@ export function ContactMenu({
             variant="ghost"
             size="icon"
             aria-label={`Actions for ${contact.name}`}
-            className="size-11 md:size-8"
+            className="size-11 md:size-(--button-h)"
           >
             <MoreHorizontalIcon aria-hidden />
           </Button>

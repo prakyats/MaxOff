@@ -63,7 +63,7 @@ describe("LoadingState shapes", () => {
   it("draws trailing actions only where a row really has them", () => {
     const withActions = html("list", { count: 1, actions: 2 });
     const without = html("list", { count: 1 });
-    const count = (markup: string) => (markup.match(/h-8 w-16/g) ?? []).length;
+    const count = (markup: string) => (markup.match(/h-\(--button-h\) w-16/g) ?? []).length;
     expect(count(withActions)).toBe(2);
     expect(count(without)).toBe(0);
   });

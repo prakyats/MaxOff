@@ -21,7 +21,7 @@ const FACT_DOT: Record<Exclude<CountTone, "neutral">, string> = {
 };
 
 /** The line's box, shared with its skeleton: 48 px, the label left and the facts right. */
-const TODAY_LINE = "flex min-h-12 items-center gap-3 px-4 py-2 text-sm";
+const TODAY_LINE = "flex min-h-(--row-h) items-center gap-3 px-4 py-2 text-sm";
 
 /**
  * Attendance on the Owner's Today as **one line** (owner 22 Dec 2026, the calm Today; it replaces the
@@ -39,7 +39,7 @@ export function TodayAttendanceRow({ summary, late }: { summary: TodaySummary; l
         )}
       >
         <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4">
-          <span className="font-medium">Attendance</span>
+          <span className="text-name">Attendance</span>
           <span className="text-muted-foreground flex flex-wrap items-center gap-x-3">
             {attendanceFacts(summary, late).map(({ key, words, tone }) => (
               <span

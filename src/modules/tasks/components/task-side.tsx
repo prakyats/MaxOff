@@ -45,7 +45,7 @@ export function TaskSideHead({
         onClick={() => choose(name === "details" ? "details" : "work")}
         className={cn(
           "pressable text-muted-foreground hover:text-foreground focus-visible:ring-ring flex min-h-9 min-w-0 flex-1 items-center justify-center rounded-md px-2 text-sm font-medium outline-none select-none focus-visible:ring-2",
-          current && "bg-background text-foreground shadow-sm",
+          current && "bg-segment text-foreground shadow-sm",
         )}
       >
         {label}

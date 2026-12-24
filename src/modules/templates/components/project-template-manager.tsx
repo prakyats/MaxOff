@@ -120,7 +120,7 @@ export function ProjectTemplateManager({
   return (
     <section aria-labelledby="project-templates" className="flex flex-col gap-3">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
-        <h2 id="project-templates" className="text-sm font-semibold">
+        <h2 id="project-templates" className="text-group font-semibold">
           Project templates
         </h2>
         {addButton}
@@ -146,7 +146,7 @@ export function ProjectTemplateManager({
             return (
               <li key={template.id} data-slot="project-template" className={SETTINGS_ROW}>
                 <div className={cn("flex min-w-0 flex-col gap-0.5", CARD_ROW_TITLE)}>
-                  <span className="text-sm font-medium break-words">{template.name}</span>
+                  <span className="text-name break-words">{template.name}</span>
                   <span className="text-muted-foreground text-xs break-words">
                     {line(template)}
                   </span>

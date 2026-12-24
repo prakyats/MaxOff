@@ -9,6 +9,7 @@ import {
   expectSettled,
   holdReads,
   hydrated,
+  inSoft,
   itemPanel,
   itemRow,
   memberIdOf,
@@ -751,7 +752,9 @@ test("twelve long-named stages × 2: one-line buttons, every name whole in the p
     `Tick ${LONG_STAGES[0]}`,
   );
   const nextBox = await nextButton(page, "Pre Production").boundingBox();
-  expect(nextBox!.height, "Next stays one line").toBeLessThanOrEqual(phone ? 44 : 30);
+  // A laptop: the small button's own height and 2 px (28 px, or 32 in the laptop's look, ADR-0021).
+  const oneLine = phone ? 44 : (await inSoft(page)) ? 34 : 30;
+  expect(nextBox!.height, "Next stays one line").toBeLessThanOrEqual(oneLine);
   if (!phone) {
     const rowBox = await itemRow(page, "Pre Production").boundingBox();
     expect(rowBox!.height, "a laptop row is one short row").toBeLessThanOrEqual(64);

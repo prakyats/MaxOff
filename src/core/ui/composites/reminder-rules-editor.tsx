@@ -87,7 +87,7 @@ export function ReminderRulesEditor({
         onClick={toggle}
         // One line, always (owner 2026-10-02: it never adds height): a long description is cut
         // with "…" and read in full by its accessible name and on opening.
-        className="border-border h-auto min-h-11 w-full justify-between gap-2 rounded-lg border px-3 py-0 text-left font-normal"
+        className="border-border soft:px-2 h-auto min-h-11 w-full justify-between gap-2 rounded-lg border px-3 py-0 text-left font-normal"
         data-slot="reminder-summary"
         data-default={usingDefault ? "" : undefined}
         title={summaryText}

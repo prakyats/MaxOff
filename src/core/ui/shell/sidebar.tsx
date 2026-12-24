@@ -59,7 +59,7 @@ export function Sidebar({
       id={SIDEBAR_ID}
       data-slot="sidebar"
       data-state={state}
-      className="group/sidebar border-sidebar-border bg-sidebar text-sidebar-foreground sticky top-0 hidden h-dvh w-(--app-sidebar-w) shrink-0 flex-col overflow-hidden border-r transition-[width] duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none md:flex"
+      className="group/sidebar border-sidebar-border bg-sidebar text-sidebar-foreground soft:top-(--app-gap) soft:my-(--app-gap) soft:ml-(--app-gap) soft:h-[calc(100dvh-2*var(--app-gap))] soft:rounded-lg soft:border soft:border-edge soft:shadow-raised sticky top-0 hidden h-dvh w-(--app-sidebar-w) shrink-0 flex-col overflow-hidden border-r bg-(image:--sidebar-wash) bg-size-(--sidebar-wash-size) bg-no-repeat transition-[width] duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none md:flex"
     >
       <div
         data-slot="sidebar-head"
@@ -101,7 +101,7 @@ export function Sidebar({
         className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-2 group-data-[state=rail]/sidebar:[scrollbar-width:none] group-data-[state=rail]/sidebar:[&::-webkit-scrollbar]:hidden"
       />
       {/* N2 (v1.8 V4): Help, the guide for the reader's role, at the foot for every role. */}
-      <div className="border-sidebar-border flex flex-col gap-2 border-t p-3">
+      <div className="border-sidebar-border soft:border-transparent flex flex-col gap-2 border-t p-3">
         <Link
           href="/me/guide"
           data-slot="sidebar-help"
