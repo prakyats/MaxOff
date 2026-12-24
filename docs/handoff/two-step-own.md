@@ -1,0 +1,38 @@
+# two-step-own: handoff (the next small release)
+
+Branch `two-step-own`, on `your-answers` (v4.25.0). Nothing pushed. The owner on the walk of v4.22.0, 24 Dec 2026: "I don't want it
+to be like that. Everyone should be able to turn it off, on or off … it should be specific to them", and "Yes, Crew too". ADR-0019 is
+amended; WORKFLOWS §1c has the rule.
+
+| Piece | Where | Its test |
+|---|---|---|
+| Everybody turns their own on or off, on their own row and nobody else's | migration `20261224150000_v75_two_step_own`: `second_step_choose()` | pgTAP 207 parts 3 and 4, every path for each role; 208 for Crew in every table and function; 210 |
+| A new role takes nothing away | `app.members_second_step()` | 207 part 7 |
+| The Owner's written recovery touches the Owner alone | `app.second_step_recover()` | 207 part 9 |
+| Off for everybody, before going back to a version without the code's screen | `app.second_step_all_off()`, `docs/runbooks/incident.md` | 207 part 10 |
+| What v4.22.0 still calls keeps answering while it goes out | `second_step_switch()`, `two_step_offered()` | 207 part 5 |
+| Me's line, the same for every role | `two-step-row.tsx`, `me/page.tsx`, `me/loading.tsx` | `two-step.spec.ts` at 1280, 375 and 430 px |
+| Settings' Sign-in goes; its address opens Me | `settings/sign-in/page.tsx`, `nav.ts`, `settings/list.ts` | `two-step.spec.ts`, unit |
+| A session that ended while a page was open says "Please sign in again." | `core/auth/server.ts` | `two-step.spec.ts` "Crew's lost phone" |
+
+**Reads:** none more. Me makes one read less (whether it is offered). The checks in the database ask the same row as before.
+
+**The walk:** `e2e/walks/v75b.walk.ts`, as owner, admin and staff.
+
+## Nothing lost
+| What was there | Now |
+|---|---|
+| Me's line for the Owner and Admins, On or Off, the set-up, the QR code, the key, "Open the app", "Not now", wrong codes, a key that has run out | the same, for Crew too |
+| The code at sign-in, "Lost your phone?", Sign out, a new password only after the code | the same |
+| "Turn off two-step sign-in?" with a code | the same; the Owner's is the same question as everybody's |
+| Reset two-step sign-in on a person's page, its question, the history | the same, for whoever has set one up |
+| Who may do what; every other line of Me and of Settings | the same |
+
+## What works differently, and whose yes
+| Change | For | Yes |
+|---|---|---|
+| Each person's own, in place of the Owner's switch; Settings' Sign-in line and page go, with their words ("Each Admin can then turn it on for themselves, in Me.", "Everyone keeps the code they set up") | everybody | the owner, 24 Dec; the pictures wait for the owner's yes |
+| Crew have the line | Crew | the owner, 24 Dec |
+| An Admin need not wait for the Owner | Admin | the owner, 24 Dec |
+| The Owner's off removes their own app, as everybody's does | the Owner | follows from it; told with the pictures |
+| An Admin made Crew keeps theirs | Admin, Crew | follows from it; told in the release note |

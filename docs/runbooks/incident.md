@@ -106,9 +106,10 @@ smoke step failed, Sentry errors spike with the new release tag, UptimeRobot ale
   - The rolled-back Worker keeps the secrets of the deployment it goes back to _(unverified: check in
     the dashboard)_. If a secret was rotated in the bad release, check the app still answers.
   - The next `v*` tag deploys forward again, so the rollback holds only until the fix is tagged.
-  - **Is two-step sign-in on, and the version you go back to older than v7.5?** That version has no screen for
-    the code, so the Owner, and the Admins who turned it on, could not sign in there. Turn it off **before** you roll back
-    (Settings → Sign-in), or run `select app.second_step_recover();` (`two-step-sign-in.md` says where).
+  - **Is the version you go back to older than v4.22.0?** It has no screen for the code of two-step sign-in, so whoever turned
+    theirs on could not sign in there. **Before** you roll back, run `select app.second_step_all_off();` (Supabase dashboard →
+    the **production** project → **SQL Editor**): off for everybody, nobody signed out. It says for how many; each turns it
+    on again in Me once the newer version is back.
   - **Google Drive (v5.5, ADR-0020).** Settings → Google Drive says "Through the studio's own Google app"
     once the Owner has moved to it. From then on, **don't roll back to a deployment from before the one that
     first carried the two `GOOGLE_PERSONAL_*` values**, the release that brought the second app included: a
@@ -219,7 +220,7 @@ locked?
    tokens inside the transition, so the lost phone's next request ends at sign-in (README "Inviting
    people", ADR-0012). Nothing they recorded is lost.
 2. **Reactivate** them when they have a safe device. They sign in again with their password.
-   **An Admin with two-step sign-in set up:** also **⋯ → Reset two-step sign-in** on their page, or the code of the
+   **With two-step sign-in set up:** also **⋯ → Reset two-step sign-in** on their page, or the code of the
    lost phone is still asked for (`two-step-sign-in.md`).
 3. If the **password** may be known: before they sign in again, they use "Forgot your password?" on
    `/login` and choose a new one (the link lasts 24 h, once).
