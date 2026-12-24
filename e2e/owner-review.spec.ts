@@ -788,7 +788,9 @@ test("their tasks, from a person's month, are all their tasks; Back returns to t
   await page.goto("/people");
   await page.goto(`/people/${memberId}/month`);
   await hydrated(page);
-  await page.locator('[data-slot="person-month-tasks"]').click();
+  const line = page.locator('[data-slot="person-month-tasks"]');
+  await expect(line).toContainText("0 open · 0 overdue");
+  await line.click();
   await expect(page).toHaveURL(new RegExp(`/tasks/all\\?person=${memberId}$`));
   await hydrated(page);
   await expect(page.getByRole("combobox", { name: "Person" })).toHaveText(nameOf("fix", info));
@@ -800,6 +802,47 @@ test("their tasks, from a person's month, are all their tasks; Back returns to t
   await expect(page).toHaveURL(new RegExp(`/people/${memberId}/month$`));
   if (isPhone(info)) await expectBackStack(page, [{ url: /\/people$/ }]);
   await removeTasksTitled(title);
+});
+
+test("the line on a person's month counts what its tap opens: every open task they are on, none on hold", async ({
+  page,
+}, info) => {
+  const memberId = ids(info).day;
+  const prefix = `Month count (${info.project.name}) `;
+  await removeTasksTitled(prefix);
+  const staffId = await memberIdOf(USERS.staff.email);
+  const type = await taskTypeId("Normal");
+  const make = (title: string, assignees: string[]) =>
+    rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
+      title: `${prefix}${title}`,
+      description: null,
+      task_type_id: type,
+      client_id: null,
+      priority: "medium",
+      due_at: istInstant(inDays(5), "18:00"),
+      assignee_ids: assignees,
+      primary_owner_id: assignees[0],
+      approving_admin_id: null,
+      stages: [],
+    });
+  await make("their own", [memberId]);
+  await make("helped on", [staffId, memberId]);
+  const held = await make("on hold", [memberId]);
+  await rpcAs(USERS.owner.email, USERS.owner.password, "task_hold", {
+    task_id: held,
+    reason: "Waiting for the client",
+  });
+  await page.goto(`/people/${memberId}/month`);
+  await hydrated(page);
+  const line = page.locator('[data-slot="person-month-tasks"]');
+  await expect(line).toContainText("2 open · 0 overdue");
+  await line.click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/all\\?person=${memberId}$`));
+  await hydrated(page);
+  await expect(
+    page.locator('[data-slot="data-card"], tbody tr').locator("visible=true"),
+  ).toHaveCount(2);
+  await removeTasksTitled(prefix);
 });
 
 test.describe("who sees what", () => {
