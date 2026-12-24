@@ -159,7 +159,7 @@ export function ListRow({
           data-slot="list-row-meta"
           className={cn(
             "text-muted-foreground row-start-2 min-w-0 text-xs",
-            actionsAcross ? "col-span-2" : "col-span-full",
+            actionsAcross ? "col-span-2 @min-[28rem]/row:col-span-1" : "col-span-full",
             cut,
           )}
         >
@@ -213,7 +213,7 @@ export function ListRow({
                 data-slot="list-row-chips"
                 className={cn(
                   "flex items-center gap-1.5",
-                  actionsAcross && "col-start-2 row-start-1",
+                  actionsAcross && "col-start-2 row-start-1 @min-[28rem]/row:row-span-2",
                   parts.truncate ? CUT_CHIPS : "flex-wrap justify-end",
                   whole && "max-md:flex-col max-md:items-end max-md:gap-1",
                   NARROW_CHIPS,

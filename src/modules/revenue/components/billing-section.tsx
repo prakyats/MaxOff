@@ -306,7 +306,7 @@ function PlannedList({
       <summary className={BILLING_SUMMARY} data-slot="billing-planned-toggle">
         <span className={BILLING_ROW_TEXT}>
           <span className="font-medium">{plannedHeading(planned.length)}</span>
-          <span className="text-muted-foreground truncate text-xs">
+          <span className="text-muted-foreground text-xs">
             Each one&apos;s value: its own, or a share of the amount
           </span>
         </span>

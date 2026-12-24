@@ -445,6 +445,10 @@ test.describe("installed: the report and the person's month are drill-downs", ()
       const card = page.locator('[data-slot="month-expenses"]');
       // The four drawn rows, then "+ n more".
       await expect(card.locator('[data-slot="month-expenses-person"]')).toHaveCount(4);
+      // The words before and after the dot stand apart (owner, 24 Dec 2026).
+      await expect(card.locator('[data-slot="month-expenses-count"]')).toHaveText(
+        /^\d+ claims · \d+ from earlier months?$/,
+      );
       const more = card.locator('[data-slot="month-expenses-more"]');
       await expect(more).toHaveText(/^\+ \d+ more$/);
       await more.click();

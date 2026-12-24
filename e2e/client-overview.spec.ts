@@ -203,6 +203,11 @@ test.describe("the client's Admin", () => {
       };
       const off = (await middle(undated.getByRole("button"))) - (await middle(undated));
       expect(Math.abs(off), "+ Date, from its row's middle").toBeLessThan(2);
+      if (page.viewportSize()!.width >= 1024) {
+        // On a laptop No date stands level with it (owner, 24 Dec 2026); on a phone beside the title.
+        const chip = await middle(undated.locator('[data-slot="list-row-chips"]'));
+        expect(Math.abs(chip - (await middle(undated))), "No date, level").toBeLessThan(2);
+      }
       const [first, second] = [needs, slot(page, "client-open-items")];
       expect((await box(first))!.y, "above the deliverables").toBeLessThan((await box(second))!.y);
       await slot(page, "client-needs-dates-set").click();
