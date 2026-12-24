@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { addISTDays, istInstant, todayIST } from "../src/core/time";
+import { nextStartable } from "../src/modules/client-work/domain/periods";
 import { expect, test } from "./fixtures";
 import {
   expectSettled,
@@ -293,11 +294,14 @@ test("no line's first tap fetches a file: a client's, a project's and a delivera
     ["Change who runs it", "Pause", "Close"],
     ["Edit details"],
   );
+  // In a month's last week the next month can be started ahead of time, from this ⋯ too.
+  const next = nextStartable("monthly", todayIST(), []);
   await noTapFetches(page, work, /^Actions for /, [
     "Add deliverable",
     "Edit details",
     "Default stages",
     "Deliverables list",
+    ...(next === null ? [] : [`Start ${next.label}`]),
     "Save as template",
     "Put on hold…",
     "Complete project",
