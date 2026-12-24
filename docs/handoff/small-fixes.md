@@ -1,6 +1,6 @@
-# steady-tests: handoff (24 Dec 2026)
+# small-fixes: handoff (24 Dec 2026)
 
-Branch `steady-tests`, v4.22.1, on security C (v4.22.0) and `walk-quiet`. Tests that turned red by chance, each measured on `main` first (30 rounds, Chrome 153, one worker). Two were the app's own small faults; two more come from the Owner's walk of v4.17.1. No migration. Not pushed.
+Branch `small-fixes` (built as `steady-tests`), v4.22.1, on security C (v4.22.0) and `walk-quiet`. Tests that turned red by chance, each measured on `main` first (30 rounds, Chrome 153, one worker). Two were the app's own small faults; two more come from the Owner's walk of v4.17.1. No migration.
 
 **App changes (six):**
 1. **The daily Drive check renews Google's access once** (`core/drive/server.ts`). Its second half, the files received by upload link, used the account as read before the first half had renewed it, and renewed it again, once a batch of 200. It reads the account once files are due, and only for files of that very account. Harmless before (a renewal never replaces the long-lived key), but an account replaced in those seconds could have had its predecessor's files marked "Removed in Drive". One database read more a batch, only when files are due.
@@ -13,15 +13,15 @@ Branch `steady-tests`, v4.22.1, on security C (v4.22.0) and `walk-quiet`. Tests 
 
 | First opening after a fresh load (8 or 5 loads, middle, ms) | Click to window, before | now | Nothing on the screen, before | now |
 |---|---|---|---|---|
-| Edit task, laptop (v4.17.0 347, v4.17.1 348 of nothing) | 506 | 201 | 355 | 0 |
-| Edit task, phone, CPU slowed four times | 691 | 378 | 342 | 0 |
+| Edit task, laptop (v4.17.0 347, v4.17.1 348 of nothing) | 506 | 220 | 355 | 0 |
+| Edit task, phone, CPU slowed four times | 691 | 407 | 342 | 0 |
 | Task: Add a stage, Change approver | 325, 344 | 50, 68 | 165, 192 | 0 |
 | Person: Change sign-in email, Deactivate; the first from the People list | 328, 330; 385 | 52, 58; 153 | 183, 174; 170 | 0 |
 | Client: Close | 326 | 29 | 164 | 0 |
 | Project: Edit details, Complete project | 333, 335 | 109, 122 | 186, 177 | 0 |
 | Deliverable: Save as template | 324 | 79 | 106 | 0 |
 
-The tap itself on Edit: laptop 32 ms, now 24; phone 152, now 104. `windows-at-once.spec.ts` takes the page's timers away after the tap, so a window that waits for one never comes: 8 of 8 red before, at both widths, on any machine.
+The tap itself on Edit: laptop 32 ms, now 40; phone 152, now 112. `windows-at-once.spec.ts` takes the page's timers away after the tap, so a window that waits for one never comes: 8 of 8 red before, at both widths, on any machine.
 
 **Tests:**
 | Test | Red on `main` | Cause | Done |

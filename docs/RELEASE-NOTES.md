@@ -4,7 +4,7 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## v4.22.1: Windows come at once (`steady-tests`)
+## v4.22.1: Windows come at once (`small-fixes`)
 
 **Not released yet.** After v4.22.0. No migration, no new screen.
 
