@@ -79,9 +79,7 @@ export function RouteTransition({ children }: { children: ReactNode }) {
   return (
     <ViewTransition key={screen} enter={motion} exit={motion} default="none">
       <div data-slot="route">
-        <AfterFirst at={screen} left={left}>
-          {children}
-        </AfterFirst>
+        <AfterFirst left={left}>{children}</AfterFirst>
       </div>
     </ViewTransition>
   );

@@ -1,16 +1,15 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { type ReactNode, Suspense, useEffect, useState } from "react";
+import { type ReactNode, Suspense, useState } from "react";
 
-import { forgetWaits, LateScreen } from "./late-screen";
+import { LateScreen } from "./late-screen";
 
 /** Whether what the app opened with here has been left: `at` names what stands here now. */
 export function useLeftFirst(at: string): boolean {
   const [opened] = useState(at);
   const [left, setLeft] = useState(false);
   if (!left && at !== opened) setLeft(true);
-  useEffect(() => forgetWaits(at), [at]);
   return left;
 }
 
@@ -26,16 +25,8 @@ export function useLeftFirst(at: string): boolean {
  * The children mount anew the moment it comes, which is the moment `at` changes: use it only where they do
  * anyway (a new screen, a tab's own page).
  */
-export function AfterFirst({
-  at,
-  left,
-  children,
-}: {
-  at: string;
-  left: boolean;
-  children: ReactNode;
-}) {
-  return left ? <Suspense fallback={<LateScreen at={at} />}>{children}</Suspense> : children;
+export function AfterFirst({ left, children }: { left: boolean; children: ReactNode }) {
+  return left ? <Suspense fallback={<LateScreen />}>{children}</Suspense> : children;
 }
 
 /**
@@ -45,9 +36,5 @@ export function AfterFirst({
 export function TabPages({ children }: { children: ReactNode }) {
   const at = usePathname();
   const left = useLeftFirst(at);
-  return (
-    <AfterFirst at={at} left={left}>
-      {children}
-    </AfterFirst>
-  );
+  return <AfterFirst left={left}>{children}</AfterFirst>;
 }

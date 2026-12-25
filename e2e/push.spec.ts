@@ -5,6 +5,7 @@ import { decryptPayload, generateReceiverKeys } from "../src/core/notifications/
 import { verifyVapidToken } from "../src/core/notifications/push/vapid";
 import { expect, test } from "./fixtures";
 import {
+  animationsSettled,
   expectBackStack,
   hydrated,
   memberIdOf,
@@ -471,8 +472,10 @@ test.describe("Web Push", () => {
     const last = await shownBox(page.locator("main > *:visible").last());
     const bandNow = await shownBox(band);
     expect(last.y + last.height).toBeLessThanOrEqual(bandNow.y + 1);
-    // The sheet's button is a 44px target too.
+    // The sheet's button is a 44px target too: once the sheet stands. On its way up a 44 px box reads 43.99994.
     await band.click();
+    await expect(page.locator('[data-slot="push-enable"]')).toBeVisible();
+    await animationsSettled(page);
     const button = await shownBox(page.locator('[data-slot="push-enable"]'));
     expect(button.height).toBeGreaterThanOrEqual(44);
   });
@@ -517,7 +520,10 @@ async function shownBox(
   locator: Locator,
 ): Promise<{ x: number; y: number; width: number; height: number }> {
   await expect(locator).toBeVisible();
-  const box = await locator.boundingBox();
-  expect(box, "a shown element has a box").not.toBeNull();
+  // Seen and read in one: a section that streams in takes its loading copy's place between two questions.
+  let box: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect
+    .poll(async () => (box = await locator.boundingBox()), "a shown element has a box")
+    .not.toBeNull();
   return box!;
 }

@@ -1,14 +1,14 @@
-import { expect, type Locator, type Page, type Route, test, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
-import { hideAndShow, hydrated, withoutLiveUpdates } from "../helpers";
+import { hideAndShow, hydrated } from "../helpers";
 import { outlines, watchOutlines } from "../outlines";
 import { HOME, justLooking } from "./role";
 import { otherErrors } from "./script-errors";
 
 /**
  * Quick first moments (v4.32.0), walked as a person does on its branch preview, as the walk's role
- * (`WALK_ROLE`): a page's own outline is the first thing there, a ⋯ keeps an early tap, a Back finds the
- * list where it was left, and a page nothing has come of waits under the progress bar. It only reads and
+ * (`WALK_ROLE`): opened, a page's own outline is the first thing there, the tapped line is marked, a ⋯ keeps an
+ * early tap and a Back finds the list where it was left. It only reads and
  * opens: nothing is saved. What staging has not got is said as "not met"; the log says kinds and counts only.
  */
 const ROLE = process.env.WALK_ROLE ?? "owner";
@@ -95,17 +95,19 @@ test("each page opened cold: never a bare Loading", async ({ page }, info) => {
   walked(info, `${PAGES[ROLE]!.length} pages, an outline met on ${seen}, bare on none`);
 });
 
-test("one tab after the other: each tap is answered, never by a bare Loading", async ({
-  page,
-}, info) => {
-  await page.addInitScript(watchOutlines);
+// Tapped from inside, a page of which nothing was fetched ahead shows the empty "Loading" first, as before.
+test("one tab after the other: each is marked at the tap, and comes", async ({ page }, info) => {
   await start(page);
   for (const tab of TABS[ROLE]!) {
-    await press(info, page.locator(`[data-nav="${tab}"]:visible`).first());
+    const line = `[data-nav="${tab}"]:visible`;
+    await press(info, page.locator(line).first());
+    // The mark of the tap, or the page's own once it is there.
+    await expect(
+      page.locator(`${line}:is([data-nav-target], [aria-current="page"])`).first(),
+    ).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/${tab}$`));
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   }
-  expect(await outlines(page)).not.toContain("bare");
 });
 
 test("a ⋯ tapped as soon as it is seen opens", async ({ page }, info) => {
@@ -147,60 +149,6 @@ test("Back at once after the app was put away: the list is where it was left", a
   await expect(rows.first()).toBeAttached();
   await expect.poll(async () => Math.abs((await place()) - y)).toBeLessThanOrEqual(2);
   walked(info, "the list came back to its place");
-});
-
-test.describe("on a very weak signal", () => {
-  // The app's own store may answer for the network: then there is nothing to wait for.
-  test.use({ serviceWorkers: "block" });
-
-  test("nothing has come of a page: the one left stays at most a moment, under the progress bar", async ({
-    page,
-  }, info) => {
-    const to = TABS[ROLE]![0]!;
-    // An alert re-reads the page: until that is in, the app doesn't know the next page's shape.
-    await withoutLiveUpdates(page);
-    await start(page);
-    // The page and its outline are held from here on. Its shape is let through: before the app knows that, it
-    // stays where it is until the server answers, as it always did.
-    const held: Route[] = [];
-    await page.route(
-      (url) => url.pathname === `/${to}`,
-      async (route) => {
-        if (route.request().headers()["next-router-segment-prefetch"] !== undefined)
-          return route.continue();
-        held.push(route);
-      },
-    );
-    await page.goto(ROLE === "staff" ? "/me" : "/calendar");
-    await hydrated(page);
-    // Its outline is asked for once its shape is in.
-    await expect.poll(() => held.length).toBeGreaterThan(0);
-    await page.evaluate(() => {
-      const at = window as unknown as { __late: number | null; __tapped: number };
-      at.__late = null;
-      addEventListener("click", () => (at.__tapped = performance.now()), {
-        capture: true,
-        once: true,
-      });
-      new MutationObserver(() => {
-        if (at.__late === null && document.querySelector("main [data-late]"))
-          at.__late = performance.now();
-      }).observe(document, { childList: true, subtree: true });
-    });
-    await press(info, page.locator(`[data-nav="${to}"]:visible`).first());
-    await expect(page.locator("html")).toHaveAttribute("data-nav-pending", /.*/);
-    await expect(page.locator("main [data-late]")).toBeVisible();
-    const waited = await page.evaluate(() => {
-      const at = window as unknown as { __late: number; __tapped: number };
-      return Math.round(at.__late - at.__tapped);
-    });
-    expect(waited).toBeLessThan(1_500);
-    await page.unroute((url) => url.pathname === `/${to}`).catch(() => undefined);
-    for (const route of held) await route.continue().catch(() => undefined);
-    await expect(page).toHaveURL(new RegExp(`/${to}$`));
-    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-    walked(info, `the page left stood ${waited} ms more`);
-  });
 });
 
 test("what isn't theirs says so", async ({ page }, info) => {

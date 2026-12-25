@@ -7,6 +7,7 @@ import { expect, test } from "./fixtures";
 import {
   actionId,
   animationsSettled,
+  answers,
   approvalRowOf,
   expectSettled,
   holdReads,
@@ -338,12 +339,16 @@ test.describe("the pressed state", () => {
     const button = page
       .getByRole("button", { name: "Add person", exact: true })
       .filter({ visible: true });
+    // A press on a piece React has not taken over yet makes it do so there and then, all ~5,000 elements of it: 80 to
+    // 200 ms before the first frame (traced 26 Dec 2026, the same on v4.29.0). The screen arriving once more, not the look.
+    await answers(button);
     const pressedButton = await pressedLook(page, button);
     expect(pressedButton.tint, "the neutral tint").toContain("gradient");
     expect(pressedButton.transform, "the 0.97 press").not.toBe("none");
     expect(pressedButton.elapsed).toBeLessThan(100);
 
     const row = page.locator("main a[href^='/people/']").filter({ visible: true }).first();
+    await answers(row);
     const pressedRow = await pressedLook(page, row);
     expect(pressedRow.tint, "a row is tinted").toContain("gradient");
     expect(pressedRow.transform, "a row does not shrink").toBe("none");
@@ -397,7 +402,7 @@ test.describe("navigation shows it is on its way", () => {
     await expect(tap).not.toHaveAttribute("data-nav-target");
   });
 
-  // The page left may stay a moment (`late-screen.tsx`): the tapped line says at once where one is going.
+  // The page left may stay a moment (the router waits for the tapped one's shape): the tapped line says at once where one is going.
   test("the menu's tapped line is marked at the tap, the page left still there", async ({
     page,
     isMobile,

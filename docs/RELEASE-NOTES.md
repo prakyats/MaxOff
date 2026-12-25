@@ -27,14 +27,31 @@ gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
 
 **Not released yet.** No migration, no new screen, no new words.
 
-- **A screen's own outline is the first thing you see.** Opening MaxOff, or tapping to a screen it had not fetched ahead, could show an
-  empty "Loading" first, for a third of a second. That is gone, on every screen, and many screens are there sooner.
-- **On a weak signal the page you leave stays under the progress bar** until the next one's outline is there, 0.8 s more at most, instead of an
-  empty screen. The line of the menu or the tab you tapped is marked at once.
+- **A screen's own outline is the first thing you see when you open or reload it.** An empty "Loading" came first, for a third of a
+  second. That is gone, on every screen.
+- **The line of the menu, or the tab, you tapped is marked at once,** also while its screen is still on its way. Tapped the wrong one? Tap the
+  one you are on, and you stay.
 - **A tap on a ⋯ in a page's first moment is kept.** On People, for example, it did nothing.
 - **The Owner:** after a first opening with many tasks of your own waiting, the first tap on Tasks no longer waits for its outline.
 
-**What the Crew will notice:** screens come up at once, without the empty "Loading".
+**What the Crew will notice:** opening MaxOff shows the screen's own outline at once, without the empty "Loading".
+
+**After the release, on its own:** nothing new runs.
+
+## v4.31.1: A tap always reaches the button it was made on; a window no longer stops the page (`freeze-fix`)
+
+**Not released yet.** No migration, no new screen, no new words. Nothing looks or moves differently.
+
+- **A quick second tap could reach the next line's button.** Since v4.31.0, for the fifth of a second in which a list closes up or makes room: on a
+  phone a tap on a deliverable's "Next: Shoot" could tick the next deliverable, or mark that one done if all its stages were ticked (its message
+  with Undo stood there), one on a client could open the next client, and in Task types the ⋯ could be the next type's. With a mouse such a click was lost. Approvals and Today never did this.
+- **A button pressed in a window that is still coming in takes the press.** The window went on a little under the finger, and the lift was beside
+  the button: "Not sure yet" in Add a deliverable, for example, stayed unticked.
+- **On a phone-sized screen, a page could stop for good as a window came up from the foot:** no tap answered until MaxOff was
+  closed and opened again. Seen in tests only, about once in 300 openings on a busy machine, since v4.31.0; nobody has
+  reported it.
+
+**What the Crew will notice:** nothing. The Admins: ticking one deliverable right after another always ticks the one tapped.
 
 **After the release, on its own:** nothing new runs.
 
