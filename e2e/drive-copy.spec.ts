@@ -89,6 +89,7 @@ type Item = Partial<{
   open: boolean;
   canCopy: boolean;
   canList: boolean;
+  listed: boolean;
   mimeType: string;
   key: string;
 }>;
@@ -455,6 +456,34 @@ test("a folder opened a moment ago: a short first list is counted again at Copy 
     expect(await link(id)).toMatchObject({ state: "done", problem: null, files_copied: 1 });
     expect(await told(crew.email, "drive_link_needs_you", taskId)).toEqual([]);
   }
+});
+
+test("a folder only strangers are listed: what they see is copied, and copying off is said by the copy itself", async ({
+  request,
+}, info) => {
+  // Google tells a stranger that they may copy nothing (it answers for whoever asks), and lists nothing to an account
+  // that never opened the folder. Neither is the owner's "no".
+  const day = await folder("Day 1");
+  for (const name of ["a.jpg", "b.jpg", "c.png"])
+    await theirs(name, { parents: [day], listed: false });
+  const first = await paste(await task(info, "not listed"), day);
+  await minute(request);
+  expect(await link(first)).toMatchObject({ state: "ready", files_total: 3, files_refused: 0 });
+  await tap("start", first);
+  await minute(request);
+  expect(await link(first)).toMatchObject({ state: "done", files_copied: 3, files_refused: 0 });
+
+  const mixed = await folder("Day 2");
+  await theirs("open.jpg", { parents: [mixed], listed: false });
+  await theirs("locked.jpg", { parents: [mixed], listed: false, canCopy: false });
+  const second = await paste(await task(info, "not listed, one locked"), mixed);
+  await tap("start", second);
+  await minute(request);
+  expect(await link(second)).toMatchObject({ state: "partly", files_copied: 1, files_refused: 1 });
+  expect(await items(second)).toMatchObject([
+    { name: "locked.jpg", state: "refused", reason: "copy_off" },
+    { name: "open.jpg", state: "checked", reason: null },
+  ]);
 });
 
 test("a big clip still on its way when the folder was copied comes in with the second look", async ({

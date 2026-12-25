@@ -217,7 +217,7 @@ export class FakeDrive {
     return false;
   }
 
-  private show(item: FakeItem) {
+  private show(item: FakeItem, stranger = false) {
     return {
       id: item.id,
       name: item.name,
@@ -231,7 +231,8 @@ export class FakeDrive {
       createdTime: item.createdTime,
       modifiedTime: item.modifiedTime,
       capabilities: {
-        canCopy: item.mimeType !== FOLDER && item.canCopy,
+        // Said of whoever asks: a stranger copies nothing.
+        canCopy: item.mimeType !== FOLDER && !stranger && item.canCopy,
         canListChildren: item.mimeType === FOLDER && item.canList,
       },
       ...(item.shortcut ? { shortcutDetails: item.shortcut } : {}),
@@ -285,7 +286,7 @@ export class FakeDrive {
         if (typeof call.body.trashed === "boolean") item.trashed = call.body.trashed;
         return json(200, { id });
       }
-      if (method === "GET") return json(200, this.show(item));
+      if (method === "GET") return json(200, this.show(item, this.stranger(call)));
     }
     throw new Error(`The fake Drive has no ${method} ${path}`);
   }
@@ -320,7 +321,7 @@ export class FakeDrive {
     const from = Number(call.query.get("pageToken") ?? 0);
     const page = found.slice(from, from + size);
     return json(200, {
-      files: page.map((item) => this.show(item)),
+      files: page.map((item) => this.show(item, this.stranger(call))),
       ...(from + size < found.length ? { nextPageToken: String(from + size) } : {}),
     });
   }

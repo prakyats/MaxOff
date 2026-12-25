@@ -34,6 +34,7 @@ import {
   copiesMarked,
   copyFile,
   copyProblem,
+  listFolder,
   makeCopyFolder,
   newFileIds,
   sourceItem,
@@ -426,9 +427,23 @@ describe("somebody else's files", () => {
         if (!(listed instanceof Map)) throw new Said(`Link ${n + 1}: a closed folder.`);
         sources = [...listed.values()];
       }
-      const small = sources
-        .filter((one) => one.kind === "file" && one.canCopy && (one.sizeBytes ?? 0) <= 200 * MB)
-        .slice(0, 3);
+      // As MaxOff does it: what a stranger sees is taken, and whether it may be copied is the account's to say
+      // (Google answers that for whoever asks). What the account doesn't list is tried all the same.
+      const mine = new Map(known ? [[known.id, known]] : []);
+      if (seen.kind === "folder") {
+        let pageToken: string | null = null;
+        do {
+          const page: Awaited<ReturnType<typeof listFolder>> = await quietly(
+            `Link ${n + 1}'s folder`,
+            listFolder(fetch, drive.token, { folder: item, pageToken, keys: [item] }),
+          );
+          for (const one of page.items) mine.set(one.id, one);
+          pageToken = page.nextPageToken;
+        } while (pageToken);
+      }
+      const plain = sources.filter((one) => one.kind === "file");
+      const may = plain.filter((one) => mine.get(one.id)?.canCopy !== false);
+      const small = may.filter((one) => (one.sizeBytes ?? 0) <= 200 * MB).slice(0, 3);
       for (const [k, source] of small.entries()) {
         const targetId = await id();
         const made = await quietly(
@@ -445,8 +460,27 @@ describe("somebody else's files", () => {
         if (made === "taken") throw new Said("A new id was taken already.");
         whole(made, source);
       }
+      const yes = (it: boolean | undefined) => (it === undefined ? "not said" : it ? "yes" : "no");
+      for (const [k, one] of sources.slice(0, 5).entries()) {
+        const asked = await quietly(
+          `Link ${n + 1}, item ${k + 1}`,
+          sourceItem(fetch, drive.token, one),
+        );
+        tell(
+          `Link ${n + 1}, item ${k + 1}: ${one.kind}. A stranger is told it may copy it: ${yes(one.canCopy)}. The connected ` +
+            `account lists it: ${yes(mine.has(one.id))}, and may copy it: ${yes(mine.get(one.id)?.canCopy)}; asked for by ` +
+            `itself it is seen: ${yes(asked !== null)}, and may be copied: ${yes(asked?.canCopy)}.`,
+        );
+      }
       tell(
-        `Link ${n + 1}: a ${seen.kind} with ${sources.length} ${sources.length === 1 ? "item" : "items"} a stranger sees; ${small.length} copied, each with the original's size and checksum.`,
+        `Link ${n + 1}: a ${seen.kind}; a stranger sees ${sources.length} in it, ${plain.length} of them plain files; ` +
+          (small.length > 0
+            ? `${small.length} copied, each with the original's size and checksum.`
+            : "none copied."),
+      );
+      sure(
+        small.length > 0,
+        `Nothing of link ${n + 1} was copied: somebody else's files aren't proven.`,
       );
     }
   }

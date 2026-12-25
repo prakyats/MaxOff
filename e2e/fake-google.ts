@@ -23,7 +23,7 @@
  *
  * `/__fake/*` lets a spec look and steer: `state` (bytes received per session, and the bytes sent
  * twice), `add/:json` (a file or folder already there, as somebody put it there by hand; `owner: "other"`
- * makes it somebody else's, with `open`, `canCopy`, `canList`, `mimeType`, `md5`, `key`), `change/:json`
+ * makes it somebody else's, with `open`, `canCopy`, `canList`, `listed`, `mimeType`, `md5`, `key`), `change/:json`
  * (the same item, changed), `remove/:id`,
  * `trash/:id`, `daily-limit/on|off` (the next session opens are refused as Google's daily upload
  * limit), `drop/:n` (the next n chunk PUTs fail mid-file), `slow/:ms` (every Google call answers
@@ -72,6 +72,8 @@ type DriveFile = {
   /** Anyone with its link may open it, with no account. */
   open?: boolean;
   canCopy?: boolean;
+  /** False: an account that never opened it isn't shown it in its folder's list; asked for by its id, it is there. */
+  listed?: boolean;
   /** False: its owner limited who sees what is in this folder; Google lists it as empty, with no error. */
   canList?: boolean;
   mimeType?: string;
@@ -220,8 +222,8 @@ function sees(req: IncomingMessage, file: DriveFile | undefined, byFolder = fals
   return byFolder || !file.key || keys.includes(`${file.id}/${file.key}`);
 }
 
-/** A file as Google describes it, whole. */
-function described(file: DriveFile): Record<string, unknown> {
+/** A file as Google describes it, whole. What may be done with it is said of whoever asks: a stranger copies nothing. */
+function described(file: DriveFile, stranger = false): Record<string, unknown> {
   const folder = isFolder(file);
   const doc = !folder && (file.mimeType ?? "").startsWith("application/vnd.google-apps.");
   return {
@@ -237,7 +239,7 @@ function described(file: DriveFile): Record<string, unknown> {
     createdTime: file.createdTime ?? LONG_AGO,
     modifiedTime: file.modifiedTime ?? LONG_AGO,
     capabilities: {
-      canCopy: !folder && file.canCopy !== false,
+      canCopy: !folder && !stranger && file.canCopy !== false,
       canListChildren: folder && file.canList !== false,
     },
     ...(file.key ? { resourceKey: file.key } : {}),
@@ -454,13 +456,14 @@ const server = createServer(async (req, res) => {
               (!notTrashed || !file.trashed) &&
               (!marker || file.marker?.[marker[1]!] === marker[2]) &&
               !removed.has(file.id) &&
-              sees(req, file, true),
+              sees(req, file, true) &&
+              (stranger || file.listed !== false),
           );
     const found = lags ? all.slice(0, late.shows) : all;
     const from = Number(url.searchParams.get("pageToken") ?? 0);
     const size = Number(url.searchParams.get("pageSize") ?? 100);
     return json(res, 200, {
-      files: found.slice(from, from + size).map(described),
+      files: found.slice(from, from + size).map((file) => described(file, stranger)),
       ...(from + size < found.length ? { nextPageToken: String(from + size) } : {}),
     });
   }
@@ -621,7 +624,9 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { id, name: "MaxOff", mimeType, parents: [], trashed: false });
     }
     const file = files.get(id);
-    return file && sees(req, file) ? json(res, 200, described(file)) : notFound(res, id);
+    return file && sees(req, file)
+      ? json(res, 200, described(file, req.headers["x-goog-api-key"] !== undefined))
+      : notFound(res, id);
   }
 
   // --- resumable uploads ----------------------------------------------------------------------
