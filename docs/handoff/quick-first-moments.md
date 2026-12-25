@@ -1,6 +1,6 @@
 # quick-first-moments: handoff (24 Dec 2026)
 
-Branch `quick-first-moments`, for **v4.32.0**, on v4.31.0 (Smooth movement); built and measured on v4.22.1's end `d8e3e409`. **No migration, no permission, no new words.** Its own small release.
+Branch `quick-first-moments`, for **v4.32.0**, on `main` with v4.31.0 (Smooth movement); built and measured on v4.22.1's end `d8e3e409`. **No migration, no permission, no new words.** Its own small release.
 
 **With Smooth movement (v4.31.0, 25 Dec).** The page left stays until the next one's outline stands, and only then fades above it for 160 ms: one step where there were two (page, empty "Loading", outline). Looked at frame by frame at 1280 and 375 px, with the outline coming at once, after 0.4 s and after 1.5 s: no frame with nothing on it, and the bars take a tap all the while (`first-outline.spec.ts`, "a tap with nothing come of the page yet"). **The tapped line is marked at the tap** (the advisor's find in the film): the menu and a record's tabs took their mark only with the new page, up to 0.8 s later here; now they do as the phone's bar always did (`marked:`; `tap-feedback.spec.ts`, "is marked at the tap"). One gap is older and the same without this release: a mouse click in the 25 to 75 ms in which the browser takes its picture of the old page is lost (IDEAS, 25 Dec).
 

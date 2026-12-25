@@ -10,6 +10,7 @@ import {
   type SessionRole,
   storageStateFor,
   USERS,
+  withoutLiveUpdates,
 } from "./helpers";
 import { outlines, watchOutlines } from "./outlines";
 
@@ -116,6 +117,8 @@ test.describe("a tap with nothing come of the page yet", () => {
 
   test("the page left stays, a moment at most, and another tap goes through", async ({ page }) => {
     const held: Route[] = [];
+    // An alert re-reads the page: until that is in, the app doesn't know the next page's shape.
+    await withoutLiveUpdates(page);
     await page.route(
       (url) => url.pathname === "/tasks",
       (route) => {
@@ -170,7 +173,8 @@ test.describe("a tap with nothing come of the page yet", () => {
     await tab("today").click();
     await expect(page).toHaveURL(/\/today$/);
     await expect(title("Today")).toBeVisible();
-    for (const route of held) await route.abort().catch(() => undefined);
+    // Answered, not cut off: the app would load the page in full.
+    for (const route of held) await route.continue().catch(() => undefined);
   });
 });
 

@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, type Route, test, type TestInfo } from "@playwright/test";
 
-import { hideAndShow, hydrated } from "../helpers";
+import { hideAndShow, hydrated, withoutLiveUpdates } from "../helpers";
 import { outlines, watchOutlines } from "../outlines";
 import { HOME, justLooking } from "./role";
 import { otherErrors } from "./script-errors";
@@ -157,6 +157,8 @@ test.describe("on a very weak signal", () => {
     page,
   }, info) => {
     const to = TABS[ROLE]![0]!;
+    // An alert re-reads the page: until that is in, the app doesn't know the next page's shape.
+    await withoutLiveUpdates(page);
     await start(page);
     // The page and its outline are held from here on. Its shape is let through: before the app knows that, it
     // stays where it is until the server answers, as it always did.
