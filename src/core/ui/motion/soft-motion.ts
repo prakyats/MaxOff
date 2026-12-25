@@ -866,14 +866,15 @@ interface Room {
 }
 const rooms = new Map<Element, Room>();
 
-/** Where a window's parts stand. Only while none of them moves. */
-function partsOf(open: Element): Map<Element, Spot> {
+/** Where a window's parts stand. Only while none of them moves; `known`: what is new is read as one. */
+function partsOf(open: Element, known?: Map<Element, Spot>): Map<Element, Spot> {
   const parts = new Map<Element, Spot>();
   const queue: Element[] = [open];
   for (let part = queue.shift(); part !== undefined && parts.size < 160; part = queue.shift()) {
     const { left, top, width, height } = part.getBoundingClientRect();
     if (width === 0 || height === 0) continue;
     parts.set(part, { left, top, width, height });
+    if (known !== undefined && !known.has(part)) continue;
     if (part === open || !part.matches(WHOLE)) queue.push(...part.children);
   }
   return parts;
@@ -934,7 +935,7 @@ function grow(open: Element, came: HTMLElement[]): void {
     // Its own look again, to be read.
     open.removeAttribute("data-growing");
   }
-  const parts = partsOf(open);
+  const parts = partsOf(open, seen);
   const was = seen.get(open);
   const is = parts.get(open);
   rooms.set(open, { parts, way: null });
