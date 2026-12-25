@@ -234,7 +234,7 @@ test("the browser's own second click of a tap on a tick's words is no second tap
   expect(await page.locator("#tick").isChecked()).toBe(true);
 });
 
-test("the second half of a double tap reaches no row of the page the first one opened", async ({
+test("the second half of a double tap reaches no row of the page the first one opened; a tap 0.4 s later does", async ({
   page,
 }) => {
   await ready(page, "/settings");
@@ -258,22 +258,28 @@ test("the second half of a double tap reaches no row of the page the first one o
     return at;
   });
   await expect(page).toHaveURL(/job-titles$/);
-  const reached = await page.evaluate((at) => {
-    const row = document.querySelector("#main")!;
-    let met = false;
-    row.addEventListener("click", () => (met = true), { once: true });
-    const click = new MouseEvent("click", {
-      bubbles: true,
-      cancelable: true,
-      detail: 2,
-      clientX: 102,
-      clientY: 301,
-    });
-    Object.defineProperty(click, "timeStamp", { value: at + 150 });
-    row.dispatchEvent(click);
-    return met;
-  }, first);
-  expect(reached).toBe(false);
+  const reached = (after: number) =>
+    page.evaluate((at) => {
+      const row = document.querySelector("#main")!;
+      let met = false;
+      const meet = () => (met = true);
+      row.addEventListener("click", meet);
+      const click = new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        detail: 2,
+        clientX: 102,
+        clientY: 301,
+      });
+      Object.defineProperty(click, "timeStamp", { value: at });
+      row.dispatchEvent(click);
+      row.removeEventListener("click", meet);
+      return met;
+    }, first + after);
+  // The same spot, a window still on its way out: only the time tells a double tap from a person's next tap.
+  await expect(page.locator('[data-slot="x-overlay"][data-state="closed"]')).toBeAttached();
+  expect(await reached(150), "0.15 s after the first").toBe(false);
+  expect(await reached(400), "0.4 s after the first").toBe(true);
 });
 
 test.describe("Crew", () => {
