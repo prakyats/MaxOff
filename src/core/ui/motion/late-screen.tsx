@@ -4,6 +4,8 @@ import { use } from "react";
 
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
+import { routeKey } from "./route-key";
+
 /**
  * How long the screen tapped from stays, under the progress bar, before an empty one takes its place. Nearly
  * always the new screen's own outline is there long before.
@@ -39,6 +41,11 @@ export function waitFor(screen: string): Promise<void> {
   return wait.over;
 }
 
+/** The address says the screen already: `at` is a path, or the one key a record's tabs share. */
+export function isAt(at: string, path: string = window.location.pathname): boolean {
+  return at === path || at === routeKey(path);
+}
+
 /** The screen is there: the others wait anew next time. Its own stays, or an empty one drawn again would wait again. */
 export function forgetWaits(but?: string): void {
   for (const at of waits.keys()) if (at !== but) waits.delete(at);
@@ -51,7 +58,10 @@ export function forgetWaits(but?: string): void {
  * offers Retry, for as long as it stands (`nav-progress.tsx`).
  */
 export function LateScreen({ at }: { at: string }) {
-  use(waitFor(at));
+  const wait = waitFor(at);
+  // Only on the way there: a Back has moved the address already, and the page left would stand under the
+  // other one's, with nothing to say so, and take a second tap on its back control for another step.
+  if (!isAt(at)) use(wait);
   return (
     <div
       role="status"

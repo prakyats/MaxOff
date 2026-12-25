@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { forgetWaits, LATE_SCREEN_AFTER_MS, LATE_SCREEN_AFTER_TRIES, waitFor } from "./late-screen";
+import {
+  forgetWaits,
+  isAt,
+  LATE_SCREEN_AFTER_MS,
+  LATE_SCREEN_AFTER_TRIES,
+  waitFor,
+} from "./late-screen";
 
 /** Whether it is over yet, once everything that is due has run. */
 async function over(wait: Promise<void>): Promise<boolean> {
@@ -50,5 +56,13 @@ describe("the wait before an empty screen", () => {
     expect(await over(waitFor("/tasks/1"))).toBe(true);
     forgetWaits("/tasks/2");
     expect(await over(waitFor("/tasks/1"))).toBe(false);
+  });
+
+  it("is none on a Back: the address says the screen already, by its path or its tabs' one key", () => {
+    expect(isAt("/today", "/today")).toBe(true);
+    expect(isAt("/people/1", "/people/1/leave")).toBe(true);
+    expect(isAt("/people/1/leave", "/people/1/leave")).toBe(true);
+    expect(isAt("/tasks", "/today")).toBe(false);
+    expect(isAt("/people/1/leave", "/people/1")).toBe(false);
   });
 });
