@@ -18,7 +18,7 @@ vi.mock("next/navigation", async (actual) => ({
 /**
  * What the loading screens say (24 Dec 2026, ARCHITECTURE §14.1). Every role's variant goes to everybody who
  * opens the address (`ByRole`), so an outline carries no word that only the Owner's page may say: money
- * above all. What is his alone is a grey bar (`GhostWords`).
+ * above all. What is the Owner's alone is a grey bar (`GhostWords`).
  */
 const appDir = path.resolve(__dirname, "(main)/(app)");
 const files = readdirSync(appDir, { recursive: true, encoding: "utf8" }).filter(
