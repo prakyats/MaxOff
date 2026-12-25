@@ -429,6 +429,67 @@ test("a task's panel lists the hand-in's files by name, on Approvals and from To
   await clearApprovals();
 });
 
+test("a pasted Drive link is one line in that panel, on Approvals and from Today", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  const task = await makeTask("portraits at the library", [ids.anika], at(3, "18:00"));
+  await handedIn(info, task, "anika", "All of day one.");
+  await files(task, ids.anika, ["Contact sheet.pdf"]);
+  const [version] = await serviceSelect<{ id: string; org_id: string }>(
+    `task_submissions?task_id=eq.${task}&select=id,org_id`,
+  );
+  const now = systemClock().toISOString();
+  await serviceInsert("drive_links", {
+    org_id: version!.org_id,
+    task_id: task,
+    version: 1,
+    submission_id: version!.id,
+    pasted_by: ids.anika,
+    source_id: `panel-link-${task}`,
+    kind: "folder",
+    name: "Shoot day 1",
+    state: "partly",
+    started_at: now,
+    started_by: ids.anika,
+    done_at: now,
+    account_sub: "e2e-account",
+    drive_id: "e2e-shoot-day-1",
+    drive_name: "v1 - Shoot day 1",
+    files_total: 121,
+    files_copied: 118,
+    files_refused: 3,
+    files_handed_in: 118,
+    next_at: null,
+  });
+
+  const shows = async () => {
+    const sheet = reviewSheet(page);
+    await expect(sheet).toContainText("Files · 119");
+    const line = sheet.getByRole("link", { name: "Shoot day 1" });
+    await expect(line).toContainText("118 files · 3 not copied");
+    await expect(line).toHaveAttribute(
+      "href",
+      "https://drive.google.com/drive/folders/e2e-shoot-day-1",
+    );
+    await expect(sheet.getByRole("link", { name: "Contact sheet.pdf" })).toBeVisible();
+    await expectNoHorizontalScroll(page);
+  };
+  const open = (row: Locator) => row.locator('[data-slot="approval-row-open"]');
+  await openApprovals(page, info);
+  await tapAndBack(
+    page,
+    open(rowsOf(page, "tasks").filter({ hasText: "portraits at the library" })),
+    { sheet: reviewSheet(page), shows },
+  );
+  await openToday(page, info);
+  await tapAndBack(page, open(approvalRow(page, "portraits at the library")), {
+    sheet: reviewSheet(page),
+    shows,
+  });
+  await clearApprovals();
+});
+
 test("a mouse passing over a row asks for nothing; one that rests there reads its files, once", async ({
   page,
 }, info) => {

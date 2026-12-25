@@ -668,7 +668,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "See what was handed in with a task and open it in the studio's Drive.",
           blocks: [
             text(
-              'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. A task waiting for you lists them by name on Approvals and Today too, what came by the upload link included: tap its line, then a file to open it in Drive. "Version 1 · Sent back" opens an earlier version: its files, who sent by the link, and why it went back.',
+              'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. A task waiting for you lists them by name on Approvals and Today too, what came by the upload link included, and a pasted Drive link as one line with how many files it holds: tap its line, then a file to open it in Drive. "Version 1 · Sent back" opens an earlier version: its files, who sent by the link, and why it went back.',
             ),
             steps(
               "Open the task.",
@@ -988,7 +988,7 @@ export const OWNER_GUIDE: Guide = {
               "A toast appears with Undo. You have 6 seconds to take it back. Expenses, extra work and leaving early are decided at once, without one.",
             ),
             note(
-              'Opened, attendance shows the person\'s week and comp leave, with "Correct…"; leave and expenses have "Reject…"; a task lists the files handed in by name (tap one to open it in Drive; files sent through an upload link are on the task itself), with "Open the task" and "Request changes…". For attendance, leave and tasks, Approve closes the panel with the same 6-second Undo.',
+              'Opened, attendance shows the person\'s week and comp leave, with "Correct…"; leave and expenses have "Reject…"; a task lists the files handed in by name, a pasted Drive link as one line with its number of files (tap one to open it in Drive; files sent through an upload link are on the task itself), with "Open the task" and "Request changes…". For attendance, leave and tasks, Approve closes the panel with the same 6-second Undo.',
             ),
             note(
               'If a task\'s panel says "Couldn\'t load the files.", the signal dropped: tap "Try again". You can still decide.',
