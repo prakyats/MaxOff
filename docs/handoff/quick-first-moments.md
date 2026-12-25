@@ -2,7 +2,7 @@
 
 Branch `quick-first-moments`, for **v4.32.0**, on `main` with v4.31.0 (Smooth movement); built and measured on v4.22.1's end `d8e3e409`. **No migration, no permission, no new words.** Its own small release.
 
-**Built and taken out again: the page left stays up to 0.8 s (25 Dec).** Instead of the empty "Loading" the page tapped from stood under the progress bar until the next one's outline came. It looked calmer (films in `maxoff_data` 2026-12-25-quick-first-moments), but address and page then differ for that time: Back right after a save, a phone's Back on the home page, More opened meanwhile. With the owner's yes to the film it can be a version of its own (IDEAS). So a tap inside the app to a page of which nothing was fetched ahead shows the empty "Loading" first, as on `main`; the numbers for such taps in the table below were measured with the wait and no longer hold.
+**Built and taken out again: the page left stays up to 0.8 s (25 Dec).** Instead of the empty "Loading" the page tapped from stood under the progress bar until the next one's outline came. It looked calmer (films in `maxoff_data` 2026-12-25-quick-first-moments), but address and page then differ for that time: Back right after a save, a phone's Back on the home page, More opened meanwhile. With the owner's yes to the film it can be a version of its own (IDEAS). So a tap inside the app to a page of which nothing was fetched ahead shows the empty "Loading" first, as on `main`.
 
 **The tapped line is marked at the tap** (the advisor's find in the film): the menu and a record's tabs took their mark only with the new page; now they do as the phone's bar always did (`marked:`; `tap-feedback.spec.ts`, "is marked at the tap"). One gap is older and the same without this release: a mouse click in the 25 to 75 ms in which the browser takes its picture of the old page is lost (IDEAS, 25 Dec).
 
@@ -30,7 +30,8 @@ Branch `quick-first-moments`, for **v4.32.0**, on `main` with v4.31.0 (Smooth mo
 | | Before | After |
 |---|---|---|
 | Cold opening, 48 screens, the line pausing 60 ms: bare "Loading" | 144 of 144 | 0 of 144 |
-| 37 taps never fetched ahead, 1280 and 390: the page's own outline (middle) | 386 ms | 114 ms (54 to 147); 125 in a later round with the boundary, and side by side no difference |
+| 37 taps never fetched ahead: the page's own outline (middle) | 386 ms | 114 ms with the wait that is out again; not measured without it: the empty "Loading" stands first there, as before |
+| The phone's tabs one after the other with an alert in between, then Back (480 moves each, 26 Dec), every answer 0 / 400 / 800 / 2,000 ms late: the page is there (middle) | 61 / 285 / 473 / 1,068 ms | 63 / 330 / 474 / 1,062 ms; the longest 536 / 849 / 1,214 / 2,386 (before 574 / 806 / 1,181 / 2,379); marked within 8 ms on both; none stays |
 | The page itself (middle) | 441 ms | 410 ms; up to 370 sooner |
 | First bytes; the answer, gzip | 190 to 226 ms | within 11 ms; at most 2.7 KB more |
 
@@ -44,6 +45,9 @@ An old address that only redirects (a client's Activity, Projects, Brand; Stage 
 
 ## The independent reader (24 Dec)
 No permission fault. Six smaller points, all mended: the stand-in buttons above; topic, section and report names travelled as React keys (now by place); a person's alerts could count as read before "No access" (`PersonReceipt`); an empty box in an Admin's person header; the order of the link to Settings; and what the server really sends to an Admin and the Crew is checked in the browser too (`role-frames`), since the unit test reads only the drawn page. Help texts travel to both the Owner and Admins (People, Clients, All deliverables): plain sentences, left. The grey bars break into as many lines as the words at 360 to 1280 px (measured on the real pages); one title of an Admin's guide, far down the page at 390 px, takes a line more.
+
+**The press on People (`tap-feedback` 330, on `main` too):** a press on a piece React has not taken over yet makes it do so there and then, all of the
+list. Traced on v4.29.0, v4.31.0 and here alike: 80 to 200 ms in the press's own turn. The test pressed before that; it waits until the piece works now.
 
 ## Tests
 `first-outline`, `role-frames` (new), `pre-hydration` (⋯), `today-calm` ("long lists": the bar first), `loading-routes.test` (no outline around another page, none that waits), `by-role.test`, `outline-words.test`; `quick-tap` ("a task that is gone", "another of its tabs", "not theirs") and `loading-routes.test` hold the boundary; `motion` ("still being read again") the place at a Back.
