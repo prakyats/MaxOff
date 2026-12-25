@@ -24,6 +24,7 @@ type Body = {
   name: string;
   size: number;
   fileId?: string;
+  askedMsAgo?: number;
   sessionGone?: boolean;
   reason?: string;
 };
@@ -50,6 +51,8 @@ const world = {
   hangs: null as string | null,
   hashed: 0,
   cancelled: 499,
+  /** MaxOff's next answer about this file is lost on the way. */
+  lost: null as string | null,
   /** Starts asked for. */
   starts: 0,
   next: 0,
@@ -70,6 +73,8 @@ function answerStart(body: Body): Result<unknown> {
   if (world.rows.find((one) => one.id === body.fileId)?.state === "left_out")
     return ok({ kind: "refused", refused: "left_out" });
   const like = world.rows.filter((one) => one.name === body.name && one.size === body.size);
+  if (body.askedMsAgo !== undefined && like.at(-1)?.state === "left_out")
+    return ok({ kind: "refused", refused: "left_out" });
   const done = like.find((one) => one.state === "done");
   if (done) return ok({ kind: "already_added", fileId: done.id, version: 1 });
   let file = like.findLast((one) => one.state === "uploading" || one.state === "failed");
@@ -133,6 +138,10 @@ vi.mock("@/core/http/background", () => ({
     if (path === "/api/handin/start") {
       const answer = answerStart(body);
       await world.answers;
+      if (body.name === world.lost) {
+        world.lost = null;
+        return { ok: false, error: { code: "INTERNAL", message: "" } };
+      }
       return answer;
     }
     const file = world.rows.find((one) => one.id === body.fileId);
@@ -232,6 +241,7 @@ beforeEach(() => {
     who: "rohan",
     noEnds: false,
     hangs: null,
+    lost: null,
     hashed: 0,
     cancelled: 499,
   });
@@ -518,6 +528,34 @@ describe("sending files to a task", () => {
     // Picked again after all: a new file, on its way like any other.
     addFiles(adding(), [photo("draft.mp4")], nothing);
     await until("in", () => status("draft.mp4") === "in");
+  });
+
+  it("left out by somebody else, and MaxOff's answer about it was lost: it goes at once, never a new file", async () => {
+    // Google takes nothing for now, so everything else waits without asking MaxOff.
+    world.busy = true;
+    world.lost = "draft.mp4";
+    const go = hold("answers");
+    addFiles(adding(), [photo("draft.mp4"), photo("final.mp4")], nothing);
+    await until("MaxOff has both", () => world.rows.length === 2);
+    leaveOut("draft.mp4");
+    go();
+    // Long before Google is asked again (30 seconds at the least).
+    let waited = 0;
+    await until(
+      "gone here",
+      () => {
+        waited += 100;
+        return status("draft.mp4") === null;
+      },
+      100,
+    );
+    expect(waited).toBeLessThan(20_000);
+    world.busy = false;
+    await until("the other is in", () => status("final.mp4") === "in", 1000);
+    expect(world.rows.map((one) => [one.name, one.state])).toEqual([
+      ["draft.mp4", "left_out"],
+      ["final.mp4", "done"],
+    ]);
   });
 
   it.each(["waits for Google", "is sent"])(

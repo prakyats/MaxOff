@@ -95,11 +95,13 @@ export function startEngine(adding: Adding): UploadEngine {
     // Mark done waits for what MaxOff knows is on its way.
     askAgain: true,
     openSession: async (item, context): Promise<OpenedSession | SessionRefusal> => {
-      // Nothing more could start a moment ago: this one waits too, without asking.
-      const why = hold.reason();
-      if (why && !(why === "six_at_once" && isKnown(item.key))) return waits(item, why);
       const file = adding.files.get(item.key);
       const before = firstAsked.get(item);
+      const unheard = before !== undefined && !file?.id;
+      // Nothing more could start a moment ago: this one waits too, without asking. Not one whose answer was lost: it has
+      // a row at MaxOff that this page can't tell from another, and that may have been left out meanwhile.
+      const why = hold.reason();
+      if (why && !unheard && !(why === "six_at_once" && isKnown(item.key))) return waits(item, why);
       if (before === undefined) firstAsked.set(item, performance.now());
       const result = await answered<StartAnswer>("/api/handin/start", {
         viewerId,
@@ -112,10 +114,7 @@ export function startEngine(adding: Adding): UploadEngine {
         ...(context?.sessionGone ? { sessionGone: true } : {}),
         // The file this carries on with: somebody may have left it out while it was sent, or waited.
         ...(file?.id ? { fileId: file.id } : {}),
-        // Without an answer its row isn't known here, and it may have been left out as well.
-        ...(before !== undefined && !file?.id
-          ? { askedMsAgo: Math.round(performance.now() - before) }
-          : {}),
+        ...(unheard ? { askedMsAgo: Math.round(performance.now() - before) } : {}),
       });
       // Stopped and picked again since: this answers the pick before, and the new one asks for itself.
       if (adding.items.get(item.key) !== item) return { refused: "left_out" };
