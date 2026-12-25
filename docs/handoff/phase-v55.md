@@ -8,6 +8,9 @@ One branch name for the whole of v5.5, because `phase-v55-maxoff-staging…` is 
 | c1. One Uploads place | One card and one button on a task for every way of adding files | its own branch, `uploads-one-place` |
 | c2. Pasted Drive links and the copy | A folder or file shared by link is copied into the task's folder by Google itself | database, copier and actions built (local, on both of the above); the screens come after c1; see the last part here |
 
+
+**25 Dec 2026, pasted links joined with main v4.28.0:** migrations `20261225200000`, `201000`, `202000`. Taps answer through `answered`, the page is read again by `useOwnReread`, `app.eod_report_payload` stands on v7.2's body (a cleared Late is no Late), laptop heights are `--button-h`, page lists made anew. Next: `main` once more after v4.30.0 (its Drive commits are these same ones: take main's), whole check, `pnpm inventory`, browser files, then the head to the advisor.
+
 ## What is built
 - Migration `20261223021000_drive_two_google_apps`, pgTAP 211: `drive_account.oauth_app`, `drive_account.grant_ends_at`, a second signature of `drive_connect_complete`, `drive_status()` with both.
 - `core/drive`: two optional settings (`env.ts`), the sign-in through the studio's own app once they are there (`connect.ts`), the renewal by the issuing app (`server.ts`), what Settings offers (`status.ts`, `connectionView`).

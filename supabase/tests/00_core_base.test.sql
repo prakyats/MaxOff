@@ -247,9 +247,6 @@ insert into app_internal values
   -- v6.5: the day someone on leave is back (migration v65_team_view_reads, pgTAP 192), read by
   -- member_people_glance() only, as app.leave_covering
   ('member_back_on'),
-  -- v5.5 (ADR-0020): the shared half of drive_connect_complete's two signatures, which run as its owner
-  -- (migration drive_two_google_apps, pgTAP 211)
-  ('drive_connect_store'),
   -- v5.5 "One Uploads place" (migration uploads_one_place, pgTAP 210): the one rule for who may add files
   -- and which way, who acts on a file, what Mark done waits for, and what came by the upload link (it
   -- holds outside people's names, so only handin_versions asks it, for the task's Admins)
