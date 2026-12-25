@@ -38,7 +38,7 @@ function shuffled<T>(items: T[]): T[] {
  * Returns a stop, for the tests.
  */
 export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): () => void {
-  const held: Opening[] = [];
+  const held: Omit<Opening, "device">[] = [];
 
   const send = quietly(() => {
     if (held.length === 0) return;
@@ -53,7 +53,9 @@ export function startScreenSpeed<Scope>(sdk: SpeedSdk<Scope>, version: string): 
   });
 
   return watchOpenings({
-    take(opening) {
+    // Phones only: the figures here are judged against each other from release to release.
+    take({ device, ...opening }) {
+      if (device !== "phone") return;
       held.push(opening);
       if (held.length >= HELD_OPENS) send();
     },

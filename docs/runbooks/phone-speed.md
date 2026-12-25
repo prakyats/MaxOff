@@ -76,6 +76,10 @@ answered, counted by day, version and screen, kept 30 days, with nothing that sa
 §18.4, DATA-MODEL §9.z). It needs no key. The Owner's page for it is **Reports → App speed**
 (`/reports/speed`). A new screen that more than one person can open needs a name there (`SCREEN_NAMES`; a unit test asks for it). The two should agree on first answers: the same taps are behind both.
 
+**Laptops are counted there too** (owner 24 Dec 2026), in a list of their own; Sentry still hears of phones only. A laptop here
+is a device with a mouse or a trackpad, whatever its window's width. Tablets are not counted. **Phones and laptops are never added
+together**, not even to reach 20 openings: compare a list only with itself. A laptop sends when another tab or window covers MaxOff, and when the page is closed or reloaded.
+
 **"In the last 7 days"** on a line or in its panel is every version of those days together, shown while no release has 20 openings
 of that screen. It can hide that the newest release is slower: never judge a release by it.
 
@@ -93,7 +97,7 @@ judge a rollback in Sentry, version against version.
 
 ## When something looks wrong
 
-- **No times at all:** they are sent when the app is **put away**, not as screens open, and by phones only. Open MaxOff
+- **No times at all:** they are sent when the app is **put away**, not as screens open, and to Sentry by phones only. Open MaxOff
   on a phone, tap two tabs, switch to another app, wait a minute. In DevTools (phone view, touch) the request goes to
   Sentry's ingest host as the tab is hidden.
 - **Any label beyond the four, or a screen with an id in it:** a bug, and the first thing to fix (invariant: no person

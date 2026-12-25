@@ -1,6 +1,6 @@
 # smooth-motion (24-25 Dec 2026)
 
-Base: `main` 15565a14 (v4.29.0). The Owner's order: smooth movement between every two states, no page changed.
+v4.31.0. Base: v4.30.0 (7331ac55). The Owner's order: smooth movement between every two states, no page changed.
 
 - **Where:** `src/core/ui/motion/soft-motion.ts` (the whole of it, loaded once the page is idle by `RouteTransition`),
   `blend.ts` (what of a page comes in and what stands still), `values.ts` + the `--motion-*` tokens, `src/app/(main)/motion.css`. The task's outline: `tapped-title.tsx`, `task-page-skeleton.tsx`.

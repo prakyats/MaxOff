@@ -11,8 +11,8 @@ import { SPEED_DESCRIPTION } from "../copy";
 export const metadata: Metadata = { title: "App speed" };
 
 /**
- * App speed (owner 23 Dec 2026): how fast each screen opens on the team's phones, the answer first. The
- * Owner's (`reports.all`; the one read, `app_speed_recent()`, refuses anyone else too).
+ * App speed (owner 23 Dec 2026): how fast each screen opens on the team's phones and laptops, the answer
+ * first. The Owner's (`reports.all`; the one read, `app_speed_devices()`, refuses anyone else too).
  */
 export default async function AppSpeedPage() {
   const read = getAppSpeed();

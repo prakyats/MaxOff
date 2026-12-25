@@ -31,5 +31,5 @@ None added: the page's one read is `app_speed_recent()` in place of `app_speed()
 ## State (25 Dec 2026)
 - On `main` f39204926 (v4.27.0), one commit. The lists of `e2e/inventory/` were written on it; nothing is called gone. Its own part of them is in the App speed topic of the Owner's Help: one "Good to know" line reworded, one new.
 - The unit test `tests/page-inventory.test.ts` counts Help's topics in the lists, so after a merge of `main` write them (`pnpm db:reset && pnpm inventory`) before `pnpm check`.
-- Walk: `e2e/walks/app-speed-days.walk.ts`, tried on the local stack as the Owner, an Admin and the Crew.
+- Walk: `e2e/walks/app-speed-days.walk.ts` (since v4.30.0 `app-speed-laptops.walk.ts`), tried on the local stack as the Owner, an Admin and the Crew.
 - Next: push on the advisor's word, the pull request's one full run, the scripted walk on the preview (the Owner, laptop and 375 px), the speed probe of `/reports/speed`, the Owner's walk.

@@ -26,7 +26,7 @@ export const PRIVACY_NOTICE_SECTIONS: readonly NoticeSection[] = [
       "Your tasks, notes, chat and the files you hand in.",
       "When you sign in, with which browser, and your internet address in scrambled form.",
       "The devices that get your notifications.",
-      "How long a screen takes to open on your phone. Never which record, or whose phone.",
+      "How long a screen takes to open on your phone or laptop. Never which record, or whose device.",
       "When something breaks: a report with your member number, not your name.",
     ],
   },

@@ -116,6 +116,8 @@ insert into api_public values
   ('month_saved_report'), ('app_speed_add'), ('app_speed'),
   -- The same with the last 7 days (24 Dec 2026; reports.all).
   ('app_speed_recent'),
+  -- The same for laptops, both in one read (24 Dec 2026).
+  ('app_speed_add_laptop'), ('app_speed_devices'),
   -- The calm Settings (read on 23 Dec 2026): the emails the daily limit held back, counts only, the Owner's
   -- (settings.manage); an Admin gets no row, Crew are refused.
   ('emails_held_back'),
@@ -156,8 +158,8 @@ insert into api_only values
   ('my_undated_deliverables'), ('report_my_admin_facts'), ('report_my_client_board'), ('upload_card'),
   ('upload_files_received'), ('upload_link_create'), ('upload_link_renew'), ('upload_link_secret'),
   ('upload_link_stop'), ('upload_uploader_erase_network'), ('upload_uploader_files'),
-  -- 23 and 24 Dec 2026 (asserted by pgTAP 233, 234 and 261): the count of how fast screens open.
-  ('app_speed_add'), ('app_speed'), ('app_speed_recent');
+  -- 23 and 24 Dec 2026 (asserted by pgTAP 233, 234, 260 and 261): the count of how fast screens open.
+  ('app_speed_add'), ('app_speed'), ('app_speed_recent'), ('app_speed_add_laptop'), ('app_speed_devices');
 
 select is(
   (select coalesce(array_agg(signature order by signature), '{}') from definer_fn

@@ -630,16 +630,16 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/speed",
     marker: 'data-slot="loading-app-speed"',
-    hold: "/rest/v1/rpc/app_speed_recent",
+    hold: "/rest/v1/rpc/app_speed_devices",
     fixture: "app speed",
     trace: {
       "the first screen": {
-        held: '[data-slot="loading-app-speed"] li:first-child',
-        settled: '[data-slot="speed-screens"] li:first-child',
+        held: '[data-slot="loading-app-speed"] > :nth-child(2) li:first-child',
+        settled: '[data-slot="app-speed"] > :nth-child(2) li:first-child',
       },
       "the third screen": {
-        held: '[data-slot="loading-app-speed"] li:nth-child(3)',
-        settled: '[data-slot="speed-screens"] li:nth-child(3)',
+        held: '[data-slot="loading-app-speed"] > :nth-child(2) li:nth-child(3)',
+        settled: '[data-slot="app-speed"] > :nth-child(2) li:nth-child(3)',
       },
     },
   },

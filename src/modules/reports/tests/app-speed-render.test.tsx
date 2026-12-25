@@ -27,17 +27,30 @@ const screen = (over: Partial<SpeedScreen> = {}): SpeedScreen => ({
   days: Array.from({ length: 14 }, () => 190),
   ...over,
 });
-const text = (screens: SpeedScreen[]) =>
-  renderToStaticMarkup(<AppSpeedReport speed={{ all: null, screens }} today={TODAY} />).replace(
-    /<[^>]+>/g,
-    " ",
-  );
+const text = (screens: SpeedScreen[], laptops: SpeedScreen[] = []) =>
+  renderToStaticMarkup(
+    <AppSpeedReport
+      speed={{ phones: { all: null, screens }, laptops: { all: null, screens: laptops } }}
+      today={TODAY}
+    />,
+  ).replace(/<[^>]+>/g, " ");
 
 describe("App speed, drawn", () => {
   it("says there are no timings yet, and when there will be", () => {
     const html = text([]);
-    expect(html).toContain("No timings yet");
+    expect(html.match(/No timings yet/g)).toHaveLength(1);
+    expect(html).toContain("The team’s phones and laptops send their times");
     expect(html).toContain("opened 20 times in the last 7 days.");
+  });
+
+  it("keeps phones and laptops apart, and says so in the one that has nothing yet", () => {
+    const only = text([], [screen()]);
+    expect(only).toContain("The team’s phones send their times");
+    expect(only).not.toContain("The team’s laptops send their times");
+    expect(only.indexOf("Phones")).toBeLessThan(only.indexOf("Laptops"));
+    const both = text([screen()], [screen({ ms: 110 })]);
+    expect(both).not.toContain("No timings yet");
+    expect(both).toMatch(/Phones .*190 ms.* Laptops .*110 ms/);
   });
 
   it("says a screen's first release has nothing before it, and draws no change", () => {
