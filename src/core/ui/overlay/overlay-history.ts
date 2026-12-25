@@ -620,10 +620,15 @@ const onceLanded = createAfterBackOut({
  * Only for the app's own step, off a closed layer's entry. `closeOverlaysThen`'s is the answer to a tap
  * already (a link in a sheet): a second tap on that link is never a second move.
  */
-const onLinkTap = createHeldTap({
-  landing: () => landing()?.callers === false && !document.documentElement.hasAttribute(HELD_BACK),
+const holdLinkTap = createHeldTap({
+  landing: () => landing()?.callers === false,
   landed: onceLanded,
 });
+
+function onLinkTap(event: MouseEvent): void {
+  // The second half of a double tap is nobody's tap (`soft-motion.ts`).
+  if (!document.documentElement.hasAttribute(HELD_BACK)) holdLinkTap(event);
+}
 
 function onEveryPopState(callback: () => void): () => void {
   const listener = () => callback();

@@ -1355,6 +1355,9 @@ test.describe("a tap in the moment after a layer closes", () => {
     await step.hold();
     await form.getByRole("button", { name: "Cancel" }).click();
     await expect(form).toBeHidden();
+    // A tap of its own: on a phone Cancel lies right over the bar's Tasks, and a second press on the same spot
+    // within a quarter of a second is a double tap's (`soft-motion.ts`). The step back stays on its way.
+    await page.waitForTimeout(300);
     return { add, form, landed: step.landed };
   }
 
