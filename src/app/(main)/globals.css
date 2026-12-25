@@ -13,6 +13,9 @@
   initial-value: 184px;
 }
 /* Soft, the laptop's look: the few shared parts that change shape, not only value. The same rule as soft.css. */
+/* The line of the menu or the tab that is on: the one tapped, from the tap on, while its page is on its way
+   (`data-nav-target`, §14.2 i); else the one of the page shown. The page left may stay a moment (§14.1). */
+@custom-variant marked (&:is([data-nav-target], [aria-current="page"]:not(nav:has([data-nav-target]) *)));
 @custom-variant soft {
   @media (width > 48rem) and (hover: hover) and (pointer: fine) {
     html[data-look="soft"] & {

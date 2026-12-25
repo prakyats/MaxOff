@@ -397,6 +397,78 @@ test.describe("navigation shows it is on its way", () => {
     await expect(tap).not.toHaveAttribute("data-nav-target");
   });
 
+  // The page left may stay a moment (`late-screen.tsx`): the tapped line says at once where one is going.
+  test("the menu's tapped line is marked at the tap, the page left still there", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "the menu is the laptop's");
+    const slow = await holdScreen(page, "/tasks");
+    await page.goto("/today");
+    await hydrated(page);
+    const line = (key: string) => page.locator(`[data-slot="sidebar"] [data-nav="${key}"]`);
+    const look = (key: string) =>
+      line(key).evaluate((node) => {
+        const { backgroundColor, backgroundImage, fontWeight, boxShadow } = getComputedStyle(node);
+        return JSON.stringify({ backgroundColor, backgroundImage, fontWeight, boxShadow });
+      });
+    const [marked, plain] = [await look("today"), await look("tasks")];
+    expect(marked).not.toBe(plain);
+    await line("tasks").click();
+    // Away from the line, which has a look of its own under the mouse.
+    await page.mouse.move(700, 500);
+    await expect.poll(() => look("tasks"), { timeout: 500 }).toBe(marked);
+    await expect.poll(() => look("today")).toBe(plain);
+    await expect(pageHeader(page)).toContainText("Today");
+    await slow.release();
+    await expect(pageHeader(page).getByRole("heading", { name: "Tasks" })).toBeVisible();
+    await expect(html(page)).not.toHaveAttribute("data-nav-pending");
+    expect(await look("tasks")).toBe(marked);
+    expect(await look("today")).toBe(plain);
+  });
+
+  for (const width of [375, 1280]) {
+    test(`a record's tapped tab is marked at the tap, its plate goes once (${width} px)`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile !== width < 768, "each on its own kind of device");
+      await page.setViewportSize({ width, height: 812 });
+      const path = `/people/${await memberIdOf(USERS.staff.email)}`;
+      const slow = await holdScreen(page, `${path}/leave`);
+      await page.goto(path);
+      await hydrated(page);
+      await expect(html(page)).toHaveAttribute("data-motion", "ready");
+      const tabs = page.locator('[data-slot="person-tabs"]');
+      const tab = (name: string) => tabs.getByRole("link", { name, exact: true });
+      const fill = (name: string) =>
+        tab(name).evaluate((node) => getComputedStyle(node).backgroundColor);
+      const [marked, plain] = [await fill("Profile"), await fill("Leave")];
+      expect(marked).not.toBe(plain);
+      await tabs.evaluate((bar) => {
+        const glides: string[] = [];
+        Object.assign(window, { __glides: glides });
+        new MutationObserver((records) => {
+          // One glide writes it twice, in one go.
+          for (const target of new Set(records.map((record) => record.target as Element)))
+            if (target.getAttribute("data-plate") === "") glides.push(target.textContent ?? "");
+        }).observe(bar, { subtree: true, attributes: true, attributeFilter: ["data-plate"] });
+      });
+      await tab("Leave").click();
+      if (!isMobile) await page.mouse.move(700, 700);
+      await expect.poll(() => fill("Leave"), { timeout: 1_000 }).toBe(marked);
+      expect(await fill("Profile")).toBe(plain);
+      await expect(tab("Leave")).toHaveAttribute("data-nav-target");
+      await slow.release();
+      await expect(tab("Leave")).toHaveAttribute("aria-current", "page");
+      await expect(html(page)).not.toHaveAttribute("data-nav-pending");
+      expect(await fill("Leave")).toBe(marked);
+      expect(
+        await page.evaluate(() => (window as unknown as { __glides: string[] }).__glides),
+      ).toEqual(["Leave"]);
+    });
+  }
+
   test("a sidebar link starts it too", async ({ page, isMobile }) => {
     test.skip(isMobile, "the sidebar is the desktop's");
     const slow = await holdScreen(page, "/people");
