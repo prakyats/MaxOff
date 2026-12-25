@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { cn } from "@/core/lib/utils";
 import {
@@ -52,6 +52,14 @@ export function ReviewSheet({
     () => "bottom" as const,
   );
   const bottom = side === "bottom";
+  // On its way out it still says what it was about: its owner has let go of that already.
+  const [said, setSaid] = useState(description);
+  if (open && said !== description) setSaid(description);
+  const under = open ? description : said;
+  // And its foot keeps its room: without the buttons' own the body took it, and they dropped 24 px.
+  const [footed, setFooted] = useState(Boolean(actions));
+  if (open && footed !== Boolean(actions)) setFooted(Boolean(actions));
+  const foot = open ? Boolean(actions) : footed;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -71,14 +79,14 @@ export function ReviewSheet({
         ) : null}
         <SheetHeader className={cn("pr-12", bottom && "soft:pb-0 pt-3 pb-0")}>
           <SheetTitle>{title}</SheetTitle>
-          <SheetDescription className={description ? undefined : "sr-only"}>
-            {description ?? "Details and actions"}
+          <SheetDescription className={under ? undefined : "sr-only"}>
+            {under ?? "Details and actions"}
           </SheetDescription>
         </SheetHeader>
         <div
           data-slot="review-sheet-body"
           // Soft: the panel ends with what it holds, so without a foot the body keeps the edge clear.
-          className={cn("px-(--sheet-p) text-sm", !actions && "soft:pb-(--sheet-p)")}
+          className={cn("px-(--sheet-p) text-sm", !foot && "soft:pb-(--sheet-p)")}
         >
           {children}
         </div>

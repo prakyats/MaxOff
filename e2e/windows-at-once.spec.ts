@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 
 import { addISTDays, istInstant, todayIST } from "../src/core/time";
 import { nextStartable } from "../src/modules/client-work/domain/periods";
@@ -193,6 +193,27 @@ async function noTapFetches(
   // Only its own requests count: a live update from whatever runs beside it reads the screen again, and its links'
   // files come ahead with that.
   await withoutLiveUpdates(page);
+  // The menu's pages are read ahead, with their files, after the page stands and again half a second after an
+  // action (Copy invite link): over before a tap is counted, or the tap is told for them (25 Dec 2026).
+  let last = 0;
+  const reading = new Set<Request>();
+  page.on("request", (request) => {
+    if (request.resourceType() !== "fetch") return;
+    reading.add(request);
+    last = performance.now();
+  });
+  for (const over of ["requestfinished", "requestfailed"] as const) {
+    page.on(over as "requestfinished", (request) => {
+      if (reading.delete(request)) last = performance.now();
+    });
+  }
+  const quiet = () =>
+    expect
+      .poll(() => reading.size === 0 && performance.now() - last > 700, {
+        message: "nothing is being read ahead",
+        timeout: 10_000,
+      })
+      .toBe(true);
   await open(page, path);
   const asked: string[] = [];
   page.on("request", (request) => {
@@ -203,6 +224,7 @@ async function noTapFetches(
       ? page.locator('[data-slot="item-more"]')
       : page.getByRole("button", { name: more }).first();
   const under = await page.locator('[role="dialog"], [role="alertdialog"]').count();
+  await quiet();
   await opener.click();
   await expect(page.getByRole("menuitem").first()).toBeVisible();
   // A new line is a new window to make ready: it belongs in the list, or in `NO_WINDOW`.
@@ -210,7 +232,10 @@ async function noTapFetches(
   expect(lines.filter((line) => !NO_WINDOW.test(line))).toEqual([...inPlace, ...windows]);
   for (const [at, line] of windows.entries()) {
     await test.step(line, async () => {
-      if (at > 0) await opener.click();
+      if (at > 0) {
+        await quiet();
+        await opener.click();
+      }
       const target = page.getByRole("menuitem", { name: line, exact: true });
       await expect(target).toBeVisible();
       asked.length = 0;

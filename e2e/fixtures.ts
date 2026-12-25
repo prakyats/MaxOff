@@ -44,7 +44,10 @@ function watchPrimaries() {
       ...document.querySelectorAll(
         '[data-variant="primary"], [data-variant="danger"], [data-variant="approve"], [data-variant="strong"]',
       ),
-    ].filter(visible);
+    ]
+      .filter(visible)
+      // The picture of a window that has left (`soft-motion.ts`): inert, it holds no button to press.
+      .filter((button) => button.closest("[data-leaving]") === null);
     const byLayer = new Map<string, { primary: string[]; strong: string[] }>();
     for (const button of solids) {
       const layer = layerOf(button);

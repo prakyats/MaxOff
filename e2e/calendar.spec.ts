@@ -3581,6 +3581,8 @@ function tintOf(colour: string): number {
  * together. Returns how many rows it found.
  */
 async function expectToolbar(page: Page, label: string): Promise<number> {
+  // Measured standing still: the chosen view's plate glides to it.
+  await animationsSettled(page);
   const bar = await page.locator('[data-slot="calendar-controls"]:visible').evaluate((element) => {
     const box = (node: Element) => {
       const rect = node.getBoundingClientRect();
