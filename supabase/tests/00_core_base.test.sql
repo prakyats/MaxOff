@@ -266,7 +266,10 @@ insert into app_internal values
   -- it says whether somebody is on leave, so only the attendance functions ask, as app.leave_covering
   ('stay_plan_not_used'), ('stay_plan_rule'),
   -- what setting and moving one share; it trusts its caller
-  ('stay_plan_put');
+  ('stay_plan_put'),
+  -- App speed (migration app_speed_laptops, pgTAP 260): what the phones' and the laptops' functions share; they ask
+  -- who is calling, these trust them
+  ('app_speed_counted'), ('app_speed_of');
   -- 3c.1 (contract migration): attendance_logout and logout_not_recorded are gone with the 2.x gate.
 select is(
   (select count(*) from pg_proc p
@@ -287,7 +290,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 233::bigint,
+             and p.proname in (select name from app_internal)), 235::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

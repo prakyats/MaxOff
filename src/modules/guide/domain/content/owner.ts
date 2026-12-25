@@ -1272,16 +1272,17 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-app-speed",
           title: "See how fast MaxOff opens",
-          summary: "Which screens are slow on the team's phones, against the release before.",
+          summary:
+            "Which screens are slow on the team's phones and laptops, against the release before.",
           blocks: [
             text(
-              "App speed says how long each screen takes to answer a tap on the team's phones. It measures MaxOff, never a person: only the screen, the time, the day and the version are kept, for 30 days. Nothing says whose phone it was, and screens only you open are not counted.",
+              "App speed says how long each screen takes to answer a tap or a click on the team's phones and laptops. It measures MaxOff, never a person: only the screen, the time, the day, the version and whether it was a phone or a laptop are kept, for 30 days. Nothing says whose it was, and screens only you open are not counted.",
             ),
             steps(
               "Open Reports, then App speed under More reports.",
-              'Read the answer at the top: "Calendar is slow", or "Every screen is fast". The limit is 300 ms, about a third of a second.',
-              'Under it, "All screens" together, then each screen, the slowest first: a bar with a mark at the limit, how it changed since the release before ("45 ms slower") and its typical time. Over the limit, the bar and the time are red.',
-              "Tap a screen for its panel: the time since the latest release, the time before it, and the last 14 days, a bar a day, with the limit as a dashed line.",
+              'Read the answer at the top: "Calendar is slow on phones", or "Every screen is fast". The limit is 300 ms, about a third of a second.',
+              'Under it, a list for Phones and one for Laptops: "All screens" together, then each screen, the slowest first: a bar with a mark at the limit, how it changed since the release before ("45 ms slower") and its typical time. Over the limit, the bar and the time are red.',
+              'Tap a screen for its panel ("Calendar, laptops"): the time since the latest release, the time before it, and the last 14 days, a bar a day, with the limit as a dashed line.',
             ),
             note(
               'A release needs 20 openings of a screen to have a time of its own. Until one has, as on a day with many releases, the screen shows the last 7 days, every version together. Its panel then says "In the last 7 days", and its line "last 7 days" beside screens with a release of their own. Such a time is never called faster or slower.',
@@ -1291,7 +1292,16 @@ export const OWNER_GUIDE: Guide = {
             ),
           ],
           link: { href: "/reports/speed", label: "Open App speed" },
-          keywords: ["speed", "slow", "fast", "loading", "phones", "release", "app speed"],
+          keywords: [
+            "speed",
+            "slow",
+            "fast",
+            "loading",
+            "phones",
+            "laptops",
+            "release",
+            "app speed",
+          ],
         },
         {
           id: "owner-morning-message",

@@ -968,7 +968,7 @@ title Your information
   text “Sign-ins: # year.” [privacy-notice] in a row
   text “Tasks and chat: # year.” [privacy-notice] in a row
 -- What we keep Your profile, attendance, leave, claims, tasks, chat and files.
-  text “How long a screen takes to open on your phone. Never which record, or whose phone.” [privacy-notice] in a row
+  text “How long a screen takes to open on your phone or laptop. Never which record, or whose device.” [privacy-notice] in a row
   text “Leave, comp leave, extra work and claims, with receipts.” [privacy-notice] in a row
   text “The devices that get your notifications.” [privacy-notice] in a row
   text “When something breaks: a report with your member number, not your name.” [privacy-notice] in a row

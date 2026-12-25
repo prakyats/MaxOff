@@ -26,22 +26,36 @@ test("from Reports: what is slow, each screen beside the release before, and its
   await page.locator('[data-slot="report-link"][href="/reports/speed"]').click();
   await expect(page).toHaveURL(/\/reports\/speed$/);
 
-  await expect(page.locator('[data-slot="speed-answer"]')).toContainText("Calendar");
-  await expect(page.locator('[data-slot="speed-answer"]')).toContainText("slow");
-  const row = (name: string) =>
-    page.locator('[data-slot="speed-screen"]').filter({ hasText: new RegExp(`^${name}`) });
-  await expect(page.locator('[data-slot="speed-screen"]').first()).toContainText("All screens");
+  // Slow on phones: the laptops' Calendar is fast. Another screen may be slow too, where this run's own
+  // browsers have opened one often enough.
+  await expect(page.locator('[data-slot="speed-answer"]')).toContainText(
+    /Calendar.* slow on phones/,
+  );
+  const group = (name: string) => page.getByRole("region", { name, exact: true });
+  const row = (name: string, on = "Phones") =>
+    group(on)
+      .locator('[data-slot="speed-screen"]')
+      .filter({ hasText: new RegExp(`^${name}`) });
+  for (const on of ["Phones", "Laptops"]) {
+    await expect(group(on).getByRole("heading", { name: on })).toBeVisible();
+    await expect(group(on).locator('[data-slot="speed-screen"]').first()).toContainText(
+      "All screens",
+    );
+  }
   await expect(row("Calendar")).toContainText("45 ms slower");
   // Red is never alone: the words say it too.
   await expect(row("Calendar")).toContainText("340 ms, over the limit");
   await expect(row("Tasks")).toContainText("15 ms faster");
   await expect(row("Tasks")).not.toContainText("over the limit");
+  await expect(row("Calendar", "Laptops")).toContainText("10 ms slower");
+  await expect(row("Calendar", "Laptops")).toContainText("190 ms");
+  await expect(row("Tasks", "Laptops")).toContainText("147 ms");
   await expectNoHorizontalScroll(page);
   // Never how often, nor who.
   await expect(page.locator("main")).not.toContainText(/openings|2,000|phones reporting/);
 
   await row("Calendar").click();
-  const panel = page.getByRole("dialog", { name: "Calendar" });
+  const panel = page.getByRole("dialog", { name: "Calendar, phones" });
   await expect(panel).toContainText("Since the release of");
   await expect(panel).toContainText("295 ms · now 45 ms slower");
   await expect(panel).toContainText("Limit300 ms");
@@ -50,8 +64,15 @@ test("from Reports: what is slow, each screen beside the release before, and its
   await animationsSettled(page);
   await expectNoHorizontalScroll(page);
 
+  await page.goBack();
+  await expect(panel).toBeHidden();
+  await row("Calendar", "Laptops").click();
+  const laptops = page.getByRole("dialog", { name: "Calendar, laptops" });
+  await expect(laptops).toContainText("180 ms · now 10 ms slower");
+  await animationsSettled(page);
+
   await expectBackStack(page, [
-    { closes: panel, url: /\/reports\/speed$/ },
+    { closes: laptops, url: /\/reports\/speed$/ },
     { url: /\/reports$/ },
     { url: /\/today$/ },
   ]);
@@ -70,7 +91,7 @@ test("a screen no release has 20 openings of: the last 7 days together, never fa
   await expectNoHorizontalScroll(page);
 
   await row.click();
-  const panel = page.getByRole("dialog", { name: "Job titles" });
+  const panel = page.getByRole("dialog", { name: "Job titles, phones" });
   await expect(panel).toContainText("In the last 7 days195 ms");
   await expect(panel).toContainText("Limit300 ms");
   await expect(panel).not.toContainText(/release|compare|faster|slower/);

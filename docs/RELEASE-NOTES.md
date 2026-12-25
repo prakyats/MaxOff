@@ -4,6 +4,20 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.30.0: App speed with laptops (`app-speed-laptops`)
+
+**Not released yet.** One migration (it only adds). What the Owner approved from the picture on 24 December 2026.
+
+- **Reports, App speed shows Phones and Laptops, a list each**, each with its "All screens" and its screens, slowest first. The
+  answer says where: "Calendar is slow on phones". A tap opens the same panel as before, "Calendar, laptops".
+- **Laptops are counted from this release on**, so their list fills up over the first days. The two are never added together.
+- **Kept, as for phones:** only how long each screen took, for 30 days, and that it was a laptop. No name, never how often, and
+  nothing with fewer than 20 openings. Tablets are not counted.
+
+**Everyone** can read it in Me, "Your information": "How long a screen takes to open on your phone or laptop. Never which record,
+or whose device." The Crew and the Admins notice nothing else. **What happens by itself:** a laptop sends its timings in one small
+request when MaxOff's tab is covered, closed or reloaded.
+
 ## v4.29.0: Small repairs, and round shapes that fit (`small-after-walk3`)
 
 **Not released yet.** One expand-only migration, of functions only. No new screen, no new permission, no new read.

@@ -20,11 +20,28 @@ const APP = "https://app.example";
 const isolate = (n: number) => [{ name: "isolate", description: `n=${n} age=${n * 1000}` }];
 const epoch = () => systemClock().getTime();
 
+type Held = "phone" | "laptop" | "tablet";
+/** What each kind of device answers a media query, condition by condition. */
+function deviceSays(on: Held, query: string): boolean {
+  const { pointer, hover, width } = {
+    phone: { pointer: "coarse", hover: "none", width: 390 },
+    tablet: { pointer: "coarse", hover: "none", width: 1024 },
+    laptop: { pointer: "fine", hover: "hover", width: 1280 },
+  }[on];
+  return query.split(" and ").every((condition) => {
+    const [, feature, value = ""] = /^\(([a-z-]+): ([^)]+)\)$/.exec(condition) ?? [];
+    if (feature === "pointer") return value === pointer;
+    if (feature === "hover") return value === hover;
+    if (feature === "max-width") return width <= parseFloat(value);
+    throw new Error(`the fake device does not know ${condition}`);
+  });
+}
+
 /**
  * A window, a document and the browser's own records, as much of them as the measure reads.
  * `slept`: how far the browser's clock has fallen behind the wall clock's (a phone that slept).
  */
-function browser(at = "/today", { slept = 0, phone = true } = {}) {
+function browser(at = "/today", { slept = 0, on = "phone" }: { slept?: number; on?: Held } = {}) {
   const page = new EventTarget() as EventTarget & {
     visibilityState: string;
     readyState: string;
@@ -39,7 +56,8 @@ function browser(at = "/today", { slept = 0, phone = true } = {}) {
     matchMedia: (query: string) => { matches: boolean };
   };
   win.location = { pathname: at, href: `${APP}${at}` };
-  win.matchMedia = (query) => ({ matches: phone && query.includes("pointer: coarse") });
+  let held = on;
+  win.matchMedia = (query) => ({ matches: deviceSays(held, query) });
   const load = {
     name: `${APP}/today?from=push`,
     responseStart: 210,
@@ -72,6 +90,8 @@ function browser(at = "/today", { slept = 0, phone = true } = {}) {
   };
   return {
     signOut: () => (shell = false),
+    /** A laptop that folds into a tablet or a phone: another kind of device from here on. */
+    becomes: (next: Held) => (held = next),
     /**
      * A tap on another screen's link, answered 170 ms later and on screen 400 ms after the tap,
      * asked for at the same address each time from the same screen, as Next often does. `n`: how
@@ -299,7 +319,7 @@ describe("startScreenSpeed", () => {
   });
 
   it("times the phones only: a laptop's screens open on other terms", () => {
-    const { open, putAway } = browser("/today", { phone: false });
+    const { open, putAway } = browser("/today", { on: "laptop" });
     const { sdk, sent } = recorder();
     startScreenSpeed(sdk, "v1");
     open("/tasks");
@@ -533,11 +553,37 @@ describe("startAppSpeed", () => {
     expect(bodies()).toEqual([{ version: "v1", times: { "/reports": [170] } }]);
   });
 
-  it("sends nothing from a laptop, nor from a page outside the app", () => {
-    const laptop = browser("/today", { phone: false });
+  it("sends a laptop's under the word that it is one, never where a phone's stand", () => {
+    const { open, putAway } = browser("/today", { on: "laptop" });
+    startAppSpeed("v4.28.0");
+    open("/tasks");
+    open("/calendar", { n: 1 });
+    open("/reports/revenue");
+    open(TASK);
+    expect(server).not.toHaveBeenCalled();
+    putAway();
+    expect(server.mock.calls.map(([, init]) => init.body)).toEqual([
+      '{"version":"v4.28.0","laptop":{"/tasks":[170],"/tasks/:id":[170]}}',
+    ]);
+  });
+
+  it("keeps the times of one kind only when a device turns into another", () => {
+    const { open, putAway, becomes } = browser("/today", { on: "laptop" });
     startAppSpeed("v1");
-    laptop.open("/tasks");
-    laptop.putAway();
+    open("/tasks");
+    becomes("tablet");
+    open("/people");
+    becomes("phone");
+    open("/calendar");
+    putAway();
+    expect(bodies()).toEqual([{ version: "v1", times: { "/calendar": [170] } }]);
+  });
+
+  it("sends nothing from a tablet, nor from a page outside the app", () => {
+    const tablet = browser("/today", { on: "tablet" });
+    startAppSpeed("v1");
+    tablet.open("/tasks");
+    tablet.putAway();
     const out = browser("/login");
     out.signOut();
     startAppSpeed("v1");

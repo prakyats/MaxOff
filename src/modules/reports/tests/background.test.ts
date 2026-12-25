@@ -9,7 +9,7 @@ import { APP_SPEED_AT_ONCE, LONGEST_OPEN_MS } from "@/core/observability/screen-
 
 import { countAppSpeed } from "../actions/background";
 
-/** A phone's times (`POST /api/app-speed`, ARCHITECTURE §18.4): counted without a name. */
+/** A phone's or a laptop's times (`POST /api/app-speed`, ARCHITECTURE §18.4): counted without a name. */
 describe("countAppSpeed", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -20,6 +20,15 @@ describe("countAppSpeed", () => {
     const times = { "/calendar": [340], "/tasks/:id": [0, 180, LONGEST_OPEN_MS] };
     expect(await countAppSpeed({ version: "v4.12.0", times })).toBeNull();
     expect(rpc.mock.calls).toEqual([["app_speed_add", { p_version: "v4.12.0", p_times: times }]]);
+  });
+
+  it("counts a laptop's apart, by the word it sends them under", async () => {
+    const laptop = { "/calendar": [190], "/tasks": [110, 140] };
+    expect(await countAppSpeed({ version: "v4.28.0", laptop })).toBeNull();
+    expect(rpc.mock.calls).toEqual([
+      ["app_speed_add_laptop", { p_version: "v4.28.0", p_times: laptop }],
+    ]);
+    await expect(countAppSpeed({ version: "v1", laptop: { "/tasks": [-1] } })).rejects.toThrow();
   });
 
   it("drops anything else a phone would say about itself", async () => {

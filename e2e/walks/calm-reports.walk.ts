@@ -73,7 +73,7 @@ test.describe("as the Owner", () => {
       await expect(page.locator("main")).toContainText("No timings yet");
       said(info, "App speed: no timings yet");
     } else {
-      await expect(slot(page, "speed-answer")).toHaveText(/ (is|are) (slow|fast)$|slow$/);
+      await expect(slot(page, "speed-answer")).toHaveText(/ (is|are) (slow|fast)/);
       said(info, `App speed: ${await screens.count()} lines`);
       await press(info, screens.first());
       const panel = page.getByRole("dialog");
@@ -207,7 +207,7 @@ test("an Admin's Reports: the Owner's words, no App speed", async ({ page }) => 
   await expect(page).toHaveURL(/\/forbidden/);
 });
 
-test("a phone put away sends its times once, and is answered; a laptop sends none", async ({
+test("put away, a phone or a laptop sends its times once, and is answered", async ({
   page,
 }, info) => {
   const PATH = "/api/app-speed";
@@ -249,8 +249,7 @@ test("a phone put away sends its times once, and is answered; a laptop sends non
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  if (phone(info)) await expect.poll(() => answers).toEqual([200]);
-  else await page.waitForTimeout(1_500);
-  expect(asked).toBe(phone(info) ? 1 : 0);
+  await expect.poll(() => answers).toEqual([200]);
+  expect(asked).toBe(1);
   said(info, `put away: ${asked} request`);
 });

@@ -22,9 +22,14 @@ const WAITING_MOVES = 10;
  * office's Wi-Fi opens screens on other terms, and a day with more of them would read as faster.
  */
 const PHONE_QUERY = "(pointer: coarse) and (max-width: 767.98px)";
+/** A laptop, whatever the width of its window: a mouse or a trackpad. A tablet is neither, and not timed. */
+const LAPTOP_QUERY = "(hover: hover) and (pointer: fine)";
 
-/** One screen a phone opened: which, how, on what kind of server, and how long it took. */
-export type Opening = ScreenOpen & { screen: string; server: ServerStart };
+/** The two kinds of device that are timed, always apart. */
+export type SpeedDevice = "phone" | "laptop";
+
+/** One screen a phone or a laptop opened: which, how, on what kind of server, and how long it took. */
+export type Opening = ScreenOpen & { screen: string; server: ServerStart; device: SpeedDevice };
 /**
  * A move whose answer the browser has not recorded yet (it does once the answer is complete), with
  * the request it waits for: its full address, and when it was sent, on the browser's clock.
@@ -42,12 +47,11 @@ export interface OpeningsTaker {
   putAway(): void;
 }
 
-/** Only the signed-in app on a phone: never the sign-in pages, nor the public upload page. */
-function measured(): boolean {
-  return (
-    window.matchMedia(PHONE_QUERY).matches &&
-    document.querySelector('[data-slot="app-shell"]') !== null
-  );
+/** What is timed: the signed-in app, never the sign-in pages, nor the public upload page. */
+function timedDevice(): SpeedDevice | null {
+  if (document.querySelector('[data-slot="app-shell"]') === null) return null;
+  if (window.matchMedia(PHONE_QUERY).matches) return "phone";
+  return window.matchMedia(LAPTOP_QUERY).matches ? "laptop" : null;
 }
 
 /** Nothing here may reach the app: a browser that surprises the measure loses a time, not a tap. */
@@ -64,7 +68,7 @@ export function quietly<Args extends unknown[]>(
 }
 
 /**
- * Listens for the screens a phone opens (`screen-speed.ts` says what is timed). It arrives after
+ * Listens for the screens a phone or a laptop opens (`screen-speed.ts` says what is timed). It arrives after
  * the page, so the first load carries none of it, and it only listens: `NavProgress` says when a
  * move ended (`NAV_ARRIVED_EVENT`), and the browser keeps its own record of the page load and of
  * the router's answers. Everything is timed on the browser's one clock (`performance.now()`),
@@ -83,7 +87,8 @@ export function watchOpenings(taker: OpeningsTaker): () => void {
   const putAway = quietly(() => taker.putAway());
 
   const hold = (open: ScreenOpen | null, screen: string, server: ServerStart) => {
-    if (open !== null) take({ ...open, screen, server });
+    const device = timedDevice();
+    if (open !== null && device !== null) take({ ...open, screen, server, device });
   };
 
   /** Times the moves whose answers are in; the others wait for theirs. */
@@ -109,7 +114,7 @@ export function watchOpenings(taker: OpeningsTaker): () => void {
     if (history || screen === null || new URL(from, href).pathname === pathname) return;
     // Nothing was asked for it: it came from the phone's memory.
     if (!sinceTap(askedAt, tappedAt) || new URL(asked, href).pathname !== pathname) return;
-    if ((hiddenAt !== null && hiddenAt >= tappedAt) || !measured()) return;
+    if ((hiddenAt !== null && hiddenAt >= tappedAt) || timedDevice() === null) return;
     const move = { tappedAt, finishedAt, screen, asked, askedAt };
     waiting = [...waiting.slice(1 - WAITING_MOVES), move];
     settle();
@@ -118,7 +123,7 @@ export function watchOpenings(taker: OpeningsTaker): () => void {
   const onLoaded = quietly(() => {
     const [load] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
     const screen = load ? timedScreen(new URL(load.name).pathname) : null;
-    if (!load || screen === null || !measured()) return;
+    if (!load || screen === null) return;
     hold(openFromPageLoad(load, hiddenAt !== null), screen, serverStart(load.serverTiming));
   });
 
