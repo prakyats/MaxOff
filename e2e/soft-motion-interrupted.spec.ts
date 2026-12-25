@@ -263,3 +263,45 @@ test("the bars take a tap while the page still fades", async ({ page, isMobile }
   await expect(page).toHaveURL(isMobile ? /\/tasks$/ : /\/notifications$/);
   await nothingLeft(page);
 });
+
+test("a press on what glides: nothing comes over it until the finger lifts", async ({ page }) => {
+  await open(page, "/settings");
+  await page.evaluate(() => {
+    // As a line of Settings: what it offers lies a layer up.
+    const line = () =>
+      '<li style="position:relative;height:60px"><div style="position:relative;z-index:1"><button type="button" style="width:100%;height:60px">Preview</button></div></li>';
+    document
+      .getElementById("main")!
+      .insertAdjacentHTML(
+        "afterbegin",
+        `<section id="glides"><ul>${line()}${line()}</ul><button type="button" id="under" style="display:block;width:100%;height:60px">Add</button></section>`,
+      );
+  });
+  await nothingLeft(page);
+  const press = (place: "first" | "last") =>
+    page.evaluate(async (where) => {
+      const list = document.querySelector("#glides ul")!;
+      const button = document.querySelector<HTMLElement>("#under")!;
+      const line = list.firstElementChild!.cloneNode(true);
+      if (where === "first") list.prepend(line);
+      else list.append(line);
+      // The movement is made: `onChange` has heard of it.
+      await Promise.resolve();
+      const { left, top, width, height } = button.getBoundingClientRect();
+      const at = { clientX: left + width / 2, clientY: top + height / 2, bubbles: true };
+      const under = () =>
+        document.elementFromPoint(at.clientX, at.clientY)?.closest("button")?.textContent;
+      const seen = [under()];
+      const finger = { ...at, isPrimary: true, button: 0, pointerType: "mouse" };
+      button.dispatchEvent(new PointerEvent("pointerdown", finger));
+      seen.push(under());
+      button.dispatchEvent(new PointerEvent("pointerup", finger));
+      button.dispatchEvent(new MouseEvent("click", { ...at, detail: 1, cancelable: true }));
+      return { seen, went: Math.round(button.getBoundingClientRect().top - top) };
+    }, place);
+  // Its place is the new line's, or the last line's, once all is over.
+  expect(await press("first")).toEqual({ seen: ["Add", "Add"], went: 60 });
+  await nothingLeft(page);
+  expect(await press("last")).toEqual({ seen: ["Add", "Add"], went: 60 });
+  await nothingLeft(page);
+});
