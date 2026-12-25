@@ -24,6 +24,7 @@ import {
   USERS,
   openMoreOptions,
   chooseTaskType,
+  openTaskActions,
 } from "./helpers";
 import {
   addISTDays,
@@ -2847,7 +2848,7 @@ const backControl = (page: Page) => page.locator('[data-slot="page-back"]:visibl
 
 /** The task page's edit form: the priority (a select) and the deadline, saved. */
 async function moveDeadline(page: Page, to: string): Promise<void> {
-  await page.getByRole("button", { name: "Task actions" }).click();
+  await openTaskActions(page);
   await page.getByRole("menuitem", { name: "Edit task" }).click();
   const form = page.locator('[data-slot="task-form-dialog"]');
   await expect(form.getByRole("heading", { name: "Edit task" })).toBeVisible();

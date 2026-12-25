@@ -896,6 +896,20 @@ export async function uploadsReady(page: Page): Promise<void> {
     .toBe(true);
 }
 
+/**
+ * Opens the task's ⋯ once it answers. It hydrates with the page, after the shell (`hydrated`), and keeps no tap
+ * made before that: the menu then never opens (CI run 51740968992; the same on `main`).
+ */
+export async function openTaskActions(page: Page): Promise<void> {
+  const actions = page.getByRole("button", { name: "Task actions" });
+  await expect
+    .poll(() =>
+      actions.evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps"))),
+    )
+    .toBe(true);
+  await actions.click();
+}
+
 /** Asks for a new upload link on a task's open page and copies it: its path and its token. */
 export async function newUploadLink(page: Page): Promise<string> {
   const asked = page.locator('[data-slot="uploads-choice"]');

@@ -14,6 +14,7 @@ import {
   taskTypeId,
   unfoldApprovals,
   USERS,
+  openTaskActions,
 } from "./helpers";
 import { promptSnoozeKey } from "../src/modules/attendance/domain/prompt";
 import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time";
@@ -97,7 +98,7 @@ async function crewDevice(browser: Browser): Promise<{ context: BrowserContext; 
 
 /** Renames the task from its page, open already: ⋯ → Edit task → Title → Save changes. */
 async function renameHere(page: Page, title: string): Promise<void> {
-  await page.getByRole("button", { name: "Task actions" }).click();
+  await openTaskActions(page);
   await page.getByRole("menuitem", { name: "Edit task" }).click();
   const dialog = page.locator('[data-slot="task-form-dialog"]');
   await dialog.getByLabel("Title").fill(title);

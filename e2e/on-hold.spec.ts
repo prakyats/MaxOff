@@ -21,6 +21,7 @@ import {
   storageStateFor,
   taskTypeId,
   USERS,
+  openTaskActions,
 } from "./helpers";
 
 /**
@@ -75,7 +76,7 @@ async function taskReady(page: Page) {
 }
 
 async function openTaskMenu(page: Page) {
-  await page.getByRole("button", { name: "Task actions" }).click();
+  await openTaskActions(page);
 }
 
 /** An Active client run by the Admin `adminEmail`, removed first. */
