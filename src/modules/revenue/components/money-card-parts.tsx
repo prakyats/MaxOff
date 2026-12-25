@@ -195,7 +195,7 @@ export function MoneyFiguresSkeleton({ month }: { month: string }) {
               <GhostWords>{`Revenue achieved · ${month}`}</GhostWords>
             </p>
           </div>
-          <Skeleton className="h-11 w-15 shrink-0 rounded-lg md:h-8" />
+          <Skeleton className="h-11 w-15 shrink-0 rounded-lg md:h-(--button-h)" />
         </div>
         <LandingBar slot="loading-bar" share={0} />
       </div>
