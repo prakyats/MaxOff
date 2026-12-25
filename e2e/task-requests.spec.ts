@@ -27,6 +27,7 @@ import {
   chooseTaskType,
   templatesTab,
   USERS,
+  phoneLooks,
 } from "./helpers";
 
 /**
@@ -493,6 +494,7 @@ test.describe("task requests and templates, the flows", () => {
     await expect(page.getByText("Template saved")).toBeVisible();
     await expect(templateRow(page, name)).toContainText("Meeting · Urgent · 1 stage");
     await templateAction(page, name, "Archive");
+    await phoneLooks(page);
     await page
       .getByRole("alertdialog")
       .getByRole("button", { name: `Archive ${name}` })

@@ -33,6 +33,7 @@ import {
   closePeoplePicker,
   openPeoplePicker,
   pickerRow,
+  phoneLooks,
 } from "./helpers";
 
 /**
@@ -1027,6 +1028,7 @@ test.describe("staff tasks, the flows", () => {
           expect(Object.keys(places).length, `${at}: people were watched`).toBeGreaterThan(2);
           if (!late) expect(outline, `${at}: no outline`).toBe(false);
           if (phone) await page.getByRole("button", { name: "Done" }).click();
+          await phoneLooks(page);
           await dialog.getByRole("button", { name: "Cancel" }).click();
           await expect(dialog).toBeHidden();
         }

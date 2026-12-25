@@ -2116,6 +2116,10 @@ export async function openBilling(page: Page): Promise<Locator> {
  * (`soft-motion.ts`, 25 Dec 2026); a script is there in 100 ms. Only where two targets lie on one spot.
  */
 export const personLooks = (page: Page): Promise<void> => page.waitForTimeout(300);
+/** The same where the two lie on one spot on a phone only: a sheet's button under the line just tapped. */
+export async function phoneLooks(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1280) < 768) await personLooks(page);
+}
 
 /**
  * New project's steps (V5b PP-forms-7: 1 Basics, 2 Deliverables & stages, 3 Preview & create):

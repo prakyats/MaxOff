@@ -17,6 +17,7 @@ import {
   serviceSelect,
   storageStateFor,
   USERS,
+  phoneLooks,
 } from "./helpers";
 import { addISTDays, todayIST } from "../src/core/time";
 
@@ -395,6 +396,7 @@ test.describe("the client's Admin", () => {
     await page.getByRole("button", { name: "Actions for Brand film" }).click();
     await page.getByRole("menuitem", { name: "Complete project" }).click();
     const complete = page.getByRole("alertdialog", { name: "Complete Brand film?" });
+    await phoneLooks(page);
     await complete.getByRole("button", { name: "Complete project" }).click();
     await expect(readOnly(page)).toContainText("Completed");
     expect(await projectState(projectId)).toBe("completed");

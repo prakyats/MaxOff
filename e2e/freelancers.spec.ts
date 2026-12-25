@@ -20,6 +20,7 @@ import {
   storageStateFor,
   taskTypeId,
   USERS,
+  phoneLooks,
 } from "./helpers";
 
 /**
@@ -288,6 +289,7 @@ test.describe("freelancers around People, the flows", () => {
     await expect(dialog.locator('[data-slot="invite-employee-warning"]')).toContainText(
       "hand in their open task,",
     );
+    await phoneLooks(page);
     await dialog.getByRole("button", { name: `Invite ${name}` }).click();
     await expect(dialog.locator('[data-slot="field-error"]').first()).toBeVisible();
     await dialog.getByLabel("Email").fill(who.invitee);
