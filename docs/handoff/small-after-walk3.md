@@ -1,6 +1,6 @@
 # Handoff: the small release after walk 3 (branch `small-after-walk3`)
 
-Base: `nothing-lost` ee982384, on main b0c56c0b (v4.26.0). Pictures, brief and the full list: `maxoff_data/2026-12-25-small-release/`.
+For v4.29.0. On main f3920492 (v4.27.0). Pictures, brief and the full list: `maxoff_data/2026-12-25-small-release/`.
 
 ## Built
 - **An expense claim's alert says what the claim was for** (owner, 24 Dec 2026: "Yes, say what for"): "Travel · Auto to
@@ -16,10 +16,16 @@ Base: `nothing-lost` ee982384, on main b0c56c0b (v4.26.0). Pictures, brief and t
 - **Two texts (owner, 24 Dec 2026: "Yes, all of it"):** Help says where "Who to ask" stands on a laptop and on a phone;
   in Month, " · Approvals" keeps its dot after names that are cut short.
 
+- **Three things of 25 Dec (owner):** in every switch the chosen button follows the shape of its bar ("it should follow the
+  shape of the background", "Yes, with B"): one shared corner, `rounded-segment`, the bar's less the gap (DESIGN §5), measured
+  by `soft-look.spec.ts`, and `soft-look.test.ts` names a switch that forgets it. On a phone a project's months and Settings'
+  Templates have the bar of every other switch. The side menu's equal room (993db7d6 of `smooth-motion`). Two help texts for
+  two-step sign-in.
+
 ## The nothing-lost lists
-- Only Alerts and Help are written anew (25 Dec, 00:50 IST); nothing else on them moved. They were not written whole on
-  purpose: from the 25th a project's page offers "Start January", and in January that would read as gone.
-- The tool itself, for `nothing-lost`: from about 20:45 IST its "stay until" row can't be made; before about 05:00 IST a
-  file it expects to be stuck still says Uploading; from the 25th the project pages say more; a build that has a commit's
-  name says another version on Me than "Version local". `main`'s build ee982384 shows the middle two alike.
-- Once in five readings "A wedding" was missing in the Owner's Alerts. Not explained, not seen again.
+- Written whole on Fri 25 Dec, 10:10 IST. Only this release's words differ: a claim's alert, "Approved" on past leave, Help.
+  The Admin's "Launch film master" row left out on a Friday was put back as it stood (runbook: it follows the weekday).
+
+## Not explained
+- `soft-look.spec.ts` "what the bell's strip hides cannot be pressed": red once (desktop, Chrome 153, in the long run), then
+  green in about 250 runs, most under load; 40 of 40 on main f3920492. The strip itself is not touched here.

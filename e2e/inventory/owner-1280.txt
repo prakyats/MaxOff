@@ -888,6 +888,7 @@ title How MaxOff works
   link “Open everyone today” → /today/people [guide-link] in a row
   text “# claim from earlier month". If the pay day is a day off or a holiday, it come on the next working day. If a claim is approved later that month, the reminder come at the next <time>, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and Crew never get it.” [guide-topic-body] of /settings/expenses in a row
   text “# comp + # leave".” [guide-topic-body] of /people in a row
+  text “<date>"). It never shows an amount: one typed into the words is left out there, and stays on the claim.” [guide-topic-body] of /settings/expenses in a row
   text “<date>": Approve or Reject decides both halves. A half day says which half is off; one that uses comp leave says so too, such as "Half day” [guide-topic-body] of /approvals in a row
   text “<date>”) to read it.” [guide-steps] in a row
   text “<date>”). Only you decide them.” [guide-topic-body] of /approvals in a row
@@ -905,6 +906,7 @@ title How MaxOff works
   text “Approvals with the Leaving early group highlighted: who, the time asked, the reason, Stay and Approve.” [guide-shot] in a row
   text “Approvals with the Left early, not answered group highlighted, its row with Approve.” [guide-shot] in a row
   text “Attendance days sit under "Attendance" on Approvals, one line each: the name, what the day is, and the date (“Absent (proposed)” [guide-topic-body] of /approvals in a row
+  text “Auto to the shoot” [guide-topic-body] of /settings/expenses in a row
   text “Before their day's end time (<time>, later on a shoot day or after "Stay until"), an Admin or Crew member asks to leave early with a reason. You get a push, the Approvals badge counts it, and it waits at the top of Approvals, under "Leaving early", and first in Today's "Needs you", with the reason (tap "Approve" there, or the line for Stay).” [guide-topic-body] of /approvals in a row
   text “Ended <time>"): tap "Approve" to let it stand, or "Correct…" to set what the day was, with a reason they will read. The correction sits beside the original.” [guide-steps] in a row
   text “Enter the right details and save. Times use the #-hour clock, such as "<time>"; an empty time reads "Choose a time".” [guide-steps] in a row
@@ -949,6 +951,7 @@ title How MaxOff works
   text “Tap the day that is wrong. Its day opens, with what happened and when.” [guide-steps] in a row
   text “Tap ⋯ at the end of the person's row. It shows only while their day is started and not ended.” [guide-steps] in a row
   text “The Stay until sheet for a person, its time two hours after the end time, with the Set <time> button highlighted.” [guide-shot] in a row
+  text “The alert about a claim says its kind, what it was for and its date ("Travel” [guide-topic-body] of /settings/expenses in a row
   text “To give comp leave, tap "Grant" (highlighted) on the "Comp leave" line and choose "How much".” [guide-steps] in a row
   text “To refuse, tap "Reject…". A reason is required.” [guide-steps] in a row
   text “To refuse, tap the line, then "Reject…" (highlighted).” [guide-steps] in a row
@@ -989,7 +992,7 @@ title How MaxOff works
   row “Good to know: Its line ends in” + “Open Approvals” + “What happens next: Granting adds comp leave for the person. "Mark reviewed" closes the note with none.” + “What it's for: Read the note, then grant a day, half a day, or none.” + “When someone works on a day off they leave an extra-work note. It appears under "Extra work" on Approvals.” + “instead of Approve, because you choose what it earns.” → /approvals [guide-purpose]
   row “# comp + # leave".” + “For leave, Correct can set a Half day (it asks "Which half was off?"), "Use # comp leave for this half", or "Full day: # comp + # leave" with the comp half. A day like that read "Off” + “Good to know: Only you can correct a recorded day. A correction sits beside the original; history is never overwritten.” + “Open People” + “Rows carry no buttons: tap a day to open it. A day still waiting for you says "Waiting for you" and, opened, shows their week, their comp leave and the green "Approve as present" (or absent) beside "Correct…": the same approval as on Approvals. A row says "Late <length>" with their reason, "Left early, not answered", "Overtime", "Worked on a day off" or "Changed by you" when that happened. On a working day, a time that was never recorded reads "Not recorded" or "End not recorded" (today's end shows "—" in the opened day while it is still going).” + “What happens next: The original stays in the history. A correction sits alongside it.” + “What it's for: Fix a recorded day, or approve a waiting one, from the Attendance tab.” → /people [guide-purpose]
   row “Good to know: Revoke and Reject need a reason.” + “Leave is listed by its dates: "Coming up" with the nearest first, then "Past" with the latest first, # to a page. The one they took back is the last line, such as "# withdrawn": tap it to see them. A row say where the leave stand, with your reason, "Set by the Owner" or "Chosen at the start of the day" beside it on a laptop and in the leave you open on a phone.” + “Open People” + “What happens next: A change adds a history entry beside the original. Nothing is deleted.” + “What it's for: Grant or revoke comp leave, edit or cancel approved leave.” → /people [guide-purpose]
-  row “# claim from earlier month". If the pay day is a day off or a holiday, it come on the next working day. If a claim is approved later that month, the reminder come at the next <time>, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and Crew never get it.” + “Expense claims sit under "Expenses" on Approvals. Categories, when a claim needs a receipt photo, and your pay day are set in Settings under "Expenses".” + “Expense settings” + “Expenses, under "Pay day" (a day from # to #; the #st unless you change it). On that day at <time>, if any approved claims are still unpaid, you get one reminder: "Pay day: # people to reimburse” + “Good to know: You see all claims. Each is visible to you and to the person who made it, and to nobody else.” + “Set your pay day in Settings” + “What happens next: The claim is approved at once, with no Undo, and waits to be paid.” + “What it's for: Approve a claim, or reject it with a reason.” → /settings/expenses [guide-purpose]
+  row “# claim from earlier month". If the pay day is a day off or a holiday, it come on the next working day. If a claim is approved later that month, the reminder come at the next <time>, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and Crew never get it.” + “<date>"). It never shows an amount: one typed into the words is left out there, and stays on the claim.” + “Auto to the shoot” + “Expense claims sit under "Expenses" on Approvals. Categories, when a claim needs a receipt photo, and your pay day are set in Settings under "Expenses".” + “Expense settings” + “Expenses, under "Pay day" (a day from # to #; the #st unless you change it). On that day at <time>, if any approved claims are still unpaid, you get one reminder: "Pay day: # people to reimburse” + “Good to know: You see all claims. Each is visible to you and to the person who made it, and to nobody else.” + “Set your pay day in Settings” + “The alert about a claim says its kind, what it was for and its date ("Travel” + “What happens next: The claim is approved at once, with no Undo, and waits to be paid.” + “What it's for: Approve a claim, or reject it with a reason.” → /settings/expenses [guide-purpose]
   row “For a day ahead, open People, tap the person, then ⋯ and "Stay until…". Pick the day (today or up to <length> ahead) and the time, and tap "Set <time>". A line under their today says "<date>: Stays until <time>": tap it to change the day or the time, or "Back to <time>" to take it back. The sheet says when the day you pick ends now. That morning they see "Stay until <time> today" under Start day. A day off, a holiday or leave (the afternoon off too) has no end time to move, so it is refused; one added later makes the line say "Not used: day off" or "Not used: on leave", and "Take it back" removes it.” + “For today, once they have started:” + “Open everyone today” + “What happens next: They are told at once and their day ends at that time; the row reads "Stay until <time>". To take it back, tap ⋯ again and "Back to <time>".” + “What it's for: Today, or a day up to <length> ahead; they is told at once.” → /today/people [guide-purpose]
 -- Billing
   button “A monthly project's Billing section with the Set amount button highlighted.” [guide-shot] in a row
@@ -1561,7 +1564,7 @@ title How MaxOff works
   text “Profile opens with "Needs you": the days and the leave of theirs that wait for you, a line each, as many as in Approvals. Tap one to open the tab where you decide it. Under it are their leave this month (a half day counts as #) and their comp leave with its last day. One card holds their phone, sign-in email, role and joining date; "Edit" in it changes their name, role or job title. A freelancer's Coordinator is in a card under it.” [guide-topic-body] of /people in a row
   text “Project") with its slowest stage ("slowest: Edit") and its typical time on the right. On a phone, Stuck now shows the # oldest; tap "+ n more" to see the rest. Who to ask ("Lata #” [guide-topic-body] of /reports/stages in a row
   text “Read "Deliverables by Admin": one row per Admin with Behind, At risk or On track (the same rule as By Admin) and "# done” [guide-steps] in a row
-  text “Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than <length>, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over <length>, red from #. Tap one to open it. With nothing stuck, one quiet line says so. Under the rows, "Who to ask": every Admin and how many of their deliverables are stuck, # when they is clear ("Lata #” [guide-steps] in a row
+  text “Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than <length>, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over <length>, red from #. Tap one to open it. With nothing stuck, one quiet line says so. Beside "Stuck now" on a laptop, and under the rows as "Who to ask" on a phone: every Admin and how many of their deliverables are stuck, # when they is clear ("Lata #” [guide-steps] in a row
   text “Read "Team” [guide-steps] in a row
   text “Read a person's row: Done is what they completed as primary owner (on a wide screen with its on time” [guide-steps] in a row
   text “Read the answer at the top: "Calendar is slow", or "Every screen is fast". The limit is # ms, about a third of a second.” [guide-steps] in a row
@@ -1641,7 +1644,7 @@ title How MaxOff works
   row “A person's row on Month, last month, with their day strip highlighted: a small square per day coloured by how the day went (worked, late start, half day, leave, absent).” + “Across each row, their month day by day (highlighted): one small square a day. Green is worked, amber a late start, half green a half day, grey leave, red absent, an amber outline a day you have not decided (half green inside it when the choice is a half day); an outlined square is a day off, faded ones are still ahead, and today is outlined. The legend is under the rows. Leave, absences, late starts and half days have no column of their own: the squares show them, and the counts are on the person's month. Tap a row to open it.” + “[A person's row on Month, last month, with their day strip highlighted: a small square per day coloured by how the day went (worked, late start, half day, leave, absent).]” [guide-steps]
   row “At the top, one line (on a phone, a line each): how many are not done, how many are overdue (red), the share done and the share on time, each against the period before in words ("# not done, # fewer than <month>", "#% done, # pts better than <month>"; better in green), and a line saying what they compare with: this month against the same working day of last month ("Compared with the same point in <month> (working day #)."), a past month against the whole month before, a week against the week before. Then "Clients", one row each (highlighted), most in need first ("Overdue ↓” + “Client work By client with the client rows highlighted: under the four tiles, one row per client, most in need first, each with who runs it, a bar of done, overdue, no date, on track and on hold, and its key number.” + “[Client work By client with the client rows highlighted: under the four tiles, one row per client, most in need first, each with who runs it, a bar of done, overdue, no date, on track and on hold, and its key number.]” + “name"): overdue (most first), then clients with nothing planned, then no date (most first), then stuck (most first), then by name. Each row has the client, who runs it, and a bar of done, overdue, no date, on track and on hold. On a laptop the columns give Done ("# of #"), Overdue (red), No date (amber), Stuck (amber: waiting more than <length> at a stage) and On time; on a phone the row name the one number that matter most ("# overdue", "Nothing planned" in amber) with the rest in a line under the bar. The row add up to the line at the top, and to the ring on the Report Work card. Tap a row to open the client.” + “no date ↓” + “nothing planned” + “stuck ↓” [guide-steps]
   row “Exports: the card Everything, for your AI assistant, with Full or Since my last export and the Export everything button highlighted.” + “Tap Export everything (.md) (highlighted). When it says Ready, with its size, tap Copy for AI and paste it into your assistant. On a phone, Share to… sends it to an app; Download .md saves it as a file.” + “[Exports: the card Everything, for your AI assistant, with Full or Since my last export and the Export everything button highlighted.]” [guide-steps]
-  row “Kiran #"); tap a name to open Client work By Admin at that Admin's card.” + “Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than <length>, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over <length>, red from #. Tap one to open it. With nothing stuck, one quiet line says so. Under the rows, "Who to ask": every Admin and how many of their deliverables are stuck, # when they is clear ("Lata #” + “Where work is stuck with Stuck now highlighted: each deliverable waiting more than <length>, with its client, stage, who runs the client and the days, oldest first.” + “Yours #” + “[Where work is stuck with Stuck now highlighted: each deliverable waiting more than <length>, with its client, stage, who runs the client and the days, oldest first.]” [guide-steps]
+  row “Kiran #"); tap a name to open Client work By Admin at that Admin's card.” + “Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than <length>, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over <length>, red from #. Tap one to open it. With nothing stuck, one quiet line says so. Beside "Stuck now" on a laptop, and under the rows as "Who to ask" on a phone: every Admin and how many of their deliverables are stuck, # when they is clear ("Lata #” + “Where work is stuck with Stuck now highlighted: each deliverable waiting more than <length>, with its client, stage, who runs the client and the days, oldest first.” + “Yours #” + “[Where work is stuck with Stuck now highlighted: each deliverable waiting more than <length>, with its client, stage, who runs the client and the days, oldest first.]” [guide-steps]
   row “Money is this month's revenue, hidden until you tap Show (highlighted). Then it shows the revenue achieved of the potential, the bar, what is on hold and how many deliverables still need a price. Hide masks it again. Tap Revenue at the top to open the page.” + “The Money card with its amounts hidden and the Show button highlighted.” + “[The Money card with its amounts hidden and the Show button highlighted.]” [guide-steps]
   row “People with the Add person button highlighted.” + “Tap "Add person" (highlighted).” + “[People with the Add person button highlighted.]” [guide-steps]
   row “Read "Team” + “‹Month› so far" at the top: which working day today is, how many are gone and how many are left including today, and how many people; then the ring of the days the team worked out of its working days so far ("# of #"), with Leave, Absent (red), Not decided (amber) and Half days beside it, and the bar of those parts.” [guide-steps]
@@ -2847,11 +2850,16 @@ title Alerts
   text “A long weekend” [notification-row] of /open?n=:id in a row
   text “A wedding” [notification-row] of /open?n=:id in a row
   text “Added an overtime note” [notification-row] of /open?n=:id in a row
+  text “Auto to the shoot” [notification-row] of /open?n=:id in a row
   text “Backed up the drives.” [notification-row] of /open?n=:id in a row
   text “Edited the lamp teaser at home.” [notification-row] of /open?n=:id in a row
   text “Not sure yet” [notification-row] of /open?n=:id in a row
   text “Parents visiting” [notification-row] of /open?n=:id in a row
+  text “Parking at the mall” [notification-row] of /open?n=:id in a row
+  text “Props for the lamp” [notification-row] of /open?n=:id in a row
   text “Requested leave” [notification-row] of /open?n=:id in a row
+  text “Snacks” [notification-row] of /open?n=:id in a row
+  text “Tape” [notification-row] of /open?n=:id in a row
   text “The hotel night shoot ran late.” [notification-row] of /open?n=:id in a row
   text “Travel” [notification-row] of /open?n=:id in a row
   text “Waiting” [notification-row] of /open?n=:id in a row only heard
@@ -2865,6 +2873,9 @@ title Alerts
   row “<date>” + “<time>” + “Added an overtime note” + “The hotel night shoot ran late.” → /open?n=:id [notification-row]
     heard in it “Unread:”
     heard in it “Waiting”
+  row “<date>” + “<time>” + “Auto to the shoot” + “Travel” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+    heard in it “Waiting”
   row “<date>” + “<time>” + “Edited the lamp teaser at home.” + “Worked on a day off” → /open?n=:id [notification-row]
     heard in it “Unread:”
     heard in it “Waiting”
@@ -2872,10 +2883,13 @@ title Alerts
     heard in it “Unread:”
   row “<date>” + “<time>” + “Parents visiting” + “Requested leave” → /open?n=:id [notification-row]
     heard in it “Unread:”
-  row “<date>” + “<time>” + “Travel” → /open?n=:id [notification-row]
+  row “<date>” + “<time>” + “Parking at the mall” + “Travel” → /open?n=:id [notification-row]
     heard in it “Unread:”
-    heard in it “Waiting”
-  row “<date>” + “<time>” + “Travel” → /open?n=:id [notification-row]
+  row “<date>” + “<time>” + “Props for the lamp” + “Travel” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “<date>” + “<time>” + “Snacks” + “Travel” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “<date>” + “<time>” + “Tape” + “Travel” → /open?n=:id [notification-row]
     heard in it “Unread:”
 
 == /notifications
@@ -3311,8 +3325,9 @@ about Tara
   button “<date>” [leave-row] in a row
   heading “Past” [leave-past]
   text “<length>” [leave-row] in a row
+  text “Approved” [leave-row] in a row
   text “Leave” [leave-row] in a row
-  row “<length>” + “Leave” + “[<date>]” [leave-row]
+  row “<length>” + “Approved” + “Leave” + “[<date>]” [leave-row]
 
 == /people/:staff/month?month=:lastMonth › “Actions for {person}”
 address /people/:id/month?month=:month
