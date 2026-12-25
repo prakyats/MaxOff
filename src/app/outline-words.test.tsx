@@ -42,12 +42,6 @@ const OWNERS_WORDS: Readonly<Record<string, readonly string[]>> = {
   "reports/(index)/loading.tsx": [
     "About this screen",
     "(month) so far",
-    "12 working days left, including today",
-    "56% of working days gone · 48% done",
-    "00 not done",
-    "this month",
-    "None completed late this month",
-    "employees, by primary owner",
     "Reports on the team and the work, by month and by day.",
     "Client work",
     "Tasks",
