@@ -634,10 +634,9 @@ function onClick(event: MouseEvent): void {
   };
   tap = now;
   const fold = control.closest("summary") === null ? null : control.closest("details");
-  const within = control.closest(OPEN_WINDOW);
-  if (within?.matches(GROWS) === true) {
-    // What opens in a window without anything new in it (a fold): the window itself makes the room.
-    now.below = [];
+  const within = control.closest(GROWS);
+  // A fold opens without anything new in its window: that may need more room for it.
+  if (within !== null) {
     requestAnimationFrame(() => {
       if (!calm()) grow(within, []);
     });
@@ -646,6 +645,8 @@ function onClick(event: MouseEvent): void {
   // React answers a tap before the next frame: what moved by then moved because of it.
   requestAnimationFrame(() => {
     if (tap !== now || calm() || window.location.pathname !== now.path) return;
+    // The window goes to its new size, and takes what is in it along.
+    if (within?.hasAttribute("data-growing") === true) return;
     glide(now.below, window.scrollY - now.scroll);
     if (fold?.open === true) {
       for (const part of fold.children) if (part.tagName !== "SUMMARY") fadeIn(part);
@@ -712,7 +713,8 @@ function relist(list: Element, gone: Map<HTMLElement, Node | null>, came: Elemen
     ghost.setAttribute("data-slot", LAYER);
     ghost.setAttribute("inert", "");
     ghost.style.listStyle = look;
-    line.removeAttribute("data-slot");
+    // A picture is nobody's line any more, nor are the lines in it (a fold that leaves with its own).
+    for (const one of [line, ...line.querySelectorAll("li")]) one.removeAttribute("data-slot");
     line.style.cssText += `;position:absolute;margin:0;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
     ghost.append(line);
     document.body.append(ghost);
@@ -960,11 +962,9 @@ function partsOf(open: Element, known?: Map<Element, Spot>): Map<Element, Spot> 
   return parts;
 }
 
-let measured = -Infinity;
 /** Read at every press and key, with nothing moving, so that what they change has a place to come from. */
 function measureWindows(): void {
   rooms.clear();
-  measured = performance.now();
   if (calm() || held.size > 0) return;
   for (const open of document.querySelectorAll(GROWS)) {
     rooms.set(open, { parts: partsOf(open), way: null });
@@ -1061,6 +1061,17 @@ function grow(open: Element, came: HTMLElement[]): void {
   const is = parts.get(open);
   rooms.set(open, { parts, way: null });
   if (was === undefined || is === undefined) return;
+  // The same window as before: what is in it is where it is now (a list in another order, an answer that came).
+  // What a tap folds in it is that tap's own (`onClick`).
+  const same =
+    Math.abs(was.width - is.width) < 2 &&
+    Math.abs(was.height - is.height) < 2 &&
+    Math.hypot(was.left - is.left, was.top - is.top) < 2;
+  if (same) {
+    if (answersTap()) comeIn();
+    return;
+  }
+  const [up, down] = [was.top - is.top, was.top + was.height - is.top - is.height];
   // Read before anything in it is moved: what is on its way would count as what it holds.
   const scrolls =
     open.scrollHeight > open.clientHeight + 1 || open.scrollWidth > open.clientWidth + 1;
@@ -1077,10 +1088,13 @@ function grow(open: Element, came: HTMLElement[]): void {
     const stood = seen.get(part);
     // A new part comes with the one it stands under, or it would lie over it on the way.
     const above = part.previousElementSibling;
-    const mine =
-      stood === undefined
-        ? ((above === null ? undefined : off.get(above)) ?? carried)
-        : { x: stood.left - to.left, y: stood.top - to.top };
+    // Elsewhere in the window than it was, not only pushed by its edges: it is simply there.
+    const pushed =
+      stood !== undefined &&
+      Math.min(Math.abs(stood.top - to.top - up), Math.abs(stood.top - to.top - down)) <= FAR_PX;
+    const mine = pushed
+      ? { x: stood.left - to.left, y: stood.top - to.top }
+      : ((above === null || stood !== undefined ? undefined : off.get(above)) ?? carried);
     if (stood === undefined)
       from.set(part, { ...to, left: to.left + mine.x, top: to.top + mine.y });
     off.set(part, mine);
@@ -1107,11 +1121,7 @@ function grow(open: Element, came: HTMLElement[]): void {
       );
     });
   });
-  const same =
-    Math.abs(was.width - is.width) < 2 &&
-    Math.abs(was.height - is.height) < 2 &&
-    Math.hypot(was.left - is.left, was.top - is.top) < 2;
-  if (!same) edges(open, was, is, scrolls, run);
+  edges(open, was, is, scrolls, run);
   const [edge] = [...moving].slice(start);
   if (edge !== undefined) rooms.set(open, { parts, way: { from, edge } });
 }
@@ -1366,14 +1376,6 @@ export function installSoftMotion(): void {
   for (const type of ["keydown", "input"] as const) {
     window.addEventListener(type, () => (clicked.at = -Infinity), { capture: true, passive: true });
   }
-  // A day picked in the browser's own calendar, a word put in by a phone's keyboard: no key came before it.
-  window.addEventListener(
-    "input",
-    () => {
-      if (growing.size === 0 && performance.now() - measured > 100) measureWindows();
-    },
-    { capture: true, passive: true },
-  );
   // A finger's click comes a moment after it lifts; without one (a scroll, a swipe) it is over too.
   for (const type of ["pointerup", "pointercancel"] as const) {
     window.addEventListener(

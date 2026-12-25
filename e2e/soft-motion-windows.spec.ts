@@ -1,5 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { addISTDays, todayIST } from "../src/core/time";
+
 import { expect, test } from "./fixtures";
 import {
   animationsSettled,
@@ -150,6 +152,31 @@ test("a change after a scroll in the window throws nothing back", async ({ page 
     return Math.round(Math.abs(field.getBoundingClientRect().top - at));
   });
   expect(moved).toBeLessThan(2);
+});
+
+test("an answer that changes no window's size moves nothing in it", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the names stand in the window on a laptop only");
+  const form = await newTask(page);
+  await normal(page).click();
+  await animationsSettled(page);
+  await page.evaluate(() => {
+    const moved: string[] = [];
+    Object.assign(window, { __moved: moved });
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, ...given) {
+      if (JSON.stringify(given[0]).includes("translate")) moved.push(this.textContent ?? "");
+      return animate.apply(this, given);
+    };
+  });
+  // Every name gets its day under it, and the free ones come first.
+  const answer = page.waitForResponse("**/api/tasks/availability*");
+  await form.getByLabel("Deadline").fill(addISTDays(todayIST(), 20));
+  await answer;
+  await expect(form.locator('[data-slot="picker-list"]')).not.toHaveAttribute("aria-busy", "true");
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as unknown as { __moved: string[] }).__moved)).toEqual(
+    [],
+  );
 });
 
 test("a phone's keyboard that comes or goes ends the movement at its place", async ({
