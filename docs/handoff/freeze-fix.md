@@ -30,3 +30,15 @@ v4.31.1. Base: main 6d589536 (v4.31.0). One rule in `src/app/(main)/motion.css`,
   page, All deliverables), Clients, Settings' Task types. Never Approvals or Today (32 of 32 their own): those lines' buttons have no layer of their own.
 - **The cure** (`land` in `soft-motion.ts`): while a finger is on something that glides, all that moves stands still until it lifts. Its test
   presses with the new line first and last (`soft-motion-interrupted.spec.ts`, "a press on what glides").
+
+## The third fault (26 Dec 2026)
+- **What happened:** the third run, `weak-network` 675 on a phone: "Not sure yet" in Add a deliverable, pressed 0.09 s after its window began to
+  come up, stayed unticked. A press on a window still coming in stops it under the finger, but the browser's `pause` takes hold only at
+  the next frame or later, where the thread that draws has got to by then: up to 40 px on between press and lift.
+- **Counted**, only presses while the window came in and `soft-motion.ts` was there: 5 of 11 moved before, 0 of 17 after.
+- **Tried on what comes in** (New task on a phone and a laptop, a side panel in Approvals, a ⋯ menu; a press on a control in the middle of it, mouse and
+  finger; the clicks were caught): v4.31.0 lost 16 of 100 in the side panel, now 0 of 85, and nothing moved under a press. A menu isn't
+  held, it moves a few px and lost none (0 of 183). Lifted elsewhere, held for two seconds or pulled: each went to its place.
+- **The cure** (`standStill` in `soft-motion.ts`, used for what glides and for windows): the time it was found at is set again right after the pause,
+  which makes it hold at once. Test: `soft-motion-windows.spec.ts`, "stands still under the finger" (red 9 of 10 before; it presses between two frames, as a finger does).
+- **Left, older:** in a page's first second, before `soft-motion.ts` is loaded, nothing holds a window under a finger (IDEAS).
