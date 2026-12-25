@@ -99,6 +99,9 @@ insert into api_public values
   ('report_landing_work'), ('report_people_days'), ('report_people_days_v2'), ('report_people_v2'),
   ('report_task_delays_v2'), ('report_tasks_month'), ('report_work_waiting'),
   ('revenue_override_clear'), ('revenue_override_set'),
+  -- v5.5: a pasted Google Drive link (migration v55_drive_links): each asks the one gate of its task's files.
+  ('drive_link_paste'), ('drive_link_start'), ('drive_link_retry'), ('drive_link_left_out'),
+  ('drive_link_put_back'), ('drive_link_not_copied'),
   -- Added on main since (v4.5 to v4.10.0; each body read on 22 Dec 2026): the upload link's member side
   -- (app.upload_guard / app.upload_link_guard: the Owner and the task's Admins; the network details the
   -- Owner alone), hand-in (app.task_actor, app.handin_own_file, app.handin_file_for_change or
