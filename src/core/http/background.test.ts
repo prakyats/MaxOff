@@ -64,6 +64,10 @@ describe("background calls (core/http/background)", () => {
       ok: false,
       error: { code: "INTERNAL" },
     });
+    expect(await getInBackground("/api/handin/versions", {}, { giveUpMs: 5 })).toMatchObject({
+      ok: false,
+      error: { code: "INTERNAL" },
+    });
     // Without one it waits as long as the browser does.
     fetchMock.mockResolvedValue(Response.json({ ok: true, data: null }));
     await postInBackground("/api/tasks/read", {});

@@ -7,7 +7,7 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(38);
 
 delete from public.early_leave_requests;
 delete from public.client_work_alerts;
@@ -194,6 +194,13 @@ select is((select count(*)::int from app.tasks_overdue(pg_temp.fx('org'), now())
 select is((select (dg #>> '{tasks,overdue}')::int from surf), 1, 'the digest payload (the weekly digest reads it) says the same');
 select is((select (mm ->> 'tasks_overdue')::int from surf), 1, 'the morning message says the same');
 select is((select (eod #>> '{tasks,overdue,count}')::int from surf), 1, 'the end-of-day report says the same');
+-- As the Owner in name only: the snapshot is the database's own, no member calls it.
+select pg_temp.as_member('owner');
+select set_config('role', 'postgres', true);
+create temporary table closed as select app.month_snapshot_reports(pg_temp.fx('org'), app.today_ist()) as data;
+select pg_temp.as_system();
+select is((select sum((x ->> 'overdue_now')::int)::int from closed, jsonb_array_elements(data #> '{people,rows}') x), 1,
+  'and so does a month as it is closed');
 select is((select (eod #>> '{tasks,handed_in,count}')::int from surf), 2, 'the handed-in tasks are waiting, in their own list');
 select ok((select not exists (
   select 1 from jsonb_array_elements(eod #> '{tasks,overdue,items}') x

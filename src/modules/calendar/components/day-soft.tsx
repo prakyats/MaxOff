@@ -9,7 +9,7 @@ import { formatTime, type ISODate } from "@/core/time";
 import { LeaveWaiting } from "@/core/ui/composites/leave-waiting";
 import { OverlayLink } from "@/core/ui/composites/overlay-link";
 
-import { type CalendarDay, EMPTY_DAY, isEmptyDay } from "../domain/calendar";
+import { type CalendarDay, dueLate, EMPTY_DAY, isEmptyDay } from "../domain/calendar";
 import {
   type CrewDay,
   crewSaysSomething,
@@ -128,7 +128,6 @@ export function DaySoft({
   // For the Owner and Admins leave is said once, among the people; the Crew have their own as a label.
   const shown = crew ? { ...day, leave: [] } : day;
   const chips = day.holiday !== null || day.weeklyOff || shown.leave.length > 0;
-  const tone = day.date < today ? "overdue" : "due";
   const work = day.events.length + day.due.length;
   const available = crew !== null && everyoneAvailable(crew);
   const nothing = crew
@@ -226,7 +225,7 @@ export function DaySoft({
                     </li>
                   ))}
                   {day.due.map((item) => {
-                    const itemTone = item.held ? "due" : tone;
+                    const itemTone = dueLate(item, day.date, today) ? "overdue" : "due";
                     return (
                       <li key={item.id} className="min-w-0">
                         <OverlayLink

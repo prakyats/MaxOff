@@ -176,15 +176,22 @@ describe("the Admin's task tiles", () => {
     expect(handedInOnTime(facts, { from: "2026-11-01", to: "2026-11-30" })).toBe(100);
   });
 
-  it("names who holds the overdue tasks, most first, never a held one", () => {
+  it("names who holds the overdue tasks, most first, never a held one or one still being copied", () => {
     const now = new Date("2026-12-18T06:00:00.000Z");
-    const task = (id: string, owner: string, due: string, heldAt: string | null = null) => ({
+    const task = (
+      id: string,
+      owner: string,
+      due: string,
+      heldAt: string | null = null,
+      copyingSince: string | null = null,
+    ) => ({
       id,
       state: "in_progress",
       dueAt: due,
       primaryOwnerId: owner,
       assigneeIds: [owner],
       heldAt,
+      copyingSince,
     });
     const names: Record<string, string> = { a: "Arjun Rao", d: "Dev Shah" };
     const overdue = overdueByOwner(
@@ -194,6 +201,7 @@ describe("the Admin's task tiles", () => {
         task("3", "a", "2026-12-12T12:30:00.000Z"),
         task("4", "d", "2026-12-12T12:30:00.000Z"),
         task("5", "d", "2026-12-12T12:30:00.000Z", "2026-12-13T00:00:00.000Z"),
+        task("7", "d", "2026-12-12T12:30:00.000Z", null, "2026-12-12T12:00:00.000Z"),
         task("6", "d", "2026-12-20T12:30:00.000Z"),
       ],
       now,

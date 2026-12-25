@@ -20,6 +20,10 @@ import type { DriveLinkTaps } from "./drive-link-taps";
 const AFTER_TAP_MS = 1000;
 /** An answer was lost: asked until one comes. */
 const LOST_MS = 2000;
+/** Each time without one it waits twice as long, up to this. */
+const LOST_MOST_MS = 30_000;
+/** A read that hangs is lost. Longer than MaxOff itself waits for the database (10 s). */
+const READ_MS = 15_000;
 
 /** Who pasted it, and for whom: a freelancer's coordinator pastes for each of them. */
 const whose = (link: DriveLink) => `${link.pastedBy} for ${link.onBehalfOf ?? ""}`;
@@ -106,8 +110,15 @@ export function useDriveLinks({
   const reread = useCallback(
     async (tapped = false): Promise<readonly DriveLink[] | null> => {
       const turn = ++reads.current.asked;
-      const read = await getInBackground<HandinRead>("/api/handin/versions", { task: taskId });
-      if (!read.ok) return null;
+      const read = await getInBackground<HandinRead>(
+        "/api/handin/versions",
+        { task: taskId },
+        { giveUpMs: READ_MS },
+      );
+      if (!read.ok) {
+        setUnsure((ms) => (ms === null ? null : Math.min(ms * 2, LOST_MOST_MS)));
+        return null;
+      }
       const now = read.data.versions.find((one) => one.version === version)?.driveLinks ?? [];
       if (turn < reads.current.shown) return now;
       reads.current.shown = turn;

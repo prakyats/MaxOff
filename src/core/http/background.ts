@@ -56,12 +56,17 @@ export function backgroundUrl(path: string, query: BackgroundQuery = {}): string
   return search ? `${path}?${search}` : path;
 }
 
-/** A background read (`GET`), never cached. */
-export function getInBackground<T>(path: string, query?: BackgroundQuery): Promise<Result<T>> {
+/** A background read (`GET`), never cached. `giveUpMs`: as `postInBackground`'s. */
+export function getInBackground<T>(
+  path: string,
+  query?: BackgroundQuery,
+  { giveUpMs }: { giveUpMs?: number } = {},
+): Promise<Result<T>> {
   return send<T>(backgroundUrl(path, query), {
     method: "GET",
     cache: "no-store",
     headers: { accept: "application/json" },
+    ...(giveUpMs === undefined ? {} : { signal: AbortSignal.timeout(giveUpMs) }),
   });
 }
 

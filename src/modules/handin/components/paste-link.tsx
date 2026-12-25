@@ -174,7 +174,7 @@ export function PasteStep({
             data-slot="uploads-paste-field"
             aria-invalid={problem !== null || undefined}
             aria-describedby={problem !== null ? errorId : undefined}
-            className="h-11 md:h-10"
+            className="h-11 md:h-(--field-h)"
             placeholder="https://drive.google.com/…"
             value={text}
             onChange={(event) =>

@@ -128,6 +128,7 @@ export async function AdminReport({ period }: { viewer: CurrentMember; period: P
     primaryOwnerId: row.primaryOwnerId,
     assigneeIds: activeAssignees(row.assignees).map((a) => a.memberId),
     heldAt: row.heldAt ?? null,
+    copyingSince: row.copyingSince ?? null,
   }));
   const reworkNow = reworkShare(kpi, period);
   const reworkBefore = reworkShare(kpi, same);

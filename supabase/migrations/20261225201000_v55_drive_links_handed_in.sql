@@ -1002,6 +1002,141 @@ as $$
     and app.task_is_overdue(t.state, t.due_at, coalesce(t.held_at, t.copying_since), p_now);
 $$;
 
+-- A month's snapshot: "overdue" as every list says it; nothing corrects a closed month's afterwards.
+CREATE OR REPLACE FUNCTION app.month_snapshot_reports(p_org uuid, p_month date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+ SET "TimeZone" TO 'UTC'
+AS $function$
+declare
+  v_month date := app.month_start(p_month);
+  v_last date := (v_month + interval '1 month')::date - 1;
+  -- Work due from here on is the month after's.
+  v_end timestamptz := app.ist_day_start(v_last + 1);
+  -- The month before, whole: what an ended month's Client work compares with.
+  v_prev date := (v_month - interval '1 month')::date;
+  v_today date := app.today_ist();
+begin
+  if p_org is null or v_month is null then
+    perform app.fail('VALIDATION', 'Pick a month.');
+  end if;
+  -- As app.month_snapshot_build: only for an Owner of p_org. The reads below answer for the caller's organization.
+  if not (select app.has_permission('finance.view'))
+     or (select c.org_id from app.current_member() c) is distinct from p_org then
+    perform app.fail('FORBIDDEN', 'Only the Owner closes a month.');
+  end if;
+
+  return jsonb_build_object(
+    'team', (
+      select coalesce(jsonb_agg(
+          to_jsonb(s) || jsonb_build_object('hours', to_jsonb(h) - 'id', 'days', to_jsonb(d.statuses))
+          -- The page's own order (month_summary_v2's), so a closed month reads as it did.
+          order by s.full_name, s.id), '[]'::jsonb)
+      from public.month_summary_v2(v_month) s
+      left join public.month_summary_hours(v_month) h on h.id = s.id
+      left join public.report_people_days_v2(v_month, v_last) d on d.member_id = s.id),
+    'people', (
+      -- Open and overdue at this moment, of the month or from before it, in report_people_v2's own terms.
+      with left_open as (
+        select t.primary_owner_id as member_id, count(*)::integer as open_now,
+          count(*) filter (where app.task_is_overdue(t.state, t.due_at, coalesce(t.held_at, t.copying_since), now()))::integer as overdue_now
+        from public.tasks t
+        where t.org_id = p_org and t.archived_at is null and t.due_at < v_end
+          and t.state in ('todo', 'in_progress', 'submitted', 'admin_approved', 'changes_requested')
+        group by t.primary_owner_id),
+      rows as materialized (
+        select r.member_id,
+          to_jsonb(r) || jsonb_build_object('open_now', coalesce(o.open_now, 0),
+                                            'overdue_now', coalesce(o.overdue_now, 0)) as row
+        from public.report_people_v2(v_month, v_last) r
+        join public.members m on m.id = r.member_id
+        left join left_open o on o.member_id = r.member_id
+        -- Work of the month, or on the team by then: not someone who joined after it, or is here for later work alone.
+        where r.due > 0 or r.owned_completed > 0 or r.revision_loops > 0 or r.helped > 0 or r.noted_in_hours is not null
+           or o.member_id is not null or (r.status = 'active' and app.to_ist_date(m.joined_at) <= v_last))
+      select jsonb_build_object(
+        'rows', (select coalesce(jsonb_agg(r.row order by r.member_id), '[]'::jsonb) from rows r),
+        -- The page lists a late task under its owner's row, so never the Owner's own.
+        'late', (
+          select coalesce(jsonb_agg(to_jsonb(l) order by l.task_id), '[]'::jsonb)
+          from public.report_task_delays_v2(v_month, v_last) l
+          where l.primary_owner_id in (select r.member_id from rows r) and (not l.open or l.due_at < v_end)))),
+    'client_work', (
+      -- The deliverables of the month, of the one before it and still open from earlier, in report_client_board_v2's own
+      -- terms: a client with one, or with a project completed in the month, is on By Admin.
+      with items as materialized (
+        select i.id, p.client_id, i.created_at, i.carried_from_item_id, y.period_start, d.period_date,
+          app.deliverable_status(i.state, i.planned_date, d.period_date, p.state, p.held_at, v_today) as status,
+          i.state = 'open' and p.state in ('open', 'in_progress') and p.held_at is null as in_work
+        from public.project_items i
+        join public.projects p on p.id = i.project_id and p.org_id = p_org
+        left join public.project_cycles y on y.id = i.cycle_id
+        cross join lateral (
+          select app.deliverable_period_date(i.planned_date, y.period_end, p.delivery_date) as period_date) d
+        where i.org_id = p_org
+          -- By its planned date first (the period date of a dated one), as the board does; then by the period date.
+          and (i.planned_date is null or i.planned_date between v_prev and v_last
+               or (i.state = 'open' and i.planned_date <= v_last))
+          and d.period_date <= v_last and (i.state = 'open' or d.period_date >= v_prev)),
+      own as (
+        select i.client_id,
+          count(*) filter (where i.status = 'overdue' and i.period_date < v_month)::integer as overdue_earlier,
+          max(v_today - i.period_date) filter (where i.status = 'overdue')::integer as oldest_overdue_days
+        from items i
+        group by i.client_id),
+      -- Stuck at this moment, of those, by report_client_board_v3's own rule: more than 3 days at the next step. Counted
+      -- here, because the live lists stop at their 200 longest waits and later work can fill them.
+      next_step as (
+        select distinct on (s.item_id) s.item_id, s.previous_tick
+        from (
+          select l.item_id, l.done_at, row_number() over w as rank,
+            max(l.done_at) over (w rows between unbounded preceding and 1 preceding) as previous_tick
+          from public.project_item_stage_list l
+          join items i on i.id = l.item_id and i.in_work
+          where l.org_id = p_org and l.archived_at is null
+          window w as (
+            partition by l.item_id
+            order by (l.group_label is not null), coalesce(l.group_position, '') collate "C",
+              coalesce(l.group_label, '') collate "C", l.position collate "C", l.id)) s
+        where s.done_at is null
+        order by s.item_id, s.rank),
+      waiting as (
+        select i.client_id, count(*)::integer as stuck
+        from next_step n
+        join items i on i.id = n.item_id
+        where extract(epoch from now() - coalesce(n.previous_tick,
+        greatest(app.ist_day_start(i.period_start), case when i.carried_from_item_id is null then i.created_at end),
+        i.created_at)) / 86400 > 3
+        group by i.client_id)
+      select jsonb_build_object(
+        'clients', (
+          select coalesce(jsonb_agg(
+              (to_jsonb(c) - array['project_id', 'project_name', 'recurrence', 'delivery_date', 'overdue_outside',
+                                   'due_next_3_days', 'stuck_oldest_days', 'stuck_oldest_stage'])
+                || jsonb_build_object('on_board', o.client_id is not null or c.projects_completed > 0,
+                                      'overdue_earlier', coalesce(o.overdue_earlier, 0),
+                                      'oldest_overdue_days', o.oldest_overdue_days, 'stuck', coalesce(w.stuck, 0))
+              order by c.client_id), '[]'::jsonb)
+          from public.report_client_board_v3(v_month, v_last, v_prev, v_month - 1) c
+          join public.clients k on k.id = c.client_id
+          left join own o on o.client_id = c.client_id
+          left join waiting w on w.client_id = c.client_id
+          where c.project_id is null
+            -- Work of the month, or a client of the time with nothing planned: not one who came after it, or is here for
+            -- later work alone.
+            and (o.client_id is not null or c.projects_completed > 0 or c.sent_back > 0
+                 or (c.active and app.to_ist_date(k.activated_at) <= v_last))),
+        'admins', (
+          select coalesce(jsonb_agg(jsonb_build_object(
+              'admin_id', a.admin_id, 'sent_back', a.sent_back, 'approve_median_hours', a.approve_median_hours,
+              'overdue_earlier', a.overdue_earlier)
+              order by a.admin_id nulls last), '[]'::jsonb)
+          from public.report_admin_facts_v2(v_month, v_last) a))));
+end;
+$function$;
+
 create or replace function app.eod_report_payload(p_org uuid, p_date date, p_now timestamptz)
 returns jsonb
 language plpgsql
