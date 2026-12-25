@@ -1110,13 +1110,15 @@ function grow(open: Element, came: HTMLElement[]): void {
     const by = off.get(node);
     if (to === undefined || by === undefined) return false;
     const spot = { ...to, left: to.left + by.x, top: to.top + by.y };
-    return [...parts.keys()].some((part) => {
-      const stood = seen.get(part);
+    return [...parts].some(([part, last]) => {
+      const { x, y } = off.get(part) ?? { x: 0, y: 0 };
+      const now = { ...last, left: last.left + x, top: last.top + y };
       return (
-        stood !== undefined &&
+        seen.has(part) &&
+        Math.hypot(x, y) >= 1 &&
         !part.contains(node) &&
         (part.childElementCount === 0 || part.matches(WHOLE)) &&
-        crosses(stood, spot) &&
+        crosses(now, spot) &&
         !covers(part)
       );
     });

@@ -630,7 +630,7 @@ the table lists every screen using it and what V5a changed (before → after).
   slide becomes a cut, a fill is static).
 - Modal surfaces animate open and close and never transition (ARCHITECTURE §14.1). **Amended (owner, 25 Dec 2026, on
   New task once its type is chosen: "that moment is rough. It should expand very smoothly and should have a premium feel"):**
-  New and Edit task, a window that asks for a reason, Request leave and Add a deliverable go to their new size in one movement (`grow` in `soft-motion.ts`, 280 ms).
+  New and Edit task, a window that asks for a reason, Request leave and Add a deliverable go to a new size in one movement (one that keeps its size moves nothing in it) (`grow` in `soft-motion.ts`, 280 ms).
   It is laid out once, at its last size, and has no transition; a plate behind it has the ground, corners and shadow of the
   moment, and the window is cut to it. What stood in it keeps its place in it, a field's edge goes with the window's, what is
   new comes in, once what passes it has gone by. Typing goes on through it; a tap, a key that does something, a scroll or a
