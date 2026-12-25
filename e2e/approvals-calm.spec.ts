@@ -21,6 +21,7 @@ import {
 } from "./calm-day";
 import { expect, test } from "./fixtures";
 import {
+  animationsSettled,
   approvalRowOf,
   expectNoHorizontalScroll,
   hydrated,
@@ -436,12 +437,13 @@ test("a pasted Drive link is one line in that panel, on Approvals and from Today
   const task = await makeTask("portraits at the library", [ids.anika], at(3, "18:00"));
   await handedIn(info, task, "anika", "All of day one.");
   await files(task, ids.anika, ["Contact sheet.pdf"]);
-  const [version] = await serviceSelect<{ id: string; org_id: string }>(
-    `task_submissions?task_id=eq.${task}&select=id,org_id`,
+  const [version] = await serviceSelect<{ id: string }>(
+    `task_submissions?task_id=eq.${task}&select=id`,
   );
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
   const now = systemClock().toISOString();
   await serviceInsert("drive_links", {
-    org_id: version!.org_id,
+    org_id: org!.id,
     task_id: task,
     version: 1,
     submission_id: version!.id,
@@ -473,6 +475,7 @@ test("a pasted Drive link is one line in that panel, on Approvals and from Today
       "https://drive.google.com/drive/folders/e2e-shoot-day-1",
     );
     await expect(sheet.getByRole("link", { name: "Contact sheet.pdf" })).toBeVisible();
+    await animationsSettled(page);
     await expectNoHorizontalScroll(page);
   };
   const open = (row: Locator) => row.locator('[data-slot="approval-row-open"]');
