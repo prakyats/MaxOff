@@ -960,9 +960,11 @@ function partsOf(open: Element, known?: Map<Element, Spot>): Map<Element, Spot> 
   return parts;
 }
 
+let measured = -Infinity;
 /** Read at every press and key, with nothing moving, so that what they change has a place to come from. */
 function measureWindows(): void {
   rooms.clear();
+  measured = performance.now();
   if (calm() || held.size > 0) return;
   for (const open of document.querySelectorAll(GROWS)) {
     rooms.set(open, { parts: partsOf(open), way: null });
@@ -1364,6 +1366,14 @@ export function installSoftMotion(): void {
   for (const type of ["keydown", "input"] as const) {
     window.addEventListener(type, () => (clicked.at = -Infinity), { capture: true, passive: true });
   }
+  // A day picked in the browser's own calendar, a word put in by a phone's keyboard: no key came before it.
+  window.addEventListener(
+    "input",
+    () => {
+      if (growing.size === 0 && performance.now() - measured > 100) measureWindows();
+    },
+    { capture: true, passive: true },
+  );
   // A finger's click comes a moment after it lifts; without one (a scroll, a swipe) it is over too.
   for (const type of ["pointerup", "pointercancel"] as const) {
     window.addEventListener(
