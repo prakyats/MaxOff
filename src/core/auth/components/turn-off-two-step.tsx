@@ -23,7 +23,7 @@ import { CodeField } from "./code-field";
 
 /**
  * "Turn off two-step sign-in?" (v7.5, ADR-0019), with the code's box in it: a screen left open never undoes it.
- * The Owner's switch from Settings, an Admin's own from Me; `children` says what it means there.
+ * Me's; `children` says what it means.
  */
 export function TurnOffTwoStep({
   open,

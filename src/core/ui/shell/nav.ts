@@ -387,16 +387,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     group: "lists",
   },
   {
-    key: "sign-in",
-    label: "Sign-in",
-    href: "/settings/sign-in",
-    description: "Two-step sign-in, on or off.",
-    permission: "settings.manage",
-    arrivesIn: "7.5",
-    ready: true,
-    group: "company",
-  },
-  {
     key: "task-types",
     label: "Task types",
     href: "/settings/task-types",

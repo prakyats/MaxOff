@@ -38,7 +38,7 @@ export const SIGN_OUT_ENDED_PATH = "/auth/signout?reason=ended";
  * - `inactive`: a session whose member row is missing, invited or deactivated. Every table is
  *   already closed to them (`app.current_member()` returns no row), and the app treats it as
  *   signed out: `requireMember()` ends the session through `/auth/signout`.
- * - `owed`: an Owner or Admin who has signed in and still owes the code of two-step sign-in (v7.5,
+ * - `owed`: somebody who has signed in and still owes the code of two-step sign-in (v7.5,
  *   ADR-0019). Every table is closed to them the same way, so every guard and action refuses them;
  *   `requireMember()` sends them to `/second-step`, the one screen that is theirs.
  * - `ended`: such a session once Auth has ended it: signed out.
@@ -368,7 +368,7 @@ export async function endDeadSession(): Promise<string> {
     (await readSignInStatus(supabase))?.status === "ended";
   if (!over) return "/";
   await signOutHere(supabase);
-  return state.kind === "inactive" ? `${LOGIN_PATH}?reason=inactive` : LOGIN_PATH;
+  return `${LOGIN_PATH}?reason=${state.kind === "inactive" ? "inactive" : "ended"}`;
 }
 
 /**

@@ -76,9 +76,23 @@ export function ProfileRow({
   );
 }
 
+/**
+ * The whole line opens the menu, as its neighbours open theirs: the icon's button reaches over it. Pressed, the
+ * line tints and the button keeps its size, or it would shrink back to the icon under the finger.
+ */
+const OVER_THE_LINE =
+  "after:absolute after:inset-0 after:content-[''] active:transform-none! active:bg-none! active:after:bg-(--press-tint)";
+
 export function ThemeRow() {
   return (
-    <SettingRow slot="me-theme" title="Theme" value={<ThemeLabel />} trailing={<ThemeToggle />} />
+    <div className="relative">
+      <SettingRow
+        slot="me-theme"
+        title="Theme"
+        value={<ThemeLabel />}
+        trailing={<ThemeToggle className={OVER_THE_LINE} />}
+      />
+    </div>
   );
 }
 
@@ -138,7 +152,7 @@ export function FreelancerRow({
       />
       <ReviewSheet open={open} onOpenChange={setOpen} title={name}>
         <div className="flex flex-col gap-1" data-slot="me-freelancer-about">
-          <p className="text-muted-foreground">{about}</p>
+          <p className="text-muted-foreground first-letter:uppercase">{about}</p>
           {call ? (
             <a
               href={call}

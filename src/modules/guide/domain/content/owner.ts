@@ -1,7 +1,7 @@
 import { ROLE_LABELS } from "@/core/lib/role-labels";
 
 import type { Guide, GuideBlock, GuideStep } from "../types";
-import { COMMON_HELP_TOPICS, missingButtonTopic } from "./common";
+import { COMMON_HELP_TOPICS, missingButtonTopic, twoStepTopic } from "./common";
 
 const CREW = ROLE_LABELS.staff;
 
@@ -95,7 +95,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Your own page: one line each, and the rest one tap in.",
           blocks: [
             text(
-              "The first line is you: tap your name for your sign-in email, your phone, Edit profile and your photo. Notifications says whether they are on for this device; tap it to turn them on, see the list of your devices and send a test. Two-step sign-in says whether it is on, and opens its switch in Settings. Theme is Light, Dark or System. Then come How MaxOff works (this guide), Your information and Reload app. Sign out of this device is last, with the app's version under it.",
+              "The first line is you: tap your name for your sign-in email, your phone, Edit profile and your photo. Notifications says whether they are on for this device; tap it to turn them on, see the list of your devices and send a test. Two-step sign-in says whether yours is on; tap it to turn it on or off. Theme is Light, Dark or System. Then come How MaxOff works (this guide), Your information and Reload app. Sign out of this device is last, with the app's version under it.",
             ),
             text(
               "On a laptop, click your photo at the top right. On a phone, open Me from More. More also has Appearance: tap it, then tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
@@ -1087,6 +1087,29 @@ export const OWNER_GUIDE: Guide = {
           ],
           link: { href: "/people", label: "Open People" },
           keywords: ["deactivate", "profile", "invite link", "coordinator"],
+        },
+        {
+          id: "owner-lost-phone",
+          title: "Somebody lost the phone with their code",
+          summary: "Reset their two-step sign-in. Their password alone signs them in again.",
+          blocks: [
+            text(
+              `Admins and ${CREW} turn two-step sign-in on for themselves, in Me. When the phone with their code is lost or broken, only you can let them in again.`,
+            ),
+            steps(
+              "Open People, then the person.",
+              'Tap ⋯, then "Reset two-step sign-in". It is there only when they have set up a code.',
+              'Tap "Reset".',
+            ),
+            next(
+              "Their old code stops working, and they are signed out on every device, alerts too. Their password signs them in, and they turn it on again in Me with the new phone.",
+            ),
+            note(
+              'If somebody else may have the phone, reset it at once, then ask them to choose a new password: "Forgot your password?" when signing in.',
+            ),
+          ],
+          link: { href: "/people", label: "Open People" },
+          keywords: ["two-step", "2fa", "reset", "lost phone", "code", "locked out", "sign in"],
         },
         {
           id: "owner-reports-brief",
@@ -3003,56 +3026,17 @@ export const OWNER_GUIDE: Guide = {
               "Notifications: who cannot be reached by push, and why, and the emails held back by the daily limit.",
               "Expenses: expense categories, when a claim needs a receipt photo, and your pay day.",
               "Job titles: the titles people can be given.",
-              "Sign-in: two-step sign-in, on or off.",
               "Task types: the kinds of task, their order and what each asks for.",
               "Custom fields: extra fields on clients and contacts.",
               "Templates: stage presets, deliverable, project and task templates, on one page.",
               "Google Drive: the studio's Google account client work is archived to, and its space.",
             ),
             text(
-              "The sections sit in groups named by what they hold: Company and working days; Team (Notifications, Job titles, Sign-in); Lists, templates and integrations. Each row says in one line what is set now, such as “Sunday · next Fri 25 Dec, Christmas”. A line in amber waits for you: someone can't be reached, emails were held back today, or Google Drive needs reconnecting. Help opens How MaxOff works: beside the lists on a laptop, at the foot on a phone. Admins can open Notifications, Job titles, Custom fields and Templates. The rest are yours alone.",
+              "The sections sit in groups named by what they hold: Company and working days; Team (Notifications, Job titles); Lists, templates and integrations. Each row says in one line what is set now, such as “Sunday · next Fri 25 Dec, Christmas”. A line in amber waits for you: someone can't be reached, emails were held back today, or Google Drive needs reconnecting. Help opens How MaxOff works: beside the lists on a laptop, at the foot on a phone. Admins can open Notifications, Job titles, Custom fields and Templates. The rest are yours alone.",
             ),
           ],
           link: { href: "/settings", label: "Open Settings" },
           keywords: ["settings", "company", "configure"],
-        },
-        {
-          id: "owner-two-step",
-          title: "Ask for a code at sign-in",
-          summary: "Two-step sign-in. Off until you turn it on; each Admin chooses in Me.",
-          blocks: [
-            text(
-              `Off, everybody signs in with a password. On, you also enter a 6-digit code from an authenticator app on your phone, at each new sign-in. Each Admin chooses for themselves, in Me. ${CREW} are never asked.`,
-            ),
-            steps(
-              'Open Settings, then Sign-in, and tap "Turn on".',
-              'Tap "Set up my code". On a laptop, scan the picture with Google Authenticator. On a phone, tap "Open the app", or "Copy the key" and paste it there.',
-              'Tap "Copy the key" and keep it where you keep your passwords. A lost phone needs it.',
-              'Enter the 6 digits the app shows and tap "Turn on".',
-            ),
-            next(
-              "Your own other devices ask you to sign in again, with the code. An Admin signs in as before, until they turn it on for themselves in Me.",
-            ),
-            note(
-              'An Admin lost their phone: open their page, tap ⋯, then "Reset two-step sign-in". Their old code stops working, and they are signed out on every device, alerts too. Only their password signs them in then, so ask them to choose a new one first ("Forgot your password?" when signing in). They turn it on again in Me.',
-            ),
-            note(
-              "Your own phone broke, and nobody else can have it: add the key you kept to an authenticator app on the new one, and enter its code. If the key is gone too, or somebody may have the phone, one written step in Supabase signs you out everywhere and lets you in with your password. It is in MaxOff's two-step sign-in runbook: keep that page with the key, since this guide needs you signed in.",
-            ),
-            text(
-              'To turn it off, for your Admins too: Settings, Sign-in, "Turn off", with a code. Everybody keeps the code they set up, and until you turn it on again it is asked for only before a new password. Turn it on again, and you and every Admin who has one are asked for it at the next sign-in. Whoever is signed in then carries on: if somebody may know an Admin\'s password, reset that Admin first.',
-            ),
-          ],
-          link: { href: "/settings/sign-in", label: "Open Sign-in" },
-          keywords: [
-            "two-step",
-            "2fa",
-            "code",
-            "authenticator",
-            "lost phone",
-            "sign in",
-            "security",
-          ],
         },
         {
           id: "owner-thresholds",
@@ -3279,6 +3263,10 @@ export const OWNER_GUIDE: Guide = {
       topics: [
         missingButtonTopic(
           "Almost every button is yours as the Owner. If one is missing, it usually depends on the step the item is at. A completed project is read-only until you Reopen it. Mark done is inside an open deliverable: at its foot once every stage is ticked, in its ⋯ before that. Add deliverable and Select deliverables are in the project's ⋯, or on its page when you run the client. Approve on a task appears only after the primary owner marks it done. On the client side, there is no New project on an Inactive client, and Activate appears only once an Admin is assigned. If the button should be there and is not, reload the app from Me.",
+        ),
+        twoStepTopic(
+          "Your own phone broke, and nobody else can have it: add the key you kept to an authenticator app on the new one, and enter its code. If the key is gone too, or somebody may have the phone, one written step in Supabase signs you out everywhere and lets you in with your password. It is in MaxOff's two-step sign-in runbook: keep that page with the key, since this guide needs you signed in.",
+          ['Tap "Copy the key" and keep it where you keep your passwords. A lost phone needs it.'],
         ),
         ...COMMON_HELP_TOPICS,
       ],

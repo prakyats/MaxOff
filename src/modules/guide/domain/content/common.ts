@@ -198,3 +198,44 @@ export function missingButtonTopic(text: string): GuideTopic {
     keywords: ["cannot find", "no button", "greyed", "disabled", "hidden", "missing", "permission"],
   };
 }
+
+/**
+ * Two-step sign-in, each person's own and the same for every role (owner 24 Dec 2026). `lost` is what to do
+ * without the phone: the Owner resets everybody's but their own, so theirs has a step more, the key to keep.
+ */
+export function twoStepTopic(
+  lost = "Lost your phone? Ask the Owner to reset it: you are signed out everywhere, and your password alone signs you in. Then turn it on again in Me, with the new phone.",
+  keep: readonly string[] = [],
+): GuideTopic {
+  return {
+    id: "help-two-step",
+    title: "Add a code to your sign-in",
+    summary: "Two-step sign-in: yours to turn on or off, in Me.",
+    blocks: [
+      {
+        kind: "text",
+        text: "With it on, MaxOff asks for a 6-digit code from an authenticator app on your phone after your password, at each new sign-in. Somebody who knows your password cannot sign in without your phone. It is off until you turn it on, and it is only yours: nobody else's sign-in changes.",
+      },
+      {
+        kind: "steps",
+        steps: [
+          'Open Me and tap "Two-step sign-in".',
+          'On a laptop, scan the picture with Google Authenticator. On a phone, tap "Open the app", or "Copy the key" and paste it there.',
+          ...keep,
+          'Enter the 6 digits the app shows and tap "Turn on". The code changes every 30 seconds.',
+        ],
+      },
+      {
+        kind: "next",
+        text: "Me says On. The device you are on stays signed in; your other devices ask you to sign in again. Choosing a new password asks for the code too.",
+      },
+      { kind: "note", text: lost },
+      {
+        kind: "text",
+        text: 'To turn it off: in Me, tap "Two-step sign-in" and enter a code. Then only your password signs you in, and MaxOff in your authenticator app is of no more use.',
+      },
+    ],
+    link: { href: "/me", label: "Open Me" },
+    keywords: ["two-step", "2fa", "code", "authenticator", "lost phone", "sign in", "security"],
+  };
+}

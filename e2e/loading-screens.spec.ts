@@ -1164,23 +1164,6 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       },
     },
   },
-  // Settings → Sign-in (v7.5): one card, held by the page's own read (the shell's is session_early).
-  {
-    role: "owner",
-    path: "/settings/sign-in",
-    marker: 'data-slot="loading-state"',
-    hold: "/rest/v1/members",
-    trace: {
-      card: {
-        held: '[data-slot="loading-state"] > :first-child',
-        settled: '[data-slot="two-step"]',
-      },
-      button: {
-        held: '[data-slot="loading-state"] div > [data-slot="skeleton"]:last-child',
-        settled: '[data-slot="two-step-change"]',
-      },
-    },
-  },
   // 5.4: Settings → Notifications. The Owner always has someone the seed cannot reach; an
   // Admin's list depends on other specs' tasks, so theirs is traced to the heading.
   {
