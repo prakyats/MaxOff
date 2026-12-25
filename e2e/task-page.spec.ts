@@ -1087,17 +1087,21 @@ test.describe("Chat as a conversation (v1.8 V5b E)", () => {
       day: 48,
     });
     await as(page, "staff", info);
-    await page.goto(`/tasks/${taskId}?tab=chat`);
-    await live(page);
-    const chat = phone(page) ? chatSheet(page) : panel(page, "chat");
     let answer = () => {};
     const held = new Promise<void>((resolve) => {
       answer = resolve;
     });
+    // One route from before the page opens, with a switch inside: turned on under an open page it can hold
+    // a request that is just leaving (an alert marked read) for ever, on Chrome 153 (must-know).
+    let holding = false;
     await page.route("**/*", async (route) => {
-      if (route.request().headers()["next-action"] !== undefined) await held;
+      if (holding && route.request().headers()["next-action"] !== undefined) await held;
       return route.fallback();
     });
+    await page.goto(`/tasks/${taskId}?tab=chat`);
+    await live(page);
+    holding = true;
+    const chat = phone(page) ? chatSheet(page) : panel(page, "chat");
     return {
       chat,
       field: chat.getByRole("textbox", { name: "Message" }),
