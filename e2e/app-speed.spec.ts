@@ -56,3 +56,27 @@ test("from Reports: what is slow, each screen beside the release before, and its
     { url: /\/today$/ },
   ]);
 });
+
+test("a screen no release has 20 openings of: the last 7 days together, never faster or slower", async ({
+  page,
+}) => {
+  await page.goto("/reports/speed");
+  await hydrated(page);
+  const row = page.locator('[data-slot="speed-screen"]').filter({ hasText: /^Job titles/ });
+  // Beside screens with a release of their own the line says so, at every width.
+  await expect(row.getByText("last 7 days").filter({ visible: true })).toBeVisible();
+  await expect(row).toContainText("195 ms");
+  await expect(row).not.toContainText(/faster|slower|as before/);
+  await expectNoHorizontalScroll(page);
+
+  await row.click();
+  const panel = page.getByRole("dialog", { name: "Job titles" });
+  await expect(panel).toContainText("In the last 7 days195 ms");
+  await expect(panel).toContainText("Limit300 ms");
+  await expect(panel).not.toContainText(/release|compare|faster|slower/);
+  await animationsSettled(page);
+  await expectNoHorizontalScroll(page);
+  await page.goBack();
+  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL(/\/reports\/speed$/);
+});

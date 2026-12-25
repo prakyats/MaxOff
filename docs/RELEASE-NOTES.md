@@ -4,6 +4,19 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.28.0: App speed on a day with many releases (`app-speed-seven-days`)
+
+**Not released yet.** One migration (it only adds the page's new read; the old one stays, so v4.27.0's page still works beside it). The Owner only.
+
+- **Reports, App speed no longer stays empty when several releases go out close together.** A screen that no release has 20
+  openings of yet shows the last 7 days, every version together, once those are 20. It says "In the last 7 days", or "last 7 days"
+  on its line beside screens with a release of their own.
+- **Such a time is never called faster or slower:** it mixes versions, so it can hide that the newest one is slower. As soon as a
+  release has its own 20 openings, that release's time is shown again, by itself.
+- Still never how often a screen was opened, and nothing with fewer than 20 openings.
+
+**The Crew and the Admins** notice nothing. **What happens by itself:** nothing.
+
 ## v4.27.0: Two-step sign-in is each person's own (`two-step-own`)
 
 **Not released yet.** One expand-only migration, of functions only. No new screen, no new permission. Two-step sign-in is off

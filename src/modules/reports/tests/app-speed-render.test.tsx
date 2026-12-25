@@ -37,13 +37,25 @@ describe("App speed, drawn", () => {
   it("says there are no timings yet, and when there will be", () => {
     const html = text([]);
     expect(html).toContain("No timings yet");
-    expect(html).toContain("opened 20 times");
+    expect(html).toContain("opened 20 times in the last 7 days.");
   });
 
   it("says a screen's first release has nothing before it, and draws no change", () => {
     const html = text([screen({ before: null })]);
     expect(html).toContain("nothing to compare with yet");
     expect(html).not.toMatch(/faster|slower|same/);
+  });
+
+  it("says the last 7 days where no release has enough, and compares them with nothing", () => {
+    const alone = text([screen({ since: null, before: null })]);
+    expect(alone).toContain("In the last 7 days");
+    expect(alone).toContain("On the team’s phones, in the last 7 days.");
+    expect(alone).not.toMatch(/release|compare|faster|slower|before/);
+    // Beside a screen with a release of its own the line says it too (once for a phone, once for a laptop).
+    const calendar = screen({ key: "/calendar", name: "Calendar", since: null, before: null });
+    const beside = text([screen(), calendar]);
+    expect(beside.match(/(?<!the) last 7 days /g)).toHaveLength(2);
+    expect(beside).toContain("15 ms faster");
   });
 
   it("says so when no day had openings enough", () => {
