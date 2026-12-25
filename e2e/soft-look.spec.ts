@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type BrowserContextOptions, devices } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { hydrated, storageStateFor } from "./helpers";
+import { expectSettled, hydrated, storageStateFor } from "./helpers";
 
 /**
  * Soft is the laptop's look (owner, 22 Dec 2026): "The phone look will stay as it is." So a phone,
@@ -343,6 +343,8 @@ test("in every switch the chosen button follows the shape of its bar", async ({ 
   ] as const) {
     await page.goto(path);
     await hydrated(page);
+    // A loading screen draws the same switches, and measured as it goes they have no corner at all.
+    await expectSettled(page);
     const chosen = page.locator('main [class*="bg-segment"]:visible');
     await expect(chosen, path).toHaveCount(switches);
     for (const button of await chosen.all()) {
