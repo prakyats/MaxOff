@@ -8,14 +8,14 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 **Not released yet.** No migration, no new screen, no new words.
 
-- **A screen's own outline is the first thing you see.** Opening MaxOff, or tapping to a screen it had not fetched ahead, could show an
-  empty "Loading" first, for a third of a second. That is gone, on every screen, and many screens are there sooner.
-- **On a weak signal the page you leave stays under the progress bar** until the next one's outline is there, 0.8 s more at most, instead of an
-  empty screen. The line of the menu or the tab you tapped is marked at once.
+- **A screen's own outline is the first thing you see when you open or reload it.** An empty "Loading" came first, for a third of a
+  second. That is gone, on every screen.
+- **The line of the menu, or the tab, you tapped is marked at once,** also while its screen is still on its way. Tapped the wrong one? Tap the
+  one you are on, and you stay.
 - **A tap on a ⋯ in a page's first moment is kept.** On People, for example, it did nothing.
 - **The Owner:** after a first opening with many tasks of your own waiting, the first tap on Tasks no longer waits for its outline.
 
-**What the Crew will notice:** screens come up at once, without the empty "Loading".
+**What the Crew will notice:** opening MaxOff shows the screen's own outline at once, without the empty "Loading".
 
 **After the release, on its own:** nothing new runs.
 

@@ -397,7 +397,7 @@ test.describe("navigation shows it is on its way", () => {
     await expect(tap).not.toHaveAttribute("data-nav-target");
   });
 
-  // The page left may stay a moment (`late-screen.tsx`): the tapped line says at once where one is going.
+  // The page left may stay a moment (the router waits for the tapped one's shape): the tapped line says at once where one is going.
   test("the menu's tapped line is marked at the tap, the page left still there", async ({
     page,
     isMobile,
