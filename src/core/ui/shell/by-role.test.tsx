@@ -1,9 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ByRole } from "./by-role";
 import { SHELL_ROLES, type ShellRole } from "./viewer";
 import { RoleSwitch, ViewerFirstName, ViewerRole } from "./viewer-role";
+
+// One turn of the server's loop before it is drawn (`head-first.tsx`): nothing to see.
+vi.mock("./head-first", () => ({
+  HeadFirst: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 const Outline = ({ role }: { role: ShellRole }) => <p>{`for ${role}`}</p>;
 

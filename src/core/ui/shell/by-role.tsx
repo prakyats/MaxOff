@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 
+import { HeadFirst } from "./head-first";
 import { RoleSwitch } from "./viewer-role";
 import { SHELL_ROLES, type ShellRole } from "./viewer";
 
@@ -25,8 +26,12 @@ export function ByRole({
   roles?: readonly ShellRole[];
 }) {
   return (
-    <RoleSwitch
-      variants={Object.fromEntries(roles.map((role) => [role, <Outline key={role} role={role} />]))}
-    />
+    <HeadFirst>
+      <RoleSwitch
+        variants={Object.fromEntries(
+          roles.map((role) => [role, <Outline key={role} role={role} />]),
+        )}
+      />
+    </HeadFirst>
   );
 }

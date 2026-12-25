@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures";
 
 import {
+  asksForScreen,
   holdReads,
   hydrated,
   ownSession,
@@ -105,6 +106,38 @@ const SCREENS: readonly Screen[] = [
 ];
 
 test.describe.configure({ mode: "parallel" });
+
+// Next draws the title outside every error boundary: a line that breaks off before it has come takes the whole
+// app away, not the page alone (`head-first.tsx`, `lost-answer.spec.ts`).
+test.describe("an answer that brings its outline along", () => {
+  test.use({ storageState: storageStateFor("owner"), serviceWorkers: "block" });
+
+  test("brings the title first", async ({ page }) => {
+    let answer = "";
+    await page.route("**/clients*", async (route) => {
+      const headers = route.request().headers();
+      // Its shape alone is known: the outline comes with the page.
+      if (headers["next-router-segment-prefetch"]) return route.fallback();
+      if (headers["next-router-prefetch"]) return route.abort();
+      if (!asksForScreen(route.request(), "/clients")) return route.fallback();
+      const response = await route.fetch();
+      const body = await response.body();
+      answer = body.toString("utf8");
+      return route.fulfill({ response, body });
+    });
+    await page.goto("/tasks");
+    await hydrated(page);
+    await page.evaluate(() => {
+      (
+        window as unknown as { next: { router: { push: (href: string) => void } } }
+      ).next.router.push("/clients");
+    });
+    await expect(page.locator('main [data-slot="page-header"]')).toContainText("Clients");
+    await expect.poll(() => answer.indexOf('"loading-clients"')).toBeGreaterThan(0);
+    expect(answer.indexOf('["$","title"')).toBeGreaterThan(0);
+    expect(answer.indexOf('["$","title"')).toBeLessThan(answer.indexOf('"loading-clients"'));
+  });
+});
 
 for (const { role, path, own, first = own, hold, from, row = MEMBER_ROW, laptopTap } of SCREENS) {
   test.describe(`${role} ${path}`, () => {

@@ -8,6 +8,10 @@ import { SHELL_ROLES, type ShellRole } from "@/core/ui/shell/viewer";
 import { ViewerRole } from "@/core/ui/shell/viewer-role";
 
 vi.mock("server-only", () => ({}));
+// One turn of the server's loop before it is drawn (`head-first.tsx`): nothing to see.
+vi.mock("@/core/ui/shell/head-first", () => ({
+  HeadFirst: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("next/navigation", async (actual) => ({
   ...(await actual<object>()),
   usePathname: () => "/",

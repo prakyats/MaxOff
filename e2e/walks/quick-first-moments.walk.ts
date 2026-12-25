@@ -6,7 +6,7 @@ import { HOME, justLooking } from "./role";
 import { otherErrors } from "./script-errors";
 
 /**
- * Quick first moments (v4.31.0), walked as a person does on its branch preview, as the walk's role
+ * Quick first moments (v4.32.0), walked as a person does on its branch preview, as the walk's role
  * (`WALK_ROLE`): a page's own outline is the first thing there, a ⋯ keeps an early tap, a Back finds the
  * list where it was left, and a page nothing has come of waits under the progress bar. It only reads and
  * opens: nothing is saved. What staging has not got is said as "not met"; the log says kinds and counts only.
@@ -154,14 +154,17 @@ test("nothing has come of a page: the one left stays at most a moment, under the
 }, info) => {
   const to = TABS[ROLE]![0]!;
   await start(page);
-  // Every request for the page, ahead or not, is held from here on.
+  // The page and its outline are held from here on. Its shape is let through: before the app knows that, it
+  // stays where it is until the server answers, as it always did.
   await page.evaluate(async () => {
     for (const name of await caches.keys()) await caches.delete(name);
   });
   const held: Route[] = [];
   await page.route(
     (url) => url.pathname === `/${to}`,
-    (route) => {
+    async (route) => {
+      if (route.request().headers()["next-router-segment-prefetch"] !== undefined)
+        return route.continue();
       held.push(route);
     },
   );
