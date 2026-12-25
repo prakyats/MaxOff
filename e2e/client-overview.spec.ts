@@ -107,7 +107,9 @@ async function open(page: Page, client: Pick<Fixture, "id">, view = ""): Promise
   await hydrated(page);
 }
 
+/** The page's title comes before its cards do: a card is measured once it is there. */
 async function box(locator: Locator): Promise<{ x: number; y: number }> {
+  await expect(locator).toBeVisible();
   const rect = await locator.boundingBox();
   if (!rect) throw new Error("not on screen");
   return rect;
