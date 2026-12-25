@@ -43,6 +43,8 @@ const calm = () => less;
 const moving = new Set<Animation>();
 /** Of these, the ones of a window that changes its size (`grow`). */
 const growing = new Set<Animation>();
+/** And the ones of what goes to its new place in one step with what stands around it (`glide`). */
+const gliding = new Set<Animation>();
 const leaving = new Set<Element>();
 let oldPage: ViewTransition | null = null;
 /** The new page stands: from here on the picture may be taken away. Before it, React would hear of a failure. */
@@ -56,7 +58,7 @@ function move(
   frames: Keyframe[],
   duration: number,
   { pseudoElement, after }: { pseudoElement?: string; after?: () => void } = {},
-): void {
+): Animation {
   const animation = target.animate(frames, {
     duration,
     easing: MOTION_EASE,
@@ -67,9 +69,11 @@ function move(
   const over = () => {
     moving.delete(animation);
     growing.delete(animation);
+    gliding.delete(animation);
     after?.();
   };
   animation.finished.then(over, over);
+  return animation;
 }
 
 /** Pushed further than this, a thing comes in at its new place: it would only cross what is there. */
@@ -103,6 +107,8 @@ const carries = (animation: Animation, pressed: Element | null) =>
 /**
  * Every movement is over: the screen is what it was going to be. All but what the finger is on: moved
  * away from under it, its click would land beside it (25 Dec 2026, "Save" in Set dates, 3 of 10).
+ * Where that glides, all stands still with it: the lines around it, let go alone, went to their new places
+ * at once, and one's "Preview" lay over the button the finger was on (26 Dec 2026, "Add project template").
  */
 function land(pressed: Element | null = null, typing = false): void {
   letGo();
@@ -112,10 +118,11 @@ function land(pressed: Element | null = null, typing = false): void {
     oldPage?.skipTransition();
     oldPage = null;
   }
+  const still = [...gliding].some((one) => moving.has(one) && carries(one, pressed));
   for (const animation of [...moving]) {
     // Written into while it grows (New task's Title): the window goes on, only a key that does something ends it.
     if (typing && growing.has(animation)) continue;
-    if (carries(animation, pressed)) {
+    if (still || carries(animation, pressed)) {
       animation.pause();
       held.add(animation);
     } else animation.cancel();
@@ -578,7 +585,7 @@ function glide(places: Place[], scrolled = 0): void {
       if (seen) fadeIn(step.element);
       continue;
     }
-    move(step.element, [{ transform: `translateY(${step.y}px)` }, {}], MOTION.base);
+    gliding.add(move(step.element, [{ transform: `translateY(${step.y}px)` }, {}], MOTION.base));
   }
 }
 

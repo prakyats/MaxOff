@@ -19,15 +19,18 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 **After the release, on its own:** nothing new runs.
 
-## v4.31.1: A window's opening no longer stops the page (`freeze-fix`)
+## v4.31.1: A tap always reaches the button it was made on; a window no longer stops the page (`freeze-fix`)
 
 **Not released yet.** No migration, no new screen, no new words. Nothing looks or moves differently.
 
+- **A quick second tap could reach the next line's button.** Since v4.31.0, for the fifth of a second in which a list closes up or makes room: on a
+  phone a tap on a deliverable's "Tick" could tick the next deliverable (its Undo message stood there), one on a client could open the next
+  client, and in Task types the ⋯ could be the next type's. With a mouse such a click was lost. Approvals and Today never did this.
 - **On a phone-sized screen, a page could stop for good as a window came up from the foot:** no tap answered until MaxOff was
   closed and opened again. Seen in tests only, about once in 300 openings on a busy machine, since v4.31.0; nobody has
   reported it.
 
-**What the Crew will notice:** nothing.
+**What the Crew will notice:** nothing. The Admins: ticking one deliverable right after another always ticks the one tapped.
 
 **After the release, on its own:** nothing new runs.
 

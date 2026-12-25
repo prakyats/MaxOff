@@ -618,7 +618,7 @@ the table lists every screen using it and what V5a changed (before → after).
   opens or closes; not after a Back or after typing.
 - **Never moved:** a block that holds something fixed to the screen (a phone's bar at the foot would go with it).
 - **It decides how, never when.** The new state is whole and tappable from its first frame; a finger or a key ends
-  every movement. Only `transform` and `opacity`, but for a window that grows and a tab's plate (their real edges move, or they
+  every movement; what glides under the finger stands still, with all that moves around it, until it lifts. Only `transform` and `opacity`, but for a window that grows and a tab's plate (their real edges move, or they
   would be stretched). Read places at finger-down, never at the click (a slow machine works
   the page's styles out twice otherwise, +200 ms).
 - **No idle filter:** `animate-in` and `animate-out` (tw-animate-css) also move a `filter: blur(0)`, and beside a veil's blur that could
