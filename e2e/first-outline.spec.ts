@@ -1,3 +1,5 @@
+import { type Route } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
 
 import {
@@ -106,6 +108,71 @@ const SCREENS: readonly Screen[] = [
 ];
 
 test.describe.configure({ mode: "parallel" });
+
+// Its shape known and nothing else come: the page tapped from stays under the progress bar (`late-screen.tsx`),
+// and the bars answer all the while (`soft-motion.ts` fades it only once the next one stands).
+test.describe("a tap with nothing come of the page yet", () => {
+  test.use({ storageState: storageStateFor("owner"), serviceWorkers: "block" });
+
+  test("the page left stays, a moment at most, and another tap goes through", async ({ page }) => {
+    const held: Route[] = [];
+    await page.route(
+      (url) => url.pathname === "/tasks",
+      (route) => {
+        if (route.request().headers()["next-router-segment-prefetch"]) return route.fallback();
+        held.push(route);
+        return undefined;
+      },
+    );
+    const tab = (name: string) => page.locator(`[data-nav="${name}"]:visible`).first();
+    const title = (name: string) => page.locator("main").getByRole("heading", { level: 1, name });
+    const pending = page.locator("html[data-nav-pending]");
+    await page.goto("/today");
+    await hydrated(page);
+    await expect
+      .poll(() => held.length, "its outline is asked for once the shape is in")
+      .toBeGreaterThan(0);
+    await expect(title("Today")).toBeVisible();
+    await page.evaluate(() => {
+      const at = { tapped: 0, late: 0, empty: 0 };
+      Object.assign(window, { __stays: at });
+      addEventListener("click", () => (at.tapped = performance.now()), {
+        capture: true,
+        once: true,
+      });
+      const look = () => {
+        if (document.querySelector("main [data-late]")) at.late ||= performance.now();
+        else if (at.late === 0 && !document.querySelector("main h1")) at.empty += 1;
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await tab("tasks").click();
+    await expect(pending).toHaveCount(1);
+    await expect(page.locator("main [data-late]")).toBeVisible();
+    const stays = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __stays: Record<"tapped" | "late" | "empty", number> }).__stays,
+      );
+    // Noted with the next frame.
+    await expect.poll(async () => (await stays()).late).toBeGreaterThan(0);
+    const seen = await stays();
+    expect(seen.empty, "never a page with nothing on it before that").toBe(0);
+    expect(seen.late - seen.tapped, "it stays 0.8 s").toBeGreaterThan(700);
+    await expect(pending, "the progress bar goes on").toHaveCount(1);
+    await tab("approvals").click();
+    await expect(title("Approvals")).toBeVisible();
+
+    // And while the page left still stands.
+    await tab("tasks").click();
+    await expect(pending).toHaveCount(1);
+    await tab("today").click();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(title("Today")).toBeVisible();
+    for (const route of held) await route.abort().catch(() => undefined);
+  });
+});
 
 // Next draws the title outside every error boundary: a line that breaks off before it has come takes the whole
 // app away, not the page alone (`head-first.tsx`, `lost-answer.spec.ts`).

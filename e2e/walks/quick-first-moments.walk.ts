@@ -149,52 +149,56 @@ test("Back at once after the app was put away: the list is where it was left", a
   walked(info, "the list came back to its place");
 });
 
-test("nothing has come of a page: the one left stays at most a moment, under the progress bar", async ({
-  page,
-}, info) => {
-  const to = TABS[ROLE]![0]!;
-  await start(page);
-  // The page and its outline are held from here on. Its shape is let through: before the app knows that, it
-  // stays where it is until the server answers, as it always did.
-  await page.evaluate(async () => {
-    for (const name of await caches.keys()) await caches.delete(name);
-  });
-  const held: Route[] = [];
-  await page.route(
-    (url) => url.pathname === `/${to}`,
-    async (route) => {
-      if (route.request().headers()["next-router-segment-prefetch"] !== undefined)
-        return route.continue();
-      held.push(route);
-    },
-  );
-  await page.goto(ROLE === "staff" ? "/me" : "/calendar");
-  await hydrated(page);
-  await page.evaluate(() => {
-    const at = window as unknown as { __late: number | null; __tapped: number };
-    at.__late = null;
-    addEventListener("click", () => (at.__tapped = performance.now()), {
-      capture: true,
-      once: true,
+test.describe("on a very weak signal", () => {
+  // The app's own store may answer for the network: then there is nothing to wait for.
+  test.use({ serviceWorkers: "block" });
+
+  test("nothing has come of a page: the one left stays at most a moment, under the progress bar", async ({
+    page,
+  }, info) => {
+    const to = TABS[ROLE]![0]!;
+    await start(page);
+    // The page and its outline are held from here on. Its shape is let through: before the app knows that, it
+    // stays where it is until the server answers, as it always did.
+    const held: Route[] = [];
+    await page.route(
+      (url) => url.pathname === `/${to}`,
+      async (route) => {
+        if (route.request().headers()["next-router-segment-prefetch"] !== undefined)
+          return route.continue();
+        held.push(route);
+      },
+    );
+    await page.goto(ROLE === "staff" ? "/me" : "/calendar");
+    await hydrated(page);
+    // Its outline is asked for once its shape is in.
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    await page.evaluate(() => {
+      const at = window as unknown as { __late: number | null; __tapped: number };
+      at.__late = null;
+      addEventListener("click", () => (at.__tapped = performance.now()), {
+        capture: true,
+        once: true,
+      });
+      new MutationObserver(() => {
+        if (at.__late === null && document.querySelector("main [data-late]"))
+          at.__late = performance.now();
+      }).observe(document, { childList: true, subtree: true });
     });
-    new MutationObserver(() => {
-      if (at.__late === null && document.querySelector("main [data-late]"))
-        at.__late = performance.now();
-    }).observe(document, { childList: true, subtree: true });
+    await press(info, page.locator(`[data-nav="${to}"]:visible`).first());
+    await expect(page.locator("html")).toHaveAttribute("data-nav-pending", /.*/);
+    await expect(page.locator("main [data-late]")).toBeVisible();
+    const waited = await page.evaluate(() => {
+      const at = window as unknown as { __late: number; __tapped: number };
+      return Math.round(at.__late - at.__tapped);
+    });
+    expect(waited).toBeLessThan(1_500);
+    await page.unroute((url) => url.pathname === `/${to}`).catch(() => undefined);
+    for (const route of held) await route.continue().catch(() => undefined);
+    await expect(page).toHaveURL(new RegExp(`/${to}$`));
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    walked(info, `the page left stood ${waited} ms more`);
   });
-  await press(info, page.locator(`[data-nav="${to}"]:visible`).first());
-  await expect(page.locator("html")).toHaveAttribute("data-nav-pending", /.*/);
-  await expect(page.locator("main [data-late]")).toBeVisible();
-  const waited = await page.evaluate(() => {
-    const at = window as unknown as { __late: number; __tapped: number };
-    return Math.round(at.__late - at.__tapped);
-  });
-  expect(waited).toBeLessThan(1_500);
-  await page.unroute((url) => url.pathname === `/${to}`).catch(() => undefined);
-  for (const route of held) await route.continue().catch(() => undefined);
-  await expect(page).toHaveURL(new RegExp(`/${to}$`));
-  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-  walked(info, `the page left stood ${waited} ms more`);
 });
 
 test("what isn't theirs says so", async ({ page }, info) => {
