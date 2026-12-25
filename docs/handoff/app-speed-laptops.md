@@ -26,9 +26,12 @@ The page's one read changes its name. For the pull request:
 + [owner] POST /rest/v1/rpc/app_speed_devices
 ```
 
+## Also in this release: two protections for Google Drive's Reconnect
+Three commits of the Drive builder (`drive-guards` 115dcdc5), taken as they are: a Reconnect never changes the Google account; it never makes a second MaxOff folder. ADR-0020 point 4, `docs/handoff/phase-v55.md`, `core/drive/connect.ts`; tests in `connect.test.ts`, `status.test.ts`, `e2e/drive-settings.spec.ts`. No migration. The Owner sees them only when something went wrong, so they are not in the walk.
+
 ## State (25 Dec 2026)
-- One commit, placed on `main` with v4.29.0's branch (`small-after-walk3`). The page lists (`e2e/inventory/`) show nothing gone: reworded sentences, and the Laptops part.
+- On `main` with v4.29.0 (its final head c489d91e). The page lists (`e2e/inventory/`) show nothing gone: reworded sentences, the Laptops part, and one sentence of the Owner's Google Drive topic.
 - `00_core_base.test.sql` counts the helpers of `app`: 233 with v4.29.0, and this release adds two.
 - `app_speed()` is not touched here: only v4.27.0 and older read it.
-- Walk: `e2e/walks/app-speed-laptops.walk.ts`.
-- Next: v4.29.0 on `main` → this commit on it, lists, `pnpm check` → push on the advisor's word → the pull request's one full run → the scripted walk → the Owner's walk → tag.
+- Walk: `e2e/walks/app-speed-laptops.walk.ts`, tried on the local stack as the Owner, an Admin and the Crew.
+- Next: v4.29.0 on `main` → these commits on it → push on the advisor's word → the pull request's one full run → the scripted walk → the Owner's walk → tag.

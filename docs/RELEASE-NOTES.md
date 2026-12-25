@@ -4,9 +4,9 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## v4.30.0: App speed with laptops (`app-speed-laptops`)
+## v4.30.0: App speed with laptops, and Google Drive's Reconnect protected (`app-speed-laptops`)
 
-**Not released yet.** One migration (it only adds). What the Owner approved from the picture on 24 December 2026.
+**Not released yet.** One migration (it only adds). App speed as the Owner approved it from the picture on 24 December 2026.
 
 - **Reports, App speed shows Phones and Laptops, a list each**, each with its "All screens" and its screens, slowest first. The
   answer says where: "Calendar is slow on phones". A tap opens the same panel as before, "Calendar, laptops".
@@ -17,6 +17,13 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 **Everyone** can read it in Me, "Your information": "How long a screen takes to open on your phone or laptop. Never which record,
 or whose device." The Crew and the Admins notice nothing else. **What happens by itself:** a laptop sends its timings in one small
 request when MaxOff's tab is covered, closed or reloaded.
+
+**Settings, Google Drive (the Owner only), two protections. Nobody sees them unless something goes wrong:**
+- **A Reconnect never changes the Google account.** Google opens with the account in use chosen. When the answer comes from another
+  one, nothing changes, and the section names the account it expects. "Use another account" and Disconnect, then Connect, change it as
+  before.
+- **It never makes a second MaxOff folder.** Moving to the studio's own Google app, when that app can't see MaxOff's folder yet while
+  the one used until now still does, changes nothing, and the section says so.
 
 ## v4.29.0: Small repairs, and round shapes that fit (`small-after-walk3`)
 
