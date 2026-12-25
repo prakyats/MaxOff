@@ -235,10 +235,12 @@ export function ApprovalGroup<T>({
       setErrors((errors) => ({ ...errors, [rowId]: message }));
       setHeld((held) => without(held, rowId));
       if (left.current) {
-        const whose = latest.current.rows.find((row) => row.id === rowId)?.title;
+        // All the row said: one person can have a day and a request waiting at once.
+        const row = latest.current.rows.find((each) => each.id === rowId);
+        const which = row && [row.title, row.subtitle].filter(Boolean).join(" · ");
         // No row stands here to say it by itself once it has been read again: not that it wasn't approved.
         const said = noAnswer ? NETWORK_ERROR_CREATE_MESSAGE : message;
-        if (whose) toast.error(whose, { description: said });
+        if (which) toast.error(which, { description: said });
         else toast.error(said);
       }
       // It may have been approved all the same, or decided by somebody else: what is on screen and the counts

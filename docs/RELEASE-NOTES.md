@@ -9,7 +9,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 **Not released yet.** The version is the advisor's to name. No migration, no new screen, no new words.
 
 - **An approval that failed is never silent.** Tap Approve and go on to another screen: if MaxOff refused it, or could not be reached, you are
-  told where you are, with whose it is. The count on the menu is put right too.
+  told where you are, with what its line said. The count on the menu is put right too.
 - **"Approve all" on the on-time days counts to the last one.** With one answer lost and the others slow, the count stayed wrong.
 - **Days on their way are not offered twice.** Start it on Today and open Approvals within its 6 seconds: the lines wait there too, instead of
   offering an Approve whose Undo did nothing. Once sent, the button waits until the list has been read again.

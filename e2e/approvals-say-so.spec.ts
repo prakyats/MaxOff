@@ -14,10 +14,12 @@ import { addISTDays, todayIST } from "../src/core/time";
 
 /**
  * One Approve, and the list left before it was answered (26 Dec 2026): a refusal or a lost answer was said
- * nowhere, and the old count stayed. It is said on the page the Owner is on by then, with whose it is, and that
+ * nowhere, and the old count stayed. It is said on the page the Owner is on by then, with what its row said, and that
  * page and the counts are read again. Nobody else's change helps here: the live updates bring nothing.
  */
 test.use({ storageState: storageStateFor("owner"), serviceWorkers: "block" });
+// One after the other: they share one person. (A failed one doesn't stop the next, as "serial" would.)
+test.describe.configure({ mode: "default" });
 
 const email = (info: TestInfo) => `say-so-${info.project.name}@maxoff.local`;
 const nameOf = (info: TestInfo) => `Sana Sayso (${info.project.name})`;
@@ -68,17 +70,18 @@ async function approveAndLeave(page: Page) {
   return before;
 }
 
-test("Approve, then another screen, and the request never arrives: it is said there, with whose it is", async ({
+test("Approve, then another screen, and the request never arrives: it is said there, with what its row said", async ({
   page,
 }, info) => {
   const id = await waitingLeave(info);
   await page.route("**/api/approvals/approve", (route) => route.abort("internetdisconnected"));
   await approveAndLeave(page);
+  await expect(told(page)).toContainText(/Sana · \w{3} \d+ \w{3}/);
   await expect(told(page)).toContainText("it may or may not have been saved");
   expect(await stateOf(id)).toBe("submitted");
 });
 
-test("Approve, then another screen, and the server refuses: it is said there, with whose it is", async ({
+test("Approve, then another screen, and the server refuses: it is said there, with what its row said", async ({
   page,
 }, info) => {
   const id = await waitingLeave(info);

@@ -988,7 +988,7 @@ export const OWNER_GUIDE: Guide = {
               "Or tap the line to see everything about it. Its panel has the green Approve and the other choices for that kind of item. Back returns you to the same place.",
             ),
             next(
-              "A toast appears with Undo. You have 6 seconds to take it back. If an approval could not go through and you are on another screen by then, MaxOff tells you there, with the name. Expenses, extra work and leaving early are decided at once, without one.",
+              "A toast appears with Undo. You have 6 seconds to take it back. If an approval could not go through and you are on another screen by then, MaxOff tells you there which one it was. Expenses, extra work and leaving early are decided at once, without one.",
             ),
             note(
               'Opened, attendance shows the person\'s week and comp leave, with "Correct…"; leave and expenses have "Reject…"; a task lists the files handed in by name, a pasted Drive link as one line with its number of files (tap one to open it in Drive; files sent through an upload link are on the task itself), with "Open the task" and "Request changes…". For attendance, leave and tasks, Approve closes the panel with the same 6-second Undo.',

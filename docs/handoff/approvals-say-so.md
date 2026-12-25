@@ -5,7 +5,7 @@ migration, no permission, no new read, only words MaxOff already had. The guide 
 
 | What went wrong | The mend | Red before, green after |
 |---|---|---|
-| Approve, then another screen: a refusal or a lost answer was said nowhere, and the old count stayed | `approval-group.tsx`: told on the page one is on, with the row's title, and that page is read again (`rereadByItself`, `everywhere`) | `e2e/approvals-say-so.spec.ts` |
+| Approve, then another screen: a refusal or a lost answer was said nowhere, and the old count stayed | `approval-group.tsx`: told on the page one is on, with the row's title and subtitle, and that page is read again (`rereadByItself`, `everywhere`) | `e2e/approvals-say-so.spec.ts` |
 | "Approve all" was called over at the first lost answer; the days recorded after that stayed in the count | `sendEach` waits for every answer (`routine-batch.ts`); the batch itself tells and reads again, whichever page it is (`batch.ended`) | `routine-batch.test.ts`, `today-routine.spec` "one answer is lost" |
 | Approvals did not know of a batch started on Today: its days had a working Approve, whose Undo did nothing | `PendingDaysGroup` starts from the batch's days (`daysInBatch`) and hears how it ends | `today-routine.spec` "within the 6 s" |
 | Sent, the same days were offered again until the list had been read | the button waits while a day of the batch is still in the list | `today-routine.spec` "not offered once more" |
