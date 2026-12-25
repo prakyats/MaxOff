@@ -108,6 +108,8 @@ test("a page change: Back, tapped twice, goes back one page", async ({ page }) =
   await expect(page).toHaveURL(/job-titles/);
   const back = page.locator('#main [data-slot="page-back"]:visible').first();
   await expect(back).toBeVisible();
+  // The page's own control: its outline has one too, and gives way to it.
+  await expect(page.locator('#main [aria-busy="true"]')).toHaveCount(0);
   await inTheMiddle(page);
   await twice(page, back);
   await expect(page).toHaveURL(/\/settings$/);

@@ -621,6 +621,9 @@ the table lists every screen using it and what V5a changed (before → after).
   every movement. Only `transform` and `opacity`, but for a window that grows and a tab's plate (their real edges move, or they
   would be stretched). Read places at finger-down, never at the click (a slow machine works
   the page's styles out twice otherwise, +200 ms).
+- **No idle filter:** `animate-in` and `animate-out` (tw-animate-css) also move a `filter: blur(0)`, and beside a veil's blur that could
+  stop Chrome's drawing for good (25 Dec 2026). `motion.css` has its own `enter` and `exit` without it, for every window, veil, panel and
+  menu, and a phone's sheet moves by `transform` alone (`sheet-in`, `sheet-out`). `soft-motion-windows.spec.ts` reads what they move.
 - **Stays plain, on purpose:** light and dark (a cut since v2.0); a browser's own Back and Forward and a phone's back gesture (the browser has changed the
   page before a script may keep the old one); the outline a tap draws itself when the router is slow; the first load; a
   re-read that changes nothing; a dragged line. The laptop menu's narrow and wide keep their own movement.
