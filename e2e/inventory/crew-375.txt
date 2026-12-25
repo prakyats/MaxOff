@@ -725,6 +725,7 @@ title How MaxOff works
   text “Each task says what you need to turn up and deliver: when it is, where and who it is for, then who is with you ("With Meera, Kiran") and the start of what to hand in. If you look after a freelancer, their shoot says "For Asha" and who else is on it. A link in the brief shows as "(link)". Names, times and places are always shown in full.” [guide-steps] in a row
   text “Example: A freelancer you coordinate finishes Shoot prep and sends you the link. You open the task and tap "Mark done for ‹their name›".” [guide-example] of /me in a row
   text “Example: Reel # edit is due at <time> and you finish at <time>. Add the export in Uploads, wait until it says In Drive, then tap Mark done and answer "Why is it late?" with the reason.” [guide-example] of /tasks in a row
+  text “For a folder, tick "All files are in this folder" once nothing more is being added to it. Then tap "Copy # file". You can close MaxOff now.” [guide-steps] in a row
   text “Good to know: A file that says "Failed" or "Not added" has a "Try again". One that says "Stuck" stopped moving <length> ago: add the same file again and it carrie on where it was. A stuck or failed file doesn't hold up Mark done, and isn't handed in.” [guide-note] of /tasks in a row
   text “Good to know: Chat stays open even while the task is with the reviewers.” [guide-note] of /tasks in a row
   text “Good to know: If a finished task is reopened, it is back with you. What you handed in stays in Uploads as its version; on a task that takes no files your note is folded away under "Handed in before” [guide-note] of /tasks in a row
@@ -736,14 +737,19 @@ title How MaxOff works
   text “Good to know: The words are Waiting, Became a task, Declined and Withdrawn. You can withdraw your own suggestion while it waits.” [guide-note] of /tasks/requests in a row
   text “Good to know: When there is nothing for you to do, one line says where the task is, such as "Waiting for the Owner's approval". The clock at the top opens the task's History, where your own changes read "You".” [guide-note] of /tasks in a row
   text “Good to know: While it is on hold, Start, Done and the stage ticks wait, and it is never late. Nothing to do until it is resumed.” [guide-note] of /tasks in a row
+  text “Good to know: Wrong link? Tap ✕ on it. The copying stops, and what was copied goes to Drive's trash; "Put back" brings it back until the task is marked done. The sender's own files are never touched. You can leave out your own links, and the primary owner anyone's.” [guide-note] of /tasks in a row
   text “Good to know: You cannot add, remove or reorder a task's stages. A task's stages may be reordered only by the Owner, its creator or its approving Admin. Stages are locked once the task is handed in: "Locked while it's with the reviewers. Chat stays open." If stages look wrong, tell the person who made the task in the chat.” [guide-note] of /tasks in a row
   text “Good to know: You do not create tasks yourself; you can suggest one.” [guide-note] of /tasks in a row
+  text “Good to know: "# not copied" mean the rest is in. Tap the row, then "See which" for the name and why. "Try again" take only what is missing. You is told when more is missing than MaxOff said before the copy.” [guide-note] of /tasks in a row
+  text “Good to know: "Paused" carries on by itself: Google copies only so much a day. "Stuck" hasn't moved for <length>: tap it, then "Try again". Mark done waits while a link is being copied, but not for one that is private or stuck: then only what is in Drive is handed in.” [guide-note] of /tasks in a row
+  text “Good to know: "Private" means MaxOff can't open the link. Tap "Ask the sender" and send them the message: they set the link to "Anyone with the link" in Google Drive. MaxOff looks again every day for <length>, then stops and tells the task's Admin; "Check again" looks now.” [guide-note] of /tasks in a row
   text “If a reviewer wants changes, the task comes back to you as "Changes requested". Stages open up again. Uploads says what they asked for at the top ("‹name› asked: …"), with the files they want redone ("Redo: v# - photo#.jpg"). The files you add now are your next version (v#). "Version #” [guide-topic-body] of /tasks in a row
   text “If the task is overdue, answer "Why is it late?". It is required.” [guide-steps] in a row
   text “If you coordinate a freelancer, their tasks appear on your list marked "For ‹their name›" or "You, and for ‹their name›".” [guide-topic-body] of /me in a row
   text “If you scroll up and a message arrives, tap "Jump to latest". Older messages appear when you tap "Load earlier" at the top.” [guide-topic-body] of /tasks in a row
-  text “In Uploads, tap "Upload files" ("Add more" once there are some) and choose your photos, videos or any other files. On a laptop you can also tap "Pick a folder", or drop files and folders anywhere on the page: folders stay as they are, with every file in them.” [guide-steps] in a row
+  text “In Uploads, tap "Uploads" ("Add more" once there are some), then "Upload files", and choose your photos, videos or any other files. On a laptop you can also tap "Pick a folder", or drop files and folders anywhere on the page: folders stay as they are, with every file in them.” [guide-steps] in a row
   text “In the chat, use "Writing as" to choose yourself or the freelancer.” [guide-steps] in a row
+  text “Its row counts along ("# of # copied") and say "In Drive" when everything is in. Then the primary owner tap "Mark done".” [guide-steps] in a row
   text “Keep MaxOff open until each file says "In Drive". They keep going while you move around MaxOff; closing it or signing out stops them, and you add them again to finish. After a lost connection they carry on by themselves, and so do files that say "Waiting" because Google's daily limit is reached.” [guide-steps] in a row
   text “Make the changes. Ask in the chat if something is unclear.” [guide-steps] in a row
   text “My Day with the On hold line highlighted under the day's lists.” [guide-shot] in a row
@@ -758,10 +764,12 @@ title How MaxOff works
   text “Open the task and read what it asks.” [guide-steps] in a row
   text “Open the task and read what was asked: at the top of Uploads, or in the box under the title on a task that takes no files.” [guide-steps] in a row
   text “Open the task and tap "Mark done".” [guide-steps] in a row
+  text “Open the task and tap "Uploads" ("Add more" once there are some), then "Paste a Drive link".” [guide-steps] in a row
   text “Open the task from your list.” [guide-steps] in a row
   text “Open the task while it is with you. Find the Stages list (highlighted).” [guide-steps] in a row
   text “Open the task. On a laptop the chat is on the right and stays there while you scroll. On a phone, tap “Chat”: it opens full screen, and ‹ takes you back to the task.” [guide-steps] in a row
   text “Open the task.” [guide-steps] in a row
+  text “Paste the link. MaxOff says what it is and how many files are in it: compare the number with whoever sent it.” [guide-steps] in a row
   text “Read the work from top to bottom: the files, the brief, then the stages.” [guide-steps] in a row
   text “Riverside Cafe"), on Tasks and on My Day, and its deadline too when that is not its end ("<time>” [guide-steps] in a row
   text “Send it.” [guide-steps] in a row
@@ -784,12 +792,14 @@ title How MaxOff works
   text “What happens next: Everyone on the task, its Admin and the Owner see your message. Yours sit on the right; others' on the left with their photo and first name. On a phone, and on a laptop while Details is showing, "Chat” [guide-next] of /tasks in a row
   text “What happens next: Mark done hands the files in as one version (v#). If changes are requested, the files you add next go into v#; v# stay exactly as it was.” [guide-next] of /tasks in a row
   text “What happens next: The count shows "N of M done", and each ticked stage says who ticked it and when. Once the task is complete the stages fold to one row; tap it to open them.” [guide-next] of /tasks in a row
+  text “What happens next: What was copied is handed in with your version, like the files you upload. Google's time is never yours: a link pasted before the due time is on time, however long the copying takes.” [guide-next] of /tasks in a row
   text “What happens next: What you handed in stays on the task as its next version (v#, v#…), your note is under the files with your name, and the task goes for review. On a task that takes no files, your note shows at the top of the work, such as "You: …". It is locked until then; comments stay open. To add a file you forgot, ask the reviewer for changes.” [guide-next] of /tasks in a row
   text “What happens next: When it is resumed you get a note with its deadline, and it is back in your list.” [guide-next] of /tasks in a row
   text “What happens next: You see "Noted". In Details, a dot and "Not noted" mark anyone who has not yet. If you have a step to take, a small line beside it says so too, such as "Sneha hasn't noted it".” [guide-next] of /tasks in a row
   text “What happens next: You see "Suggestion sent". The Owner or an Admin makes it a task, or says why not. "Your suggestions" opens the "Suggested tasks" page, with "Waiting" and "Decided".” [guide-next] of /tasks/requests in a row
   text “What happens next: Your new version is added to the earlier ones and goes for review again.” [guide-next] of /tasks in a row
   text “What it's for: Ask a question or share a link on the task.” [guide-purpose] of /tasks in a row
+  text “What it's for: Files already in someone's Google Drive? MaxOff copies them into the task.” [guide-purpose] of /tasks in a row
   text “What it's for: Paused by the person who gave it: nothing is due until it resumes.” [guide-purpose] of /tasks in a row
   text “What it's for: Put the files for a task straight into the studio's Drive, then Mark done.” [guide-purpose] of /tasks in a row
   text “What it's for: Read the reason, make the changes, then Mark done again.” [guide-purpose] of /tasks in a row
@@ -800,6 +810,7 @@ title How MaxOff works
   text “What it's for: Tick stages as you finish them. You never reorder them.” [guide-purpose] of /tasks in a row
   text “What it's for: When and where it is, what to do, and the conversation.” [guide-purpose] of /tasks in a row
   text “What it's for: You note, start and hand in on their behalf.” [guide-purpose] of /me in a row
+  text “When a shoot's files are in the sender's Google Drive, nobody has to download them and upload them again. Paste the link on the task, and MaxOff copies them into the studio's Drive at full quality. Nothing goes through your phone.” [guide-topic-body] of /tasks in a row
   text “When everything is in, the primary owner taps "Mark done". It says how many files go with it, and how many aren't in and would stay behind.” [guide-steps] in a row
   text “When you begin, tap "Start work". Anyone on the task can start it; only the primary owner marks it done.” [guide-steps] in a row
   text “Whoever gave you a task can put it on hold, for example while the footage it needs is on its way. You get a quiet note with the reason. The task shows an amber “On hold” chip and a line with why.” [guide-topic-body] of /tasks in a row
@@ -831,6 +842,7 @@ title How MaxOff works
   row “Good to know: While it is on hold, Start, Done and the stage ticks wait, and it is never late. Nothing to do until it is resumed.” + “Open My tasks” + “What happens next: When it is resumed you get a note with its deadline, and it is back in your list.” + “What it's for: Paused by the person who gave it: nothing is due until it resumes.” + “Whoever gave you a task can put it on hold, for example while the footage it needs is on its way. You get a quiet note with the reason. The task shows an amber “On hold” chip and a line with why.” → /tasks [guide-purpose]
   row “Good to know: You cannot add, remove or reorder a task's stages. A task's stages may be reordered only by the Owner, its creator or its approving Admin. Stages are locked once the task is handed in: "Locked while it's with the reviewers. Chat stays open." If stages look wrong, tell the person who made the task in the chat.” + “Open Tasks” + “What happens next: The count shows "N of M done", and each ticked stage says who ticked it and when. Once the task is complete the stages fold to one row; tap it to open them.” + “What it's for: Tick stages as you finish them. You never reorder them.” → /tasks [guide-purpose]
   row “Good to know: You do not create tasks yourself; you can suggest one.” + “Open Tasks” + “What happens next: An empty list says "Nothing on your list".” + “What it's for: See the work given to you, grouped by what needs you.” → /tasks [guide-purpose]
+  row “Good to know: "# not copied" mean the rest is in. Tap the row, then "See which" for the name and why. "Try again" take only what is missing. You is told when more is missing than MaxOff said before the copy.” + “Good to know: "Paused" carries on by itself: Google copies only so much a day. "Stuck" hasn't moved for <length>: tap it, then "Try again". Mark done waits while a link is being copied, but not for one that is private or stuck: then only what is in Drive is handed in.” + “Good to know: "Private" means MaxOff can't open the link. Tap "Ask the sender" and send them the message: they set the link to "Anyone with the link" in Google Drive. MaxOff looks again every day for <length>, then stops and tells the task's Admin; "Check again" looks now.” + “Good to know: Wrong link? Tap ✕ on it. The copying stops, and what was copied goes to Drive's trash; "Put back" brings it back until the task is marked done. The sender's own files are never touched. You can leave out your own links, and the primary owner anyone's.” + “Open Tasks” + “What happens next: What was copied is handed in with your version, like the files you upload. Google's time is never yours: a link pasted before the due time is on time, however long the copying takes.” + “What it's for: Files already in someone's Google Drive? MaxOff copies them into the task.” + “When a shoot's files are in the sender's Google Drive, nobody has to download them and upload them again. Paste the link on the task, and MaxOff copies them into the studio's Drive at full quality. Nothing goes through your phone.” → /tasks [guide-purpose]
   row “Good to know: The words are Waiting, Became a task, Declined and Withdrawn. You can withdraw your own suggestion while it waits.” + “Open Suggested tasks” + “What happens next: You see "Suggestion sent". The Owner or an Admin makes it a task, or says why not. "Your suggestions" opens the "Suggested tasks" page, with "Waiting" and "Decided".” + “What it's for: Send an idea; the Owner or an Admin turns it into a task.” + “You cannot create tasks, but you can suggest one. The button is on My tasks, on My Day and on a day in the Calendar.” → /tasks/requests [guide-purpose]
 
 == /me/guide
@@ -977,6 +989,7 @@ title How MaxOff works
   button “Find your tasks” [guide-topic-toggle] in a row
   button “Hand in your work with Mark done” [guide-topic-toggle] in a row
   button “Note a task, then start work” [guide-topic-toggle] in a row
+  button “Paste a Drive link” [guide-topic-toggle] in a row
   button “Read a task page” [guide-topic-toggle] in a row
   button “Suggest a task” [guide-topic-toggle] in a row
   button “Tasks for a freelancer you coordinate” [guide-topic-toggle] in a row
@@ -984,6 +997,7 @@ title How MaxOff works
   button “When changes are requested” [guide-topic-toggle] in a row
   heading “Tasks” [guide-section]
   text “Ask a question or share a link on the task.” [guide-topic-toggle] in a row
+  text “Files already in someone's Google Drive? MaxOff copies them into the task.” [guide-topic-toggle] in a row
   text “Paused by the person who gave it: nothing is due until it resumes.” [guide-topic-toggle] in a row
   text “Put the files for a task straight into the studio's Drive, then Mark done.” [guide-topic-toggle] in a row
   text “Read the reason, make the changes, then Mark done again.” [guide-topic-toggle] in a row
@@ -995,6 +1009,7 @@ title How MaxOff works
   text “When and where it is, what to do, and the conversation.” [guide-topic-toggle] in a row
   text “You note, start and hand in on their behalf.” [guide-topic-toggle] in a row
   row “Ask a question or share a link on the task.” + “[Chat on a task]” [guide-topic-toggle]
+  row “Files already in someone's Google Drive? MaxOff copies them into the task.” + “[Paste a Drive link]” [guide-topic-toggle]
   row “Paused by the person who gave it: nothing is due until it resumes.” + “[A task on hold]” [guide-topic-toggle]
   row “Put the files for a task straight into the studio's Drive, then Mark done.” + “[Add your photos and videos]” [guide-topic-toggle]
   row “Read the reason, make the changes, then Mark done again.” + “[When changes are requested]” [guide-topic-toggle]
