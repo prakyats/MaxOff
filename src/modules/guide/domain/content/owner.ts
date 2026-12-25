@@ -1284,7 +1284,10 @@ export const OWNER_GUIDE: Guide = {
               "Tap a screen for its panel: the time since the latest release, the time before it, and the last 14 days, a bar a day, with the limit as a dashed line.",
             ),
             note(
-              "A screen shows once it has been opened 20 times since a release, and a day needs 20 openings too: fewer say too little. An empty place in the chart is a day with fewer.",
+              'A release needs 20 openings of a screen to have a time of its own. Until one has, as on a day with many releases, the screen shows the last 7 days, every version together. Its panel then says "In the last 7 days", and its line "last 7 days" beside screens with a release of their own. Such a time is never called faster or slower.',
+            ),
+            note(
+              "A screen shows once it has been opened 20 times in the last 7 days, and a day needs 20 openings too: fewer say too little. An empty place in the chart is a day with fewer.",
             ),
           ],
           link: { href: "/reports/speed", label: "Open App speed" },

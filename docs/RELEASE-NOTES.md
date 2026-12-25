@@ -10,7 +10,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ### What everybody will notice (Owner, Admins, Crew)
 - **The chosen button in a switch follows the shape of the bar behind it** (All | Unread, Week | Month | Custom, a person's
-  tabs and the others), with the same gap all round. On a laptop; nothing has another size, place, word or colour.
+  tabs and the others), with the same gap all round. On a phone only Week | Month | Custom, a project's months and
+  Settings' Templates change, by a few pixels at their corners. Nothing has another size, place, word or colour.
 - **The laptop's side menu** stands in the middle of its room: as much on the left of its lines as on their right, open and
   narrow. Its line and the page stay where they were.
 - **An alert about an expense claim says what the claim was for:** "Travel · Auto to the shoot · 24 Dec". Never an amount; one
@@ -25,6 +26,19 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ### What the Owner and the Admins will notice
 - **A client's page on a laptop:** "No date" stands level with "+ Date".
+
+## v4.28.0: App speed on a day with many releases (`app-speed-seven-days`)
+
+**Not released yet.** One migration (it only adds the page's new read; the old one stays, so v4.27.0's page still works beside it). The Owner only.
+
+- **Reports, App speed no longer stays empty when several releases go out close together.** A screen that no release has 20
+  openings of yet shows the last 7 days, every version together, once those are 20. It says "In the last 7 days", or "last 7 days"
+  on its line beside screens with a release of their own.
+- **Such a time is never called faster or slower:** it mixes versions, so it can hide that the newest one is slower. As soon as a
+  release has its own 20 openings, that release's time is shown again, by itself.
+- Still never how often a screen was opened, and nothing with fewer than 20 openings.
+
+**The Crew and the Admins** notice nothing. **What happens by itself:** nothing.
 
 ## v4.27.0: Two-step sign-in is each person's own (`two-step-own`)
 

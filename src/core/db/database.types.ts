@@ -6631,6 +6631,16 @@ export type Database = {
         Args: { p_times: Json; p_version: string };
         Returns: undefined;
       };
+      app_speed_recent: {
+        Args: never;
+        Returns: {
+          before_ms: number;
+          days: number[];
+          now_ms: number;
+          screen: string;
+          since: string;
+        }[];
+      };
       attendance_ask_leave_early: { Args: { reason: string }; Returns: string };
       attendance_board_today: { Args: never; Returns: Json };
       attendance_choose_leave_today: {

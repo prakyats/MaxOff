@@ -1,6 +1,6 @@
 # Handoff: the small release after walk 3 (branch `small-after-walk3`)
 
-For v4.29.0. On main f3920492 (v4.27.0). Pictures, brief and the full list: `maxoff_data/2026-12-25-small-release/`.
+For v4.29.0. On main 29ab1806 (v4.28.0). Pictures, brief and the full list: `maxoff_data/2026-12-25-small-release/`.
 
 ## Built
 - **An expense claim's alert says what the claim was for** (owner, 24 Dec 2026: "Yes, say what for"): "Travel · Auto to

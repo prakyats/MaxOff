@@ -627,7 +627,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/speed",
     marker: 'data-slot="loading-app-speed"',
-    hold: "/rest/v1/rpc/app_speed",
+    hold: "/rest/v1/rpc/app_speed_recent",
     fixture: "app speed",
     trace: {
       "the first screen": {
