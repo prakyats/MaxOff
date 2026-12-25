@@ -140,6 +140,12 @@
   --radius-lg: var(--radius-card);
   --radius-xl: var(--card-radius-lg);
   --radius-panel: var(--panel-radius);
+  /*
+   * The buttons in a switch (All | Unread, Week | Month | Custom): the corner of the bar behind them less the
+   * gap between the two, so both turn round one centre (owner, 25 Dec 2026). A bar with another corner or gap
+   * than a card's and 4 px says so in --segment-bar and --segment-gap.
+   */
+  --radius-segment: calc(var(--segment-bar, var(--radius)) - var(--segment-gap, 0.25rem));
   --radius-2xl: var(--radius-sheet);
   --radius-3xl: var(--radius-sheet);
   --radius-4xl: var(--radius-sheet);

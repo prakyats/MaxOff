@@ -18,7 +18,7 @@ export const REVENUE_PAGER =
 export const REVENUE_FILTER =
   "bg-muted flex gap-1 overflow-x-auto rounded-lg p-1 [scrollbar-width:none] md:w-fit md:self-start";
 export const REVENUE_FILTER_CELL =
-  "flex min-h-11 flex-1 shrink-0 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap md:min-h-9 md:px-[22px]";
+  "flex min-h-11 flex-1 shrink-0 items-center justify-center rounded-segment px-3 text-sm font-medium whitespace-nowrap md:min-h-9 md:px-[22px]";
 export const REVENUE_CARD =
   "border-border bg-card shadow-raised divide-border divide-y overflow-hidden rounded-lg border text-sm";
 export const REVENUE_FIGURES = "grid grid-cols-3 gap-3 px-4 py-3";

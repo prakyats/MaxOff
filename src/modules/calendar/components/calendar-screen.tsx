@@ -726,7 +726,7 @@ export function CalendarScreen({
                   scroll={false}
                   aria-current={view === option ? "page" : undefined}
                   className={cn(
-                    "focus-visible:ring-ring flex min-h-8 items-center justify-center rounded-md px-2 text-sm font-medium outline-none select-none focus-visible:ring-2",
+                    "focus-visible:ring-ring rounded-segment flex min-h-8 items-center justify-center px-2 text-sm font-medium outline-none select-none focus-visible:ring-2",
                     view === option
                       ? "bg-segment text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground",

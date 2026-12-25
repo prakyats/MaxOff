@@ -11,7 +11,7 @@ export const FILTER = "bg-muted inline-flex gap-1 rounded-lg p-1";
 
 export function alertsCell(on: boolean): string {
   return cn(
-    "focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-4 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 md:min-h-9",
+    "focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-segment px-4 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 md:min-h-9",
     on
       ? "bg-segment text-foreground shadow-sm"
       : "text-muted-foreground hover:text-foreground active:bg-background/60",

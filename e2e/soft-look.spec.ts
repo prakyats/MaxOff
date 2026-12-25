@@ -324,3 +324,49 @@ for (const theme of ["light", "dark"] as const) {
     await context.close();
   });
 }
+
+/**
+ * A switch's chosen button turns round one centre with the bar behind it (owner, 25 Dec 2026: "it should follow
+ * the shape of the background"): its corner is the bar's less the gap between them, in every look and width.
+ */
+test("in every switch the chosen button follows the shape of its bar", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: storageStateFor("owner") });
+  const page = await context.newPage();
+  const phone = page.viewportSize()!.width < 768;
+  for (const [path, switches] of [
+    ["/notifications", 1],
+    ["/reports/client-work", 2],
+    ["/reports/revenue", 1],
+    ["/reports/exports", 1],
+    ["/settings/custom-fields", 1],
+    ...(phone ? ([["/settings/templates", 1]] as const) : ([["/calendar?view=month", 1]] as const)),
+  ] as const) {
+    await page.goto(path);
+    await hydrated(page);
+    const chosen = page.locator('main [class*="bg-segment"]:visible');
+    await expect(chosen, path).toHaveCount(switches);
+    for (const button of await chosen.all()) {
+      const { bar, gap, own } = await button.evaluate((node) => {
+        // A corner is never rounder than half its box.
+        const corner = (part: Element) => {
+          const { height, width } = part.getBoundingClientRect();
+          return Math.min(
+            parseFloat(getComputedStyle(part).borderTopLeftRadius),
+            height / 2,
+            width / 2,
+          );
+        };
+        const behind = node.parentElement!;
+        return {
+          bar: corner(behind),
+          gap: node.getBoundingClientRect().top - behind.getBoundingClientRect().top,
+          own: corner(node),
+        };
+      });
+      expect(Math.abs(bar - gap - own), `${path}: ${bar} less ${gap}, not ${own}`).toBeLessThan(
+        0.6,
+      );
+    }
+  }
+  await context.close();
+});

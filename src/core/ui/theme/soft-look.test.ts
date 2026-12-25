@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
@@ -208,4 +208,22 @@ describe("the line of a box to tick, and of a field, is 3 to 1, on the page and 
       expect(low).toEqual([]);
     });
   }
+});
+
+/** A new switch can't take the general corner by habit: its button then sits unevenly in its bar. */
+describe("the switches", () => {
+  it("draw their buttons with the bar's own corner", () => {
+    const src = fileURLToPath(new URL("../../../", import.meta.url));
+    const chosen = globSync("**/*.{ts,tsx}", { cwd: src })
+      .filter((file) => !file.includes(".test."))
+      .map((file) => ({ file, text: readFileSync(`${src}/${file}`, "utf8") }))
+      .filter(({ text }) => text.includes("bg-segment text-foreground"));
+    expect(chosen.length).toBeGreaterThan(10);
+    // Revenue's cell is in its layout file, which the page and its outline share.
+    const without = chosen.filter(({ text }) => !/rounded-segment|REVENUE_FILTER_CELL/.test(text));
+    expect(without.map(({ file }) => file)).toEqual([]);
+    expect(read("../../../modules/revenue/components/revenue-layout.ts")).toContain(
+      "rounded-segment",
+    );
+  });
 });
