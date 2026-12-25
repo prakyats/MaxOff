@@ -211,7 +211,7 @@ export const NOT_COPIED: Record<NotCopied["reason"], string> = {
   shortcut: "A shortcut, not a file",
   cannot_list: "A folder only some people can open",
   no_access: "No longer open to anyone with the link",
-  gone: "Removed by its owner",
+  gone: "Removed in Drive",
   refused: "Google refused it",
   folder_limit: "Its folder is full",
   changing: "It kept changing while it was copied",

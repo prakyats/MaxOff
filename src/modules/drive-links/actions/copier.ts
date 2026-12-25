@@ -521,6 +521,8 @@ class LinkRun {
     if (copy.trashed) {
       const there = await this.ask((token) => folderUsable(fetchImpl, token, item.parent_id));
       if (!there) return this.folderGone(item.parent_id);
+      // Somebody put that one copy in the bin before it was heard of: Drive deletes it in 30 days, so it isn't in.
+      return store.missed(this.link, item.item, "gone");
     }
     const facts = { id: copy.id, size: copy.size, md5: copy.md5 };
     let said = await store.copied(this.link, item.item, facts);

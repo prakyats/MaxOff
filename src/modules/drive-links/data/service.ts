@@ -144,7 +144,9 @@ export type Missed =
   | "cannot_list"
   | "no_access"
   | "refused"
-  | "folder_limit";
+  | "folder_limit"
+  // Its copy is in the bin of the studio's Drive.
+  | "gone";
 
 export function linkStore(service: ServiceSupabase) {
   const by = (link: HeldLink) => ({ p_link_id: link.linkId, p_lease: link.lease });

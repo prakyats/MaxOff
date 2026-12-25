@@ -1172,7 +1172,10 @@ declare
   v_until timestamptz;
 begin
   if not p_busy and v_since <= now() - interval '24 hours' then
-    if l.state = 'left_out' then
+    if l.state = 'left_out' and l.cleanup is null then
+      -- A document's copy that can't even be looked for: nothing is owed, so nobody asks any more. A Put back asks again.
+      update public.drive_links set next_at = null where id = l.id;
+    elsif l.state = 'left_out' then
       perform public.drive_link_cleaned(p_link_id, p_lease, false, true, 'Drive did not answer.');
     else
       perform app.drive_link_fails(l.id, 'gave_up');
@@ -1605,8 +1608,15 @@ begin
      or (drive_link_items.state = 'checked' and drive_link_items.kind = 'file' and drive_link_items.again < 2 and l.submission_id is null
          and excluded.md5 is not null and excluded.md5 is distinct from drive_link_items.md5);
   get diagnostics v_changed = row_count;
-  update public.drive_link_items i set seen_round = l.round
-  where i.link_id = l.id and i.seen_round < l.round and (i.kind = 'folder' or i.state in ('waiting', 'refused'))
+  -- Found in another folder than before: it was moved there, and no longer goes with the folder it came from.
+  -- A folder that was listed at its old place is listed once more, so what is in it has its new one too.
+  update public.drive_link_items i
+  set seen_round = l.round, parent_id = f.id, path = left(v_path, 4000),
+      listed_round = case when i.kind = 'folder' and (i.parent_id <> f.id or i.path <> left(v_path, 4000))
+                          then least(i.listed_round, l.round - 1) else i.listed_round end
+  where i.link_id = l.id and i.parent_id is not null and i.id <> f.id
+    and (i.seen_round < l.round or i.parent_id <> f.id or i.path <> left(v_path, 4000))
+    and (i.kind = 'folder' or i.state in ('waiting', 'refused'))
     and i.source_id in (select x ->> 'id' from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) x);
   if p_done then
     update public.drive_link_items set listed_round = l.round, not_open = greatest(coalesce(p_not_open, 0), 0) where id = f.id;
@@ -1880,7 +1890,7 @@ begin
       -- folder that somebody removed ('gone'): then its files went with it.
       with recursive inside as (
         select x.id from public.drive_link_items x where x.parent_id = i.id
-        union all
+        union
         select x.id from public.drive_link_items x join inside on x.parent_id = inside.id)
       update public.drive_link_items x
       set state = 'refused', reason = p_reason, next_try_at = null, kept_id = case when p_reason <> 'gone' then x.kept_id end

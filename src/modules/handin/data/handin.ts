@@ -39,7 +39,7 @@ import {
   type WaitingFor,
 } from "../domain/choices";
 import type { DriveLink } from "../domain/drive-links";
-import { handinFolderPath, sameFileKey } from "../domain/files";
+import { cleanFileName, cleanRelativePath, handinFolderPath, sameFileKey } from "../domain/files";
 import type { FileState } from "../domain/summary";
 import { type RawDriveLink, toDriveLink } from "./drive-links";
 
@@ -646,10 +646,14 @@ async function isLeftOut(taskId: string, fileId: string): Promise<boolean> {
   return data?.state === "left_out";
 }
 
-/** The way of a second ask to MaxOff, at most: the row can't be older than the first one by more. */
-const ON_THE_WAY_MS = 5_000;
+/** A first ask may have been this long on its way (one call is given up after 20 seconds), and a clock a little off. */
+const ON_THE_WAY_MS = 30_000;
+const SAME_MOMENT_MS = 5_000;
 
-/** Whether this pick got a row that was left out from elsewhere before the page heard of it. */
+/**
+ * Whether this pick got a row that was left out from elsewhere before the page heard of it. The newest row of that
+ * file counts: one that is on its way is carried on with, and one left out before this pick says nothing of it.
+ */
 async function leftOutUnheard(
   file: {
     taskId: string;
@@ -660,22 +664,37 @@ async function leftOutUnheard(
   },
   { memberId, msAgo }: { memberId: string; msAgo: number },
 ): Promise<boolean> {
-  const since = new Date(systemClock().getTime() - msAgo - ON_THE_WAY_MS).toISOString();
+  const asked = systemClock().getTime() - msAgo;
   const { data, error } = await createServiceSupabase()
     .from("handin_files")
-    .select("name, relative_path, on_behalf_of")
+    .select("name, relative_path, on_behalf_of, state, left_out_at")
     .eq("task_id", file.taskId)
     .eq("added_by", memberId)
     .eq("size_bytes", file.size)
-    .eq("state", "left_out")
-    .gte("created_at", since);
+    .gte("created_at", new Date(asked - ON_THE_WAY_MS).toISOString())
+    .order("created_at", { ascending: false });
   if (error) throw error;
-  return data.some(
+  const key = storedKey(file);
+  const newest = data.find(
     (one) =>
       one.on_behalf_of === file.onBehalfOf &&
-      sameFileKey({ name: one.name, relativePath: one.relative_path, size: file.size }) ===
-        sameFileKey(file),
+      storedKey({ name: one.name, relativePath: one.relative_path, size: file.size }) === key,
   );
+  return (
+    newest?.state === "left_out" &&
+    newest.left_out_at !== null &&
+    Date.parse(newest.left_out_at) >= asked - SAME_MOMENT_MS
+  );
+}
+
+/** Both sides tidied alike: the browser sends a name as the device has it, and the row holds it as it is kept. */
+function storedKey(file: { name: string; relativePath: string; size: number }): string {
+  const folders = cleanRelativePath(file.relativePath);
+  return sameFileKey({
+    name: cleanFileName(file.name) ?? file.name,
+    relativePath: folders.ok ? folders.path : file.relativePath,
+    size: file.size,
+  });
 }
 
 export async function reportProgress(fileId: string, bytes: number): Promise<void> {

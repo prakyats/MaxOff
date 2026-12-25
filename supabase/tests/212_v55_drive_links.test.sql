@@ -7,7 +7,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(407);
+select plan(414);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -1036,6 +1036,13 @@ select is((select row(v ->> 'do', v -> 'items' -> 0 ->> 'parent_id')::text from 
 select pg_temp.reports('paper', 'missed', format('%L, ''again''', (pg_temp.i('paper', 'paper')).id));
 select is(pg_temp.next('paper') ->> 'do', 'nothing', 'and not there: nothing is owed');
 rollback to savepoint unanswered;
+update public.drive_link_items set next_try_at = now() where link_id = pg_temp.fx('paper');
+update public.drive_links set moved_at = now() - interval '2 days', failing_since = now() - interval '24 hours' where id = pg_temp.fx('paper');
+select is(pg_temp.reports('paper', 'waits', 'false'), null, 'a day of real failures while it is looked for');
+select is((select row(state, next_at, lease_token)::text from pg_temp.l('paper')), row('left_out', null::timestamptz, null::uuid)::text, 'ends the asking');
+select pg_temp.does('crew', 'put_back', 'paper');
+select is((select next_at from pg_temp.l('paper')), now(), 'Put back asks again');
+rollback to savepoint unanswered;
 select pg_temp.copies('paper', 'paper');
 select is(pg_temp.next('paper') ->> 'do', 'trash', 'it lands after Leave out: to the trash as well');
 rollback to savepoint doc;
@@ -1693,6 +1700,52 @@ select pg_temp.does('crew2', 'start', 'some');
 select pg_temp.copied_with('some', 'nothing more');
 select is(pg_temp.said('crew2', 'part'), array['2 files couldn''t be copied. Tap the link to see which, then Try again.'], 'started before it was counted: all that is missing is said');
 rollback to savepoint not_all;
+
+-- The sender tidies up between two listings: what was moved stays, also when the folder it came from is removed ---------------------------------
+savepoint tidied;
+create function pg_temp.lists_all(k text, pages jsonb) returns void language plpgsql as $$
+declare
+  v jsonb;
+  v_name text;
+begin
+  -- Each folder as it is asked for; one that isn't among the pages can't be opened any more.
+  for turn in 1..9 loop
+    v := pg_temp.next(k);
+    exit when v ->> 'do' <> 'list';
+    select x.name into v_name from public.drive_link_items x where x.id = (v ->> 'item')::uuid;
+    if pages ? v_name then
+      perform pg_temp.lists(k, case when v_name = 'Tidy' then k else v_name end,
+        (select coalesce(array_agg(p), '{}') from jsonb_array_elements_text(pages -> v_name) p));
+    else
+      perform pg_temp.reports(k, 'missed', format('%L, ''cannot_list''', v ->> 'item'));
+    end if;
+  end loop;
+end;
+$$;
+create function pg_temp.tidy(k text, pages jsonb) returns text language plpgsql as $$
+begin
+  perform pg_temp.pastes(k, 'crew2', 'part');
+  perform pg_temp.holds(k);
+  perform pg_temp.reports(k, 'looked', format('%L', '{"kind": "folder", "name": "Tidy"}'));
+  perform pg_temp.lists_all(k, '{"Tidy": ["cam:folder", "y.mp4:file:30"], "cam": ["x1.mp4:file:10", "x2.mp4:file:20", "sub:folder"], "sub": ["z.mp4:file:40"]}');
+  perform pg_temp.does('crew2', 'start', k);
+  perform pg_temp.next(k);
+  perform pg_temp.reports(k, 'looked', format('%L', '{"kind": "folder", "name": "Tidy"}'));
+  perform pg_temp.lists_all(k, pages);
+  return (select string_agg(x.name || ' in ' || p.name || ' (' || x.path || ')', ', ' order by x.name) from public.drive_link_items x
+          join public.drive_link_items p on p.id = x.parent_id where x.link_id = pg_temp.fx(k) and x.kind <> 'folder');
+end;
+$$;
+select is(pg_temp.tidy('t1', '{"Tidy": ["x1.mp4:file:10", "x2.mp4:file:20", "sub:folder", "y.mp4:file:30"], "sub": ["z.mp4:file:40"]}'),
+  'x1.mp4 in Tidy (), x2.mp4 in Tidy (), y.mp4 in Tidy (), z.mp4 in sub (sub)', 'two files and a folder moved up, and the folder they were in removed: all four are still to come');
+select is((select row(files_total, folders_total, bytes_total)::text from pg_temp.l('t1')), row(4, 2, 100)::text, 'and counted');
+select pg_temp.lets_go('t1');
+select is(pg_temp.tidy('t2', '{"Tidy": ["sub:folder", "y.mp4:file:30"], "sub": ["z.mp4:file:40", "cam:folder"], "cam": ["x1.mp4:file:10", "x2.mp4:file:20"]}'),
+  'x1.mp4 in cam (sub/cam), x2.mp4 in cam (sub/cam), y.mp4 in Tidy (), z.mp4 in sub (sub)', 'two folders that changed places: each file once, where it is now');
+select pg_temp.lets_go('t2');
+select is(pg_temp.tidy('t3', '{"Tidy": ["y.mp4:file:30", "sub:folder"], "sub": ["z.mp4:file:40"]}'),
+  'y.mp4 in Tidy (), z.mp4 in sub (sub)', 'what was deleted with its folder is forgotten, as before');
+rollback to savepoint tidied;
 
 -- Nothing about a link in what people read ---------------------------------------------------------------------------------------------------
 select is((select count(*) from public.activity_log where (meta::text || diff::text) ~ '(src-|made-|task-folder|sub-a)')

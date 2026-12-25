@@ -449,6 +449,21 @@ describe("copying", () => {
     expect(b.google.children(b.target.id)).toHaveLength(1);
   });
 
+  it("looked for and in Drive's bin, in a folder that is fine: not in, and Try again makes a new one", async () => {
+    const b = bench([]);
+    const item = copyOf(b, b.google.add({ name: "90 GB.mov" }));
+    b.store.next.mockResolvedValueOnce(copy(item));
+    await runCopier(b.deps);
+    b.store.copied.mockClear();
+    b.google.items.get(item.drive_id!)!.trashed = true;
+    b.store.claim.mockResolvedValueOnce([LINK]);
+    b.store.next.mockResolvedValueOnce({ do: "find", items: [{ ...item, asked: true }] });
+    await runCopier(b.deps);
+    expect(b.store.missed).toHaveBeenCalledExactlyOnceWith(LINK, item.item, "gone");
+    expect(b.store.copied).not.toHaveBeenCalled();
+    expect(b.store.folderGone).not.toHaveBeenCalled();
+  });
+
   it("looked for and not there: asked for again", async () => {
     const b = bench([]);
     const item = copyOf(b, b.google.add({ name: "clip.mov" }));
