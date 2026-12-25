@@ -1845,6 +1845,8 @@ test.describe("installed: a form asks before it loses what was typed", () => {
     await expect(field, "Keep editing kept it").toHaveValue(words);
     await stays();
 
+    // Cancel lies right where Keep editing was.
+    await personLooks(page);
     await form.getByRole("button", { name: "Cancel" }).click();
     await ask.getByRole("button", { name: `Discard ${what}` }).click();
     await expect(ask).toBeHidden();

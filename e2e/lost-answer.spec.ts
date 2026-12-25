@@ -30,6 +30,7 @@ import {
   storageStateFor,
   templatesTab,
   USERS,
+  personLooks,
 } from "./helpers";
 
 /**
@@ -328,6 +329,9 @@ test.describe("a form is left without a connection", () => {
       await confirm.getByRole("button", { name: "Save", exact: true }).click();
       await expect(failedLine(confirm)).toBeVisible();
       await confirm.getByRole("button", { name: "Keep editing" }).click();
+      await expect(confirm).toBeHidden();
+      // Cancel lies right where Keep editing was.
+      await personLooks(page);
       await details.getByRole("button", { name: "Cancel" }).click();
       await ask.getByRole("button", { name: "Close" }).click();
       await expect(details).toContainText("+91 98000 00000");
