@@ -292,7 +292,10 @@ function listen(): void {
   if (listening) return;
   listening = true;
   document.addEventListener("click", onClick, { capture: true });
-  window.addEventListener("popstate", clear);
+  window.addEventListener("popstate", () => {
+    if (tap !== null) forgetTapped(tap.pathname);
+    clear();
+  });
   window.addEventListener("offline", () => {
     if (drawn !== null) giveUp();
   });

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { HELD_BACK } from "@/core/ui/motion/held-back";
 import { FIRST_ON_BACK } from "@/core/ui/navigation/attributes";
 import { ownHistoryWrite, shownAddress } from "@/core/ui/navigation/history-writes";
 import { replaceViewAddress } from "@/core/ui/navigation/view-address";
@@ -620,7 +621,7 @@ const onceLanded = createAfterBackOut({
  * already (a link in a sheet): a second tap on that link is never a second move.
  */
 const onLinkTap = createHeldTap({
-  landing: () => landing()?.callers === false,
+  landing: () => landing()?.callers === false && !document.documentElement.hasAttribute(HELD_BACK),
   landed: onceLanded,
 });
 

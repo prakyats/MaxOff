@@ -1,4 +1,5 @@
 import { comingIn } from "./blend";
+import { HELD_BACK } from "./held-back";
 import { REDUCED_MOTION_QUERY } from "./nav-types";
 import { canSlide } from "./slide";
 import { MOTION, MOTION_EASE } from "./values";
@@ -559,6 +560,8 @@ function relist(list: Element, gone: Map<HTMLElement, Node | null>, came: Elemen
 /* ── A window that is simply gone ───────────────────────────────────────────────────────────── */
 
 const WINDOW = '[role="dialog"], [role="alertdialog"], [data-slot$="-overlay"]';
+/** The same, whatever is left of it. */
+const WINDOW_GONE = `${WINDOW}, .bg-popover`;
 /** How far the parts of a window are scrolled: a window taken away and put back starts at its top. */
 const scrolled = new WeakMap<Element, number>();
 
@@ -567,31 +570,38 @@ function onScroll({ target }: Event): void {
     scrolled.set(target, target.scrollTop);
 }
 
-/** The last click: a second press this soon after it, on the same spot, is a double tap's. */
+/** The last click, and whether a window has gone since. */
 let clicked = { x: 0, y: 0, at: -Infinity };
-const DOUBLE_MS = 120;
+let went = false;
+const DOUBLE_MS = 250;
 const DOUBLE_PX = 24;
-const secondOfTwo = (event: PointerEvent) =>
-  performance.now() - clicked.at < DOUBLE_MS &&
+/**
+ * A press this soon after a click, on the same spot, is the second tap of a double tap. By the events' own
+ * times, when the finger was there: what the click set off may keep a slow phone busy far longer than that,
+ * and a second Approve would then reach the next person's day (25 Dec 2026).
+ */
+const secondOfTwo = (event: MouseEvent) =>
+  event.timeStamp - clicked.at < DOUBLE_MS &&
   Math.hypot(event.clientX - clicked.x, event.clientY - clicked.y) < DOUBLE_PX;
 /** A window on its way out, by itself or as a picture (`seeOut`). */
 const CLOSING = '[data-leaving], [data-slot$="-overlay"][data-state="closed"]';
-/** The click of a press that was held back is held back with it. */
+/** All that follows a press that was held back is held back with it: its lift, its click, the cursor. */
 let deaf = false;
+function hold(event: Event, back: boolean): void {
+  if (deaf !== back) document.documentElement.toggleAttribute(HELD_BACK, back);
+  deaf = back;
+  if (back) event.stopImmediatePropagation();
+}
 
 /**
  * A finger while a window still comes in ends its movement too. The second tap of a double tap does no
- * more than that: beside a window it would close what the first one opened, and where a window has just
- * closed it would reach the line under it.
+ * more than that: it would act on what the first one opened, close it from beside it, or, where a window
+ * has just closed, reach the line under it.
  */
 function settleWindow(event: PointerEvent, closing: boolean): void {
-  deaf = false;
+  hold(event, false);
   const second = secondOfTwo(event);
-  if (second && closing) {
-    deaf = true;
-    event.stopImmediatePropagation();
-    return;
-  }
+  if (second && (closing || went)) return hold(event, true);
   const coming = [...document.querySelectorAll<HTMLElement>(WINDOW)]
     .filter((node) => node.dataset["state"] === "open")
     .flatMap((node) => node.getAnimations())
@@ -601,26 +611,39 @@ function settleWindow(event: PointerEvent, closing: boolean): void {
     event.target instanceof Element &&
     event.target.closest('[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]');
   for (const animation of coming) {
-    if (inside) {
+    if (inside && !second) {
       animation.pause();
       held.add(animation);
     } else animation.finish();
   }
-  if (!inside && second) {
-    deaf = true;
-    event.stopImmediatePropagation();
-  }
+  if (second) hold(event, true);
 }
+
+/**
+ * Between a press and its click: no cursor in a field, no menu that opens on the lift. The window may start
+ * to close only after the second press went down in it: what follows would then meet what is under it.
+ */
+function onDeaf(event: Event): void {
+  if (!deaf && event instanceof MouseEvent && fallsThrough(event)) hold(event, true);
+  if (!deaf) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+
+const fallsThrough = (event: MouseEvent) =>
+  secondOfTwo(event) && (went || document.querySelector(CLOSING) !== null);
 
 /** Every click, first of all: what was held back stays so, and what stood still for it goes on. */
 function onAnyClick(event: MouseEvent): void {
-  if (deaf && event.detail > 0) {
-    deaf = false;
+  if (event.detail > 0 && (deaf || fallsThrough(event))) {
+    hold(event, false);
     event.preventDefault();
     event.stopImmediatePropagation();
     return;
   }
-  clicked = { x: event.clientX, y: event.clientY, at: performance.now() };
+  // A key's click has no place a finger could come back to.
+  if (event.detail > 0) clicked = { x: event.clientX, y: event.clientY, at: event.timeStamp };
+  went = false;
   letGo();
 }
 
@@ -695,6 +718,11 @@ function stayFull(place: Element, gone: Map<HTMLElement, Node | null>, words: Te
     // A touch or a key takes it away (`land`), before the window could be opened again with something else.
     leaving.add(node);
   }
+  // Gone with its window: nothing is under way any more then.
+  const over = () => {
+    for (const node of gone.keys()) leaving.delete(node);
+  };
+  for (const animation of closing.getAnimations()) animation.finished.then(over, over);
 }
 
 /* ── The chosen tab's plate glides to it ────────────────────────────────────────────────────── */
@@ -751,6 +779,12 @@ function glidePlate(changed: Set<Element>): void {
 const element = (node: Node): node is HTMLElement => node instanceof HTMLElement;
 const isOutline = (node: Element) => node.matches(OUTLINE) || node.querySelector(OUTLINE) !== null;
 
+/** A window, not its picture, has been taken off the page. */
+const lostWindow = ({ removedNodes }: MutationRecord) =>
+  [...removedNodes].some(
+    (node) => element(node) && node.matches(WINDOW_GONE) && !node.hasAttribute("data-leaving"),
+  );
+
 /** What left a place, with what stood after it, and what came to it. */
 interface Changed {
   gone: Map<HTMLElement, Node | null>;
@@ -760,6 +794,7 @@ interface Changed {
 }
 
 function onChange(records: MutationRecord[]): void {
+  if (records.some((record) => record.target === document.body && lostWindow(record))) went = true;
   if (calm()) return;
   const tabs = new Set<Element>();
   const places = new Map<Node, Changed>();
@@ -857,8 +892,15 @@ export function installSoftMotion(): void {
     attributeFilter: CHOSEN,
   });
   window.addEventListener("pointerdown", onPress, { capture: true, passive: true });
+  for (const type of ["pointerup", "mousedown", "mouseup", "touchend"] as const) {
+    window.addEventListener(type, onDeaf, { capture: true, passive: false });
+  }
   for (const type of ["keydown", "wheel"] as const) {
     window.addEventListener(type, () => land(), { capture: true, passive: true });
+  }
+  // Something typed in between: the next tap is one of its own.
+  for (const type of ["keydown", "input"] as const) {
+    window.addEventListener(type, () => (clicked.at = -Infinity), { capture: true, passive: true });
   }
   // A finger's click comes a moment after it lifts; without one (a scroll, a swipe) it is over too.
   for (const type of ["pointerup", "pointercancel"] as const) {

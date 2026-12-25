@@ -7,6 +7,7 @@ import { addISTDays, formatIST, istDayStart, istInstant, todayIST } from "../src
 import { shortDates } from "../src/modules/leave/domain/review";
 
 import {
+  animationsSettled,
   approvalRowOf,
   expectBackStack,
   expectNoHorizontalScroll,
@@ -176,6 +177,74 @@ test("Attendance offers no plain Approve all: only on-time days go together (v4.
   ).toHaveCount(0);
   expect((await dayOf(ids(info).day))?.state).toBe("pending_review");
 });
+
+/** Two taps on one spot, `gap` ms apart by the finger's clock, on a machine six times slower. */
+async function hurriedTaps(page: Page, info: TestInfo, at: { x: number; y: number }, gap: number) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+  const tap = () =>
+    isPhone(info) ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y);
+  const first = tap();
+  await new Promise((done) => setTimeout(done, gap));
+  await Promise.all([first, tap()]);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+}
+
+for (const gap of [60, 180]) {
+  test(`Approve in the panel, tapped twice ${gap} ms apart, decides one day`, async ({
+    page,
+  }, info) => {
+    await openApprovals(page);
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "ready");
+    const row = approvalRow(page, "attendance", "day", info);
+    await expect(row).toHaveAttribute("data-state", "waiting");
+    const sheet = await openReview(row);
+    const approve = sheet.getByRole("button", { name: "Approve" });
+    await expect(approve).toBeVisible();
+    await animationsSettled(page);
+    const box = (await approve.boundingBox())!;
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // What lies under it is the next person's Approve on some screens: here for sure.
+    await page.evaluate(({ x, y }) => {
+      const under = document.createElement("button");
+      under.id = "under";
+      under.style.cssText = `position:fixed;z-index:49;left:${x - 40}px;top:${y - 24}px;width:80px;height:48px`;
+      for (const type of ["pointerdown", "mousedown", "pointerup", "click"])
+        under.addEventListener(type, () => under.setAttribute("data-met", type));
+      document.querySelector("#main")!.append(under);
+    }, at);
+    await hurriedTaps(page, info, at, gap);
+    await expect(sheet).toHaveCount(0);
+    await expect(row).toHaveAttribute("data-state", "approved");
+    await expect(page.locator("#under")).not.toHaveAttribute("data-met");
+    await expect(page.locator('[data-slot="approval-row"][data-state="approved"]')).toHaveCount(1);
+    // A later one is nobody's second (on a phone the message with Undo stands there by now).
+    if (!isPhone(info)) {
+      await page.waitForTimeout(300);
+      await page.mouse.click(at.x, at.y);
+      await expect(page.locator("#under")).toHaveAttribute("data-met", "click");
+    }
+    await page.evaluate(() => document.querySelector("#under")!.remove());
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(row).toHaveAttribute("data-state", "waiting");
+  });
+
+  test(`a person's line tapped twice ${gap} ms apart opens the panel and decides nothing`, async ({
+    page,
+  }, info) => {
+    await openApprovals(page);
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "ready");
+    const row = approvalRow(page, "attendance", "day", info);
+    await row.scrollIntoViewIfNeeded();
+    const opener = (await row.locator('[data-slot="approval-row-open"]').boundingBox())!;
+    const at = { x: opener.x + 30, y: opener.y + opener.height / 2 };
+    await hurriedTaps(page, info, at, gap);
+    await expect(page.locator('[data-slot="review-sheet"]')).toBeVisible();
+    await page.waitForTimeout(400);
+    await expect(page.locator('[data-slot="review-sheet"]')).toBeVisible();
+    await expect(page.locator('[data-slot="approval-row"][data-state="approved"]')).toHaveCount(0);
+  });
+}
 
 test("approve is a delayed send: Undo means nothing was recorded", async ({ page }, info) => {
   await openApprovals(page);
