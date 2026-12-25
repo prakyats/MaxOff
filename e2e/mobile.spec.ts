@@ -141,7 +141,6 @@ const SCREENS = [
   { path: "/settings/job-titles", role: "owner" },
   { path: "/settings/custom-fields", role: "owner" },
   { path: "/settings/expenses", role: "owner" },
-  { path: "/settings/sign-in", role: "owner" },
   { path: "/reports", role: "owner" },
   { path: "/reports/month", role: "owner" },
   // 6.5: the end-of-day reports, the list and today's live report.
@@ -232,7 +231,6 @@ const LARGE_TEXT_SCREENS = {
     "/settings/job-titles",
     "/settings/custom-fields",
     "/settings/expenses",
-    "/settings/sign-in",
     "/reports",
     "/reports/month",
     "/reports/exports",

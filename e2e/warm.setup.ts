@@ -36,7 +36,6 @@ const ROUTES = [
   "/settings/thresholds",
   "/settings/job-titles",
   "/settings/expenses",
-  "/settings/sign-in",
   "/me",
   "/leave",
   "/leave/attendance",

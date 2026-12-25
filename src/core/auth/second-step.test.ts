@@ -1,22 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { secondStepPath } from "./paths";
-import {
-  authenticatorIssuer,
-  isSessionOver,
-  keyInFours,
-  offersTwoStep,
-  totpSwitchedOff,
-} from "./second-step";
+import { authenticatorIssuer, isSessionOver, keyInFours, totpSwitchedOff } from "./second-step";
 
 describe("two-step sign-in's small rules (v7.5, ADR-0019)", () => {
-  it("is for the Owner and the Admins", () => {
-    expect((["owner", "admin", "staff"] as const).filter(offersTwoStep)).toEqual([
-      "owner",
-      "admin",
-    ]);
-  });
-
   it("asks for the code first, then goes on to a safe path only", () => {
     expect(secondStepPath("/tasks/1?tab=chat")).toBe("/second-step?next=%2Ftasks%2F1%3Ftab%3Dchat");
     for (const next of [null, undefined, "", "//evil.example", "https://evil.example", "/login"]) {

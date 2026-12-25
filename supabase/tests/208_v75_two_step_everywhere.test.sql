@@ -1,16 +1,16 @@
 -- v7.5 (migration v75_two_step_helpers; ADR-0019, WORKFLOWS §1c): the one rule of two-step sign-in, in every
 -- table, view and function a signed-in person can reach:
 --   0. all of them stand on the two helpers that hold it, by the catalogue, so what is added later does too;
---      while the switch is off the helpers do not call it;
---   1. each kind of sign-in: before the switch, after it without and with a code, a refreshed token, off, and
+--      while somebody has it off the helpers do not call it;
+--   1. each kind of sign-in: before it was turned on, after it without and with a code, a refreshed token, off, and
 --      off, on, off, on;
 --   2. a sign-in that owes its code reads exactly what an account that is switched off reads;
 --   3. and gets exactly its answer from every function; with the code, exactly the answers of before, as does
---      an Admin who did not choose it; a session that a reset has ended likewise;
+--      whoever did not choose it; a session that a reset has ended likewise;
 --   4. it writes nothing;
 --   5. what has no signed-in person (the jobs, the alerts, the upload links, the server's own calls) answers
 --      the same, on and off.
--- pgTAP 207 has the switch itself. Neutral names only.
+-- pgTAP 207 has the choice itself. Neutral names only.
 begin;
 -- This file runs every scheduled job itself, so the scheduler stands still meanwhile: two runs of one job would
 -- wait for each other (the job's own lock, this file's table locks). It writes a line before it starts a job,
@@ -26,7 +26,7 @@ end;
 $$;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(61);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -70,13 +70,13 @@ begin
   perform set_config('role', 'service_role', true);
 end;
 $$;
--- The switch, straight in its column (pgTAP 207 has the way it is turned), and no history row, so the counts
+-- The choice, straight in its column (pgTAP 207 has the way it is made), and no history row, so the counts
 -- below compare.
--- On since then, or off: for the Owner, and for the Admins as if each had chosen it.
+-- On since then, or off: as if each of them had chosen it, in every role.
 create function pg_temp.turn(since timestamptz) returns void language plpgsql as $$
 begin
   perform pg_temp.as_system();
-  update public.members set second_step_since = since where org_id = pg_temp.fx('org') and role in ('owner', 'admin');
+  update public.members set second_step_since = since where org_id = pg_temp.fx('org');
   delete from public.activity_log where entity = 'members' and at = now();
 end;
 $$;
@@ -222,7 +222,7 @@ select is((select s.calls from pg_stat_xact_user_functions s where s.schemaname 
 set local track_functions = 'none';
 
 -- 1. Each kind of sign-in ------------------------------------------------------------------------------------
--- Off, as it is for everybody until the Owner turns it on.
+-- Off, as it is for everybody until they turn it on.
 select pg_temp.turn(null);
 select pg_temp.as_member('owner', now()); insert into kept values ('owner', pg_temp.reads()), ('owner says', pg_temp.answers('authenticated'));
 select pg_temp.as_member('admin', now()); insert into kept values ('admin', pg_temp.reads()), ('admin says', pg_temp.answers('authenticated'));
@@ -253,8 +253,10 @@ select pg_temp.as_member('owner', now(), true);
 select is(pg_temp.differ(pg_temp.reads(), pg_temp.kept('owner')), null, 'signed in since, with a code: the Owner reads all that is theirs');
 select pg_temp.as_member('admin', now(), true);
 select is(pg_temp.differ(pg_temp.reads(), pg_temp.kept('admin')), null, 'and an Admin');
-select pg_temp.as_member('staff', now());
-select is(pg_temp.differ(pg_temp.reads(), pg_temp.kept('staff')), null, 'Crew, as always');
+select pg_temp.as_member('staff', now(), true);
+select is(pg_temp.differ(pg_temp.reads(), pg_temp.kept('staff')), null, 'and Crew');
+select pg_temp.as_member('staff', now() - interval '2 days');
+select is(pg_temp.differ(pg_temp.reads(), pg_temp.kept('staff')), null, 'signed in before too');
 
 -- 2. Signed in since, without a code ---------------------------------------------------------------------------
 select pg_temp.as_member('owner', now());
@@ -263,6 +265,8 @@ select is((select count(*) from app.current_member()), 0::bigint, 'nobody');
 select is((select bool_or(app.has_permission(k.key)) from (values ('settings.manage'), ('team.manage'), ('tasks.create'), ('clients.manage')) k(key)), false, 'with no permission');
 select pg_temp.as_member('admin', now());
 select is(pg_temp.differ(pg_temp.reads(), pg_temp.kept('switched off')), null, 'and so does an Admin');
+select pg_temp.as_member('staff', now());
+select is(pg_temp.differ(pg_temp.reads(), pg_temp.kept('switched off')), null, 'and Crew');
 select pg_temp.as_member('admin', now(), false, now() + interval '50 minutes');
 select is(pg_temp.differ(pg_temp.reads(), pg_temp.kept('switched off')), null, 'a refreshed token changes nothing');
 select pg_temp.as_member('owner', now() - interval '59 minutes');
@@ -276,9 +280,12 @@ select is(pg_temp.differ(pg_temp.answers('authenticated', array['sign_in_status'
 select pg_temp.as_member('owner', now());
 select is(pg_temp.differ(pg_temp.answers('authenticated', array['sign_in_status', 'member_self_status', 'member_accept_invite']), pg_temp.kept('switched off says')), null,
   'and so does the Owner');
+select pg_temp.as_member('staff', now());
+select is(pg_temp.differ(pg_temp.answers('authenticated', array['sign_in_status', 'member_self_status', 'member_accept_invite']), pg_temp.kept('switched off says')), null,
+  'and so do Crew');
 select pg_temp.as_member('owner', now(), true);
 select is(pg_temp.differ(pg_temp.answers('authenticated'),
-    -- But one word: Settings' own line for the switch.
+    -- But one word: what Settings' read still says of the Owner's own.
     pg_temp.kept('owner says') || jsonb_build_object('settings_overview()',
       replace(pg_temp.kept('owner says') ->> 'settings_overview()', '"two_step": false', '"two_step": true'))),
   null, 'with the code, the Owner gets the answers of before');
@@ -286,15 +293,18 @@ select pg_temp.as_member('admin', now(), true);
 select is(pg_temp.differ(pg_temp.answers('authenticated'), pg_temp.kept('admin says')), null, 'and an Admin');
 select pg_temp.as_member('admin', now() - interval '2 days');
 select is(pg_temp.differ(pg_temp.answers('authenticated'), pg_temp.kept('admin says')), null, 'and one who signed in before');
-select pg_temp.as_member('staff', now());
+select pg_temp.as_member('staff', now(), true);
 select is(pg_temp.differ(pg_temp.answers('authenticated'), pg_temp.kept('staff says')), null, 'and Crew');
--- On, and their own choice: an Admin who did not make it signs in as always.
+-- Their own choice: whoever did not make it signs in as always, whatever everybody else has.
 select pg_temp.as_system();
-update public.members set second_step_since = null where id = pg_temp.fx('admin');
+update public.members set second_step_since = null where id in (pg_temp.fx('admin'), pg_temp.fx('staff'));
 delete from public.activity_log where entity = 'members' and at = now();
 select pg_temp.as_member('admin', now());
 select is(pg_temp.differ(pg_temp.reads(), pg_temp.kept('admin')), null, 'an Admin who did not choose it reads all that is theirs with a password alone');
 select is(pg_temp.differ(pg_temp.answers('authenticated'), pg_temp.kept('admin says')), null, 'and gets the answers of before, from every function');
+select pg_temp.as_member('staff', now());
+select is(pg_temp.differ(pg_temp.reads(), pg_temp.kept('staff')), null, 'Crew who did not, the same');
+select is(pg_temp.differ(pg_temp.answers('authenticated'), pg_temp.kept('staff says')), null, 'from every function too');
 
 -- A reset (members.signed_out_at) ends a session the same way, at once, on or off, whatever it has passed.
 select pg_temp.turn(null);

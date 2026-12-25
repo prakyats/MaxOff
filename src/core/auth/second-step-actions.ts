@@ -6,20 +6,17 @@ import { z } from "zod";
 import { createServerSupabase, type ServerSupabase } from "@/core/db/server";
 import { AppError, action, ok, type Result } from "@/core/errors";
 import { revalidateScreens } from "@/core/lib/revalidate-screens";
-import type { MemberRole } from "@/core/permissions";
 import { homeFor } from "@/core/ui/shell/nav";
 
-import { safeNextPath } from "./paths";
-import { ME_PATH, SIGN_IN_SETTINGS_PATH } from "./second-step-paths";
+import { safeNextPath, WELCOME_PATH } from "./paths";
+import { ME_PATH } from "./second-step-paths";
 import { landingFor, recordSignIn } from "./record-sign-in";
 import {
   authenticatorIssuer,
   isSessionOver,
   KEY_GONE_MESSAGE,
-  offersTwoStep,
-  TOTP_OFF_MESSAGE,
+  totpOffMessage,
   totpSwitchedOff,
-  TWO_STEP_OFF_MESSAGE,
   WRONG_CODE_MESSAGE,
   WRONG_SETUP_CODE_MESSAGE,
 } from "./second-step";
@@ -43,7 +40,7 @@ const verifySchema = z.object({
   setupId: z.uuid().optional(),
   /** Where to go afterwards; validated by `safeNextPath()`. */
   next: z.string().max(2048).optional(),
-  /** With the code, two-step sign-in is turned on: the Owner's switch, or an Admin's own. */
+  /** With the code, they turn two-step sign-in on for themselves. */
   turnOn: z.boolean().optional(),
   /** The code ends their sign-in, which is recorded then. */
   signIn: z.boolean().optional(),
@@ -54,26 +51,16 @@ export type VerifySecondStepInput = z.input<typeof verifySchema>;
 async function refusal(error: { name?: string; code?: string | undefined }): Promise<unknown> {
   if (isSessionOver(error)) return leaveEndedSession();
   // Authenticator apps are switched off for the project (docs/runbooks/two-step-sign-in.md): said plainly.
-  return totpSwitchedOff(error.code) ? new AppError("INVALID_STATE", TOTP_OFF_MESSAGE) : error;
+  if (!totpSwitchedOff(error.code)) return error;
+  const state = await getSessionState();
+  const role =
+    state.kind === "owed" ? state.role : state.kind === "member" ? state.member.role : null;
+  return new AppError("INVALID_STATE", totpOffMessage(role === "owner"));
 }
 
-type Member = { id: string; role: MemberRole };
-
-/** Who may turn it on: the Owner; an Admin, for themselves, while the Owner has it on. */
-async function mayTurnOn({ id, role }: Member): Promise<void> {
-  if (role === "owner") return;
-  if (role !== "admin") throw new AppError("FORBIDDEN");
-  if (!(await readOwnTwoStep(id)).offered) {
-    throw new AppError("INVALID_STATE", TWO_STEP_OFF_MESSAGE);
-  }
-}
-
-/** On or off, once the code has passed: the Owner's switch, or an Admin's own choice. */
-async function turn(supabase: ServerSupabase, { role }: Member, on: boolean): Promise<void> {
-  const { error } = await supabase.rpc(
-    role === "owner" ? "second_step_switch" : "second_step_choose",
-    { p_on: on },
-  );
+/** On or off, for themselves, once the code has passed. */
+async function turn(supabase: ServerSupabase, on: boolean): Promise<void> {
+  const { error } = await supabase.rpc("second_step_choose", { p_on: on });
   if (error) throw error;
   revalidateScreens();
 }
@@ -153,7 +140,7 @@ const OPEN_SETUPS = 3;
 
 /**
  * Starts setting the app up: a key for it, unused until its first code. For a sign-in that owes a code and
- * has no app yet, and for whoever may turn it on (`mayTurnOn`). The ones started just
+ * has no app yet, and for a member who turns it on. The ones started just
  * before stand beside it (`enterCode`), the oldest gives way, and Auth itself lets go of one that was not
  * finished in a few minutes. Each has a name of its own, which Auth asks for and nobody sees, so two started
  * at the same moment never meet.
@@ -162,7 +149,6 @@ export const startSecondStepSetup = action(async (): Promise<Result<SecondStepSe
   const state = await getSessionState();
   if (state.kind === "ended") return leaveEndedSession();
   if (state.kind !== "owed" && state.kind !== "member") throw new AppError("UNAUTHENTICATED");
-  if (state.kind === "member") await mayTurnOn(state.member);
   const supabase = await createServerSupabase();
   const apps = await authenticators(supabase);
   if (theirApp(apps)) {
@@ -188,9 +174,8 @@ export const startSecondStepSetup = action(async (): Promise<Result<SecondStepSe
 });
 
 /**
- * The code, and on: a sign-in that owed it is one now, so it is recorded and lands where it was going; the
- * Owner's from Settings turns two-step sign-in on, an Admin's from Me theirs; a session that came for a new
- * password goes back to it.
+ * The code, and on: a sign-in that owed it is one now, so it is recorded and lands where it was going; one
+ * from Me turns two-step sign-in on for them; a session that came for a new password goes back to it.
  * A wrong code says so and changes nothing.
  */
 export const verifySecondStep = action(
@@ -201,20 +186,17 @@ export const verifySecondStep = action(
     if (state.kind !== "owed" && state.kind !== "member") throw new AppError("UNAUTHENTICATED");
     if (turnOn) {
       if (state.kind !== "member") throw new AppError("FORBIDDEN");
-      await mayTurnOn(state.member);
     }
     const supabase = await createServerSupabase();
     const apps = await authenticators(supabase);
-    // The Owner made them Crew while they stood at this screen: there is no code to enter any more.
+    // Turned off on another device while they stood at this screen: their app went with it, so there is no code.
     const noneNeeded = state.kind === "member" && !turnOn && !theirApp(apps);
     if (!noneNeeded) await enterCode(supabase, apps, code, setupId);
 
     if (turnOn && state.kind === "member") {
-      await turn(supabase, state.member, true);
-      redirect(
-        state.member.role === "owner" ? SIGN_IN_SETTINGS_PATH : ME_PATH,
-        RedirectType.replace,
-      );
+      await turn(supabase, true);
+      // Back to Me as they left it: a new joiner's welcome has its own steps still open.
+      redirect(next === WELCOME_PATH ? WELCOME_PATH : ME_PATH, RedirectType.replace);
     }
     // Theirs still when it was turned off meanwhile: this is the sign-in, whatever it asked for.
     if (state.kind === "owed" || signIn) {
@@ -230,24 +212,20 @@ export const verifySecondStep = action(
   },
 );
 
-/**
- * Off, with a code: the Owner's switch, and everybody keeps the app they set up; or an Admin's own, and their
- * app goes with it.
- */
+/** Off for themselves, with a code; their app goes with it. */
 export const turnOffTwoStep = action(async (input: { code: string }): Promise<Result<null>> => {
   const { code } = z.object({ code: codeSchema }).parse(input);
   const state = await getSessionState();
   if (state.kind === "ended") return leaveEndedSession();
   if (state.kind !== "member") throw new AppError("UNAUTHENTICATED");
-  if (!offersTwoStep(state.member.role)) throw new AppError("FORBIDDEN");
   const supabase = await createServerSupabase();
   const apps = await authenticators(supabase);
   // Off already: the answer was lost on the way here, or another tab of theirs was first.
-  if (!theirApp(apps) && !(await readOwnTwoStep(state.member.id)).on) {
+  if (!theirApp(apps) && !(await readOwnTwoStep(state.member.id))) {
     revalidateScreens();
     return ok(null);
   }
   await enterCode(supabase, apps, code);
-  await turn(supabase, state.member, false);
+  await turn(supabase, false);
   return ok(null);
 });

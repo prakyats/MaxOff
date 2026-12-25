@@ -9,11 +9,8 @@ import { codeFrom } from "./totp";
 type Press = (target: Locator) => Promise<void>;
 const click: Press = (target) => target.click();
 
-export const twoStepStatus = (page: Page) => page.locator('[data-slot="two-step-status"]');
-/** Settings → Sign-in's own button: "Turn on" is also what the notifications line above a screen says. */
-export const twoStepButton = (page: Page) => page.locator('[data-slot="two-step-change"]');
 export const codeBox = (page: Page) => page.getByLabel("6-digit code");
-/** Me's line: how it stands for whoever looks. */
+/** Me's line: their own, the same for every role. */
 export const twoStepLine = (page: Page) => page.locator('[data-slot="me-two-step"]');
 
 /** The sign-in form, as far as it takes a password. */
@@ -42,21 +39,20 @@ export async function codeScreen(
 
 /** The key the set-up screen gives, as somebody who can't scan it reads it. */
 export async function keyOnScreen(page: Page, press: Press = click): Promise<string> {
-  const reveal = page.getByRole("button", { name: "Can't scan it?" });
-  if (await reveal.isVisible()) await press(reveal);
-  else await press(page.locator('[data-slot="second-step-copy"]:visible'));
+  await press(page.locator('[data-slot="second-step-copy"]:visible'));
   return page.locator('[data-slot="second-step-key"]:visible').innerText();
 }
 
-/** An Admin on Me turns it on for themselves: a new key, its code, and back in Me. Returns the key. */
+/** Somebody on Me turns it on for themselves: a new key, its code, and back in the Me they left. Returns the key. */
 export async function turnOnFromMe(page: Page, press: Press = click): Promise<string> {
+  const me = page.url();
   await press(twoStepLine(page));
-  await expect(page).toHaveURL(/\/second-step\?setup=1$/);
+  await expect(page).toHaveURL(/\/second-step\?setup=1(&|$)/);
   await codeScreen(page, "Set up two-step sign-in");
   const key = await keyOnScreen(page, press);
   await codeBox(page).fill(codeFrom(key));
   await press(page.getByRole("button", { name: "Turn on" }));
-  await expect(page).toHaveURL(/\/me$/);
+  await expect(page).toHaveURL(me);
   await expect(twoStepLine(page)).toHaveText("Two-step sign-inOn");
   return key;
 }

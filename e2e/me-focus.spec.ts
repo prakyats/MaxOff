@@ -6,9 +6,9 @@ import { hydrated, storageStateFor } from "./helpers";
  * ring is drawn inside it. The line with your own name is alone in its card and showed none at all.
  */
 test.use({ storageState: storageStateFor("owner") });
-test.skip(({ isMobile }) => Boolean(isMobile), "a laptop's keyboard");
 
-test("every line of Me shows its whole focus ring", async ({ page }) => {
+test("every line of Me shows its whole focus ring", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a laptop's keyboard");
   await page.goto("/me");
   await hydrated(page);
   const met: string[] = [];
@@ -28,4 +28,16 @@ test("every line of Me shows its whole focus ring", async ({ page }) => {
   }
   expect(met).toContain("me-identity");
   expect(met.length).toBeGreaterThan(2);
+});
+
+test("the whole Theme line opens its menu, as its neighbours open theirs", async ({ page }) => {
+  await page.goto("/me");
+  await hydrated(page);
+  const line = page.locator('main [data-slot="me-theme"]');
+  // By its name, at the far end from the icon.
+  await line.click({ position: { x: 30, y: 20 } });
+  await expect(page.getByRole("menuitemradio", { name: "Dark" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitemradio")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/me$/);
 });

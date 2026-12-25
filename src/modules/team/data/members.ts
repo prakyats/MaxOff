@@ -25,9 +25,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const MEMBER_COLUMNS =
   "id, full_name, email, phone, role, status, engagement, job_title_id, avatar_file_id, invited_at, joined_at, created_at, deactivated_at, job_title:list_items(name)";
-/** With two-step sign-in's (v7.5, two of them functions of the row): one row at a time. */
-const OWN_COLUMNS =
-  `${MEMBER_COLUMNS}, second_step_since, two_step_offered, two_step_set_up` as const;
+/** With two-step sign-in's (v7.5, the second a function of the row): one row at a time. */
+const OWN_COLUMNS = `${MEMBER_COLUMNS}, second_step_since, two_step_set_up` as const;
 const DIRECTORY_COLUMNS =
   "id, full_name, phone, role, status, engagement, job_title_id, avatar_file_id, created_at, job_title:list_items(name)";
 
@@ -48,7 +47,6 @@ type MemberRow = {
   deactivated_at?: string | null;
   job_title: { name: string } | null;
   second_step_since?: string | null;
-  two_step_offered?: boolean | null;
   two_step_set_up?: boolean | null;
 };
 
@@ -69,9 +67,6 @@ function toTeamMember(row: MemberRow): TeamMember {
     createdAt: row.created_at,
     ...(row.deactivated_at === undefined ? {} : { deactivatedAt: row.deactivated_at }),
     ...(row.second_step_since === undefined ? {} : { twoStep: row.second_step_since !== null }),
-    ...(row.two_step_offered === undefined
-      ? {}
-      : { twoStepOffered: row.two_step_offered === true }),
     ...(row.two_step_set_up === undefined ? {} : { twoStepSetUp: row.two_step_set_up }),
   };
 }

@@ -169,23 +169,22 @@ Owner "Add person → Freelancer" (name, job title, phone?, coordinator)
   ```
   Task history, on-behalf rows and audit stay on the same id. **Never the other way:** an employee does not become a freelancer; the Owner deactivates them and adds a new freelancer record. **As built (4A):** the action creates the auth user **with the freelancer's id** (`auth.admin.createUser({ id, email })`), then calls `member_invite_employee(member_id, email)`, which checks the auth user carries that address, sets `engagement`, `email`, `status = invited`, `invited_at`, clears `joined_at` (acceptance stamps the join, as for any joiner) and closes the coordinator row; the invite link is then issued exactly as for `member_invite()`. Refused on a permanent row, a deactivated freelancer or a taken address.
 
-### 1c. Two-step sign-in (v7.5, owner 26 Nov, 22 and 23 Dec 2026; ADR-0019)
-**Off until the Owner turns it on in Settings. From then on a must for the Owner, and each Admin's own choice, made in Me.** Crew are not offered it. (`members.second_step_since`: null, or since when this person is asked for a code. The Owner's row is the switch.)
+### 1c. Two-step sign-in (v7.5, owner 26 Nov, 22, 23 and 24 Dec 2026; ADR-0019)
+**Each person's own choice, made in Me, in every role, and off until they make it.** Nobody's changes anybody else's (owner 24 Dec 2026: "it should be specific to them", Crew too; it replaces the Owner's switch for the team, and "never for Crew"). (`members.second_step_since`: null, or since when this person is asked for a code.)
 
 ```
-the switch    off ──Owner "Turn on" (sets up their own code, enters it)──► on ──Owner "Turn off" (enters their code)──► off, for everybody
-an Admin's    off ──Admin "Turn on" in Me, while the switch is on (sets up their code, enters it)──► on ──Admin "Turn off" (enters their code)──► off
-                                                                                                     └──the Owner resets it, or makes them Crew──► off
+theirs   off ──"Turn on" in Me (sets up their code, enters it)──► on ──"Turn off" in Me (enters their code)──► off
+                                                                  └──the Owner resets it (not their own)──► off
 ```
-- **While theirs is on**, a sign-in made **after** it was turned on asks for a code from an authenticator app: password → `/second-step` → where they were going. Until the code has passed it is not a sign-in: nothing opens, nothing is read or written, and `session_login()` records it only then (`app.sign_in_owed`, pgTAP 207 and 208).
-- **An Admin who chose nothing signs in as before**, and so does somebody invited as an Admin or made one.
-- **Whoever was signed in carries on** until their next sign-in. Entering a code is the one exception, and only for that person: Supabase Auth then ends their sessions on other devices that never had one, and those sign in again with the code.
-- **The Owner turns it off:** nobody is asked any more, and everybody keeps the app they set up. **On again:** the Owner, and every Admin who still has an app, from the new moment on.
-- **An Admin turns theirs off** (`second_step_choose`): the app they set up goes too, and turning it on again is a new set-up. It stands whatever the Owner does next, also when their screen still said On after the Owner had turned it off for everybody. **An Admin made Crew:** the same. Neither signs anybody out (entering a code does what it always does, above).
-- **At the same moment**, in two tabs or by two people, the switch, an Admin's choice and a reset wait for each other: each takes the Owner's row first (pgTAP 210).
-- **A new password** (a forgotten one, by link) takes the code first, from anybody who has an app set up, also while the switch is off.
-- **A lost phone:** the Owner resets it on the person's page (**⋯ → Reset two-step sign-in**, `second_step_reset`: `team.manage`; anybody with an app but the Owner): their app stops working, every device is signed out at once (`members.signed_out_at`) and gets no more alerts (§9a, `signed_out`), and theirs is off: they choose a new password, sign in with it, and turn it on again in Me. The Owner's own: the key they kept, else (or when somebody may have the phone) the written step in `docs/runbooks/two-step-sign-in.md` (`app.second_step_recover`).
-- **History:** the switch is in the Owner's history; an Admin's on and off, being made Crew included, and a reset are in the person's. Nobody is notified.
+- **While theirs is on**, a sign-in made **after** it was turned on asks for a code from an authenticator app: password → `/second-step` → where they were going. Until the code has passed it is not a sign-in: nothing opens, nothing is read or written, and `session_login()` records it only then (`app.sign_in_owed`, pgTAP 207 and 208). For Crew the code comes before My Day and Start day.
+- **Whoever chose nothing signs in as before**, and so does somebody invited. Freelancers have no sign-in.
+- **Whoever was signed in carries on** until their next sign-in. Entering a code is the one exception, and only for that person: Supabase Auth then ends their sessions on other devices that never had one, and those sign in again with the code. A device whose session has ended says "Please sign in again."
+- **Turned off** (`second_step_choose`): the app they set up goes too, and turning it on again is a new set-up. It signs nobody out.
+- **A new role changes nothing about it.**
+- **At the same moment**, in two tabs or by two people, a choice and a reset of the same person wait for each other; one person's choice never waits for another's (pgTAP 210).
+- **A new password** (a forgotten one, by link) takes the code first, from anybody who has an app set up.
+- **A lost phone:** the Owner resets it on the person's page (**⋯ → Reset two-step sign-in**, `second_step_reset`: `team.manage`; anybody with an app but the Owner): their app stops working, every device is signed out at once (`members.signed_out_at`) and gets no more alerts (§9a, `signed_out`), and theirs is off: they choose a new password, sign in with it, and turn it on again in Me. The Owner's own: the key they kept, else (or when somebody may have the phone) the written step in `docs/runbooks/two-step-sign-in.md` (`app.second_step_recover`), which touches nobody else's.
+- **History:** each on, off and reset is in that person's own. Nobody is notified.
 - **Never asked for a code:** the scheduled jobs (§8), the 8 am message, alerts and their push and email, uploads by link (§5B), and everything the server does for itself.
 
 ## 2. Leave requests

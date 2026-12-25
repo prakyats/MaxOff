@@ -1,5 +1,5 @@
 import type { Guide } from "../types";
-import { COMMON_HELP_TOPICS, missingButtonTopic } from "./common";
+import { COMMON_HELP_TOPICS, missingButtonTopic, twoStepTopic } from "./common";
 
 /** The guide for the role shown as ROLE_LABELS.staff. Describes only what is built today. */
 export const CREW_GUIDE: Guide = {
@@ -1210,7 +1210,7 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Me is a short list, and the rest is one tap in. The first line is you: tap your name for your sign-in email, your phone, Edit profile and your photo. Then come Attendance and Claims, Notifications (whether they are on for this device), Theme, How MaxOff works (this guide), Your information and Reload app. Sign out of this device is the last button, with the app's version under it.",
+              text: "Me is a short list, and the rest is one tap in. The first line is you: tap your name for your sign-in email, your phone, Edit profile and your photo. Then come Attendance and Claims, Notifications (whether they are on for this device), Two-step sign-in (On or Off, your own choice), Theme, How MaxOff works (this guide), Your information and Reload app. Sign out of this device is the last button, with the app's version under it.",
             },
             {
               kind: "steps",
@@ -1278,6 +1278,7 @@ export const CREW_GUIDE: Guide = {
         missingButtonTopic(
           "MaxOff shows you only what is yours to do. Your role does not include deciding leave, expenses or extra work, creating or editing tasks, or seeing other people's leave or attendance, so those buttons are not there. A button also depends on the step the item is at. \"Mark done\" is only for the task's primary owner, and a task's stages are locked while it is with the reviewers. If you think a button should be there, ask the Owner.",
         ),
+        twoStepTopic(),
         ...COMMON_HELP_TOPICS,
       ],
     },
