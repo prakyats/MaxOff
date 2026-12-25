@@ -194,9 +194,9 @@ for (const role of ["owner", "admin"] as const) {
         // It stands in the first piece itself since 24 Dec 2026 (no other loading screen around it): whole,
         // before whatever follows in a hidden box of its own.
         const later = html.indexOf('<div hidden id="S:');
-        const rows =
-          html.slice(outline, later === -1 ? undefined : later).split("loading-row").length - 1;
-        expect(rows, "all its rows, and nothing of it comes later").toBeGreaterThanOrEqual(8);
+        expect(later, "the list comes in a later piece").toBeGreaterThan(outline);
+        const rows = html.slice(outline, later).split("loading-row").length - 1;
+        expect(rows, "eight cards and eight table rows, none of them later").toBe(16);
       }
     } finally {
       await context.close();

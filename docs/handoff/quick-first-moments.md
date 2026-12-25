@@ -21,6 +21,8 @@ Branch `quick-first-moments`, for **v4.32.0**, on `main` with v4.31.0 (Smooth mo
 
 - **The independent review of 862dbfa3 (25 Dec), mended:** Back right after a save (the page left was held under the other page's address; now only a move forward holds it, `isAt` in `late-screen.tsx`); the page one is on, tapped to stay there (the other line stayed marked, and Retry opened the page given up; `staysHere`); the Owner's sample lines in the Reports outline are grey bars without words; the Money card's Show box has the button's height. Left in IDEAS: two early taps on a record's tabs, and More opened during the wait.
 
+**What it costs:** what is fetched ahead is about double uncompressed (the Owner's Today 193 to 463 KB), since every role's outline goes along; 4 to 11 KB more compressed.
+
 **Measured** (same machine, +150 ms a read; `maxoff_data` wip/quick-first-moments):
 
 | | Before | After |
