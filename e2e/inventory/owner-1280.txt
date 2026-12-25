@@ -888,6 +888,7 @@ title How MaxOff works
   link “Open everyone today” → /today/people [guide-link] in a row
   text “# claim from earlier month". If the pay day is a day off or a holiday, it come on the next working day. If a claim is approved later that month, the reminder come at the next <time>, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and Crew never get it.” [guide-topic-body] of /settings/expenses in a row
   text “# comp + # leave".” [guide-topic-body] of /people in a row
+  text “<date>"). It never shows an amount: one typed into the words is left out there, and stays on the claim.” [guide-topic-body] of /settings/expenses in a row
   text “<date>": Approve or Reject decides both halves. A half day says which half is off; one that uses comp leave says so too, such as "Half day” [guide-topic-body] of /approvals in a row
   text “<date>”) to read it.” [guide-steps] in a row
   text “<date>”). Only you decide them.” [guide-topic-body] of /approvals in a row
@@ -905,6 +906,7 @@ title How MaxOff works
   text “Approvals with the Leaving early group highlighted: who, the time asked, the reason, Stay and Approve.” [guide-shot] in a row
   text “Approvals with the Left early, not answered group highlighted, its row with Approve.” [guide-shot] in a row
   text “Attendance days sit under "Attendance" on Approvals, one line each: the name, what the day is, and the date (“Absent (proposed)” [guide-topic-body] of /approvals in a row
+  text “Auto to the shoot” [guide-topic-body] of /settings/expenses in a row
   text “Before their day's end time (<time>, later on a shoot day or after "Stay until"), an Admin or Crew member asks to leave early with a reason. You get a push, the Approvals badge counts it, and it waits at the top of Approvals, under "Leaving early", and first in Today's "Needs you", with the reason (tap "Approve" there, or the line for Stay).” [guide-topic-body] of /approvals in a row
   text “Ended <time>"): tap "Approve" to let it stand, or "Correct…" to set what the day was, with a reason they will read. The correction sits beside the original.” [guide-steps] in a row
   text “Enter the right details and save. Times use the #-hour clock, such as "<time>"; an empty time reads "Choose a time".” [guide-steps] in a row
@@ -949,6 +951,7 @@ title How MaxOff works
   text “Tap the day that is wrong. Its day opens, with what happened and when.” [guide-steps] in a row
   text “Tap ⋯ at the end of the person's row. It shows only while their day is started and not ended.” [guide-steps] in a row
   text “The Stay until sheet for a person, its time two hours after the end time, with the Set <time> button highlighted.” [guide-shot] in a row
+  text “The alert about a claim says its kind, what it was for and its date ("Travel” [guide-topic-body] of /settings/expenses in a row
   text “To give comp leave, tap "Grant" (highlighted) on the "Comp leave" line and choose "How much".” [guide-steps] in a row
   text “To refuse, tap "Reject…". A reason is required.” [guide-steps] in a row
   text “To refuse, tap the line, then "Reject…" (highlighted).” [guide-steps] in a row
@@ -989,7 +992,7 @@ title How MaxOff works
   row “Good to know: Its line ends in” + “Open Approvals” + “What happens next: Granting adds comp leave for the person. "Mark reviewed" closes the note with none.” + “What it's for: Read the note, then grant a day, half a day, or none.” + “When someone works on a day off they leave an extra-work note. It appears under "Extra work" on Approvals.” + “instead of Approve, because you choose what it earns.” → /approvals [guide-purpose]
   row “# comp + # leave".” + “For leave, Correct can set a Half day (it asks "Which half was off?"), "Use # comp leave for this half", or "Full day: # comp + # leave" with the comp half. A day like that read "Off” + “Good to know: Only you can correct a recorded day. A correction sits beside the original; history is never overwritten.” + “Open People” + “Rows carry no buttons: tap a day to open it. A day still waiting for you says "Waiting for you" and, opened, shows their week, their comp leave and the green "Approve as present" (or absent) beside "Correct…": the same approval as on Approvals. A row says "Late <length>" with their reason, "Left early, not answered", "Overtime", "Worked on a day off" or "Changed by you" when that happened. On a working day, a time that was never recorded reads "Not recorded" or "End not recorded" (today's end shows "—" in the opened day while it is still going).” + “What happens next: The original stays in the history. A correction sits alongside it.” + “What it's for: Fix a recorded day, or approve a waiting one, from the Attendance tab.” → /people [guide-purpose]
   row “Good to know: Revoke and Reject need a reason.” + “Leave is listed by its dates: "Coming up" with the nearest first, then "Past" with the latest first, # to a page. The one they took back is the last line, such as "# withdrawn": tap it to see them. A row say where the leave stand, with your reason, "Set by the Owner" or "Chosen at the start of the day" beside it on a laptop and in the leave you open on a phone.” + “Open People” + “What happens next: A change adds a history entry beside the original. Nothing is deleted.” + “What it's for: Grant or revoke comp leave, edit or cancel approved leave.” → /people [guide-purpose]
-  row “# claim from earlier month". If the pay day is a day off or a holiday, it come on the next working day. If a claim is approved later that month, the reminder come at the next <time>, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and Crew never get it.” + “Expense claims sit under "Expenses" on Approvals. Categories, when a claim needs a receipt photo, and your pay day are set in Settings under "Expenses".” + “Expense settings” + “Expenses, under "Pay day" (a day from # to #; the #st unless you change it). On that day at <time>, if any approved claims are still unpaid, you get one reminder: "Pay day: # people to reimburse” + “Good to know: You see all claims. Each is visible to you and to the person who made it, and to nobody else.” + “Set your pay day in Settings” + “What happens next: The claim is approved at once, with no Undo, and waits to be paid.” + “What it's for: Approve a claim, or reject it with a reason.” → /settings/expenses [guide-purpose]
+  row “# claim from earlier month". If the pay day is a day off or a holiday, it come on the next working day. If a claim is approved later that month, the reminder come at the next <time>, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and Crew never get it.” + “<date>"). It never shows an amount: one typed into the words is left out there, and stays on the claim.” + “Auto to the shoot” + “Expense claims sit under "Expenses" on Approvals. Categories, when a claim needs a receipt photo, and your pay day are set in Settings under "Expenses".” + “Expense settings” + “Expenses, under "Pay day" (a day from # to #; the #st unless you change it). On that day at <time>, if any approved claims are still unpaid, you get one reminder: "Pay day: # people to reimburse” + “Good to know: You see all claims. Each is visible to you and to the person who made it, and to nobody else.” + “Set your pay day in Settings” + “The alert about a claim says its kind, what it was for and its date ("Travel” + “What happens next: The claim is approved at once, with no Undo, and waits to be paid.” + “What it's for: Approve a claim, or reject it with a reason.” → /settings/expenses [guide-purpose]
   row “For a day ahead, open People, tap the person, then ⋯ and "Stay until…". Pick the day (today or up to <length> ahead) and the time, and tap "Set <time>". A line under their today says "<date>: Stays until <time>": tap it to change the day or the time, or "Back to <time>" to take it back. The sheet says when the day you pick ends now. That morning they see "Stay until <time> today" under Start day. A day off, a holiday or leave (the afternoon off too) has no end time to move, so it is refused; one added later makes the line say "Not used: day off" or "Not used: on leave", and "Take it back" removes it.” + “For today, once they have started:” + “Open everyone today” + “What happens next: They are told at once and their day ends at that time; the row reads "Stay until <time>". To take it back, tap ⋯ again and "Back to <time>".” + “What it's for: Today, or a day up to <length> ahead; they is told at once.” → /today/people [guide-purpose]
 -- Billing
   button “A monthly project's Billing section with the Set amount button highlighted.” [guide-shot] in a row
@@ -1507,7 +1510,7 @@ title How MaxOff works
   text “A row has a status only when someone is not active: "Invited" or "Deactivated". On a laptop the list can be put in another order with the words beside "Name": "Status", or "Joined" with the newest first and the day on each row. Tap a word again to turn the order round, and "Name" to go back.” [guide-topic-body] of /people in a row
   text “Across each row, their month day by day (highlighted): one small square a day. Green is worked, amber a late start, half green a half day, grey leave, red absent, an amber outline a day you have not decided (half green inside it when the choice is a half day); an outlined square is a day off, faded ones are still ahead, and today is outlined. The legend is under the rows. Leave, absences, late starts and half days have no column of their own: the squares show them, and the counts are on the person's month. Tap a row to open it.” [guide-steps] in a row
   text “Admins and Crew turn two-step sign-in on for themselves, in Me. When the phone with their code is lost or broken, only you can let them in again.” [guide-topic-body] of /people in a row
-  text “App speed says how long each screen takes to answer a tap on the team's phones. It measures MaxOff, never a person: only the screen, the time, the day and the version are kept, for <length>. Nothing says whose phone it was, and screens only you open are not counted.” [guide-topic-body] of /reports/speed in a row
+  text “App speed says how long each screen takes to answer a tap or a click on the team's phones and laptops. It measures MaxOff, never a person: only the screen, the time, the day, the version and whether it was a phone or a laptop are kept, for <length>. Nothing says whose it was, and screens only you open are not counted.” [guide-topic-body] of /reports/speed in a row
   text “At the top, one line (on a phone, a line each): how many are not done, how many are overdue (red), the share done and the share on time, each against the period before in words ("# not done, # fewer than <month>", "#% done, # pts better than <month>"; better in green), and a line saying what they compare with: this month against the same working day of last month ("Compared with the same point in <month> (working day #)."), a past month against the whole month before, a week against the week before. Then "Clients", one row each (highlighted), most in need first ("Overdue ↓” [guide-steps] in a row
   text “At the top, the same line for the whole team: not done, overdue (red), done and on time, each against the period before in words ("# fewer than <month>", "# pts better"). Then one line per Admin (tap it to scroll to their card), and one card per Admin, in name order, with "Your client" last (two card side by side on a laptop). Each card (highlighted) show the Admin' client and deliverable, a status (Behind with a red edge: anything overdue; At risk with an amber edge: due in the next <length> or with no date; or On track), a ring "# of # done" and four number: Overdue (red, with "· # from earlier" when deliverable from earlier period is still overdue), No date (amber), On track and On hold. The bar split the deliverable into done, overdue, no date, on track and on hold, and they alway add up. Over the clock, how much of the working day is gone and how much is done ("#% of working days gone” [guide-steps] in a row
   text “Beside it is the month as a calendar. Each saved day has three small bars: deliverables done and tasks completed share one scale (the month's busiest day fills the cell), and overdue at close (red) has its own, with the day's overdue number in red above it, so a bad day stands out before you open it. Days off say Off. Days saved before <month> have no bars but still open. Use the arrows to see an earlier month; they never add a step to Back.” [guide-topic-body] of /reports/end-of-day in a row
@@ -1562,10 +1565,10 @@ title How MaxOff works
   text “Profile opens with "Needs you": the days and the leave of theirs that wait for you, a line each, as many as in Approvals. Tap one to open the tab where you decide it. Under it are their leave this month (a half day counts as #) and their comp leave with its last day. One card holds their phone, sign-in email, role and joining date; "Edit" in it changes their name, role or job title. A freelancer's Coordinator is in a card under it.” [guide-topic-body] of /people in a row
   text “Project") with its slowest stage ("slowest: Edit") and its typical time on the right. On a phone, Stuck now shows the # oldest; tap "+ n more" to see the rest. Who to ask ("Lata #” [guide-topic-body] of /reports/stages in a row
   text “Read "Deliverables by Admin": one row per Admin with Behind, At risk or On track (the same rule as By Admin) and "# done” [guide-steps] in a row
-  text “Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than <length>, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over <length>, red from #. Tap one to open it. With nothing stuck, one quiet line says so. Under the rows, "Who to ask": every Admin and how many of their deliverables are stuck, # when they is clear ("Lata #” [guide-steps] in a row
+  text “Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than <length>, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over <length>, red from #. Tap one to open it. With nothing stuck, one quiet line says so. Beside "Stuck now" on a laptop, and under the rows as "Who to ask" on a phone: every Admin and how many of their deliverables are stuck, # when they is clear ("Lata #” [guide-steps] in a row
   text “Read "Team” [guide-steps] in a row
   text “Read a person's row: Done is what they completed as primary owner (on a wide screen with its on time” [guide-steps] in a row
-  text “Read the answer at the top: "Calendar is slow", or "Every screen is fast". The limit is # ms, about a third of a second.” [guide-steps] in a row
+  text “Read the answer at the top: "Calendar is slow on phones", or "Every screen is fast". The limit is # ms, about a third of a second.” [guide-steps] in a row
   text “Reports opens on four cards, so you can see where work is pending or stuck and who to talk to. Each card names the report it opens at its top right (Client work, Tasks by person, Month, Revenue). On a phone they come one under the other; on a laptop, two by two. Under them, More reports lists End of day, Exports and App speed. On a phone the small figures of Tasks, Team and Money are a line or two of text; on a laptop, boxes.” [guide-topic-body] of /reports in a row
   text “Scroll to "Late and overdue tasks": the employees' tasks completed late in the period, and every task overdue now (a task handed in and waiting for you, or on hold, is never overdue), with how many of each beside the heading. In the list, a red dot is overdue now, an amber dot was completed late, with the late reason in quotes. Tap a task to open it. "See all" ("See the overdue task" for one, "See both tasks" for two) opens the rest in place, with the freelancers' late tasks at the end. From three late tasks, "By task type and client label" under the list says where most of them are ("most: ‹client›, #", or "most: No label, #"); tap it for the two small charts.” [guide-steps] in a row
   text “Tap Client work at the top right of the Work card.” [guide-steps] in a row
@@ -1576,7 +1579,7 @@ title How MaxOff works
   text “Tap "Month" at the top right of the Team card.” [guide-steps] in a row
   text “Tap "Reset".” [guide-steps] in a row
   text “Tap "‹n› stuck over <length>" on the Work card.” [guide-steps] in a row
-  text “Tap a screen for its panel: the time since the latest release, the time before it, and the last <length>, a bar a day, with the limit as a dashed line.” [guide-steps] in a row
+  text “Tap a screen for its panel ("Calendar, laptops"): the time since the latest release, the time before it, and the last <length>, a bar a day, with the limit as a dashed line.” [guide-steps] in a row
   text “Tap ⋯, then "Reset two-step sign-in". It is there only when they have set up a code.” [guide-steps] in a row
   text “Tasks are one row too. Each task sits in one list only. A task handed in waits for you; it is never counted as overdue.” [guide-topic-body] of /reports/end-of-day in a row
   text “Tasks by person shows each person's tasks for the period you choose, one row per person so you can compare down the page. Every task is counted once, for its primary owner. Employees come first; freelancers are listed apart with their own subtotal. The list is in name order; Sort (Name” [guide-topic-body] of /reports/people in a row
@@ -1596,7 +1599,7 @@ title How MaxOff works
   text “Under Stuck now, four lines each say their answer: "Waiting by age" ("# under a day” [guide-topic-body] of /reports/stages in a row
   text “Under each block, its subtotal. The employees' line ("# of # due done” [guide-steps] in a row
   text “Under it, By person has a row for each person: their days worked out of the working days so far ("# of #"), then "Also" (highlighted), only what the days cannot show: left early and not answered (amber), overtime notes and the comp leave they earned; it is blank when there is none, and when nobody has any the column is left out. The approved expenses of that month still to pay come last ("To pay").” [guide-steps] in a row
-  text “Under it, "All screens" together, then each screen, the slowest first: a bar with a mark at the limit, how it changed since the release before ("# ms slower") and its typical time. Over the limit, the bar and the time is red.” [guide-steps] in a row
+  text “Under it, a list for Phones and one for Laptops: "All screens" together, then each screen, the slowest first: a bar with a mark at the limit, how it changed since the release before ("# ms slower") and its typical time. Over the limit, the bar and the time is red.” [guide-steps] in a row
   text “Under the bar, one line: late starts (and how many people), left early, not answered, overtime notes, and comp leave earned with how much was used. The last row says how many days still wait for your review and whose they are; tap it to open Approvals.” [guide-steps] in a row
   text “What happens next: The person is added to the People list.” [guide-next] of /people in a row
   text “What happens next: Their old code stops working, and they are signed out on every device, alerts too. Their password signs them in, and they turn it on again in Me with the new phone.” [guide-next] of /people in a row
@@ -1611,7 +1614,7 @@ title How MaxOff works
   text “What it's for: The month as a calendar and the pace; a day in four numbers, then one row per Admin.” [guide-purpose] of /reports/end-of-day in a row
   text “What it's for: What needs you about them, then Profile, Leave, Attendance and Month.” [guide-purpose] of /people in a row
   text “What it's for: What waits too long now and who to ask, how long everything open has waited, the slowest steps, and each project's slowest stage.” [guide-purpose] of /reports/stages in a row
-  text “What it's for: Which screens are slow on the team's phones, against the release before.” [guide-purpose] of /reports/speed in a row
+  text “What it's for: Which screens are slow on the team's phones and laptops, against the release before.” [guide-purpose] of /reports/speed in a row
   text “Where work is stuck shows the deliverables that are waiting now, then which steps take longest. It replaces Stage durations. The time of a stage is counted from the stage ticked before it (or the cycle's start). Stages with the same name count together, whatever their capitals: "Edit" and "edit" are one.” [guide-topic-body] of /reports/stages in a row
   text “Where work is stuck with Stuck now highlighted: each deliverable waiting more than <length>, with its client, stage, who runs the client and the days, oldest first.” [guide-shot] in a row
   text “Yamuna", "<length> late" in red), oldest first; a task list with a freelancer' in it say so in its count ("# overdue, # by a freelancer"). The tile "Waiting in Approval" count everything waiting for your decision there.” [guide-topic-body] of /reports/end-of-day in a row
@@ -1642,7 +1645,7 @@ title How MaxOff works
   row “A person's row on Month, last month, with their day strip highlighted: a small square per day coloured by how the day went (worked, late start, half day, leave, absent).” + “Across each row, their month day by day (highlighted): one small square a day. Green is worked, amber a late start, half green a half day, grey leave, red absent, an amber outline a day you have not decided (half green inside it when the choice is a half day); an outlined square is a day off, faded ones are still ahead, and today is outlined. The legend is under the rows. Leave, absences, late starts and half days have no column of their own: the squares show them, and the counts are on the person's month. Tap a row to open it.” + “[A person's row on Month, last month, with their day strip highlighted: a small square per day coloured by how the day went (worked, late start, half day, leave, absent).]” [guide-steps]
   row “At the top, one line (on a phone, a line each): how many are not done, how many are overdue (red), the share done and the share on time, each against the period before in words ("# not done, # fewer than <month>", "#% done, # pts better than <month>"; better in green), and a line saying what they compare with: this month against the same working day of last month ("Compared with the same point in <month> (working day #)."), a past month against the whole month before, a week against the week before. Then "Clients", one row each (highlighted), most in need first ("Overdue ↓” + “Client work By client with the client rows highlighted: under the four tiles, one row per client, most in need first, each with who runs it, a bar of done, overdue, no date, on track and on hold, and its key number.” + “[Client work By client with the client rows highlighted: under the four tiles, one row per client, most in need first, each with who runs it, a bar of done, overdue, no date, on track and on hold, and its key number.]” + “name"): overdue (most first), then clients with nothing planned, then no date (most first), then stuck (most first), then by name. Each row has the client, who runs it, and a bar of done, overdue, no date, on track and on hold. On a laptop the columns give Done ("# of #"), Overdue (red), No date (amber), Stuck (amber: waiting more than <length> at a stage) and On time; on a phone the row name the one number that matter most ("# overdue", "Nothing planned" in amber) with the rest in a line under the bar. The row add up to the line at the top, and to the ring on the Report Work card. Tap a row to open the client.” + “no date ↓” + “nothing planned” + “stuck ↓” [guide-steps]
   row “Exports: the card Everything, for your AI assistant, with Full or Since my last export and the Export everything button highlighted.” + “Tap Export everything (.md) (highlighted). When it says Ready, with its size, tap Copy for AI and paste it into your assistant. On a phone, Share to… sends it to an app; Download .md saves it as a file.” + “[Exports: the card Everything, for your AI assistant, with Full or Since my last export and the Export everything button highlighted.]” [guide-steps]
-  row “Kiran #"); tap a name to open Client work By Admin at that Admin's card.” + “Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than <length>, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over <length>, red from #. Tap one to open it. With nothing stuck, one quiet line says so. Under the rows, "Who to ask": every Admin and how many of their deliverables are stuck, # when they is clear ("Lata #” + “Where work is stuck with Stuck now highlighted: each deliverable waiting more than <length>, with its client, stage, who runs the client and the days, oldest first.” + “Yours #” + “[Where work is stuck with Stuck now highlighted: each deliverable waiting more than <length>, with its client, stage, who runs the client and the days, oldest first.]” [guide-steps]
+  row “Kiran #"); tap a name to open Client work By Admin at that Admin's card.” + “Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than <length>, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over <length>, red from #. Tap one to open it. With nothing stuck, one quiet line says so. Beside "Stuck now" on a laptop, and under the rows as "Who to ask" on a phone: every Admin and how many of their deliverables are stuck, # when they is clear ("Lata #” + “Where work is stuck with Stuck now highlighted: each deliverable waiting more than <length>, with its client, stage, who runs the client and the days, oldest first.” + “Yours #” + “[Where work is stuck with Stuck now highlighted: each deliverable waiting more than <length>, with its client, stage, who runs the client and the days, oldest first.]” [guide-steps]
   row “Money is this month's revenue, hidden until you tap Show (highlighted). Then it shows the revenue achieved of the potential, the bar, what is on hold and how many deliverables still need a price. Hide masks it again. Tap Revenue at the top to open the page.” + “The Money card with its amounts hidden and the Show button highlighted.” + “[The Money card with its amounts hidden and the Show button highlighted.]” [guide-steps]
   row “People with the Add person button highlighted.” + “Tap "Add person" (highlighted).” + “[People with the Add person button highlighted.]” [guide-steps]
   row “Read "Team” + “‹Month› so far" at the top: which working day today is, how many are gone and how many are left including today, and how many people; then the ring of the days the team worked out of its working days so far ("# of #"), with Leave, Absent (red), Not decided (amber) and Half days beside it, and the bar of those parts.” [guide-steps]
@@ -1659,7 +1662,7 @@ title How MaxOff works
   row “Exports opens on "Everything, for your AI assistant": one file with all of MaxOff as it stands right now, for an AI to read and help you plan tomorrow. It holds today so far, what waits for you and for how long, open tasks (most urgent first), client work by client and what is stuck, the team's month, expenses to pay, this month's revenue, tomorrow's events and what changed. The numbers are the same as on the screens.” + “Good to know: It is built only when you tap, and never stored in MaxOff: only the fact that you exported (when, Full or Since, its size) is kept in the history. It holds amounts, so share it only with an assistant you trust. Only you can export: no one else on the team sees it.” + “Open Exports” + “What it's for: One text with the whole business, to copy, share or download.” → /reports/exports [guide-purpose]
   row “<length>"), and Overtime notes.” + “A person's Month tab (a row opens it; back returns to Month) has a ring of the days they worked out of the working days so far, with Leave, Absent (red), Late starts and Not decided (amber) beside it. Under it, the month as a calendar, <date> first: each day says how it went ("In", "Leave", "Absent", "Off", "Not decided"), and a late start shows the time they started ("<time>"). Tap a day to open it in their Attendance tab. Days off are muted, like every day nobody works. Three boxes follow: Days away (leave and absent days together) with its parts under it ("# leave + # absent"), Comp leave with the day earned ("Comp leave” + “Good to know: A month you have closed keeps the figures it had: "Closed <date>” + “Good to know: The Month report does not show salary.” + “Month shows the team's IST month: days worked, leave, absences, days you have not decided yet, and each person's month day by day.” + “On the right (below on a phone), "Approved, not paid" is the total of every approved claim of theirs still to pay, whatever month it is from, with "Mark paid" for all of them (or "Mark paid" on one approved claim to pay just that one), and under it, under each month's name, the claims of the month and any unpaid one from an earlier month: what it was for, then its day, category and where it stands ("Approved", or "Waiting for your decision" in amber). "‹Name›'s tasks" says how many open tasks they are on now, without those on hold, and how many are overdue (red); a tap opens all their tasks, and back returns to the month.” + “Open Month” + “What it's for: Each person's month in IST.” + “saved figures" is with its name, and a tap opens Month close. Days you had not decided then read "<length> not decided at close", and a tap open Approval. Expense to pay and "To pay" is alway what is still to pay today, and a person' own month is alway today'.” → /reports/month [guide-purpose]
   row “Good to know: A Custom range can be up to a year, in every Owner report. A longer one shows its latest year, ending on the To date, and the line under the dates says which days are shown.” + “Good to know: A month you have closed keeps the figures it had, with "Closed <date>” + “Good to know: Completed counts tasks you approved, once, for the task's primary owner. Everyone is listed, even with no tasks in the period.” + “Open” + “Open Tasks by person” + “Overdue, beside the Employees heading) puts the most open or most overdue first. Nothing is scored.” + “Tasks by person shows each person's tasks for the period you choose, one row per person so you can compare down the page. Every task is counted once, for its primary owner. Employees come first; freelancers are listed apart with their own subtotal. The list is in name order; Sort (Name” + “What it's for: Each person's tasks for a week, a month or a range of dates.” + “saved figures" by its name. Open and Overdue are what was left that day of the tasks due by the end of that month ("# overdue at close"); later task is on this month. A week and a Custom range alway show today' figure.” → /reports/people [guide-purpose]
-  row “App speed says how long each screen takes to answer a tap on the team's phones. It measures MaxOff, never a person: only the screen, the time, the day and the version are kept, for <length>. Nothing says whose phone it was, and screens only you open are not counted.” + “Good to know: A release needs # opening of a screen to has a time of its own. Until one has, as on a day with many release, the screen show the last <length>, every version together. Its panel then says "In the last <length>", and its line "last <length>" beside screens with a release of their own. Such a time is never called faster or slower.” + “Good to know: A screen shows once it has been opened # time in the last <length>, and a day needs # opening too: fewer say too little. An empty place in the chart is a day with fewer.” + “Open App speed” + “What it's for: Which screens are slow on the team's phones, against the release before.” → /reports/speed [guide-purpose]
+  row “App speed says how long each screen takes to answer a tap or a click on the team's phones and laptops. It measures MaxOff, never a person: only the screen, the time, the day, the version and whether it was a phone or a laptop are kept, for <length>. Nothing says whose it was, and screens only you open are not counted.” + “Good to know: A release needs # opening of a screen to has a time of its own. Until one has, as on a day with many release, the screen show the last <length>, every version together. Its panel then says "In the last <length>", and its line "last <length>" beside screens with a release of their own. Such a time is never called faster or slower.” + “Good to know: A screen shows once it has been opened # time in the last <length>, and a day needs # opening too: fewer say too little. An empty place in the chart is a day with fewer.” + “Open App speed” + “What it's for: Which screens are slow on the team's phones and laptops, against the release before.” → /reports/speed [guide-purpose]
   row “"Projects" shows one row per project ("Client” + “"Slowest steps" lists the steps done # or more time in the period that typically take a day or more, as "done # time” + “"Waiting by age" shows every open deliverable waiting at a stage now, in five bars: under <length>, # to under #, # to under #, over # to under # (amber: stuck) and <length> or more (red). The two last bar together is Stuck now. Under them, how many reach <length> tomorrow if nothing move. "Open work by stage" show how many open deliverable sit at each stage now, the most first, with "· n stuck" in amber where some have waited more than <length>.” + “# for #+ days", or how many are over <length> when there is more age), "Open work by stage" ("most at Shoot, #"), "Slowest steps" ("Design, <length>") and "Projects" (the one with the slowest stage). Tap a line to open its card in place, and again to close it.” + “Good to know: Stuck now, Waiting by age and Open work by stage are always today's, whatever period you choose. On hold projects never count, nor a deliverable with no stage left to tick.” + “Open Where work is stuck” + “Project") with its slowest stage ("slowest: Edit") and its typical time on the right. On a phone, Stuck now shows the # oldest; tap "+ n more" to see the rest. Who to ask ("Lata #” + “Under Stuck now, four lines each say their answer: "Waiting by age" ("# under a day” + “What it's for: What waits too long now and who to ask, how long everything open has waited, the slowest steps, and each project's slowest stage.” + “Where work is stuck shows the deliverables that are waiting now, then which steps take longest. It replaces Stage durations. The time of a stage is counted from the stage ticked before it (or the cycle's start). Stages with the same name count together, whatever their capitals: "Edit" and "edit" are one.” + “Yours #") sits in Stuck now's header on a laptop and under its rows on a phone. Tap a project to see all its stages: the typical (median) and longest time and how many were done, slowest first.” + “longest <length>" with the typical time on the right: the bar is the typical time, the mark on it the longest. The other steps fold into two lines below it: the slow ones done only once, and the quick ones ticked together (under an hour). Tap a line to see them.” → /reports/stages [guide-purpose]
   row “Every morning at #:# MaxOff send you one notification: how many decision wait for you (the same number as Approval), who is behind on deliverable ("Ravi: # overdue"), how many task is overdue, and one line on yesterday ("# in, # absent, # deliverable done"). Tap it to open Today.” + “Good to know: You are told once. An Admin's overdue deliverables reach you in this message, not as a separate alert. Urgent task escalations still come at once.” + “Open Today” + “To get it, turn on notifications on your phone or laptop: Me, "Notifications". It is not sent by email, and Alerts does not list it. What waits, who is behind and what is overdue are always on Today; yesterday is in Reports, End of day. Your weekly summary still comes by email.” + “What it's for: One message a morning: what waits, who is behind, yesterday.” → /today [guide-purpose]
 -- Presets and templates
@@ -2012,7 +2015,7 @@ title How MaxOff works
   text “Job titles with a row's red Delete highlighted.” [guide-shot] in a row
   text “Job titles: the titles people can be given.” [guide-steps] in a row
   text “MaxOff checks first. If nothing ever used it, tap the red "Delete ‹name›", or "Keep it".” [guide-steps] in a row
-  text “MaxOff only ever sees the files it made there, never your other files. That changes only once the studio's own Google app is set up: this section then asks you to reconnect once, and Google asks to let MaxOff see and manage the whole Drive, which copying files from Drive links needs: from then on, tasks offer "Paste a Drive link". MaxOff never changes a file it didn't make.” [guide-topic-body] of /settings/drive in a row
+  text “MaxOff only ever sees the files it made there, never your other files. That changes only once the studio's own Google app is set up: this section then asks you to reconnect once, and Google asks to let MaxOff see and manage the whole Drive, which copying files from Drive links needs. MaxOff never changes a file it didn't make.” [guide-topic-body] of /settings/drive in a row
   text “Notifications: who cannot be reached by push, and why, and the emails held back by the daily limit.” [guide-steps] in a row
   text “Only you can change task types. They set the list in New task, and event types ask for a date, a location and a purpose.” [guide-topic-body] of /settings/task-types in a row
   text “Open Settings (Thresholds highlighted).” [guide-steps] in a row
@@ -2037,10 +2040,10 @@ title How MaxOff works
   text “Thresholds: reminders, escalations, the logout nudge and the email cap.” [guide-steps] in a row
   text “What happens next: A group with a value to fix opens by itself, with the message under the field.” [guide-next] of /settings/thresholds in a row
   text “What happens next: It is gone for good, from every list and picker. Its name stays in the history.” [guide-next] of /settings/job-titles in a row
-  text “What happens next: MaxOff makes one folder called "MaxOff" in that Drive. Files handed in on tasks, sent through upload links or copied from Drive links are saved there, filed as Clients, then the client, then the month (#), then the task, starting with the day its folder was made ("# - Brand reel"); a task with no client goe under Internal.” [guide-next] of /settings/drive in a row
+  text “What happens next: MaxOff makes one folder called "MaxOff" in that Drive. Files handed in on tasks and files sent through upload links are saved there, filed as Clients, then the client, then the month (#), then the task, starting with the day its folder was made ("# - Brand reel"); a task with no client goe under Internal.” [guide-next] of /settings/drive in a row
   text “What it's for: Extra fields on clients and contacts.” [guide-purpose] of /settings/custom-fields in a row
   text “What it's for: How soon MaxOff nudges, escalates and goes quiet.” [guide-purpose] of /settings/thresholds in a row
-  text “What it's for: Link the studio's Google account, where every file of a task is saved.” [guide-purpose] of /settings/drive in a row
+  text “What it's for: Link the studio's Google account, where handed-in files and files from upload links are saved.” [guide-purpose] of /settings/drive in a row
   text “What it's for: One line on every section.” [guide-purpose] of /settings in a row
   text “What it's for: Only what nothing ever pointed at goes; the rest you archive.” [guide-purpose] of /settings/job-titles in a row
   text “What it's for: People who will not get push notifications.” [guide-purpose] of /settings/notifications in a row
@@ -2060,7 +2063,7 @@ title How MaxOff works
   row “Open Settings” + “The sections sit in groups named by what they hold: Company and working days; Team (Notifications, Job titles); Lists, templates and integrations. Each row says in one line what is set now, such as “<date>” + “What it's for: One line on every section.” + “next <date>, Christmas”. A line in amber waits for you: someone can't be reached, emails were held back today, or Google Drive needs reconnecting. Help opens How MaxOff works: beside the lists on a laptop, at the foot on a phone. Admins can open Notifications, Job titles, Custom fields and Templates. The rest are yours alone.” → /settings [guide-purpose]
   row “Custom fields add your own questions to client and contact forms. A field can be for everyone, or for one client only. They appear in New client and on the client's details.” + “Open Custom fields” + “What it's for: Extra fields on clients and contacts.” → /settings/custom-fields [guide-purpose]
   row “Days off & holidays holds the weekly off days and the list of holidays, year by year ("<date>"). On those days the Attendance line on Today reads "Day off", and counts only who came in.” + “Good to know: A holiday still ahead has a bin ("Remove ‹name›"). On its day and after it stays, with no bin: it already counted for attendance and leave.” + “Open Days off” + “What it's for: Weekly off days and the holiday list.” → /settings/days-off [guide-purpose]
-  row “"Use another account" switches to a different Google account; nothing is moved or deleted from the old one. It is there until the studio's own Google app is set up: only the account that made that app can connect through it. "Disconnect" stops MaxOff using the account until you connect again; everything already in Drive stays where it is.” + “Every morning MaxOff checks the space and tells you once when the Drive is #% full and once more at #%. If Google stops letting MaxOff in (a changed password, or access removed in your Google account), you get a notification and the section says "Needs reconnecting": tap "Reconnect" and choose the same Google account. With another one nothing changes, and the section names the account it expects.” + “Good to know: Connect the studio's own Google account, not a personal one: the files belong to whoever owns that account.” + “MaxOff only ever sees the files it made there, never your other files. That changes only once the studio's own Google app is set up: this section then asks you to reconnect once, and Google asks to let MaxOff see and manage the whole Drive, which copying files from Drive links needs: from then on, tasks offer "Paste a Drive link". MaxOff never changes a file it didn't make.” + “Open Google Drive settings” + “Settings, then Google Drive shows whether Drive is connected, which Google account it uses and how much space is left ("# GB free of # TB"). Only you see this section.” + “What happens next: MaxOff makes one folder called "MaxOff" in that Drive. Files handed in on tasks, sent through upload links or copied from Drive links are saved there, filed as Clients, then the client, then the month (#), then the task, starting with the day its folder was made ("# - Brand reel"); a task with no client goe under Internal.” + “What it's for: Link the studio's Google account, where every file of a task is saved.” → /settings/drive [guide-purpose]
+  row “"Use another account" switches to a different Google account; nothing is moved or deleted from the old one. It is there until the studio's own Google app is set up: only the account that made that app can connect through it. "Disconnect" stops MaxOff using the account until you connect again; everything already in Drive stays where it is.” + “Every morning MaxOff checks the space and tells you once when the Drive is #% full and once more at #%. If Google stops letting MaxOff in (a changed password, or access removed in your Google account), you get a notification and the section says "Needs reconnecting": tap "Reconnect" and choose the same Google account. With another one nothing changes, and the section names the account it expects.” + “Good to know: Connect the studio's own Google account, not a personal one: the files belong to whoever owns that account.” + “MaxOff only ever sees the files it made there, never your other files. That changes only once the studio's own Google app is set up: this section then asks you to reconnect once, and Google asks to let MaxOff see and manage the whole Drive, which copying files from Drive links needs. MaxOff never changes a file it didn't make.” + “Open Google Drive settings” + “Settings, then Google Drive shows whether Drive is connected, which Google account it uses and how much space is left ("# GB free of # TB"). Only you see this section.” + “What happens next: MaxOff makes one folder called "MaxOff" in that Drive. Files handed in on tasks and files sent through upload links are saved there, filed as Clients, then the client, then the month (#), then the task, starting with the day its folder was made ("# - Brand reel"); a task with no client goe under Internal.” + “What it's for: Link the studio's Google account, where handed-in files and files from upload links are saved.” → /settings/drive [guide-purpose]
   row “Every Settings list works the same way: "Add ‹thing›" at the top of the list ("Add job title", "Add task type") opens a form. Tap a row to change it, on a laptop and on a phone. The rest is on the row: on a laptop, point at it and Move up, Move down, Rename or Edit, Archive and Delete appear in place of the ⋯ (a finger taps the ⋯ instead; on a tablet they are always there); on a phone, tap its ⋯. Archive asks first, and its message has Undo for a few seconds; whoever already has the value keeps it. Later, open "Archived (n)" at the foot of the list: Restore brings a row back, and Delete removes one nothing else ever used. Holidays are simpler: a holiday still ahead has only its bin.” + “Job titles are the titles you can give people. They are only labels. What a person can do depends on their role: Owner, Admin or Crew.” + “Open Job titles” + “What it's for: Titles are labels. They do not change what anyone can do.” → /settings/job-titles [guide-purpose]
   row “Good to know: Anything something else ever used stays: a title someone once held, a category on any claim (paid ones too), a type on any task or template, a field with a value now or in the past, a draft with a contact or a note. Its own history never stops a Delete: renaming, editing, reordering, archiving or restoring it is fine. The question then says "In use” + “Open Job titles” + “What happens next: It is gone for good, from every list and picker. Its name stays in the history.” + “What it's for: Only what nothing ever pointed at goes; the rest you archive.” + “archive it instead." and offers only Close. A draft client has no Archive; it simply stays a draft. Admins never see Delete.” → /settings/job-titles [guide-purpose]
   row “Emails the daily limit held back are here too, for today and yesterday, with the limit that held them ("# email held back today"). The limit per person can be changed: tap the line to open Threshold. The email plan' own limit can't be changed in MaxOff. They is no longer on Today; the Notification line in Setting say today' in amber.” + “Open Notifications settings” + “Settings, Notifications starts with "Can't be reached": each person once, why, their device and the last delivery that worked. Everyone else is one line under it, "Can be reached" with how many: tap it to see them, tap it again to close. When everyone is fine it says "Everyone can be reached." There is also a warning if the server is not set up for push. An Admin sees only the people on their open tasks.” + “What it's for: People who will not get push notifications.” → /settings/notifications [guide-purpose]
@@ -2134,7 +2137,6 @@ title How MaxOff works
   text “Each assignee taps "Task Noted" once.” [guide-steps] in a row
   text “Everyone who sends gets a row: "Uploading" while files come in, "Stuck" in red when nothing has moved for <length>, "Waiting for space" when the Drive is full, and nothing once everything is in. Tap a row for how many files and how much; tap the person there for the files themselves, their device, and the IP address and browser they sent from (only you see these).” [guide-steps] in a row
   text “Fill in "Title".” [guide-steps] in a row
-  text “For a folder, tick "All files are in this folder" once nothing more is being added to it. Then tap "Copy # file". You can close MaxOff now.” [guide-steps] in a row
   text “For a freelancer, the coordinator notes the task and marks it done on their behalf.” [guide-topic-body] in a row
   text “For the rest, tap "More options": "Start from" (if task templates exist), "Priority" (Medium by default), "Reminders" (the default unless you change them), "Purpose" for an event, "Checked first by" (highlighted): "Nobody: you approve it" or an Admin, a "Description", optional "Stages" and any custom fields.” [guide-steps] in a row
   text “Good to know: A Crew member who is the primary owner still cannot change the task's stages.” [guide-note] in a row
@@ -2143,7 +2145,6 @@ title How MaxOff works
   text “Good to know: A task that is handed in, completed or cancelled cannot be put on hold. Cancelling a held task ends the hold. History keeps the reason and the old deadline.” [guide-note] of /tasks/all?state=on_hold in a row
   text “Good to know: Declining needs a reason under "Why not".” [guide-note] of /tasks/requests in a row
   text “Good to know: If changes were requested, the primary owner sees "Mark done again". The task is locked while it waits for review; comments stay open.” [guide-note] in a row
-  text “Good to know: MaxOff looks into the sender's folder once more <length> later and the next morning, for file that came late. What come in after Mark done is kept, and the link say so, but it isn't part of what was handed in. MaxOff never change the sender' own file.” [guide-note] in a row
   text “Good to know: MaxOff never deletes a file. Delete it in the studio's Google Drive and it says "Removed in Drive" and is no longer counted. Open footage in Drive's own player; never download and run a program from an upload folder ("Check before opening" marks programs, web pages and archives such as .zip). A name is typed by the sender and is not checked.” [guide-note] in a row
   text “Good to know: On a task you are on yourself you can add files too: tap "Uploads" ("Add more" once there are some), then "Upload files". On every other task you have the upload link only. The Crew can't open what is in Drive: a Drive link they should have goes in the brief or the chat.” [guide-note] of /approvals in a row
   text “Good to know: On the task page there is no Undo. The #-second Undo is only on Approvals and Today.” [guide-note] of /approvals in a row
@@ -2155,15 +2156,11 @@ title How MaxOff works
   text “Good to know: You can send one once an hour per task. While you wait, the button reads like "Reminded” [guide-note] in a row
   text “Good to know: You can still pick someone who is busy or on leave: the form shows the warning under the names, such as “Ravi clashes with Shoot <time>” [guide-note] of /tasks in a row
   text “Good to know: "Deadline" offers Overdue or Due today.” [guide-note] of /tasks/all in a row
-  text “Good to know: "No room" is yours to put right, and you are told. A tenth of the studio's Drive always stays free, so a link that doesn't fit is refused before anything is copied. Free some space, then tap "Try again" on the link.” [guide-note] in a row
-  text “Good to know: "Paused" carries on by itself: Google copies only so much a day, or Drive needs reconnecting (Settings, then Google Drive). "Stuck" hasn't moved for <length>. "Try again" is yours on every task, whoever pasted the link, until it is marked done.” [guide-note] in a row
-  text “Good to know: "Private" means MaxOff can't open the link: its owner has to set it to "Anyone with the link" in Google Drive. MaxOff looks again every day for <length>, then stops and tells the task's Admins. "# not copied" mean the rest is in: tap the row, then "See which" for the name and why.” [guide-note] in a row
   text “Good to know: "Reopen task" is for finished tasks only. "Change approver" is for unfinished tasks.” [guide-note] in a row
   text “If the deadline passed while it was on hold, choose a new deadline (highlighted) and time, then tap "Resume".” [guide-steps] in a row
   text “In the New task form, choose a type, open "More options" and tap "Checked first by" (highlighted).” [guide-steps] in a row
   text “In the task form, tap "Add stage" under "Stages (optional)".” [guide-steps] in a row
   text “In the task form, tick each person under "Who's on it?". The first person you pick is the primary owner.” [guide-steps] in a row
-  text “Its row shows that it is copying, whoever pasted it; tap it to see how far it is ("# of # file"). Once it is in, ↗ there open the copy in Drive.” [guide-steps] in a row
   text “N new" counts what you have not read. On a laptop, opening a task shows you its chat, so its messages count as read.” [guide-next] of /tasks in a row
   text “On a laptop, ⤢ at the top right of the chat opens it large. It is there while the chat shows, once somebody has written. Esc, ✕ or back closes it, and you are where you were.” [guide-steps] in a row
   text “On any open task that takes files, Uploads can make an upload link (so can the task's Admins): a private link for someone with no MaxOff login, such as a freelancer or a camera operator. They open it, type their name and send files straight into the task's folder in the studio's Google Drive. The files never pass through MaxOff. Their page shows MaxOff and the company name from Settings, then Company: rename it there and the page follows. On a laptop the upload carries on in another tab; on a phone, the screen must stay on. The studio's Drive must be connected first (Settings, then Google Drive).” [guide-topic-body] in a row
@@ -2171,14 +2168,12 @@ title How MaxOff works
   text “Open All tasks.” [guide-steps] in a row
   text “Open Suggested tasks.” [guide-steps] in a row
   text “Open the task and tap "Create an upload link" in Uploads. On a task you are on yourself, tap "Uploads" first.” [guide-steps] in a row
-  text “Open the task and tap "Uploads" ("Add more" once there are some), then "Paste a Drive link".” [guide-steps] in a row
   text “Open the task page and tap the ⋯ menu.” [guide-steps] in a row
   text “Open the task page while the task is still with its people.” [guide-steps] in a row
   text “Open the task, tap the ⋯ menu and tap "Put on hold…" (highlighted).” [guide-steps] in a row
   text “Open the task. On a laptop the chat is on the right and stays there while you scroll; "Details" above it shows the people, the client and the approval in its place. On a phone, or in a narrow laptop window, tap "Chat" in the bar over the work; on a phone it opens full screen and ‹ takes you back to the task.” [guide-steps] in a row
   text “Open the task.” [guide-steps] in a row
   text “Or tap "Request changes" and write "What needs to change?".” [guide-steps] in a row
-  text “Paste the link. MaxOff says what it is and how many files are in it: compare the number with whoever sent it.” [guide-steps] in a row
   text “Riverside Cafe"); a place that was not entered is left out.” [guide-topic-body] of /tasks in a row
   text “Sent back" opens an earlier version: its files, who sent by the link, and why it went back.” [guide-topic-body] of /approvals in a row
   text “Sent back" under them opens what you sent back before, and why. A long brief shows its first lines; "Show all" opens the rest.” [guide-topic-body] of /approvals in a row
@@ -2197,7 +2192,7 @@ title How MaxOff works
   text “Tap "Reopen task" to reopen a finished task.” [guide-steps] in a row
   text “Tap "State" and "Deadline" to filter.” [guide-steps] in a row
   text “Tap the round send button. On a laptop, Enter sends and Shift+Enter starts a new line.” [guide-steps] in a row
-  text “Tap ↗ on a file to open it in Drive, or "Open in Drive" for the task's folder. Every version's files sit in it, named "v# - …", "v# - …"; what came by the upload link is there in a folder per person, and a pasted Drive link as its own folder. Use the studio' Google account in your browser.” [guide-steps] in a row
+  text “Tap ↗ on a file to open it in Drive, or "Open in Drive" for the task's folder. Every version's files sit in it, named "v# - …", "v# - …"; what came by the upload link is there in a folder per person. Use the studio' Google account in your browser.” [guide-steps] in a row
   text “Tasks has two parts: "Needs you", then "Open tasks" (beside it on a laptop, under it on a phone). A part with nothing in it is not shown. Each line is a name and one fact. Tap it to open the task: who is on it, the place, the client and what was handed in are there.” [guide-topic-body] of /tasks in a row
   text “The All files received sheet: the files and people, a file still uploading, and its button highlighted.” [guide-shot] in a row
   text “The New task form for a shoot, with the Who's on it? list beside it highlighted: people under Free then, one under Busy then with a Clashes chip, and the Owner in their own group with no Free.” [guide-shot] in a row
@@ -2230,7 +2225,6 @@ title How MaxOff works
   text “What happens next: The status changes the moment you decide. After Approve the task is complete. After Request changes it goes back to the primary owner.” [guide-next] of /approvals in a row
   text “What happens next: The task is complete straight away. Nobody checks or approves it.” [guide-next] in a row
   text “What happens next: The task page opens. Each person you assigned taps "Task Noted" to say they have seen it.” [guide-next] of /tasks in a row
-  text “What happens next: What was copied is handed in with the task, under the name of whoever pasted the link. Nobody is told when a copy finishes; whoever pasted the link hears only when more is missing than MaxOff said before the copy. Google's time is nobody's: a link pasted before the due time is on time, and the task isn't overdue while it is copied.” [guide-next] in a row
   text “What happens next: With an Admin, the route is: Done, then the Admin checks, then you approve. Without one, it comes straight to you.” [guide-next] in a row
   text “What happens next: "Decide it yourself" removes the Admin and brings the task to you.” [guide-next] in a row
   text “What it's for: A private link that lets anyone send files straight into the task's Drive folder.” [guide-purpose] in a row
@@ -2239,7 +2233,6 @@ title How MaxOff works
   text “What it's for: Choose the type first, then say what, when and who.” [guide-purpose] of /tasks in a row
   text “What it's for: Decide it yourself, edit, reopen, cancel, change approver.” [guide-purpose] in a row
   text “What it's for: Everyone on a task notes it. One person marks it done.” [guide-purpose] in a row
-  text “What it's for: Files already in someone's Google Drive? MaxOff copies them into the task.” [guide-purpose] in a row
   text “What it's for: Find any task by state, deadline, client, type or person.” [guide-purpose] of /tasks/all in a row
   text “What it's for: Noted, worked on, marked done, checked, approved.” [guide-purpose] in a row
   text “What it's for: Nudge everyone on a task, once an hour.” [guide-purpose] in a row
@@ -2253,7 +2246,6 @@ title How MaxOff works
   text “When a task cannot go on for now (the client has not sent the footage, say), put it on hold. Its reminders, escalations and deadline stop, and it leaves the to-do and overdue lists. Its stages are greyed out: nobody can tick one until it resumes. You can hold any task that is still with its people; an Admin can hold the tasks they created.” [guide-topic-body] of /tasks/all?state=on_hold in a row
   text “When a task waits for you, the task page shows "Request changes" and "Approve": at the top right on a laptop, above the chat, where they stay while you scroll (at the top of the work in a narrower window), and in the bar at the bottom on a phone. The files come first, so what to check is on the first screen. "Version #” [guide-topic-body] of /approvals in a row
   text “When everyone has finished, "Stop link, tell ‹name›" is on Uploads itself (before that it is under the link, one tap in). Keep the tick to tell whoever marks the task done that the files are in; untick it to only stop the link. If somebody is still sending, the question says so. On a task you mark done yourself it only stops the link.” [guide-steps] in a row
-  text “Whoever is on a task, and its Admins, can paste the link of a folder or a file in someone's Google Drive. MaxOff copies it into the task's folder in the studio's Drive at full quality. Nothing goes through anyone's phone. On a task you are on yourself, you can too.” [guide-topic-body] in a row
   text “With two or more people, a "Primary owner" list appears under their names: choose who marks the task done.” [guide-steps] in a row
   text “Write why, then tap "Put on hold" (highlighted). "Keep working" closes the question.” [guide-steps] in a row
   text “"Needs you" says why each task is there: "To approve", with its deadline; how late it is, in red ("<length> late" or "<length> late"); "Not noted” [guide-topic-body] of /tasks in a row
@@ -2273,7 +2265,6 @@ title How MaxOff works
   row “Good to know: The Admin's check is skipped if that Admin is one of the people on the task.” + “What happens next: With an Admin, the route is: Done, then the Admin checks, then you approve. Without one, it comes straight to you.” + “What it's for: Choose an Admin to check it before it reaches you.” [guide-purpose]
   row “Good to know: The sheet reminds you of this before you confirm.” + “What happens next: The task is complete straight away. Nobody checks or approves it.” + “What it's for: When you are the primary owner, Done completes it.” [guide-purpose]
   row “Good to know: You can send one once an hour per task. While you wait, the button reads like "Reminded” + “The button names whom it reaches, such as "Remind Sam and Ria" or "Remind Sam and # other". When the name is not known it read "Remind everyone on the task".” + “What happens next: Each of them gets a push and a note in the app, and the toast says "Reminder sent to ‹names›". The reminder is a notification, not a chat message: the task's History (the clock in its header) reads "sent ‹names› a reminder", and Chat shows only a quiet line that it went out.” + “What it's for: Nudge everyone on a task, once an hour.” + “again at <time>"; it is ready again when that time passes.” [guide-purpose]
-  row “Good to know: "No room" is yours to put right, and you are told. A tenth of the studio's Drive always stays free, so a link that doesn't fit is refused before anything is copied. Free some space, then tap "Try again" on the link.” + “Good to know: "Paused" carries on by itself: Google copies only so much a day, or Drive needs reconnecting (Settings, then Google Drive). "Stuck" hasn't moved for <length>. "Try again" is yours on every task, whoever pasted the link, until it is marked done.” + “Good to know: "Private" means MaxOff can't open the link: its owner has to set it to "Anyone with the link" in Google Drive. MaxOff looks again every day for <length>, then stops and tells the task's Admins. "# not copied" mean the rest is in: tap the row, then "See which" for the name and why.” + “Good to know: MaxOff looks into the sender's folder once more <length> later and the next morning, for file that came late. What come in after Mark done is kept, and the link say so, but it isn't part of what was handed in. MaxOff never change the sender' own file.” + “What happens next: What was copied is handed in with the task, under the name of whoever pasted the link. Nobody is told when a copy finishes; whoever pasted the link hears only when more is missing than MaxOff said before the copy. Google's time is nobody's: a link pasted before the due time is on time, and the task isn't overdue while it is copied.” + “What it's for: Files already in someone's Google Drive? MaxOff copies them into the task.” + “Whoever is on a task, and its Admins, can paste the link of a folder or a file in someone's Google Drive. MaxOff copies it into the task's folder in the studio's Drive at full quality. Nothing goes through anyone's phone. On a task you are on yourself, you can too.” [guide-purpose]
   row “Good to know: "Reopen task" is for finished tasks only. "Change approver" is for unfinished tasks.” + “Good to know: A reopened task goes back to its people. What was handed in stays in Uploads as its version (on a task that takes no files, its note folds away under "Handed in before” + “The "Task actions" menu on the task page holds the less common actions.” + “What happens next: "Decide it yourself" removes the Admin and brings the task to you.” + “What it's for: Decide it yourself, edit, reopen, cancel, change approver.” + “reopened ‹date›: ‹reason›").” [guide-purpose]
   row “A task On hold: the amber chip, the On hold since line with the reason and its Resume button highlighted.” + “To go on, tap "Resume" (highlighted) on the amber "On hold since ‹date›" line (or "Resume…" in ⋯).” + “[A task On hold: the amber chip, the On hold since line with the reason and its Resume button highlighted.]” [guide-steps]
   row “A task not noted yet, with the Remind button highlighted.” + “Tap Remind ‹names› (highlighted): on a laptop it is at the top right, above the chat; on a phone, under the due time.” + “[A task not noted yet, with the Remind button highlighted.]” [guide-steps]
@@ -2592,7 +2583,7 @@ title How MaxOff works
   text “The month as a calendar and the pace; a day in four numbers, then one row per Admin.” [guide-topic-toggle] in a row
   text “What needs you about them, then Profile, Leave, Attendance and Month.” [guide-topic-toggle] in a row
   text “What waits too long now and who to ask, how long everything open has waited, the slowest steps, and each project's slowest stage.” [guide-topic-toggle] in a row
-  text “Which screens are slow on the team's phones, against the release before.” [guide-topic-toggle] in a row
+  text “Which screens are slow on the team's phones and laptops, against the release before.” [guide-topic-toggle] in a row
   row “Each client's deliverables for the period.” + “[Read the Client work report]” [guide-topic-toggle]
   row “Each person's month in IST.” + “[Read the Month report]” [guide-topic-toggle]
   row “Each person's tasks for a week, a month or a range of dates.” + “[Read the Tasks by person report]” [guide-topic-toggle]
@@ -2604,7 +2595,7 @@ title How MaxOff works
   row “The month as a calendar and the pace; a day in four numbers, then one row per Admin.” + “[Read the End of day report]” [guide-topic-toggle]
   row “What needs you about them, then Profile, Leave, Attendance and Month.” + “[Use a person's page]” [guide-topic-toggle]
   row “What waits too long now and who to ask, how long everything open has waited, the slowest steps, and each project's slowest stage.” + “[See where work is stuck]” [guide-topic-toggle]
-  row “Which screens are slow on the team's phones, against the release before.” + “[See how fast MaxOff opens]” [guide-topic-toggle]
+  row “Which screens are slow on the team's phones and laptops, against the release before.” + “[See how fast MaxOff opens]” [guide-topic-toggle]
 -- Presets and templates
   button “Build a project template” [guide-topic-toggle] in a row
   button “Delete a template for good” [guide-topic-toggle] in a row
@@ -2709,7 +2700,7 @@ title How MaxOff works
   heading “Settings” [guide-section]
   text “Extra fields on clients and contacts.” [guide-topic-toggle] in a row
   text “How soon MaxOff nudges, escalates and goes quiet.” [guide-topic-toggle] in a row
-  text “Link the studio's Google account, where every file of a task is saved.” [guide-topic-toggle] in a row
+  text “Link the studio's Google account, where handed-in files and files from upload links are saved.” [guide-topic-toggle] in a row
   text “One line on every section.” [guide-topic-toggle] in a row
   text “Only what nothing ever pointed at goes; the rest you archive.” [guide-topic-toggle] in a row
   text “People who will not get push notifications.” [guide-topic-toggle] in a row
@@ -2718,7 +2709,7 @@ title How MaxOff works
   text “Weekly off days and the holiday list.” [guide-topic-toggle] in a row
   row “Extra fields on clients and contacts.” + “[Add custom fields]” [guide-topic-toggle]
   row “How soon MaxOff nudges, escalates and goes quiet.” + “[Set reminders and limits]” [guide-topic-toggle]
-  row “Link the studio's Google account, where every file of a task is saved.” + “[Connect Google Drive]” [guide-topic-toggle]
+  row “Link the studio's Google account, where handed-in files and files from upload links are saved.” + “[Connect Google Drive]” [guide-topic-toggle]
   row “One line on every section.” + “[What each Settings section does]” [guide-topic-toggle]
   row “Only what nothing ever pointed at goes; the rest you archive.” + “[Delete something nobody used]” [guide-topic-toggle]
   row “People who will not get push notifications.” + “[See who cannot be reached]” [guide-topic-toggle]
@@ -2751,7 +2742,6 @@ title How MaxOff works
   button “Follow a task from start to finish” [guide-topic-toggle] in a row
   button “Get files in with an upload link” [guide-topic-toggle] in a row
   button “Open the files handed in” [guide-topic-toggle] in a row
-  button “Paste a Drive link” [guide-topic-toggle] in a row
   button “Pick who checks a task first” [guide-topic-toggle] in a row
   button “Put a task on hold, and resume it” [guide-topic-toggle] in a row
   button “Read the Tasks screen” [guide-topic-toggle] in a row
@@ -2764,7 +2754,6 @@ title How MaxOff works
   text “Choose the type first, then say what, when and who.” [guide-topic-toggle] in a row
   text “Decide it yourself, edit, reopen, cancel, change approver.” [guide-topic-toggle] in a row
   text “Everyone on a task notes it. One person marks it done.” [guide-topic-toggle] in a row
-  text “Files already in someone's Google Drive? MaxOff copies them into the task.” [guide-topic-toggle] in a row
   text “Find any task by state, deadline, client, type or person.” [guide-topic-toggle] in a row
   text “Noted, worked on, marked done, checked, approved.” [guide-topic-toggle] in a row
   text “Nudge everyone on a task, once an hour.” [guide-topic-toggle] in a row
@@ -2781,7 +2770,6 @@ title How MaxOff works
   row “Choose the type first, then say what, when and who.” + “[Create a task]” [guide-topic-toggle]
   row “Decide it yourself, edit, reopen, cancel, change approver.” + “[Use a task's ⋯ menu]” [guide-topic-toggle]
   row “Everyone on a task notes it. One person marks it done.” + “[Choose the primary owner]” [guide-topic-toggle]
-  row “Files already in someone's Google Drive? MaxOff copies them into the task.” + “[Paste a Drive link]” [guide-topic-toggle]
   row “Find any task by state, deadline, client, type or person.” + “[Filter all tasks]” [guide-topic-toggle]
   row “Noted, worked on, marked done, checked, approved.” + “[Follow a task from start to finish]” [guide-topic-toggle]
   row “Nudge everyone on a task, once an hour.” + “[Remind people on a task]” [guide-topic-toggle]
@@ -2816,7 +2804,7 @@ title Your information
   text “Sign-ins: # year.” [privacy-notice] in a row
   text “Tasks and chat: # year.” [privacy-notice] in a row
 -- What we keep Your profile, attendance, leave, claims, tasks, chat and files.
-  text “How long a screen takes to open on your phone. Never which record, or whose phone.” [privacy-notice] in a row
+  text “How long a screen takes to open on your phone or laptop. Never which record, or whose device.” [privacy-notice] in a row
   text “Leave, comp leave, extra work and claims, with receipts.” [privacy-notice] in a row
   text “The devices that get your notifications.” [privacy-notice] in a row
   text “When something breaks: a report with your member number, not your name.” [privacy-notice] in a row
@@ -2863,11 +2851,16 @@ title Alerts
   text “A long weekend” [notification-row] of /open?n=:id in a row
   text “A wedding” [notification-row] of /open?n=:id in a row
   text “Added an overtime note” [notification-row] of /open?n=:id in a row
+  text “Auto to the shoot” [notification-row] of /open?n=:id in a row
   text “Backed up the drives.” [notification-row] of /open?n=:id in a row
   text “Edited the lamp teaser at home.” [notification-row] of /open?n=:id in a row
   text “Not sure yet” [notification-row] of /open?n=:id in a row
   text “Parents visiting” [notification-row] of /open?n=:id in a row
+  text “Parking at the mall” [notification-row] of /open?n=:id in a row
+  text “Props for the lamp” [notification-row] of /open?n=:id in a row
   text “Requested leave” [notification-row] of /open?n=:id in a row
+  text “Snacks” [notification-row] of /open?n=:id in a row
+  text “Tape” [notification-row] of /open?n=:id in a row
   text “The hotel night shoot ran late.” [notification-row] of /open?n=:id in a row
   text “Travel” [notification-row] of /open?n=:id in a row
   text “Waiting” [notification-row] of /open?n=:id in a row only heard
@@ -2881,6 +2874,9 @@ title Alerts
   row “<date>” + “<time>” + “Added an overtime note” + “The hotel night shoot ran late.” → /open?n=:id [notification-row]
     heard in it “Unread:”
     heard in it “Waiting”
+  row “<date>” + “<time>” + “Auto to the shoot” + “Travel” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+    heard in it “Waiting”
   row “<date>” + “<time>” + “Edited the lamp teaser at home.” + “Worked on a day off” → /open?n=:id [notification-row]
     heard in it “Unread:”
     heard in it “Waiting”
@@ -2888,10 +2884,13 @@ title Alerts
     heard in it “Unread:”
   row “<date>” + “<time>” + “Parents visiting” + “Requested leave” → /open?n=:id [notification-row]
     heard in it “Unread:”
-  row “<date>” + “<time>” + “Travel” → /open?n=:id [notification-row]
+  row “<date>” + “<time>” + “Parking at the mall” + “Travel” → /open?n=:id [notification-row]
     heard in it “Unread:”
-    heard in it “Waiting”
-  row “<date>” + “<time>” + “Travel” → /open?n=:id [notification-row]
+  row “<date>” + “<time>” + “Props for the lamp” + “Travel” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “<date>” + “<time>” + “Snacks” + “Travel” → /open?n=:id [notification-row]
+    heard in it “Unread:”
+  row “<date>” + “<time>” + “Tape” + “Travel” → /open?n=:id [notification-row]
     heard in it “Unread:”
 
 == /notifications
@@ -2917,6 +2916,12 @@ title Alerts
   text “<date>, Travel” [notification-several] in a row
   text “<time>” [notification-row] of /open?n=:id in a row
   text “<time>” [notification-several] in a row
+  text “Auto to the shoot” [notification-several] in a row
+  text “Courier to the client” [notification-row] of /open?n=:id in a row
+  text “Parking at the mall” [notification-several] in a row
+  text “Props for the lamp” [notification-several] in a row
+  text “Snacks” [notification-several] in a row
+  text “Tape” [notification-several] in a row
   text “Travel” [notification-row] of /open?n=:id in a row
   text “Travel” [notification-several] in a row
   text “Waiting” [notification-row] of /open?n=:id in a row only heard
@@ -2929,7 +2934,7 @@ title Alerts
   text “{person} sent #+ leave requests” [notification-several] in a row
   row Tara: “<date> to <date>, …” + “<time>” + “{person} sent #+ leave requests” [notification-several]
     heard in it “[Unread:]”
-  row Tara: “<date>” + “<date>, Travel” + “<time>” + “Travel” + “{person} added # expense claim” [notification-several]
+  row Tara: “<date>” + “<date>, Travel” + “<time>” + “Auto to the shoot” + “Parking at the mall” + “Props for the lamp” + “Snacks” + “Tape” + “Travel” + “{person} added # expense claim” [notification-several]
     heard in it “Waiting”
     heard in it “[Unread:]”
   row Tara: “<date>” + “<time>” + “{person} added # extra work note” [notification-several]
@@ -2938,7 +2943,7 @@ title Alerts
   row Tara: “<date> to <date>” + “<time>” + “{person} asked to change their leave” → /open?n=:id [notification-row]
     heard in it “Unread:”
     heard in it “Waiting”
-  row Devan: “<date>” + “<time>” + “Travel” + “{person} added an expense claim” → /open?n=:id [notification-row]
+  row Devan: “<date>” + “<time>” + “Courier to the client” + “Travel” + “{person} added an expense claim” → /open?n=:id [notification-row]
     heard in it “Unread:”
     heard in it “Waiting”
   row Tara: “<date>” + “<time>” + “{person} asked to cancel their leave” → /open?n=:id [notification-row]
@@ -3321,8 +3326,9 @@ about Tara
   button “<date>” [leave-row] in a row
   heading “Past” [leave-past]
   text “<length>” [leave-row] in a row
+  text “Approved” [leave-row] in a row
   text “Leave” [leave-row] in a row
-  row “<length>” + “Leave” + “[<date>]” [leave-row]
+  row “<length>” + “Approved” + “Leave” + “[<date>]” [leave-row]
 
 == /people/:staff/month?month=:lastMonth › “Actions for {person}”
 address /people/:id/month?month=:month
@@ -3935,26 +3941,32 @@ title App speed
   link “Reports” → /reports [page-back]
   link “Skip to content” → /#main [app-shell] only heard
 -- App speed
-  heading “Tasks is slow” [speed-answer]
-  text “How fast each screen opens on the team’s phones. Timings only, kept <length>.” [page-header]
--- Tasks is slow
+  heading “Tasks is slow on phones” [speed-answer]
+  text “How fast each screen opens on the team’s phones and laptops. Timings only, kept <length>.” [page-header]
+-- Laptops
+  heading “Laptops” [app-speed]
+  text “Bar = typical” [app-speed]
+  text “No timings yet” [empty-state]
+  text “The team’s laptops send their times as MaxOff is put away. A screen shows here once it has been opened # time in the last <length>.” [empty-state]
+  text “mark = # ms, the limit” [app-speed]
+-- Phones
   button “A client” [speed-screen] in a row
   button “All screens” [speed-screen] in a row
   button “Tasks” [speed-screen] in a row
   button “Today” [speed-screen] in a row
+  heading “Phones” [app-speed]
   text “# ms faster” [speed-screen] in a row
   text “# ms slower” [speed-screen] in a row
   text “# ms” [speed-screen] in a row
-  text “Bar = typical” [app-speed]
-  text “The other # open in under # ms. On the team’ phone, against the release before.” [app-speed]
   text “as before” [speed-screen] in a row
-  text “mark = # ms, the limit” [app-speed]
   text “over the limit” [speed-screen] in a row only heard
   row “# ms” + “# ms faster” + “[All screens]” [speed-screen]
   row “# ms” + “# ms faster” + “[Today]” [speed-screen]
   row “# ms” + “# ms slower” + “[Tasks]” [speed-screen]
     heard in it “over the limit”
   row “# ms” + “[A client]” + “as before” [speed-screen]
+-- Tasks is slow on phones
+  text “The other # open in under # ms. On the team’ phone, against the release before.” [app-speed]
 
 == /reports/stages?from=:weeksAgo&to=:today › “what is folded away”
 address /reports/stages?from=:date&to=:date
@@ -4132,11 +4144,11 @@ title Reports
   link “End of day” → /reports/end-of-day [report-link] in a row
   link “Exports” → /reports/exports [report-link] in a row
   text “Everything, for your AI assistant” [report-link] of /reports/exports in a row
-  text “How fast screens open on the team’s phones” [report-link] of /reports/speed in a row
+  text “How fast screens open on the team’s phones and laptops” [report-link] of /reports/speed in a row
   text “Today live, every day before saved” [report-link] of /reports/end-of-day in a row
   row “End of day” + “Today live, every day before saved” → /reports/end-of-day [report-link]
   row “Everything, for your AI assistant” + “Exports” → /reports/exports [report-link]
-  row “App speed” + “How fast screens open on the team’s phones” → /reports/speed [report-link]
+  row “App speed” + “How fast screens open on the team’s phones and laptops” → /reports/speed [report-link]
 -- Reports
   text “Reports on the team and the work, by month and by day.” [page-header]
 -- Tasks

@@ -130,6 +130,41 @@ export type Database = {
           },
         ];
       };
+      app_speed_laptop_times: {
+        Row: {
+          answer_ms: number;
+          day: string;
+          openings: number;
+          org_id: string;
+          screen: string;
+          version: string;
+        };
+        Insert: {
+          answer_ms: number;
+          day: string;
+          openings: number;
+          org_id: string;
+          screen: string;
+          version: string;
+        };
+        Update: {
+          answer_ms?: number;
+          day?: string;
+          openings?: number;
+          org_id?: string;
+          screen?: string;
+          version?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "app_speed_laptop_times_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       app_speed_times: {
         Row: {
           answer_ms: number;
@@ -7122,6 +7157,21 @@ export type Database = {
       app_speed_add: {
         Args: { p_times: Json; p_version: string };
         Returns: undefined;
+      };
+      app_speed_add_laptop: {
+        Args: { p_times: Json; p_version: string };
+        Returns: undefined;
+      };
+      app_speed_devices: {
+        Args: never;
+        Returns: {
+          before_ms: number;
+          days: number[];
+          laptop: boolean;
+          now_ms: number;
+          screen: string;
+          since: string;
+        }[];
       };
       app_speed_recent: {
         Args: never;

@@ -5,7 +5,8 @@ import { serviceRest, serviceSelect } from "./helpers";
  * App speed's times for the specs (`app_speed_times`, DATA-MODEL §9.z): three screens over two releases
  * whose numbers come after any other, so what this run's own phones send never outranks them. The same
  * rows every time, so specs side by side and a second run agree; they stay. And one screen no release has
- * twenty openings of: a few in each of four, together 28 in the last 7 days.
+ * twenty openings of: a few in each of four, together 28 in the last 7 days. The laptops' stand in a table of
+ * their own (`app_speed_laptop_times`): three screens, faster, over the same two releases.
  */
 const RELEASES = [
   { version: "v99.1.0", daysAgo: 9 },
@@ -15,6 +16,12 @@ const TIMES: Readonly<Record<string, readonly [before: number, now: number]>> = 
   "/calendar": [295, 340],
   "/clients/:id": [274, 280],
   "/tasks": [235, 220],
+};
+
+const LAPTOP_TIMES: typeof TIMES = {
+  "/calendar": [180, 190],
+  "/tasks": [140, 147],
+  "/today": [120, 113],
 };
 
 const TOGETHER = {
@@ -40,19 +47,24 @@ export async function seedAppSpeed(): Promise<void> {
     answer_ms: ms,
     openings,
   });
-  const rows = [
-    ...Object.entries(TIMES).flatMap(([screen, times]) =>
+  const often = (all: typeof TIMES) =>
+    Object.entries(all).flatMap(([screen, times]) =>
       RELEASES.map(({ version, daysAgo }, release) =>
         opened(daysAgo, version, screen, times[release]!, 2_000),
       ),
-    ),
+    );
+  const phones = [
+    ...often(TIMES),
     ...TOGETHER.versions.map((version, daysAgo) =>
       opened(daysAgo, version, TOGETHER.screen, TOGETHER.ms, TOGETHER.openings),
     ),
   ];
-  await serviceRest("app_speed_times", {
-    method: "POST",
-    headers: { prefer: "resolution=merge-duplicates" },
-    body: JSON.stringify(rows),
-  });
+  const tables = { app_speed_times: phones, app_speed_laptop_times: often(LAPTOP_TIMES) };
+  for (const [table, rows] of Object.entries(tables)) {
+    await serviceRest(table, {
+      method: "POST",
+      headers: { prefer: "resolution=merge-duplicates" },
+      body: JSON.stringify(rows),
+    });
+  }
 }

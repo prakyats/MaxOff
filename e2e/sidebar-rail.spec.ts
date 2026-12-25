@@ -26,9 +26,15 @@ import {
  * bar, whatever the cookie says.
  */
 
+/** Its half of the 14 px around a page in Soft: what is in it stands in its middle (owner, 25 Dec 2026). */
+const SHARE_PX = 7;
 /** Each role's full width (owner 20 Dec 2026): its own widest row with a "99+" count. */
-const FULL_BY_ROLE = { owner: 184, admin: 184, staff: 156 } as const;
-const RAIL_PX = 64;
+const FULL_BY_ROLE = {
+  owner: 184 + SHARE_PX,
+  admin: 184 + SHARE_PX,
+  staff: 156 + SHARE_PX,
+} as const;
+const RAIL_PX = 64 + SHARE_PX;
 const TASK_PREFIX = "Rail badge";
 
 const sidebar = (page: Page) => page.locator('[data-slot="sidebar"]');
@@ -296,7 +302,7 @@ for (const { role, home, labels } of ROLES) {
       expect(await iconsX()).toEqual(fullIcons);
       expect(await markOf()).toEqual(fullMark);
       // Centred in the rail: icons and the mark on its middle line.
-      expect(fullMark.x + 14).toBe(RAIL_PX / 2);
+      expect(fullMark.x + 14).toBe((RAIL_PX - SHARE_PX) / 2);
 
       // Typing a backslash in a field types it.
       await page.evaluate(() => {
@@ -393,7 +399,10 @@ for (const { role, home, labels } of ROLES) {
           const widthMove = () =>
             aside
               .getAnimations()
-              .find((move) => move instanceof CSSTransition && move.transitionProperty === "width");
+              .find(
+                (move) =>
+                  move instanceof CSSTransition && move.transitionProperty === "--app-sidebar-w",
+              );
           aside.querySelector<HTMLElement>('[data-slot="sidebar-toggle"]')!.click();
           const pressed = performance.now();
           while (!widthMove() && performance.now() - pressed < 2000)
@@ -420,6 +429,28 @@ for (const { role, home, labels } of ROLES) {
         await expect(nav).toHaveAttribute("data-state", target);
         await expect.poll(() => widthOf(page, '[data-slot="sidebar"]')).toBe(end);
       }
+    });
+
+    test("a window made narrower than Soft's: the menu and the page stand at once", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1024, height: 800 });
+      await page.goto(home);
+      await hydrated(page);
+      await page.evaluate(() => {
+        const places: string[] = [];
+        Object.assign(window, { places });
+        const read = () => {
+          const menu = document.querySelector('[data-slot="sidebar"]')!.getBoundingClientRect();
+          if (window.innerWidth === 768) places.push(menu.right.toFixed(1));
+          requestAnimationFrame(read);
+        };
+        requestAnimationFrame(read);
+      });
+      await page.setViewportSize({ width: 768, height: 800 });
+      const places = () => page.evaluate(() => (window as unknown as { places: string[] }).places);
+      await expect.poll(async () => (await places()).length).toBeGreaterThan(20);
+      expect([...new Set(await places())], "no glide where the look changes").toHaveLength(1);
     });
 
     test("with reduced motion the switch is instant", async ({ page }) => {
@@ -694,5 +725,32 @@ test.describe("phones keep their bottom bar", () => {
       x: mainBefore?.x,
       width: mainBefore?.width,
     });
+  });
+});
+
+test.describe("the room beside the menu's lines", () => {
+  test.use({ storageState: storageStateFor("owner") });
+  test.skip(({ isMobile }) => Boolean(isMobile), "a laptop's menu");
+
+  test("as much on their left, to the window's edge, as on their right, to the line", async ({
+    page,
+  }) => {
+    await page.goto("/today");
+    await hydrated(page);
+    const rooms = () =>
+      sidebar(page).evaluate((side) => {
+        const end = side.getBoundingClientRect().right;
+        return [...side.querySelectorAll('[data-nav], [data-slot="sidebar-help"]')].map((line) => {
+          const box = line.getBoundingClientRect();
+          return Math.round(box.left) - Math.round(end - box.right);
+        });
+      });
+    for (const state of ["full", "rail"] as const) {
+      await expect(sidebar(page)).toHaveAttribute("data-state", state);
+      await expect
+        .poll(async () => [...new Set(await rooms())], { message: `the ${state} menu` })
+        .toEqual([0]);
+      if (state === "full") await toggle(page).click();
+    }
   });
 });

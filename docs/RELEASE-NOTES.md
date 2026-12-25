@@ -4,6 +4,50 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.30.0: App speed with laptops, and Google Drive's Reconnect protected (`app-speed-laptops`)
+
+**Not released yet.** One migration (it only adds). App speed as the Owner approved it from the picture on 24 December 2026.
+
+- **Reports, App speed shows Phones and Laptops, a list each**, each with its "All screens" and its screens, slowest first. The
+  answer says where: "Calendar is slow on phones". A tap opens the same panel as before, "Calendar, laptops".
+- **Laptops are counted from this release on**, so their list fills up over the first days. The two are never added together.
+- **Kept, as for phones:** only how long each screen took, for 30 days, and that it was a laptop. No name, never how often, and
+  nothing with fewer than 20 openings. Tablets are not counted.
+
+**Everyone** can read it in Me, "Your information": "How long a screen takes to open on your phone or laptop. Never which record,
+or whose device." The Crew and the Admins notice nothing else. **What happens by itself:** a laptop sends its timings in one small
+request when MaxOff's tab is covered, closed or reloaded.
+
+**Settings, Google Drive (the Owner only), two protections. Nobody sees them unless something goes wrong:**
+- **A Reconnect never changes the Google account.** Google opens with the account in use chosen. When the answer comes from another
+  one, nothing changes, and the section names the account it expects. "Use another account" and Disconnect, then Connect, change it as
+  before.
+- **It never makes a second MaxOff folder.** Moving to the studio's own Google app, when that app can't see MaxOff's folder yet while
+  the one used until now still does, changes nothing, and the section says so.
+
+## v4.29.0: Small repairs, and round shapes that fit (`small-after-walk3`)
+
+**Not released yet.** One expand-only migration, of functions only. No new screen, no new permission, no new read.
+
+### What everybody will notice (Owner, Admins, Crew)
+- **The chosen button in a switch follows the shape of the bar behind it** (All | Unread, Week | Month | Custom, a person's
+  tabs and the others), with the same gap all round. On a phone only Week | Month | Custom, a project's months and
+  Settings' Templates change, by a few pixels at their corners. Nothing has another size, place, word or colour.
+- **The laptop's side menu** stands in the middle of its room: as much on the left of its lines as on their right, open and
+  narrow. Its line and the page stay where they were.
+- **An alert about an expense claim says what the claim was for:** "Travel · Auto to the shoot · 24 Dec". Never an amount; one
+  typed into the words is left out. For the one who claimed and the Owner only, as before. Alerts already sent keep their words.
+- **Two-step sign-in:** a wrong code also says what to do with two MaxOff entries in the app, and "Lost your phone?" stands in
+  "Turn off two-step sign-in?" too.
+
+### What the Owner will notice
+- **A person's Leave** says "Approved" on past leave again.
+- **Reports, Month:** "Expenses to pay" ends without an empty strip, and "Approvals" keeps its dot after names cut short.
+- **Billing** on a narrow phone: the line under "Planned deliverables" is whole.
+
+### What the Owner and the Admins will notice
+- **A client's page on a laptop:** "No date" stands level with "+ Date".
+
 ## v4.28.0: App speed on a day with many releases (`app-speed-seven-days`)
 
 **Not released yet.** One migration (it only adds the page's new read; the old one stays, so v4.27.0's page still works beside it). The Owner only.

@@ -338,7 +338,7 @@ function ResumeRowField({
                   })
                 }
                 className={cn(
-                  "pressable text-muted-foreground focus-visible:ring-ring flex min-h-11 flex-1 items-center justify-center rounded-md px-2 text-sm font-medium outline-none focus-visible:ring-2",
+                  "pressable text-muted-foreground focus-visible:ring-ring rounded-segment flex min-h-11 flex-1 items-center justify-center px-2 text-sm font-medium outline-none focus-visible:ring-2",
                   on && "bg-segment text-foreground shadow-sm",
                 )}
               >

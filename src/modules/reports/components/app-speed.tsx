@@ -7,8 +7,8 @@ import type { ISODate } from "@/core/time";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
-import type { AppSpeed } from "../data/app-speed";
 import {
+  type AppSpeed,
   beforeWords,
   daysLabel,
   firstDayWords,
@@ -17,10 +17,12 @@ import {
   msWords,
   sinceWords,
   SPEED_DAYS,
+  SPEED_DEVICES,
   SPEED_LIMIT_MS,
   speedAnswer,
   speedAnswerSub,
   speedChange,
+  type SpeedGroup,
   speedRange,
   speedScale,
   type SpeedScreen,
@@ -30,7 +32,8 @@ import { AppSpeedRow } from "./app-speed-row";
 
 /**
  * App speed (Reports → More reports; owner 23 Dec 2026, "the answer first"): the answer, then every
- * screen, slowest first, each opening a panel with its release, the one before and its last 14 days.
+ * screen, slowest first, each opening a panel with its release, the one before and its last 14 days; phones
+ * and laptops each a list of their own (owner 24 Dec 2026).
  * The Owner's only. Never how often a screen was opened, and nothing about whose phone it was.
  */
 
@@ -44,42 +47,60 @@ const NAME_AND_TIMES = "flex min-w-0 flex-wrap justify-between gap-x-3 md:conten
 const BAR_CELL = "col-span-2 row-start-2 md:col-span-1 md:col-start-2 md:row-start-1";
 const FOOTNOTE = `Bar = typical · mark = ${SPEED_LIMIT_MS} ms, the limit`;
 
+const HEADINGS = { phones: "Phones", laptops: "Laptops" } as const;
+/** One kind of device: its heading and its list. */
+const GROUP = "flex flex-col gap-2";
+
+const linesOf = ({ all, screens }: SpeedGroup): readonly SpeedScreen[] =>
+  all ? [all, ...screens] : screens;
+
+/** Nothing has been opened often enough, on this kind of device or on both. */
+function NoTimings({ on }: { on: string }) {
+  return (
+    <EmptyState
+      icon={GaugeIcon}
+      title="No timings yet"
+      description={`The team’s ${on} send their times as MaxOff is put away. A screen shows here once it has been opened 20 times in the last 7 days.`}
+    />
+  );
+}
+
 export function AppSpeedReport({ speed, today }: { speed: AppSpeed; today: ISODate }) {
-  const { all, screens } = speed;
-  if (screens.length === 0 && all === null) {
-    return (
-      <EmptyState
-        icon={GaugeIcon}
-        title="No timings yet"
-        description="The team’s phones send their times as MaxOff is put away. A screen shows here once it has been opened 20 times in the last 7 days."
-      />
-    );
-  }
-  const lines = all ? [all, ...screens] : screens;
-  const scale = speedScale(lines);
-  const mixed = lines.some(({ since }) => since !== null);
+  const every = SPEED_DEVICES.flatMap((device) => linesOf(speed[device]));
+  if (every.length === 0) return <NoTimings on="phones and laptops" />;
+  const scale = speedScale(every);
+  const mixed = every.some(({ since }) => since !== null);
   return (
     <div className="flex flex-col gap-5" data-slot="app-speed">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold text-balance" data-slot="speed-answer">
-          {speedAnswer(screens, all)}
+          {speedAnswer(speed)}
         </h2>
-        <p className="text-muted-foreground text-sm">{speedAnswerSub(screens, all)}</p>
+        <p className="text-muted-foreground text-sm">{speedAnswerSub(speed)}</p>
       </div>
-      <ul className={LIST} data-slot="speed-screens">
-        {lines.map((screen) => (
-          <li key={screen.key}>
-            <AppSpeedRow
-              id={screen.key}
-              name={screen.name}
-              className={ROW}
-              row={<Row screen={screen} scale={scale} mixed={mixed} />}
-            >
-              <Panel screen={screen} today={today} />
-            </AppSpeedRow>
-          </li>
-        ))}
-      </ul>
+      {SPEED_DEVICES.map((device) => (
+        <section key={device} aria-label={HEADINGS[device]} className={GROUP}>
+          <h3 className="text-sm font-semibold">{HEADINGS[device]}</h3>
+          {linesOf(speed[device]).length === 0 ? (
+            <NoTimings on={device} />
+          ) : (
+            <ul className={LIST} data-slot="speed-screens">
+              {linesOf(speed[device]).map((screen) => (
+                <li key={screen.key}>
+                  <AppSpeedRow
+                    id={`${device}:${screen.key}`}
+                    name={`${screen.name}, ${device}`}
+                    className={ROW}
+                    row={<Row screen={screen} scale={scale} mixed={mixed} />}
+                  >
+                    <Panel screen={screen} today={today} />
+                  </AppSpeedRow>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
       <p className="text-muted-foreground -mt-2 text-xs">{FOOTNOTE}</p>
     </div>
   );
@@ -216,7 +237,7 @@ function Days({ days, today }: { days: SpeedScreen["days"]; today: ISODate }) {
 const GHOST =
   "bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse";
 /** Rows drawn while it reads: every screen together and the ones opened often. */
-const GHOST_ROWS = 13;
+const GHOST_ROWS = { phones: 9, laptops: 8 } as const;
 
 /** The page while it reads, traced: the answer, its line and the rows. */
 export function AppSpeedSkeleton() {
@@ -230,40 +251,45 @@ export function AppSpeedSkeleton() {
     >
       <div aria-hidden className="flex flex-col gap-1">
         <p className="text-xl font-semibold">
-          <span className={GHOST}>{ghostText("Calendar is slow")}</span>
+          <span className={GHOST}>{ghostText("Calendar is slow on phones")}</span>
         </p>
         <p className="text-sm">
           <span className={GHOST}>
             {ghostText(
-              "The other 11 open in under 300 ms. On the team’s phones, against the release before.",
+              "The other 11 open in under 300 ms. On the team’s phones and laptops, in the last 7 days.",
             )}
           </span>
         </p>
       </div>
-      <ul aria-hidden className={LIST}>
-        {Array.from({ length: GHOST_ROWS }, (_, index) => (
-          <li key={index}>
-            <div className={ROW}>
-              <span className={NAME_AND_TIMES}>
-                <span className="flex h-5 items-center">
-                  <Skeleton className="h-3.5 w-20" />
-                </span>
-                <span className="hidden justify-end md:flex">
-                  <Skeleton className="h-3.5 w-20" />
-                </span>
-                <span className="ml-auto flex h-5 items-center justify-end gap-3">
-                  <Skeleton className="h-3.5 w-20 md:hidden" />
-                  <Skeleton className="h-3.5 w-12" />
-                </span>
-              </span>
-              <span className={BAR_CELL}>
-                <Skeleton className="h-1.5 w-full rounded-full" />
-              </span>
-              <ChevronRightIcon className="text-muted-foreground size-4" />
-            </div>
-          </li>
-        ))}
-      </ul>
+      {SPEED_DEVICES.map((device) => (
+        <div key={device} aria-hidden className={GROUP}>
+          <p className="text-sm font-semibold">{HEADINGS[device]}</p>
+          <ul className={LIST}>
+            {Array.from({ length: GHOST_ROWS[device] }, (_, index) => (
+              <li key={index}>
+                <div className={ROW}>
+                  <span className={NAME_AND_TIMES}>
+                    <span className="flex h-5 items-center">
+                      <Skeleton className="h-3.5 w-20" />
+                    </span>
+                    <span className="hidden justify-end md:flex">
+                      <Skeleton className="h-3.5 w-20" />
+                    </span>
+                    <span className="ml-auto flex h-5 items-center justify-end gap-3">
+                      <Skeleton className="h-3.5 w-20 md:hidden" />
+                      <Skeleton className="h-3.5 w-12" />
+                    </span>
+                  </span>
+                  <span className={BAR_CELL}>
+                    <Skeleton className="h-1.5 w-full rounded-full" />
+                  </span>
+                  <ChevronRightIcon className="text-muted-foreground size-4" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
       <p aria-hidden className="text-muted-foreground -mt-2 text-xs">
         {FOOTNOTE}
       </p>

@@ -456,6 +456,7 @@ Approve / Mark done / Grant → `approve`, a red "Cancel …" never dismissed by
 |---|---|---|---|
 | `radius-control` | `rounded-control` (= `rounded-sm`, `rounded-md`) | 6 px | buttons, inputs, selects, small chips' squares, menu items |
 | `radius-card` | `rounded-card` (= `rounded-lg`, `rounded`) | 10 px | cards, list groups, banners |
+| `radius-segment` | `rounded-segment` | the bar's corner less the gap (6 px in 10, gap 4; Soft: 20 in 24) | every button in a switch, so it turns round one centre with the bar behind it (owner, 25 Dec 2026). A bar with another corner or gap says so in `--segment-bar`, `--segment-gap` |
 | `radius-sheet` | `rounded-sheet` (= `rounded-xl`) | 14 px (the sample's sheet) | dialogs, sheets, large panels |
 | full | `rounded-full` | round | chips, pills, dots, avatars |
 

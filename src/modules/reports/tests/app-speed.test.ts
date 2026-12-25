@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SHARED_SCREENS } from "@/core/observability/screen-speed";
 
 import {
+  type AppSpeed,
   beforeWords,
   daysLabel,
   lineNote,
@@ -39,67 +40,151 @@ describe("the screens' names", () => {
   });
 });
 
+/** One group alone, or both. */
+const speed = (
+  phones: SpeedScreen[],
+  laptops: SpeedScreen[] = [],
+  all: { phones?: SpeedScreen; laptops?: SpeedScreen } = {},
+): AppSpeed => ({
+  phones: { all: all.phones ?? null, screens: phones },
+  laptops: { all: all.laptops ?? null, screens: laptops },
+});
+
 describe("the answer", () => {
-  it("names what is slow, and says how the others do", () => {
-    const screens = [at("Calendar", 340, 295), at("Reports", 240), at("Today", 180)];
-    expect(speedAnswer(screens)).toBe("Calendar is slow");
-    expect(speedAnswerSub(screens)).toBe(
-      "The other 2 open in under 300 ms. On the team’s phones, against the release before.",
+  it("names what is slow and where, and says how the others do", () => {
+    const phones = [at("Calendar", 340, 295), at("Reports", 240), at("Today", 180)];
+    const laptops = [at("Calendar", 190), at("Today", 110)];
+    expect(speedAnswer(speed(phones, laptops))).toBe("Calendar is slow on phones");
+    expect(speedAnswerSub(speed(phones, laptops))).toBe(
+      "The other 4 open in under 300 ms. On the team’s phones and laptops, against the release before.",
     );
-    expect(speedAnswerSub(screens.slice(0, 2))).toMatch(/^The other one opens in under 300 ms\./);
+    expect(speedAnswer(speed(laptops, phones))).toBe("Calendar is slow on laptops");
+    expect(speedAnswerSub(speed(phones.slice(0, 2)))).toMatch(
+      /^The other one opens in under 300 ms\./,
+    );
+  });
+
+  it("says the same screens once for both, and different ones each with its place", () => {
+    const [calendar, reports, client] = [
+      at("Calendar", 400),
+      at("Reports", 350),
+      at("A client", 320),
+    ];
+    expect(speedAnswer(speed([calendar], [calendar]))).toBe(
+      "Calendar is slow on phones and laptops",
+    );
+    expect(speedAnswer(speed([calendar, reports], [calendar, reports]))).toBe(
+      "Calendar and Reports are slow on phones and laptops",
+    );
+    expect(speedAnswer(speed([calendar], [reports]))).toBe(
+      "Calendar is slow on phones, Reports on laptops",
+    );
+    expect(speedAnswer(speed([calendar], [client]))).toBe(
+      "Calendar is slow on phones, a client’s page on laptops",
+    );
+    expect(speedAnswer(speed([client], [client]))).toBe(
+      "A client’s page is slow on phones and laptops",
+    );
+  });
+
+  it("goes by which screens are slow, not by how many or in what order", () => {
+    const slow = (...names: string[]) => names.map((name, index) => at(name, 500 - index));
+    const [a, b] = [
+      slow("Calendar", "Tasks", "Today", "People"),
+      slow("Leave", "Clients", "Reports", "Approvals"),
+    ];
+    expect(speedAnswer(speed(a, b))).toBe("4 screens are slow on phones, 4 screens on laptops");
+    expect(speedAnswer(speed(a, [...a].reverse()))).toBe(
+      "4 screens are slow on phones and laptops",
+    );
+    expect(speedAnswer(speed(slow("Calendar", "Reports"), slow("Reports", "Calendar")))).toBe(
+      "Calendar and Reports are slow on phones and laptops",
+    );
+    const all = at("All screens", 340);
+    expect(speedAnswer(speed([], [], { phones: all, laptops: all }))).toBe(
+      "All screens together are slow on phones and laptops",
+    );
+  });
+
+  it("speaks only for the kind that has a time", () => {
+    expect(speedAnswerSub(speed([at("Today", 180)]))).toMatch(/On the team’s phones, against/);
+    expect(speedAnswerSub(speed([], [at("Today", 110)]))).toMatch(/On the team’s laptops, against/);
+    // Every screen together is a time too, though no single screen has one yet.
+    expect(
+      speedAnswerSub(speed([], [at("Today", 110)], { phones: at("All screens", 210) })),
+    ).toMatch(/On the team’s phones and laptops, against/);
+    expect(speedAnswerSub(speed([], [], { phones: at("All screens", 210) }))).toMatch(
+      /^On the team’s phones\. Each screen/,
+    );
   });
 
   it("lets every screen together speak where no single one can yet, and never against its own row", () => {
     const screens = [at("Calendar", 240), at("Today", 180)];
+    const slow = at("All screens", 340);
     // Just after a slow release: together 20 openings, no screen alone.
-    expect(speedAnswer(screens, at("All screens", 340))).toBe("All screens together are slow");
-    expect(speedAnswerSub(screens, at("All screens", 340))).toMatch(
+    expect(speedAnswer(speed(screens, [], { phones: slow }))).toBe(
+      "All screens together are slow on phones",
+    );
+    expect(speedAnswerSub(speed(screens, [], { phones: slow }))).toMatch(
       /opened 20 times in the last 7 days\.$/,
     );
-    expect(speedAnswer([], at("All screens", 200))).toBe("All screens together are fast");
-    // A slow screen is named, and a fast whole changes nothing.
-    expect(speedAnswer([at("Calendar", 400), ...screens], at("All screens", 340))).toBe(
-      "Calendar is slow",
+    expect(speedAnswer(speed([], screens, { laptops: slow }))).toBe(
+      "All screens together are slow on laptops",
     );
-    expect(speedAnswer(screens, at("All screens", 210))).toBe("Every screen is fast");
+    expect(speedAnswer(speed([at("Calendar", 400)], [], { laptops: slow }))).toBe(
+      "Calendar is slow on phones, all screens together on laptops",
+    );
+    expect(speedAnswer(speed([], [], { phones: at("All screens", 200) }))).toBe(
+      "All screens together are fast",
+    );
+    // A slow screen is named, and a fast whole changes nothing.
+    expect(speedAnswer(speed([at("Calendar", 400), ...screens], [], { phones: slow }))).toBe(
+      "Calendar is slow on phones",
+    );
+    expect(speedAnswer(speed(screens, [], { phones: at("All screens", 210) }))).toBe(
+      "Every screen is fast",
+    );
   });
 
   it("says every screen is fast at the limit itself", () => {
     const screens = [at("Calendar", 300), at("Today", 180)];
-    expect(speedAnswer(screens)).toBe("Every screen is fast");
-    expect(speedAnswerSub(screens)).toMatch(/^All 2 open in under 300 ms\./);
-    expect(speedAnswerSub([at("Today", 180)])).toMatch(/^It opens in under 300 ms\./);
+    expect(speedAnswer(speed(screens))).toBe("Every screen is fast");
+    expect(speedAnswerSub(speed(screens))).toMatch(/^All 2 open in under 300 ms\./);
+    expect(speedAnswerSub(speed([], [at("Today", 180)]))).toMatch(/^It opens in under 300 ms\./);
   });
 
   it("joins up to three, counts more, and never calls a client or a person slow", () => {
     const client = at("A client", 400);
-    expect(speedAnswer([client])).toBe("A client’s page is slow");
-    expect(speedAnswer([at("Calendar", 500), client])).toBe(
-      "Calendar and a client’s page are slow",
+    expect(speedAnswer(speed([client]))).toBe("A client’s page is slow on phones");
+    expect(speedAnswer(speed([at("Calendar", 500), client]))).toBe(
+      "Calendar and a client’s page are slow on phones",
     );
-    expect(speedAnswer([at("Calendar", 500), at("A person’s profile", 450), client])).toBe(
-      "Calendar, a person’s profile and a client’s page are slow",
+    expect(speedAnswer(speed([at("Calendar", 500), at("A person’s profile", 450), client]))).toBe(
+      "Calendar, a person’s profile and a client’s page are slow on phones",
     );
     const four = ["Calendar", "Tasks", "Today", "People"].map((name) => at(name, 400));
-    expect(speedAnswer(four)).toBe("4 screens are slow");
-    expect(speedAnswerSub(four)).toMatch(/^None opens in under 300 ms\./);
+    expect(speedAnswer(speed(four, [client]))).toBe(
+      "4 screens are slow on phones, a client’s page on laptops",
+    );
+    expect(speedAnswerSub(speed(four))).toMatch(/^None opens in under 300 ms\./);
   });
 
   it("says the last 7 days where no screen has a release of its own", () => {
-    const screens = [together("Calendar", 338), together("Tasks", 222), together("Today", 180)];
-    expect(speedAnswer(screens)).toBe("Calendar is slow");
-    expect(speedAnswerSub(screens)).toBe(
-      "The other 2 open in under 300 ms. On the team’s phones, in the last 7 days.",
+    const phones = [together("Calendar", 338), together("Tasks", 222)];
+    const laptops = [together("Today", 113)];
+    expect(speedAnswer(speed(phones, laptops))).toBe("Calendar is slow on phones");
+    expect(speedAnswerSub(speed(phones, laptops))).toBe(
+      "The other 2 open in under 300 ms. On the team’s phones and laptops, in the last 7 days.",
     );
     // One has: the line's own note tells the others apart, and nothing is said of a release for them.
-    expect(speedAnswerSub([at("Calendar", 331, null), ...screens.slice(1)])).toMatch(
-      /On the team’s phones; nothing to compare with yet\.$/,
+    expect(speedAnswerSub(speed(phones, [at("Today", 113, null)]))).toMatch(
+      /On the team’s phones and laptops; nothing to compare with yet\.$/,
     );
   });
 
   it("says so when there is no release before", () => {
-    expect(speedAnswerSub([at("Today", 180, null), at("Tasks", 200, null)])).toBe(
-      "All 2 open in under 300 ms. On the team’s phones; nothing to compare with yet.",
+    expect(speedAnswerSub(speed([at("Today", 180, null)], [at("Tasks", 200, null)]))).toBe(
+      "All 2 open in under 300 ms. On the team’s phones and laptops; nothing to compare with yet.",
     );
   });
 });

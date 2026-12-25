@@ -2041,6 +2041,10 @@ expense_claim_decide(claim_id, decision 'approve'|'reject', reason)
 expense_claim_mark_paid(claim_id, paid_on default today IST)
                                 expenses.decide, approved only -> paid; paid_on not in the future and not
                                 before the expense. Audit: paid.
+app.expense_claim_words(claim_id) -> text
+                                what the alerts of submit, decide and mark_paid say (owner 24 Dec 2026): the
+                                kind, what it was for, the date; an amount typed into the words is left out.
+                                service_role only; migration claim_alerts_say_what_for.
 app.file_visible(file)          re-created (same signature): also true for a receipt when the caller holds
                                 expenses.decide (the claimant is its uploader already).
 ```
@@ -2978,22 +2982,27 @@ The assignees of each task are read by a correlated subquery. A plain join scans
 ### 9.y v3.2 Today (migration `20261201164357_v32_today_behind`)
 - `public.deliverables_behind()` → (admin_id, name, overdue, status): the Owner's Today Attention, "Ravi's clients · n overdue". A thin read over v3.1's `app.deliverables_by_admin` (the By Admin rule; admin_id null = the Owner's own, "Yours"), rows with overdue > 0, the caller's organisation, `reports.all` only (anyone else: no row). security definer (`app.deliverables_by_admin` needs `app.org_owner_id`, which members cannot run). pgTAP 154 (renumbered from 152 on 2 Dec 2026: v3.3 holds 152). No table change.
 
-### 9.z App speed (owner 2, 3, 23 and 24 Dec 2026; migrations `app_speed`, `app_speed_seven_days`)
-How fast each screen opens on the team's phones, for the Owner's page (Reports → More reports → App speed). **It measures the app, never a person** (the owner's rule: timings only, no name, no role, kept 30 days). How a phone times and sends it: ARCHITECTURE §18.4.
+### 9.z App speed (owner 2, 3, 23 and 24 Dec 2026; migrations `app_speed`, `app_speed_seven_days`, `app_speed_laptops`)
+How fast each screen opens on the team's phones and laptops, for the Owner's page (Reports → More reports → App speed). **It measures the app, never a person** (the owner's rule: timings only, no name, no role, kept 30 days). How a phone times and sends it: ARCHITECTURE §18.4.
 ```
 app_speed_times      org_id → organizations, day date (IST), version text (the MaxOff version the phone ran),
                      screen text (its pattern, `/tasks/:id`: never an id), answer_ms int (0 to 120000: the tap
                      to the server's first answer, a warm server, what the 300 ms limit is about),
                      openings int > 0; pk (org_id, day, version, screen, answer_ms)
 ```
+```
+app_speed_laptop_times  the same columns, checks and key, for laptops
+```
+- **Phones and laptops are counted apart and never added together**, not even to reach 20 (owner 24 Dec 2026, "Yes, all of it"): a laptop on the office's Wi-Fi answers on other terms. A laptop is a device with a mouse or a trackpad, whatever its window's width; a tablet is neither and is not counted. What a laptop sends and what is kept of it is what stands here for a phone, and the one fact that it was a laptop.
 - **No row is anybody's.** It counts the openings that took so many milliseconds on a day; no column says who, which phone, at what time of day, after what or with what else. So it has no id, no timestamp and **no audit trigger** (`activity_log` would name the member).
 - **RLS on, no policy, every privilege revoked** from `anon` and `authenticated`: no member reads or writes the table itself, the Owner included, so no request can ask how often a screen was opened.
 - **`app_speed_add(p_version, p_times)`** writes it: an active permanent member (else UNAUTHENTICATED), `p_times` an object of screens, each with its list of milliseconds, 1 to 40 times in all (else VALIDATION), today's IST date, nothing about the caller. In the same call it deletes what is older than 30 days (kept: today and the 29 days before). Security definer, `authenticated` only; answers nothing.
 - **`app_speed()`** reads it: `reports.all` only (the Owner; FORBIDDEN for anyone else), security definer, the caller's organization, stable. One row per screen and one with `screen` null, every screen together, **only once a release has 20 openings of it** in the last 30 days: `now_ms` (the median since the newest such release), `since` (that release's first day), `before_ms` (the same for the next older one; null: nothing to compare with) and `days` (the last 14 IST days, oldest first: each day's median, null under 20 openings). Never a count. **Twenty openings, for a release and for a day:** under that a median is noise (the runbook's rule), and one or two people's phones could be behind it; a screen with fewer is not even named, for its name would tell that somebody opened it.
-- **`app_speed_recent()`** (owner 24 Dec 2026, a day with seven releases) is what the page reads: `app_speed()`'s rows by the same rules and for the same caller, and **where no release has its own 20** the median of the **last 7 days** (today and the six before), every version together, once those are 20; `since` and `before_ms` are null, for a mix of versions is no release and is never compared. By screen, and by the same rule for all of them together. As soon as one release has its own 20, that one is said again. The same limits: nothing under 20, never a count. A function of its own, because the version before (v4.27.0) reads `app_speed()` while v4.28.0 goes out and after a rollback, and its page fails on a `since` that is null; `app_speed()` stays as it was, read by nobody else.
+- **`app_speed_recent()`** (owner 24 Dec 2026, a day with seven releases) is what v4.28.0's page reads: `app_speed()`'s rows by the same rules and for the same caller, and **where no release has its own 20** the median of the **last 7 days** (today and the six before), every version together, once those are 20; `since` and `before_ms` are null, for a mix of versions is no release and is never compared. By screen, and by the same rule for all of them together. As soon as one release has its own 20, that one is said again. The same limits: nothing under 20, never a count. A function of its own, because the version before (v4.27.0) reads `app_speed()` while v4.28.0 goes out and after a rollback, and its page fails on a `since` that is null; `app_speed()` stays as it was, read by nobody else.
 - **What the database itself could still tell** someone with its SQL console, which no role in the app has: rows first written by one sending carry the same hidden transaction number, and the nightly backups (encrypted, 30 days) hold the table as they hold every other.
 - A release is a `version`, and the newest has the highest number, whichever phone still runs an older one. A test copy's label (`staging · 36b4b95`) is no number: by the day it was first seen, and after every release.
-- pgTAP `233` (the table and `app_speed_add`, each role), `234` (`app_speed`, each role and every figure) and `261` (`app_speed_recent`, the same, the last 7 days, and that `app_speed` never answers them).
+- **For laptops** `app_speed_add_laptop(p_version, p_times)` writes, by the same checks (`app.app_speed_counted`), and **`app_speed_devices()` is the page's one read**: `app_speed_recent()`'s rows for the phones (`laptop` false) and, by the same rules (`app.app_speed_of`), for the laptops. `app_speed_recent()` stays for the version before, by the same helper. Either kind's sending clears both tables' days past 30.
+- pgTAP `233` (the table and `app_speed_add`, each role), `234` (`app_speed`, each role and every figure), `261` (`app_speed_recent`, the same, the last 7 days, and that `app_speed` never answers them) and `260` (laptops, each role, and that the two never mix).
 
 ## 10. Key indexes
 - Every FK column.

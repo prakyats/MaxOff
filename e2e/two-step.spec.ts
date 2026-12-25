@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
@@ -68,6 +68,14 @@ const crewOf = (info: TestInfo) => ({
 let inviteLink = "";
 const crewPassword = "two-step-crew-password";
 const isPhone = (info: TestInfo) => /-(375|430)$/.test(info.project.name);
+
+/** An older set-up's entry may stand in the app beside theirs. */
+const OLD_ENTRY = "Two MaxOff entries in your app? Use the other one, and delete the old one.";
+/** On the screen whole, and nothing over it. */
+async function inReach(button: Locator): Promise<void> {
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await button.click({ trial: true });
+}
 
 type Saved = Awaited<ReturnType<ReturnType<Page["context"]>["storageState"]>>;
 /** What each person's phone holds: the key the set-up screen gave, by email. */
@@ -326,6 +334,10 @@ test("then every sign-in asks for the code, and nothing opens before", async ({ 
   await code(page).fill(wrongCodeFor(phones.get(email) as string));
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("That code didn't work.")).toBeVisible();
+  await expect(page.getByText(OLD_ENTRY)).toBeVisible();
+  // With the longest of its words, the button is still there to tap.
+  await expectNoHorizontalScroll(page);
+  await inReach(page.getByRole("button", { name: "Continue" }));
 
   // The two halves an app shows, with their space.
   const digits = phoneCode(email);
@@ -531,6 +543,22 @@ test("an Admin turns it off in Me, with a code: a password is enough, everywhere
   await code(page).fill(wrongCodeFor(phones.get(email) as string));
   await ask.getByRole("button", { name: "Turn off" }).click();
   await expect(ask.getByText("That code didn't work.")).toBeVisible();
+  await expect(ask.getByText(OLD_ENTRY)).toBeVisible();
+  await ask.getByRole("button", { name: "Lost your phone?" }).click();
+  await expect(ask.locator('[data-slot="second-step-lost-help"]')).toHaveText(
+    "Ask the Owner to reset it. Then turn it on again in Me.",
+  );
+  await expectNoHorizontalScroll(page);
+  await inReach(ask.getByRole("button", { name: "Turn off" }));
+  if (isPhone(info)) {
+    // The room a keyboard leaves on a small phone.
+    const whole = page.viewportSize()!;
+    await page.setViewportSize({ ...whole, height: 400 });
+    await inReach(ask.getByRole("button", { name: "Turn off" }));
+    // What the button lies over is reached by scrolling to it.
+    await inReach(ask.getByRole("button", { name: "Lost your phone?" }));
+    await page.setViewportSize(whole);
+  }
   expect(await asked()).toContain(email);
   await code(page).fill(phoneCode(email));
   await ask.getByRole("button", { name: "Turn off" }).click();
@@ -574,6 +602,10 @@ test("the Owner turns theirs off with a code, and nobody else's changes", async 
   await line(screen).click();
   const ask = screen.getByRole("dialog", { name: "Turn off two-step sign-in?" });
   await expect(ask).toContainText("Then only your password signs you in.");
+  await ask.getByRole("button", { name: "Lost your phone?" }).click();
+  await expect(ask.locator('[data-slot="second-step-lost-help"]')).toContainText(
+    "Add the key you kept to your new phone",
+  );
   await code(screen).fill(phoneCode(email));
   await ask.getByRole("button", { name: "Turn off" }).click();
   await expect(screen.getByText("Two-step sign-in is off")).toBeVisible();

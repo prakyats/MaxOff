@@ -17,7 +17,15 @@ const loadTurnOff = () => import("./turn-off-two-step").then((module) => module.
  * (owner 24 Dec 2026). Off opens the set-up, On the question that turns it off (loaded after the page).
  * `back`: the Me it opened from, when that is not the plain one.
  */
-export function TwoStepRow({ on, back }: { on: boolean; back?: string | undefined }) {
+export function TwoStepRow({
+  on,
+  owner,
+  back,
+}: {
+  on: boolean;
+  owner: boolean;
+  back?: string | undefined;
+}) {
   const [asking, setAsking] = useState(false);
   return (
     <>
@@ -32,7 +40,7 @@ export function TwoStepRow({ on, back }: { on: boolean; back?: string | undefine
       {on || asking ? (
         <AfterPage
           load={loadTurnOff}
-          props={{ open: asking, onOpenChange: setAsking, children: TURN_OFF_OWN_TEXT }}
+          props={{ open: asking, onOpenChange: setAsking, owner, children: TURN_OFF_OWN_TEXT }}
           wanted={asking}
           onLost={() => {
             setAsking(false);

@@ -418,6 +418,9 @@ export const OWNER_GUIDE: Guide = {
             ),
             next("The claim is approved at once, with no Undo, and waits to be paid."),
             text(
+              'The alert about a claim says its kind, what it was for and its date ("Travel · Auto to the shoot · 24 Dec"). It never shows an amount: one typed into the words is left out there, and stays on the claim.',
+            ),
+            text(
               `Set your pay day in Settings → Expenses, under "Pay day" (a day from 1 to 28; the 1st unless you change it). On that day at 8 am, if any approved claims are still unpaid, you get one reminder: "Pay day: 2 people to reimburse · 3 claims from earlier months". If the pay day is a day off or a holiday, it comes on the next working day. If a claim is approved later that month, the reminder comes at the next 8 am, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and ${CREW} never get it.`,
             ),
             note(
@@ -1314,16 +1317,17 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-app-speed",
           title: "See how fast MaxOff opens",
-          summary: "Which screens are slow on the team's phones, against the release before.",
+          summary:
+            "Which screens are slow on the team's phones and laptops, against the release before.",
           blocks: [
             text(
-              "App speed says how long each screen takes to answer a tap on the team's phones. It measures MaxOff, never a person: only the screen, the time, the day and the version are kept, for 30 days. Nothing says whose phone it was, and screens only you open are not counted.",
+              "App speed says how long each screen takes to answer a tap or a click on the team's phones and laptops. It measures MaxOff, never a person: only the screen, the time, the day, the version and whether it was a phone or a laptop are kept, for 30 days. Nothing says whose it was, and screens only you open are not counted.",
             ),
             steps(
               "Open Reports, then App speed under More reports.",
-              'Read the answer at the top: "Calendar is slow", or "Every screen is fast". The limit is 300 ms, about a third of a second.',
-              'Under it, "All screens" together, then each screen, the slowest first: a bar with a mark at the limit, how it changed since the release before ("45 ms slower") and its typical time. Over the limit, the bar and the time are red.',
-              "Tap a screen for its panel: the time since the latest release, the time before it, and the last 14 days, a bar a day, with the limit as a dashed line.",
+              'Read the answer at the top: "Calendar is slow on phones", or "Every screen is fast". The limit is 300 ms, about a third of a second.',
+              'Under it, a list for Phones and one for Laptops: "All screens" together, then each screen, the slowest first: a bar with a mark at the limit, how it changed since the release before ("45 ms slower") and its typical time. Over the limit, the bar and the time are red.',
+              'Tap a screen for its panel ("Calendar, laptops"): the time since the latest release, the time before it, and the last 14 days, a bar a day, with the limit as a dashed line.',
             ),
             note(
               'A release needs 20 openings of a screen to have a time of its own. Until one has, as on a day with many releases, the screen shows the last 7 days, every version together. Its panel then says "In the last 7 days", and its line "last 7 days" beside screens with a release of their own. Such a time is never called faster or slower.',
@@ -1333,7 +1337,16 @@ export const OWNER_GUIDE: Guide = {
             ),
           ],
           link: { href: "/reports/speed", label: "Open App speed" },
-          keywords: ["speed", "slow", "fast", "loading", "phones", "release", "app speed"],
+          keywords: [
+            "speed",
+            "slow",
+            "fast",
+            "loading",
+            "phones",
+            "laptops",
+            "release",
+            "app speed",
+          ],
         },
         {
           id: "owner-morning-message",
@@ -1408,7 +1421,7 @@ export const OWNER_GUIDE: Guide = {
               'Tap "‹n› stuck over 3 days" on the Work card.',
               "Choose Week, Month or Custom.",
               {
-                text: 'Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over 3 days, red from 5. Tap one to open it. With nothing stuck, one quiet line says so. Under the rows, "Who to ask": every Admin and how many of their deliverables are stuck, 0 when they are clear ("Lata 3 · Yours 1 · Kiran 0"); tap a name to open Client work By Admin at that Admin\'s card.',
+                text: 'Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over 3 days, red from 5. Tap one to open it. With nothing stuck, one quiet line says so. Beside "Stuck now" on a laptop, and under the rows as "Who to ask" on a phone: every Admin and how many of their deliverables are stuck, 0 when they are clear ("Lata 3 · Yours 1 · Kiran 0"); tap a name to open Client work By Admin at that Admin\'s card.',
                 shot: "owner/report-stages",
               },
             ),

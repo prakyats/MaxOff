@@ -749,7 +749,7 @@ insert into fx values ('x1', public.expense_claim_submit(pg_temp.today(), 123.45
   'Cab to the venue'));
 select pg_temp.as_system();
 select is((pg_temp.last('owner', 'expense_submitted')).title, 'Staff1 added an expense claim', 'a claim reaches the Owner');
-select is((pg_temp.last('owner', 'expense_submitted')).body, 'Travel · ' || app.notify_date(pg_temp.today()), 'the category and the date');
+select is((pg_temp.last('owner', 'expense_submitted')).body, 'Travel · Cab to the venue · ' || app.notify_date(pg_temp.today()), 'the category, what for and the date');
 select ok((select x.title || coalesce(x.body, '') || coalesce(x.link, '') || x.payload::text from public.notifications x
            where x.recipient_id = pg_temp.fx('owner')) !~ '123[.,]45|amount|₹',
   'no amount anywhere in the row (invariant 2)');
@@ -766,7 +766,7 @@ select pg_temp.as_member('owner');
 select public.expense_claim_mark_paid(pg_temp.fx('x1'));
 select pg_temp.as_system();
 select is(((pg_temp.last('staff1', 'expense_decided')).title, (pg_temp.last('staff1', 'expense_decided')).body, (pg_temp.last('staff1', 'expense_decided')).link)::text,
-  ('Expense claim paid', app.notify_date(pg_temp.today()) || ' · paid on ' || app.notify_date(pg_temp.today()), '/leave/expenses')::text,
+  ('Expense claim paid', 'Travel · Cab to the venue · ' || app.notify_date(pg_temp.today()) || ' · paid on ' || app.notify_date(pg_temp.today()), '/leave/expenses')::text,
   'and of the payment, linking their Expenses tab');
 select pg_temp.clear();
 select pg_temp.as_member('staff2');
@@ -777,7 +777,7 @@ select pg_temp.as_member('owner');
 select public.expense_claim_decide(pg_temp.fx('x2'), 'reject', 'No receipt');
 select pg_temp.as_system();
 select is(((pg_temp.last('staff2', 'expense_decided')).title, (pg_temp.last('staff2', 'expense_decided')).body)::text,
-  ('Expense claim rejected', app.notify_date(pg_temp.today()) || ' · No receipt')::text, 'a rejection carries the reason');
+  ('Expense claim rejected', 'Travel · Auto · ' || app.notify_date(pg_temp.today()) || ' · No receipt')::text, 'a rejection carries the reason');
 
 -- 10. Team: coordinators --------------------------------------------------------------------------------
 select pg_temp.clear();

@@ -1187,6 +1187,10 @@ export const CREW_GUIDE: Guide = {
               kind: "note",
               text: "Only you and the Owner can see your claims. Nobody else does, and a receipt is shown only to you and the Owner.",
             },
+            {
+              kind: "text",
+              text: 'The alert about a claim says its kind, what it was for and its date ("Travel · Auto to the shoot · 24 Dec"). It never shows an amount: one you typed into the words is left out there, and stays on the claim.',
+            },
           ],
           link: { href: "/leave/expenses", label: "Open Expenses" },
           keywords: ["status", "paid", "rejected", "withdraw", "privacy", "waiting", "who can see"],

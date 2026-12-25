@@ -258,7 +258,11 @@ export default async function MePage({
             devices={deviceRowsOf(subscriptions, systemClock())}
           />
           <Separator />
-          <TwoStepRow on={own?.twoStep === true} back={isWelcome ? WELCOME_PATH : undefined} />
+          <TwoStepRow
+            owner={viewer.role === "owner"}
+            on={own?.twoStep === true}
+            back={isWelcome ? WELCOME_PATH : undefined}
+          />
           <Separator />
           <ThemeRow />
         </Card>

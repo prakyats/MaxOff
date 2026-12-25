@@ -4,8 +4,9 @@
  * (`app.sign_in_owed`).
  */
 
+/** For whoever has an app set up: an entry of an older set-up may stand beside it, and gives codes too. */
 export const WRONG_CODE_MESSAGE =
-  "That code didn't work. Check the time on your phone is right, then try the newest code.";
+  "That code didn't work. Check the time on your phone is right, then try the newest code. Two MaxOff entries in your app? Use the other one, and delete the old one.";
 
 /** While the app is being set up it may hold a key that has run out: named, or no new code would ever do. */
 export const WRONG_SETUP_CODE_MESSAGE =
@@ -44,6 +45,22 @@ export function isSessionOver(error: { name?: string; code?: string | undefined 
 /** The name the authenticator app shows beside the code; the test sites say so. */
 export function authenticatorIssuer(appEnv: string | undefined): string {
   return appEnv === "production" ? "MaxOff" : "MaxOff (test)";
+}
+
+/** What to do without the phone. The Owner has nobody to reset it for them: they kept the key. */
+export function lostPhoneText({
+  owner,
+  forPassword,
+}: {
+  owner: boolean;
+  forPassword: boolean;
+}): string {
+  if (owner) {
+    return "Add the key you kept to your new phone, then enter its code. No key, or somebody may have the phone? One step in Supabase lets you in: MaxOff's two-step sign-in runbook.";
+  }
+  // The reset ends the session their link opened, and they still have no password.
+  if (forPassword) return "Ask the Owner to reset it. Then ask for a new link.";
+  return "Ask the Owner to reset it. Then turn it on again in Me.";
 }
 
 /** What turning it off means: it is theirs alone. */

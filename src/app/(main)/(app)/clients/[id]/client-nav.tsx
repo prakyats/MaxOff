@@ -31,7 +31,7 @@ export function ClientTabs({ clientId }: { clientId: string }) {
           scroll={false}
           aria-current={pathname === href ? "page" : undefined}
           className={cn(
-            "focus-visible:ring-ring flex min-h-11 min-w-0 items-center justify-center rounded-md px-1 text-center text-sm font-medium break-words outline-none select-none focus-visible:ring-2",
+            "focus-visible:ring-ring rounded-segment flex min-h-11 min-w-0 items-center justify-center px-1 text-center text-sm font-medium break-words outline-none select-none focus-visible:ring-2",
             pathname === href
               ? "bg-segment text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground active:bg-background/60",

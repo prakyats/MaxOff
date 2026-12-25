@@ -75,6 +75,9 @@ const tag = (rest: string) => joined(...rest.replace(" (late)", " · late").spli
 const listed = (task: string, rest: string) =>
   rest.startsWith(" (late)") ? `${task} (late)` : task;
 
+/** A claim as its alert names it, to its first date, and what follows. */
+const CLAIM = /^((?:.+? · )??\d{1,2} [A-Z][a-z]{2})(?: · (.+))?$/;
+
 /** What was asked for, before its day in a line of several; ordinary leave says only its day. */
 const LEAVE_KINDS: Record<string, string> = {
   "requested comp leave": "comp leave",
@@ -370,9 +373,11 @@ const TOLD: Record<string, (told: Told) => Words | null> = {
   expense_decided({ title, body, who }) {
     const answer = /^Expense claim (approved|rejected|paid)$/.exec(title)?.[1];
     if (!who || !answer || !body) return null;
-    const [day = "", ...why] = body.split(" · ");
+    // "Travel · Auto to the shoot · 24 Dec · No receipt": the claim up to its date, then the answer's own
+    // words. An alert sent before 25 Dec 2026 starts with the date.
+    const [, claim, why] = CLAIM.exec(body) ?? [];
     const line = `${who} ${answer} {n} of your expense claims`;
-    return { title, detail: body, among: { line, name: day, detail: joined(...why) } };
+    return { title, detail: body, among: { line, name: claim ?? body, detail: why ?? null } };
   },
 };
 
