@@ -829,10 +829,12 @@ export async function rpcCreateTask(
     stages: string[];
     warnings: WarningRow[];
     templateId: string | null;
+    /** v7.0 unit 2: a repeat with the same key returns the first task (`_once`). */
+    requestKey?: string | undefined;
   },
 ): Promise<string> {
   const supabase = await createServerSupabase();
-  const args: Nullable<
+  const nullable: Nullable<
     Functions["task_create"]["Args"],
     | "client_id"
     | "description"
@@ -866,10 +868,10 @@ export async function rpcCreateTask(
     reminder_rules: fields.reminderRules as unknown as Json,
   };
   // The function takes null for each of these (the generated types cannot say so).
-  const { data, error } = await supabase.rpc(
-    "task_create",
-    args as unknown as Functions["task_create"]["Args"],
-  );
+  const args = nullable as unknown as Functions["task_create"]["Args"];
+  const { data, error } = options.requestKey
+    ? await supabase.rpc("task_create_once", { request_key: options.requestKey, ...args })
+    : await supabase.rpc("task_create", args);
   if (error) throw error;
   return data;
 }
@@ -1123,17 +1125,39 @@ export async function rpcMarkRead(taskId: string, upTo: string): Promise<void> {
   if (error) throw error;
 }
 
-/** A comment, as the caller or for a freelancer they coordinate (the guard checks, ADR-0013). */
+/**
+ * A comment, as the caller or for a freelancer they coordinate (the guard checks, ADR-0013).
+ * Returns its id: the copy shown while it was on its way gives way to that message.
+ */
 export async function addComment(input: {
   taskId: string;
   body: string;
   onBehalfOf: string | null;
-}): Promise<void> {
+  /** v7.0 unit 2: the composer's key for this message. */
+  requestKey?: string | undefined;
+}): Promise<string> {
   const supabase = await createServerSupabase();
-  const { error } = await supabase.from("task_comments").insert({
-    task_id: input.taskId,
-    body: input.body,
-    ...(input.onBehalfOf ? { on_behalf_of: input.onBehalfOf } : {}),
-  });
-  if (error) throw error;
+  const { data, error } = await supabase
+    .from("task_comments")
+    .insert({
+      task_id: input.taskId,
+      body: input.body,
+      ...(input.onBehalfOf ? { on_behalf_of: input.onBehalfOf } : {}),
+      ...(input.requestKey ? { request_key: input.requestKey } : {}),
+    })
+    .select("id")
+    .single();
+  if (!error) return data.id;
+  // The same message sent again (a lost reply, then Retry): task_comments_request_key_idx
+  // refuses the second one, and the first is already there, so it is saved.
+  if (input.requestKey && error.code === "23505") {
+    const first = await supabase
+      .from("task_comments")
+      .select("id")
+      .eq("request_key", input.requestKey)
+      .single();
+    if (first.error) throw first.error;
+    return first.data.id;
+  }
+  throw error;
 }

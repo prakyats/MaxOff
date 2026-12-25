@@ -43,6 +43,7 @@ test.describe("task types: the Edit dialog's footer at 1.5× (the Owner's re-che
           right: box.right,
           bottom: box.bottom,
           below: Math.max(...buttons.map((b) => b.bottom)),
+          corner: parseFloat(getComputedStyle(el).borderBottomLeftRadius),
         };
       });
       const shot = decodePng(await page.screenshot());
@@ -51,8 +52,9 @@ test.describe("task types: the Edit dialog's footer at 1.5× (the Owner's re-che
       // clear of its rounded corners: the footer's own surface only, nothing of the body.
       const first = Math.ceil((at.below + 1) * scale);
       const last = Math.floor(at.bottom * scale) - 1;
-      const from = Math.ceil((at.left + 16) * scale);
-      const to = Math.floor((at.right - 16) * scale);
+      const side = Math.max(16, at.corner);
+      const from = Math.ceil((at.left + side) * scale);
+      const to = Math.floor((at.right - side) * scale);
       const stray: string[] = [];
       for (let y = first; y <= last; y += 1) {
         for (let x = from; x < to; x += 1) {

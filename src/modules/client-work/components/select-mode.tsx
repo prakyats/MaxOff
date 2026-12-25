@@ -75,7 +75,7 @@ export function SelectControls({
         <CheckCheckIcon aria-hidden />
         {all ? "Select none" : "Select all"}
       </Button>
-      <Button variant="secondary" data-slot="select-done" onClick={mode.exit}>
+      <Button variant="secondary" data-slot="select-done" data-dismiss="" onClick={mode.exit}>
         Done
       </Button>
     </span>

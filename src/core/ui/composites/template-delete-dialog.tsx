@@ -9,6 +9,7 @@ import {
   type TemplateDeleteKind,
   type TemplateUsage,
 } from "@/core/lib/owner-delete";
+import { answered } from "@/core/ui/action/answered";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { ErrorText } from "@/core/ui/composites/error-text";
 
@@ -44,7 +45,7 @@ export function TemplateDeleteDialog({
     const load = loader.current;
     if (!needsUsage || !load) return;
     let live = true;
-    void load().then((result) => {
+    void answered(load).then((result) => {
       if (!live) return;
       if (result.ok) setUsage(result.data);
       else setProblem(result.error.message);

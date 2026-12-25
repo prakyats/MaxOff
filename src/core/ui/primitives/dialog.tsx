@@ -4,10 +4,16 @@ import * as React from "react";
 import { cn } from "cn";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
-import { onLayerEscape, onLayerOpenFocus, onLayerOutside } from "@/core/ui/keyboard/layer";
+import {
+  EscapeFromTheStart,
+  onLayerEscape,
+  onLayerOpenFocus,
+  onLayerOutside,
+  useLayerReturnFocus,
+} from "@/core/ui/keyboard/layer";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
 import { Button } from "@/core/ui/primitives/button";
-import { ModalOpening, useModalOpening } from "@/core/ui/primitives/modal-opening";
+import { ModalOpening, ModalSetOpen, useModalOpening } from "@/core/ui/primitives/modal-opening";
 import { MODAL_FOOTER, MODAL_HANDLE, MODAL_SURFACE } from "@/core/ui/primitives/modal-surface";
 import { useKeyboardLift } from "@/core/ui/viewport/keyboard-lift";
 import { XIcon } from "lucide-react";
@@ -21,13 +27,19 @@ function Dialog({
   open,
   defaultOpen,
   onOpenChange,
+  asking,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  const [isOpen, setOpen] = useOverlayOpenState({ open, defaultOpen, onOpenChange });
+}: React.ComponentProps<typeof DialogPrimitive.Root> & {
+  /** "Discard this claim?" stands over it (`useDraftGuard`): the question is the layer now. */
+  asking?: boolean;
+}) {
+  const [isOpen, setOpen] = useOverlayOpenState({ open, defaultOpen, onOpenChange, asking });
   const opening = useModalOpening(isOpen);
   return (
     <ModalOpening.Provider value={opening}>
-      <DialogPrimitive.Root data-slot="dialog" open={isOpen} onOpenChange={setOpen} {...props} />
+      <ModalSetOpen.Provider value={setOpen}>
+        <DialogPrimitive.Root data-slot="dialog" open={isOpen} onOpenChange={setOpen} {...props} />
+      </ModalSetOpen.Provider>
     </ModalOpening.Provider>
   );
 }
@@ -53,7 +65,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 bg-scrim fixed inset-0 isolate z-50 duration-100 supports-backdrop-filter:backdrop-blur-xs",
+        "data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 bg-scrim fixed inset-0 isolate z-50 duration-100 supports-backdrop-filter:backdrop-blur-[var(--veil-blur)]",
         className,
       )}
       {...props}
@@ -68,6 +80,7 @@ function DialogContent({
   ref,
   onEscapeKeyDown,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   onPointerDownOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
@@ -75,6 +88,7 @@ function DialogContent({
 }) {
   // A fresh overlay and content per opening, overlay first (`modal-opening.ts`).
   const opening = React.useContext(ModalOpening);
+  const returnFocus = useLayerReturnFocus(opening, onCloseAutoFocus);
   // Below `md` it is a bottom sheet: it ends where the on-screen keyboard begins (§14.1).
   const contentRef = useKeyboardLift(true, true, ref);
   return (
@@ -94,10 +108,13 @@ function DialogContent({
         // does (ARCHITECTURE §14.3 rules 4 and 5).
         onEscapeKeyDown={(event) => onLayerEscape(event, onEscapeKeyDown)}
         onOpenAutoFocus={(event) => onLayerOpenFocus(event, onOpenAutoFocus)}
+        // Closing hands focus back to what opened it (K1, `useLayerReturnFocus`).
+        onCloseAutoFocus={returnFocus}
         // A tap on the backdrop closes it as back would: its entry is backed out (§14.2 a).
         onPointerDownOutside={(event) => onLayerOutside(event, onPointerDownOutside)}
       >
         <div data-slot="dialog-handle" aria-hidden className={MODAL_HANDLE} />
+        <EscapeFromTheStart onEscapeKeyDown={onEscapeKeyDown} />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" data-dismiss="" asChild>

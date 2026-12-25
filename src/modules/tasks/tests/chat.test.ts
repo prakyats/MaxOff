@@ -11,6 +11,8 @@ import {
   firstUnreadId,
   GROUP_GAP_MS,
   mergeMessages,
+  type Outgoing,
+  stillOutgoing,
 } from "../domain/chat";
 import { chatDayLabel, chatEvents, chatMessages } from "../domain/chat-feed";
 
@@ -288,5 +290,50 @@ describe("chat's quiet event lines", () => {
   it("gives a writer outside the faces read their name for initials, without a photo", () => {
     const [message] = messages(comment(RAVI, at(TODAY, "10:00")));
     expect(message?.face).toEqual({ id: RAVI, name: "Ravi", avatarFileId: null });
+  });
+});
+
+describe("stillOutgoing (v7.0: one's own messages until the saved one is here)", () => {
+  const ms = (time: string) => Date.parse(at(TODAY, time));
+  const mine = (body: string, after: string, key = body): Outgoing => ({
+    key,
+    body,
+    onBehalfOf: null,
+    afterMs: ms(after),
+    savedId: null,
+  });
+
+  it("goes once one's own saved message with the same words is in the feed", () => {
+    const sent = [mine("On my way ", "10:00")];
+    expect(stillOutgoing(sent, messages(comment(ASHA, at(TODAY, "10:01"), "On my way")))).toEqual(
+      sent,
+    );
+    expect(stillOutgoing(sent, messages(comment(ME, at(TODAY, "10:02"), "On my way")))).toEqual([]);
+  });
+
+  it("gives way to the message it was saved as, whatever its words came out as", () => {
+    const [saved] = messages(comment(ME, at(TODAY, "10:02"), "See you at 5"));
+    const sent = [{ ...mine("See  you at 5", "10:00"), savedId: saved!.id }];
+    expect(stillOutgoing(sent, [])).toEqual(sent);
+    expect(stillOutgoing(sent, [saved!])).toEqual([]);
+    // The same words sent again, their answer lost: that message is not this one's.
+    const again = [
+      { ...mine("See you at 5", "10:00"), savedId: saved!.id },
+      mine("See you at 5", "10:00", "b"),
+    ];
+    expect(stillOutgoing(again, [saved!]).map((message) => message.key)).toEqual(["b"]);
+  });
+
+  it("is not taken for the same words said before it was sent", () => {
+    const sent = [mine("ok", "10:00")];
+    expect(stillOutgoing(sent, messages(comment(ME, at(TODAY, "09:00"), "ok")))).toEqual(sent);
+  });
+
+  it("gives each of two alike a saved one of its own", () => {
+    const sent = [mine("ok", "10:00", "first"), mine("ok", "10:00", "second")];
+    const one = messages(comment(ME, at(TODAY, "10:01"), "ok"));
+    expect(stillOutgoing(sent, one).map((message) => message.key)).toEqual(["second"]);
+    const both = [...one, ...messages(comment(ME, at(TODAY, "10:02"), "ok"))];
+    expect(stillOutgoing(sent, both)).toEqual([]);
   });
 });

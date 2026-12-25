@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { templateMatches } from "@/core/lib/stage-groups";
 import { cn } from "@/core/lib/utils";
+import { answered } from "@/core/ui/action/answered";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import {
   ArchivedRow,
@@ -83,7 +84,7 @@ export function DeliverableTemplateManager({
   }
 
   async function restore(template: DeliverableTemplate) {
-    toastResult(await restoreDeliverableTemplate({ templateId: template.id }), {
+    toastResult(await answered(() => restoreDeliverableTemplate({ templateId: template.id })), {
       success: `${template.name} restored`,
     });
   }
@@ -97,7 +98,7 @@ export function DeliverableTemplateManager({
   return (
     <section aria-labelledby="deliverable-templates" className="flex flex-col gap-3">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
-        <h2 id="deliverable-templates" className="text-sm font-semibold">
+        <h2 id="deliverable-templates" className="text-group font-semibold">
           Deliverable templates
         </h2>
         {addButton}
@@ -123,7 +124,7 @@ export function DeliverableTemplateManager({
             return (
               <li key={template.id} data-slot="deliverable-template" className={SETTINGS_ROW}>
                 <div className={cn("flex min-w-0 flex-col gap-0.5", CARD_ROW_TITLE)}>
-                  <span className="text-sm font-medium break-words">{template.name}</span>
+                  <span className="text-name break-words">{template.name}</span>
                   <span className="text-muted-foreground text-xs break-words">
                     {line(template)}
                   </span>

@@ -39,6 +39,7 @@ import { ChatFeed, type ChatPlace } from "./task-chat-feed";
 import { ChatComposerSkeleton, ChatFeedSkeleton } from "./task-chat-skeleton";
 import { taskReads } from "./task-reads";
 import { TaskViewPanel, useTaskView } from "./task-view";
+import { useChatOutbox } from "./use-chat-outbox";
 
 type ComposerProps = ComponentProps<typeof ChatComposer>;
 /** Kept for the next box (the large chat, the next task opened), which has it from its first paint. */
@@ -200,23 +201,15 @@ export function TaskChat({
   // deleted, so nothing held goes stale). Follows the props as they change.
   const [held, setHeld] = useState<ChatMessage[]>(latest);
   const [heldLatest, setHeldLatest] = useState(latest);
-  // One's own messages on their way (v5.0): shown at once, gone when the saved one arrives.
-  const [sending, setSending] = useState<{ id: string; body: string }[]>([]);
-  const sendingCount = useRef(0);
   if (heldLatest !== latest) {
     setHeldLatest(latest);
     setHeld(mergeMessages(held, latest));
-    const arrived = new Set(latest.filter((message) => message.own).map((m) => m.body.trim()));
-    if (sending.some((message) => arrived.has(message.body.trim()))) {
-      setSending(sending.filter((message) => !arrived.has(message.body.trim())));
-    }
   }
-  const showSending = useCallback((text: string) => {
-    sendingCount.current += 1;
-    const id = `sending-${sendingCount.current}`;
-    setSending((current) => [...current, { id, body: text }]);
-    return () => setSending((current) => current.filter((message) => message.id !== id));
-  }, []);
+  // One's own messages on their way: shown at once, gone when the saved one arrives. A refused one
+  // goes back into the box, before whatever was typed since.
+  const outbox = useChatOutbox(taskId, held, (words) =>
+    setBody((typed) => (typed.trim() ? `${words}\n${typed}` : words)),
+  );
   const [more, setMore] = useState(latestMore);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [earlierError, setEarlierError] = useState(false);
@@ -261,7 +254,7 @@ export function TaskChat({
   const placeRef = useRef<ChatPlace | null>(null);
   // Nobody has written yet: beside the work only the box to write in, never a tall empty panel
   // (the large chat and a phone say it is empty).
-  const bare = held.length === 0 && sending.length === 0;
+  const bare = held.length === 0 && outbox.outgoing.length === 0;
   // A reload draws the page before it knows the screen: its outline stands until the feed can open at
   // its place, so nobody sees the oldest message first and then a jump.
   const feed =
@@ -278,20 +271,20 @@ export function TaskChat({
         loadingEarlier={loadingEarlier}
         earlierError={earlierError}
         onLoadEarlier={loadEarlier}
-        sending={sending}
+        outgoing={outbox.outgoing}
+        stuck={outbox.action.failed}
         className={cn(bare && !big && "@min-[50rem]:hidden")}
       />
     );
   const composer = (
     <ChatComposerLazy
-      taskId={taskId}
       body={body}
       onBodyChange={setBody}
       writingFor={writingFor}
       onWritingForChange={setChosenFor}
       forOptions={forOptions}
       solid={phone || big || (solidSend && !solidTaken)}
-      onSending={showSending}
+      outbox={outbox}
     />
   );
   // The large chat has no Radix trigger, so focus is handed back to ⤢ by hand on closing: the
@@ -338,7 +331,7 @@ export function TaskChat({
                     <div
                       data-slot="task-chat-composer-row"
                       className={cn(
-                        "bg-card border-t px-3 pt-2.5 pb-2 @min-[50rem]:pb-2.5",
+                        "bg-card soft:bg-transparent border-t px-3 pt-2.5 pb-2 @min-[50rem]:pb-2.5",
                         bare && "@min-[50rem]:border-t-0",
                       )}
                     >
@@ -372,7 +365,7 @@ export function TaskChat({
             );
           }}
           aria-describedby="task-chat-enlarged-description"
-          className="bg-card border-border rounded-sheet mx-auto max-w-6xl gap-0 overflow-hidden border p-0 shadow-lg data-[side=bottom]:inset-x-15 data-[side=bottom]:top-6 data-[side=bottom]:bottom-6 data-[side=bottom]:h-auto"
+          className="bg-card soft:bg-popover border-border rounded-panel mx-auto max-w-6xl gap-0 overflow-hidden border p-0 shadow-lg data-[side=bottom]:inset-x-15 data-[side=bottom]:top-6 data-[side=bottom]:bottom-6 data-[side=bottom]:h-auto"
         >
           <SheetHeader className="border-border flex-row items-center gap-2.5 border-b py-1.5 pr-1.5 pl-4">
             <ChatFaces people={people} />
@@ -400,7 +393,10 @@ export function TaskChat({
             </SheetClose>
           </SheetHeader>
           {big ? feed : null}
-          <div data-slot="task-chat-composer-row" className="bg-card border-t px-3 pt-2.5 pb-2">
+          <div
+            data-slot="task-chat-composer-row"
+            className="bg-card soft:bg-transparent border-t px-3 pt-2.5 pb-2"
+          >
             {big ? composer : null}
           </div>
         </SheetContent>

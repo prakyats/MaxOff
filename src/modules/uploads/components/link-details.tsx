@@ -71,7 +71,7 @@ export function LinkDetails({
             <Button
               variant="secondary"
               data-slot="uploads-copy-link"
-              className="h-11 md:h-8"
+              className="h-11 md:h-(--button-h)"
               onClick={() => void link.copy()}
             >
               <CopyIcon aria-hidden />
@@ -100,7 +100,7 @@ export function LinkDetails({
             variant="secondary"
             data-slot="uploads-stop-link"
             // Large text wraps in it.
-            className="h-auto min-h-11 max-w-full py-1 whitespace-normal md:min-h-8"
+            className="h-auto min-h-11 max-w-full py-1 whitespace-normal md:min-h-(--button-h)"
             onClick={onStop}
           >
             {stopTells ? `Stop link, tell ${stopTells}` : "Stop link"}

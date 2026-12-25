@@ -17,10 +17,10 @@ const DidItArrive = dynamic(() => import("./did-it-arrive").then((module) => mod
 });
 
 /**
- * **Send a test notification** (task 5.2; under Me's "Help & troubleshooting" since 5B decision
- * 4): pushes to every active device of the member right now, quiet hours ignored, and reports
- * what the push services accepted. One row whose words follow the outcome; once a push service
- * accepted it, **"Did it arrive? Yes / No"** follows (5.5, owner decision 2026-10-03, 6).
+ * **Send a test notification** (task 5.2; in Me's Notifications sheet since v7.5): pushes to every
+ * active device of the member right now, quiet hours ignored, and says under its name what the push
+ * services accepted; once one did, **"Did it arrive? Yes / No"** follows (5.5, owner decision
+ * 2026-10-03, 6).
  */
 export function PushTestRow({
   endpoints,
@@ -52,7 +52,7 @@ export function PushTestRow({
           data-slot="push-test-outcome"
           aria-live="polite"
         >
-          {outcome?.text ?? "A push to every device you turned on, right now, quiet hours or not."}
+          {outcome?.text}
         </p>
         <ActionStatus action={test} className="mt-1" />
       </div>

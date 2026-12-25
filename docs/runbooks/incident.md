@@ -111,6 +111,14 @@ smoke step failed, Sentry errors spike with the new release tag, UptimeRobot ale
   - The rolled-back Worker keeps the secrets of the deployment it goes back to _(unverified: check in
     the dashboard)_. If a secret was rotated in the bad release, check the app still answers.
   - The next `v*` tag deploys forward again, so the rollback holds only until the fix is tagged.
+  - **Is the version you go back to older than v4.22.0?** It has no screen for the code of two-step sign-in, so whoever turned
+    theirs on could not sign in there. **Before** you roll back, run `select app.second_step_all_off();` (Supabase dashboard →
+    the **production** project → **SQL Editor**): off for everybody, nobody signed out. It says for how many; each turns it
+    on again in Me once the newer version is back. **Run it once more when the older version is live:** somebody may have
+    turned theirs on in between.
+  - **Back to v4.22.0 itself** needs none of it: it asks for the code. Its Me has no such line for Crew, so if one of them wants
+    theirs off there, reset it on their page (⋯). From v4.22.0 to v4.26.0 the Owner's "Turn off" in Settings → Sign-in is, on
+    this database, only the Owner's own: off for everybody is `select app.second_step_all_off();`, as above.
   - **Google Drive (v5.5, ADR-0020).** Settings → Google Drive says "Through the studio's own Google app"
     once the Owner has moved to it. From then on, **don't roll back to a deployment from before the one that
     first carried the two `GOOGLE_PERSONAL_*` values**, the release that brought the second app included: a
@@ -148,7 +156,7 @@ during the window needs a second look.
    If it is in the bell, the app worked; only the delivery is missing.
 2. **Quiet hours.** Push is held from 22:00 to 07:00 IST and summed up at 07:00 (PRODUCT, kickoff 5).
 3. **Push, on that person's phone:** Me → "Your devices": is this phone listed, and does it say why one
-   stopped? Me → Help & troubleshooting → **Send a test notification** (once per 30 s). On iPhone, push
+   stopped? Me → Notifications → **Send a test notification** (once per 30 s). On iPhone, push
    works only in the installed app (README "Installing on a phone").
 4. **Email:** only actionable kinds are emailed, at most 20 per person and 90 for the organisation a day
    (`skipped_cap` above that). Resend dashboard → Emails: was it sent, delivered, bounced?
@@ -221,14 +229,16 @@ locked?
    tokens inside the transition, so the lost phone's next request ends at sign-in (README "Inviting
    people", ADR-0012). Nothing they recorded is lost.
 2. **Reactivate** them when they have a safe device. They sign in again with their password.
+   **With two-step sign-in set up:** also **⋯ → Reset two-step sign-in** on their page, or the code of the
+   lost phone is still asked for (`two-step-sign-in.md`).
 3. If the **password** may be known: before they sign in again, they use "Forgot your password?" on
    `/login` and choose a new one (the link lasts 24 h, once).
-4. **Notifications to the lost phone:** on their new device, Me → "Your devices" → **Remove** the lost
-   phone, so push stops going to it.
+4. **Notifications to the lost phone** ended with step 1. On their new device they turn them on again.
 
 **Fix: the Owner's own account**
 
-The Owner cannot deactivate themselves. From a safe device:
+The Owner cannot deactivate themselves. **With two-step sign-in set up, follow `two-step-sign-in.md`, "Somebody
+lost their phone", first:** its one step signs every device out, and then come back to 1. From a safe device:
 
 1. Change the password: "Forgot your password?" on `/login` (sign out of the safe device first if needed).
    A new password alone may not end the lost phone's session.

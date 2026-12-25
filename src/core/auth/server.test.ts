@@ -1,6 +1,8 @@
 import type * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DB_TIMEOUT_MARKER } from "@/core/errors/db-timeout";
+
 /**
  * The member row leaves first (6b.19, ARCHITECTURE §19 "Six connections"): a Worker invocation
  * opens at most six subrequests at a time and queues the rest in start order, and every screen's
@@ -40,7 +42,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({
     getAll: () => [...jar].map(([name, value]) => ({ name, value })),
     set: () => undefined,
-    delete: () => undefined,
+    delete: (name: string) => jar.delete(name),
   }),
 }));
 
@@ -89,8 +91,10 @@ function client(kind: "token" | "session") {
   };
 }
 
+const signOut = vi.fn();
+
 vi.mock("@/core/db/server", () => ({
-  createServerSupabase: async () => ({ ...client("session"), auth: { getClaims } }),
+  createServerSupabase: async () => ({ ...client("session"), auth: { getClaims, signOut } }),
   createTokenSupabase: (token: string, tell?: () => void) => {
     tokens.push(token);
     left = tell;
@@ -107,7 +111,17 @@ vi.mock("@/core/db/server", () => ({
   },
 }));
 
-const { getSessionState, readBeforeCheck, startShellRead } = await import("./server");
+/** As postgrest-js reports `core/db/timeout.ts`'s limit. */
+const TIMED_OUT = { message: `TimeoutError: ${DB_TIMEOUT_MARKER}` };
+
+const {
+  endDeadSession,
+  getSessionState,
+  leaveEndedSession,
+  readBeforeCheck,
+  requireMember,
+  startShellRead,
+} = await import("./server");
 
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const tokenFor = (sub: string) => `${b64({ alg: "ES256", kid: "k" })}.${b64({ sub })}.sig`;
@@ -147,6 +161,7 @@ beforeEach(() => {
   holds.length = 0;
   left = undefined;
   getClaims.mockReset();
+  signOut.mockReset().mockResolvedValue({ error: null });
   answers.token = async () => ({ data: row("m-1"), error: null });
   answers.session = async () => ({ data: row("m-1"), error: null });
   rpcAnswers.token = async () => ({ data: early("m-1"), error: null, status: 200 });
@@ -178,7 +193,7 @@ describe("getSessionState: the shell's one early read leaves first (6b.19, v2.0 
     await expect(getSessionState()).resolves.toEqual({ kind: "none" });
   });
 
-  it("is inactive when the early answer has no row (RLS showed none), without asking again", async () => {
+  it("is inactive when the early answer has no row (RLS showed none): it asks why, not again", async () => {
     startShellRead();
     signIn(tokenFor("m-1"));
     getClaims.mockResolvedValue({ data: { claims: { sub: "m-1" } }, error: null });
@@ -187,8 +202,16 @@ describe("getSessionState: the shell's one early read leaves first (6b.19, v2.0 
       error: null,
       status: 200,
     });
+    rpcAnswers.session = async () => ({
+      data: { status: "deactivated", role: "admin", code: false },
+      error: null,
+      status: 200,
+    });
     await expect(getSessionState()).resolves.toEqual({ kind: "inactive", userId: "m-1" });
-    expect(reads).toHaveLength(1);
+    expect(reads).toEqual([
+      { client: "token", table: "session_early", id: null },
+      { client: "session", table: "sign_in_status", id: null },
+    ]);
   });
 
   it("reads the row again the usual way when the early read failed", async () => {
@@ -201,6 +224,15 @@ describe("getSessionState: the shell's one early read leaves first (6b.19, v2.0 
       { client: "token", table: "session_early", id: null },
       { client: "session", table: "members", id: "m-1" },
     ]);
+  });
+
+  it("does not ask the row again when the early read ran into the time limit", async () => {
+    signIn(tokenFor("m-1"));
+    getClaims.mockResolvedValue({ data: { claims: { sub: "m-1" } }, error: null });
+    rpcAnswers.token = async () => ({ data: null, error: TIMED_OUT, status: 0 });
+    startShellRead();
+    await expect(getSessionState()).rejects.toEqual(TIMED_OUT);
+    expect(reads.map(({ client: kind }) => kind)).toEqual(["token"]);
   });
 
   it("keeps a failure of the usual read a retryable error, never 'inactive'", async () => {
@@ -335,6 +367,14 @@ describe("readBeforeCheck: a part of the early read, kept only once the check ve
     expect(reads.map((read) => read.client)).toEqual(["token", "session"]);
   });
 
+  it("does not ask again when the early read ran into the time limit", async () => {
+    signIn(tokenFor("m-1"));
+    getClaims.mockResolvedValue({ data: { claims: { sub: "m-1" } }, error: null });
+    rpcAnswers.token = async () => ({ data: null, error: TIMED_OUT, status: 0 });
+    await expect(ownDay()).resolves.toEqual({ data: null, error: TIMED_OUT });
+    expect(reads.map(({ client: kind }) => kind)).toEqual(["token"]);
+  });
+
   it("asks again the usual way when the token claims someone the check did not verify", async () => {
     signIn(tokenFor("someone-else"));
     getClaims.mockResolvedValue({ data: { claims: { sub: "m-1" } }, error: null });
@@ -390,5 +430,73 @@ describe("readBeforeCheck: a part of the early read, kept only once the check ve
     await expect(getSessionState()).resolves.toMatchObject({ kind: "member" });
     await expect(ownDay()).resolves.toMatchObject({ data: { work_date: "2026-11-05" } });
     expect(reads).toEqual([{ client: "token", table: "session_early", id: null }]);
+  });
+});
+
+/**
+ * Two-step sign-in (v7.5, ADR-0019): a sign-in that owes its code reads no row of its own, exactly as an
+ * account that is switched off, so the app asks which it is, then and only then.
+ */
+describe("a session whose own row does not come back", () => {
+  const closed = (own: unknown) => {
+    signIn(tokenFor("m-1"));
+    getClaims.mockResolvedValue({ data: { claims: { sub: "m-1" } }, error: null });
+    answers.token = async () => ({ data: null, error: null });
+    rpcAnswers.session = async () => ({ data: own, error: null, status: 200 });
+  };
+  const goesTo = (path: string) => ({ digest: expect.stringContaining(`;${path};`) as string });
+
+  it("owes its code: the role, whether an app is set up, and /second-step", async () => {
+    closed({ status: "owed", role: "admin", code: true });
+    await expect(getSessionState()).resolves.toEqual({
+      kind: "owed",
+      userId: "m-1",
+      role: "admin",
+      code: true,
+    });
+    await expect(requireMember()).rejects.toMatchObject(goesTo("/second-step"));
+  });
+
+  it("was ended by Auth: signed out, through /auth/signout, which ends it here too", async () => {
+    closed({ status: "ended", role: "owner", code: true });
+    await expect(requireMember()).rejects.toMatchObject(goesTo("/auth/signout?reason=ended"));
+    await expect(endDeadSession()).resolves.toBe("/login?reason=ended");
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("is ended by a server action itself, which goes straight to sign in", async () => {
+    signIn(tokenFor("m-1"));
+    signOut.mockResolvedValueOnce({ error: { status: 503 } });
+    await expect(leaveEndedSession()).rejects.toMatchObject(goesTo("replace;/login?reason=ended"));
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+    // Auth gave no answer: the browser's cookie goes all the same.
+    expect(jar.size).toBe(0);
+  });
+
+  it("is not active, or nobody's: as before", async () => {
+    for (const own of [{ status: "invited", role: "admin", code: false }, null]) {
+      for (const reset of memos) reset();
+      closed(own);
+      await expect(requireMember()).rejects.toMatchObject(goesTo("/auth/signout?reason=inactive"));
+      await expect(endDeadSession()).resolves.toBe("/login?reason=inactive");
+    }
+  });
+
+  it("is an error to try again when the question fails, never signed out", async () => {
+    closed(null);
+    rpcAnswers.session = async () => ({ data: null, error: { message: "timeout" }, status: 500 });
+    await expect(getSessionState()).rejects.toMatchObject({ message: "timeout" });
+  });
+
+  it("is left alone by a pasted /auth/signout link when it is fine", async () => {
+    signIn(tokenFor("m-1"));
+    getClaims.mockResolvedValue({ data: { claims: { sub: "m-1" } }, error: null });
+    rpcAnswers.session = async () => ({
+      data: { status: "active", role: "admin", code: true },
+      error: null,
+      status: 200,
+    });
+    await expect(endDeadSession()).resolves.toBe("/");
+    expect(signOut).not.toHaveBeenCalled();
   });
 });

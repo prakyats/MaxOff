@@ -231,7 +231,8 @@ test.describe("a task that takes no files loads with nothing moving (v5.0, walk 
   }, info) => {
     const prefix = `Walk fix meeting ${info.project.name} `;
     await removeTasksTitled(prefix);
-    const taskId = await newTask(`${prefix}client call`, info, {
+    // One line in both looks: a longer name takes a second one, which no outline can know (Soft, 24 Dec).
+    const taskId = await newTask(`${prefix}call`, info, {
       typeId: await noFilesType(),
       stages: [],
       description: "Agenda: the reel's music.",

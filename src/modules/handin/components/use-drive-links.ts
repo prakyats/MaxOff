@@ -1,13 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { getInBackground } from "@/core/http/background";
+import { thrownMessage } from "@/core/ui/action/network-error";
 import { reportLazyFailure } from "@/core/ui/lazy/lazy-failed";
-import { toastThrown } from "@/core/ui/toast";
-import { useReadAgain } from "@/core/ui/use-read-again";
-import { rereadPage } from "@/core/upload/sending";
+import { useOwnReread } from "@/core/ui/navigation/own-reread";
+import { useReadEvery } from "@/core/ui/use-read-every";
 
 import type { HandinRead } from "../data/handin";
 import type { DriveLink } from "../domain/drive-links";
@@ -54,7 +54,8 @@ export function useDriveLinks({
   mayPaste: boolean;
   root: RefObject<HTMLElement | null>;
 }) {
-  const router = useRouter();
+  // Owed until it is made: files on their way or no signal only put it off.
+  const rereadPage = useOwnReread({ overForms: true });
   const [links, setLinks] = useState<readonly DriveLink[]>(listed);
   const [online, setOnline] = useState(connected);
   /** What the card was told last, by its own read or by the page's. */
@@ -119,23 +120,17 @@ export function useDriveLinks({
       if (tapped) return now;
       const answer = cardSays(follows.current, stands);
       follows.current = answer.next;
-      if (answer.read)
-        void rereadPage(() => router.refresh()).then((went) => {
-          if (went) return;
-          // Files are on their way and nobody could say that the server is the same: with the next read.
-          follows.current = { ...follows.current, asked: null };
-          setUnsure(LOST_MS);
-        });
+      if (answer.read) rereadPage();
       return now;
     },
-    [taskId, version, router],
+    [taskId, version, rereadPage],
   );
 
   const pace = readAgainIn(links, { connected: online });
-  useReadAgain(root, unsure === null ? pace : null, reread);
+  useReadEvery(root, unsure === null ? pace : null, reread);
   // Also with the card scrolled away: what it is unsure of may be what Mark done says.
   const anywhere = useRef<HTMLElement>(null);
-  useReadAgain(anywhere, unsure, reread);
+  useReadEvery(anywhere, unsure, reread);
 
   // What a tap does comes in while nothing is happening, so the first one acts at once.
   const tappable = mayPaste || listed.length > 0;
@@ -167,7 +162,9 @@ export function useDriveLinks({
     );
   /** A tap on a link that waits for its answer nowhere else: what went wrong is said in a message. */
   const tap = (id: string, act: (to: DriveLinkTaps) => Promise<unknown>) =>
-    once(id, async () => act(await taps())).catch(toastThrown);
+    once(id, async () => act(await taps())).catch((error: unknown) => {
+      toast.error(thrownMessage(error));
+    });
   const putBack = (id: string, name: string) => tap(id, (to) => to.putBack(id, name));
 
   return {

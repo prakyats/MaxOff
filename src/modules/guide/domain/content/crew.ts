@@ -1,5 +1,5 @@
 import type { Guide } from "../types";
-import { COMMON_HELP_TOPICS, missingButtonTopic } from "./common";
+import { COMMON_HELP_TOPICS, missingButtonTopic, twoStepTopic } from "./common";
 
 /** The guide for the role shown as ROLE_LABELS.staff. Describes only what is built today. */
 export const CREW_GUIDE: Guide = {
@@ -30,7 +30,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: '"Claims" is in the laptop sidebar. On a phone it is on Me, under "My work", beside Attendance: "Note extra work and claim what you spent."',
+              text: '"Claims" is in the laptop sidebar. On a phone it is on Me, under Attendance.',
             },
             {
               kind: "text",
@@ -38,7 +38,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "text",
-              text: "Help (this guide) is in the Help section of Me, and on a laptop also at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click.",
+              text: "Help (this guide) is on Me, as How MaxOff works, and on a laptop also at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click.",
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
@@ -61,7 +61,7 @@ export const CREW_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                "Look for the bell. On a phone it sits in the title bar of each page. On a laptop it is in the top bar.",
+                "Look for the bell. On a phone it sits in the title bar of each page. On a laptop it is at the top right.",
                 'Tap the bell to open "Alerts".',
               ],
             },
@@ -72,6 +72,42 @@ export const CREW_GUIDE: Guide = {
           ],
           link: { href: "/notifications", label: "Open Alerts" },
           keywords: ["bell", "notifications", "unread", "messages"],
+        },
+        {
+          id: "weak-signal",
+          title: "When the signal is weak",
+          summary: "What MaxOff says when a tap cannot reach it, and why Retry is safe.",
+          blocks: [
+            {
+              kind: "text",
+              text: "A tap that takes a while says “Still working… slow connection” under the button. One that cannot reach MaxOff says “Couldn’t reach MaxOff. Check your connection and try again.” with Retry, and keeps everything you typed.",
+            },
+            {
+              kind: "note",
+              text: "A screen that takes a while shows a grey outline. After 8 seconds a line at the top says “Still loading”: tap Retry to ask again.",
+            },
+            {
+              kind: "note",
+              text: "MaxOff keeps the screen you are on up to date by itself. With no signal, the screen and what you typed stay as they are, and MaxOff catches up when the signal is back.",
+            },
+            {
+              kind: "note",
+              text: "Retry never makes a second copy. If you were adding something (a task suggestion, an expense claim or a chat message) and it was saved before the signal dropped, Retry finds it instead of adding it again. If you changed something in between, MaxOff says it was already saved with the first details: close the form and check it there. Most forms that got no answer say “It may already be saved” when you close them, and the list behind is read again. If it still looks old, pull it down to read it again, or reload the page.",
+            },
+            {
+              kind: "note",
+              text: "In a task’s Chat, a message that has not reached MaxOff stays in the conversation as “Not sent yet”. Tap Retry, or just send the next one: they go in the order you wrote them. Stay on the task until they have gone.",
+            },
+            {
+              kind: "note",
+              text: "Some forms, a leave request for example, have no Retry and say it “may or may not have been saved. Check before trying again.”: look for it first. With no connection at all, a band at the bottom says so, and buttons that save wait until you are back online.",
+            },
+            {
+              kind: "note",
+              text: "Going back never loses what you typed in a leave request, a claim or an extra work note: MaxOff asks first, and “Keep editing” returns to it.",
+            },
+          ],
+          keywords: ["offline", "no network", "signal", "retry", "slow", "duplicate", "connection"],
         },
       ],
     },
@@ -133,7 +169,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "There is no confirmation, so tap it when you actually begin. If your day is already started on another device, MaxOff tells you and refreshes. On a half day, Start day and End day still work. Work starts at 10 am; the line says so before you start. If you start more than 15 minutes after that, MaxOff asks for a short reason first (see Starting late).",
+              text: "There is no confirmation, so tap it when you actually begin. With no signal it says “No network, tap again.”: nothing was sent, so tap again when the signal is back (see Starting late). If your day is already started on another device, MaxOff tells you and refreshes. On a half day, Start day and End day still work. Work starts at 10 am; the line says so before you start. If you start more than 15 minutes after that, MaxOff asks for a short reason first (see Starting late).",
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
@@ -199,7 +235,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'The end time is now, and it is final for today: there is no resume. If you choose Yes for expenses, the button reads "End day, add expenses" and the claim form opens. Before your day\'s end time (6 pm, or later on a shoot day) the button reads "Ask to leave early" instead: see Leaving before your end time.',
+              text: 'The end time is now, and it is final for today: there is no resume. With no signal, End day says "No network, tap again.": nothing was sent, so tap again when the signal is back. If you choose Yes for expenses, the button reads "End day, add expenses" and the claim form opens. Before your day\'s end time (6 pm, or later on a shoot day) the button reads "Ask to leave early" instead: see Leaving before your end time.',
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
@@ -234,12 +270,16 @@ export const CREW_GUIDE: Guide = {
               text: 'With no reason yet, tap "Add a reason" beside the chip.',
             },
             {
+              kind: "text",
+              text: 'No signal when you tapped Start day? It says "No network, tap again." Your phone remembers when you first tried. When your start gets through and it is late by then, the reason is already filled in: "No network. First tried 9:52 am (phone time)", marked "From your phone". Keep it or change it. The Owner sees both times, and can clear the Late if you first tried in time. The start time stays the tap that got through.',
+            },
+            {
               kind: "note",
               text: "Nobody is notified of a late start. The Owner sees it on Today and in the end-of-day report. A morning half day is never late.",
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
-          keywords: ["late", "late start", "reason", "shoot", "traffic"],
+          keywords: ["late", "late start", "reason", "shoot", "traffic", "no network", "no signal"],
         },
         {
           id: "leave-early",
@@ -248,7 +288,7 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'Your day ends at 6 pm, later when a shoot runs on ("Your shoot runs till 7:30 pm, so today ends at 7:30 pm") or when the Owner asks you to stay. Before then, End day reads "Ask to leave early".',
+              text: 'Your day ends at 6 pm, later when a shoot runs on ("Your shoot runs till 7:30 pm, so today ends at 7:30 pm") or when the Owner asks you to stay. Before then, End day reads "Ask to leave early". Asked to stay late on a day ahead, you get an alert at once, and that morning the strip says "Stay until 8 pm today".',
             },
             {
               kind: "steps",
@@ -279,7 +319,15 @@ export const CREW_GUIDE: Guide = {
             },
           ],
           link: { href: "/my-day", label: "Open My Day" },
-          keywords: ["leave early", "go home", "end time", "stay", "permission", "early"],
+          keywords: [
+            "leave early",
+            "go home",
+            "end time",
+            "stay",
+            "stay until",
+            "permission",
+            "early",
+          ],
         },
         {
           id: "forgot-end-day",
@@ -927,7 +975,7 @@ export const CREW_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: 'On Me, under My work, "Your freelancers" lists them with a phone link each.',
+              text: 'On Me, "Your freelancers" lists them: tap the phone to call, or the name for their number and since when you look after them.',
             },
           ],
           link: { href: "/me", label: "Open Me" },
@@ -1186,7 +1234,7 @@ export const CREW_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 {
-                  text: 'Open Me and find the "Notifications" section (highlighted).',
+                  text: 'Open Me and tap "Notifications" (highlighted).',
                   shot: "staff/me-notifications",
                 },
                 'Tap "Turn on", or "Turn on here" if your phone already has them on.',
@@ -1212,14 +1260,14 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Me opens with who you are: your photo, name and sign-in email, with Edit profile beside them to change your name or phone. Then, in this order: My work (Attendance, Claims), Notifications (this device, Your devices and Send a test notification), Appearance, and Help (this guide and Reload app). Sign out of this device is the last button, and the app's version is the small line at the very bottom.",
+              text: "Me is a short list, and the rest is one tap in. The first line is you: tap your name for your sign-in email, your phone, Edit profile and your photo. Then come Attendance and Claims, Notifications (whether they are on for this device), Two-step sign-in (On or Off, your own choice), Theme, How MaxOff works (this guide), Your information and Reload app. Sign out of this device is the last button, with the app's version under it.",
             },
             {
               kind: "steps",
               steps: [
                 "Tap Me in the bottom bar (on a laptop, in the sidebar, or click your photo at the top right).",
-                "Tap Edit profile to change your name or phone, then Save.",
-                "Tap a row under My work or Help to open it.",
+                "Tap your name, then Edit profile, to change your name or phone, then Save.",
+                "Tap any other line to open it.",
               ],
             },
           ],
@@ -1233,7 +1281,10 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "steps",
-              steps: ['Open Me and find "Appearance".', "Choose Light, Dark or System."],
+              steps: [
+                'Open Me and find "Theme".',
+                "Tap the button beside it and choose Light, Dark or System.",
+              ],
             },
             {
               kind: "note",
@@ -1277,6 +1328,7 @@ export const CREW_GUIDE: Guide = {
         missingButtonTopic(
           "MaxOff shows you only what is yours to do. Your role does not include deciding leave, expenses or extra work, creating or editing tasks, or seeing other people's leave or attendance, so those buttons are not there. A button also depends on the step the item is at. \"Mark done\" is only for the task's primary owner, and a task's stages are locked while it is with the reviewers. If you think a button should be there, ask the Owner.",
         ),
+        twoStepTopic(),
         ...COMMON_HELP_TOPICS,
       ],
     },

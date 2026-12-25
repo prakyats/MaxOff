@@ -5,9 +5,10 @@ import { toast } from "sonner";
 
 import { getInBackground } from "@/core/http/background";
 import { systemClock } from "@/core/time/clock";
+import { answered } from "@/core/ui/action/answered";
 import { useAction } from "@/core/ui/action/use-action";
-import { useReadAgain } from "@/core/ui/use-read-again";
-import { describeError, toastResult, toastThrown } from "@/core/ui/toast";
+import { describeError, toastResult } from "@/core/ui/toast";
+import { useReadEvery } from "@/core/ui/use-read-every";
 
 import {
   copyUploadLink,
@@ -107,7 +108,7 @@ export function useUploadLink({
     };
   }, [known, reread]);
 
-  useReadAgain(root, card !== null && cardIsMoving(card) ? CARD_POLL_MS : null, reread);
+  useReadEvery(root, card !== null && cardIsMoving(card) ? CARD_POLL_MS : null, reread);
 
   useEffect(
     () => () => {
@@ -148,7 +149,7 @@ export function useUploadLink({
     if (!live || copying) return "failed";
     setCopying(true);
     try {
-      const asked = copyUploadLink({ linkId: live.id });
+      const asked = answered(() => copyUploadLink({ linkId: live.id }));
       const done = await writeWhenReady(asked);
       const result = await asked;
       if (!toastResult(result)) {
@@ -158,9 +159,6 @@ export function useUploadLink({
       }
       setShown(done || !result.ok ? null : { linkId: live.id, url: result.data.url });
       if (!done) return "shown";
-    } catch (error) {
-      toastThrown(error);
-      return "failed";
     } finally {
       setCopying(false);
     }

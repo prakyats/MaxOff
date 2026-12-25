@@ -80,7 +80,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/pull-request-tests-running.sh
-      - run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54331 pnpm build
+      - run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:24331 pnpm build
         if: steps.again.outputs.free == 'true'
       - uses: actions/cache/save@v4
         if: steps.again.outputs.free == 'true'

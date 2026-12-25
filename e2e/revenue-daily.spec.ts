@@ -291,7 +291,12 @@ test.describe("the Owner's Billing section, v2.5", () => {
       await expect(over.locator('[data-slot="form-alert"]')).toContainText(
         "add up to more than this cycle's amount",
       );
+      // What was typed is still there, so Cancel asks first (v7.0).
       await over.getByRole("button", { name: "Cancel" }).click();
+      await page
+        .getByRole("alertdialog", { name: "Discard this change?" })
+        .getByRole("button", { name: "Discard change" })
+        .click();
       await expect(over).toBeHidden();
       await expect(value("Reel 2")).toHaveText("₹9,000 · Share");
 

@@ -1,12 +1,12 @@
 "use client";
 
 import { PauseIcon } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useEffect } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
+import { tapPart } from "@/core/ui/lazy/tap-part";
 import { Button } from "@/core/ui/primitives/button";
 import { toastResult } from "@/core/ui/toast";
 
@@ -15,9 +15,8 @@ import { resumeTask } from "../actions/tasks";
 import { useTaskView } from "./task-view";
 
 /** The new-deadline sheet's code loads on the first tap that needs it (ARCHITECTURE §19). */
-const TaskResumeDialog = dynamic(
-  () => import("./task-resume-dialog").then((module) => module.TaskResumeDialog),
-  { ssr: false },
+const TaskResumeDialog = tapPart(() =>
+  import("./task-resume-dialog").then((module) => module.TaskResumeDialog),
 );
 
 /** What a resume needs to know: the deadline, and whether it has passed (then a new one). */
@@ -116,7 +115,7 @@ export function TaskHoldLine({
             type="button"
             variant={solid ? "primary" : "secondary"}
             commits
-            className={cn("min-h-11 w-full md:min-h-8 md:w-auto")}
+            className={cn("min-h-11 w-full md:min-h-(--button-h) md:w-auto")}
             pending={resume.action.pending}
             pendingLabel="Resuming…"
             data-slot="task-resume"

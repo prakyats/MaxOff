@@ -14,6 +14,7 @@ export const metadata: Metadata = { title: "Sign in" };
 const REASONS: Record<string, { tone: "info" | "danger"; text: string }> = {
   signed_out: { tone: "info", text: "You're signed out of this device." },
   inactive: { tone: "danger", text: "This account is not active. Ask the Owner." },
+  ended: { tone: "info", text: "Please sign in again." },
   link: { tone: "danger", text: "This link has expired or was already used. Ask for a new one." },
 };
 

@@ -30,7 +30,7 @@ export function TaskViewsSkeleton({ view: asked }: { view?: TaskView | undefined
         aria-hidden
         data-slot="loading-task-tabs"
         // A laptop's bar (task chat height): its own 8px band and the tabs (⤢ is the chat head's).
-        className="bg-background sticky top-[var(--app-page-header-h,2.75rem)] z-10 -mx-4 border-b px-4 py-2 md:top-(--app-top-bar-h) md:mx-0 md:flex md:min-w-0 md:items-center md:gap-2 md:border-transparent md:px-0 md:py-2 @min-[50rem]:hidden"
+        className="bg-background soft:bg-transparent sticky top-[var(--app-page-header-h,2.75rem)] z-10 -mx-4 border-b px-4 py-2 md:top-(--app-top-bar-h) md:mx-0 md:flex md:min-w-0 md:items-center md:gap-2 md:border-transparent md:px-0 md:py-2 @min-[50rem]:hidden"
       >
         <div className="bg-muted flex gap-1 rounded-lg p-1 md:inline-flex md:shrink-0">
           {["w-10", "w-9", "w-12"].map((width, index) => (
@@ -127,12 +127,12 @@ export function TaskSideSkeleton({ view: asked }: { view?: TaskView | undefined 
     <div
       aria-hidden
       data-slot="loading-task-side"
-      className="contents @min-[50rem]:sticky @min-[50rem]:top-[calc(var(--app-top-bar-h)+1.5rem)] @min-[50rem]:flex @min-[50rem]:h-[calc(100dvh-var(--app-top-bar-h)-3rem-var(--app-bands-h,0px))] @min-[50rem]:min-h-80 @min-[50rem]:w-[38%] @min-[50rem]:max-w-[26.25rem] @min-[50rem]:min-w-80 @min-[50rem]:shrink-0 @min-[50rem]:flex-col @min-[50rem]:gap-3 @min-[50rem]:self-start"
+      className="soft:@min-[50rem]:mt-[calc(var(--app-top-bar-h)+0.25rem)] contents @min-[50rem]:sticky @min-[50rem]:top-[calc(var(--app-top-bar-h)+1.5rem)] @min-[50rem]:flex @min-[50rem]:h-[calc(100dvh-var(--app-top-bar-h)-3rem-var(--app-bands-h,0px))] @min-[50rem]:min-h-80 @min-[50rem]:w-[38%] @min-[50rem]:max-w-[26.25rem] @min-[50rem]:min-w-80 @min-[50rem]:shrink-0 @min-[50rem]:flex-col @min-[50rem]:gap-3 @min-[50rem]:self-start"
     >
       {/* The viewer's step, or Remind: the right half of the row either way. */}
       <div
         data-slot="loading-task-now"
-        className="border-border bg-muted/50 hidden min-w-0 justify-end rounded-lg border p-3 md:flex @max-[50rem]:order-1 @min-[50rem]:shrink-0 @min-[50rem]:border-0 @min-[50rem]:bg-transparent @min-[50rem]:p-0"
+        className="border-border bg-action-box hidden min-w-0 justify-end rounded-lg border p-3 md:flex @max-[50rem]:order-1 @min-[50rem]:shrink-0 @min-[50rem]:border-0 @min-[50rem]:bg-transparent @min-[50rem]:p-0"
       >
         <Skeleton className="h-9 w-[calc(50%-0.25rem)] rounded-lg" />
       </div>
@@ -244,7 +244,7 @@ export function TaskPageSkeleton({ manages, view }: { manages: boolean; view?: T
             titleLines="whole"
             title={
               // The title's own line box: 24px on a phone, 32px from `md` up (`PageHeader`'s h1).
-              <span className="flex h-6 items-center md:h-8">
+              <span className="flex h-6 items-center md:h-(--title-line)">
                 <Skeleton className="h-5 w-48 max-w-full" />
               </span>
             }
@@ -252,7 +252,9 @@ export function TaskPageSkeleton({ manages, view }: { manages: boolean; view?: T
             menu={
               <>
                 <Skeleton aria-hidden className="size-11 rounded-lg" />
-                {manages ? <Skeleton aria-hidden className="size-11 rounded-lg md:size-8" /> : null}
+                {manages ? (
+                  <Skeleton aria-hidden className="size-11 rounded-lg md:size-(--button-h)" />
+                ) : null}
               </>
             }
             className="mb-0 flex-wrap md:mb-0"

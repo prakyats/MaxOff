@@ -60,7 +60,7 @@ export default async function NotificationsSettingsPage() {
       />
       <div data-slot="reachability" className="flex max-w-2xl flex-col gap-6">
         <section aria-labelledby="unreachable" className="flex flex-col gap-3">
-          <h2 id="unreachable" className="text-sm font-medium">
+          <h2 id="unreachable" className="text-group font-medium">
             Can&rsquo;t be reached
           </h2>
           {unreachable.length > 0 ? (

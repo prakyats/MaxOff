@@ -182,6 +182,7 @@ export function FiltersSheet({
             type="button"
             variant="secondary"
             data-slot="calendar-filters-done"
+            data-dismiss=""
             onClick={close}
           >
             Done

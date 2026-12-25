@@ -24,6 +24,7 @@ import {
   serviceSelect,
   signIn,
   storageStateFor,
+  memberIdOf,
   USERS,
 } from "./helpers";
 
@@ -513,6 +514,51 @@ test("by date: what is coming, the nearest first, then what is past; the ones ta
   await resetAttendanceAndLeave(memberId(info));
 });
 
+test("on a laptop the columns under Past are those under Coming up, however long a group's dates are", async ({
+  page,
+}, info) => {
+  test.skip(isPhone(info), "the columns are the laptop's; a phone's rows stand in lines");
+  await resetAttendanceAndLeave(memberId(info));
+  const put = (startDate: string, endDate: string) =>
+    serviceInsert("leave_requests", {
+      member_id: memberId(info),
+      type: "leave",
+      start_date: startDate,
+      end_date: endDate,
+      state: "approved",
+      source: "form",
+      decided_by: OWNER_ID,
+      decided_at: systemClock().toISOString(),
+    });
+  // One day ahead, and a past leave over the turn of a year: its dates name both years.
+  const year = Number(todayIST().slice(0, 4));
+  await put(inDays(5), inDays(5));
+  await put(`${year - 2}-12-30`, `${year - 1}-01-02`);
+
+  await signIn(page, person(info), PASSWORD);
+  await openLeave(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const groups = page.locator("main section");
+  await expect(groups.locator("h2")).toHaveText(["Coming up", "Past"]);
+  const lefts = (group: number) =>
+    groups
+      .nth(group)
+      .locator('[data-slot="leave-row"]')
+      .first()
+      .evaluate((node) => {
+        const dates = node.querySelector('[data-slot="leave-row-dates"]');
+        const cells = [
+          dates,
+          dates?.nextElementSibling,
+          node.querySelector(":scope svg:last-child"),
+        ];
+        cells.push(node.querySelector('[data-slot="leave-row-state"]'));
+        return cells.map((cell) => Math.round(cell?.getBoundingClientRect().left ?? -1));
+      });
+  expect(await lefts(1)).toEqual(await lefts(0));
+  await resetAttendanceAndLeave(memberId(info));
+});
+
 test("more than a page of leave: every page ends with all that was taken back, however many it holds", async ({
   page,
 }, info) => {
@@ -597,10 +643,48 @@ test("installed: back closes the question, then the panel, then leaves Attendanc
   await resetAttendanceAndLeave(memberId(info));
 });
 
-test("the Owner has no leave of their own here", async ({ browser }) => {
-  const context = await browser.newContext({ storageState: storageStateFor("owner") });
-  const page = await context.newPage();
-  await page.goto("/leave");
-  await expect(page).toHaveURL(/\/forbidden/);
-  await context.close();
+// v7.5 G5 (advisor 2026-11-26): the Owner has no day or leave of their own, so an old My Day or
+// Leave link takes them to their own screen, replacing the entry (back never bounces), not to No
+// access. The permission is unchanged: they still hold no `attendance.self`.
+const OWNER_INSTEAD = [
+  { from: "/my-day", to: /\/today$/ },
+  { from: "/leave", to: /\/approvals$/ },
+  { from: "/leave/attendance", to: /\/today\/people$/ },
+  { from: "/leave/expenses", to: /\/approvals$/ },
+  { from: "/leave/extra-work", to: /\/approvals$/ },
+] as const;
+for (const { from, to } of OWNER_INSTEAD) {
+  test(`the Owner has no leave of their own: ${from} takes them to their own screen`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ storageState: storageStateFor("owner") });
+    const page = await context.newPage();
+    await page.goto("/reports");
+    await page.goto(from);
+    await expect(page).toHaveURL(to);
+    await expect(page.locator('[data-slot="page-header"]').first()).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/reports$/);
+    await context.close();
+  });
+}
+
+// Past the last page the read answers with no rows, and the page goes to the first.
+test("a leave page past the last goes to the first: the member's own and the Owner's view", async ({
+  browser,
+}) => {
+  const crew = await browser.newContext({ storageState: storageStateFor("staff") });
+  const own = await crew.newPage();
+  await own.goto("/leave?page=9999");
+  await expect(own).toHaveURL(/\/leave$/);
+  await expect(own.locator('[data-slot="page-header"]').first()).toContainText("Attendance");
+  await crew.close();
+
+  const id = await memberIdOf(USERS.staff.email);
+  const owner = await browser.newContext({ storageState: storageStateFor("owner") });
+  const person = await owner.newPage();
+  await person.goto(`/people/${id}/leave?page=9999`);
+  await expect(person).toHaveURL(new RegExp(`/people/${id}/leave$`));
+  await expect(person.getByText("This page couldn't load")).toHaveCount(0);
+  await owner.close();
 });

@@ -49,7 +49,7 @@ the local stack (the deploy workflow never seeds), and the passwords are fixture
 | `gate-<kind>-<project>@maxoff.local` | `gate-local-password` | 12 Admin/Staff accounts used only by `e2e/working-day.spec.ts` (the Start/End day flow, 3b.1; the name dates from the 2.2 day gate) (kind: staff, admin, leave, half; project: desktop, mobile, mobile-lg), because a person has one attendance day per date |
 | `alerts-<role>-<project>@maxoff.local` | `alerts-local-password` | 6 Staff/Admin accounts used only by `e2e/notifications.spec.ts` (the bell and Alerts, 5.1) (role: staff, admin; project: desktop, mobile, mobile-lg), because unread counts and Mark all read are per person |
 
-Password-reset emails from the local stack land in Mailpit: http://127.0.0.1:54324.
+Password-reset emails from the local stack land in Mailpit: http://127.0.0.1:24324.
 
 ### The first Owner on a hosted project
 
@@ -112,7 +112,7 @@ is emailed by Supabase Auth, see "Hosted auth settings").
 | `pnpm test:e2e` · `pnpm test:e2e:ui` | Playwright in `e2e/`: builds and runs `next start` on port 3100, signs in as the seeded local users (the stack must be up and reset) and proves the build is locked down. Run it whenever a user flow changed |
 | `pnpm check` | typecheck + lint + format + unit tests + pgTAP + build. **Must pass before any commit.** Needs Docker Desktop running and `pnpm db:start` done first |
 
-Studio for the local stack: http://127.0.0.1:54323 once `pnpm db:start` is up.
+Studio for the local stack: http://127.0.0.1:24323 once `pnpm db:start` is up.
 
 ## Continuous integration
 
@@ -259,6 +259,7 @@ in the Supabase dashboard (**Authentication**), once per project:
 | Rate Limits | Keep the defaults (30 sign-in attempts per 5 min per IP, 30 token verifications, 150 refreshes). Raise **emails sent per hour** only after custom SMTP is on |
 | Sign In / Providers → Email | **Email OTP expiration: 86400 s (24 h)**, the same as `config.toml` `otp_expiry` (decided 2026-09-22): invite links get shared and opened hours later. It also governs recovery links; every link is still one-time |
 | Sign In / Providers → Email | **Secure password change: on** ("Require current password when updating" / reauthentication), the same as `config.toml` `secure_password_change` (phase 1 review, 2026-09-23). GoTrue asks for a nonce only when the session is older than 24 h, so link-opened sessions (invite, recovery) are unaffected; the real fix for a stolen session is 10.3 |
+| Multi-Factor | **TOTP (App Authenticator): enabled**, Supabase's default, the same as `config.toml` `[auth.mfa.totp]`: two-step sign-in, each person's own in Me, off until they turn it on (ADR-0019, `docs/runbooks/two-step-sign-in.md`) |
 
 There is **no invite template** to configure: the app builds invite links itself and sends the
 email through `core/notifications` (Resend), so GoTrue never mails an invite (task 1.3).
@@ -319,7 +320,9 @@ environment connects `app.maxoff.in` to the Worker `maxoff` as a **Custom Domain
   backup opens a "Backup failed" issue (`backup.yml`, and `ops-check.yml` every morning at 09:00 IST); secrets
   and their expiry dates are in `docs/runbooks/secrets.md` (reminded on the 1st); the proposed service targets
   are `docs/runbooks/slo.md`; the dashboard rules the Owner sets by hand are `docs/runbooks/sentry-alerts.md`
-  and `docs/runbooks/cloudflare-rate-limit.md`; `.github/dependabot.yml` opens weekly dependency PRs.
+  `docs/runbooks/cloudflare-rate-limit.md` and `docs/runbooks/cloudflare-security.md` (WAF, rate limits, Bot Fight
+  off); a suspected leaked secret is `docs/runbooks/secret-rotation.md`; Renovate (`renovate.json`) opens weekly
+  dependency PRs, security ones at once, merged only on green CI.
 - **Go-live (3c.3):** `docs/runbooks/go-live.md` is the whole stage-1 go-live in order, each step with what you
   should see: the first tag and deploy, the bootstrap, UptimeRobot, the two-day smoke test with a test member
   (Forgot password, the installed app, Copy invite link, Start day → approve, leave, a claim with a receipt,

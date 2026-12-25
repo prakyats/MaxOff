@@ -37,6 +37,8 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
  * alone on their own runners and databases, one width each (ci.yml shards 13-15).
  * v4.0: Settings → Google Drive joins them for the same reason: the connection is one row per
  * organisation (`drive_account`), which its spec sets and clears; v5.0's hand-in spec sets it too.
+ * v7.5: two-step sign-in as well (`two-step.spec.ts`): with the Owner's on, every new sign-in of the Owner the
+ * other files share owes a code.
  */
 // v3.2: the Owner's routine days fold only against set hours (today-routine.spec.ts). The calm Today
 // (today-calm.spec.ts, owner 22 Dec 2026) taps every row the three roles have, and the calm Approvals
@@ -44,7 +46,16 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
 // Owner's Today to itself, and the hours on for a late start; the calm Tasks (tasks-calm.spec.ts) does
 // the same on Tasks, whose first screen lists the Owner's fifteen soonest.
 const WORKING_HOURS_SPECS =
-  /(working-hours|today-routine|today-calm|approvals-calm|tasks-calm|drive-settings|uploads-card|upload-page|upload-flows|handin|paste-link)\.spec\.ts$/;
+  /(working-hours|today-routine|today-calm|approvals-calm|tasks-calm|drive-settings|uploads-card|upload-page|upload-flows|handin|paste-link|two-step)\.spec\.ts$/;
+/**
+ * v7.0 unit 2: the core flows at Slow 4G and CPU ×4 (`slow-4g.spec.ts`), Chromium only (the
+ * throttling is the DevTools Protocol's), at 375 px, in a project of its own with its own budget.
+ */
+const SLOW_4G_SPECS = /slow-4g\.spec\.ts$/;
+// Nothing lost (owner, 23 Dec 2026): what each role finds on every page, against `e2e/inventory/`. Its
+// rows are a second organisation, after which other specs' service writes no longer know whose they
+// are: the last file (its name) of the last project, `working-hours-430`, for both its widths.
+const NOTHING_LOST_SPECS = /z-nothing-lost\.spec\.ts$/;
 // The push and email dispatch through the cron route (owner decision 29): the dispatcher is
 // organisation-wide and push-quiet moves the organisation's quiet hours, so these run serially,
 // one worker, after everything else, owning the queue (push-shared.ts `ownTheDispatchQueue`).
@@ -124,6 +135,8 @@ const APP_SPEED_SPECS = /app-speed\.spec\.ts$/;
 const REPORTS_GLANCE_SPECS = /reports-glance\.spec\.ts$/;
 /** The calm Settings (owner 23 Dec 2026): its lines, rows and held emails at 375, 430 and 1280. */
 const SETTINGS_CALM_SPECS = /settings-calm\.spec\.ts$/;
+/** Me's Theme line, under a finger at both phone widths. */
+const ME_FOCUS_SPECS = /me-focus\.spec\.ts$/;
 
 /**
  * Web Push (5.2): the e2e server sends real, encrypted pushes to a fake push service the spec
@@ -212,6 +225,8 @@ export default defineConfig({
         OWNER_BULK_SPECS,
         PUSH_CRON_SPECS,
         WORKING_HOURS_SPECS,
+        SLOW_4G_SPECS,
+        NOTHING_LOST_SPECS,
       ],
       use: { ...devices["Desktop Chrome"] },
     },
@@ -226,6 +241,8 @@ export default defineConfig({
         OWNER_BULK_SPECS,
         PUSH_CRON_SPECS,
         WORKING_HOURS_SPECS,
+        SLOW_4G_SPECS,
+        NOTHING_LOST_SPECS,
       ],
       use: { ...devices["Pixel 5"], viewport: { width: 375, height: 812 } },
     },
@@ -337,6 +354,7 @@ export default defineConfig({
         REVENUE_DAILY_SPECS,
         SIDEBAR_RAIL_SPECS,
         SETTINGS_CALM_SPECS,
+        ME_FOCUS_SPECS,
       ],
       use: { ...devices["Pixel 5"], viewport: { width: 430, height: 932 } },
     },
@@ -381,10 +399,22 @@ export default defineConfig({
     {
       name: "working-hours-430",
       dependencies: ["working-hours-375"],
-      testMatch: WORKING_HOURS_SPECS,
+      testMatch: [WORKING_HOURS_SPECS, NOTHING_LOST_SPECS],
       fullyParallel: false,
       workers: 1,
       use: { ...devices["Pixel 5"], viewport: { width: 430, height: 932 } },
+    },
+    {
+      // v7.0 unit 2 (SLOW_4G_SPECS above): the core flows at Slow 4G and CPU ×4, at 375 px. A
+      // step waits up to 15 s: the database call's 10 s limit (`core/db/timeout.ts`) and the
+      // screen's refresh after it, which is the promise on a slow phone, not a loosened check.
+      name: "slow-4g",
+      dependencies: ["setup"],
+      testMatch: SLOW_4G_SPECS,
+      fullyParallel: false,
+      timeout: 180_000,
+      expect: { timeout: 15_000 },
+      use: { ...devices["Pixel 5"], viewport: { width: 375, height: 812 } },
     },
     {
       name: "production",

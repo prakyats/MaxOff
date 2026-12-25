@@ -11,6 +11,7 @@ import {
   rulesFromDraft,
 } from "@/core/lib/reminder-rules";
 import { cn } from "@/core/lib/utils";
+import { answered } from "@/core/ui/action/answered";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
@@ -94,14 +95,15 @@ export function TaskTypesManager({
   const { active, archived } = splitTaskTypes(types);
 
   async function restore(type: TaskTypeSetting): Promise<void> {
-    toastResult(await setTaskTypeArchived({ taskTypeId: type.id, archived: false }), {
-      success: `${type.name} restored`,
-    });
+    toastResult(
+      await answered(() => setTaskTypeArchived({ taskTypeId: type.id, archived: false })),
+      { success: `${type.name} restored` },
+    );
   }
 
   async function run(id: string, call: () => Promise<Result<null>>, success?: string) {
     setBusyId(id);
-    toastResult(await call(), success ? { success } : undefined);
+    toastResult(await answered(call), success ? { success } : undefined);
     setBusyId(null);
   }
 
@@ -138,7 +140,7 @@ export function TaskTypesManager({
                       className="size-3 shrink-0 rounded-full"
                       style={{ backgroundColor: type.color }}
                     />
-                    <span className="truncate text-sm font-medium">{type.name}</span>
+                    <span className="text-name soft:whitespace-normal truncate">{type.name}</span>
                   </span>
                   <span className="text-muted-foreground text-xs">
                     {taskTypeLine(type)} · {taskTypeColorLabel(type.color)}
@@ -203,8 +205,8 @@ export function TaskTypesManager({
             toastResult(await setTaskTypeArchived({ taskTypeId: id, archived: true }), {
               success: `${name} archived`,
               undo: () =>
-                void setTaskTypeArchived({ taskTypeId: id, archived: false }).then((result) =>
-                  toastResult(result),
+                void answered(() => setTaskTypeArchived({ taskTypeId: id, archived: false })).then(
+                  (result) => toastResult(result),
                 ),
             });
             setArchiving(null);
@@ -334,7 +336,7 @@ function TaskTypeDialog({
                 <label
                   key={option}
                   className={cn(
-                    "border-border flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm",
+                    "border-border rounded-tile flex min-h-11 cursor-pointer items-start gap-3 border p-3 text-sm",
                     kind === option && "border-foreground",
                   )}
                 >
@@ -393,7 +395,7 @@ function TaskTypeDialog({
                   key={option.value}
                   data-color={option.value}
                   className={cn(
-                    "flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-2 border-transparent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2",
+                    "soft:rounded-control flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-2 border-transparent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2",
                     color === option.value && "border-foreground",
                   )}
                 >
@@ -434,7 +436,7 @@ function TaskTypeDialog({
               surface reaches 2 px past its edge (the dialog clips it): at 150 % on Windows the
               footer and the dialog end on a third of a pixel, and a 1 px line of the colour dots
               painted below Cancel and Save where the two rounded apart (the Owner's re-check). */}
-          <DialogFooter className="md:bg-popover after:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-0.5 after:content-[''] md:bottom-[-1rem] md:py-2">
+          <DialogFooter className="md:bg-popover after:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-0.5 after:content-[''] md:bottom-[calc(-1*var(--dialog-p))] md:py-2">
             <Button
               type="button"
               variant="secondary"

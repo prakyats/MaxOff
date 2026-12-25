@@ -158,7 +158,7 @@ function StopQuestion({
       {tell ? (
         <Label
           data-slot="uploads-tell"
-          className="flex min-h-11 items-center gap-3 text-left leading-5 font-normal md:min-h-8"
+          className="flex min-h-11 items-center gap-3 text-left leading-5 font-normal md:min-h-(--button-h)"
         >
           <Checkbox checked={tells} onCheckedChange={(next) => setTells(next === true)} />
           Tell {tell} the files are in

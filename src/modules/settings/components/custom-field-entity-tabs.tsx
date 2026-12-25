@@ -21,7 +21,7 @@ export function CustomFieldEntityTabs({
       aria-label="Field entity"
       data-slot="custom-field-entity-tabs"
       className={cn(
-        "bg-muted mb-4 grid gap-1 rounded-lg p-1 md:inline-grid",
+        "bg-muted soft:max-w-full mb-4 grid gap-1 rounded-lg p-1 md:inline-grid",
         // Admins: three (client, contact, task); the Owner: five, in two rows on a phone.
         entities.length === 3
           ? "grid-cols-3 md:w-[24rem]"
@@ -37,7 +37,7 @@ export function CustomFieldEntityTabs({
           className={cn(
             "focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-3 text-sm font-medium outline-none select-none focus-visible:ring-2",
             entity === current
-              ? "bg-background text-foreground shadow-sm"
+              ? "bg-segment text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground active:bg-background/60",
           )}
         >

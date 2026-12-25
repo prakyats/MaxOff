@@ -49,6 +49,46 @@ export function isLostChunkError(error: unknown): boolean {
 }
 
 /**
+ * Whether a thrown error means the request never got an answer from MaxOff (the phone lost its
+ * connection, the request timed out at the network, the server was unreachable), as opposed to a
+ * bug. Server actions answer refusals with a `Result`, never a throw, so a throw is either this
+ * or a real error; a real error still goes to the error boundary (ARCHITECTURE §14.1).
+ *
+ * The browsers' own words for a failed `fetch`: Chrome "Failed to fetch", Firefox "NetworkError
+ * when attempting to fetch resource.", Safari "Load failed"; and Next's when the answer was not
+ * its own (a gateway's HTML error page): "An unexpected response was received from the server."
+ *
+ * An answer **cut off halfway** is the same thing for the person (v7.0): Chrome "network error",
+ * an older Safari "The network connection was lost.", and React's "Connection closed." (its error
+ * 412 in a production build) when the answer simply ended. Unknown, it put the error screen in the
+ * page's place, and what was typed went with it.
+ *
+ * Beside the stale errors, in the file every page has: the error screens ask for it, and a file of its
+ * own came with each of them once more (`network-error.ts` has the words a form says).
+ */
+const NETWORK_MESSAGES = [
+  "failed to fetch",
+  "networkerror",
+  "load failed",
+  "network request failed",
+  "an unexpected response was received from the server",
+  "network error",
+  "the network connection was lost",
+  "connection closed",
+  "react.dev/errors/412",
+];
+
+export function isNetworkError(error: unknown): boolean {
+  return error instanceof Error && isKnown(error, [], NETWORK_MESSAGES);
+}
+
+/** What an error screen says when what it was loading broke off (`error.tsx`). */
+export const NETWORK_ERROR_SCREEN = {
+  title: "Couldn't reach MaxOff",
+  description: "Check your connection and try again.",
+};
+
+/**
  * Whether the server now runs another deployment than the one this page was built with. Both ids
  * come from Next's `deploymentId` (`core/lib/deployment-id.ts`): the page's on `<html
  * data-dpl-id>`, the server's from `GET /api/deployment`. A missing id on either side proves
@@ -83,3 +123,5 @@ export async function serverRunsAnotherBuild(
 
 export const APP_UPDATED_TITLE = "MaxOff was updated";
 export const APP_UPDATED_DESCRIPTION = "Reload to carry on. Anything you typed is still here.";
+/** The same, beside what was tapped, where a screen says itself why it didn't work. */
+export const APP_UPDATED_MESSAGE = `${APP_UPDATED_TITLE}. Reload to carry on.`;

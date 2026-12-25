@@ -4,6 +4,7 @@ import { ListPlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { answered } from "@/core/ui/action/answered";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError } from "@/core/ui/toast";
@@ -34,20 +35,20 @@ export function KeepExtrasPrompt({
 }) {
   const [busy, setBusy] = useState<"yes" | "no" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [answered, setAnswered] = useState(false);
-  if (answered) return null;
+  const [settled, setSettled] = useState(false);
+  if (settled) return null;
 
   async function answer(keep: boolean) {
     setBusy(keep ? "yes" : "no");
     setError(null);
-    const result = await keepExtras({ cycleId, keep });
+    const result = await answered(() => keepExtras({ cycleId, keep }));
     setBusy(null);
     if (!result.ok) {
       const { title, description } = describeError(result.error);
       setError(description ?? title);
       return;
     }
-    setAnswered(true);
+    setSettled(true);
     toast.success(
       keep
         ? `${itemCount(result.data.added)} added to the deliverables list${from ? ` from ${from}` : ""}`

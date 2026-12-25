@@ -4,7 +4,6 @@ import { ChevronDownIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, startTransition, useActionState, useState } from "react";
 import { toast } from "sonner";
 
-import { unlessSignedOut } from "@/core/auth/signed-out";
 import type { Result } from "@/core/errors";
 import {
   draftFromRules,
@@ -12,6 +11,7 @@ import {
   type ReminderDraft,
   rulesFromDraft,
 } from "@/core/lib/reminder-rules";
+import { answered } from "@/core/ui/action/answered";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { ReminderRulesEditor } from "@/core/ui/composites/reminder-rules-editor";
@@ -47,6 +47,38 @@ import { FormError } from "./form-error";
  * task's reminders are worked out when it is created or its deadline moves.
  */
 export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
+  // Re-seeded from the saved values when they change (a save here, or on another device, re-read
+  // with the screen; 6b.17a), but **never while an edit is unsaved**: the remount put back an edit
+  // typed straight after a save, between its "Thresholds saved" and the refresh (v2.0 X6 review,
+  // fixed in v7.0). An edit since the last Save, or a Save that was refused, keeps the form as
+  // typed; the next Save stores it, and the last save wins (owner Q4, 14 Nov 2026).
+  const saved = JSON.stringify(thresholds);
+  const [seen, setSeen] = useState(saved);
+  const [seed, setSeed] = useState(0);
+  const [edited, setEdited] = useState(false);
+  if (saved !== seen) {
+    setSeen(saved);
+    if (!edited) setSeed((value) => value + 1);
+  }
+  return (
+    <ThresholdsFields
+      key={seed}
+      thresholds={thresholds}
+      onEdit={() => setEdited(true)}
+      onSave={() => setEdited(false)}
+    />
+  );
+}
+
+function ThresholdsFields({
+  thresholds,
+  onEdit,
+  onSave,
+}: {
+  thresholds: Thresholds;
+  onEdit: () => void;
+  onSave: () => void;
+}) {
   const [reminders, setReminders] = useState<ReminderDraft>(() =>
     draftFromRules(thresholds.defaultTaskReminders),
   );
@@ -59,37 +91,39 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
   const [grace, setGrace] = useState(String(thresholds.lateGraceMinutes));
   const [highTimes, setHighTimes] = useState<string[]>(thresholds.approvalReminderHighTimes);
   const [state, formAction, pending] = useActionState(
-    async (previous: Result<null> | null, formData: FormData) => {
+    async (_previous: Result<null> | null, formData: FormData) => {
       const value = (name: string) => String(formData.get(name) ?? "");
-      const saving = updateThresholds({
-        logoutReminderTime: value("logoutReminderTime"),
-        endDayCutoffTime: value("endDayCutoffTime"),
-        ackRepeatHours: value("ackRepeatHours"),
-        ackEscalateHours: value("ackEscalateHours"),
-        ackEscalateOwnerHours: value("ackEscalateOwnerHours"),
-        overdueEscalateHours: value("overdueEscalateHours"),
-        emailDailyCapPerMember: value("emailDailyCapPerMember"),
-        workloadWarningThreshold: value("workloadWarningThreshold"),
-        quietHoursStart: value("quietHoursStart"),
-        quietHoursEnd: value("quietHoursEnd"),
-        defaultTaskReminders: readList(value("defaultTaskReminders")),
-        weeklyDigestDay: value("weeklyDigestDay"),
-        itemOverdueEscalateHours: value("itemOverdueEscalateHours"),
-        cycleDecideEscalateDays: value("cycleDecideEscalateDays"),
-        workingHoursOn: value("workingHoursOn") === "on",
-        workStartTime: value("workStartTime"),
-        workEndTime: value("workEndTime"),
-        lateGraceMinutes: value("lateGraceMinutes"),
-        earlyLeaveWaitMinutes: value("earlyLeaveWaitMinutes"),
-        approvalReminderUrgentMinutes: value("approvalReminderUrgentMinutes"),
-        approvalReminderHighTimes: formData
-          .getAll("approvalReminderHighTimes")
-          .map((time) => String(time)),
-        approvalReminderDailyTime: value("approvalReminderDailyTime"),
-      });
-      const result = await unlessSignedOut(saving);
-      if (!result) return previous;
+      const result = await answered(() =>
+        updateThresholds({
+          logoutReminderTime: value("logoutReminderTime"),
+          endDayCutoffTime: value("endDayCutoffTime"),
+          ackRepeatHours: value("ackRepeatHours"),
+          ackEscalateHours: value("ackEscalateHours"),
+          ackEscalateOwnerHours: value("ackEscalateOwnerHours"),
+          overdueEscalateHours: value("overdueEscalateHours"),
+          emailDailyCapPerMember: value("emailDailyCapPerMember"),
+          workloadWarningThreshold: value("workloadWarningThreshold"),
+          quietHoursStart: value("quietHoursStart"),
+          quietHoursEnd: value("quietHoursEnd"),
+          defaultTaskReminders: readList(value("defaultTaskReminders")),
+          weeklyDigestDay: value("weeklyDigestDay"),
+          itemOverdueEscalateHours: value("itemOverdueEscalateHours"),
+          cycleDecideEscalateDays: value("cycleDecideEscalateDays"),
+          workingHoursOn: value("workingHoursOn") === "on",
+          workStartTime: value("workStartTime"),
+          workEndTime: value("workEndTime"),
+          lateGraceMinutes: value("lateGraceMinutes"),
+          earlyLeaveWaitMinutes: value("earlyLeaveWaitMinutes"),
+          approvalReminderUrgentMinutes: value("approvalReminderUrgentMinutes"),
+          approvalReminderHighTimes: formData
+            .getAll("approvalReminderHighTimes")
+            .map((time) => String(time)),
+          approvalReminderDailyTime: value("approvalReminderDailyTime"),
+        }),
+      );
       if (result.ok) toast.success("Thresholds saved");
+      // Refused: what was typed is still unsaved, so a re-read must not replace it.
+      else onEdit();
       return result;
     },
     null,
@@ -106,6 +140,7 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
       return;
     }
     const data = new FormData(event.currentTarget);
+    onSave();
     startTransition(() => formAction(data));
   }
   const fieldErrors = error?.fieldErrors ?? {};
@@ -119,7 +154,9 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
       : undefined);
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    // Any typing, tick or choice is an edit (`onInput` for the native fields; the lists and the
+    // weekday call `onEdit` themselves).
+    <form onSubmit={submit} onInput={onEdit} noValidate className="flex flex-col gap-4">
       <FormError error={error} />
       <p className="text-muted-foreground text-sm">
         Open a group to change it. Save keeps every group&apos;s changes at once.
@@ -139,7 +176,7 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
       >
         <label
           data-slot="working-hours-switch"
-          className="border-border flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5"
+          className="border-border rounded-tile flex min-h-11 cursor-pointer items-start gap-3 border px-3 py-2.5"
         >
           <input
             type="checkbox"
@@ -323,7 +360,10 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={() => setHighTimes((times) => times.filter((_, at) => at !== index))}
+                  onClick={() => {
+                    onEdit();
+                    setHighTimes((times) => times.filter((_, at) => at !== index));
+                  }}
                   aria-label={`Remove reminder ${index + 1}`}
                 >
                   Remove
@@ -336,7 +376,10 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
               type="button"
               variant="secondary"
               className="self-start"
-              onClick={() => setHighTimes((times) => [...times, "16:00"])}
+              onClick={() => {
+                onEdit();
+                setHighTimes((times) => [...times, "16:00"]);
+              }}
             >
               Add a time
             </Button>
@@ -467,6 +510,7 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
           <ReminderRulesEditor
             draft={reminders}
             onChange={(next) => {
+              onEdit();
               setReminders(next);
               setRemindersBlocked(false);
             }}
@@ -614,7 +658,10 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
                 value={String(digestDay)}
                 onValueChange={(next) => {
                   const day = Number(next);
-                  if (isWeekdayIndex(day)) setDigestDay(day);
+                  if (isWeekdayIndex(day)) {
+                    onEdit();
+                    setDigestDay(day);
+                  }
                 }}
               >
                 <SelectTrigger
@@ -648,7 +695,7 @@ export function ThresholdsForm({ thresholds }: { thresholds: Thresholds }) {
 
       {/* P5: Save stays in reach on a laptop too, at the bottom of the window while a group's
           fields scroll under it (on a phone it is the usual bar above the bottom nav). */}
-      <StickyActions className="md:bg-background/95 md:border-border md:sticky md:bottom-0 md:z-20 md:border-t md:py-3">
+      <StickyActions className="md:bg-background/95 md:border-border soft:bottom-(--app-gap) soft:ms-auto soft:w-fit soft:rounded-full soft:border soft:border-edge soft:bg-popover soft:p-1.5 soft:shadow-floating md:sticky md:bottom-0 md:z-20 md:border-t md:py-3">
         <Button variant="primary" type="submit" pending={pending} pendingLabel="Saving…">
           Save thresholds
         </Button>
@@ -663,8 +710,8 @@ function readList(text: string): UpdateThresholdsInput["defaultTaskReminders"] {
 }
 
 /**
- * The groups open in this page view: a save re-reads the screen and re-seeds the form (keyed by the
- * saved values, 6b.17a), which must not fold the group being edited. Cleared on a full load.
+ * The groups open in this page view: a save re-reads the screen and can re-seed the form
+ * (`ThresholdsForm`, 6b.17a), which must not fold the group being edited. Cleared on a full load.
  */
 const OPEN_GROUPS = new Set<string>();
 
@@ -705,8 +752,11 @@ function ThresholdGroup({
     >
       <summary className="pressable-row focus-visible:ring-ring flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-medium">{title}</span>
-          <span className="text-muted-foreground text-sm" data-slot="threshold-summary">
+          <span className="text-name">{title}</span>
+          <span
+            className="text-muted-foreground text-(length:--fact-size) leading-(--fact-line)"
+            data-slot="threshold-summary"
+          >
             {summary}
           </span>
         </span>

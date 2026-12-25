@@ -1,14 +1,22 @@
 import { type Page } from "@playwright/test";
 
+import { addISTDays, istInstant, todayIST } from "../src/core/time";
 import { expect, test } from "./fixtures";
-
-import { hydrated, storageStateFor } from "./helpers";
+import {
+  hydrated,
+  memberIdOf,
+  removeTasksTitled,
+  rpcAs,
+  storageStateFor,
+  taskTypeId,
+  USERS,
+} from "./helpers";
 
 /**
  * The select (owner decision 2026-09-27, 3B review, ARCHITECTURE §14.1): below 768px it opens a
  * nested bottom sheet titled with the field's label (48px rows, a ✓ on the current value, a tap
  * picks and closes, swipe-down closes without a change), over a dialog as its own layer; from
- * 768px up it is a popper below the trigger at the trigger's width. The installed back order
+ * 768px up it is a popper below the trigger, at the trigger's width or as wide as its longest line. The installed back order
  * (sheet, then dialog) is in `back-gesture.spec.ts`. Opens the leave form without sending it.
  */
 test.use({ storageState: storageStateFor("staff") });
@@ -159,5 +167,47 @@ test.describe("from 768px: a popper below the trigger", () => {
     await page.getByRole("option", { name: "Half day", exact: true }).click();
     await expect(list).toBeHidden();
     await expect(trigger).toHaveText("Half day");
+  });
+
+  test("a narrow filter's list is as wide as its longest line: none breaks in two", async ({
+    page,
+  }, info) => {
+    // The owner's walk, 24 Dec 2026: "With the reviewers" and "Changes requested" stood on two lines.
+    // Without a task the page draws no filters: the person has one of the test's own.
+    const { owner, staff } = USERS;
+    const title = `Narrow filter ${info.project.name}`;
+    await removeTasksTitled(title);
+    const crew = await memberIdOf(staff.email);
+    await rpcAs(owner.email, owner.password, "task_create", {
+      title,
+      description: null,
+      task_type_id: await taskTypeId("Normal"),
+      client_id: null,
+      priority: "medium",
+      due_at: istInstant(addISTDays(todayIST(), 20), "18:00"),
+      assignee_ids: [crew],
+      primary_owner_id: crew,
+      approving_admin_id: null,
+    });
+    try {
+      await page.goto("/tasks/all");
+      await hydrated(page);
+      const filter = page.getByRole("combobox", { name: "State" });
+      await filter.click();
+      await expect(page.getByRole("option", { name: "With the reviewers" })).toBeVisible();
+      const lines = await page
+        .getByRole("option")
+        .evaluateAll((options) => options.map((option) => option.getBoundingClientRect().height));
+      expect(lines.length).toBeGreaterThan(5);
+      expect(new Set(lines.map(Math.round)).size, `one height: ${lines.join(", ")}`).toBe(1);
+      const [list, box] = [
+        (await page.locator('[data-slot="select-content"]').boundingBox())!,
+        (await page.locator('[data-slot="select-trigger"]').first().boundingBox())!,
+      ];
+      expect(list.width).toBeGreaterThanOrEqual(box.width - 1);
+      expect(list.x + list.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    } finally {
+      await removeTasksTitled(title);
+    }
   });
 });

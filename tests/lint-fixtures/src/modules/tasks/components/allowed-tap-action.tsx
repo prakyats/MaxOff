@@ -7,5 +7,5 @@ export function Taps({ id, onRead }: { id: string; onRead: typeof MarkRead }) {
   useEffect(() => {
     void fetch(`/api/tasks/${id}`);
   }, [id]);
-  return <button onClick={() => void markRead(id).then(onRead)}>Read</button>;
+  return <button onClick={() => void markRead(id).then(onRead, () => undefined)}>Read</button>;
 }

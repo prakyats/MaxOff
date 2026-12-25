@@ -47,9 +47,9 @@ From step 3 on, no deployment from before the one of step 2 may run on productio
 Rules: WORKFLOWS §5D, PERMISSIONS §1 (third column), DATA-MODEL §8c, ADR-0010 (amendment 2026-12-22, pasted links), ADR-0020 (amendment: the API key). On `uploads-one-place` and the two Google apps; it ships last.
 
 **Built**
-- `20261224130000_v55_drive_links`, pgTAP **212**: the three tables, who may paste, the copier's steps, Google's limits, the notices.
-- `20261224131000_v55_drive_links_handed_in`, pgTAP **213**: links in a version, Mark done, redo, on time and overdue, "Removed in Drive"; pgTAP **215**: the five-minute watch waits for nobody's lock.
-- `20261224132000_v55_job_runs`, pgTAP **214** (its own small commit): the three every-minute jobs say when they were called, and one that stops is told to us (WORKFLOWS §8).
+- `20261225200000_v55_drive_links`, pgTAP **212**: the three tables, who may paste, the copier's steps, Google's limits, the notices.
+- `20261225201000_v55_drive_links_handed_in`, pgTAP **213**: links in a version, Mark done, redo, on time and overdue, "Removed in Drive"; pgTAP **215**: the five-minute watch waits for nobody's lock.
+- `20261225202000_v55_job_runs`, pgTAP **214** (its own small commit): the three every-minute jobs say when they were called, and one that stops is told to us (WORKFLOWS §8).
 - `core/drive/copy.ts` (Google's side) and `pasted-link.ts` (what counts as a link); `modules/drive-links` (the every-minute job, `/api/cron/drive-copy`); `modules/handin/actions/drive-links.ts` (what a person taps).
 - `core/lib/one-truth.ts` `isTaskOverdue`: a task whose link was pasted in time isn't overdue while Google copies. Every screen and report that counts overdue goes through it or through the database's own rule; the contract test (151) holds one such task.
 - Late and overdue in three more places: the calendar (`dueLate`), the Owner's own tasks on Today, and the late report judge a task with a pasted link as every list does.
@@ -63,7 +63,7 @@ Rules: WORKFLOWS §5D, PERMISSIONS §1 (third column), DATA-MODEL §8c, ADR-0010
 - `components/use-drive-links.ts` (live), `drive-link-taps.ts` (what a tap does), `drive-link-rows.tsx` (the card), `drive-link-details.tsx` (the panel), `paste-link.tsx` (the window's third way).
 - On the page: `uploads-window.tsx` (the step), `uploads-card.tsx`, `uploads-panel.tsx`, `uploads-questions.tsx` (✕'s question), `uploads-done.tsx` (what Mark done says of a link), `page.tsx` (a link among what can be ticked to redo).
 - Both Mark done sheets ask for the late reason by `judgedAt` (`core/lib/one-truth.ts` `isLateNow`), no longer by the phone's clock alone.
-- Shared pieces: `core/ui/use-read-again.ts` (now also under the upload link), `core/ui/share-text.ts`, `core/lib/size-words.ts` `sizeOfWords`, `WorkingRow`'s own tap (`quiet-row.tsx`).
+- Shared pieces: `core/ui/use-read-every.ts` (now also under the upload link), `core/ui/share-text.ts`, `core/lib/size-words.ts` `sizeOfWords`, `WorkingRow`'s own tap (`quiet-row.tsx`).
 - **The task page's first load:** 822.4 KB of 835 on main 6886064, less than the first release's (827.6). What a tap needs loads after the page: editing the stages (`task-stages-editor.tsx`: drag, move, take out), the window, the panel with its rows (`detail-row.tsx`), the card's questions (`UploadsQuestions`), what a tap on a link does (`drive-link-taps.ts`), and their words (`drive-details.ts`, `left-out.ts`, and the upload link's `uploads/domain/panel-view.ts`, split from `card-view.ts`). A word the card shows belongs in `drive-rows.ts` or `card-view.ts`; any other in its half.
 - The guide has "Paste a Drive link" for the Owner, Admins and Crew.
 - `e2e/paste-link.spec.ts`: 24 stories against the real copier and the pretend Google: 10 at every width (1280, 375 and 430), 12 at 1280 only, 2 on phones only. It sets the organisation's one Drive connection, so it runs among `WORKING_HOURS_SPECS` (about two minutes more on each of those three shards).

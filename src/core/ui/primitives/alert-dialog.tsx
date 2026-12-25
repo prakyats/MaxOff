@@ -4,10 +4,10 @@ import * as React from "react";
 import { cn } from "cn";
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 
-import { onLayerEscape } from "@/core/ui/keyboard/layer";
+import { EscapeFromTheStart, onLayerEscape, useLayerReturnFocus } from "@/core/ui/keyboard/layer";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
 import { Button } from "@/core/ui/primitives/button";
-import { ModalOpening, useModalOpening } from "@/core/ui/primitives/modal-opening";
+import { ModalOpening, ModalSetOpen, useModalOpening } from "@/core/ui/primitives/modal-opening";
 import { MODAL_FOOTER, MODAL_HANDLE, MODAL_SURFACE } from "@/core/ui/primitives/modal-surface";
 import { useKeyboardLift } from "@/core/ui/viewport/keyboard-lift";
 
@@ -26,12 +26,14 @@ function AlertDialog({
   const opening = useModalOpening(isOpen);
   return (
     <ModalOpening.Provider value={opening}>
-      <AlertDialogPrimitive.Root
-        data-slot="alert-dialog"
-        open={isOpen}
-        onOpenChange={setOpen}
-        {...props}
-      />
+      <ModalSetOpen.Provider value={setOpen}>
+        <AlertDialogPrimitive.Root
+          data-slot="alert-dialog"
+          open={isOpen}
+          onOpenChange={setOpen}
+          {...props}
+        />
+      </ModalSetOpen.Provider>
     </ModalOpening.Provider>
   );
 }
@@ -54,7 +56,7 @@ function AlertDialogOverlay({
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"
       className={cn(
-        "data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 bg-scrim fixed inset-0 z-50 duration-100 supports-backdrop-filter:backdrop-blur-xs",
+        "data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 bg-scrim fixed inset-0 z-50 duration-100 supports-backdrop-filter:backdrop-blur-[var(--veil-blur)]",
         className,
       )}
       {...props}
@@ -68,12 +70,14 @@ function AlertDialogContent({
   children,
   ref,
   onEscapeKeyDown,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: "default" | "sm";
 }) {
   // A fresh overlay and content per opening, overlay first (`modal-opening.ts`).
   const opening = React.useContext(ModalOpening);
+  const returnFocus = useLayerReturnFocus(opening, onCloseAutoFocus);
   // Below `md` it is a bottom sheet: it ends where the on-screen keyboard begins (§14.1).
   const contentRef = useKeyboardLift(true, true, ref);
   return (
@@ -93,8 +97,11 @@ function AlertDialogContent({
         // Escape closes it as back would (ARCHITECTURE §14.3 rule 4). Focus on open is Radix's
         // own for an alert: Cancel, never the commit.
         onEscapeKeyDown={(event) => onLayerEscape(event, onEscapeKeyDown)}
+        // Closing hands focus back to what opened it (K1, `useLayerReturnFocus`).
+        onCloseAutoFocus={returnFocus}
       >
         <div data-slot="alert-dialog-handle" aria-hidden className={MODAL_HANDLE} />
+        <EscapeFromTheStart onEscapeKeyDown={onEscapeKeyDown} />
         {children}
       </AlertDialogPrimitive.Content>
     </AlertDialogPortal>

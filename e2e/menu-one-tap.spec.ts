@@ -343,3 +343,65 @@ test("from a laptop's width up a press opens the menu as it goes down", async ({
   await page.keyboard.press("Enter");
   await expect(menu(page)).toBeVisible();
 });
+
+test.describe("a ⋯ menu that leaves slowly, as on a slow machine", () => {
+  /** The menu fades out in 100 ms; on a slow machine the window it opened has the focus before that. */
+  async function slowMenus(page: Page): Promise<void> {
+    await hydrated(page);
+    await expectSettled(page);
+    await page.addStyleTag({
+      content: `[data-slot="dropdown-menu-content"][data-state="closed"] { animation-duration: 700ms !important }`,
+    });
+  }
+
+  /** The menu is gone and the focus is in `dialog`; on a laptop what is typed goes into `field`. */
+  async function keepsFocus(dialog: Locator, field: Locator, isMobile: boolean): Promise<void> {
+    const page = dialog.page();
+    await expect(dialog).toBeVisible();
+    await expect(menu(page)).toHaveCount(0);
+    expect(
+      await dialog.evaluate((window) => window.contains(document.activeElement)),
+      "the focus is in the window once the menu is gone",
+    ).toBe(true);
+    if (isMobile) return;
+    await expect(field).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("typed");
+    await expect(field).toHaveValue("typed");
+  }
+
+  test("the window it opened keeps the focus", async ({ page, isMobile }) => {
+    await page.goto(`/people/${await memberIdOf(admin.email)}`);
+    await slowMenus(page);
+    await page
+      .getByRole("button", { name: /^Actions for / })
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name: "Change sign-in email" }).click();
+    const dialog = page.getByRole("dialog", { name: /^Change the sign-in for / });
+    await keepsFocus(dialog, dialog.getByLabel("New address"), isMobile);
+  });
+
+  test("in a window: one it opened keeps the focus, a choice that opens none gives it back", async ({
+    page,
+    isMobile,
+  }, info) => {
+    const client = `Slow menu ${info.project.name}`;
+    const { project, items } = await work(client);
+    await page.goto(`${project}?item=${items[0]!}`);
+    await slowMenus(page);
+    const more = page.locator('[data-slot="item-more"]');
+
+    await more.click();
+    await page.getByRole("menuitem", { name: "Another revision round" }).click();
+    await expect(page.getByText(/^Added Revision/)).toBeVisible();
+    await expect(menu(page)).toHaveCount(0);
+    await expect(more).toBeFocused();
+
+    await more.click();
+    await page.getByRole("menuitem", { name: "Save as template" }).click();
+    const save = page.getByRole("dialog", { name: "Save as template" });
+    await keepsFocus(save, save.getByLabel("Template name"), isMobile);
+    await removeClientFixture(client);
+  });
+});

@@ -1,0 +1,692 @@
+/*
+ * Soft, the laptop's look (owner, 22 Dec 2026: dark, then "Light is right too"). Every value of it is
+ * here, and the parts read them. `data-look="soft"` on <html> (layout.tsx) switches it on.
+ *
+ * It reaches a laptop only: the layout with the side menu, and a mouse or a trackpad as the main
+ * pointer. A phone, held sideways too, a tablet and a window as narrow as a phone keep the look they
+ * have ("The phone look will stay as it is"). `soft-look.test.ts` and `soft-look.spec.ts` hold this.
+ */
+@media (width > 48rem) and (hover: hover) and (pointer: fine) {
+  html[data-look="soft"] {
+    /* Shape: small marks stay 6 px; everything a hand presses is round; a list is one soft sheet. */
+    --control-radius: 0.875rem;
+    --button-radius: 62.5rem;
+    --button-radius-sm: 62.5rem;
+    --field-radius: 0.875rem;
+    --menu-radius: 1.125rem;
+    --tile-radius: 1rem;
+    --radius: 1.5rem;
+    --card-radius-lg: 1.5rem;
+    --panel-radius: 2rem;
+
+    /*
+     * The page and its two soft lights, rose at the top left and blue at the top right. They belong to the
+     * screen, not to the page: one still layer behind everything (below). Wide and slow, with eased stops, so
+     * none has an edge; half way down the page is one even tone (owner, 24 Dec 2026: "the entire page should
+     * look even", the third one at the foot was "a distraction").
+     */
+    --background: #f2f2f6;
+    --glow-warm: rgb(255 214 210 / 0.56);
+    --glow-blue: rgb(190 204 255 / 0.56);
+    --ground:
+      radial-gradient(
+        55vw 45vh at 0 0,
+        var(--glow-warm),
+        color-mix(in srgb, var(--glow-warm) 74%, transparent) 20%,
+        color-mix(in srgb, var(--glow-warm) 42%, transparent) 42%,
+        color-mix(in srgb, var(--glow-warm) 17%, transparent) 62%,
+        color-mix(in srgb, var(--glow-warm) 5%, transparent) 80%,
+        transparent
+      ),
+      radial-gradient(
+        85vw 50vh at calc(100vw - 0.875rem) 0,
+        var(--glow-blue),
+        color-mix(in srgb, var(--glow-blue) 74%, transparent) 20%,
+        color-mix(in srgb, var(--glow-blue) 42%, transparent) 42%,
+        color-mix(in srgb, var(--glow-blue) 17%, transparent) 62%,
+        color-mix(in srgb, var(--glow-blue) 5%, transparent) 80%,
+        transparent
+      );
+    /* The blue one as it goes on under the scrollbar, right of the layer. */
+    --ground-gutter: radial-gradient(
+      85vw 50vh at 0 0,
+      var(--glow-blue),
+      color-mix(in srgb, var(--glow-blue) 74%, transparent) 20%,
+      color-mix(in srgb, var(--glow-blue) 42%, transparent) 42%,
+      color-mix(in srgb, var(--glow-blue) 17%, transparent) 62%,
+      color-mix(in srgb, var(--glow-blue) 5%, transparent) 80%,
+      transparent
+    );
+    --foreground: #1a1822;
+    --card-foreground: #1a1822;
+    --popover-foreground: #1a1822;
+    --accent-foreground: #1a1822;
+    --secondary-foreground: #1a1822;
+    --sidebar-foreground: #1b171d;
+    --sidebar-accent-foreground: #1b171d;
+    --muted-foreground: #565261;
+    --neutral: #565261;
+    --card: rgb(255 255 255 / 0.92);
+    --card-solid: #fefefe;
+    --popover: #ffffff;
+    --surface-0: #f2f2f6;
+    --surface-1: #fefefe;
+    --surface-2: #ffffff;
+    --surface-3: #ffffff;
+    --border: rgb(28 22 44 / 0.075);
+    --input: #7f7a8b;
+    /* An unticked box, "Drop to upload": 3 to 1 on every sheet and on the page, wherever a light falls. */
+    --control-border: #777283;
+    --edge: rgb(255 255 255 / 0.96);
+    --card-ring: rgb(255 255 255 / 0.95);
+    --cell: rgb(255 255 255 / 0.62);
+    --off-day: rgb(255 255 255 / 0.24);
+    --action-box: var(--card);
+    --muted: rgb(28 22 44 / 0.05);
+    --muted-solid: #f4f3f5;
+    --secondary: rgb(28 22 44 / 0.05);
+    --accent: rgb(28 22 44 / 0.05);
+    --neutral-soft: rgb(28 22 44 / 0.07);
+    /* Red words (Delete, an error): the nearest to live's red that reads at 4.5 to 1 on a light. */
+    --destructive: #b61e23;
+    --danger-soft: rgb(226 48 48 / 0.12);
+    --attention-soft: rgb(240 150 10 / 0.17);
+    --attention-mark: #cf7a00;
+    --segment: rgb(255 255 255 / 0.95);
+    --field-fill: rgb(255 255 255 / 0.7);
+    /* A button on the page is white glass with a hairline; on a sheet it is a quiet fill (below). */
+    --button-line: rgb(28 22 44 / 0.075);
+    --button-fill: rgb(255 255 255 / 0.82);
+    --button-fill-hover: #ffffff;
+    /*
+     * The menu's side is the page itself, a few notches quieter, with one fine line to the page that fades
+     * out at the top and the foot (owner, 24 Dec 2026). See-through, so both follow the page and its light.
+     */
+    --sidebar: rgb(28 22 44 / 0.032);
+    --sidebar-wash: linear-gradient(
+      transparent,
+      var(--sidebar-border) 22%,
+      var(--sidebar-border) 78%,
+      transparent
+    );
+    --sidebar-wash-size: 1px 100%;
+    --sidebar-border: rgb(28 22 44 / 0.1);
+    --sidebar-accent: rgb(255 255 255 / 0.42);
+    --today: rgb(255 255 255 / 0.96);
+    --row-unread: rgb(255 255 255 / 0.9);
+    --row-read: rgb(28 22 44 / 0.035);
+    /* The nearest green that reads at 4.5 to 1 in a label on the page itself, too. */
+    --success: #127236;
+    --success-soft: rgb(24 150 75 / 0.09);
+    --info-soft: rgb(52 96 230 / 0.12);
+    --leave-soft: rgb(255 255 255 / 0.6);
+    --leave-stripe: rgb(28 22 44 / 0.09);
+    --scrim: rgb(28 22 44 / 0.13);
+    --elevation-pill:
+      0 0 0 1px rgb(28 22 44 / 0.06), 0 1px 2px rgb(28 22 44 / 0.06),
+      0 8px 14px -8px rgb(28 22 44 / 0.32);
+    --elevation-1:
+      0 0 0 1px rgb(28 22 44 / 0.06), 0 1px 2px rgb(28 22 44 / 0.05),
+      0 12px 26px -12px rgb(28 22 44 / 0.2);
+    --elevation-2:
+      0 0 0 1px rgb(28 22 44 / 0.065), 0 2px 4px rgb(28 22 44 / 0.06),
+      0 20px 40px -14px rgb(28 22 44 / 0.28);
+    --elevation-3:
+      0 0 0 1px rgb(28 22 44 / 0.065), 0 2px 6px rgb(28 22 44 / 0.08),
+      0 34px 72px -20px rgb(28 22 44 / 0.36);
+
+    /* Room and type. */
+    --button-h: 2.25rem;
+    --button-h-sm: 2rem;
+    --button-px: 0.9375rem;
+    --field-h: 2.25rem;
+    --row-h: 3.5rem;
+    --row-h-sm: 2.875rem;
+    --name-size: 0.96875rem;
+    --name-line: 1.3125rem;
+    --name-weight: 580;
+    --fact-size: 0.84375rem;
+    --fact-line: 1.1875rem;
+    --group-size: 0.9375rem;
+    --title-size: 1.875rem;
+    --title-line: 2.25rem;
+    --title-space: -0.024em;
+    --title-weight: 650;
+    --sheet-p: 1.5rem;
+    --dialog-p: 1.25rem;
+
+    /* The frame: the bell floats 14 px off the edges, and the menu's lines keep that room to the window. */
+    --app-gap: 0.875rem;
+    --app-top-bar-h: 4.25rem;
+    --app-top-controls-w: 10rem;
+    /* A row photo is 34 px and not 28: a table with a fixed name column gives the name its room back. */
+    --photo-grow: 6px;
+    --report-name-share: 1.17fr;
+  }
+
+  html[data-look="soft"].dark {
+    --background: #09090c;
+    --glow-warm: rgb(83 36 44 / 0.2);
+    --glow-blue: rgb(36 46 98 / 0.32);
+    --foreground: #f1f1f4;
+    --card-foreground: #f1f1f4;
+    --popover-foreground: #f1f1f4;
+    --accent-foreground: #f1f1f4;
+    --secondary-foreground: #f1f1f4;
+    --sidebar-foreground: #f1f1f4;
+    --sidebar-accent-foreground: #f1f1f4;
+    /* The rows' arrows: 3 to 1. */
+    --faint: #8c8c94;
+    --muted-foreground: #c1c1c8;
+    --neutral: #c1c1c8;
+    --card: rgb(44 44 50 / 0.72);
+    --card-solid: #222227;
+    --popover: #2a2a2f;
+    --surface-0: #09090c;
+    --surface-1: #222227;
+    --surface-2: #2a2a2f;
+    --surface-3: #343439;
+    --border: rgb(255 255 255 / 0.07);
+    --input: #8a8a92;
+    --control-border: #919199;
+    --edge: rgb(255 255 255 / 0.08);
+    --cell: rgb(236 235 244 / 0.05);
+    /* The ring is outside its card: as light as an edge drawn on one. */
+    --card-ring: rgb(255 255 255 / 0.11);
+    --off-day: color-mix(in oklab, var(--muted) 50%, transparent);
+    --action-box: color-mix(in oklab, var(--muted) 50%, transparent);
+    --attention-mark: var(--attention);
+    --muted: rgb(236 235 244 / 0.07);
+    --muted-solid: #303035;
+    --secondary: rgb(236 235 244 / 0.07);
+    --accent: rgb(236 235 244 / 0.08);
+    --neutral-soft: rgb(236 235 244 / 0.1);
+    --danger: #ff9fa3;
+    --destructive: #ff9498;
+    --danger-soft: rgb(255 92 100 / 0.16);
+    --elevation-pill:
+      inset 0 1px 0 rgb(255 255 255 / 0.12), 0 1px 2px rgb(0 0 0 / 0.3),
+      0 8px 16px -10px rgb(0 0 0 / 0.6);
+    --attention-soft: rgb(255 172 64 / 0.16);
+    --segment: rgb(236 235 244 / 0.12);
+    --field-fill: rgb(236 235 244 / 0.04);
+    --button-line: rgb(255 255 255 / 0.06);
+    --button-fill: rgb(236 235 244 / 0.095);
+    --button-fill-hover: rgb(236 235 244 / 0.155);
+    --sidebar: rgb(0 0 0 / 0.24);
+    --sidebar-border: rgb(255 255 255 / 0.1);
+    --sidebar-accent: rgb(255 255 255 / 0.05);
+    --today: rgb(236 235 244 / 0.09);
+    --row-unread: rgb(236 235 244 / 0.06);
+    --row-read: transparent;
+    --leave: #c8c8ce;
+    --leave-soft: rgb(236 235 244 / 0.08);
+    --leave-stripe: rgb(255 255 255 / 0.04);
+    --scrim: rgb(5 4 10 / 0.56);
+    --elevation-1:
+      inset 0 1px 0 rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.35),
+      0 14px 30px -14px rgb(0 0 0 / 0.6);
+    --elevation-2:
+      inset 0 1px 0 rgb(255 255 255 / 0.1), 0 2px 5px rgb(0 0 0 / 0.38),
+      0 20px 44px -14px rgb(0 0 0 / 0.7);
+    --elevation-3:
+      inset 0 1px 0 rgb(255 255 255 / 0.12), 0 2px 6px rgb(0 0 0 / 0.4),
+      0 32px 72px -20px rgb(0 0 0 / 0.8);
+    --attention: #ffc670;
+    --success: #7fe0ae;
+    --success-soft: rgb(74 214 142 / 0.15);
+    --info: #aac2ff;
+    --info-soft: rgb(110 150 255 / 0.18);
+  }
+
+  /*
+   * Dark: a card is nearly solid, so it looks the same wherever it stands ("as dark as possible… even"). One
+   * inside a card, a window or a panel is a tile on it, a step lighter.
+   */
+  html[data-look="soft"].dark :where(.bg-card, .bg-popover) > * {
+    --card: rgb(236 235 244 / 0.05);
+  }
+
+  /*
+   * A title's own buttons stop short of the bell, 10 rem from the page's edge. The page is at most
+   * 80 rem wide and stands in the middle, so on a wide screen the bell is further out: the room shrinks
+   * by as much, and from about 1800 px the buttons end where the page does.
+   */
+  html[data-look="soft"] [data-slot="app-shell"] {
+    --app-top-controls-w: clamp(
+      0px,
+      10.5rem - (100vw - var(--app-sidebar-w) - var(--app-gap) - 80rem) / 2,
+      10rem
+    );
+  }
+
+  /*
+   * Light only. A sheet's edge is white, not grey (the hairline is in its shadow), and a button
+   * on a sheet is a quiet fill, because white on white has no shape. The edge comes as the value of a
+   * plain line, never as a `border-color`: so a line that says something (a red or amber side, the
+   * chosen option, today's cell, "Drop to upload") wins by its own class, and the lines inside a sheet
+   * keep theirs. A choice (a label) has a box one can see.
+   */
+  html[data-look="soft"]:not(.dark) .bg-card.border {
+    --border: var(--edge);
+  }
+  html[data-look="soft"]:not(.dark) :where(.bg-card.border > *) {
+    --border: rgb(28 22 44 / 0.06);
+  }
+  html[data-look="soft"]:not(.dark) label.bg-card.border {
+    --border: rgb(28 22 44 / 0.16);
+  }
+  html[data-look="soft"]:not(.dark) [data-slot="task-now"] {
+    border-color: var(--edge);
+  }
+  html[data-look="soft"]:not(.dark)
+    :is(
+      .bg-card,
+      .bg-popover,
+      .bg-surface-2,
+      [data-slot="top-bar-controls"],
+      [data-sonner-toaster]
+    ) {
+    --button-line: transparent;
+    --button-fill: rgb(28 22 44 / 0.06);
+    --button-fill-hover: rgb(28 22 44 / 0.1);
+  }
+
+  /* The task page's step: a sheet over the work in one column; with two sides it stands on the page. */
+  @container (width < 50rem) {
+    html[data-look="soft"]:not(.dark) [data-slot="task-now"] {
+      box-shadow: var(--elevation-1);
+      --button-line: transparent;
+      --button-fill: rgb(28 22 44 / 0.06);
+      --button-fill-hover: rgb(28 22 44 / 0.1);
+    }
+  }
+
+  /*
+   * The menu stands on its side from top to foot, 14 px off the window's edge, and its fill goes on over that
+   * room. Nothing in it is a sheet but the line one is on: that one is glass, the only raised thing. The
+   * others are quiet, and clear again under the mouse.
+   */
+  html[data-look="soft"] [data-slot="sidebar"] {
+    padding-block: calc(var(--app-gap) + 1px);
+    border-color: transparent;
+    border-left: 1px solid transparent;
+    box-shadow: calc(-1 * var(--app-gap)) 0 0 0 var(--sidebar);
+  }
+  html[data-look="soft"] [data-slot="sidebar"] :is([data-nav], [data-slot="sidebar-help"]) {
+    color: color-mix(in srgb, var(--muted-foreground) 70%, var(--foreground));
+  }
+  html[data-look="soft"] [data-slot="sidebar"] :is([data-nav], [data-slot="sidebar-help"]) svg {
+    color: color-mix(in srgb, var(--muted-foreground) 97%, var(--foreground));
+    stroke-width: 1.7;
+  }
+  html[data-look="soft"].dark [data-slot="sidebar"] :is([data-nav], [data-slot="sidebar-help"]) {
+    color: var(--muted-foreground);
+  }
+  html[data-look="soft"].dark
+    [data-slot="sidebar"]
+    :is([data-nav], [data-slot="sidebar-help"])
+    svg {
+    color: color-mix(in srgb, var(--muted-foreground) 86%, var(--background));
+  }
+  html[data-look="soft"][data-look]
+    [data-slot="sidebar"]
+    :is([data-nav]:hover, [data-nav][aria-current="page"], [data-slot="sidebar-help"]:hover),
+  html[data-look="soft"][data-look]
+    [data-slot="sidebar"]
+    :is([data-nav]:hover, [data-nav][aria-current="page"], [data-slot="sidebar-help"]:hover)
+    svg {
+    color: var(--foreground);
+  }
+  html[data-look="soft"] [data-slot="sidebar"] [data-nav][aria-current="page"] svg {
+    stroke-width: 2.1;
+  }
+  html[data-look="soft"] [data-slot="sidebar"] [data-nav][aria-current="page"] {
+    background: #ffffff;
+  }
+  html[data-look="soft"].dark [data-slot="sidebar"] [data-nav][aria-current="page"] {
+    background: linear-gradient(rgb(255 255 255 / 0.15), rgb(255 255 255 / 0.095));
+  }
+  /* With the keyboard on it the line shows its ring in place of its shadow. */
+  html[data-look="soft"] [data-slot="sidebar"] [data-nav][aria-current="page"]:not(:focus-visible) {
+    box-shadow:
+      0 0 0 1px rgb(28 22 44 / 0.06),
+      0 1px 2px rgb(28 22 44 / 0.07),
+      0 10px 20px -10px rgb(28 22 44 / 0.24);
+  }
+  html[data-look="soft"].dark
+    [data-slot="sidebar"]
+    [data-nav][aria-current="page"]:not(:focus-visible) {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.17),
+      inset 0 0 0 1px rgb(255 255 255 / 0.045),
+      0 1px 2px rgb(0 0 0 / 0.35),
+      0 10px 20px -10px rgb(0 0 0 / 0.65);
+  }
+  /* Forced colours draw every border, see-through ones too: the menu has one, to the page, the strip none. */
+  @media (forced-colors: active) {
+    html[data-look="soft"] [data-slot="top-bar"] {
+      border-bottom: 0;
+    }
+    html[data-look="soft"] [data-slot="sidebar"] {
+      border-left-color: Canvas;
+    }
+  }
+  /* The narrow menu's number stands beside its icon, not over it. */
+  html[data-look="soft"] [data-slot="sidebar"][data-state="rail"] [data-slot="nav-badge"] {
+    top: 0.1875rem;
+    right: -0.5625rem;
+    box-shadow: none;
+  }
+
+  /* A photo is one step bigger, and has no ring: the sheet under it is not one flat colour. */
+  html[data-look="soft"] [data-slot="person-avatar"] {
+    box-shadow: none;
+  }
+  html[data-look="soft"] [data-slot="avatar-stack"] > [data-slot="person-avatar"] {
+    box-shadow: 0 0 0 2px var(--card-solid);
+  }
+  html[data-look="soft"] [data-slot="person-avatar"][data-size="28"] {
+    width: 34px;
+    height: 34px;
+    font-size: 12.5px;
+  }
+
+  /*
+   * A side panel floats, as tall as what it holds, and arrives from its own edge. Here and not as
+   * `soft:` classes in `sheet.tsx`: that script loads first on almost every page (its size budget).
+   */
+  html[data-look="soft"] .soft-panel {
+    border-color: var(--edge);
+    border-radius: var(--panel-radius);
+    animation-timing-function: cubic-bezier(0.22, 0.8, 0.24, 1);
+    transition-timing-function: cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+  html[data-look="soft"] .soft-panel[data-state="open"] {
+    animation-duration: 320ms;
+    transition-duration: 320ms;
+  }
+  html[data-look="soft"] .soft-panel[data-side="right"] {
+    inset: var(--app-gap) var(--app-gap) auto auto;
+    width: 27rem;
+    max-width: calc(100vw - 2 * var(--app-gap));
+    height: auto;
+    max-height: calc(100dvh - 2 * var(--app-gap));
+    border-width: 1px;
+    border-style: solid;
+  }
+  /* A sheet at the foot is round at its head only, as the screen's edge is under it (the large chat floats). */
+  html[data-look="soft"] .soft-panel[data-side="bottom"]:not([data-slot="task-chat-enlarged"]) {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  /* Someone who asked for less motion sees a panel appear, not travel. */
+  @media (prefers-reduced-motion: reduce) {
+    html[data-look="soft"] .soft-panel {
+      --tw-enter-translate-x: 0;
+      --tw-enter-translate-y: 0;
+      --tw-exit-translate-x: 0;
+      --tw-exit-translate-y: 0;
+    }
+  }
+  /* The panel's own close button only: a page's own one inside a header stays where it is. */
+  html[data-look="soft"] .soft-panel > [data-slot="sheet-close"] {
+    top: 1rem;
+    right: 1rem;
+    background-color: var(--button-fill);
+  }
+  html[data-look="soft"] .soft-panel > [data-slot="sheet-close"]:hover {
+    background-color: var(--button-fill-hover);
+  }
+  html[data-look="soft"] [data-slot="sheet-title"] {
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: -0.025em;
+  }
+
+  /* What waits or is late says so in a coloured label, without the dot beside its words. */
+  html[data-look="soft"] [data-slot="approval-waiting"]:not([data-tone="muted"]) {
+    width: fit-content;
+    padding: 0.25rem 0.625rem;
+    border-radius: 62.5rem;
+    font-size: var(--fact-size);
+    font-weight: 500;
+  }
+  /* Among the words of a client's small line it is the small one. */
+  html[data-look="soft"]
+    [data-slot="today-client-counts"]
+    [data-slot="approval-waiting"]:not([data-tone="muted"]) {
+    padding: 0.125rem 0.5rem;
+    font-size: 0.75rem;
+  }
+  html[data-look="soft"] [data-slot="approval-waiting"][data-tone="danger"] {
+    background-color: var(--danger-soft);
+    color: var(--danger);
+  }
+  html[data-look="soft"] [data-slot="approval-waiting"][data-tone="attention"] {
+    background-color: var(--attention-soft);
+    color: var(--attention);
+  }
+  html[data-look="soft"] [data-slot="approval-waiting"]:not([data-tone="muted"]) > :first-child {
+    display: none;
+  }
+
+  /*
+   * The light belongs to the screen: one layer, as big as the window, that never moves, and everything on
+   * it is see-through. The strip under the bell is a second picture of the same light, over the page: what
+   * scrolls under it is gone, and no line shows where (owner, 24 Dec 2026). No blur: the app's only one is
+   * the veil behind an open panel or window.
+   */
+  html[data-look="soft"] body::before,
+  html[data-look="soft"] [data-slot="top-bar"]::before {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--ground) var(--background);
+    content: "";
+  }
+  html[data-look="soft"] :is([data-slot="app-shell"], [data-slot="auth-page"]) {
+    background-color: transparent;
+  }
+  /*
+   * The calendar's now line passes behind a booking's words: they carry the page's own light and the
+   * booking's tint, a hair wider than the words. The part's own ground is one colour, set on it.
+   */
+  html[data-look="soft"] [data-now-words] {
+    margin-right: -4px;
+    padding-right: 4px;
+    background:
+      linear-gradient(
+        color-mix(in srgb, var(--words-tint) 15%, transparent),
+        color-mix(in srgb, var(--words-tint) 15%, transparent)
+      ),
+      var(--ground), var(--background) !important;
+    background-attachment: fixed !important;
+    box-shadow: none !important;
+  }
+  /*
+   * As the page leaves its top, the strip's edge comes down with it from the window's own edge: nothing is
+   * ever half dim, and what is hidden cannot be pressed, for the strip takes the mouse there. It starts at
+   * the menu's side. A browser without scroll timelines shows the bell on its own sheet and no strip.
+   */
+  html[data-look="soft"] [data-slot="top-bar"]::before {
+    pointer-events: auto;
+    clip-path: inset(0 0 100% calc(var(--app-sidebar-w) + var(--app-gap)));
+    mask: linear-gradient(#000 calc(100% - 0.375rem), transparent) 0 0 / 100% var(--app-top-bar-h)
+      no-repeat;
+  }
+  @supports (animation-timeline: scroll()) {
+    html[data-look="soft"] [data-slot="top-bar"]::before {
+      animation: soft-strip linear both;
+      animation-range: 0 3rem;
+      animation-timeline: scroll(root block);
+    }
+  }
+  /*
+   * A page that gets shorter while it is scrolled (a filter, "Show fewer", a taller window) can stop
+   * scrolling at all, and the browser then keeps the strip as it was, over the title. So it is there
+   * only while the page is scrolled down.
+   */
+  @supports (container-type: scroll-state) {
+    html[data-look="soft"] {
+      container-type: scroll-state;
+    }
+    @container not scroll-state(scrollable: top) {
+      /* Said over the animation, not in its place: started anew it would come a few frames late. */
+      html[data-look="soft"] [data-slot="top-bar"]::before {
+        clip-path: inset(0 0 100% 0) !important;
+      }
+    }
+  }
+  /*
+   * Two things stick right under the strip, so no half row shows between: a table's header (`DataTable`, from
+   * `lg`), and a task's Work / Chat with its name, which is cut out of the same light.
+   */
+  @media (width >= 64rem) {
+    html[data-look="soft"]
+      [data-slot="app-shell"]:has([data-slot="data-table-header"])
+      [data-slot="top-bar"]::before {
+      mask: none;
+    }
+  }
+  html[data-look="soft"]
+    [data-slot="app-shell"]:has([data-slot="task-tabs-band"][data-stuck="true"])
+    [data-slot="top-bar"]::before {
+    mask: none;
+  }
+  html[data-look="soft"] [data-slot="task-tabs-band"][data-stuck="true"],
+  html[data-look="soft"] [data-stuck="true"] [data-slot="task-tabs-context"] {
+    border-color: transparent;
+    background: var(--ground) var(--background);
+    background-attachment: fixed;
+  }
+  @keyframes soft-strip {
+    from {
+      clip-path: inset(0 0 100% calc(var(--app-sidebar-w) + var(--app-gap)));
+      mask-position: 0 calc(-1 * var(--app-top-bar-h));
+    }
+    to {
+      clip-path: inset(
+        0 0 calc(100% - var(--app-top-bar-h)) calc(var(--app-sidebar-w) + var(--app-gap))
+      );
+      mask-position: 0 0;
+    }
+  }
+
+  /*
+   * The page's scrollbar is Soft's own: a browser paints only the flat page colour under its own one, a dark
+   * band beside the light. The page keeps that width free when it is too short to scroll, so the bell stands
+   * at one place on every page.
+   */
+  @supports selector(::-webkit-scrollbar) {
+    /* A window's and a panel's too: its scrollbar ends before the round corners. */
+    html[data-look="soft"],
+    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"]) {
+      scrollbar-color: auto;
+    }
+    html[data-look="soft"] body,
+    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"]) > * {
+      scrollbar-color: color-mix(in oklch, var(--foreground) 20%, transparent) transparent;
+    }
+    html[data-look="soft"]::-webkit-scrollbar,
+    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"])::-webkit-scrollbar {
+      width: 0.875rem;
+    }
+    html[data-look="soft"]::-webkit-scrollbar-track {
+      background: var(--ground-gutter) var(--background);
+    }
+    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"])::-webkit-scrollbar-track {
+      margin-block: var(--panel-radius);
+      background: transparent;
+    }
+    html[data-look="soft"]::-webkit-scrollbar-thumb,
+    html[data-look="soft"] :is([role="dialog"], [role="alertdialog"])::-webkit-scrollbar-thumb {
+      border: 0.25rem solid transparent;
+      border-radius: 62.5rem;
+      background: color-mix(in oklch, var(--foreground) 24%, transparent) padding-box;
+    }
+    html[data-look="soft"]::-webkit-scrollbar-thumb:hover,
+    html[data-look="soft"]
+      :is([role="dialog"], [role="alertdialog"])::-webkit-scrollbar-thumb:hover {
+      background-color: color-mix(in oklch, var(--foreground) 40%, transparent);
+    }
+    html[data-look="soft"] [data-slot="app-shell"] {
+      width: calc(100vw - 0.875rem);
+    }
+  }
+
+  /*
+   * With the keyboard, what takes the focus stops clear of what floats at the foot too: a save bar, a
+   * window's buttons (globals.css keeps the room at the head). Only the keyboard's focus: a press never
+   * moves the page.
+   */
+  html[data-look="soft"] [data-slot="app-shell"] main :focus-visible {
+    scroll-margin-bottom: 5rem;
+  }
+  html[data-look="soft"]
+    [data-slot="dialog-content"]
+    :focus-visible:not([data-slot="dialog-footer"] *) {
+    scroll-margin-bottom: 4.5rem;
+  }
+
+  /* "Jump to latest" floats over the messages, so it stays solid under the pointer too. */
+  html[data-look="soft"] [data-slot="chat-jump"]:hover {
+    background-color: color-mix(in oklab, var(--surface-3) 91%, var(--foreground));
+  }
+
+  /* Today's row in the Week lies on a sheet that is white already in light: a breath of ink marks it. */
+  html[data-look="soft"]:not(.dark) [data-slot="calendar-week-row"] {
+    --today: rgb(28 22 44 / 0.045);
+  }
+
+  /* A locked field stands back behind the ones that can be filled in. */
+  html[data-look="soft"] :is([data-slot="input"], [data-slot="textarea"]):disabled {
+    background-color: var(--muted);
+  }
+
+  /* The message's Undo is a button like the others. */
+  html[data-look="soft"] [data-sonner-toaster] [data-sonner-toast] [data-button] {
+    height: 2rem;
+    padding-inline: 0.875rem;
+    border-radius: var(--button-radius);
+  }
+
+  /* Someone who asked their computer for less: solid sheets, or a clear edge on every one. */
+  @media (prefers-reduced-transparency: reduce) {
+    html[data-look="soft"],
+    html[data-look="soft"].dark {
+      --ground: none;
+      --card: var(--card-solid);
+      --veil-blur: 0px;
+    }
+  }
+  @media (prefers-contrast: more) {
+    html[data-look="soft"],
+    html[data-look="soft"].dark {
+      --ground: none;
+      --sidebar-wash: linear-gradient(var(--sidebar-border), var(--sidebar-border));
+      --card: var(--card-solid);
+      --border: var(--control-border);
+      --edge: var(--control-border);
+      --card-ring: var(--control-border);
+      --button-line: var(--control-border);
+      --sidebar-border: var(--control-border);
+    }
+    /* The light sheets take a button's line away (above); here it comes back. */
+    html[data-look="soft"]:not(.dark)
+      :is(
+        label.bg-card.border,
+        .bg-card.border > *,
+        .bg-card,
+        .bg-popover,
+        .bg-surface-2,
+        [data-slot="top-bar-controls"],
+        [data-slot="task-now"],
+        [data-sonner-toaster]
+      ) {
+      --border: var(--control-border);
+      --button-line: var(--control-border);
+    }
+  }
+}

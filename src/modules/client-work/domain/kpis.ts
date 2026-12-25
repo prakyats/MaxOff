@@ -77,12 +77,14 @@ function median(values: readonly number[]): number {
 /**
  * **Where items sit longest**: the open items grouped by their first unticked stage (the item's
  * own active stages in order, amendment D2), each with its count and the median days waiting
- * there (since the previous stage's tick, or the cycle's start; a one-time cycle's start is its
- * creation). Items with no stages, or with every stage ticked, are left out. Grouped by the
+ * there: since the previous stage's tick; with none, since the cycle's start or since it was made,
+ * whichever is later (owner, 24 Dec 2026: work added later in a month; the rule of "stuck",
+ * `v425_stuck_from_its_own_day`). A deliverable carried on from an earlier cycle was made there, so the
+ * cycle's start counts; a one-time cycle has none, so its making. Items with no stages, or with every stage ticked, are left out. Grouped by the
  * stage's name. Longest wait first.
  */
 export function sitLongest(input: {
-  items: readonly Pick<Item, "id" | "cycleId" | "state" | "createdAt">[];
+  items: readonly Pick<Item, "id" | "cycleId" | "state" | "createdAt" | "carriedFromItemId">[];
   stages: readonly ItemStage[];
   cycles: readonly Pick<Cycle, "id" | "periodStart">[];
   now: Date;
@@ -100,11 +102,15 @@ export function sitLongest(input: {
     if (!stage) continue;
     const previous = index > 0 ? (stages[index - 1]?.doneAt ?? undefined) : undefined;
     const periodStart = startOf.get(item.cycleId);
+    const made = Date.parse(item.createdAt);
+    const start = periodStart ? istDayStart(periodStart).getTime() : null;
     const since = previous
       ? Date.parse(previous)
-      : periodStart
-        ? istDayStart(periodStart).getTime()
-        : Date.parse(item.createdAt);
+      : start === null
+        ? made
+        : item.carriedFromItemId === null
+          ? Math.max(start, made)
+          : start;
     const days = Math.max(0, (input.now.getTime() - since) / DAY_MS);
     // A stage in a named group is its own row (6b): the same name in two groups is two rows. In
     // this sentence the group goes in brackets, "Collect info (Edit stage)": its "·" already

@@ -1,14 +1,20 @@
 import { type Locator, type Page, type Route } from "@playwright/test";
 
+import { systemClock } from "../src/core/time";
 import { expect, test } from "./fixtures";
-
 import {
   expectSettled,
   hydrated,
+  memberIdOf,
   pageHeader,
   pageLive,
+  removeTasksTitled,
+  rpcAs,
   runInstalled,
   storageStateFor,
+  taskTypeId,
+  taskView,
+  USERS,
 } from "./helpers";
 
 /**
@@ -466,6 +472,9 @@ const OPENERS: { role: "staff" | "admin"; path: string; mark: string; dialog: st
   // In the page header's actions (the advisor's narrow exception to NEVER_HELD, 2 Dec 2026).
   { role: "staff", path: "/leave", mark: "request-leave", dialog: '[role="dialog"]' },
   { role: "admin", path: "/tasks", mark: "new-task", dialog: '[data-slot="task-form-dialog"]' },
+  // v7.0: the phone's More and Me's Sign out were lost too (found by the calm Approvals' builder).
+  { role: "admin", path: "/today", mark: "more", dialog: '[data-slot="more-sheet"]' },
+  { role: "staff", path: "/me", mark: "sign-out", dialog: '[role="alertdialog"]' },
 ];
 
 for (const role of ["staff", "admin"] as const) {
@@ -492,12 +501,19 @@ for (const role of ["staff", "admin"] as const) {
     }
 
     for (const { path, mark, dialog } of OPENERS.filter((opener) => opener.role === role)) {
-      test(`"${mark}": tapped before hydration, its dialog still opens`, async ({ page }) => {
+      test(`"${mark}": tapped before hydration, its dialog still opens`, async ({
+        page,
+        isMobile,
+      }) => {
+        test.skip(mark === "more" && !isMobile, "the phone's bar");
         const release = await beforeHydration(page, path);
         // By its mark, not its role: once the dialog is open the page behind it leaves the tree.
         const opener = page.locator(`[data-hold-tap^="${mark.split(":")[0]}"]:visible`).first();
         await expect(opener).toBeVisible();
         await expect(opener, "the tap lands before hydration").not.toHaveAttribute("data-live");
+        // Clear of what floats at the window's foot, as a person scrolls to it: Me's Sign out starts under the
+        // notifications bar in a low window, and a tap there is the bar's.
+        await opener.evaluate((element) => element.scrollIntoView({ block: "center" }));
         const box = await opener.boundingBox();
         if (!box) throw new Error("the opener is not on screen");
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -505,5 +521,40 @@ for (const role of ["staff", "admin"] as const) {
         await expect(page.locator(dialog), "the held tap opened it").toBeVisible();
       });
     }
+
+    if (role === "staff")
+      test("a task's views: tapped before hydration, the view still changes", async ({
+        page,
+      }, info) => {
+        const title = `First tap on a view ${info.project.name}.`;
+        await removeTasksTitled(title);
+        const staff = await memberIdOf(USERS.staff.email);
+        const id = await rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
+          title,
+          description: null,
+          task_type_id: await taskTypeId("Normal"),
+          client_id: null,
+          priority: "medium",
+          due_at: new Date(systemClock().getTime() + 2 * 60 * 60 * 1000).toISOString(),
+          assignee_ids: [staff],
+          primary_owner_id: staff,
+          approving_admin_id: null,
+          stages: [],
+        });
+        try {
+          const release = await beforeHydration(page, `/tasks/${id}`);
+          // The phone's bar, or the switch over a laptop's right side.
+          const tab = taskView(page, "details");
+          await expect(tab).toBeVisible();
+          await expect(tab, "the tap lands before hydration").not.toHaveAttribute("data-live");
+          const box = await tab.boundingBox();
+          if (!box) throw new Error("the view's tab is not on screen");
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+          await release();
+          await expect(tab, "the held tap chose the view").toHaveAttribute("aria-current", "true");
+        } finally {
+          await removeTasksTitled(title);
+        }
+      });
   });
 }

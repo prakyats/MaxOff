@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "App speed" };
 
 /**
  * App speed (owner 23 Dec 2026): how fast each screen opens on the team's phones, the answer first. The
- * Owner's (`reports.all`; the one read, `app_speed()`, refuses anyone else too).
+ * Owner's (`reports.all`; the one read, `app_speed_recent()`, refuses anyone else too).
  */
 export default async function AppSpeedPage() {
   const read = getAppSpeed();

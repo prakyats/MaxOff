@@ -52,7 +52,7 @@ export function InviteLinkDialog({
         ) : (
           <div className="flex flex-col gap-2" aria-busy>
             <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-(--field-h) w-full" />
           </div>
         )}
         <DialogFooter>

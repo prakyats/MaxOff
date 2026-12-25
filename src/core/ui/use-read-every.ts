@@ -8,7 +8,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
  * so nothing runs. The next wait starts when the last answer is in, so a slow line is never asked twice. Back on
  * screen it is read at once when its time has come meanwhile. A `root` that holds nothing: wherever the page is.
  */
-export function useReadAgain(
+export function useReadEvery(
   root: RefObject<HTMLElement | null>,
   every: number | null,
   reread: () => Promise<unknown>,

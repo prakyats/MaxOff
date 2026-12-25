@@ -923,7 +923,7 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
   {
     id: "staff/me-notifications",
     path: "/me",
-    highlight: (page) => slot(page, "push-device-row"),
+    highlight: (page) => slot(page, "me-notifications"),
     crop: main,
     alt: "Me, with the Notifications row highlighted.",
   },

@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { answered } from "@/core/ui/action/answered";
 import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { DetailRow, RowTile } from "@/core/ui/composites/detail-row";
 import { OpenElsewhere, WholeName } from "@/core/ui/composites/quiet-row";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { Button } from "@/core/ui/primitives/button";
 import { shareOrCopy } from "@/core/ui/share-text";
-import { toastThrown } from "@/core/ui/toast";
+import { toastResult } from "@/core/ui/toast";
 
 import { driveLinkNotCopied } from "../actions/drive-links";
 import {
@@ -199,7 +200,7 @@ export function LinkActs({
             key={act}
             href="/settings/drive"
             data-slot="uploads-drive-reconnect"
-            className="text-foreground inline-flex min-h-11 items-center rounded-sm text-sm font-medium underline underline-offset-4 md:min-h-8"
+            className="text-foreground inline-flex min-h-11 items-center rounded-sm text-sm font-medium underline underline-offset-4 md:min-h-(--button-h)"
           >
             Reconnect
           </OverlayLink>
@@ -208,7 +209,7 @@ export function LinkActs({
             key={act}
             type="button"
             variant="secondary"
-            className="h-11 md:h-8"
+            className="h-11 md:h-(--button-h)"
             data-slot={`uploads-drive-${act}`}
             aria-label={`${ACT_WORDS[act]}: ${linkName(link)}`}
             pending={busy && (act === "check" || act === "again")}
@@ -240,13 +241,9 @@ export function NotCopiedList({ link, lead = null }: { link: DriveLink; lead?: s
   const mayAsk = link.filesRefused > 0 && link.canListNotCopied;
   async function load() {
     setItems("loading");
-    try {
-      const read = await driveLinkNotCopied({ linkId: link.id });
-      setItems(read.ok ? read.data : "failed");
-    } catch (error) {
-      setItems("failed");
-      toastThrown(error);
-    }
+    const read = await answered(() => driveLinkNotCopied({ linkId: link.id }));
+    setItems(read.ok ? read.data : "failed");
+    toastResult(read);
   }
   const listed = Array.isArray(items) ? items : null;
   return (
@@ -261,7 +258,7 @@ export function NotCopiedList({ link, lead = null }: { link: DriveLink; lead?: s
               aria-label={items === null ? `See which: ${linkName(link)}` : undefined}
               disabled={items === "loading"}
               onClick={() => void load()}
-              className="pressable text-muted-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 md:min-h-8"
+              className="pressable text-muted-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 md:min-h-(--button-h)"
             >
               {items === "loading" ? "Loading…" : items === "failed" ? "Try again" : "See which"}
             </button>
@@ -346,7 +343,7 @@ export function LeftOutLinks({
             link.canRetry ? (
               <Button
                 variant="secondary"
-                className="h-11 md:h-8"
+                className="h-11 md:h-(--button-h)"
                 data-slot="uploads-finish-link-cleanup"
                 aria-label={`Try again: ${name}`}
                 pending={busy}
@@ -358,7 +355,7 @@ export function LeftOutLinks({
             ) : link.canPutBack ? (
               <Button
                 variant="secondary"
-                className="h-11 md:h-8"
+                className="h-11 md:h-(--button-h)"
                 data-slot="uploads-put-back-link"
                 aria-label={`Put back ${name}`}
                 pending={busy}

@@ -1,7 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+
+import { useOwnReread } from "@/core/ui/navigation/own-reread";
 
 import { taskReads } from "./task-reads";
 
@@ -11,9 +12,9 @@ import { taskReads } from "./task-reads";
  * `renderId` names this drawing of the list (one per server render).
  */
 export function TasksFreshOnReturn({ renderId }: { renderId: string }): null {
-  const router = useRouter();
+  const reread = useOwnReread();
   useEffect(() => {
-    if (taskReads.staleSinceDrawn(renderId)) router.refresh();
-  }, [renderId, router]);
+    if (taskReads.staleSinceDrawn(renderId)) reread();
+  }, [renderId, reread]);
   return null;
 }

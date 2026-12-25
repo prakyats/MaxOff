@@ -329,6 +329,15 @@ export async function acceptFixtureInvite(
   await rpcAs(email, password, "member_accept_invite", {});
 }
 
+/** Removes the authenticator apps a spec set up for somebody (two-step sign-in, v7.5). */
+export async function removeAuthenticators(userId: string): Promise<void> {
+  const factors = (await serviceAuth(`users/${userId}/factors`, { method: "GET" })) as
+    { id: string }[] | null;
+  for (const { id } of factors ?? []) {
+    await serviceAuth(`users/${userId}/factors/${id}`, { method: "DELETE" });
+  }
+}
+
 /** Puts a fixture person's password back after a spec changed it. */
 export async function setPasswordFor(userId: string, password: string): Promise<void> {
   await serviceAuth(`users/${userId}`, { method: "PUT", body: JSON.stringify({ password }) });
@@ -399,6 +408,8 @@ export async function resetAttendanceAndLeave(memberId: string): Promise<void> {
   await serviceRest(`extra_work_notes?member_id=eq.${memberId}`, { method: "DELETE" });
   // v1.9 W4: early-leave requests point at the person's days.
   await serviceRest(`early_leave_requests?member_id=eq.${memberId}`, { method: "DELETE" });
+  // v7.2: a Stay until set ahead points at the day it was used on.
+  await serviceRest(`attendance_stay_plans?member_id=eq.${memberId}`, { method: "DELETE" });
   const days = await serviceSelect<{ id: string }>(
     `attendance_days?member_id=eq.${memberId}&select=id`,
   );
@@ -489,8 +500,8 @@ export async function resetAttendanceAndLeaveOf(email: string): Promise<void> {
   await resetAttendanceAndLeave((member as { id: string }).id);
 }
 
-/** The local stack's Mailpit (config.toml `[local_smtp]`, port 54324). */
-const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+/** The local stack's Mailpit (config.toml `[local_smtp]`, port 24324). */
+const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:24324";
 
 type MailpitSearch = { messages: Array<{ ID: string; Created: string }> };
 type MailpitMessage = { HTML: string; Text: string };
@@ -773,8 +784,104 @@ export async function calendarReady(page: Page): Promise<void> {
   await expect(page.locator("[data-people-part]:not([data-live])")).toHaveCount(0);
 }
 
+/** Me's "Your profile" (v7.5): the sheet its first row opens, with Edit profile and the photo. */
+export async function openMyProfile(page: Page): Promise<Locator> {
+  await hydrated(page);
+  await page.locator('[data-slot="me-identity"]').click();
+  const sheet = page.getByRole("dialog", { name: "Your profile" });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Me's Notifications sheet (v7.5): this device, the member's devices and the test. */
+export async function openMyNotifications(page: Page): Promise<Locator> {
+  await hydrated(page);
+  await page.locator('[data-slot="me-notifications"]').click();
+  const sheet = page.getByRole("dialog", { name: "Notifications" });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
 export async function hydrated(page: Page): Promise<void> {
   await expect(page.locator("html")).toHaveAttribute("data-chrome", /.+/);
+}
+
+/** The app going to the background and coming back: `visibilitychange`, as a phone fires it. */
+export async function hideAndShow(page: Page): Promise<void> {
+  for (const state of ["hidden", "visible"] as const) {
+    await page.evaluate((visibility) => {
+      Object.defineProperty(document, "visibilityState", {
+        value: visibility,
+        configurable: true,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+  }
+}
+
+/**
+ * Nobody else's change reaches this page by itself: its live updates connect, and nothing comes. For
+ * a check that holds or counts a screen's own requests: a notification to the same person, from
+ * whatever runs beside it, would read the screen again. Before `page.goto`.
+ */
+export async function withoutLiveUpdates(page: Page): Promise<void> {
+  await page.routeWebSocket(/\/realtime\/v1\/websocket/, () => {});
+}
+
+/**
+ * The first request that `match` picks, once it is over and answered with 200. Under either name: Chrome 153, CI's
+ * own, reports most prefetch answers the page has read to their end as aborted, and
+ * `response.finished()` never returns for those.
+ */
+export async function requestOver(page: Page, match: (request: Request) => boolean) {
+  const request = await new Promise<Request>((resolve) => {
+    const over = (each: Request) => {
+      if (match(each)) resolve(each);
+    };
+    page.on("requestfinished", over);
+    page.on("requestfailed", over);
+  });
+  expect((await request.response())?.status(), request.url()).toBe(200);
+}
+
+/** The router asking for a screen itself, not ahead of a tap. */
+export function asksForScreen(request: Request, path: string): boolean {
+  const headers = request.headers();
+  return (
+    headers["rsc"] === "1" &&
+    !headers["next-router-prefetch"] &&
+    new URL(request.url()).pathname === path
+  );
+}
+
+/**
+ * The app put away and opened again more than 30 s later: the screen is read again, and the router
+ * forgets every other one it kept (as it does when anything is saved). The page's clock must be
+ * installed (`page.clock.install()`).
+ */
+export async function awayAndBack(page: Page): Promise<void> {
+  const path = new URL(page.url()).pathname;
+  const read = requestOver(page, (request) => asksForScreen(request, path));
+  await page.clock.fastForward(31_000);
+  await hideAndShow(page);
+  await read;
+  await page.waitForLoadState("networkidle");
+}
+
+/** Holds the next fetch of a screen (`asksForScreen`) until `release()`. */
+export async function holdScreenOnce(page: Page, path: string) {
+  let held: Route | null = null;
+  await page.route("**/*", (route) => {
+    if (held !== null || !asksForScreen(route.request(), path)) return route.fallback();
+    held = route;
+    return undefined;
+  });
+  return {
+    asked: () => held !== null,
+    release: async () => {
+      await held?.fallback();
+    },
+  };
 }
 
 /** A task's Uploads place is hydrated (v5.5): its button and its hidden pickers answer from here. */
@@ -957,6 +1064,56 @@ export async function expectBackStack(page: Page, steps: readonly BackStep[]): P
 }
 
 /**
+ * The page's own history entry is on top: every layer that closed took its own with it, so the next
+ * back leaves the page (ARCHITECTURE §14.2 a). Waits for the last step back to land.
+ */
+export async function expectPageOnTop(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => (history.state as Record<string, unknown> | null)?.maxoffOverlay ?? null,
+        ),
+      { message: "no closed layer's entry is left on top of the page" },
+    )
+    .toBeNull();
+}
+
+/**
+ * The app's own step back (a closed layer's entry, ARCHITECTURE §14.2 a) lands late, as on a busy
+ * phone: the next one after `hold()` waits for the tap that follows, and lands once that tap has been
+ * answered (or on `release()`). Set up before the first `goto`; `landed()` waits for it.
+ */
+export async function lateStepBack(page: Page) {
+  await page.addInitScript(() => {
+    const go = history.go.bind(history);
+    const step = { held: false, asked: 0, onItsWay: false, release: () => {} };
+    Object.assign(window, { __lateStep: step });
+    history.go = (by = 0) => {
+      if (!step.held) return go(by);
+      step.held = false;
+      step.asked = by;
+    };
+    history.back = () => history.go(-1);
+    step.release = () => {
+      const by = step.asked;
+      if (by === 0) return;
+      step.asked = 0;
+      setTimeout(() => {
+        window.addEventListener("popstate", () => (step.onItsWay = false), { once: true });
+        go(by);
+      }, 30);
+    };
+    window.addEventListener("click", step.release, { capture: true });
+  });
+  return {
+    hold: () => page.evaluate("Object.assign(window.__lateStep, { held: true, onItsWay: true })"),
+    release: () => page.evaluate("window.__lateStep.release()"),
+    landed: () => page.waitForFunction("!window.__lateStep.onItsWay"),
+  };
+}
+
+/**
  * Removes custom field definitions a spec adds, by key (3.2), so it re-runs on a database an
  * earlier run used. The audit rows about them stay, as history should.
  */
@@ -1028,6 +1185,12 @@ export async function removeClientFixture(name: string): Promise<void> {
   }
 }
 
+/** A 2×2 PNG (red): a real image to decode and preview, small enough to go up in one PUT. */
+export const RED_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DwHwyBBAMDABbdBP38ONcyAAAAAElFTkSuQmCC",
+  "base64",
+);
+
 /** The seeded member's id for an email, through the service role (fixtures only). */
 export async function memberIdOf(email: string): Promise<string> {
   const rows = await serviceSelect<{ id: string }>(
@@ -1060,11 +1223,34 @@ export async function dockTop(page: Page): Promise<number> {
 export async function animationsSettled(page: Page): Promise<void> {
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => {
+      // One that follows the page's scroll, not the clock, has no end to wait for (Soft's fade
+      // under the bell).
+      if (animation.timeline !== document.timeline) return true;
       const iterations = animation.effect?.getComputedTiming().iterations;
       return iterations === Infinity || animation.playState !== "running";
     }),
   );
 }
+
+/** Whether this window has Soft, the laptop's look (ADR-0021): there the menu and the bell float. */
+export const inSoft = (page: Page): Promise<boolean> =>
+  page.evaluate(
+    () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-gap")) > 0,
+  );
+
+/**
+ * What a quiet button's fill draws as on this spot: nothing in the look phones and tablets have,
+ * a light see-through fill in the laptop's (Soft, ADR-0021). Never the solid of a commit.
+ */
+export const quietFill = (button: Locator): Promise<string> =>
+  button.evaluate((element) => {
+    const probe = document.createElement("span");
+    probe.style.backgroundColor = "var(--button-fill)";
+    element.parentElement?.append(probe);
+    const fill = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return fill;
+  });
 
 /** Where the page is scrolled to, once it has stood still for ten frames. */
 export const scrollPlace = (page: Page): Promise<number> =>
@@ -1101,6 +1287,18 @@ export async function scrollByHand(page: Page, target: Locator): Promise<number>
     if (now === at) return at;
     at = now;
   }
+}
+
+/**
+ * What a person touches at the middle of `target`: the role of the layer on top there ("dialog",
+ * "alertdialog"), or null when the page, or a band over it, is.
+ */
+export async function layerAtCentre(target: Locator): Promise<string | null> {
+  return target.evaluate((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const top = document.elementFromPoint(x + width / 2, y + height / 2);
+    return top?.closest('[role="dialog"], [role="alertdialog"]')?.getAttribute("role") ?? null;
+  });
 }
 
 /**
@@ -1336,6 +1534,7 @@ export async function holdReads(
   path: string,
   session: string,
   answer: "wait" | "jwt-expired" = "wait",
+  options: { afterWrite?: boolean } = {},
 ): Promise<{ caught: () => boolean; release: () => void; active: () => Promise<number> }> {
   let caught = false;
   const request = httpRequest(`${HOLD_PROXY_URL}/__hold`, {
@@ -1362,7 +1561,7 @@ export async function holdReads(
         }
       });
     });
-    request.end(JSON.stringify({ path, session, answer }));
+    request.end(JSON.stringify({ path, session, answer, afterWrite: options.afterWrite === true }));
   });
   return {
     caught: () => caught,
@@ -1994,4 +2193,51 @@ export async function revenueMonthsClient(name: string): Promise<void> {
     await serviceUpdate(`item_billing?item_id=eq.${item.id}`, { added: false });
     end = addISTDays(start, -1);
   }
+}
+
+/**
+ * Loses the one code file that holds `mark` on its way to the page, until told otherwise: what a tap meets
+ * when the connection dropped after the page. Needs `serviceWorkers: "block"`: the app's own service worker
+ * answers for its code past a route.
+ */
+export async function loseCode(page: Page, mark: string) {
+  let lose = true;
+  let lost = 0;
+  await page.route(/\/_next\/static\/chunks\/[^?]*\.js(\?|$)/, async (route) => {
+    const answer = await route.fetch();
+    if (!lose || !(await answer.text()).includes(mark)) return route.fulfill({ response: answer });
+    lost += 1;
+    return route.abort();
+  });
+  return {
+    /** Asked for and lost at least once. */
+    asked: () =>
+      expect.poll(() => lost, { message: "asked for after the page" }).toBeGreaterThan(0),
+    /** The connection is back. */
+    arrive: () => {
+      lose = false;
+    },
+  };
+}
+
+type Clip = { x: number; y: number; width: number; height: number };
+/** A picture of the window, or a part of it, as red, green and blue, read in the page itself (no image library). */
+export async function pixels(page: Page, clip?: Clip): Promise<Uint8Array> {
+  const png = (await page.screenshot({ animations: "allow", ...(clip && { clip }) })).toString(
+    "base64",
+  );
+  const read = await page.evaluate(async (png) => {
+    const image = await createImageBitmap(
+      await (await fetch(`data:image/png;base64,${png}`)).blob(),
+    );
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const draw = canvas.getContext("2d")!;
+    draw.drawImage(image, 0, 0);
+    const { data } = draw.getImageData(0, 0, image.width, image.height);
+    let text = "";
+    for (let at = 0; at < data.length; at += 4)
+      text += String.fromCharCode(data[at]!, data[at + 1]!, data[at + 2]!);
+    return btoa(text);
+  }, png);
+  return new Uint8Array(Buffer.from(read, "base64"));
 }

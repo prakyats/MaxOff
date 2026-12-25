@@ -7,7 +7,7 @@ project_id = "maxoff"
 [api]
 enabled = true
 # Port to use for the API URL.
-port = 54321
+port = 24321
 # Schemas to expose in your API. Tables, views and stored procedures in this schema will get API
 # endpoints. `public` and `graphql_public` schemas are included by default.
 schemas = ["public", "graphql_public"]
@@ -31,9 +31,9 @@ enabled = false
 
 [db]
 # Port to use for the local database URL.
-port = 54322
+port = 24322
 # Port used by db diff command to initialize the shadow database.
-shadow_port = 54320
+shadow_port = 24320
 # Maximum amount of time to wait for health check when starting the local database.
 health_timeout = "2m"
 # The database major version to use. This has to be the same as your remote database's. Run `SHOW
@@ -43,7 +43,7 @@ major_version = 17
 [db.pooler]
 enabled = false
 # Port to use for the local connection pooler.
-port = 54329
+port = 24329
 # Specifies when a server connection can be reused by other clients.
 # Configure one of the supported pooler modes: `transaction`, `session`.
 pool_mode = "transaction"
@@ -93,7 +93,7 @@ enabled = true
 [studio]
 enabled = true
 # Port to use for Supabase Studio.
-port = 54323
+port = 24323
 # External URL of the API server that frontend connects to.
 api_url = "http://127.0.0.1"
 # OpenAI API Key to use for Supabase AI in the Supabase Studio.
@@ -104,10 +104,10 @@ openai_api_key = "env(OPENAI_API_KEY)"
 [local_smtp]
 enabled = true
 # Port to use for the email testing server web interface.
-port = 54324
+port = 24324
 # Uncomment to expose additional ports for testing user applications that send emails.
-# smtp_port = 54325
-# pop3_port = 54326
+# smtp_port = 24325
+# pop3_port = 24326
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
@@ -259,7 +259,7 @@ otp_expiry = 86400
 # sender_name = "Admin"
 
 # Auth links go through the token-hash route `/auth/confirm` (ADR-0012), so every template
-# must build that URL. Locally the mail lands in Mailpit (port 54324); the hosted projects carry
+# must build that URL. Locally the mail lands in Mailpit (port 24324); the hosted projects carry
 # the same template text (README → "Hosted auth settings"). There is no invite template: the
 # app builds the invite link itself (generateLink) and sends the email through core/notifications
 # (task 1.3, ADR-0012 amendment), so GoTrue never mails an invite.
@@ -317,10 +317,11 @@ auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
 # Control how many MFA factors can be enrolled at once per user.
 max_enrolled_factors = 10
 
-# Control MFA via App Authenticator (TOTP)
+# Control MFA via App Authenticator (TOTP): two-step sign-in (v7.5, ADR-0019). The hosted projects have it on in
+# the dashboard (docs/runbooks/two-step-sign-in.md).
 [auth.mfa.totp]
-enroll_enabled = false
-verify_enabled = false
+enroll_enabled = true
+verify_enabled = true
 
 # Configure MFA via Phone Messaging
 [auth.mfa.phone]
@@ -408,7 +409,7 @@ deno_version = 2
 # MaxOff: analytics is off to keep the local Docker stack light.
 [analytics]
 enabled = false
-port = 54327
+port = 24327
 # Configure one of the supported backends: `postgres`, `bigquery`.
 backend = "postgres"
 

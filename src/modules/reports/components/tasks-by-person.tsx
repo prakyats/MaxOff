@@ -30,11 +30,12 @@ import { ReportHeading } from "./owner-reports";
 /**
  * The row's columns, by the block's own width and not the window's (at 820 px they left the names no
  * room, 23 Dec 2026; v3.15 T1, owner 10 Dec 2026: short, plain, single-line headers):
- * person, Done, Open, Overdue, Sent back, First handed in, Noted within. The person column stays
- * 155 px (owner's re-check, 8 Dec 2026).
+ * person, Done, Open, Overdue, Sent back, First handed in, Noted within. The person column is at least
+ * 155 px (owner's re-check, 8 Dec 2026) and shares the room Done leaves, so a name is whole (24 Dec 2026:
+ * names were cut beside an empty stretch of Done); a longer one takes a second line.
  */
 const COLS =
-  "@3xl:grid @3xl:grid-cols-[minmax(0,155px)_minmax(0,1fr)_64px_72px_80px_112px_96px_16px] @3xl:items-center @3xl:gap-4";
+  "@3xl:grid @3xl:grid-cols-[minmax(calc(155px+var(--photo-grow)),var(--report-name-share))_minmax(0,1fr)_64px_72px_80px_112px_96px_16px] @3xl:items-center @3xl:gap-4";
 const ROW_CLASS = cn(
   "flex min-h-14 min-w-0 flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0 @3xl:px-5 @3xl:py-2.5",
   COLS,
@@ -194,7 +195,7 @@ function PersonRow({
           size={28}
         />
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium" data-slot="person-name">
+          <span className="block text-sm font-medium wrap-break-word" data-slot="person-name">
             {row.fullName}
           </span>
           {look?.roleLine ? (
@@ -213,7 +214,7 @@ function PersonRow({
       <span className="hidden min-w-0 items-baseline gap-2 text-sm @3xl:flex">
         <b className="font-semibold">{row.ownedCompleted}</b>
         {row.ownedCompleted > 0 ? (
-          <small className="text-muted-foreground hidden truncate text-xs xl:inline">
+          <small className="text-muted-foreground hidden text-xs xl:inline">
             {row.onTime} on time · {late} late
             {row.helped > 0 ? ` · +${row.helped} helped` : ""}
           </small>
@@ -251,7 +252,7 @@ function PersonRow({
         </>
       ) : (
         <span
-          className="text-muted-foreground -mt-1 ml-[2.375rem] text-sm @3xl:hidden"
+          className="text-muted-foreground soft:ml-11 -mt-1 ml-[2.375rem] text-sm @3xl:hidden"
           data-slot="person-counts"
         >
           {line.quiet}
@@ -425,7 +426,7 @@ function RowSkeleton({ all }: { all: boolean }) {
       data-slot="person-row-skeleton"
     >
       <span className="flex min-w-0 items-center gap-2.5">
-        <Skeleton className="size-7 shrink-0 rounded-full" />
+        <Skeleton className="soft:size-8.5 size-7 shrink-0 rounded-full" />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <Skeleton className="h-3.5 w-32" />
           <Skeleton className={cn("h-3 w-16", all ? undefined : "@max-3xl:hidden")} />
@@ -441,7 +442,7 @@ function RowSkeleton({ all }: { all: boolean }) {
       <span
         className={cn(
           "flex h-5 min-w-0 items-center @3xl:hidden",
-          all ? undefined : "-mt-1 ml-[2.375rem]",
+          all ? undefined : "soft:ml-11 -mt-1 ml-[2.375rem]",
         )}
       >
         <Skeleton className="h-3.5 w-44" />

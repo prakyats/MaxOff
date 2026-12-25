@@ -26,7 +26,7 @@ export function ShowTrigger({
       type="button"
       aria-label={`Show: ${SHOW_LABELS[show]}`}
       className={cn(
-        "pressable focus-visible:ring-ring border-control-border hover:bg-muted flex min-h-8 shrink-0 items-center gap-1 rounded-lg border pr-2 pl-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-2",
+        "pressable focus-visible:ring-ring border-button-line bg-button-fill hover:bg-button-fill-hover rounded-button flex min-h-(--button-h) shrink-0 items-center gap-1 border pr-2 pl-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-2",
         show !== "all" && "border-destructive",
         className,
       )}

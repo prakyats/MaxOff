@@ -26,7 +26,7 @@ import {
  * prefetch from its cache, and that a row tapped while the gate is still shut opens its task.
  */
 
-const SHELL_CACHE = "maxoff-shell-v13";
+const SHELL_CACHE = "maxoff-shell-v14";
 const TASK_PAGE = /^\/tasks\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TASK_SKELETON = '[data-slot="loading-task"]';
 /** A cold Worker's first byte, for the task's own screen after the tap (instant-skeleton.spec). */

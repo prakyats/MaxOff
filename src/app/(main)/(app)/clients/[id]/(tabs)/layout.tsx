@@ -53,7 +53,7 @@ export default async function ClientLayout({
         title={
           <Suspense
             fallback={
-              <span className="flex h-6 items-center md:h-8">
+              <span className="flex h-6 items-center md:h-(--title-line)">
                 <Skeleton className="h-5 w-40 max-w-full" />
               </span>
             }
@@ -131,7 +131,7 @@ async function ClientRunner({ id }: { id: string }) {
         ? "You run it"
         : `Admin ${name ? nameShortener(people.options.map((one) => one.name))(name) : ""}`.trim();
   return (
-    <span className="inline-flex max-w-full items-center gap-2 align-middle">
+    <span className="inline-flex max-w-full items-center gap-2 align-top">
       {client.state === "active" ? null : (
         <StatusBadge status={client.state} label={CLIENT_STATE_LABELS[client.state]} />
       )}

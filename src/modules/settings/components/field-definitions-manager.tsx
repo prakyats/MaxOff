@@ -14,6 +14,7 @@ import {
   splitDefinitions,
 } from "@/core/custom-fields";
 import { cn } from "@/core/lib/utils";
+import { answered } from "@/core/ui/action/answered";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import {
@@ -122,7 +123,9 @@ export function FieldDefinitionsManager({
 
   async function restore(definition: FieldDefinition) {
     toastResult(
-      await setFieldDefinitionArchived({ definitionId: definition.id, archived: false }),
+      await answered(() =>
+        setFieldDefinitionArchived({ definitionId: definition.id, archived: false }),
+      ),
       {
         success: `${definition.label} restored`,
       },
@@ -195,7 +198,7 @@ export function FieldDefinitionsManager({
                     className={SETTINGS_ROW}
                   >
                     <div className={cn("flex min-w-0 flex-col gap-0.5", CARD_ROW_TITLE)}>
-                      <span className="text-sm font-medium break-words">
+                      <span className="text-name break-words">
                         {definition.label}
                         {definition.required ? <span aria-label="required"> *</span> : null}
                       </span>

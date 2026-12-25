@@ -218,7 +218,7 @@ export const MEMBER_ROUTES = [
     roles: LEADS,
     landmark: ["template-search"],
   },
-  { name: "/me", path: "/me", roles: ALL, landmark: ["me-devices"] },
+  { name: "/me", path: "/me", roles: ALL, landmark: ["me-help"] },
   { name: "/notifications", path: "/notifications", roles: ALL, landmark: ["alerts-filter"] },
   {
     name: "a task",

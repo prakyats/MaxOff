@@ -11,6 +11,7 @@ import {
   expectBackStack,
   expectNoHorizontalScroll,
   hydrated,
+  lateStepBack,
   memberIdOf,
   openApprovals,
   openPanel,
@@ -464,6 +465,28 @@ test.describe("installed: the back order of the note dialog and the Owner's deci
       { closes: confirm, url: /\/my-day$/ },
       LEFT,
     ]);
+  });
+
+  test("End day tapped while the prompt's own step back is still landing: its question stays", async ({
+    page,
+  }, info) => {
+    await resetAttendanceAndLeave(await memberIdOf(person(info)));
+    const step = await lateStepBack(page);
+    await runInstalled(page);
+    await signIn(page, person(info), PASSWORD, { day: "stop" });
+    await expect(startPrompt(page)).toBeVisible();
+    await step.hold();
+    await startPrompt(page).getByRole("button", { name: "Start day" }).click();
+    // The day has started and the page was read again: the prompt went with it, by itself.
+    await expect(startPrompt(page)).toBeHidden();
+    await page
+      .locator('[data-slot="attendance-strip"]')
+      .getByRole("button", { name: "End day" })
+      .click();
+    await step.landed();
+    const confirm = page.getByRole("alertdialog", { name: "End your day?" });
+    await expect(confirm).toBeVisible();
+    await expectBackStack(page, [{ closes: confirm, url: /\/my-day$/ }, LEFT]);
   });
 
   test("on approved leave: back closes the I'm working today confirmation, then leaves", async ({

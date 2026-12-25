@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { bulkSummary } from "@/core/errors/bulk";
 import { cn } from "@/core/lib/utils";
+import { answered } from "@/core/ui/action/answered";
 import { DrillLink } from "@/core/ui/composites/drill-link";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { ErrorText } from "@/core/ui/composites/error-text";
@@ -86,7 +87,7 @@ export function CarryDecider({ groups }: { groups: readonly DecideGroup[] }) {
     const chosen = group.rows.filter((row) => selected.has(row.id));
     const ids = (chosen.length > 0 ? chosen : group.rows).map((row) => row.id);
     setBusy(`${group.cycleId}:${decision}`);
-    const result = await carryDecide({ itemIds: ids, decision });
+    const result = await answered(() => carryDecide({ itemIds: ids, decision }));
     setBusy(null);
     if (!result.ok) {
       toastResult(result);

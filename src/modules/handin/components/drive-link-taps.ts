@@ -1,7 +1,8 @@
 import type { RefObject } from "react";
 import { toast } from "sonner";
 
-import { describeError, toastResult, toastThrown } from "@/core/ui/toast";
+import { answered } from "@/core/ui/action/answered";
+import { describeError, toastResult } from "@/core/ui/toast";
 
 import {
   leaveOutDriveLink,
@@ -103,12 +104,8 @@ export function driveLinkTaps({
 
   /** "Copy 118 files": its row begins with the answer, so the window needs to wait for nothing more. */
   async function start(id: string, success: string): Promise<boolean> {
-    try {
-      if (!toastResult(await startDriveLink({ linkId: id, onBehalfOf }), { success })) return false;
-    } catch (error) {
-      toastThrown(error);
-      return false;
-    }
+    const result = await answered(() => startDriveLink({ linkId: id, onBehalfOf }));
+    if (!toastResult(result, { success })) return false;
     setLinks((now) =>
       now.map((one) => (one.id === id ? { ...one, started: true, canStart: false } : one)),
     );
@@ -116,24 +113,13 @@ export function driveLinkTaps({
   }
 
   async function retry(id: string): Promise<void> {
-    let taken = false;
-    try {
-      taken = toastResult(await retryDriveLink({ linkId: id, onBehalfOf }));
-    } catch (error) {
-      toastThrown(error);
-    }
-    await settle(taken);
+    await settle(toastResult(await answered(() => retryDriveLink({ linkId: id, onBehalfOf }))));
   }
 
   /** Out of Drive's trash and on with its copy: said once it is so. If Drive refuses, its row says that. */
   async function putBack(id: string, name: string): Promise<void> {
-    let taken = false;
-    try {
-      taken = toastResult(await putBackDriveLink({ linkId: id, onBehalfOf }));
-    } catch (error) {
-      toastThrown(error);
-    }
-    if (!taken) return void (await settle(false));
+    const result = await answered(() => putBackDriveLink({ linkId: id, onBehalfOf }));
+    if (!toastResult(result)) return void (await settle(false));
     const back = await follow(id, PUT_BACK_MS, (link) =>
       !link || link.cleanupFailed || link.gone ? "no" : link.state !== "left_out" ? "yes" : null,
     );

@@ -8,6 +8,19 @@ export const menuIsSheet = () => !window.matchMedia(DESKTOP_QUERY).matches;
 /** A greyed-out button still hears a finger come and go; only its click is held back. */
 export const isOff = (button: HTMLElement) => button.matches(":disabled");
 
+/** Runs `ahead` as a mouse or the keyboard reaches a button, a moment before it is pressed. */
+export function reachedFor(ahead: (() => void) | undefined): {
+  onPointerEnter: (event: PointerEvent<HTMLElement>) => void;
+  onFocus: () => void;
+} {
+  return {
+    onPointerEnter: (event) => {
+      if (event.pointerType === "mouse") ahead?.();
+    },
+    onFocus: () => ahead?.(),
+  };
+}
+
 /** A click comes right after its lift, or (a long press, on some phones) never. */
 const NO_CLICK_MS = 400;
 

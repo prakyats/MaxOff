@@ -37,6 +37,11 @@ describe("describeError", () => {
     ).toBe("1 field needs attention.");
   });
 
+  it("lets an INTERNAL error that says more stand alone (v7.0)", () => {
+    const message = "Couldn't reach MaxOff. Check your connection and try again.";
+    expect(describeError({ code: "INTERNAL", message })).toEqual({ title: message });
+  });
+
   it("never leaks a raw internal message when the code is INTERNAL and the message is empty", () => {
     expect(describeError({ code: "INTERNAL", message: "   " })).toEqual({
       title: ERROR_MESSAGES.INTERNAL,

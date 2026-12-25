@@ -11,6 +11,7 @@ import {
   FoldRow,
   PlainCard,
   PlainGroup,
+  PlainGroups,
   PlainRow,
   WaitingSign,
 } from "@/core/ui/composites/plain-list";
@@ -67,14 +68,17 @@ export function OwnClaimsList({
     >
       <span className="flex min-w-0 flex-1 flex-col @min-[38rem]/list:contents">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 font-medium break-words">{claim.note}</span>
+          <span className="text-name min-w-0 break-words">{claim.note}</span>
           {claim.state === "submitted" ? <WaitingSign /> : null}
         </span>
-        <span data-slot="claim-detail" className="text-muted-foreground min-w-0 break-words">
+        <span
+          data-slot="claim-detail"
+          className="text-muted-foreground min-w-0 text-(length:--fact-size) leading-(--fact-line) break-words"
+        >
           {ownClaimDetail(claim, today)}
         </span>
       </span>
-      <span data-slot="claim-amount" className="shrink-0 text-right font-medium tabular-nums">
+      <span data-slot="claim-amount" className="text-name shrink-0 text-right tabular-nums">
         {formatRupees(claim.amount)}
       </span>
     </PlainRow>
@@ -96,28 +100,26 @@ export function OwnClaimsList({
 
   return (
     <>
-      {groups.map((group, index) => (
-        <PlainGroup
-          key={group.id}
-          id={group.id}
-          title={group.title}
-          note={group.note}
-          action={index === 0 ? action : undefined}
-          columns={OWN_CLAIMS_COLUMNS}
-        >
-          {group.id === "claims-all" ? takenBack : group.claims.map(row)}
-        </PlainGroup>
-      ))}
-      {/* A card of its own: a claim they took back is not to be paid, whichever group stands last. */}
-      {takenBack && groups[0]?.id !== "claims-all" ? (
-        <PlainCard
-          slot="claims-taken-back"
-          label="Claims you took back"
-          columns={OWN_CLAIMS_COLUMNS}
-        >
-          {takenBack}
-        </PlainCard>
-      ) : null}
+      <PlainGroups columns={OWN_CLAIMS_COLUMNS}>
+        {groups.map((group, index) => (
+          <PlainGroup
+            key={group.id}
+            id={group.id}
+            title={group.title}
+            note={group.note}
+            action={index === 0 ? action : undefined}
+            inColumns
+          >
+            {group.id === "claims-all" ? takenBack : group.claims.map(row)}
+          </PlainGroup>
+        ))}
+        {/* A card of its own: a claim they took back is not to be paid, whichever group stands last. */}
+        {takenBack && groups[0]?.id !== "claims-all" ? (
+          <PlainCard slot="claims-taken-back" label="Claims you took back" inColumns>
+            {takenBack}
+          </PlainCard>
+        ) : null}
+      </PlainGroups>
 
       <ReviewSheet
         open={open !== null}

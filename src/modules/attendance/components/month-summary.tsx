@@ -26,12 +26,16 @@ import {
   waitingWords,
 } from "../domain/summary";
 
-/** The By person grid (locked Reports design, owner declutter 3 Dec 2026): person 150 px, strip, Worked 80, Also up to 200, To pay 80, the chevron. */
+/**
+ * The By person grid (locked Reports design, owner declutter 3 Dec 2026): person 150 to 210 px where the
+ * strip keeps its 308 (24 Dec 2026: names were cut), at a very large text size at least 18 % of the row;
+ * strip, Worked 80, Also up to 200, To pay 80, the chevron. The gaps are px: grown with the text they pushed it out.
+ */
 const PERSON_GRID =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 xl:grid-cols-[minmax(0,150px)_minmax(308px,1fr)_80px_minmax(0,200px)_80px_16px] xl:gap-4";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 xl:grid-cols-[minmax(min(150px,18%),calc(210px+var(--photo-grow)))_minmax(308px,1fr)_80px_minmax(0,200px)_80px_16px] xl:gap-[16px]";
 /** v3.15 M1 (owner, 10 Dec 2026): without "Also" when no row has anything for it. */
 const PERSON_GRID_NO_ALSO =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 xl:grid-cols-[minmax(0,150px)_minmax(308px,1fr)_80px_80px_16px] xl:gap-4";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 xl:grid-cols-[minmax(min(150px,18%),calc(210px+var(--photo-grow)))_minmax(308px,1fr)_80px_80px_16px] xl:gap-[16px]";
 const PERSON_ROW = "min-h-14 px-4 py-3 xl:px-5 xl:py-2.5";
 const PERSON_CARD = "border-border bg-card shadow-raised overflow-hidden rounded-lg border";
 
@@ -163,7 +167,9 @@ export function TeamMonthList({
                       }}
                     />
                     <span className="flex min-w-0 flex-col">
-                      <span className="truncate">{summary.fullName}</span>
+                      <span className="wrap-break-word" data-slot="team-month-name">
+                        {summary.fullName}
+                      </span>
                       <span className="text-muted-foreground hidden truncate text-xs font-normal xl:block">
                         {ROLE_LABELS[summary.role]}
                       </span>
@@ -256,7 +262,7 @@ export function TeamMonthListSkeleton({ legend }: { legend: ReactNode }) {
           {[0, 1, 2, 3, 4].map((i) => (
             <li key={i} className={cn(PERSON_GRID, PERSON_ROW)}>
               <span className="flex min-w-0 items-center gap-2.5">
-                <Skeleton className="size-7 shrink-0 rounded-full" />
+                <Skeleton className="soft:size-8.5 size-7 shrink-0 rounded-full" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex h-6 items-center">
                     <Skeleton className="h-4 w-24 max-w-full" />

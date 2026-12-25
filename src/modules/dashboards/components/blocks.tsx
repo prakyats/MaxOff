@@ -56,7 +56,7 @@ export function RowList({
 }
 
 const ROW =
-  "focus-visible:ring-ring flex min-h-12 items-center gap-3 px-4 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset";
+  "focus-visible:ring-ring flex min-h-(--row-h) items-center gap-3 px-4 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset";
 
 /**
  * A row that opens what it says (PRODUCT §2: every count or summary is tappable). `tab`: another
@@ -87,7 +87,7 @@ export function LinkRow({
     <>
       {icon ? <span className="text-muted-foreground shrink-0">{icon}</span> : null}
       <span className={cn("flex flex-col gap-0.5", CARD_ROW_TITLE)}>
-        <span className="font-medium break-words">{title}</span>
+        <span className="text-name break-words">{title}</span>
         {detail ? (
           <span className="text-muted-foreground text-xs break-words">{detail}</span>
         ) : null}
@@ -149,7 +149,7 @@ export function ApprovalPersonRow({
           className={cn(
             buttonVariants({ variant: "secondary" }),
             APPROVAL_ROW_BUTTON,
-            "h-11 md:h-8",
+            "h-11 md:h-(--button-h)",
           )}
         >
           Review

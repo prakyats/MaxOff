@@ -1043,7 +1043,9 @@ begin
            d.proposed_by_system and d.state = 'pending_review' as proposed,
            d.started_at, d.ended_at, d.end_not_recorded, d.overtime_flag, d.overtime_reason,
            -- v1.9 W0 (6b.1): Late with its reason, and how the day ended early (if it did).
-           d.late_minutes, d.late_reason,
+           -- v7.2: a Late the Owner cleared is no Late.
+           case when d.late_cleared_at is null then d.late_minutes end as late_minutes,
+           case when d.late_cleared_at is null then d.late_reason end as late_reason,
            (select e.state from public.early_leave_requests e
             where e.day_id = d.id and e.state in ('approved', 'left_unanswered', 'corrected')
             order by e.requested_at desc limit 1) as left_early

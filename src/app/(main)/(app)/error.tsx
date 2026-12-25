@@ -6,8 +6,13 @@ import { useEffect } from "react";
 
 import { describeBoundaryError } from "@/core/errors/boundary";
 import { captureException } from "@/core/observability/client";
-import { APP_UPDATED_TITLE, isStaleDeployError } from "@/core/ui/action/stale-deploy";
-import { ErrorState } from "@/core/ui/composites/error-state";
+import {
+  APP_UPDATED_TITLE,
+  isNetworkError,
+  isStaleDeployError,
+  NETWORK_ERROR_SCREEN,
+} from "@/core/ui/action/stale-deploy";
+import { ErrorState, UNDER_THE_BELL } from "@/core/ui/composites/error-state";
 import { Button } from "@/core/ui/primitives/button";
 
 /** Error boundary inside the shell: the sidebar and top bar stay, only the page is replaced. */
@@ -31,6 +36,7 @@ export default function AppError({
   if (isStaleDeployError(error)) {
     return (
       <ErrorState
+        className={UNDER_THE_BELL}
         title={APP_UPDATED_TITLE}
         description="Reload to carry on with the new version."
         action={
@@ -43,10 +49,12 @@ export default function AppError({
     );
   }
 
-  // A transient session failure says "still signed in, try again" (2.6); the rest is generic.
-  const copy = describeBoundaryError(error);
+  // The connection dropped while the screen was coming in says so (v7.0). A transient session
+  // failure says "still signed in, try again" (2.6); the rest is generic.
+  const copy = isNetworkError(error) ? NETWORK_ERROR_SCREEN : describeBoundaryError(error);
   return (
     <ErrorState
+      className={UNDER_THE_BELL}
       title={copy.title}
       description={copy.description}
       action={

@@ -1,7 +1,7 @@
 import { ROLE_LABELS } from "@/core/lib/role-labels";
 
 import type { Guide } from "../types";
-import { COMMON_HELP_TOPICS, missingButtonTopic } from "./common";
+import { COMMON_HELP_TOPICS, missingButtonTopic, twoStepTopic } from "./common";
 
 const CREW = ROLE_LABELS.staff;
 
@@ -65,19 +65,19 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "The bell sits in the title bar on a phone and in the top bar on a laptop. Your own Attendance and Claims are in the sidebar on a laptop and under More on a phone (and on Me). Me holds your own page, in this order: who you are (photo, name, sign-in email, Edit profile), My work (Attendance, Claims), Your freelancers when you coordinate one, Notifications (this device, Your devices, Send a test notification), Appearance, Help (this guide and Reload app), then Sign out of this device and the app's version at the very bottom. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More → Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
+              text: "The bell sits in the title bar on a phone and at the top right on a laptop. Your own Attendance and Claims are in the sidebar on a laptop and under More on a phone (and on Me). Me is your own page, one line each: you (tap your name for your sign-in email, phone, Edit profile and photo), Attendance and Claims, Your freelancers when you coordinate one, Notifications (tap it to turn them on here, see Your devices and send a test), Two-step sign-in (On or Off, your own choice), Theme, How MaxOff works (this guide), Your information and Reload app, then Sign out of this device with the app's version under it. Help, this guide, is also under Me in the More sheet on a phone and at the foot of the sidebar. On a laptop, your photo (or initials) at the top right opens Me in one click. On a phone, More → Appearance opens a small sheet: tap Light, Dark or System; the sheet closes and the More row shows your choice, such as Appearance · Dark. Back then closes More.",
             },
             {
               kind: "steps",
               steps: [
                 "Tap the bell to open Alerts.",
                 "Tap Me (in the More sheet on a phone; on a laptop, your photo at the top right).",
-                "Under My work, pick the row you need, for example Attendance.",
+                "Tap the line you need, for example Attendance.",
               ],
             },
             {
               kind: "next",
-              text: "The bell shows how many alerts are unread. The row you picked opens its screen.",
+              text: "The bell shows how many alerts are unread. The line you tapped opens its screen.",
             },
             {
               kind: "note",
@@ -86,6 +86,42 @@ export const ADMIN_GUIDE: Guide = {
           ],
           link: { href: "/me", label: "Open Me" },
           keywords: ["profile", "bell", "alerts", "me", "appearance", "dark", "theme"],
+        },
+        {
+          id: "admin-weak-signal",
+          title: "When the signal is weak",
+          summary: "What MaxOff says when a tap cannot reach it, and why Retry is safe.",
+          blocks: [
+            {
+              kind: "text",
+              text: "A tap that takes a while says “Still working… slow connection” under the button. One that cannot reach MaxOff says “Couldn’t reach MaxOff. Check your connection and try again.” with Retry, and keeps everything you typed.",
+            },
+            {
+              kind: "note",
+              text: "A screen that takes a while shows a grey outline. After 8 seconds a line at the top says “Still loading”: tap Retry to ask again.",
+            },
+            {
+              kind: "note",
+              text: "MaxOff keeps the screen you are on up to date by itself. With no signal, the screen and what you typed stay as they are, and MaxOff catches up when the signal is back.",
+            },
+            {
+              kind: "note",
+              text: "Retry never makes a second copy. If you were adding something (a task, a suggestion, a client, a contact, a project, a deliverable, an expense claim or a chat message) and it was saved before the signal dropped, Retry finds it instead of adding it again. If you changed something in between, MaxOff says it was already saved with the first details: close the form and check it there. Most forms that got no answer say “It may already be saved” when you close them, and the list behind is read again. If it still looks old, pull it down on a phone, or reload the page on a laptop.",
+            },
+            {
+              kind: "note",
+              text: "In a task’s Chat, a message that has not reached MaxOff stays in the conversation as “Not sent yet”. Tap Retry, or just send the next one: they go in the order you wrote them. Stay on the task until they have gone.",
+            },
+            {
+              kind: "note",
+              text: "Some forms, a leave request for example, have no Retry and say it “may or may not have been saved. Check before trying again.”: look for it first. With no connection at all, a band at the bottom says so, and buttons that save wait until you are back online.",
+            },
+            {
+              kind: "note",
+              text: "Going back never loses what you typed in a leave request, a claim, an extra work note, a client or a contact: MaxOff asks first, and “Keep editing” returns to it.",
+            },
+          ],
+          keywords: ["offline", "no network", "signal", "retry", "slow", "duplicate", "connection"],
         },
       ],
     },
@@ -205,7 +241,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Client work lists deliverables on your clients that are overdue or due this week, each with its client and the day it is planned; its project and its stages are one tap in. After the first five, “See all N” opens the rest. Each row offers “Next: ‹stage›”, which ticks that stage with Undo, until every stage is ticked; then it offers Mark done. My clients is the clients you run, each with what is overdue first (a red dot), then how many tasks are open and how many deliverables are done (“1 overdue · 3 open tasks · Deliverables 4/6 done”); one that is not Active shows its state beside its name (for example “· Paused”). My tasks shows your own tasks that are not noted (the amber “Note it” chip), have changes requested, are overdue or are due today. A shoot, visit or meeting says its day and time, and its deadline when that is not its end (“Mon 21 Dec · 2 – 4 pm · due today, 6 pm”). This week shows the next seven days, one line each, the time and then the name: holidays, events, your own deadlines (“Due 6 pm”) and your own leave. The place is on the event itself, one tap in. Issues appears only when something is wrong on a task you created or check: an assignee on leave on a deadline day, or someone who can’t be reached. Each issue shows the reason as a chip, such as “On leave”, with the plain words under the task. Tap anywhere on a task row, its chips included, to open the task.",
+              text: "Client work lists deliverables on your clients that are overdue or due this week, each with its client and the day it is planned; its project and its stages are one tap in. After the first five, “See all N” opens the rest. Each row offers “Next: ‹stage›”, which ticks that stage with Undo, until every stage is ticked; then it offers Mark done. My clients is the clients you run, each with what is overdue first (marked red), then how many tasks are open and how many deliverables are done (“1 overdue · 3 open tasks · Deliverables 4/6 done”); one that is not Active shows its state beside its name (for example “· Paused”). My tasks shows your own tasks that are not noted (the amber “Note it” chip), have changes requested, are overdue or are due today. A shoot, visit or meeting says its day and time, and its deadline when that is not its end (“Mon 21 Dec · 2 – 4 pm · due today, 6 pm”). This week shows the next seven days, one line each, the time and then the name: holidays, events, your own deadlines (“Due 6 pm”) and your own leave. The place is on the event itself, one tap in. Issues appears only when something is wrong on a task you created or check: an assignee on leave on a deadline day, or someone who can’t be reached. Each issue shows the reason as a chip, such as “On leave”, with the plain words under the task. Tap anywhere on a task row, its chips included, to open the task.",
             },
             {
               kind: "note",
@@ -228,7 +264,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Your attendance strip has one button. Before you start it says “Start your day · work starts 10 am”, and Start day shows the time it will record. On an approved leave day the strip says “You’re on leave today” with an outline “I’m working today”, and on a day off “I worked today”. The working hours apply to you as to everyone who records attendance: a start more than 15 minutes late asks for one line (“You’re starting 22 minutes late”, shown after as an amber “Late 22 min”), and before your end time (6 pm, or later on a shoot day) End day reads “Ask to leave early”.",
+              text: "Your attendance strip has one button. Before you start it says “Start your day · work starts 10 am”, and Start day shows the time it will record. On an approved leave day the strip says “You’re on leave today” with “I’m working today”, and on a day off “I worked today”. The working hours apply to you as to everyone who records attendance: a start more than 15 minutes late asks for one line (“You’re starting 22 minutes late”, shown after as an amber “Late 22 min”), and before your end time (6 pm, or later on a shoot day) End day reads “Ask to leave early”. With no signal, Start day and End day say “No network, tap again.”: nothing was sent, so tap again when the signal is back. If your start is late by then, the reason already says when you first tried, by your phone’s time, and the Owner can clear the Late if that was in time.",
             },
             {
               kind: "steps",
@@ -254,7 +290,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "Only the Owner decides attendance, early leave and “Stay until”. You never decide anyone else’s day and get no one else’s late or early-leave alerts, and your own is never overwritten: a correction sits beside the original. On leave, a half day asks “Morning off” or “Afternoon off”.",
+              text: "Only the Owner decides attendance, early leave and “Stay until”. Asked to stay late on a day ahead, you get an alert at once, and that morning the strip says “Stay until 8 pm today”. You never decide anyone else’s day and get no one else’s late or early-leave alerts, and your own is never overwritten: a correction sits beside the original. On leave, a half day asks “Morning off” or “Afternoon off”.",
             },
           ],
           link: { href: "/leave/attendance", label: "See your attendance" },
@@ -948,7 +984,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "You see full detail on tasks you can open. For everyone’s time a day says who is booked, the time (“All day” when the task has only a date) and who booked them (you, the Owner or the person’s name), never the task’s kind, title, client or place. It also says who is On leave (“· Half day” for a half day), who has asked for leave that day and is still waiting (an hourglass beside the name: the Owner decides it), and who is Free. Your own bookings and the ones you make for others count too. “Everyone is available” shows only when nobody is booked, on leave or waiting on a leave request.",
+              text: "You see full detail on tasks you can open. For everyone’s time a day says who is booked, the time (“All day” when the task has only a date) and who booked them (you, the Owner or the person’s name), never the task’s title, client or place. The day opened from a laptop’s month also says the kind of task (“Shoot / Site Visit”). It also says who is On leave (“· Half day” for a half day), who has asked for leave that day and is still waiting (an hourglass beside the name: the Owner decides it), and who is Free. Your own bookings and the ones you make for others count too. “Everyone is available” shows only when nobody is booked, on leave or waiting on a leave request.",
             },
           ],
           link: { href: "/calendar", label: "Open Calendar" },
@@ -971,7 +1007,7 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with “+ New task” in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in the middle of the screen, with the same day in it (a shoot’s place is on its task there): your events and what is due, then “Client work · n” for your clients, grouped by client; tap a row to open it. Then the ${CREW}: “Booked · n” has a line for each booking (the person, the time and who booked them), and “On leave” and “Free” name everyone else. People go by first name, and you are “You”. When nobody is booked, on leave or waiting on a leave request a day says “Everyone is available” instead. While a leave request of yours is waiting you are never under Free. “+ New task on ‹day›” is at the bottom of the sheet and of the dialog, beside “Open day”; in the Day view “+ New task” is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
+              text: `On a phone the day sits under the calendar and the page scrolls: its events and what is due, each with its time, people, client and place, then who is Booked (the time and who booked them), On leave and Free, with “+ New task” in a bar at the bottom of the screen. A day of the phone’s full month opens in a sheet, and a day of the laptop’s month in the middle of the screen, with the same day in it (a shoot’s place is on its task there): your events and what is due, then “Client work · n” for your clients, grouped by client; tap a row to open it. Then the ${CREW}: “Booked · n” has a line for each booking (the person, the time and who booked them), and “On leave” and “Free” name everyone else. People go by first name, and you are “You”. On a laptop (not a tablet) the day opened from the month says it its own way: “Tasks · n” counts your events and what is due together, with “Due” before a deadline, and the people stand under “Busy · n” in place of “Booked · n”, by full name, you too, each with the kind of task and who booked them (“booked by you”). When nobody is booked, on leave or waiting on a leave request a day says “Everyone is available” instead. While a leave request of yours is waiting you are never under Free. “+ New task on ‹day›” is at the bottom of the sheet and of the dialog, beside “Open day”; in the Day view “+ New task” is at the bottom of the ${CREW} panel. There is none on a past day, or on today after 11:59 pm.`,
             },
             {
               kind: "steps",
@@ -1043,7 +1079,7 @@ export const ADMIN_GUIDE: Guide = {
                 "Choose Week, Month or Custom, and use the arrows for an earlier period. A Custom range can be up to 92 days; a longer one shows its latest 92 days, and the line under the dates says which.",
                 "Read Your clients: the same card the Owner sees about you under Client work · By Admin. The ring is done of planned; under it Overdue, No date, On track and On hold; the bar adds them up; the line under the bar says what is not done and what is next. Then On time against last period, You approve in (from done to approved) and Sent back.",
                 "Tap a client’s row to open that client. A row says the one number that matters most, such as “4 on track” or “3 on hold · since 8 Dec”.",
-                "The row at the foot says how many deliverables are stuck: waiting more than 3 working days at their next stage, the same rule as the Owner’s. Tap it to open the client whose work has waited longest.",
+                "The row at the foot says how many deliverables are stuck: waiting more than 3 days at their next stage, the same rule as the Owner’s. With no stage ticked yet, the days count from the start of the month or from the day you added it, whichever is later. Tap it to open the client whose work has waited longest.",
                 "Where your deliverables sit shows your open deliverables by their next stage, with the longest wait at each.",
                 "Tasks you can see: Sent back for changes (the share of what was handed in), Task Noted after (the typical time before someone taps Task Noted) and Handed in on time, each against the same point last period; the last two say “nothing to compare with yet” when there was none. Overdue now says who holds them; tap it for the list.",
                 "Who is loaded this week: a dot for each open task due by Sunday, overdue ones in red, employees then freelancers. Tap a person to see their tasks.",
@@ -2389,7 +2425,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "On the day a deliverable is planned, at 8 am, you get one alert with all of that day’s, such as “3 deliverables are due today”. Tap it, and mark each one done when it is delivered. It comes once, never by email. One still open the next morning is in the overdue alert; if it stays open, the Owner is told a day later.",
+              text: "On the day a deliverable is planned, at 8 am, you get one alert with all of that day’s, such as “3 deliverables are due today”. Tap it, and mark each one done when it is delivered. It comes once, never by email, and only for your Active clients. One still open the next morning is in the overdue alert; if it stays open, the Owner is told a day later.",
             },
           ],
           link: { href: "/clients/items", label: "Open All deliverables" },
@@ -2530,14 +2566,14 @@ export const ADMIN_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: "Push notifications are set up per device. Your devices shows where your notifications go.",
+              text: "Push notifications are set up per device. The list of your devices says where your notifications go.",
             },
             {
               kind: "steps",
               steps: [
                 "On an iPhone, first add MaxOff to the Home Screen and open it from there.",
-                "Open Me.",
-                "Under Notifications, tap Turn on (or Turn on here).",
+                "Open Me and tap Notifications.",
+                "Tap Turn on (or Turn on here).",
                 "Allow notifications when asked.",
               ],
             },
@@ -2562,6 +2598,7 @@ export const ADMIN_GUIDE: Guide = {
         missingButtonTopic(
           "Some buttons are the Owner’s: client states, assigning an Admin, deciding attendance, leave and expenses, final task approval, Task types and Thresholds. Others depend on the step: Approve appears only after the primary owner marks a task done; Edit task and Cancel task appear only on tasks you created or approve; a completed project is read-only until it is reopened; a deliverable’s button says Mark done only once every stage is ticked (sooner, it is in the deliverable’s own ⋯); Edit N in Select mode counts only open deliverables; and there is no New project on an Inactive client.",
         ),
+        twoStepTopic(),
         ...COMMON_HELP_TOPICS,
       ],
     },

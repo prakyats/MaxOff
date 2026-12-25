@@ -42,7 +42,7 @@ export function ClientNeedsDates({ rows }: { rows: readonly NeedsDateRow[] }) {
       className="flex min-w-0 flex-col gap-2"
     >
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 id="client-needs-dates-title" className="text-sm font-medium">
+        <h2 id="client-needs-dates-title" className="text-group font-medium">
           {title}
         </h2>
         <Button
@@ -73,6 +73,7 @@ export function ClientNeedsDates({ rows }: { rows: readonly NeedsDateRow[] }) {
             slot="client-needs-dates-item"
             title={row.title}
             meta={row.meta}
+            actionsAcross
             chips={<StatusBadge status="no_date" tone="attention" label="No date" />}
             actions={
               <Button

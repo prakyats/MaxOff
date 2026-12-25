@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { requireMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
-import { addISTDays, istInstant, todayIST } from "@/core/time";
+import { addISTDays, istInstant, todayIST, toISTDate } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import {
   buildCalendar,
@@ -15,17 +15,17 @@ import {
   scopeFor,
 } from "@/modules/calendar";
 import { listItemRows } from "@/modules/client-work";
-import { listClientLabels } from "@/modules/clients";
 import { listLeaveBetween } from "@/modules/leave";
-import { getSettings, listHolidays } from "@/modules/settings";
-import {
-  listEventTasks,
-  listOpenTaskRowsDueBetween,
-  listTaskTypes,
-  taskTypeColor,
-} from "@/modules/tasks";
-import { listDirectory } from "@/modules/team";
+import { listEventTasks, listOpenTaskRowsDueBetween, taskTypeColor } from "@/modules/tasks";
 
+import {
+  readClientLabels,
+  readDirectory,
+  readHolidays,
+  readSettings,
+  readTaskTypes,
+  readTeam,
+} from "../tasks/reads";
 import { loadTaskFormSetup } from "../tasks/task-form-setup";
 
 import { CalendarClient } from "./calendar-client";
@@ -65,6 +65,9 @@ export default async function CalendarPage({
   // Client items' planned dates (kickoff 7 decision 21): the Owner's and the client's Admin's (RLS:
   // an Admin their clients'), never Crew's; open and done ones only.
   const readsItems = scope !== "staff" && can(viewer.role, "items.tick");
+  // The team once, for the page and New task's form. The Owner's own read of it (`members`) also says when
+  // somebody left.
+  const team = scope === "owner" ? readTeam() : readDirectory();
   const [events, open, holidays, settings, directory, types, labels, leave, availability, items] =
     await Promise.all([
       listEventTasks(range.from, range.to),
@@ -72,11 +75,11 @@ export default async function CalendarPage({
         istInstant(range.from, "00:00"),
         istInstant(addISTDays(range.to, 1), "00:00"),
       ),
-      listHolidays(),
-      getSettings(),
-      listDirectory(),
-      listTaskTypes(),
-      listClientLabels(),
+      readHolidays(),
+      readSettings(),
+      team,
+      readTaskTypes(),
+      readClientLabels(),
       // The Owner reads everyone's leave; anyone else their own (RLS says the same).
       listLeaveBetween(range.from, range.to, scope === "owner" ? null : viewer.id),
       // An Admin's view of everyone; the person filter keeps the days to one person, but the
@@ -91,6 +94,7 @@ export default async function CalendarPage({
     name: member.fullName,
     engagement: member.engagement,
     avatarFileId: member.avatarFileId,
+    leftOn: member.deactivatedAt ? toISTDate(member.deactivatedAt) : null,
   }));
   const typeRows = types.map((type) => ({
     id: type.id,
@@ -175,6 +179,12 @@ export default async function CalendarPage({
     viewerId: viewer.id,
     owner: owner ? { id: owner.id, name: owner.fullName } : null,
     people: visible.filter((person) => !freelancers.has(person.id)),
+    // Who has left, for the Owner: named on leave on the days before, as in the Month.
+    left: people.flatMap((person) =>
+      person.leftOn && !freelancers.has(person.id)
+        ? [{ id: person.id, name: person.name, leftOn: person.leftOn }]
+        : [],
+    ),
     types: typeRows,
     nameOf: (memberId) => directory.find((member) => member.id === memberId)?.fullName ?? null,
     fallbackColor: DEFAULT_EVENT_COLOR,
@@ -209,7 +219,7 @@ export default async function CalendarPage({
             .filter((type) => !type.archived)
             .map((type) => ({ id: type.id, name: type.name })),
         }}
-        create={creates ? loadTaskFormSetup(viewer).catch(() => null) : null}
+        create={creates ? loadTaskFormSetup(viewer, team).catch(() => null) : null}
         suggest={suggests ? suggestClients : null}
       />
     </>

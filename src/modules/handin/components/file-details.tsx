@@ -135,7 +135,7 @@ export function LeftOutFiles({
             file.canRetry ? (
               <Button
                 variant="secondary"
-                className="h-11 md:h-8"
+                className="h-11 md:h-(--button-h)"
                 data-slot="uploads-finish-cleanup"
                 aria-label={`Try again: ${name}`}
                 pending={busy}
@@ -147,7 +147,7 @@ export function LeftOutFiles({
             ) : file.canPutBack ? (
               <Button
                 variant="secondary"
-                className="h-11 md:h-8"
+                className="h-11 md:h-(--button-h)"
                 data-slot="uploads-put-back"
                 aria-label={`Put back ${name}`}
                 pending={busy}

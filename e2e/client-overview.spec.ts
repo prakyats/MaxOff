@@ -196,6 +196,13 @@ test.describe("the client's Admin", () => {
       const undated = slot(page, "client-needs-dates-item");
       await expect(undated).toContainText("Undated reel");
       await expect(undated).toContainText("Work reels · waiting since today");
+      // + Date stands in the middle of its row, not up beside the title (the owner's walk, 24 Dec 2026).
+      const middle = async (part: Locator) => {
+        const at = (await part.boundingBox())!;
+        return at.y + at.height / 2;
+      };
+      const off = (await middle(undated.getByRole("button"))) - (await middle(undated));
+      expect(Math.abs(off), "+ Date, from its row's middle").toBeLessThan(2);
       const [first, second] = [needs, slot(page, "client-open-items")];
       expect((await box(first))!.y, "above the deliverables").toBeLessThan((await box(second))!.y);
       await slot(page, "client-needs-dates-set").click();

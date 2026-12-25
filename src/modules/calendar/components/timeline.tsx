@@ -89,7 +89,12 @@ function nowCrosses(block: { start: number; end: number }, now: number | null): 
  */
 function wordsGround(color: string): CSSProperties {
   const ground = `color-mix(in srgb, ${color} 15%, var(--timeline-ground, var(--background)))`;
-  return { backgroundColor: ground, boxShadow: `4px 0 0 ${ground}` };
+  return {
+    backgroundColor: ground,
+    boxShadow: `4px 0 0 ${ground}`,
+    // On the laptop's look the page is light, not one colour: soft.css draws the same light here.
+    "--words-tint": color,
+  } as CSSProperties;
 }
 
 /** The IST minute of now, read after hydration (the server's now is not the phone's). */
@@ -350,6 +355,7 @@ export function Timeline({
                             data-slot="calendar-event-title"
                             className={cn(words, "font-medium")}
                             style={ground}
+                            data-now-words={crossed ? "" : undefined}
                           >
                             {event.completed ? (
                               <DoneTick className="mr-0.5" />
@@ -363,11 +369,16 @@ export function Timeline({
                               data-slot="calendar-event-client"
                               className={words}
                               style={ground}
+                              data-now-words={crossed ? "" : undefined}
                             >
                               {event.clientName}
                             </span>
                           ) : null}
-                          <span className={cn(words, "text-foreground/80")} style={ground}>
+                          <span
+                            className={cn(words, "text-foreground/80")}
+                            style={ground}
+                            data-now-words={crossed ? "" : undefined}
+                          >
                             {[
                               timeWords(event.startAt, event.endAt),
                               event.location,

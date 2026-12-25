@@ -50,6 +50,20 @@ describe("light chip tints at AA (PP-light-3)", () => {
   });
 });
 
+describe("a month's green day (DayCalendar)", () => {
+  it("the word In reads on it in both themes, on the page and on a card", () => {
+    const dark = { ...light, ...readTokens(css, ".dark") };
+    for (const [name, theme] of Object.entries({ light, dark })) {
+      const rgb = (key: string) => hexToRgb(theme[key]!);
+      for (const surface of SURFACES) {
+        const day = over(rgb("success"), 0.22, rgb(surface));
+        const ratio = contrastRgb(rgb("day-in"), day);
+        expect(ratio, `${name}, over ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});
+
 describe("avatar initials at AA (v1.8 V5b-D)", () => {
   it("white initials read on each of the four tones (the same in both themes)", () => {
     for (const tone of ["avatar-1", "avatar-2", "avatar-3", "avatar-4"]) {

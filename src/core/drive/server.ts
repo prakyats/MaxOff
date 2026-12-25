@@ -271,13 +271,7 @@ export async function runDriveSpaceCheck(input: {
   };
   if (readDriveEnv().mode === "off") return report;
 
-  const { data, error } = await input.service
-    .from("drive_account")
-    .select(ACCOUNT_COLUMNS)
-    .eq("state", "connected");
-  if (error) throw new Error(`drive_account: ${error.message}`);
-
-  for (const row of data ?? []) {
+  for (const row of await connectedAccounts(input.service)) {
     try {
       const space = await withDrive({ ...input, row }, (connection) =>
         about(input.fetchImpl, connection.accessToken),
@@ -302,11 +296,20 @@ export async function runDriveSpaceCheck(input: {
   }
 
   try {
-    report.uploads = await checkUploadedFilesInDrive({ ...input, rows: data ?? [] });
+    report.uploads = await checkUploadedFilesInDrive(input);
   } catch (error) {
     report.failed.push({ orgId: "uploads", error: errorWords(error) });
   }
   return report;
+}
+
+async function connectedAccounts(service: ServiceSupabase): Promise<AccountRow[]> {
+  const { data, error } = await service
+    .from("drive_account")
+    .select(ACCOUNT_COLUMNS)
+    .eq("state", "connected");
+  if (error) throw new Error(`drive_account: ${error.message}`);
+  return data ?? [];
 }
 
 /** Files claimed per call of `upload_drive_check_daily`, and calls per run (5,000 files a day). */
@@ -321,15 +324,16 @@ const DRIVE_CHECK_BATCHES = 25;
  * stamps what it hands out, so a file that could not be read waits for the next day; only a 404
  * or the bin marks a file, and nobody is notified (DATA-MODEL §8a). MaxOff never deletes, moves
  * or trashes a file.
+ * The account is read as it stands once files are due, and used only for files that are its own: its
+ * access may have been renewed a moment ago (the row read before would renew it again), and an account
+ * replaced since would answer "not found" for another's files.
  */
 async function checkUploadedFilesInDrive(input: {
   service: ServiceSupabase;
   fetchImpl: Fetch;
   now: Date;
-  rows: readonly AccountRow[];
 }): Promise<SpaceCheckReport["uploads"]> {
   const tally = { checked: 0, removed: 0, restored: 0 };
-  const accounts = new Map(input.rows.map((row) => [row.org_id, row]));
   for (let batch = 0; batch < DRIVE_CHECK_BATCHES; batch += 1) {
     const { data: due, error } = await input.service.rpc("upload_drive_check_daily", {
       p_now: input.now.toISOString(),
@@ -340,22 +344,20 @@ async function checkUploadedFilesInDrive(input: {
 
     const { data: owners, error: ownersError } = await input.service
       .from("upload_files")
-      .select("id, org_id")
+      .select("id, org_id, account_sub")
       .in(
         "id",
         due.map((file) => file.file_id),
       );
     if (ownersError) throw new Error(`upload_files: ${ownersError.message}`);
-    const orgOf = new Map((owners ?? []).map((file) => [file.id, file.org_id]));
+    const ownerOf = new Map((owners ?? []).map((file) => [file.id, file]));
 
-    const byOrg = new Map<string, typeof due>();
-    for (const file of due) {
-      const orgId = orgOf.get(file.file_id);
-      if (orgId) byOrg.set(orgId, [...(byOrg.get(orgId) ?? []), file]);
-    }
-    for (const [orgId, files] of byOrg) {
-      const row = accounts.get(orgId);
-      if (!row) continue;
+    for (const row of await connectedAccounts(input.service)) {
+      const files = due.filter((file) => {
+        const owner = ownerOf.get(file.file_id);
+        return owner?.org_id === row.org_id && owner.account_sub === row.google_sub;
+      });
+      if (files.length === 0) continue;
       const seen = await withDrive({ ...input, row }, (connection) =>
         filesSeen(
           input.fetchImpl,

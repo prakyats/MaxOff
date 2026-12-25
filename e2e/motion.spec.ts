@@ -2,7 +2,15 @@ import { type Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { hydrated, pageHeader, runInstalled, storageStateFor } from "./helpers";
+import {
+  awayAndBack,
+  holdScreenOnce,
+  hydrated,
+  pageHeader,
+  runInstalled,
+  storageStateFor,
+  withoutLiveUpdates,
+} from "./helpers";
 
 /**
  * The drill-down slide (ARCHITECTURE §14.2 j, task 2.7b): in the installed app at phone width a
@@ -250,6 +258,119 @@ test.describe("installed: scroll is kept", () => {
     await backControl(page).click();
     await expect(page).toHaveURL(/\/today\/people$/);
     await near(page, y);
+  });
+});
+
+/**
+ * The same on a slow signal: the list's answer is held for longer than any pause the app allows
+ * for, so its short loading screen stands there first and the place has to be waited for. The
+ * seeded People list fills one phone screen, so its rows (never the loading screen's) are made
+ * tall.
+ */
+test.describe("a slow signal: a list comes back where it was left", () => {
+  test.use({ storageState: storageStateFor("owner"), serviceWorkers: "block" });
+
+  /** The row opened: the eighth, some three screens down. */
+  const LAST = 7;
+  const place = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+  const row = (page: Page) => page.locator('main a[href^="/people/"]:visible');
+  const outline = (page: Page) => page.locator('main [data-slot="skeleton"]:visible').first();
+
+  /** The People list, scrolled a long way down, and the row to open there. */
+  async function deepInPeople(page: Page, isMobile: boolean) {
+    if (isMobile) await runInstalled(page);
+    await withoutLiveUpdates(page);
+    await page.clock.install();
+    await page.goto("/people");
+    await hydrated(page);
+    await page.addStyleTag({ content: 'main a[href^="/people/"] { min-height: 24rem }' });
+    await expect(row(page).nth(LAST)).toBeAttached();
+    await row(page).nth(LAST).scrollIntoViewIfNeeded();
+    // The row in view has its screen's outline fetched ahead.
+    await page.waitForLoadState("networkidle");
+    const y = await place(page);
+    expect(y).toBeGreaterThan((page.viewportSize()?.height ?? 0) * 2);
+    return y;
+  }
+
+  test("back to a list that has to be read again", async ({ page, isMobile }) => {
+    const y = await deepInPeople(page, isMobile);
+    await row(page).nth(LAST).click();
+    await expect(page.locator('[data-slot="editable-record"]').first()).toBeVisible();
+    // Reading a person again also drops the list the phone kept, as saving anything there does.
+    await awayAndBack(page);
+
+    const list = await holdScreenOnce(page, "/people");
+    await page.goBack();
+    await expect(page).toHaveURL(/\/people$/);
+    await expect.poll(() => list.asked()).toBe(true);
+    await expect(outline(page)).toBeVisible();
+    await page.clock.runFor(2_500);
+    await list.release();
+    await expect(row(page).nth(LAST)).toBeInViewport();
+    await expect.poll(() => place(page)).toBe(y);
+    // It stays there, and is then let go of.
+    await page.clock.runFor(1_500);
+    expect(await place(page)).toBe(y);
+    await page.evaluate(() => window.scrollTo(0, 5));
+    await page.clock.runFor(500);
+    expect(await place(page)).toBe(5);
+  });
+
+  test("back while the screen tapped is still on its way", async ({ page, isMobile }) => {
+    const y = await deepInPeople(page, isMobile);
+    const href = (await row(page).nth(LAST).getAttribute("href")) ?? "";
+    const person = await holdScreenOnce(page, href);
+    await row(page).nth(LAST).click();
+    await expect.poll(() => person.asked()).toBe(true);
+    await expect(outline(page)).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/people$/);
+    await expect(row(page).nth(LAST)).toBeInViewport();
+    await expect.poll(() => place(page)).toBe(y);
+    await person.release();
+    await page.clock.runFor(1_500);
+    expect(await place(page)).toBe(y);
+  });
+
+  test("a tab whose list comes in late", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "a tab keeps its place in the installed app");
+    const y = await deepInPeople(page, isMobile);
+    await page.locator('[data-slot="bottom-nav"] [data-nav="tasks"]').click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await page.waitForLoadState("networkidle");
+    await awayAndBack(page);
+    const list = await holdScreenOnce(page, "/people");
+    await page.locator('[data-slot="bottom-nav"] [data-nav="more"]').click();
+    await page.getByRole("dialog").locator('a[href="/people"]').click();
+    await expect(page).toHaveURL(/\/people$/);
+    await expect.poll(() => list.asked()).toBe(true);
+    await expect(outline(page)).toBeVisible();
+    await page.clock.runFor(2_500);
+    await list.release();
+    await expect(row(page).nth(LAST)).toBeInViewport();
+    await expect.poll(() => place(page)).toBe(y);
+  });
+
+  test("whoever scrolls first keeps the screen: the place is not put back under them", async ({
+    page,
+    isMobile,
+  }) => {
+    await deepInPeople(page, isMobile);
+    await row(page).nth(LAST).click();
+    await expect(page.locator('[data-slot="editable-record"]').first()).toBeVisible();
+    await awayAndBack(page);
+    const list = await holdScreenOnce(page, "/people");
+    await page.goBack();
+    await expect.poll(() => list.asked()).toBe(true);
+    await expect(outline(page)).toBeVisible();
+    // A finger on the loading screen: from then on the scroll is theirs.
+    await page.evaluate(() => window.dispatchEvent(new Event("touchstart")));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await list.release();
+    await expect(row(page).nth(0)).toBeVisible();
+    await page.clock.runFor(1_500);
+    expect(await place(page)).toBe(0);
   });
 });
 

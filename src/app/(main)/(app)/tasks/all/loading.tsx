@@ -30,14 +30,14 @@ export default async function Loading() {
           aria-hidden
           className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center"
         >
-          <Skeleton className="h-11 w-full rounded-lg md:h-8 md:w-72" />
+          <Skeleton className="h-11 w-full rounded-lg md:h-(--button-h) md:w-72" />
           <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
             {filterDefaultLabels(team).map((label) => (
               // A filter's box on a wide screen is as wide as its label (the select trigger's
               // padding, text and chevron), so the filters wrap where the list's do.
               <Skeleton
                 key={label}
-                className="flex h-11 w-full items-center gap-1.5 rounded-lg border border-transparent pr-2 pl-2.5 text-sm whitespace-nowrap md:h-8 md:w-auto md:min-w-36"
+                className="flex h-11 w-full items-center gap-1.5 rounded-lg border border-transparent pr-2 pl-2.5 text-sm whitespace-nowrap md:h-(--button-h) md:w-auto md:min-w-36"
               >
                 <span className="invisible hidden md:inline">{label}</span>
                 <span className="invisible hidden size-4 md:inline-block" />

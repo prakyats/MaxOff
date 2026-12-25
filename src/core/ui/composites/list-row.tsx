@@ -43,6 +43,8 @@ export type ListRowProps = {
   chips?: ReactNode;
   /** The row's ⋯ (a menu trigger), drawn before ›. */
   actions?: ReactNode;
+  /** The row's one button stands in the middle of the row, beside the title and the meta line. */
+  actionsAcross?: boolean;
   /** A drill-down: the row is a `DrillLink` to here (§14.2 b). */
   href?: string;
   /** Its prefetch waits for this tab's (`DrillLink`'s `waitForTab`; Today's task rows only). */
@@ -94,6 +96,9 @@ export function rowParts({ opens, actions }: { opens: boolean; actions: boolean 
 const ROW_GRID =
   // Under 12rem (a phone at 200 % text) the title gives way too, or the row's button is pushed off the screen.
   "grid min-w-0 grid-cols-[minmax(6rem,1fr)_auto] content-center items-center gap-x-3 gap-y-0.5 @max-[12rem]/row:grid-cols-[minmax(0,1fr)_auto]";
+/** The same with a column of its own for a button that stands across both lines (`actionsAcross`). */
+const ROW_GRID_ACROSS =
+  "grid min-w-0 grid-cols-[minmax(6rem,1fr)_auto_auto] content-center items-center gap-x-3 gap-y-0.5 @max-[12rem]/row:grid-cols-[minmax(0,1fr)_auto_auto]";
 /** Content narrower than 18rem: the chips leave the title line for a line of their own. */
 const NARROW_TRAILING = "@max-[18rem]/row:contents";
 const NARROW_CHIPS =
@@ -110,6 +115,7 @@ export function ListRow({
   lead,
   chips,
   actions,
+  actionsAcross = false,
   href,
   waitForTab,
   onOpen,
@@ -133,7 +139,17 @@ export function ListRow({
     <>
       <span className="col-start-1 row-start-1 flex min-w-0 items-center gap-1.5">
         {lead}
-        <span data-slot="list-row-title" className={cn("min-w-0 text-sm font-medium", cut)}>
+        <span
+          data-slot="list-row-title"
+          // Soft: a name is a size bigger there, so one that fitted a line may take two, never "…".
+          className={cn(
+            "text-name min-w-0",
+            cut,
+            parts.truncate &&
+              whole !== true &&
+              "soft:line-clamp-2 soft:break-words soft:whitespace-normal",
+          )}
+        >
           {title}
         </span>
         {titleBadge}
@@ -141,7 +157,11 @@ export function ListRow({
       {meta ? (
         <span
           data-slot="list-row-meta"
-          className={cn("text-muted-foreground col-span-full row-start-2 min-w-0 text-xs", cut)}
+          className={cn(
+            "text-muted-foreground row-start-2 min-w-0 text-xs",
+            actionsAcross ? "col-span-2" : "col-span-full",
+            cut,
+          )}
         >
           {meta}
         </span>
@@ -155,7 +175,7 @@ export function ListRow({
       data-opens={opens ? "" : undefined}
       className={cn("@container/row relative flex min-h-16 flex-col px-4 py-3", className)}
     >
-      <div className={cn(ROW_GRID, "flex-1")}>
+      <div className={cn(actionsAcross ? ROW_GRID_ACROSS : ROW_GRID, "flex-1")}>
         {href !== undefined ? (
           <DrillLink
             href={href}
@@ -185,7 +205,7 @@ export function ListRow({
             className={cn(
               "col-start-2 row-start-1 flex items-center justify-end gap-2",
               parts.truncate && "min-w-0",
-              NARROW_TRAILING,
+              actionsAcross ? "contents" : NARROW_TRAILING,
             )}
           >
             {chips ? (
@@ -193,6 +213,7 @@ export function ListRow({
                 data-slot="list-row-chips"
                 className={cn(
                   "flex items-center gap-1.5",
+                  actionsAcross && "col-start-2 row-start-1",
                   parts.truncate ? CUT_CHIPS : "flex-wrap justify-end",
                   whole && "max-md:flex-col max-md:items-end max-md:gap-1",
                   NARROW_CHIPS,
@@ -204,7 +225,10 @@ export function ListRow({
             {parts.menu || parts.chevron ? (
               <span
                 data-slot="list-row-end"
-                className="col-start-2 row-start-1 flex shrink-0 items-center justify-end gap-2"
+                className={cn(
+                  "row-start-1 flex shrink-0 items-center justify-end gap-2",
+                  actionsAcross ? "col-start-3 row-span-2" : "col-start-2",
+                )}
               >
                 {parts.menu ? (
                   <span data-slot="list-row-actions" className="relative z-10 -my-2 flex">

@@ -137,6 +137,8 @@ export const eodReportSchema = z.object({
         overtime_reason: z.string().max(2000).nullable(),
         late_minutes: z.number().int().nonnegative().nullable().default(null),
         late_reason: z.string().max(2000).nullable().default(null),
+        /** Never in a saved row: the Owner cleared this Late since (`withLatesCleared`, v7.2). */
+        late_cleared: z.boolean().optional(),
         left_early: z.enum(["approved", "left_unanswered", "corrected"]).nullable().default(null),
       }),
     ),
@@ -402,11 +404,8 @@ export function personDetail(person: EodPerson): string {
   if (person.started_at) parts.push(`Started ${formatTime(person.started_at)}`);
   if (person.ended_at) parts.push(`Ended ${formatTime(person.ended_at)}`);
   if (person.late_minutes !== null) {
-    parts.push(
-      person.late_reason
-        ? `Late ${lateMinutes(person.late_minutes)}: “${person.late_reason}”`
-        : `Late ${lateMinutes(person.late_minutes)}`,
-    );
+    const late = `${person.late_cleared ? "Late cleared, was" : "Late"} ${lateMinutes(person.late_minutes)}`;
+    parts.push(person.late_reason ? `${late}: “${person.late_reason}”` : late);
   }
   if (person.left_early) parts.push(LEFT_EARLY_WORDS[person.left_early]);
   if (person.end_not_recorded) parts.push("End of day not recorded");
@@ -619,14 +618,16 @@ export function attendanceRow(
   const named = (list: readonly string[]) =>
     list.length > 0 && list.length <= 3 ? ` (${list.join("; ")})` : "";
   const late = people
-    .filter((person) => (person.late_minutes ?? 0) > 0)
+    .filter((person) => (person.late_minutes ?? 0) > 0 && !person.late_cleared)
     .map((person) =>
       person.started_at ? `${person.name}, ${formatTime(person.started_at)}` : person.name,
     );
+  const cleared = people.filter((person) => person.late_cleared).map((person) => person.name);
   const undecided = people.filter((person) => person.waiting).map((person) => person.name);
   const parts = [`In ${counts.in}`];
   if (counts.late > 0)
     parts.push(`${counts.late} late${late.length === counts.late ? named(late) : ""}`);
+  if (cleared.length > 0) parts.push(`${cleared.length} Late cleared${named(cleared)}`);
   if (counts.waiting > 0)
     parts.push(
       `${counts.waiting} not decided${undecided.length === counts.waiting ? named(undecided) : ""}`,
@@ -638,6 +639,30 @@ export function attendanceRow(
   if (counts.end_not_recorded > 0) parts.push(`${counts.end_not_recorded} not ended`);
   if (counts.overtime > 0) parts.push(`${counts.overtime} overtime`);
   return parts.join(" · ");
+}
+
+/**
+ * A saved report with the Lates the Owner has cleared since (v7.2, owner 23 Dec 2026: "kept, and marked
+ * Late cleared"): each is counted no more and says what it was. A report saved after the clearing has
+ * no Late of theirs, so nothing is marked twice.
+ */
+export function withLatesCleared(report: EodReport, cleared: ReadonlySet<string>): EodReport {
+  const { counts, people } = report.attendance;
+  const marked = people.map((person) =>
+    cleared.has(person.member_id) && (person.late_minutes ?? 0) > 0
+      ? { ...person, late_cleared: true }
+      : person,
+  );
+  const taken = marked.filter((person) => person.late_cleared).length;
+  if (taken === 0) return report;
+  return {
+    ...report,
+    attendance: {
+      ...report.attendance,
+      counts: { ...counts, late: Math.max(0, counts.late - taken) },
+      people: marked,
+    },
+  };
 }
 
 /** A person's dot on the day's attendance row: in, late, leave, absent, not decided, no day. */
@@ -655,7 +680,7 @@ export function attendanceDots(people: readonly EodPerson[]): EodDot[] {
     if (person.status === "absent") return "absent";
     if (person.status === "leave" || person.status === "comp_leave") return "leave";
     if (person.status === null) return person.started_at ? "in" : "none";
-    return (person.late_minutes ?? 0) > 0 ? "late" : "in";
+    return (person.late_minutes ?? 0) > 0 && !person.late_cleared ? "late" : "in";
   };
   return people.map(dot).sort((a, b) => DOT_ORDER.indexOf(a) - DOT_ORDER.indexOf(b));
 }

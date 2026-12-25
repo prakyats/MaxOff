@@ -9,7 +9,10 @@ import {
 import type { FieldDefinition } from "@/core/custom-fields";
 import type { ResultError } from "@/core/errors";
 import type { StageGroup } from "@/core/lib/stage-groups";
+import { ActionStatus } from "@/core/ui/action/action-status";
+import { useAction } from "@/core/ui/action/use-action";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { LeaveQuestion } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
@@ -316,7 +319,6 @@ function EditProjectDialog({
   const [fields, setFields] = useState<CustomFieldValues>(project.customFields);
   const [initialFields] = useState(() => JSON.stringify(project.customFields));
   const [error, setError] = useState<ResultError | null>(null);
-  const [pending, setPending] = useState(false);
   const [phase, setPhase] = useState<"form" | "discard">("form");
   const dirty =
     name !== project.name ||
@@ -324,15 +326,7 @@ function EditProjectDialog({
     deliveryDate !== (project.deliveryDate ?? "") ||
     JSON.stringify(fields) !== initialFields;
 
-  function requestClose() {
-    if (pending) return;
-    if (dirty) setPhase("discard");
-    else onClose();
-  }
-
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPending(true);
+  const action = useAction(async () => {
     const result = await updateProject({
       projectId: project.id,
       ...(name !== project.name ? { name } : {}),
@@ -342,13 +336,25 @@ function EditProjectDialog({
         : {}),
       ...(definitions.length > 0 ? { customFields: fields } : {}),
     });
-    setPending(false);
     if (!result.ok) {
       setError(result.error);
-      return;
+      return result;
     }
     toastResult(result, { success: "Saved" });
     onClose();
+    return result;
+  });
+  const { pending } = action;
+
+  function requestClose() {
+    if (pending) return;
+    if (dirty || action.unanswered) setPhase("discard");
+    else onClose();
+  }
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    action.run();
   }
 
   const fieldErrors = error?.fieldErrors ?? {};
@@ -413,6 +419,7 @@ function EditProjectDialog({
               errors={fieldErrors}
               disabled={pending}
             />
+            <ActionStatus action={action} />
             <DialogFooter>
               <Button
                 type="button"
@@ -430,19 +437,14 @@ function EditProjectDialog({
           </form>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={phase === "discard"}
-        onOpenChange={(open) => {
-          if (!open) setPhase("form");
-        }}
+        onKeep={() => setPhase("form")}
+        onLeave={onClose}
+        unanswered={action.unanswered}
         title="Discard your changes?"
         description="The project stays as it was."
         confirmLabel="Discard changes"
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          onClose();
-        }}
       />
     </>
   );

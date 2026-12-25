@@ -9,6 +9,7 @@ import {
   animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
+  expectPageOnTop,
   expectSettled,
   expectSheetAboveKeyboard,
   cycleRing,
@@ -212,6 +213,7 @@ async function expectDiscardOnBack(
   await expect(confirm).toBeHidden();
   await expect(layer).toBeHidden();
   await expect(page).toHaveURL(url);
+  await expectPageOnTop(page);
 }
 
 /** A cycle of last month for a project: the pager's previous one, or an ended cycle to decide. */
@@ -1650,6 +1652,7 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     await expect(discard).toBeVisible();
     await discard.getByRole("button", { name: "Discard changes" }).click();
     await expect(sheet).toBeHidden();
+    await expectPageOnTop(page);
     await open();
     await onFacts("the sheet reopens on the facts after a discard");
     await page.goBack();
@@ -1797,6 +1800,13 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
       { closes: ask, url: here },
       { closes: sheet, url: here },
     ]);
+    // Said yes, the question and the sheet go together, and leave nothing for the next back (v7.0).
+    await openItem(page, "Reel 1");
+    await sheet.getByRole("button", { name: "More for Reel 1" }).click();
+    await page.getByRole("menuitem", { name: "Mark done…" }).click();
+    await ask.getByRole("button", { name: "Mark done", exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await expectPageOnTop(page);
     await removeClientFixture(client);
   });
 

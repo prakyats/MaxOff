@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ownHistoryWrite } from "@/core/ui/navigation/history-writes";
+import { FIRST_ON_BACK } from "@/core/ui/navigation/attributes";
+import { ownHistoryWrite, shownAddress } from "@/core/ui/navigation/history-writes";
 import { replaceViewAddress } from "@/core/ui/navigation/view-address";
+
+import { createHeldTap } from "./held-tap";
 
 /**
  * Back closes the overlay, not the page (task 1.5, ARCHITECTURE §14.1).
@@ -52,8 +55,9 @@ import { replaceViewAddress } from "@/core/ui/navigation/view-address";
  * nothing was on top and navigated at once, and the redirect replaced the overlay's entry with
  * /login, leaving My Day underneath (`back-gesture.spec.ts` "logout", 8 of 23 runs). So
  * `replaceState` is wrapped once (`guardMarker`): an entry that carries the marker keeps it
- * through any replace, because a replace never changes *which* entry it is. `pushState` is not
- * touched: a new entry is a new page and starts unmarked, as before.
+ * through a replace on the same page, because that never changes *which* entry it is; a replace that
+ * puts another page there drops it (v7.0). `pushState` is not touched: a new entry is a new page and
+ * starts unmarked, as before.
  *
  * ## The one rough edge
  *
@@ -83,25 +87,35 @@ import { replaceViewAddress } from "@/core/ui/navigation/view-address";
  *   (`noteCommitted`). If that layer then closes (a confirmation's "Remove Diwali", a form's
  *   Save, which close once the action answered), it is a commit close. The note is forgotten on
  *   the next pointer or key input, on a popstate and on `closeOverlaysThen` / `whenOnPageEntry`
- *   (the app's way to navigate from inside a layer, §14.2 c, which backs out by itself), and a run
- *   that saw one of those three before it answered notes none (`leaveEpoch`: a save that leaves
- *   edit mode through `closeOverlaysThen`). An action that redirects throws, so it never notes a
- *   commit.
+ *   (the app's way to navigate from inside a layer, §14.2 c, which backs out by itself). An action
+ *   that redirects throws, so it never notes a commit.
  *
  * Either way the spent entries above the layers still open are then backed out, one traversal at
  * a time (`backOutDismissed`): never two in flight (a second back while one is under way is
  * absorbed by the browser), nothing pushed until its popstate has landed, and that popstate
- * closes nothing (`backOutInFlight`). Not while a traversal of ours is under way (`backPending`:
+ * closes nothing (`backOutInFlight`). Not while a traversal of ours is under way (`landing`:
  * `closeOverlaysThen` is already backing out) and not while a navigation is under way
  * (`data-nav-pending`: a link was tapped): then the entry stays spent, as before. A close that
  * kept something else open in its place (a handoff, a dirty form's "Discard?") leaves nothing to
  * back out. An address the screen wrote while the layer was on top (an item sheet dropping its
  * `?item=` on close) is carried down to the entry the back-out lands on (`carriedAddress`).
  *
- * What keeps a spent entry: a close that is none of these (a menu item, a select's pick, a
- * consumer that closes on its own later), and every close while a navigation is under way.
- * Navigation from inside a layer goes through `closeOverlaysThen`, `whenOnPageEntry` or
- * `OverlayLink`, which back out first; a commit must never `router.push` by itself.
+ * On a busy phone it lands after the next tap (v7.0). A layer opened by that tap takes its entry
+ * once it has landed, and is never the one it closes (`StepBack`); a link is held and tapped again
+ * (`held-tap.ts`); a form's own `closeOverlaysThen` comes after it.
+ *
+ * A layer that closed while its run was still going (a menu's "Mark done", a list whose pick saves)
+ * is taken along once the run is over (`takeAlong`, v7.0). A form asked to close by back while it
+ * saves stays, and takes an entry again (`keepRefused`, `reclaimed`).
+ *
+ * Next hears none of it (v7.0): a back that only takes a layer's entry leaves the page as it is, so
+ * its restore is spared (`onlyALayer`, `keepFromNext`).
+ *
+ * What keeps a spent entry: a close that is none of these (a menu item that only copies, a pick in a
+ * form's list, a consumer that closes on its own later), and every close while a navigation is under
+ * way. The next layer reuses it; a back press that closes the layer over it takes it along
+ * (`onPopState`). Navigation from inside a layer goes through `closeOverlaysThen`, `whenOnPageEntry`
+ * or `OverlayLink`, which back out first; a commit must never `router.push` by itself.
  */
 
 const MARKER = "maxoffOverlay";
@@ -111,19 +125,42 @@ const GUARDED = Symbol.for("maxoff.overlay.guard");
 interface OpenOverlay {
   id: number;
   close: () => void;
+  /** Still open: a form asked to close by back while it saves refuses, and is then in no list. */
+  mounted: boolean;
+  /** It closed by itself and left its entry spent. */
+  left: boolean;
+  /** When the run under way on it began (`performance.now()`); null with none. */
+  savingSince: number | null;
 }
 
 /** Open overlays, oldest first. The last one owns the next back press. */
 const open: OpenOverlay[] = [];
 /** History entries we are responsible for. Reconciled towards `open.length`. */
 let pushedCount = 0;
+/** Where each entry we pushed stands above its page (1 is the first), by the id in its marker. */
+const depths = new Map<unknown, number>();
 let reconcileQueued = false;
 let listening = false;
-/**
- * True from a `history.back()` this module started until the next popstate: a traversal is in
- * flight, so `whenOnPageEntry` must not start a second one.
- */
-let backPending = false;
+/** A step back this module asked for (`stepBack`), from then until the next popstate. */
+interface StepBack {
+  /** When it was asked for (`performance.now()`). */
+  at: number;
+  /**
+   * `closeOverlaysThen`'s own: what comes once it has landed is its caller's. Otherwise the app's,
+   * off the entry of a layer that has closed.
+   */
+  callers: boolean;
+  /**
+   * The layer the caller's step is for, the only one its popstate closes. On a busy phone it lands
+   * late: the layer may have closed by itself meanwhile (Start day's prompt, gone with the page's
+   * re-read) and the person opened another, which a popstate taken for "close the top one" closed
+   * under their finger (v7.0).
+   */
+  layer: OpenOverlay | null;
+}
+let step: StepBack | null = null;
+/** The layer the person's last back asked to close while it was saving (`keepRefused`). */
+let askedWhileSaving: OpenOverlay | null = null;
 let nextId = 0;
 /** When the dismissal was noted (`performance.now()`), for a close just after it. */
 let dismissAt = 0;
@@ -133,24 +170,30 @@ let dismissEvent: Event | null = null;
 let inputEvent: Event | null = null;
 /** A layer closed by its way out or its commit: the spent entries above the open ones go. */
 let backOutOwed = false;
-/** A `history.back()` started by `backOutDismissed` has not landed: its popstate closes nothing. */
+/** The step back under way is `backOutDismissed`'s: once it has landed the next one may follow. */
 let backOutInFlight = false;
 /** The address on top when a back-out began, carried down to where it ends (`carriedAddress`). */
 let backOutAddress: string | null = null;
-/** The layer a `useAction` run committed on (`noteCommitted`), until it closes or input comes. */
-let committedLayer: OpenOverlay | null = null;
 /**
- * Counts the moments a commit can no longer be its layer's own close: a popstate, and a
- * navigation from inside a layer (`closeOverlaysThen`, `whenOnPageEntry`). A run that saw one
- * between its start and its answer notes no commit (`noteCommitted`).
+ * The layer a run has just committed on, by its id (`noteCommitted`), until input comes: it, and any it
+ * was opened over, closes for that commit (a question over a sheet closes both, one after the other).
  */
-let leaveEpoch = 0;
+let committedOn: number | null = null;
 
 /** A way out of a layer: Cancel, Keep it, Close, the ✕ (a link is never one). */
 const DISMISS_SELECTOR = "[data-dismiss]";
 
 function historyState(): Record<string, unknown> {
   return (window.history.state ?? {}) as Record<string, unknown>;
+}
+
+/**
+ * How many entries of ours the browser stands on now, from the entry itself. Counted from the open
+ * layers, one left spent was forgotten (a pick from a phone's select sheet leaves one): the question
+ * a back then opened pushed another over it, and once answered the forgotten one took the next back.
+ */
+function entriesHere(): number {
+  return depths.get(historyState()[MARKER]) ?? 0;
 }
 
 function address(): string {
@@ -168,6 +211,29 @@ function navigating(): boolean {
   return document.documentElement.hasAttribute(NAV_PENDING);
 }
 
+/** The app's own step back off a spent entry. Never two in flight. */
+function stepBack(): void {
+  step = { at: performance.now(), callers: false, layer: null };
+  window.history.back();
+}
+
+/**
+ * `closeOverlaysThen`'s: past the top layer's entry and any left spent over it (a pick from a list on
+ * a phone), in one move, so its caller starts from the entry beneath.
+ */
+function stepBackForCaller(): void {
+  step = { at: performance.now(), callers: true, layer: open[open.length - 1] ?? null };
+  window.history.go(-Math.max(1, pushedCount - Math.max(0, open.length - 1)));
+}
+
+/** A step back this old never lands (its page was put away and brought back): nothing waits for it. */
+const STEP_LOST_MS = 5_000;
+
+/** The step back of ours still on its way: nothing starts a second one or adds an entry until it lands. */
+function landing(): StepBack | null {
+  return step !== null && performance.now() - step.at < STEP_LOST_MS ? step : null;
+}
+
 function schedule(): void {
   if (reconcileQueued) return;
   reconcileQueued = true;
@@ -180,8 +246,9 @@ function schedule(): void {
  */
 function reconcile(): void {
   reconcileQueued = false;
-  // A dismissal's back-out is landing: nothing moves until its popstate reconciles again.
-  if (backOutInFlight) return;
+  keepRefused();
+  // A step back of ours is landing: nothing moves until its popstate reconciles again.
+  if (landing()) return;
 
   // `pushedCount` means "entries above the page we are on". A navigation buries ours: leaving a
   // page from inside an overlay (tapping People in the More sheet) puts a fresh entry on top of
@@ -204,6 +271,7 @@ function reconcile(): void {
     carryAddressDown();
     pushedCount += 1;
     const entry = { ...historyState(), [MARKER]: ++nextId };
+    depths.set(nextId, pushedCount);
     ownHistoryWrite(() => window.history.pushState(entry, ""));
     schedule();
     return;
@@ -223,14 +291,13 @@ function backOutDismissed(): void {
       pushedCount,
       openCount: open.length,
       onOwnEntry: historyState()[MARKER] !== undefined,
-      backPending,
+      backPending: landing() !== null,
       navigating: navigating(),
     })
   ) {
     backOutAddress ??= address();
     backOutInFlight = true;
-    backPending = true;
-    window.history.back();
+    stepBack();
     return;
   }
   // Done, or nothing of ours to back out (a handoff kept the count, a traversal or a navigation
@@ -321,18 +388,14 @@ function onDismissClick(event: MouseEvent): void {
 /** Pointer and key input, heard first (window, capture): the event under way; a commit is over. */
 function onInput(event: Event): void {
   inputEvent = event;
-  if (event.type !== "click") committedLayer = null;
+  if (event.type !== "click") committedOn = null;
 }
 
-/** An opaque handle on the layer a `useAction` run started on, and when. */
-export type CommitLayer = {
-  readonly layer: { readonly id: number } | null;
-  readonly epoch: number;
-};
-
-/** The layer on top now (a `useAction` run starting from it; null with none open). */
-export function commitLayer(): CommitLayer {
-  return { layer: open[open.length - 1] ?? null, epoch: leaveEpoch };
+/** The layer on top now, with a run starting on it (`useAction`, `answered`); null with none open. */
+export function commitLayer(): OpenOverlay | null {
+  const layer = open[open.length - 1] ?? null;
+  if (layer) layer.savingSince = performance.now();
+  return layer;
 }
 
 /**
@@ -340,49 +403,131 @@ export function commitLayer(): CommitLayer {
  * closes it once the action answered), its entry is backed out. Forgotten on the next pointer or
  * key input, on a popstate and when a navigation from inside a layer begins.
  */
-export function noteCommitted({ layer, epoch }: CommitLayer): void {
-  // A back press or a navigation from the layer came first (a save that left edit mode through
-  // `closeOverlaysThen`): that one backs out, the commit does not.
-  committedLayer = epoch === leaveEpoch ? (open.find((entry) => entry === layer) ?? null) : null;
+export function noteCommitted(layer: OpenOverlay | null): void {
+  reclaimed(layer);
+  committedOn = layer?.id ?? null;
+  takeAlong(layer);
+}
+
+/** The run ended without an answer: its form stays, with its entry. */
+export function noteFailed(layer: OpenOverlay | null): void {
+  reclaimed(layer);
+  takeAlong(layer);
+}
+
+/**
+ * The layer closed while its run was still going (a menu's "Mark done", a list whose pick saves): the
+ * entry it left goes now that the run is over. Not sooner: a run may end by opening a page, and
+ * `closeOverlaysThen` takes the entry then.
+ */
+function takeAlong(layer: OpenOverlay | null): void {
+  if (layer) layer.savingSince = null;
+  if (!layer?.left) return;
+  layer.left = false;
+  backOutOwed = true;
+  schedule();
+}
+
+/** For this long a save keeps its form's place against back: until it is called slow (`ACTION_SLOW_MS`). */
+export const SAVE_HOLDS_BACK_MS = 8_000;
+
+/**
+ * A form does not close while it saves, but the back that asked it to has taken its entry, and a second,
+ * impatient one left the page with what was typed (v7.0). It takes an entry again at once, React having
+ * closed whatever does close. A save that has become slow no longer does, so that one that never ends
+ * holds nobody: a second back leaves then.
+ */
+function keepRefused(): void {
+  const layer = askedWhileSaving;
+  askedWhileSaving = null;
+  const since = layer?.savingSince ?? null;
+  if (since !== null && performance.now() - since < SAVE_HOLDS_BACK_MS) reclaimed(layer);
+}
+
+/**
+ * The form is still there and its entry is gone: it takes one again. At the latest once the save is over
+ * (it failed, or was refused), or the next back left the page and asked nothing (v7.0). True when it had
+ * lost it.
+ */
+function reclaimed(layer: OpenOverlay | null): boolean {
+  if (layer === null || !layer.mounted || open.includes(layer)) return false;
+  const above = open.findIndex((entry) => entry.id > layer.id);
+  open.splice(above === -1 ? open.length : above, 0, layer);
+  schedule();
+  return true;
 }
 
 /**
  * Works from where the browser landed rather than from a running count, so it is self-correcting
  * after anything unexpected — a reload, a navigation, a back press we did not cause.
  */
-function onPopState(): void {
-  backPending = false;
-  committedLayer = null;
-  leaveEpoch += 1;
-  if (backOutInFlight) {
+function onPopState(event: PopStateEvent): void {
+  // A back this module started, or null for the person's own.
+  const asked = landing();
+  if (onlyALayer(asked)) keepFromNext(event);
+  const backedOut = asked !== null && backOutInFlight;
+  step = null;
+  backOutInFlight = false;
+  if (backedOut) {
     // Our own back-out of a dismissed layer's entry landed: it closes nothing (that layer is
     // closed). `reconcile` goes on to the next spent entry, if one is owed.
-    backOutInFlight = false;
-    pushedCount = historyState()[MARKER] === undefined ? 0 : Math.max(0, pushedCount - 1);
+    pushedCount = entriesHere();
     schedule();
     return;
   }
+  committedOn = null;
   // A back press of the person's own: whatever was owed is theirs now.
   backOutOwed = false;
   backOutAddress = null;
   if (open.length > 0) {
-    // Backing out of a live overlay: close the topmost one and leave the rest alone.
-    const top = open.pop();
-    top?.close();
-    pushedCount = open.length;
+    // Backing out of a live overlay: close the topmost one and leave the rest alone. A step of our own
+    // closes the layer it was asked for, and none opened since.
+    const at = asked ? open.findIndex((entry) => entry === asked.layer) : open.length - 1;
+    const [closing] = at === -1 ? [] : open.splice(at, 1);
+    // Where it landed, before the close, which may ask for a step of its own (the calendar's filters
+    // write their address as they go).
+    pushedCount = entriesHere();
+    // It landed on an entry left spent under that layer: it goes too, once the close has settled
+    // (`reconcile`), unless something opens in the layer's place.
+    if (!asked && pushedCount > open.length) backOutOwed = true;
+    closing?.close();
+    if (!asked && closing && closing.savingSince !== null) askedWhileSaving = closing;
+    // One opened while our own step was on its way takes its entry now; so does one still saving.
+    schedule();
     return;
   }
 
   if (historyState()[MARKER] !== undefined) {
     // A spent entry from an overlay that was dismissed some other way. Nothing to show here, so
-    // keep going rather than making the press look ignored.
-    backPending = true;
-    window.history.back();
+    // keep going rather than making the press look ignored. Never after `closeOverlaysThen`'s own
+    // step: its caller goes on from here, and one more beside it took the page it opened away again.
+    pushedCount = entriesHere();
+    if (!asked?.callers) stepBack();
     return;
   }
 
   // A real page entry: whatever we were tracking is gone.
   pushedCount = 0;
+}
+
+/**
+ * The entry left was a layer's, and the page beneath is the one on screen: nothing for Next to restore.
+ * Not when the person's own back meets a move under way (a link was tapped): that back cancels it,
+ * which is Next's to do.
+ */
+function onlyALayer(asked: StepBack | null): boolean {
+  if (shownAddress() !== `${window.location.pathname}${window.location.search}`) return false;
+  return asked !== null || (open.length > 0 && !navigating());
+}
+
+/**
+ * Next's listener leaves a popstate without a state alone. Its restore of the page already on screen
+ * waited for any re-read of the screen still on its way, and with it every tap and every back: on a weak
+ * signal the app stood still for seconds after a sheet had closed (v7.0). It also dropped a move
+ * under way, and had an action's answer read twice.
+ */
+function keepFromNext(event: PopStateEvent): void {
+  Object.defineProperty(event, "state", { configurable: true, value: null });
 }
 
 /**
@@ -394,6 +539,21 @@ export function keepMarker(current: unknown, next: unknown): unknown {
   if (next !== null && next !== undefined && !isRecord(next)) return next;
   if (isRecord(next) && next[MARKER] !== undefined) return next;
   return { ...(next ?? {}), [MARKER]: current[MARKER] };
+}
+
+/**
+ * Whether a `replaceState` to `url` puts another page in the entry's place (an installed tab, a view of
+ * a record): the entry is that page's own then, never a layer's. Pure.
+ */
+export function leavesPage(url: string | URL | null | undefined, here: string): boolean {
+  return url != null && new URL(url, here).pathname !== new URL(here).pathname;
+}
+
+function withoutMarker(state: unknown): unknown {
+  if (!isRecord(state) || state[MARKER] === undefined) return state;
+  const cleaned = { ...state };
+  delete cleaned[MARKER];
+  return cleaned;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -419,7 +579,14 @@ function guardMarker(): void {
     unused: string,
     url?: string | URL | null,
   ) {
-    return inner.call(this, stripping ? data : keepMarker(this.state, data), unused, url);
+    if (stripping || !leavesPage(url, window.location.href)) {
+      return inner.call(this, stripping ? data : keepMarker(this.state, data), unused, url);
+    }
+    // Kept, the marker made the new page's own entry count as a layer's: back from a form there went two
+    // pages, and what was typed was gone (v7.0). A layer still open takes an entry over it.
+    inner.call(this, withoutMarker(data), unused, url);
+    pushedCount = 0;
+    schedule();
   };
   guarded[GUARDED] = true;
   history.replaceState = guarded;
@@ -430,12 +597,37 @@ function startListening(): void {
   guardMarker();
   if (listening) return;
   listening = true;
-  window.addEventListener("popstate", onPopState);
+  // Before Next hears it (`keepFromNext`), and before the page's own listeners: through the head script,
+  // which listens first; by itself on a page without that script.
+  if (FIRST_ON_BACK in window) Object.assign(window, { [FIRST_ON_BACK]: onPopState });
+  else window.addEventListener("popstate", onPopState);
   // Capture on window: heard before any handler in the app (React's own listeners included).
   for (const type of ["pointerdown", "pointerup", "click", "keydown"]) {
     window.addEventListener(type, onInput, true);
   }
   window.addEventListener("click", onDismissClick, true);
+  window.addEventListener("click", onLinkTap, true);
+}
+
+/** Runs `fn` once no step back of ours is on its way; its listener runs after `onPopState`. */
+const onceLanded = createAfterBackOut({
+  settled: () => landing() === null,
+  onPopState: onEveryPopState,
+});
+
+/**
+ * Only for the app's own step, off a closed layer's entry. `closeOverlaysThen`'s is the answer to a tap
+ * already (a link in a sheet): a second tap on that link is never a second move.
+ */
+const onLinkTap = createHeldTap({
+  landing: () => landing()?.callers === false,
+  landed: onceLanded,
+});
+
+function onEveryPopState(callback: () => void): () => void {
+  const listener = () => callback();
+  window.addEventListener("popstate", listener);
+  return () => window.removeEventListener("popstate", listener);
 }
 
 /** The browser side of `closeOverlaysThen`, injectable so the logic is unit-tested. */
@@ -456,7 +648,8 @@ export interface CloseThenEnv {
  *
  * A link inside an overlay that navigates to a **tab root** (the More sheet), and a server
  * action that redirects from inside a confirmation (Log out), must not leave the overlay's entry
- * under the new page, or back would stop there. So it goes back past the entry first and runs
+ * under the new page, or back would stop there. So it goes back past the entry first (and any left
+ * over it, `stepBackForCaller`) and runs
  * `fn` only once that popstate has arrived — never both at once, which is the race `reconcile`
  * describes. It backs out **only when it owns the top entry**, which makes the popstate certain,
  * so there is no timer: a fallback that could fire while the traversal was still in flight was
@@ -491,10 +684,7 @@ export function createCloseOverlaysThen(env: CloseThenEnv): (fn: () => void) => 
 const closeThen = createCloseOverlaysThen({
   ownsTopEntry: () =>
     typeof window !== "undefined" && pushedCount > 0 && historyState()[MARKER] !== undefined,
-  back: () => {
-    backPending = true;
-    window.history.back();
-  },
+  back: stepBackForCaller,
   onNextPopState: (callback) => {
     const listener = () => callback();
     window.addEventListener("popstate", listener, { once: true });
@@ -507,8 +697,12 @@ const closeThen = createCloseOverlaysThen({
  * so a commit noted on that layer is over: it backs out by itself (no second traversal).
  */
 export function closeOverlaysThen(fn: () => void): boolean {
-  committedLayer = null;
-  leaveEpoch += 1;
+  committedOn = null;
+  if (landing()?.callers === false) {
+    // A closed layer's own step back first (a select's sheet, then at once the form's Cancel).
+    onceLanded(() => void closeThen(fn));
+    return true;
+  }
   return closeThen(fn);
 }
 
@@ -581,23 +775,15 @@ export function createWhenOnPageEntry(env: PageEntryEnv): (fn: () => void) => vo
  * noted commit, as `closeOverlaysThen` does.
  */
 export function whenOnPageEntry(fn: () => void): void {
-  committedLayer = null;
-  leaveEpoch += 1;
+  committedOn = null;
   pageEntryThen(fn);
 }
 
 const pageEntryThen = createWhenOnPageEntry({
   onPageEntry: () => typeof window === "undefined" || historyState()[MARKER] === undefined,
-  backPending: () => backPending,
-  back: () => {
-    backPending = true;
-    window.history.back();
-  },
-  onPopState: (callback) => {
-    const listener = () => callback();
-    window.addEventListener("popstate", listener);
-    return () => window.removeEventListener("popstate", listener);
-  },
+  backPending: () => landing() !== null,
+  back: stepBack,
+  onPopState: onEveryPopState,
   pathname: () => (typeof window === "undefined" ? "" : window.location.pathname),
 });
 
@@ -633,12 +819,8 @@ export function createAfterBackOut(env: BackOutEnv): (fn: () => void) => void {
 
 /** The app's instance; its listener runs after the controller's own `onPopState`. */
 export const afterBackOut = createAfterBackOut({
-  settled: () => !backOutOwed && !backPending && !backOutInFlight,
-  onPopState: (callback) => {
-    const listener = () => callback();
-    window.addEventListener("popstate", listener);
-    return () => window.removeEventListener("popstate", listener);
-  },
+  settled: () => !backOutOwed && landing() === null,
+  onPopState: onEveryPopState,
 });
 
 /**
@@ -672,21 +854,31 @@ export function useOverlayHistory(isOpen: boolean, onClose: () => void): { isTop
     if (!isOpen) return;
     startListening();
 
-    const entry: OpenOverlay = { id: ++nextId, close: () => onCloseRef.current() };
+    const entry: OpenOverlay = {
+      id: ++nextId,
+      close: () => onCloseRef.current(),
+      mounted: true,
+      left: false,
+      savingSince: null,
+    };
     open.push(entry);
     entryRef.current = entry;
     schedule();
 
     return () => {
+      entry.mounted = false;
       // `onPopState` may already have removed it; removing by identity keeps that idempotent.
       const at = open.indexOf(entry);
       if (at !== -1) {
         open.splice(at, 1);
         // Closed by its way out or its commit: its entry is backed out once the commit settles
         // (`reconcile`), unless something opened in its place.
-        if (closingOnDismiss() || committedLayer === entry) backOutOwed = true;
+        if (closingOnDismiss() || (committedOn !== null && entry.id <= committedOn)) {
+          backOutOwed = true;
+        } else {
+          entry.left = true;
+        }
       }
-      if (committedLayer === entry) committedLayer = null;
       if (entryRef.current === entry) entryRef.current = null;
       schedule();
     };
@@ -710,10 +902,16 @@ export function useOverlayOpenState({
   open: controlledOpen,
   defaultOpen,
   onOpenChange,
+  asking = false,
 }: {
   open?: boolean | undefined;
   defaultOpen?: boolean | undefined;
   onOpenChange?: ((next: boolean) => void) | undefined;
+  /**
+   * A question about closing this layer stands over it ("Discard this claim?"): it stays open, and
+   * hands its history entry to the question, which back answers. It takes it again after.
+   */
+  asking?: boolean | undefined;
 }): [boolean, (next: boolean) => void] {
   const [uncontrolled, setUncontrolled] = useState(defaultOpen ?? false);
   const isControlled = controlledOpen !== undefined;
@@ -728,7 +926,7 @@ export function useOverlayOpenState({
   );
 
   useOverlayHistory(
-    value,
+    value && !asking,
     useCallback(() => setValue(false), [setValue]),
   );
 

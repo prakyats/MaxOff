@@ -3,9 +3,10 @@
  * the proxy, the actions and the tests share one answer.
  */
 
+import { SECOND_STEP_PATH } from "./second-step-paths";
+
 export const LOGIN_PATH = "/login";
 export const FORGOT_PASSWORD_PATH = "/forgot-password";
-export const SET_PASSWORD_PATH = "/set-password";
 /** Where a one-time link lands: a page with one button (3cB review). */
 export const CONFIRM_LINK_PATH = "/auth/confirm";
 /** Where an accepted invite lands: the profile, with a welcome (WORKFLOWS §1a). */
@@ -108,4 +109,10 @@ export function signInLanding(input: {
   walkthroughUnfinished: boolean;
 }): string {
   return safeNextPath(input.next) ?? (input.walkthroughUnfinished ? WELCOME_PATH : input.home);
+}
+
+/** The code first, then `next` when it is a safe path. */
+export function secondStepPath(next: string | null | undefined): string {
+  const safe = safeNextPath(next);
+  return safe ? `${SECOND_STEP_PATH}?next=${encodeURIComponent(safe)}` : SECOND_STEP_PATH;
 }

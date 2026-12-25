@@ -5,7 +5,7 @@
 // gets its own proxy in front of the same local Supabase, so both pay the same latency per
 // database call and each proxy's log is exactly the reads that build made.
 //
-//   node scripts/ab-proxy.mjs --port 8101 --upstream http://127.0.0.1:54321 [--delay 150] [--log reads.log]
+//   node scripts/ab-proxy.mjs --port 8101 --upstream http://127.0.0.1:24321 [--delay 150] [--log reads.log]
 //   (or AB_PROXY_PORT, AB_PROXY_UPSTREAM, AB_PROXY_DELAY_MS, AB_PROXY_LOG; scripts/lib/speed-ab.mjs)
 //
 // Every request waits `--delay` ms, is logged as one `METHOD /path?query` line (appended at once,

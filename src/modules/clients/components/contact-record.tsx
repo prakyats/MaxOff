@@ -7,6 +7,7 @@ import { useId, useState } from "react";
 import { customFieldsExtra } from "@/core/custom-fields/components/custom-fields-extra";
 import type { MemberOption } from "@/core/custom-fields/components/custom-fields-form";
 import type { FieldDefinition } from "@/core/custom-fields";
+import { answered } from "@/core/ui/action/answered";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { UnusedDeleteDialog } from "@/core/ui/composites/unused-delete-dialog";
 import { EditableRecord, type EditableField } from "@/core/ui/composites/editable-record";
@@ -152,7 +153,7 @@ export function ContactMenu({
   const next = others.find((other) => other.id === nextId);
 
   function restore() {
-    void restoreContact({ contactId: contact.id }).then((result) =>
+    void answered(() => restoreContact({ contactId: contact.id })).then((result) =>
       toastResult(result, { success: `${contact.name} is restored` }),
     );
   }
@@ -165,7 +166,7 @@ export function ContactMenu({
             variant="ghost"
             size="icon"
             aria-label={`Actions for ${contact.name}`}
-            className="size-11 md:size-8"
+            className="size-11 md:size-(--button-h)"
           >
             <MoreHorizontalIcon aria-hidden />
           </Button>

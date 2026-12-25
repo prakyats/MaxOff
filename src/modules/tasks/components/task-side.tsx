@@ -4,6 +4,7 @@ import { Maximize2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
 
 import { chatLabel } from "../domain/page";
@@ -34,6 +35,9 @@ export function TaskSideHead({
     return (
       <button
         type="button"
+        // A tap before the page is alive is held for it, as on the phone's bar (`TaskTabs`).
+        ref={markLive}
+        data-hold-tap={`task-view:${name}`}
         data-slot="task-side-option"
         data-side-view={name}
         aria-current={current ? "true" : undefined}
@@ -41,7 +45,7 @@ export function TaskSideHead({
         onClick={() => choose(name === "details" ? "details" : "work")}
         className={cn(
           "pressable text-muted-foreground hover:text-foreground focus-visible:ring-ring flex min-h-9 min-w-0 flex-1 items-center justify-center rounded-md px-2 text-sm font-medium outline-none select-none focus-visible:ring-2",
-          current && "bg-background text-foreground shadow-sm",
+          current && "bg-segment text-foreground shadow-sm",
         )}
       >
         {label}

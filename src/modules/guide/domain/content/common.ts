@@ -3,6 +3,23 @@ import type { GuideTopic } from "../types";
 /** Help and troubleshooting topics every role's guide ends with (ROADMAP 6b.14). */
 export const COMMON_HELP_TOPICS: readonly GuideTopic[] = [
   {
+    id: "help-privacy",
+    title: "How MaxOff uses your information",
+    summary: "What it keeps about you, who can see it, and for how long.",
+    blocks: [
+      {
+        kind: "text",
+        text: 'Me → "Your information" shows the studio\'s privacy notice: what MaxOff keeps about you, why, who can see it, how long it is kept, and what you can ask for.',
+      },
+      {
+        kind: "steps",
+        steps: ["Open Me.", 'Tap "Your information".', "Tap a line to read the rest of it."],
+      },
+    ],
+    link: { href: "/me/privacy", label: "Open Your information" },
+    keywords: ["privacy", "data", "information", "retention", "dpdp", "rights"],
+  },
+  {
     id: "help-reload",
     title: "Nothing changed after an edit",
     summary: "Pull down to refresh, or reload the app.",
@@ -15,8 +32,7 @@ export const COMMON_HELP_TOPICS: readonly GuideTopic[] = [
         kind: "steps",
         steps: [
           "Pull down on the screen to refresh it, or close it and open it again.",
-          'Still stuck? Open Me and scroll to "Help".',
-          'Tap "Reload app". MaxOff starts again from the beginning.',
+          'Still stuck? Open Me and tap "Reload app". MaxOff starts again from the beginning.',
         ],
       },
       {
@@ -89,16 +105,16 @@ export const COMMON_HELP_TOPICS: readonly GuideTopic[] = [
     blocks: [
       {
         kind: "text",
-        text: 'Notifications are turned on for each device separately. Open Me and look at the "Notifications" section: this device first, then Your devices, then a test.',
+        text: 'Notifications are turned on for each device separately. Open Me and tap "Notifications": you turn them on for this device there, see the list of your devices and send a test.',
       },
       {
         kind: "steps",
         steps: [
-          'On Me, tap "Turn on". If it says "Turn on here", your phone has them on but this app does not yet.',
+          'On Me, tap "Notifications", then "Turn on". If it says "Turn on here", your phone has them on but this app does not yet.',
           "If the message says they are blocked, allow notifications for MaxOff in your browser or phone, then come back.",
-          'In the same "Notifications" section, find "Send a test notification" and tap "Send test".',
+          'On the same screen, find "Send a test notification" and tap "Send test". It goes to every device you turned on, also in quiet hours.',
           'Wait for the question "Did it arrive?" and answer it.',
-          'Check "Your devices", just above it. Tap "Remove" next to a device you no longer use, then confirm.',
+          'Check the list of your devices, just above it. Tap "Remove" next to a device you no longer use, then confirm.',
         ],
       },
       {
@@ -121,7 +137,7 @@ export const COMMON_HELP_TOPICS: readonly GuideTopic[] = [
       {
         kind: "steps",
         steps: [
-          "Open Me.",
+          "Open Me and tap your name.",
           'Tap "Add photo" (or "Change photo"), choose a picture and tap "Save photo".',
         ],
       },
@@ -180,5 +196,46 @@ export function missingButtonTopic(text: string): GuideTopic {
     summary: "Usually your role, or the step the item is at.",
     blocks: [{ kind: "text", text }],
     keywords: ["cannot find", "no button", "greyed", "disabled", "hidden", "missing", "permission"],
+  };
+}
+
+/**
+ * Two-step sign-in, each person's own and the same for every role (owner 24 Dec 2026). `lost` is what to do
+ * without the phone: the Owner resets everybody's but their own, so theirs has a step more, the key to keep.
+ */
+export function twoStepTopic(
+  lost = "Lost your phone? Ask the Owner to reset it: you are signed out everywhere, and your password alone signs you in. Then turn it on again in Me, with the new phone.",
+  keep: readonly string[] = [],
+): GuideTopic {
+  return {
+    id: "help-two-step",
+    title: "Add a code to your sign-in",
+    summary: "Two-step sign-in: yours to turn on or off, in Me.",
+    blocks: [
+      {
+        kind: "text",
+        text: "With it on, MaxOff asks for a 6-digit code from an authenticator app on your phone after your password, at each new sign-in. Somebody who knows your password cannot sign in without your phone. It is off until you turn it on, and it is only yours: nobody else's sign-in changes.",
+      },
+      {
+        kind: "steps",
+        steps: [
+          'Open Me and tap "Two-step sign-in".',
+          'On a laptop, scan the picture with Google Authenticator. On a phone, tap "Open the app", or "Copy the key" and paste it there.',
+          ...keep,
+          'Enter the 6 digits the app shows and tap "Turn on". The code changes every 30 seconds.',
+        ],
+      },
+      {
+        kind: "next",
+        text: "Me says On. The device you are on stays signed in; your other devices ask you to sign in again. Choosing a new password asks for the code too.",
+      },
+      { kind: "note", text: lost },
+      {
+        kind: "text",
+        text: 'To turn it off: in Me, tap "Two-step sign-in" and enter a code. Then only your password signs you in, and MaxOff in your authenticator app is of no more use.',
+      },
+    ],
+    link: { href: "/me", label: "Open Me" },
+    keywords: ["two-step", "2fa", "code", "authenticator", "lost phone", "sign in", "security"],
   };
 }

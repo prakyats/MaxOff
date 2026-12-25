@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import type { Result } from "@/core/errors";
+import { answered } from "@/core/ui/action/answered";
 import { Button } from "@/core/ui/primitives/button";
 
 import { confirmAuthLink } from "../actions";
@@ -18,10 +19,12 @@ import { FormAlert } from "./form-alert";
 export function ContinueForm({ tokenHash, type }: { tokenHash: string; type: string }) {
   const [state, formAction, pending] = useActionState(
     async (_previous: Result<never> | null, formData: FormData) =>
-      confirmAuthLink({
-        tokenHash: String(formData.get("token_hash") ?? ""),
-        type: String(formData.get("type") ?? ""),
-      }),
+      answered(() =>
+        confirmAuthLink({
+          tokenHash: String(formData.get("token_hash") ?? ""),
+          type: String(formData.get("type") ?? ""),
+        }),
+      ),
     null,
   );
   const error = state && !state.ok ? state.error : null;

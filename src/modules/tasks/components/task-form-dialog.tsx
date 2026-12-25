@@ -2,7 +2,17 @@
 
 import { AlertTriangleIcon, ChevronDownIcon, Loader2Icon, PlusIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type ReactNode, Suspense, use, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  Suspense,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import type { FieldDefinition } from "@/core/custom-fields";
 import { CustomFieldsForm } from "@/core/custom-fields/components/custom-fields-form";
@@ -21,7 +31,8 @@ import {
 } from "@/core/time";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
-import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { useRequestKey } from "@/core/ui/action/use-request-key";
+import { LeaveQuestion } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { FormField } from "@/core/ui/composites/form-field";
 import { ReminderRulesEditor } from "@/core/ui/composites/reminder-rules-editor";
@@ -50,6 +61,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { ReorderNameList } from "@/core/ui/reorder/name-list";
 import { Textarea } from "@/core/ui/primitives/textarea";
 import { describeError } from "@/core/ui/toast";
+import { showInLayer } from "@/core/ui/viewport/show-in-layer";
 import { useIsDesktop } from "@/core/ui/viewport/use-desktop";
 import { toast } from "sonner";
 
@@ -180,6 +192,29 @@ export type ConvertedRequest = {
   approverId: string | null;
 };
 
+/**
+ * A laptop: a wide screen with a mouse or a trackpad. A phone or a tablet would throw its keyboard up. Not
+ * `finePointer()` (§14.3), which leaves out a laptop with a touchscreen: the owner's is one, and it was asked for there.
+ */
+const onLaptop = () =>
+  window.matchMedia("(width >= 48rem) and (hover: hover) and (pointer: fine)").matches;
+
+/** What a press is meant for. Anything else in the form is an empty place. */
+const PRESSED = "a, button, input, textarea, label, [role], [tabindex]";
+
+/**
+ * On a laptop a press on an empty place of the form leaves the cursor in Title while Title is empty: the
+ * form grows as the type is chosen, so a click aimed where Title just stood lands on nothing, and what is
+ * typed next was lost (the owner's walk, 23 Dec 2026).
+ */
+function keepEmptyTitle(event: MouseEvent<HTMLElement>): void {
+  const at = document.activeElement;
+  if (!(at instanceof HTMLInputElement) || at.name !== "title" || at.value !== "") return;
+  if (!onLaptop()) return;
+  const pressed = event.target instanceof Element ? event.target.closest(PRESSED) : null;
+  if (pressed === null || pressed === event.currentTarget) event.preventDefault();
+}
+
 const NO_CLIENT = "__none__";
 const NO_TEMPLATE = "__no_template__";
 const OWNER_APPROVES = "__owner__";
@@ -234,6 +269,12 @@ export function TaskFormDialog({
   const leaving = useRef(false);
   const dirty = isDraftDirty(initial, draft);
   const creating = mode.kind !== "edit";
+  // One per opening, kept with the draft (v7.0 unit 2): "Keep editing" brings back both, so a
+  // Retry after a lost reply is answered with the task already made, never a second one.
+  const { key: requestKey } = useRequestKey();
+  // Kept with them, though the form is drawn anew after "Keep editing": it may be saved.
+  const [unanswered, setUnanswered] = useState(false);
+  const noteUnanswered = useCallback(() => setUnanswered(true), []);
   // With a type the form has its people beside it from `md` up, so the dialog is wider.
   const typed = draft.taskTypeId !== "";
 
@@ -252,8 +293,11 @@ export function TaskFormDialog({
         }}
       >
         <DialogContent
-          className={typed ? "md:max-w-4xl" : "md:max-w-xl"}
+          className={
+            typed ? "soft:md:max-w-[56.5rem] md:max-w-4xl" : "soft:md:max-w-[36.5rem] md:max-w-xl"
+          }
           data-slot="task-form-dialog"
+          onMouseDown={keepEmptyTitle}
         >
           <DialogHeader>
             <DialogTitle>
@@ -274,6 +318,7 @@ export function TaskFormDialog({
               draft={draft}
               setDraft={setDraft}
               dirty={dirty}
+              requestKey={requestKey}
               onCancel={requestClose}
               onBusy={(value) => {
                 busy.current = value;
@@ -281,24 +326,21 @@ export function TaskFormDialog({
               onLeave={() => {
                 leaving.current = true;
               }}
+              onUnanswered={noteUnanswered}
               onClose={onClose}
             />
           </Suspense>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={phase === "discard"}
-        onOpenChange={(open) => {
-          if (!open) setPhase("form");
-        }}
+        onKeep={() => setPhase("form")}
+        onLeave={onClose}
+        unanswered={unanswered}
         title={creating ? "Discard this task?" : "Discard your changes?"}
         description={creating ? "What you typed has not been saved." : "The task stays as it was."}
         confirmLabel={creating ? "Discard task" : "Discard changes"}
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          onClose();
-        }}
+        sendAgain={mode.kind !== "convert"}
       />
     </>
   );
@@ -309,7 +351,7 @@ function FieldSkeleton({ className, trace }: { className?: string; trace?: strin
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <Skeleton className="h-3.5 w-20" />
-      <Skeleton className="h-11 w-full md:h-8" data-trace={trace} />
+      <Skeleton className="h-11 w-full md:h-(--button-h)" data-trace={trace} />
     </div>
   );
 }
@@ -324,9 +366,9 @@ function FieldSkeleton({ className, trace }: { className?: string; trace?: strin
 function FormSkeleton({ typed }: { typed: boolean }) {
   // The form's own foot: a band across the sheet on a phone, a ruled row on a laptop.
   const footer = (
-    <div className="bg-popover -mx-4 -mb-[calc(1rem+var(--app-safe-bottom))] flex flex-col-reverse gap-2 border-t p-4 pb-[calc(1rem+var(--app-safe-bottom))] md:-mb-4 md:flex-row md:justify-end md:px-4 md:py-3">
-      <Skeleton className="h-11 w-full md:h-8 md:w-20" data-trace="cancel" />
-      <Skeleton className="h-11 w-full md:h-8 md:w-28" data-trace="submit" />
+    <div className="bg-popover -mx-4 -mb-[calc(1rem+var(--app-safe-bottom))] flex flex-col-reverse gap-2 border-t p-4 pb-[calc(1rem+var(--app-safe-bottom))] md:-mx-(--dialog-p) md:-mb-(--dialog-p) md:flex-row md:justify-end md:px-(--dialog-p) md:py-3">
+      <Skeleton className="h-11 w-full md:h-(--button-h) md:w-20" data-trace="cancel" />
+      <Skeleton className="h-11 w-full md:h-(--button-h) md:w-28" data-trace="submit" />
     </div>
   );
   if (!typed) {
@@ -334,7 +376,7 @@ function FormSkeleton({ typed }: { typed: boolean }) {
       <div aria-hidden className="flex flex-col gap-4" data-slot="task-form-skeleton">
         <div className="flex flex-col gap-1.5">
           <Skeleton className="h-3.5 w-10" />
-          <Skeleton className="h-11 w-full md:h-8" data-trace="type" />
+          <Skeleton className="h-11 w-full md:h-(--button-h)" data-trace="type" />
           {/* The hint's line box (`text-xs`, 16px), so the Title under it does not move. */}
           <div className="flex h-4 items-center">
             <Skeleton className="h-3 w-64 max-w-full" />
@@ -358,13 +400,13 @@ function FormSkeleton({ typed }: { typed: boolean }) {
           <FieldSkeleton />
           <div className="flex flex-col gap-1.5">
             <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="h-11 w-40 rounded-full md:h-8" />
+            <Skeleton className="h-11 w-40 rounded-full md:h-(--button-h)" />
           </div>
         </div>
         <div className="border-border hidden min-w-0 flex-col gap-2 border-l pl-6 md:flex">
           <Skeleton className="h-4 w-28" />
           <Skeleton className="h-3 w-44" />
-          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-(--field-h) w-full" />
           {[0, 1, 2, 3, 4].map((row) => (
             <Skeleton key={row} className="h-11 w-full" />
           ))}
@@ -426,9 +468,11 @@ function TaskForm({
   draft,
   setDraft,
   dirty,
+  requestKey,
   onCancel,
   onBusy,
   onLeave,
+  onUnanswered,
   onClose,
 }: {
   setup: Promise<TaskFormSetup | null>;
@@ -436,9 +480,13 @@ function TaskForm({
   draft: TaskDraft;
   setDraft: (next: TaskDraft | ((current: TaskDraft) => TaskDraft)) => void;
   dirty: boolean;
+  /** Sent with a new task, the same on every Retry (v7.0 unit 2). */
+  requestKey: string;
   onCancel: () => void;
   onBusy: (busy: boolean) => void;
   onLeave: () => void;
+  /** No answer came: the task may be saved. */
+  onUnanswered: () => void;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -581,11 +629,19 @@ function TaskForm({
     [pickerPeople],
   );
 
+  const titleInput = useRef<HTMLInputElement>(null);
+  /** Set by the choice of the first type, read as the list of types closes. */
+  const toTitle = useRef(false);
+
   // One request per tap, "Creating…" / "Saving…" at once, a slow or lost connection said under
-  // the form (ARCHITECTURE §14.1). A create offers no Retry after a lost reply: it could make the
-  // task twice. `send` reads the form when it runs, so a Retry of an edit sends what is on screen.
-  const action = useAction(send, { creates: creating });
-  const { pending } = action;
+  // the form (ARCHITECTURE §14.1). New task carries a request key, so its Retry never makes the
+  // task twice; "Make it a task" has none and offers no Retry. `send` reads the form when it runs,
+  // so a Retry sends what is on screen.
+  const action = useAction(send, { creates: creating, keyed: mode.kind === "create" });
+  const { pending, unanswered } = action;
+  useEffect(() => {
+    if (unanswered) onUnanswered();
+  }, [unanswered, onUnanswered]);
 
   if (!loaded) {
     return (
@@ -739,10 +795,10 @@ function TaskForm({
         const result =
           mode.kind === "convert"
             ? await convertRequest({ ...fields, requestId: mode.request.id })
-            : await createTask(fields);
+            : await createTask({ ...fields, requestKey });
         if (!result.ok) {
           showServerError(result.error);
-          return;
+          return result;
         }
         onLeave();
         const href = `/tasks/${result.data.id}`;
@@ -753,7 +809,7 @@ function TaskForm({
           nameSlide("forward");
           router.push(href, { transitionTypes: [NAV_FORWARD] });
         });
-        return;
+        return result;
       }
       const before = fieldsFromTask(mode.task, mode.assignees);
       const changes = draftChanges(before, after);
@@ -768,11 +824,12 @@ function TaskForm({
       });
       if (!result.ok) {
         showServerError(result.error);
-        return;
+        return result;
       }
       toast.success("Task saved");
       onLeave();
       closeOverlaysThen(onClose);
+      return result;
     } finally {
       onBusy(false);
     }
@@ -984,7 +1041,10 @@ function TaskForm({
       data-slot="task-form"
     >
       {summary ? (
-        <ErrorText slot="form-alert">{summary.description ?? summary.title}</ErrorText>
+        // At the form's top: brought into view when the person is at its foot, by the button.
+        <ErrorText ref={showInLayer} slot="form-alert">
+          {summary.description ?? summary.title}
+        </ErrorText>
       ) : null}
 
       <div className={cn("grid min-w-0 gap-4", type && "md:grid-cols-2 md:gap-6")}>
@@ -997,7 +1057,11 @@ function TaskForm({
             {(control) => (
               <Select
                 value={type?.id ?? ""}
-                onValueChange={(value) =>
+                onOpenChange={(open) => {
+                  if (open) toTitle.current = false;
+                }}
+                onValueChange={(value) => {
+                  toTitle.current = !type && draft.title === "";
                   switchType(value, [
                     "taskTypeId",
                     "dueDate",
@@ -1007,8 +1071,8 @@ function TaskForm({
                     "eventEnd",
                     "location",
                     "purpose",
-                  ])
-                }
+                  ]);
+                }}
               >
                 <SelectTrigger
                   id={control.id}
@@ -1021,7 +1085,16 @@ function TaskForm({
                     {type ? <TypeName type={type} /> : null}
                   </SelectValue>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent
+                  // The first type chosen on a laptop: on with Title, without reaching for the mouse.
+                  onCloseAutoFocus={(event) => {
+                    const go = toTitle.current && onLaptop();
+                    toTitle.current = false;
+                    if (!go) return;
+                    event.preventDefault();
+                    titleInput.current?.focus();
+                  }}
+                >
                   {types.map((option) => (
                     <SelectItem
                       key={option.id}
@@ -1055,6 +1128,7 @@ function TaskForm({
             {(control) => (
               <Input
                 {...control}
+                ref={titleInput}
                 name="title"
                 value={draft.title}
                 maxLength={TITLE_MAX}
@@ -1193,7 +1267,7 @@ function TaskForm({
                   <Button
                     type="button"
                     variant="secondary"
-                    className="h-11 rounded-full border-dashed px-3 md:h-8"
+                    className="h-11 rounded-full border-dashed px-3 md:h-(--button-h)"
                     aria-invalid={errors.assigneeIds ? true : undefined}
                     aria-haspopup={desktop ? undefined : "dialog"}
                     data-slot="add-person"
@@ -1248,7 +1322,7 @@ function TaskForm({
           {type && isEvent ? (
             <>
               <div
-                className="border-border bg-muted/40 rounded-card flex items-center justify-between gap-3 border px-3 py-2"
+                className="border-border bg-muted/40 rounded-card soft:gap-2 soft:pr-1.5 flex items-center justify-between gap-3 border px-3 py-2"
                 data-slot="task-done-by"
                 data-follows={draft.dueFollowsEvent ? "" : undefined}
               >
@@ -1279,7 +1353,7 @@ function TaskForm({
                   <Button
                     type="button"
                     variant="secondary"
-                    className="h-11 shrink-0 md:h-8"
+                    className="h-11 shrink-0 md:h-(--button-h)"
                     onClick={() => setChangingDeadline(true)}
                   >
                     Change
@@ -1532,7 +1606,7 @@ function TaskForm({
       <ActionStatus action={action} />
 
       {/* Pinned on a laptop too since v6.0: with the people beside it the form is taller. */}
-      <DialogFooter className="md:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 md:-mx-4 md:-mb-4 md:items-center md:border-t md:px-4 md:py-3">
+      <DialogFooter className="md:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 md:bottom-[calc(-1*var(--dialog-p)-var(--app-safe-bottom))] md:-mx-(--dialog-p) md:-mb-(--dialog-p) md:items-center md:border-t md:px-(--dialog-p) md:py-3">
         {type ? (
           <p
             className="text-muted-foreground min-w-0 truncate text-sm max-md:hidden md:mr-auto"

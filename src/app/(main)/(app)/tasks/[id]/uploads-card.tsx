@@ -15,10 +15,9 @@ import { toast } from "sonner";
 import { sizeWords } from "@/core/lib/size-words";
 import { cn } from "@/core/lib/utils";
 import type { MemberRole } from "@/core/permissions";
-import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
+import { NETWORK_ERROR_MESSAGE, thrownMessage } from "@/core/ui/action/network-error";
 import { QuietRow, WorkingRow } from "@/core/ui/composites/quiet-row";
 import { ICONS } from "@/core/ui/icons";
-import { toastThrown } from "@/core/ui/toast";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
@@ -283,9 +282,12 @@ export function UploadsCard(props: UploadsCardProps) {
     const now = performance.now();
     if (now - droppedAt.current < DOUBLE_TAP_MS) return;
     droppedAt.current = now;
-    drop().then(() => {
-      droppedAt.current = performance.now();
-    }, toastThrown);
+    drop().then(
+      () => {
+        droppedAt.current = performance.now();
+      },
+      (error: unknown) => toast.error(thrownMessage(error)),
+    );
   };
   const leave = (row: Files["rows"][number]) => {
     if (row.id === null) return dropOnce(() => files.leaveOut(row.key));
@@ -350,7 +352,7 @@ export function UploadsCard(props: UploadsCardProps) {
               <Button
                 {...opener}
                 variant="secondary"
-                className="h-11 max-md:w-full md:h-8"
+                className="h-11 max-md:w-full md:h-(--button-h)"
                 onClick={start}
               >
                 {linkOnly ? (
@@ -382,7 +384,12 @@ export function UploadsCard(props: UploadsCardProps) {
               <PickFolder disabled={!onThisDevice} onClick={pickFolder} />
             ) : null}
             {ways.files || ways.drive ? (
-              <Button {...opener} variant="secondary" className="h-11 md:h-8" onClick={start}>
+              <Button
+                {...opener}
+                variant="secondary"
+                className="h-11 md:h-(--button-h)"
+                onClick={start}
+              >
                 <PlusIcon aria-hidden />
                 Add more
               </Button>
@@ -448,7 +455,7 @@ export function UploadsCard(props: UploadsCardProps) {
                 action={
                   <Button
                     variant="secondary"
-                    className="h-11 md:h-8"
+                    className="h-11 md:h-(--button-h)"
                     onClick={() => void link.reread()}
                   >
                     Try again
@@ -505,7 +512,7 @@ export function UploadsCard(props: UploadsCardProps) {
               <Button
                 variant={props.solid ? "strong" : "secondary"}
                 opens={props.solid}
-                className="h-auto min-h-11 max-w-full py-1 whitespace-normal max-md:w-full md:min-h-8"
+                className="h-auto min-h-11 max-w-full py-1 whitespace-normal max-md:w-full md:min-h-(--button-h)"
                 onClick={stop}
               >
                 Stop link, tell {tell}
@@ -519,7 +526,7 @@ export function UploadsCard(props: UploadsCardProps) {
         <div
           aria-hidden
           data-slot="uploads-drop"
-          className="bg-card border-control-border pointer-events-none absolute -inset-px z-10 grid place-items-center rounded-lg border border-dashed text-sm font-medium"
+          className="bg-card soft:bg-popover border-control-border pointer-events-none absolute -inset-px z-10 grid place-items-center rounded-lg border border-dashed text-sm font-medium"
         >
           Drop to upload
         </div>
@@ -621,7 +628,7 @@ function Head({
             rel="noreferrer"
             data-slot="uploads-folder"
             aria-label="Open in Drive"
-            className="pressable text-muted-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm outline-none focus-visible:ring-2 md:min-h-8"
+            className="pressable text-muted-foreground focus-visible:ring-ring inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm outline-none focus-visible:ring-2 md:min-h-(--button-h)"
           >
             <span>
               <span className={cn(short && "max-md:hidden")}>Open in </span>

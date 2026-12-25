@@ -2,7 +2,16 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
-import { holdReads, hydrated, ownSession, storageStateFor, USERS } from "./helpers";
+import {
+  holdReads,
+  hydrated,
+  loseCode,
+  openMyNotifications,
+  openMyProfile,
+  ownSession,
+  storageStateFor,
+  USERS,
+} from "./helpers";
 
 /**
  * The 0.3 shell, seen through the real sessions `auth.setup.ts` saved for each seeded role
@@ -170,7 +179,7 @@ test.describe("Staff on a phone", () => {
     await nav.getByRole("link", { name: "Me" }).click();
     await expect(page).toHaveURL(/\/me$/);
     await expect(nav.getByRole("link", { name: "Me" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText("staff@maxoff.local")).toBeVisible();
+    await expect(page.locator('[data-slot="me-identity"]')).toContainText("Local Staff");
   });
 
   test("5B: Leave is a tab, Alerts the title bar's bell, Claims a row on Me", async ({ page }) => {
@@ -184,8 +193,7 @@ test.describe("Staff on a phone", () => {
     await expect(leaveTabs).toHaveText(["Leave requests", "Attendance"]);
     await expect(page.getByRole("button", { name: "Request leave" })).toBeVisible();
 
-    // Me: My work holds both own pages (V5b, the Me restructure); Claims, its two
-    // tabs, and Me stays the current tab.
+    // Me holds both own pages; Claims, its two tabs, and Me stays the current tab.
     await nav.getByRole("link", { name: "Me" }).click();
     await expect(page.locator('[data-slot="me-leave-link"]')).toBeVisible();
     await page.locator('[data-slot="me-work-link"]').click();
@@ -204,26 +212,37 @@ test.describe("Staff on a phone", () => {
     await expect(page).toHaveURL(/\/notifications$/);
   });
 
-  test("V5b: Me in the restructure's order: My work, Notifications, Appearance, Help, Sign out, the version last", async ({
+  test("Me: a name and a value on each row, Sign out after them, the version last", async ({
     page,
   }) => {
     await page.goto("/me");
-    await expect(page.locator("main h2:not(.sr-only)")).toHaveText([
-      "My work",
-      "Notifications",
-      "Appearance",
-      "Help",
+    await hydrated(page);
+    await expect(page.locator('main [data-slot="me-identity"]')).toContainText("Crew");
+    await expect(page.locator('main [data-slot="me-pages"] > a')).toHaveText([
+      "Attendance",
+      "Claims",
     ]);
-    // The test push sits with Notifications now, Reload app with Help.
-    const notifications = page.locator('[data-slot="me-notifications"]');
+    const settings = page.locator('main [data-slot="me-settings"]');
+    await expect(settings.locator('[data-slot="me-notifications"]')).toContainText("Notifications");
+    await expect(settings.locator('[data-slot="me-theme"]')).toContainText("Theme");
+    const help = page.locator('main [data-slot="me-help"]');
+    await expect(help.locator(":scope > a, :scope > button")).toHaveText([
+      "How MaxOff worksStep-by-step help for your role",
+      "Your information",
+      "Reload app",
+    ]);
+    // One tap in: the devices and the test under Notifications, the email under the name.
+    const notifications = await openMyNotifications(page);
     await expect(notifications.locator('[data-slot="push-device-row"]')).toBeVisible();
-    await expect(notifications.locator('[data-slot="me-devices"]')).toBeVisible();
     await expect(notifications.locator('[data-slot="push-test"]')).toBeVisible();
-    await expect(page.locator('[data-slot="push-test"]')).toHaveCount(1);
-    const help = page.locator('[data-slot="me-help"]');
-    await expect(help.locator('[data-slot="me-guide-link"]')).toBeVisible();
-    await expect(help.locator('[data-slot="reload-app"]')).toBeVisible();
-    // Sign out after Help, a red outline (never solid); the version the very last line.
+    await page.keyboard.press("Escape");
+    await expect(notifications).toBeHidden();
+    const profile = await openMyProfile(page);
+    await expect(profile.locator('[data-slot="me-email"]')).toHaveText("staff@maxoff.local");
+    await expect(profile.getByRole("button", { name: "Edit profile" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(profile).toBeHidden();
+    // Sign out after them, a red outline (never solid); the version the very last line.
     const signOut = page.locator('[data-slot="me-sign-out"]');
     await expect(signOut).toHaveText("Sign out of this device");
     const box = async (selector: string) => (await page.locator(selector).boundingBox())?.y ?? 0;
@@ -237,6 +256,27 @@ test.describe("Staff on a phone", () => {
     );
     const fill = await signOut.evaluate((element) => getComputedStyle(element).backgroundColor);
     expect(fill, "outline, not solid").toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+  });
+
+  test.describe("Me's code lost on the way", () => {
+    test.use({ serviceWorkers: "block" });
+
+    test("a tap on Notifications says so, and the next one opens it", async ({ page }) => {
+      const code = await loseCode(page, "push-test");
+      await page.goto("/me");
+      await hydrated(page);
+      await code.asked();
+      const row = page.locator('main [data-slot="me-notifications"]');
+      const sheet = page.getByRole("dialog", { name: "Notifications" });
+      await row.click();
+      await expect(
+        page.locator("[data-sonner-toast]", { hasText: "Couldn't reach MaxOff" }).first(),
+      ).toBeVisible();
+      await expect(sheet).toHaveCount(0);
+      code.arrive();
+      await row.click();
+      await expect(sheet).toBeVisible();
+    });
   });
 });
 

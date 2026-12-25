@@ -8,7 +8,6 @@ import {
   PencilIcon,
   PlusIcon,
 } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useEffect, useOptimistic, useRef, useState } from "react";
 
 import { cn } from "@/core/lib/utils";
@@ -19,15 +18,15 @@ import { OFFLINE_BANNER_ID, useOnline } from "@/core/ui/connection/online";
 import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
 import { AfterPage } from "@/core/ui/lazy/after-page";
+import { tapPart } from "@/core/ui/lazy/tap-part";
 import { toastResult } from "@/core/ui/toast";
 
 import { moveTaskStage, removeTaskStage, tickStage } from "../actions/tasks";
 import type { ActingFor } from "../domain/task";
 
 /** Loaded on the first tap of Add stage, not with the page (4B review S12). */
-const AddStageDialog = dynamic(
-  () => import("./task-stage-dialog").then((module) => module.AddStageDialog),
-  { ssr: false },
+const AddStageDialog = tapPart(() =>
+  import("./task-stage-dialog").then((module) => module.AddStageDialog),
 );
 
 /** The list with its rows' controls, for whoever edits it: after the page (ARCHITECTURE §19). */
@@ -247,7 +246,7 @@ export function TaskStages({
                   ref={editRef}
                   type="button"
                   variant="ghost"
-                  className="text-muted-foreground h-11 px-2 md:h-8"
+                  className="text-muted-foreground h-11 px-2 md:h-(--button-h)"
                   data-slot="task-stages-edit"
                   onClick={() => setEdit(true)}
                 >
@@ -333,7 +332,7 @@ export function TaskStages({
                 ref={editRef}
                 type="button"
                 variant="ghost"
-                className="text-muted-foreground h-auto min-h-11 px-2 whitespace-normal md:h-8 md:min-h-0"
+                className="text-muted-foreground h-auto min-h-11 px-2 whitespace-normal md:h-(--button-h) md:min-h-0"
                 aria-pressed={editing}
                 data-slot="task-stages-edit"
                 onClick={() => setEdit(!editing)}

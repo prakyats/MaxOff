@@ -32,7 +32,7 @@ import { StayUntilButton } from "./stay-until-button";
 const COLUMNS =
   "flex min-w-0 flex-col gap-6 @min-[56rem]:grid @min-[56rem]:grid-cols-2 @min-[56rem]:items-start @min-[56rem]:gap-8";
 /** One short line, 48 px at every width; what is out of the ordinary goes under the name on a phone. */
-const ROW = cn(PLAIN_ROW, "min-h-12 flex-1");
+const ROW = cn(PLAIN_ROW, "min-h-12 flex-1 md:min-h-12");
 const CELLS = "flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5";
 const NAME = "min-w-24 font-medium break-words";
 
@@ -210,7 +210,7 @@ function Person({
 export function PeopleBoardSkeleton() {
   const row = (
     <>
-      <Skeleton className="size-7 shrink-0 rounded-full" />
+      <Skeleton className="soft:size-8.5 size-7 shrink-0 rounded-full" />
       <span className={CELLS}>
         <LineBar width="w-16" className="min-w-24" />
         <LineBar width="w-16" />

@@ -22,9 +22,9 @@ export default async function Loading() {
         aria-hidden
         className="mb-3 flex min-h-11 items-center justify-between gap-2 md:justify-start md:gap-1"
       >
-        <Skeleton className="size-11 rounded-md md:size-8" />
+        <Skeleton className="size-11 rounded-md md:size-(--button-h)" />
         <Skeleton className="h-4 w-28" />
-        <Skeleton className="size-11 rounded-md md:size-8" />
+        <Skeleton className="size-11 rounded-md md:size-(--button-h)" />
       </div>
       <div className={PERSON_MONTH_GRID}>
         <PersonMonthGlanceSkeleton calendar={<DayCalendarSkeleton />} />
@@ -46,7 +46,7 @@ export default async function Loading() {
                       <Skeleton className="h-3 w-3/5" />
                     </span>
                     <Skeleton className="h-4 w-16 shrink-0" />
-                    <Skeleton className="-my-1 h-11 w-24 shrink-0 rounded-lg md:my-0 md:h-8" />
+                    <Skeleton className="-my-1 h-11 w-24 shrink-0 rounded-lg md:my-0 md:h-(--button-h)" />
                   </div>
                 ))}
               </div>

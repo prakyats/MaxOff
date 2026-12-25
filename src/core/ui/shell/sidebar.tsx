@@ -59,14 +59,17 @@ export function Sidebar({
       id={SIDEBAR_ID}
       data-slot="sidebar"
       data-state={state}
-      className="group/sidebar border-sidebar-border bg-sidebar text-sidebar-foreground sticky top-0 hidden h-dvh w-(--app-sidebar-w) shrink-0 flex-col overflow-hidden border-r transition-[width] duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none md:flex"
+      className="group/sidebar border-sidebar-border bg-sidebar text-sidebar-foreground soft:ml-(--app-gap) soft:bg-right soft:bg-origin-border sticky top-0 hidden h-dvh w-(--app-sidebar-w) shrink-0 flex-col overflow-hidden border-r bg-(image:--sidebar-wash) bg-size-(--sidebar-wash-size) bg-no-repeat transition-[width] duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none md:flex"
     >
       <div
         data-slot="sidebar-head"
         className="relative flex h-14 shrink-0 items-center pl-[1.125rem]"
       >
         {/* In the rail the toggle draws the mark at this same place, so the link steps aside. */}
-        <Brand href={home} className="gap-1.5 group-data-[state=rail]/sidebar:invisible" />
+        <Brand
+          href={home}
+          className="soft:gap-1 gap-1.5 group-data-[state=rail]/sidebar:invisible"
+        />
         {/* The collapse toggle (owner 20 Dec 2026). Its name says what it does next. A 32 px box
             (owner: squeeze the logo row) with a 44 px target (the ::before reaches 6 px out). */}
         <button
@@ -101,7 +104,7 @@ export function Sidebar({
         className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-2 group-data-[state=rail]/sidebar:[scrollbar-width:none] group-data-[state=rail]/sidebar:[&::-webkit-scrollbar]:hidden"
       />
       {/* N2 (v1.8 V4): Help, the guide for the reader's role, at the foot for every role. */}
-      <div className="border-sidebar-border flex flex-col gap-2 border-t p-3">
+      <div className="border-sidebar-border soft:border-transparent flex flex-col gap-2 border-t p-3">
         <Link
           href="/me/guide"
           data-slot="sidebar-help"

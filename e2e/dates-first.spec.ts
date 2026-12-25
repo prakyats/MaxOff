@@ -3,6 +3,7 @@ import type { TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   expectBackStack,
+  expectPageOnTop,
   hydrated,
   memberIdOf,
   removeClientFixture,
@@ -194,6 +195,10 @@ test.describe("the client's Admin", () => {
       await expect(discard).toBeVisible();
       await discard.getByRole("button", { name: "Keep picking" }).click();
       await expect(dialog.getByRole("button", { name: "Save 1 date" })).toBeVisible();
+      await page.goBack();
+      await discard.getByRole("button", { name: "Discard dates" }).click();
+      await expect(dialog).toBeHidden();
+      await expectPageOnTop(page);
 
       // The project page's "+ Date": back closes it and stays on the project.
       await page.goto(`/clients/${client.id}/projects/${client.projectId}`);

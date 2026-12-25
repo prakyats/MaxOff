@@ -75,7 +75,7 @@ export function ProjectHoldBanner({
           type="button"
           variant="primary"
           opens
-          className="min-h-11 w-full md:min-h-8 md:w-auto md:shrink-0"
+          className="min-h-11 w-full md:min-h-(--button-h) md:w-auto md:shrink-0"
           data-slot="project-resume"
           onClick={() => {
             setUsed(true);

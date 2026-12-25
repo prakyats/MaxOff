@@ -69,7 +69,7 @@ function rowOf(page: Page, name: string): Locator {
 
 async function typeNames(page: Page): Promise<string[]> {
   return page
-    .locator('[data-slot="task-type"]:visible span.font-medium')
+    .locator('[data-slot="task-type"]:visible span.text-name')
     .allTextContents()
     .then((names) => names.map((name) => name.trim()));
 }
@@ -314,6 +314,7 @@ test.describe("task types, installed: back and large text", () => {
   }) => {
     await runInstalled(page);
     await page.goto("/settings");
+    await hydrated(page);
     await page.locator('[data-slot="settings-section"]').filter({ hasText: "Task types" }).click();
     const url = /\/settings\/task-types$/;
     await expect(page).toHaveURL(url);

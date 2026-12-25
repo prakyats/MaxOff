@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { cn } from "@/core/lib/utils";
 import { templateMatches } from "@/core/lib/stage-groups";
+import { answered } from "@/core/ui/action/answered";
 import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import {
@@ -94,9 +95,10 @@ export function TemplateManager({
   }
 
   async function restore(template: TaskTemplate) {
-    toastResult(await setTemplateArchived({ templateId: template.id, archived: false }), {
-      success: `${template.name} restored`,
-    });
+    toastResult(
+      await answered(() => setTemplateArchived({ templateId: template.id, archived: false })),
+      { success: `${template.name} restored` },
+    );
   }
 
   return (
@@ -132,7 +134,7 @@ export function TemplateManager({
               return (
                 <li key={template.id} data-slot="task-template" className={SETTINGS_ROW}>
                   <div className={cn("flex min-w-0 flex-col gap-0.5", CARD_ROW_TITLE)}>
-                    <span className="text-sm font-medium break-words">{template.name}</span>
+                    <span className="text-name break-words">{template.name}</span>
                     <span className="text-muted-foreground text-xs break-words">
                       {line(template)}
                     </span>

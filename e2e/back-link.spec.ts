@@ -26,7 +26,7 @@ import { addISTDays, istInstant, todayIST } from "../src/core/time";
  *
  * Every screen with a `PageHeader` `back`, as the Owner (who reaches all of them), arrived:
  * (a) by drilling in from its parent; (b) by a direct load (a new tab); (c) from Today, which is
- * not its parent; (d) after an overlay was opened and closed by hand (where the owner's no-op came
+ * not its parent, and from another screen that opens it, if one does; (d) after an overlay was opened and closed by hand (where the owner's no-op came
  * from: the More sheet's ✕ on a phone, which since the v3.5 walk backs its entry out as back
  * would, and the account menu dismissed by a click outside on a laptop, which still leaves its
  * entry spent); and on the screens with a view control, (e) after a view change. Then (f) without
@@ -75,6 +75,7 @@ const STATIC_SCREENS: Screen[] = [
   { path: "/clients/items", parent: "/clients", fromToday: "/today" },
   { path: "/clients/items/decide", parent: "/today" },
   { path: "/me/guide", parent: "/me" },
+  { path: "/me/privacy", parent: "/me" },
   { path: "/reports/month", parent: "/reports" },
   { path: "/reports/end-of-day", parent: "/reports" },
   { path: `/reports/end-of-day/${todayIST()}`, parent: "/reports/end-of-day" },

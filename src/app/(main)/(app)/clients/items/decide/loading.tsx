@@ -34,8 +34,8 @@ export default function Loading() {
           ))}
         </ul>
         <div className="flex justify-end gap-2">
-          <Skeleton className="h-11 w-36 rounded-lg md:h-8" />
-          <Skeleton className="h-11 w-36 rounded-lg md:h-8" />
+          <Skeleton className="h-11 w-36 rounded-lg md:h-(--button-h)" />
+          <Skeleton className="h-11 w-36 rounded-lg md:h-(--button-h)" />
         </div>
       </div>
       <span className="sr-only">Loading Unfinished deliverables</span>

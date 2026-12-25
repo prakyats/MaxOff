@@ -46,6 +46,7 @@ const ROUTES = [
   "/login",
   "/forgot-password",
   "/set-password",
+  "/second-step?setup=1",
   // The Continue page renders for any well-formed link without verifying it (3cB review).
   `/auth/confirm?token_hash=${"0".repeat(56)}&type=recovery`,
   "/offline",

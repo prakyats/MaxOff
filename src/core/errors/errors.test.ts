@@ -245,3 +245,20 @@ describe("action", () => {
     await expect(redirecting()).rejects.toThrow("NEXT_REDIRECT");
   });
 });
+
+describe("the database timeout (v7.0 unit 2)", () => {
+  it("is INTERNAL and says it may have been saved, never the generic message", async () => {
+    const { toAppError } = await import("./action");
+    const { DB_TIMEOUT_MARKER, DB_TIMEOUT_MESSAGE } = await import("./db-timeout");
+    const error = toAppError({
+      message: `TimeoutError: ${DB_TIMEOUT_MARKER}`,
+      code: "",
+      details: "",
+      hint: "",
+    });
+    expect(error.code).toBe("INTERNAL");
+    expect(error.message).toBe(DB_TIMEOUT_MESSAGE);
+    // It may have landed: a bare "Try again" would have a create made twice.
+    expect(DB_TIMEOUT_MESSAGE).toMatch(/may or may not have been saved\. Check before/);
+  });
+});

@@ -3,14 +3,17 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import {
+  holdReads,
   hydrated,
   memberIdOf,
   openThresholdGroups,
+  ownSession,
   pressRowIcon,
   removeJobTitles,
   serviceInsert,
   serviceRest,
   serviceSelect,
+  serviceUpdate,
   storageStateFor,
   USERS,
 } from "./helpers";
@@ -31,6 +34,19 @@ const PAST_HOLIDAY = { date: "2026-01-26", name: "Republic Day (past)" };
 // runs in order rather than racing itself (the Admin test would otherwise add a title while
 // the Owner test is asserting the order of the list).
 test.describe.configure({ mode: "serial" });
+
+/**
+ * Runs `change` and puts these columns of the one settings row back whatever became of it: stopped
+ * halfway, a test left the whole team with six days off, and other specs went red for it.
+ */
+async function puttingBack(columns: string, change: () => Promise<void>): Promise<void> {
+  const [before] = await serviceSelect<Record<string, unknown>>(`org_settings?select=${columns}`);
+  try {
+    await change();
+  } finally {
+    if (before) await serviceUpdate("org_settings?org_id=not.is.null", before);
+  }
+}
 
 test.describe("Owner", () => {
   test.use({ storageState: storageStateFor("owner") });
@@ -84,30 +100,34 @@ test.describe("Owner", () => {
     const initial = WEEKDAY_LONG[off ?? 0];
     const others = WEEKDAY_LONG.filter((day) => day !== initial);
     const second = others.find((day) => day === "Saturday") ?? others[0];
-    await page.goto("/settings/days-off");
-    await expect(page.getByText(`Currently ${describeOffDays([off ?? 0])}.`)).toBeVisible();
+    await puttingBack("weekly_off_days", async () => {
+      await page.goto("/settings/days-off");
+      // A tap before the page is ready is lost, and here it was the first of the six.
+      await hydrated(page);
+      await expect(page.getByText(`Currently ${describeOffDays([off ?? 0])}.`)).toBeVisible();
 
-    for (const day of others) {
-      await page.getByRole("checkbox", { name: day }).click();
-    }
-    await page.getByRole("button", { name: "Save days off" }).click();
-    await expect(page.locator('[data-slot="field-error"]')).toContainText("working day");
+      for (const day of others) {
+        await page.getByRole("checkbox", { name: day }).click();
+      }
+      await page.getByRole("button", { name: "Save days off" }).click();
+      await expect(page.locator('[data-slot="field-error"]')).toContainText("working day");
 
-    for (const day of others.filter((day) => day !== second)) {
-      await page.getByRole("checkbox", { name: day }).click();
-    }
-    await page.getByRole("button", { name: "Save days off" }).click();
-    await expect(page.getByText("Weekly off days saved")).toBeVisible();
-    await page.reload();
-    const both = [off ?? 0, WEEKDAY_LONG.indexOf(second ?? "Saturday")];
-    await expect(page.getByText(`Currently ${describeOffDays(both)}.`)).toBeVisible();
+      for (const day of others.filter((day) => day !== second)) {
+        await page.getByRole("checkbox", { name: day }).click();
+      }
+      await page.getByRole("button", { name: "Save days off" }).click();
+      await expect(page.getByText("Weekly off days saved")).toBeVisible();
+      await page.reload();
+      const both = [off ?? 0, WEEKDAY_LONG.indexOf(second ?? "Saturday")];
+      await expect(page.getByText(`Currently ${describeOffDays(both)}.`)).toBeVisible();
 
-    // Back to the setting the rest of the suite runs with.
-    await page.getByRole("checkbox", { name: second ?? "Saturday" }).click();
-    await page.getByRole("button", { name: "Save days off" }).click();
-    await expect(page.getByText("Weekly off days saved")).toBeVisible();
-    await page.reload();
-    await expect(page.getByText(`Currently ${describeOffDays([off ?? 0])}.`)).toBeVisible();
+      // Back to the setting the rest of the suite runs with.
+      await page.getByRole("checkbox", { name: second ?? "Saturday" }).click();
+      await page.getByRole("button", { name: "Save days off" }).click();
+      await expect(page.getByText("Weekly off days saved")).toBeVisible();
+      await page.reload();
+      await expect(page.getByText(`Currently ${describeOffDays([off ?? 0])}.`)).toBeVisible();
+    });
   });
 
   test("adds a holiday, refuses the same date twice, and removes it again", async ({ page }) => {
@@ -246,6 +266,53 @@ test.describe("Owner", () => {
     await undecided.fill("2");
     await page.getByRole("button", { name: "Save thresholds" }).click();
     await expect(page.getByText("Thresholds saved")).toBeVisible();
+  });
+
+  test("keeps an edit typed straight after Save when the saved values arrive (v7.0)", async ({
+    page,
+  }) => {
+    // The v2.0 X6 review's known bug (ROADMAP v2.1, "The Thresholds form puts back an edit"): the
+    // toast shows as the action returns and the re-read screen lands a moment later; the form,
+    // keyed on the saved values, remounted then and put back whatever was typed in between. The
+    // re-read's settings are held here, so "in between" lasts as long as the test needs.
+    await puttingBack("logout_reminder_time,item_overdue_escalate_hours", async () => {
+      const session = await ownSession(page, USERS.owner.email, USERS.owner.password);
+      await page.goto("/settings/thresholds");
+      await openThresholdGroups(page, "Working day", "Client work");
+      const reminder = page.getByLabel("End-of-day reminder");
+      const overdue = page.getByLabel("Overdue deliverable → you after (hours)");
+      await expect(overdue).toHaveValue("24");
+      await reminder.fill("21:15");
+      // The save's own read and write pass; the re-read that follows them is held (the action
+      // answers with the re-rendered screen, so a hold on every read held the save itself).
+      const hold = await holdReads("/rest/v1/org_settings", session, "wait", { afterWrite: true });
+      try {
+        await page.getByRole("button", { name: "Save thresholds" }).click();
+        await expect(page.getByText("Thresholds saved")).toBeVisible();
+        await overdue.fill("30");
+      } finally {
+        hold.release();
+      }
+      // The saved values have arrived once the Working day row's summary reads the new time.
+      await expect(page.locator('[data-slot="threshold-summary"]').first()).toContainText(
+        "9:15 pm",
+      );
+      await expect(overdue, "the edit typed after Save is still there").toHaveValue("30");
+      await expect(reminder).toHaveValue("21:15");
+      // The first save's "Thresholds saved" must be gone, or it stands for this save and the
+      // reload below races it (as in the test above).
+      await expect(page.getByText("Thresholds saved")).toBeHidden();
+      await page.getByRole("button", { name: "Save thresholds" }).click();
+      await expect(page.getByText("Thresholds saved")).toBeVisible();
+      await page.reload();
+      await openThresholdGroups(page, "Working day", "Client work");
+      await expect(overdue, "and its Save stored it").toHaveValue("30");
+      // Put both back for the other specs.
+      await reminder.fill("20:30");
+      await overdue.fill("24");
+      await page.getByRole("button", { name: "Save thresholds" }).click();
+      await expect(page.getByText("Thresholds saved")).toBeVisible();
+    });
   });
 
   test("adds, renames, reorders and archives a job title", async ({ page }) => {

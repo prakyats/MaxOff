@@ -154,7 +154,7 @@ export function EverythingCard({
               }}
               className={cn(
                 "pressable text-muted-foreground focus-visible:ring-ring flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none focus-visible:ring-2 disabled:opacity-50",
-                on && "bg-background text-foreground shadow-sm",
+                on && "bg-segment text-foreground shadow-sm",
               )}
             >
               {choice.label}

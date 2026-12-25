@@ -4,6 +4,7 @@ import {
   followAuthLink,
   memberIdOf,
   onBaseURL,
+  openMyProfile,
   refreshTokenFrom,
   removeFixturePerson,
   signIn,
@@ -425,6 +426,35 @@ test.describe("no job title", () => {
     await expect(page.getByRole("option", { name: "None", exact: true })).toBeVisible();
     await expect(page.getByText("No job title")).toHaveCount(0);
   });
+
+  test("a long sign-in email on a person's card goes on at the @", async ({ page, isMobile }) => {
+    test.skip(Boolean(isMobile), "a phone gives it a whole line");
+    await page.goto(`/people/${await memberIdOf("review-leave-mobile-lg@maxoff.local")}`);
+    const profile = page.locator('[data-slot="person-profile"]');
+    // The facts stand closest together while the form is open.
+    await profile.getByRole("button", { name: "Edit" }).click();
+    await expect(profile.getByLabel("Full name")).toBeVisible();
+    const lines = await profile
+      .locator('[data-slot="person-facts"] > div', { hasText: "Signs in as" })
+      .locator("dd")
+      .evaluate((cell) => {
+        const found: { top: number; text: string }[] = [];
+        const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+          for (let at = 0; at < (node.textContent ?? "").length; at += 1) {
+            const range = document.createRange();
+            range.setStart(node, at);
+            range.setEnd(node, at + 1);
+            const top = Math.round(range.getBoundingClientRect().top);
+            const line = found.at(-1);
+            if (line?.top === top) line.text += range.toString();
+            else found.push({ top, text: range.toString() });
+          }
+        }
+        return found.map((line) => line.text);
+      });
+    expect(lines).toEqual(["review-leave-mobile-lg", "@maxoff.local"]);
+  });
 });
 
 test.describe("Admin", () => {
@@ -455,6 +485,7 @@ test.describe("Staff", () => {
     // Editing it is the edit pattern's own spec (2.9, e2e/edit-pattern.spec.ts), on people of
     // its own: this account is shared by every project.
     await page.goto("/me");
+    await openMyProfile(page);
     const profile = page.locator('[data-slot="editable-record"]');
     await expect(profile).toContainText("Local Staff");
     await expect(profile.getByRole("textbox")).toHaveCount(0);

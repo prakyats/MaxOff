@@ -86,7 +86,12 @@ function Cell({ cell, scales }: { cell: EodCalendarCell; scales: EodScales }) {
         </span>
       ) : (
         <span className="text-muted-foreground flex h-4 items-end text-xs leading-4">
-          {cell.off ? <span aria-hidden>Off</span> : null}
+          {cell.off ? (
+            // On a faded day ahead the word takes the number's colour, or it could not be read (v7.2).
+            <span aria-hidden className={cell.state === "future" ? "text-foreground" : undefined}>
+              Off
+            </span>
+          ) : null}
           {/* Phone: "Live" under the day number, as the drawing's phone frame (owner walk, 8 Dec). */}
           {cell.state === "today" ? (
             <span aria-hidden className="lg:hidden">
@@ -108,7 +113,7 @@ function Cell({ cell, scales }: { cell: EodCalendarCell; scales: EodScales }) {
       <span
         {...shared}
         aria-label={cell.label}
-        className={cn(EOD_CELL_CLASS, "border-border opacity-35")}
+        className={cn(EOD_CELL_CLASS, "border-border opacity-60")}
       >
         {body}
       </span>

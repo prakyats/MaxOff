@@ -5,10 +5,11 @@ import { LineBar, PlainRowsSkeleton } from "@/core/ui/composites/plain-list";
  * the loading screen draws them without the list's code. The day, its times, then what was not ordinary: a
  * column of its own on a laptop, and under the times on a phone when it does not fit beside them.
  */
-export const DAY_CELL = "w-13 shrink-0 font-medium tabular-nums md:w-20";
+export const DAY_CELL = "text-name w-13 shrink-0 tabular-nums md:w-20";
 export const DAY_REST =
   "flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-0.5 md:flex-nowrap";
-export const DAY_TIMES = "text-muted-foreground min-w-0 tabular-nums md:w-44 md:shrink-0";
+export const DAY_TIMES =
+  "text-muted-foreground min-w-0 text-(length:--fact-size) leading-(--fact-line) tabular-nums md:w-44 md:shrink-0";
 export const DAY_WORDS =
   "contents md:flex md:min-w-0 md:flex-1 md:flex-wrap md:items-center md:gap-x-4 md:gap-y-0.5";
 

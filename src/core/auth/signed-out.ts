@@ -3,7 +3,7 @@
  * these words, 401 and `text/plain`, and Next hands them to the action's caller as the error's
  * message. So the page stays as it is, with what was typed, and `AppUpdatedNotice` says so with the
  * way to sign in; nothing is sent again by itself. A caller that isn't `useAction` takes the answer
- * through `unlessSignedOut`.
+ * through `answered()` (`core/ui/action/answered.ts`), and says so beside what was tapped too.
  */
 export const SIGNED_OUT_ANSWER = "Signed out of MaxOff";
 /** The answer's status. Nothing else in the app answers an action with it. */
@@ -18,21 +18,6 @@ export const SIGNED_OUT_MESSAGE = `${SIGNED_OUT_TITLE}. Sign in to carry on.`;
 export function isSignedOutError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   return (error as { message?: unknown }).message === SIGNED_OUT_ANSWER;
-}
-
-/**
- * For an action called outside `useAction` (`useActionState`, a transition of its own), where what it
- * throws would put the error page in the screen's place: signed out, this gives null instead, and the
- * caller leaves the screen, and what was typed, as it is. Anything else goes on as it was
- * (`signed-out.test.ts` names every file that does this).
- */
-export async function unlessSignedOut<T>(answer: Promise<T>): Promise<T | null> {
-  try {
-    return await answer;
-  } catch (error) {
-    if (isSignedOutError(error)) return null;
-    throw error;
-  }
 }
 
 /** The sign-in page, coming back to this one afterwards. */

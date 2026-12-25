@@ -1,11 +1,12 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
+import { reachedFor } from "@/core/ui/lazy/press-on-lift";
+import { tapPart } from "@/core/ui/lazy/tap-part";
 import { toastResult } from "@/core/ui/toast";
 
 import { cancelTask, holdTask, reopenTask } from "../actions/tasks";
@@ -13,6 +14,7 @@ import type { MoreStep } from "../domain/page";
 import type { TaskActions } from "../domain/task";
 import type { AdminOption, Task, TaskAssignee } from "../domain/types";
 
+import { DoneDialog } from "./task-done-part";
 import type { TaskFormSetup } from "./task-form-dialog";
 import { type ResumeFacts, useResumeTask } from "./task-hold";
 import type { TaskMenuEntry, TaskMenuPick } from "./task-menu-dropdown";
@@ -26,20 +28,21 @@ import { useTaskView } from "./task-view";
  */
 const loadDropdown = () => import("./task-menu-dropdown").then((module) => module.TaskMenuDropdown);
 
-const loadForm = () => import("./task-form-dialog").then((module) => module.TaskFormDialog);
-const TaskFormDialog = dynamic(loadForm, { ssr: false });
-
-/** The approver sheet's code (a select) loads when it first opens (4B review S12). */
-const ApproverDialog = dynamic(
-  () => import("./task-approver-dialog").then((module) => module.ApproverDialog),
-  { ssr: false },
+const TaskFormDialog = tapPart(() =>
+  import("./task-form-dialog").then((module) => module.TaskFormDialog),
 );
 
-/** Loaded on the first tap of Add a stage, then kept, so a typed name survives a back. */
-const AddStageDialog = dynamic(
-  () => import("./task-stage-dialog").then((module) => module.AddStageDialog),
-  { ssr: false },
+/** The approver sheet's code (a select) loads as ⋯ is reached or opens, not with the page (4B review S12). */
+const ApproverDialog = tapPart(() =>
+  import("./task-approver-dialog").then((module) => module.ApproverDialog),
 );
+
+/** Kept once opened, so a typed name survives a back. */
+const AddStageDialog = tapPart(() =>
+  import("./task-stage-dialog").then((module) => module.AddStageDialog),
+);
+
+const loadDayCheck = () => import("./day-check");
 
 type Open = "edit" | "stage" | "approver" | "cancel" | "reopen" | "hold" | null;
 
@@ -127,20 +130,34 @@ export function TaskMenu({
   const pick = (key: TaskMenuPick) => {
     if (key === "done" || key === "takeOver") setDialog(key);
     else if (key === "resume") resume.start();
+    // The form is a lot to draw: the tap paints first (the menu goes), then the form, a frame and a task later. Not
+    // in a transition: those under way are drawn together, so while the page is read again, or a stage is being
+    // ticked, the form would wait for that answer with nothing on the screen (24 Dec 2026).
+    else if (key === "edit")
+      window.requestAnimationFrame(() => window.setTimeout(() => setOpen("edit"), 0));
     else {
       if (key === "stage") setStageLoaded(true);
       setOpen(key);
     }
   };
 
-  // Edit is made ready as the menu opens, while it is read: the form's code, or nothing is drawn for a
-  // moment after the tap on Edit (the owner's walk, 23 Dec 2026), and who is free at this task's time,
-  // which its people list says. Both come with that tap, never with the page (ARCHITECTURE §19); if
-  // either fails here, Edit asks for it again.
+  // Every window a line leads to is made ready as ⋯ is reached or opens, or nothing is drawn for a moment after
+  // the tap (the owner's walks, 23 and 24 Dec 2026): never with the page (ARCHITECTURE §19). What fails here is
+  // asked for again by the tap.
+  const editable = manage.edit && setup !== null;
+  const windowsAhead = () => {
+    if (editable) {
+      TaskFormDialog.ahead();
+      void loadDayCheck().catch(() => undefined);
+    }
+    if (addStage) AddStageDialog.ahead();
+    if (changeApprover) ApproverDialog.ahead();
+    if (more.includes("done")) DoneDialog.ahead();
+  };
+  // And, as it opens, who is free at this task's time, which Edit's people list says.
   const readyEdit = () => {
-    if (!manage.edit || !setup) return;
-    void loadForm().catch(() => undefined);
-    void import("./day-check").then(
+    if (!editable) return;
+    void loadDayCheck().then(
       (dayCheck) => dayCheck.askAheadFor(task),
       () => undefined,
     );
@@ -155,6 +172,7 @@ export function TaskMenu({
           entries,
           onPick: pick,
           onOpen: readyEdit,
+          ahead: windowsAhead,
           defaultOpen: wanted,
         }}
         fallback={
@@ -162,6 +180,7 @@ export function TaskMenu({
             aria-haspopup="menu"
             aria-expanded={false}
             data-state="closed"
+            {...reachedFor(windowsAhead)}
             {...menuStandInPress(() => {
               readyEdit();
               setWanted(true);

@@ -5,32 +5,44 @@ import { cn } from "cn";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 
-import { isOff, menuIsSheet, openOnLift } from "@/core/ui/lazy/press-on-lift";
+import { onLeavingMenuEscape } from "@/core/ui/keyboard/layer";
+import { isOff, menuIsSheet, openOnLift, reachedFor } from "@/core/ui/lazy/press-on-lift";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
 
 /** Opens or closes the menu a trigger stands in. */
 const ToggleMenu = React.createContext<() => void>(() => undefined);
+/** Its menu's `ahead`, for the trigger. */
+const MenuAhead = React.createContext<(() => void) | undefined>(undefined);
 
 /**
  * An open menu is a layer: back (or the phone's back gesture) closes it before anything under
  * it (ARCHITECTURE §14.2 a) — see `core/ui/overlay/overlay-history`. Choosing an item that
  * opens a dialog is the controller's hand-off case (one close and one open in a commit).
+ * `ahead` asks for the code of every window its lines lead to: as a mouse or the keyboard reaches the
+ * button, and as it opens, so no line's first tap waits for a file (the owner's walk, 24 Dec 2026).
  */
 function DropdownMenu({
   open,
   defaultOpen,
   onOpenChange,
+  ahead,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Root> & { ahead?: (() => void) | undefined }) {
   const [isOpen, setOpen] = useOverlayOpenState({ open, defaultOpen, onOpenChange });
+  const onOpened = React.useEffectEvent(() => ahead?.());
+  React.useEffect(() => {
+    if (isOpen) onOpened();
+  }, [isOpen]);
   return (
     <ToggleMenu value={() => setOpen(!isOpen)}>
-      <DropdownMenuPrimitive.Root
-        data-slot="dropdown-menu"
-        open={isOpen}
-        onOpenChange={setOpen}
-        {...props}
-      />
+      <MenuAhead value={ahead}>
+        <DropdownMenuPrimitive.Root
+          data-slot="dropdown-menu"
+          open={isOpen}
+          onOpenChange={setOpen}
+          {...props}
+        />
+      </MenuAhead>
     </ToggleMenu>
   );
 }
@@ -46,13 +58,24 @@ function DropdownMenuTrigger({
   onPointerDown,
   onPointerUp,
   onClick,
+  onPointerEnter,
+  onFocus,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+  const reached = reachedFor(React.useContext(MenuAhead));
   const lift = openOnLift(React.useContext(ToggleMenu));
   return (
     <DropdownMenuPrimitive.Trigger
       data-slot="dropdown-menu-trigger"
       {...props}
+      onPointerEnter={(event) => {
+        onPointerEnter?.(event);
+        reached.onPointerEnter(event);
+      }}
+      onFocus={(event) => {
+        onFocus?.(event);
+        reached.onFocus();
+      }}
       onPointerDown={(event) => {
         onPointerDown?.(event);
         // Radix opens nothing on a press whose default is prevented.
@@ -71,6 +94,19 @@ function DropdownMenuTrigger({
 }
 
 /**
+ * `focused` stands in a window (a dialog, a sheet, an alert) other than the one the button of `menu` stands in:
+ * a window that menu opened. A menu fades out after its choice and must not take the focus from it, or what is
+ * typed goes nowhere (24 Dec 2026: 35 of 44 openings with the CPU slowed four times, 11 of 44 slowed twice).
+ */
+function inWindowOf(menu: EventTarget | null, focused: EventTarget | null): boolean {
+  if (!(menu instanceof Element) || !(focused instanceof Element)) return false;
+  const layer = focused.closest('[role="dialog"], [role="alertdialog"]');
+  // Radix labels the menu with its button's id.
+  const button = document.getElementById(menu.getAttribute("aria-labelledby") ?? "");
+  return layer !== null && !layer.contains(button);
+}
+
+/**
  * The menu's surface. From `md` up a floating menu beside its trigger (surface step 2), as wide as its
  * longest line up to 20 rem (it took its button's width, and most lines broke: 24 Dec 2026). **On a
  * phone it is a bottom sheet** (L5, UX review 2026-10-21: the project ⋯ was a narrow dropdown with
@@ -86,6 +122,9 @@ function DropdownMenuContent({
   sideOffset = 4,
   title,
   children,
+  onFocusCapture,
+  onCloseAutoFocus,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & {
   /** Shown at the top of the phone's sheet only: what the menu is for ("Reel 1"). */
@@ -98,10 +137,27 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          "bg-surface-2 text-popover-foreground ring-foreground/10 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 shadow-floating z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg p-1 ring-1 duration-100 data-[state=closed]:overflow-hidden md:w-max md:max-w-80",
+          "bg-surface-2 text-popover-foreground ring-foreground/10 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 shadow-floating rounded-menu z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto p-1 ring-1 duration-100 data-[state=closed]:overflow-hidden md:w-max md:max-w-80",
           className,
         )}
         {...props}
+        // While it fades out, a window it opened may have the focus, and keeps it: the menu takes the focus as
+        // the mouse leaves its line (the window came up over it), and gives it to its button once it is gone.
+        onFocusCapture={(event) => {
+          onFocusCapture?.(event);
+          const { currentTarget, relatedTarget } = event;
+          if (currentTarget.dataset.state === "closed" && inWindowOf(currentTarget, relatedTarget))
+            (relatedTarget as HTMLElement).focus({ preventScroll: true });
+        }}
+        // Escape in that moment is for the window too, whose own listener may not stand yet.
+        onEscapeKeyDown={(event) => {
+          onEscapeKeyDown?.(event);
+          onLeavingMenuEscape(event);
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          if (inWindowOf(event.target, document.activeElement)) event.preventDefault();
+        }}
       >
         <div aria-hidden data-slot="menu-sheet-handle" className="bg-border hidden" />
         {title ? (

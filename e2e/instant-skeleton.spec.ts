@@ -60,7 +60,7 @@ const COLD_MS = 3_000;
 const INSTANT_MS = 300;
 /** How long a finger rests on the glass in a tap. */
 const TAP_HOLD_MS = 80;
-const SHELL_CACHE = "maxoff-shell-v13";
+const SHELL_CACHE = "maxoff-shell-v14";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const ISO_DATE = /\b20\d\d-[01]\d-[0-3]\d\b/;

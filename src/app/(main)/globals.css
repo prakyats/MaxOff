@@ -3,6 +3,14 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Soft, the laptop's look: the few shared parts that change shape, not only value. The same rule as soft.css. */
+@custom-variant soft {
+  @media (width > 48rem) and (hover: hover) and (pointer: fine) {
+    html[data-look="soft"] & {
+      @slot;
+    }
+  }
+}
 
 /* A laptop whose pointer is a mouse or a trackpad, with a touchscreen or without (owner 24 Dec 2026): for what
    shows only on the row it points at (Settings' rows). On a tablet and a phone everything stays shown, since a
@@ -41,6 +49,7 @@
   --color-brand: var(--brand);
   --color-logo: var(--logo);
   --color-logo-foreground: var(--logo-foreground);
+  --color-qr-surface: var(--qr-surface);
   --color-brand-foreground: var(--brand-foreground);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
@@ -60,6 +69,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
+  --color-day-in: var(--day-in);
   --color-faint: var(--faint);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -69,6 +79,20 @@
   --color-strong-foreground: var(--strong-foreground);
   --color-strong: var(--strong);
   --color-control-border: var(--control-border);
+  --color-edge: var(--edge);
+  --color-card-ring: var(--card-ring);
+  --color-cell: var(--cell);
+  --color-off-day: var(--off-day);
+  --color-action-box: var(--action-box);
+  /* A dot or a bar in amber: its own value, so it can be a truer amber than amber words. */
+  --background-color-attention: var(--attention-mark);
+  --color-button-line: var(--button-line);
+  --color-button-fill: var(--button-fill);
+  --color-button-fill-hover: var(--button-fill-hover);
+  --color-field: var(--field-fill);
+  --color-segment: var(--segment);
+  --color-card-solid: var(--card-solid);
+  --color-muted-solid: var(--muted-solid);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -102,13 +126,20 @@
    * steps collapse onto them: sm and md are a control, lg (and bare `rounded`, = --radius) a
    * card, xl and above a sheet. `xs` and arbitrary radii are a lint error (maxoff/design-tokens).
    */
-  --radius-control: 0.375rem;
+  --radius-mark: 0.375rem;
+  --radius-control: var(--control-radius);
+  --radius-button: var(--button-radius);
+  --radius-button-sm: var(--button-radius-sm);
+  --radius-field: var(--field-radius);
+  --radius-menu: var(--menu-radius);
+  --radius-tile: var(--tile-radius);
   --radius-card: var(--radius);
-  --radius-sheet: 0.875rem;
-  --radius-sm: var(--radius-control);
+  --radius-sheet: var(--card-radius-lg);
+  --radius-sm: var(--radius-mark);
   --radius-md: var(--radius-control);
   --radius-lg: var(--radius-card);
-  --radius-xl: var(--radius-sheet);
+  --radius-xl: var(--card-radius-lg);
+  --radius-panel: var(--panel-radius);
   --radius-2xl: var(--radius-sheet);
   --radius-3xl: var(--radius-sheet);
   --radius-4xl: var(--radius-sheet);
@@ -127,6 +158,7 @@
   --shadow-floating: var(--elevation-2);
   --shadow-modal: var(--elevation-3);
   --shadow: var(--elevation-1);
+  --shadow-pill: var(--elevation-pill);
   --shadow-sm: var(--elevation-1);
   --shadow-md: var(--elevation-2);
   --shadow-lg: var(--elevation-3);
@@ -149,6 +181,19 @@
   --text-xl--line-height: calc(1.75 / 1.25);
   --text-2xl: 1.5rem;
   --text-2xl--line-height: calc(2 / 1.5);
+  /*
+   * What a page says, by role: a row's name, a group's heading, the page's title. `cn` takes these
+   * for colours: never put one and a text colour in the same `cn`. A row's fact is `--fact-size`.
+   */
+  --text-name: var(--name-size);
+  --text-name--line-height: var(--name-line);
+  --text-name--font-weight: var(--name-weight);
+  --text-group: var(--group-size);
+  --text-group--line-height: 1.25rem;
+  --text-title: var(--title-size);
+  --text-title--line-height: var(--title-line);
+  --text-title--letter-spacing: var(--title-space);
+  --text-title--font-weight: var(--title-weight);
   /* The one step under 12px: a bell's count pill only (owner, #89 comment 6338991185; DESIGN §2). */
   --text-count: 0.6875rem;
   --text-count--line-height: 1;
@@ -190,6 +235,8 @@
   /* The logo tile is a fixed brand asset: same red in both themes, never overridden in .dark. */
   --logo: #c42126;
   --logo-foreground: #ffffff;
+  /* The backing of an authenticator's QR code: white in both themes, so a phone's camera reads it. */
+  --qr-surface: #ffffff;
   --destructive: #c42126;
   --destructive-foreground: #ffffff;
   --border: #e3e2dd;
@@ -221,6 +268,8 @@
   --danger-soft: #fdecec;
   --neutral: #62626a;
   --neutral-soft: #efefef;
+  /* The word "In" on a month's green day: the quiet grey is under 4.5:1 on that green. */
+  --day-in: #5a535f;
   --brand: #c42126;
   --brand-soft: #fdecec;
   /* Holiday green (DESIGN.md §4): 5:1 on the page and the card, so the date number reads. */
@@ -265,7 +314,56 @@
   /* One shadow per step: soft and offset, never heavy. */
   --elevation-1: 0 1px 2px 0 rgb(20 20 20 / 0.06), 0 4px 14px 0 rgb(20 20 20 / 0.06);
   --elevation-2: 0 4px 12px -2px rgb(0 0 0 / 0.08);
+  --elevation-pill: none;
   --elevation-3: 0 12px 32px 0 rgb(24 24 27 / 0.14), 0 2px 6px 0 rgb(24 24 27 / 0.06);
+  /* Shapes, fills and row type that Soft changes on a laptop; here they are today's values. */
+  --control-radius: 0.375rem;
+  --button-radius: var(--radius);
+  --button-radius-sm: var(--control-radius);
+  --field-radius: var(--radius);
+  --menu-radius: var(--radius);
+  --tile-radius: var(--radius);
+  --card-radius-lg: 0.875rem;
+  --panel-radius: 0.875rem;
+  --button-line: var(--control-border);
+  --button-fill: transparent;
+  --button-fill-hover: var(--muted);
+  --button-h: 2rem;
+  --button-h-sm: 1.75rem;
+  --button-px: 0.625rem;
+  --field-fill: transparent;
+  --field-h: 2rem;
+  --segment: var(--background);
+  --card-solid: var(--card);
+  --muted-solid: var(--muted);
+  --edge: var(--border);
+  --card-ring: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --cell: color-mix(in oklab, var(--card) 40%, transparent);
+  --off-day: color-mix(in oklab, var(--muted) 50%, transparent);
+  --action-box: color-mix(in oklab, var(--muted) 50%, transparent);
+  --attention-mark: var(--attention);
+  /* The lights behind the page, each in a box no bigger than itself (a repaint draws only that). */
+  --ground: none;
+  --ground-gutter: none;
+  --glow-warm: transparent;
+  --glow-blue: transparent;
+  --sidebar-wash: none;
+  --sidebar-wash-size: auto;
+  --row-h: 3rem;
+  --row-h-sm: 2.5rem;
+  --name-size: 0.875rem;
+  --name-line: 1.25rem;
+  --name-weight: 500;
+  --fact-size: 0.875rem;
+  --fact-line: 1.25rem;
+  --group-size: 0.875rem;
+  --title-size: 1.5rem;
+  --title-line: 2rem;
+  --title-space: -0.025em;
+  --title-weight: 600;
+  --sheet-p: 1rem;
+  --dialog-p: 1rem;
+  --veil-blur: 4px;
   /* Calm motion (DESIGN.md §7): one ease, three durations. */
   --motion-fast: 120ms;
   --motion-base: 200ms;
@@ -275,6 +373,7 @@
 
 /* Dark: graphite. Surfaces sit one step above the page so cards read as surfaces, not borders. */
 .dark {
+  --field-fill: color-mix(in oklab, var(--input) 30%, transparent);
   --background: #0b0b0c;
   --foreground: #ededee;
   --card: #131315;
@@ -294,6 +393,7 @@
   --secondary-foreground: #ededee;
   --muted: #1f1f23;
   --muted-foreground: #9d9da5;
+  --day-in: #c4bec5;
   --accent: #1f1f23;
   --accent-foreground: #ededee;
   --brand-foreground: #0b0b0c;
@@ -391,6 +491,12 @@
   :root {
     /* Height of the laptop's sticky top bar (`TopBar`, md up): a sticky table header sits below it. */
     --app-top-bar-h: 3.5rem;
+    /* The laptop's frame: the menu's distance from the edges, and the room kept beside the bell. */
+    --app-gap: 0px;
+    --app-top-controls-w: 0px;
+    --photo-grow: 0px;
+    /* Reports: the names' share of the row in Tasks by person. */
+    --report-name-share: 1fr;
     /* Height of the mobile bottom nav, used for page padding and for anything docked above it. */
     --app-bottom-nav-h: 0rem;
     /* Everything docked at the bottom clears the home indicator (viewport-fit=cover). */
@@ -1109,6 +1215,51 @@ html:has([data-slot="bulk-bar"]) {
       scroll-margin-bottom: calc(
         var(--app-bottom-nav-h) + var(--app-sticky-actions-h, 5rem) + 1rem +
           var(--app-safe-bottom) + var(--app-bands-h, 0px)
+      );
+    }
+  }
+}
+
+/* Going back with Shift+Tab on a laptop, what takes the focus stops below the top bar, and on the task
+ * page (its Work / Chat bar sticks there too) below that bar. Only the keyboard's focus: a press never
+ * moves the page. In `base`: a part's own `scroll-mt-*` still wins. */
+@layer base {
+  @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+    main :focus-visible {
+      scroll-margin-top: calc(var(--app-top-bar-h) + var(--focus-room, 0.5rem));
+    }
+    main :is([data-slot^="task-panel-"], [data-slot="task-now"]) {
+      --focus-room: 4.5rem;
+    }
+    /* The task page in two columns has no such bar, and its right side stands still: more room there
+     * would move the page at every Tab. */
+    @container (min-width: 50rem) {
+      main :is([data-slot^="task-panel-"], [data-slot="task-now"]) {
+        --focus-room: 0.5rem;
+      }
+    }
+    /* A long list's heading row sticks under the top bar (DataTable, from 1024 px). */
+    main tbody :focus-visible {
+      scroll-margin-top: calc(var(--app-top-bar-h) + 3.75rem);
+    }
+  }
+}
+
+/* A laptop zoomed until it has the phone's layout (a 1280 px screen at 200 %): Tab stops clear of the
+ * title bar above, and of the bottom bar and what floats over it below. A mouse or a trackpad only: a
+ * phone's own keyboard and fields keep the rules above. */
+@layer base {
+  @media (max-width: 767px) and (hover: hover) and (pointer: fine) {
+    main :focus-visible {
+      scroll-margin-block: calc(var(--app-page-header-h, 2.75rem) + 0.5rem)
+        calc(
+          var(--app-bottom-nav-h) + var(--app-sticky-actions-h, 0rem) + 0.5rem +
+            var(--app-safe-bottom) + var(--app-bands-h, 0px)
+        );
+    }
+    main:has([data-slot="page-actions"]) :focus-visible {
+      scroll-margin-bottom: calc(
+        var(--app-bottom-nav-h) + 4.5rem + var(--app-safe-bottom) + var(--app-bands-h, 0px)
       );
     }
   }

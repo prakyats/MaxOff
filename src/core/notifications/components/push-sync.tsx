@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { postInBackground } from "@/core/http/background";
+import { useOwnReread } from "@/core/ui/navigation/own-reread";
 
 import {
   browserSubscription,
@@ -30,7 +30,7 @@ import {
  *
  * Both are **background calls** (ARCHITECTURE §4.4): plain requests to route handlers
  * (`/api/push/subscription`, `/api/app-report`), never server actions, which would hold a
- * navigation they went out during. A stored subscription re-reads the screen (`router.refresh()`)
+ * navigation they went out during. A stored subscription re-reads the screen (`own-reread.ts`)
  * so the band and Me follow.
  */
 export function PushSync({
@@ -40,7 +40,7 @@ export function PushSync({
   publicKey: string | null;
   endpoints: readonly string[];
 }) {
-  const router = useRouter();
+  const reread = useOwnReread({ everywhere: true });
   // This browser's endpoint the server refused as removed.
   const refused = useRef<string | null>(null);
   useEffect(() => {
@@ -65,7 +65,7 @@ export function PushSync({
       if (!result.ok && result.error.code === "INVALID_STATE") {
         refused.current = subscription.endpoint;
       }
-      if (result.ok && !cancelled) router.refresh();
+      if (result.ok && !cancelled) reread();
     })().catch((error: unknown) => {
       console.warn("Push re-subscribe failed", error);
     });
@@ -73,6 +73,6 @@ export function PushSync({
       cancelled = true;
     };
     // The endpoints list is the server's view at this render; a change re-runs the check.
-  }, [publicKey, endpoints, router]);
+  }, [publicKey, endpoints, reread]);
   return null;
 }

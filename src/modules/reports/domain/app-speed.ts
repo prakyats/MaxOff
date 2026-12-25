@@ -30,6 +30,7 @@ export const SCREEN_NAMES: Readonly<Record<string, string>> = {
   "/leave/extra-work": "Extra work",
   "/me": "Me",
   "/me/guide": "How MaxOff works",
+  "/me/privacy": "Your information",
   "/my-day": "My Day",
   "/notifications": "Alerts",
   "/people": "People",
@@ -52,10 +53,10 @@ export type SpeedScreen = {
   /** The screen's pattern, or "all". */
   key: string;
   name: string;
-  /** The typical time since the newest release, ms. */
+  /** The typical time since the newest release with openings enough, else of the last 7 days, ms. */
   ms: number;
-  /** That release's first day. */
-  since: ISODate;
+  /** That release's first day; null: no release has openings enough, so the last 7 days together. */
+  since: ISODate | null;
   /** The typical time in the release before; null: nothing to compare with. */
   before: number | null;
   /** The last 14 days' typical times, oldest first; null: too few openings that day. */
@@ -120,7 +121,7 @@ export function speedAnswerSub(
   all: SpeedScreen | null = null,
 ): string {
   if (togetherOnly(screens, all)) {
-    return "On the team’s phones. Each screen says its own time once it has been opened 20 times since a release.";
+    return "On the team’s phones. Each screen says its own time once it has been opened 20 times in the last 7 days.";
   }
   const slow = screens.filter(({ ms }) => isSlow(ms)).length;
   const fast = screens.length - slow;
@@ -133,6 +134,9 @@ export function speedAnswerSub(
           ? `It opens in ${limit}.`
           : `All ${fast} open in ${limit}.`
         : `The other ${fast === 1 ? "one opens" : `${fast} open`} in ${limit}.`;
+  if (screens.every(({ since }) => since === null)) {
+    return `${others} On the team’s phones, in the last 7 days.`;
+  }
   return screens.some(({ before }) => before !== null)
     ? `${others} On the team’s phones, against the release before.`
     : `${others} On the team’s phones; nothing to compare with yet.`;
@@ -157,11 +161,21 @@ export const firstDayWords = (today: ISODate): string =>
 const dayUnknown = (since: ISODate, today: ISODate): boolean =>
   since <= addISTDays(today, 1 - KEPT_DAYS);
 
-/** The panel's first line: "Since the release of 21 Dec". */
-export const sinceWords = (since: ISODate, today: ISODate): string =>
-  dayUnknown(since, today)
+/** The panel's first line: "Since the release of 21 Dec", "In the last 7 days". */
+export function sinceWords(since: ISODate | null, today: ISODate): string {
+  if (since === null) return "In the last 7 days";
+  return dayUnknown(since, today)
     ? `In the last ${KEPT_DAYS} days`
     : `Since the release of ${dayWords(since)}`;
+}
+
+/**
+ * What stands beside a line's time: how it changed since the release before. A time of the last 7 days
+ * together says that instead, where another line has a release of its own (`mixed`): it is no release's, so
+ * it is never faster or slower.
+ */
+export const lineNote = (screen: SpeedScreen, mixed: boolean): string | null =>
+  screen.since !== null ? speedChange(screen) : mixed ? "last 7 days" : null;
 
 /** The line under it: "Before that release", or "The release before" where none was named. */
 export const beforeWords = (since: ISODate, today: ISODate): string =>

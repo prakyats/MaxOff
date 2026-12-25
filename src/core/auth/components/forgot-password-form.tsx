@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import type { Result } from "@/core/errors";
+import { answered } from "@/core/ui/action/answered";
 import { FormField } from "@/core/ui/composites/form-field";
 import { Button, buttonVariants } from "@/core/ui/primitives/button";
 import { Input } from "@/core/ui/primitives/input";
@@ -18,7 +19,7 @@ import { FormAlert } from "./form-alert";
 export function ForgotPasswordForm() {
   const [state, formAction, pending] = useActionState(
     async (_previous: Result<{ sent: true }> | null, formData: FormData) =>
-      requestPasswordReset({ email: String(formData.get("email") ?? "") }),
+      answered(() => requestPasswordReset({ email: String(formData.get("email") ?? "") })),
     null,
   );
 

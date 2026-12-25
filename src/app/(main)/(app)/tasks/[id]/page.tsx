@@ -655,7 +655,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             phone's sticky bar, and Chat and Details are the views' bar's. */}
           <div
             data-slot="task-side"
-            className="contents @min-[50rem]:sticky @min-[50rem]:top-[calc(var(--app-top-bar-h)+1.5rem)] @min-[50rem]:flex @min-[50rem]:h-[calc(100dvh-var(--app-top-bar-h)-3rem-var(--app-bands-h,0px))] @min-[50rem]:min-h-80 @min-[50rem]:w-[38%] @min-[50rem]:max-w-[26.25rem] @min-[50rem]:min-w-80 @min-[50rem]:shrink-0 @min-[50rem]:flex-col @min-[50rem]:gap-3 @min-[50rem]:self-start"
+            className="soft:@min-[50rem]:mt-[calc(var(--app-top-bar-h)+0.25rem)] contents @min-[50rem]:sticky @min-[50rem]:top-[calc(var(--app-top-bar-h)+1.5rem)] @min-[50rem]:flex @min-[50rem]:h-[calc(100dvh-var(--app-top-bar-h)-3rem-var(--app-bands-h,0px))] @min-[50rem]:min-h-80 @min-[50rem]:w-[38%] @min-[50rem]:max-w-[26.25rem] @min-[50rem]:min-w-80 @min-[50rem]:shrink-0 @min-[50rem]:flex-col @min-[50rem]:gap-3 @min-[50rem]:self-start"
           >
             {/* Always in the page, because the step's windows live in it; gone from sight when it has
               nothing to say (a finished or held task, or a step that finished it a moment ago). */}
@@ -665,7 +665,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               className={cn(
                 // A phone: its parts dissolve (the sticky bar). One column from md: the box tops the
                 // work (order 1; the work, then Details, after it). Two sides: the right one's top.
-                "md:border-border md:bg-muted/50 max-md:contents md:flex md:min-w-0 md:flex-wrap md:items-center md:justify-between md:gap-x-3 md:gap-y-2 md:rounded-lg md:border md:p-3 @max-[50rem]:order-1 @min-[50rem]:min-h-9 @min-[50rem]:shrink-0 @min-[50rem]:border-0 @min-[50rem]:bg-transparent @min-[50rem]:p-0",
+                "md:border-border md:bg-action-box max-md:contents md:flex md:min-w-0 md:flex-wrap md:items-center md:justify-between md:gap-x-3 md:gap-y-2 md:rounded-lg md:border md:p-3 @max-[50rem]:order-1 @min-[50rem]:min-h-9 @min-[50rem]:shrink-0 @min-[50rem]:border-0 @min-[50rem]:bg-transparent @min-[50rem]:p-0",
                 "md:has-[>[data-answered]:empty]:hidden",
                 next === null && !standing && !remind && "md:hidden",
               )}
@@ -860,7 +860,7 @@ function DoneNotes({
       ) : null}
       {earlier.length > 0 ? (
         <details data-slot="task-hand-in-earlier" className="group min-w-0">
-          <summary className="text-muted-foreground focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-sm break-words outline-none focus-visible:ring-2 md:min-h-8">
+          <summary className="text-muted-foreground focus-visible:ring-ring flex min-h-11 cursor-pointer items-center gap-2 rounded-md text-sm break-words outline-none focus-visible:ring-2 md:min-h-(--button-h)">
             <ChevronRightIcon
               aria-hidden
               className="size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"

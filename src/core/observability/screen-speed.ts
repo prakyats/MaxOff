@@ -61,6 +61,7 @@ export const SHARED_SCREENS: readonly string[] = [
   "/leave/extra-work",
   "/me",
   "/me/guide",
+  "/me/privacy",
   "/my-day",
   "/notifications",
   "/people",

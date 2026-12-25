@@ -138,6 +138,7 @@ export {
   type FilterableTask,
   type StateFilter,
 } from "./domain/list-filters";
+export { personOpenCounts } from "./domain/person-counts";
 export {
   opensTask,
   REQUEST_STATE_LABELS,

@@ -381,7 +381,7 @@ function Found({
             aria-label={goes ? "Take this link out" : "Paste another link"}
             data-slot="uploads-clear-link"
             disabled={removing}
-            className="text-muted-foreground size-11 shrink-0 md:size-8"
+            className="text-muted-foreground size-11 shrink-0 md:size-(--button-h)"
             onClick={onRemove}
           >
             <XIcon aria-hidden />
@@ -407,7 +407,7 @@ function Found({
       {tick && link?.canStart ? (
         <Label
           data-slot="uploads-all-in"
-          className="flex min-h-11 items-center gap-3 leading-5 font-normal md:min-h-8"
+          className="flex min-h-11 items-center gap-3 leading-5 font-normal md:min-h-(--button-h)"
         >
           <Checkbox checked={allIn} onCheckedChange={(next) => onAllIn(next === true)} />
           All files are in this folder

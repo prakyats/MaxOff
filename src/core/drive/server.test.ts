@@ -346,7 +346,13 @@ describe("the Worker's access to Drive", () => {
     ];
     const db = fakeDb({
       account: await row(),
-      tables: { upload_files: due.map((file) => ({ id: file.file_id, org_id: "org-1" })) },
+      tables: {
+        upload_files: due.map((file) => ({
+          id: file.file_id,
+          org_id: "org-1",
+          account_sub: "acct-1",
+        })),
+      },
       rpc: (call) => {
         if (call.name === "drive_record_quota") return { data: 0 };
         if (call.name === "upload_drive_check_daily") return { data: due };
@@ -387,5 +393,100 @@ describe("the Worker's access to Drive", () => {
     ]);
     // Never a delete, a move or a trash: reads only.
     expect(g.seen.every((line) => line.startsWith("GET "))).toBe(true);
+  });
+
+  describe("the access runs out, and received files wait for the daily pass", () => {
+    const ABOUT = {
+      status: 200,
+      body: {
+        user: { emailAddress: "a@example.com", permissionId: "acct-1" },
+        storageQuota: { usage: "1" },
+      },
+    };
+    const NEW_ACCESS = { status: 200, body: { access_token: "access-new", expires_in: 3600 } };
+    /** One received file of acct-1; `between` is what happens as the pass begins. */
+    async function run(
+      script: Parameters<typeof google>[0],
+      between: (input: Parameters<typeof fakeDb>[0]) => void = () => undefined,
+    ) {
+      const input: Parameters<typeof fakeDb>[0] = {
+        account: await row({ token_expires_at: new Date(NOW.getTime() - 1).toISOString() }),
+        tables: { upload_files: [{ id: "f1", org_id: "org-1", account_sub: "acct-1" }] },
+        rpc: ({ name, args }) => {
+          if (name === "drive_store_access_token") {
+            input.account = {
+              ...input.account,
+              access_token_encrypted: args.p_access_enc,
+              token_expires_at: args.p_expires_at,
+            };
+            return { data: true };
+          }
+          if (name === "upload_drive_check_daily") {
+            between(input);
+            return { data: [{ file_id: "f1", drive_file_id: "d1", state: "done" }] };
+          }
+          return { data: name === "drive_record_quota" ? 0 : "done" };
+        },
+      };
+      const db = fakeDb(input);
+      const g = google(script);
+      const report = await runDriveSpaceCheck({
+        service: service(db),
+        fetchImpl: g.impl,
+        now: NOW,
+      });
+      const marked = db.calls.filter((call) => call.name === "upload_drive_seen");
+      return { report, marked, renewals: g.clients.length, last: g.seen.at(-1) };
+    }
+
+    it("it is renewed once, and the pass uses the new one", async () => {
+      const { report, renewals, last } = await run({
+        token: [NEW_ACCESS],
+        drive: [ABOUT, { status: 200, body: { id: "d1", trashed: false } }],
+      });
+      expect(report.failed).toEqual([]);
+      expect(report.uploads.checked).toBe(1);
+      expect(renewals).toBe(1);
+      expect(last).toBe("GET https://www.googleapis.com/drive/v3/files/d1 Bearer access-new");
+    });
+
+    it("Google refused the renewal, or the connection was taken away: nothing more is asked", async () => {
+      const refused = await run(
+        { token: [{ status: 400, body: { error: "invalid_grant" } }] },
+        (input) => (input.account = null),
+      );
+      expect(refused.report).toMatchObject({ checked: 0, needsReconnect: 1, failed: [] });
+      const gone = await run({ token: [NEW_ACCESS], drive: [ABOUT] }, (input) => {
+        input.account = null;
+      });
+      expect(gone.report).toMatchObject({ checked: 1, failed: [] });
+      for (const { renewals, marked } of [refused, gone]) {
+        expect(renewals).toBe(1);
+        expect(marked).toEqual([]);
+      }
+    });
+
+    it("reconnected since, the same account: its new access, never the one read before", async () => {
+      const access = await encryptToken("access-reconnected", KEY);
+      const { renewals, last } = await run(
+        {
+          token: [NEW_ACCESS],
+          drive: [ABOUT, { status: 200, body: { id: "d1", trashed: false } }],
+        },
+        (input) => (input.account = { ...input.account, access_token_encrypted: access }),
+      );
+      expect(renewals).toBe(1);
+      expect(last).toContain("Bearer access-reconnected");
+    });
+
+    it("another account since: it isn't asked for files that aren't its own, and none is marked", async () => {
+      const { report, marked, last } = await run(
+        { token: [NEW_ACCESS], drive: [ABOUT, { status: 404, body: {} }] },
+        (input) => (input.account = { ...input.account, google_sub: "acct-2" }),
+      );
+      expect(last).toContain("/about");
+      expect(marked).toEqual([]);
+      expect(report.uploads).toEqual({ checked: 0, removed: 0, restored: 0 });
+    });
   });
 });

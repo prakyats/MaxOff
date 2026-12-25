@@ -643,9 +643,18 @@ test.describe("the Owner", () => {
     expect(total).toBeGreaterThanOrEqual(7);
     const before = await page.evaluate(() => history.length);
     await summary.click();
-    await expect(lateRows).toHaveCount(
-      total - (await attention.locator('[data-slot="today-behind-row"]').count()),
-    );
+    await expect.poll(() => lateRows.count()).toBeGreaterThanOrEqual(7);
+    // Every line it counts is there. Both from one moment: Today re-reads itself, and somebody who can't be
+    // reached since then is one more line and one more in the number.
+    const uncounted = () =>
+      attention.evaluate((card) => {
+        const said = card.querySelector("summary")?.textContent?.match(/See all (\d+)/)?.[1];
+        const lines = [
+          ...card.querySelectorAll('[data-slot="risk-row"], [data-slot="today-behind-row"]'),
+        ].filter((line) => line.checkVisibility());
+        return lines.length - Number(said);
+      });
+    await expect.poll(uncounted).toBe(0);
     await expect(summary.locator("span:visible")).toHaveText("Show fewer");
     expect(await page.evaluate(() => history.length)).toBe(before);
 

@@ -5,7 +5,9 @@ import dynamic from "next/dynamic";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
-import { bulkSummary } from "@/core/errors/bulk";
+import { type BulkOutcome, bulkSummary } from "@/core/errors/bulk";
+import type { Result } from "@/core/errors/result";
+import { answered } from "@/core/ui/action/answered";
 import { EmptyState } from "@/core/ui/composites/empty-state";
 import { FoldedRows } from "@/core/ui/composites/fact-row";
 import { ListRows } from "@/core/ui/composites/list-row";
@@ -19,13 +21,18 @@ import { markItemsDone, tickStages, updateItem } from "../actions/items";
 import { completeProject } from "../actions/projects";
 import { itemCount, stageChoices } from "../domain/items";
 import { movedPosition } from "../domain/positions";
-import { type CompletableProject, isLastOpenOfOneTime } from "../domain/projects";
+import {
+  type CompletableProject,
+  isLastOpenOfOneTime,
+  type ReadyProject,
+} from "../domain/projects";
 import type { ItemState } from "../domain/types";
 import { finishedWords, type ItemView, orderDeliverables, rowAction } from "../domain/views";
 
 import type { BulkEditKind } from "./bulk-edit-sheet";
 import type { CompletePromptTarget } from "./complete-prompt";
 import { DeliverableRow } from "./deliverable-row";
+import { AddItemDialog } from "./add-item-part";
 import { deliverablesKey } from "./deliverables-requests";
 import type { ItemPermissions } from "./item-sheet";
 import { toastReadyToComplete } from "./ready-toast";
@@ -46,10 +53,6 @@ const BulkEditBar = dynamic(() => import("./bulk-edit-bar").then((module) => mod
 const ItemSheet = dynamic(() => import("./item-sheet").then((module) => module.ItemSheet), {
   ssr: false,
 });
-const AddItemDialog = dynamic(
-  () => import("./add-item-dialog").then((module) => module.AddItemDialog),
-  { ssr: false },
-);
 const BulkEditSheet = dynamic(
   () => import("./bulk-edit-sheet").then((module) => module.BulkEditSheet),
   { ssr: false },
@@ -222,11 +225,11 @@ export function CycleItems({
 
   async function bulk(
     key: string,
-    send: () => ReturnType<typeof markItemsDone> | ReturnType<typeof tickStages>,
+    send: () => Promise<Result<BulkOutcome & { ready?: readonly ReadyProject[] }>>,
     verb: string,
   ): Promise<void> {
     setBusy(key);
-    const result = await send();
+    const result = await answered(send);
     setBusy(null);
     if (!result.ok) {
       toastResult(result);
@@ -236,10 +239,7 @@ export function CycleItems({
     setErrors(Object.fromEntries(result.data.failed.map((row) => [row.id, row.message])));
     setSelected(new Set(result.data.failed.map((row) => row.id)));
     // The bulk mark left this one-time project with nothing open: say so, with the way on.
-    const ready =
-      "ready" in result.data
-        ? result.data.ready.find((project) => project.id === completion?.projectId)
-        : undefined;
+    const ready = result.data.ready?.find((project) => project.id === completion?.projectId);
     if (ready) toastReadyToComplete(ready, askComplete);
   }
 
@@ -247,7 +247,7 @@ export function CycleItems({
     const index = items.findIndex((item) => item.id === itemId);
     const position = movedPosition(items, index, direction);
     if (position === null) return;
-    toastResult(await updateItem({ itemId, position }), {
+    toastResult(await answered(() => updateItem({ itemId, position })), {
       success: `Moved ${items[index]?.title ?? "it"} ${direction}`,
     });
   }
@@ -303,7 +303,7 @@ export function CycleItems({
 
   return (
     <section aria-labelledby="cycle-items-title" className="flex min-w-0 flex-col gap-3">
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 md:min-h-8">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 md:min-h-(--button-h)">
         {heading}
         {mode.selectMode ? (
           <SelectControls mode={mode} selectableIds={selectableIds} />

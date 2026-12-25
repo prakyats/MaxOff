@@ -2,7 +2,8 @@
 
 import { revalidateScreens } from "@/core/lib/revalidate-screens";
 import { setHomeHint } from "@/core/auth/server";
-import { action, ok, type Result } from "@/core/errors";
+import { action, ok, type Result, toAppError } from "@/core/errors";
+import { captureException } from "@/core/observability/capture";
 import { dispatchPushSoon } from "@/core/notifications/push/dispatch";
 import { assertPermission } from "@/core/permissions/server";
 
@@ -15,7 +16,7 @@ import {
   startDaySchema,
 } from "../domain/schemas";
 import * as repo from "../data/attendance";
-import { getOwnHours, rpcLateReason } from "../data/hours";
+import { getOwnHours, rpcLateReason, rpcNoteOfflineTry } from "../data/hours";
 
 /**
  * Attendance actions (ARCHITECTURE §4.2): zod → `assertPermission()` → transition function →
@@ -39,7 +40,20 @@ export const startDay = action(
   async (input: StartDayInput = {}): Promise<Result<{ dayId: string }>> => {
     const data = startDaySchema.parse(input);
     const member = await assertPermission("attendance.self");
-    const dayId = await repo.rpcStartDay();
+    // v7.2: when their phone first tried with no network. A note that can't be kept is reported, never said
+    // to them. It goes before the reason, which may fail, and with a start that was saved already too: the
+    // answer to the first request may have been lost (the database takes it once, for a Late day of theirs).
+    const note = async () => {
+      if (data.offlineTry) await rpcNoteOfflineTry(data.offlineTry).catch(captureException);
+    };
+    let dayId: string;
+    try {
+      dayId = await repo.rpcStartDay();
+    } catch (error) {
+      if (toAppError(error).code === "INVALID_STATE") await note();
+      throw error;
+    }
+    await note();
     // v1.9 W4 (sample §1): the late sheet's reason goes with the start. Only when the database marked
     // the day Late: a tap the phone thought late but the server did not (its clock) sends nothing.
     if (data.lateReason && (await getOwnHours())?.lateMinutes != null) {

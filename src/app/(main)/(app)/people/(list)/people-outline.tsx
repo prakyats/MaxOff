@@ -70,7 +70,7 @@ function Table({ columns, canManage }: { columns: Column[]; canManage: boolean }
       className="border-border bg-card shadow-raised hidden overflow-hidden rounded-lg border md:block"
     >
       <div className="border-border flex h-10 items-center border-b text-sm">
-        <span className={cn("px-2", name)}>
+        <span className={cn("soft:pl-4 px-2", name)}>
           <Skeleton className="h-3 w-32" />
         </span>
         {columns.map(({ width, heading }) => (
@@ -83,7 +83,7 @@ function Table({ columns, canManage }: { columns: Column[]; canManage: boolean }
       <div className="divide-border divide-y">
         {Array.from({ length: ROWS }, (_, index) => (
           <div key={index} data-slot="loading-row" className="flex min-h-14 items-center py-2">
-            <span className={cn("flex items-center gap-3 px-2", name)}>
+            <span className={cn("soft:pl-4 flex items-center gap-3 px-2", name)}>
               <Skeleton className="size-10 shrink-0 rounded-full" />
               <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Skeleton className="h-4 w-32 max-w-full" />

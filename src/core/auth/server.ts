@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { cache } from "react";
 
 import {
@@ -12,6 +12,7 @@ import {
   type ServerSupabase,
 } from "@/core/db/server";
 import { once } from "@/core/db/first-reads";
+import { isDbTimeout } from "@/core/errors/db-timeout";
 import { systemClock } from "@/core/time";
 import type { MemberRole } from "@/core/permissions";
 import { displayName } from "@/core/lib/display-name";
@@ -19,10 +20,17 @@ import { displayName } from "@/core/lib/display-name";
 import { formatHomeHint, HOME_HINT_COOKIE } from "./home-hint";
 import { accessTokenFrom, unverifiedSubject } from "./warm";
 import { LOGIN_PATH } from "./paths";
+import { SECOND_STEP_PATH } from "./second-step-paths";
 import { classifySessionError, SessionUnavailableError } from "./session-errors";
+import { readSignInStatus } from "./sign-in-status";
 import type { CurrentMember } from "./types";
 
 export const SIGN_OUT_INACTIVE_PATH = "/auth/signout?reason=inactive";
+/**
+ * For a session Auth has ended while its token still reads as valid (`sign-in-status.ts`). Where a page or a
+ * layout sends it; a server action ends it itself (`leaveEndedSession`).
+ */
+export const SIGN_OUT_ENDED_PATH = "/auth/signout?reason=ended";
 
 /**
  * What the request's cookies resolve to.
@@ -30,12 +38,26 @@ export const SIGN_OUT_INACTIVE_PATH = "/auth/signout?reason=inactive";
  * - `inactive`: a session whose member row is missing, invited or deactivated. Every table is
  *   already closed to them (`app.current_member()` returns no row), and the app treats it as
  *   signed out: `requireMember()` ends the session through `/auth/signout`.
+ * - `owed`: somebody who has signed in and still owes the code of two-step sign-in (v7.5,
+ *   ADR-0019). Every table is closed to them the same way, so every guard and action refuses them;
+ *   `requireMember()` sends them to `/second-step`, the one screen that is theirs.
+ * - `ended`: such a session once Auth has ended it: signed out.
  * - `member`: an active member.
  */
 export type SessionState =
   | { kind: "none" }
   | { kind: "inactive"; userId: string }
+  | { kind: "owed"; userId: string; role: MemberRole; code: boolean }
+  | { kind: "ended"; userId: string }
   | { kind: "member"; member: CurrentMember };
+
+/** Where a session goes that is not an active member's. */
+export const NOT_A_MEMBER_PATH = {
+  none: LOGIN_PATH,
+  inactive: SIGN_OUT_INACTIVE_PATH,
+  ended: SIGN_OUT_ENDED_PATH,
+  owed: SECOND_STEP_PATH,
+} as const satisfies Record<Exclude<SessionState["kind"], "member">, string>;
 
 /**
  * Resolves the session once per request (React `cache()`): the JWT is verified with
@@ -53,7 +75,8 @@ export type SessionState =
  * once `getClaims()` has verified the session, and only when the verified id is the row's (a
  * token that does not verify is `none` whatever came back). When the early read failed (say the
  * token it carried had just expired and `getClaims()` renewed it) the row is read again the usual
- * way, whose failure is the retryable error as before.
+ * way, whose failure is the retryable error as before. One that ran into the time limit (10 s,
+ * `core/db/timeout.ts`) is that error at once: a second read would only wait as long again.
  */
 export const getSessionState = cache(async (): Promise<SessionState> => {
   // The shell's read when this request's layout started it; the member row alone otherwise.
@@ -61,6 +84,7 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   const userId = await getSessionUserId();
   if (!userId) return { kind: "none" };
   const started = await early;
+  if (started?.id === userId && isDbTimeout(started.result.error)) throw started.result.error;
   const { data: row, error } =
     started && started.id === userId && !started.result.error && started.result.data
       ? { data: started.result.data.member, error: null }
@@ -69,7 +93,7 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
   // the session. Let the error boundary show a retryable error instead.
   if (error) throw error;
 
-  if (!row || row.id !== userId || row.status !== "active") return { kind: "inactive", userId };
+  if (!row || row.id !== userId || row.status !== "active") return closedState(userId);
 
   return {
     kind: "member",
@@ -83,6 +107,18 @@ export const getSessionState = cache(async (): Promise<SessionState> => {
     },
   };
 });
+
+/**
+ * Why the member's own row did not come back, asked only then: a session that reads its row asks
+ * nothing more. `active` here is a row that opened between the two reads (the Owner turned two-step
+ * sign-in off, or the account on): `/auth/signout` looks again and ends nothing.
+ */
+async function closedState(userId: string): Promise<SessionState> {
+  const own = await readSignInStatus(await createServerSupabase());
+  if (own?.status === "owed") return { kind: "owed", userId, role: own.role, code: own.code };
+  if (own?.status === "ended") return { kind: "ended", userId };
+  return { kind: "inactive", userId };
+}
 
 const MEMBER_ROW = "id, email, full_name, role, status, avatar_file_id, job_title:list_items(name)";
 
@@ -236,6 +272,10 @@ export async function readBeforeCheck<T>(
   const early = sessionEarly();
   const userId = await getSessionUserId();
   const started = await early;
+  // Out of time already: asking again would only wait as long again (`getSessionState`).
+  if (started && started.id === userId && isDbTimeout(started.result.error)) {
+    return { data: null, error: started.result.error };
+  }
   const picked =
     started &&
     userId &&
@@ -309,26 +349,44 @@ export async function getCurrentMember(): Promise<CurrentMember | null> {
 export async function requireMember(): Promise<CurrentMember> {
   const state = await getSessionState();
   if (state.kind === "member") return state.member;
-  redirect(state.kind === "inactive" ? SIGN_OUT_INACTIVE_PATH : LOGIN_PATH);
+  redirect(NOT_A_MEMBER_PATH[state.kind]);
 }
 
 /**
- * `/auth/signout` (GET, reached only through `requireMember()`): ends a session whose member
- * is not active and says why on /login. A session that turns out to be fine is not touched,
- * so a pasted link can't log anyone out. Returns where to send the browser.
+ * `/auth/signout` (GET, reached only through `requireMember()` and `/second-step`): ends a session
+ * that is over, one whose member is not active (said on /login) or one Auth has ended. A session that
+ * turns out to be fine is not touched, so a pasted link can't log anyone out. Returns where to send the
+ * browser.
  */
-export async function endInactiveSession(): Promise<string> {
+export async function endDeadSession(): Promise<string> {
   const state = await getSessionState();
-  if (state.kind === "member") return "/";
-  if (state.kind === "inactive") {
-    const supabase = await createServerSupabase();
-    const { error } = await supabase.auth.signOut({ scope: "local" });
-    // `@supabase/ssr` clears the cookies only when GoTrue answered; on a 5xx they would keep
-    // bouncing the visitor between /login and here, so clear them by hand.
-    if (error) await clearAuthCookies();
-    return `${LOGIN_PATH}?reason=inactive`;
-  }
-  return LOGIN_PATH;
+  if (state.kind === "none") return LOGIN_PATH;
+  const supabase = await createServerSupabase();
+  const over =
+    state.kind === "inactive" ||
+    state.kind === "ended" ||
+    (await readSignInStatus(supabase))?.status === "ended";
+  if (!over) return "/";
+  await signOutHere(supabase);
+  return `${LOGIN_PATH}?reason=${state.kind === "inactive" ? "inactive" : "ended"}`;
+}
+
+/**
+ * The same from a server action that finds its session ended by Auth: signed out here, then to sign in, which
+ * says so (whoever sent the action would only see a form come back empty). Never
+ * through `/auth/signout`: the server itself draws the page an action goes to, so the cookies cleared on the
+ * way there would stay in the browser, on an empty page.
+ */
+export async function leaveEndedSession(): Promise<never> {
+  await signOutHere(await createServerSupabase());
+  redirect(`${LOGIN_PATH}?reason=ended`, RedirectType.replace);
+}
+
+async function signOutHere(supabase: ServerSupabase): Promise<void> {
+  const { error } = await supabase.auth.signOut({ scope: "local" });
+  // `@supabase/ssr` clears the cookies only when GoTrue answered; on a 5xx they would keep
+  // bouncing the visitor between /login and here, so clear them by hand.
+  if (error) await clearAuthCookies();
 }
 
 async function clearAuthCookies(): Promise<void> {

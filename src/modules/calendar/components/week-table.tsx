@@ -64,7 +64,7 @@ export function WeekTable({
 }) {
   return (
     <div data-slot="calendar-week-view" className="flex min-w-0 flex-col gap-3">
-      <div className="border-border overflow-hidden rounded-xl border">
+      <div className="border-border soft:bg-card soft:border-edge soft:shadow-raised overflow-hidden rounded-xl border">
         <table
           aria-label={`Week of ${label}`}
           data-slot="calendar-week-table"
@@ -238,7 +238,9 @@ export function WeekTable({
                   <td data-slot="calendar-week-free" className={cn(CELL, "tabular-nums")}>
                     {quiet || crew.people === 0 ? (
                       NONE
-                    ) : crew.free.length === crew.people ? (
+                    ) : crew.free.length === crew.people &&
+                      crew.onLeave.length + crew.requested.length === 0 ? (
+                      // Never beside someone away: who has since left can be, with everyone here free.
                       "All"
                     ) : crew.free.length === 0 ? (
                       // A dash in a table cell, never words (owner, 19 Dec 2026); heard in full.

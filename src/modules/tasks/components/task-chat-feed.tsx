@@ -15,7 +15,13 @@ import { cn } from "@/core/lib/utils";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
 import { Button } from "@/core/ui/primitives/button";
 
-import { type ChatEvent, type ChatGroup, type ChatMessage, chatRows } from "../domain/chat";
+import {
+  type ChatEvent,
+  type ChatGroup,
+  type ChatMessage,
+  chatRows,
+  type Outgoing,
+} from "../domain/chat";
 
 import { LinkedText } from "./linked-text";
 
@@ -55,7 +61,8 @@ export function ChatFeed({
   loadingEarlier,
   earlierError,
   onLoadEarlier,
-  sending = [],
+  outgoing,
+  stuck,
   placeRef,
   className,
 }: {
@@ -73,9 +80,12 @@ export function ChatFeed({
   onLoadEarlier: () => void;
   /**
    * One's own messages on their way (v5.0, owner's walk 18 Dec 2026: a 2–3 s send showed nothing):
-   * drawn at the foot at once, faded and "Sending…", until the saved message replaces them.
+   * drawn at the foot at once, faded and "Sending…", until they are saved and each one's saved
+   * message takes its place.
    */
-  sending?: readonly { id: string; body: string }[];
+  outgoing: readonly Outgoing[];
+  /** Their answer was lost (v7.0): nothing is being sent until Retry, so it is not said to be. */
+  stuck: boolean;
   /** The feed leaves its place here when it moves between the page and the large chat. */
   placeRef: RefObject<ChatPlace | null>;
   className?: string;
@@ -174,8 +184,8 @@ export function ChatFeed({
 
   // One's own message on its way: follow it to the foot.
   useLayoutEffect(() => {
-    if (sending.length > 0) toFoot();
-  }, [sending.length, toFoot]);
+    if (outgoing.length > 0) toFoot();
+  }, [outgoing.length, toFoot]);
 
   // Load earlier: the page grows above; the message on screen stays where it was.
   const oldestId = messages[0]?.id ?? null;
@@ -234,27 +244,32 @@ export function ChatFeed({
         {rows.map((row) => (
           <Fragment key={row.key}>{rowView(row)}</Fragment>
         ))}
-        {sending.length > 0 ? (
+        {outgoing.length > 0 ? (
           <div
             data-slot="chat-group"
             data-own="true"
             className="mt-2 flex max-w-[75%] min-w-0 flex-col items-end gap-0.5 self-end @min-[50rem]:max-w-[88%]"
           >
-            {sending.map((message) => (
+            {outgoing.map((message) => (
               <div
-                key={message.id}
+                key={message.key}
                 data-slot="task-comment-sending"
-                className="rounded-bubble bg-primary text-primary-foreground rounded-r-control first-of-type:rounded-tr-bubble w-max max-w-full min-w-0 px-3 py-2 text-sm opacity-70"
+                className={cn(
+                  "rounded-bubble bg-primary text-primary-foreground rounded-r-control first-of-type:rounded-tr-bubble w-max max-w-full min-w-0 px-3 py-2 text-sm",
+                  message.savedId === null && "opacity-70",
+                )}
               >
                 <LinkedText text={message.body} />
               </div>
             ))}
-            <span role="status" className="text-muted-foreground mx-2.5 mt-0.5 text-xs">
-              Sending…
-            </span>
+            {outgoing.some((message) => message.savedId === null) ? (
+              <span role="status" className="text-muted-foreground mx-2.5 mt-0.5 text-xs">
+                {stuck ? "Not sent yet" : "Sending…"}
+              </span>
+            ) : null}
           </div>
         ) : null}
-        {messages.length === 0 && sending.length === 0 ? (
+        {messages.length === 0 && outgoing.length === 0 ? (
           <p
             className="text-muted-foreground my-auto px-6 py-8 text-center text-sm"
             data-slot="task-comments-empty"

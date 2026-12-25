@@ -3,8 +3,9 @@
 import { useState } from "react";
 
 import { type StageGroup, stageGroupsIssue } from "@/core/lib/stage-groups";
-import { thrownMessage } from "@/core/ui/action/network-error";
-import { ConfirmDialog } from "@/core/ui/composites/confirm-dialog";
+import { ActionStatus } from "@/core/ui/action/action-status";
+import { useAction } from "@/core/ui/action/use-action";
+import { LeaveQuestion } from "@/core/ui/composites/leave-question";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { ReviewSheet } from "@/core/ui/composites/review-sheet";
 import { Button } from "@/core/ui/primitives/button";
@@ -39,41 +40,38 @@ export function LineStagesSheet({
   );
   const [initial] = useState(() => JSON.stringify(line.stageGroups));
   const [phase, setPhase] = useState<"edit" | "discard">("edit");
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dirty = JSON.stringify(groups) !== initial;
   const issue = stageGroupsIssue(groups);
 
+  const action = useAction(async () => {
+    const result = await updateBlueprint({
+      blueprintId: line.id,
+      stageGroups: groups.map((group) => ({
+        label: group.label === null ? null : group.label.trim(),
+        stages: group.stages,
+      })),
+    });
+    if (!result.ok) {
+      const { title, description } = describeError(result.error);
+      setError(description ?? title);
+      return result;
+    }
+    toastResult(result, { success: "Stages saved" });
+    onClose();
+    return result;
+  });
+  const { pending: saving } = action;
+
   function requestClose(next: boolean) {
     if (next || saving) return;
-    if (dirty) setPhase("discard");
+    if (dirty || action.unanswered) setPhase("discard");
     else onClose();
   }
 
-  async function save() {
-    setSaving(true);
+  function save() {
     setError(null);
-    try {
-      const result = await updateBlueprint({
-        blueprintId: line.id,
-        stageGroups: groups.map((group) => ({
-          label: group.label === null ? null : group.label.trim(),
-          stages: group.stages,
-        })),
-      });
-      if (!result.ok) {
-        const { title, description } = describeError(result.error);
-        setError(description ?? title);
-        return;
-      }
-      toastResult(result, { success: "Stages saved" });
-      onClose();
-    } catch (error) {
-      // No answer (the connection dropped): the draft stays, and the sheet stays usable.
-      setError(thrownMessage(error));
-    } finally {
-      setSaving(false);
-    }
+    action.run();
   }
 
   return (
@@ -94,7 +92,7 @@ export function LineStagesSheet({
               pending={saving}
               pendingLabel="Saving…"
               disabled={!dirty || issue !== null}
-              onClick={() => void save()}
+              onClick={save}
             >
               Save stages
             </Button>
@@ -111,17 +109,17 @@ export function LineStagesSheet({
             maxStages={STAGES_MAX}
             disabled={saving}
           />
+          <ActionStatus action={action} />
         </div>
       </ReviewSheet>
-      <ConfirmDialog
-        destructive
+      <LeaveQuestion
         open={phase === "discard"}
-        onOpenChange={(next) => (next ? null : setPhase("edit"))}
+        onKeep={() => setPhase("edit")}
+        onLeave={onClose}
+        unanswered={action.unanswered}
         title="Discard your changes?"
         description="The line's stages stay as they were."
         confirmLabel="Discard changes"
-        cancelLabel="Keep editing"
-        onConfirm={() => onClose()}
       />
     </>
   );

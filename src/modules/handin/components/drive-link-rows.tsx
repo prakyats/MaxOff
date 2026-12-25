@@ -92,7 +92,7 @@ export function DriveLinkRows({
                     // pending: none (it opens the window with the tick, whose button starts the copy)
                     <Button
                       variant="secondary"
-                      className="h-11 md:h-8"
+                      className="h-11 md:h-(--button-h)"
                       data-slot="uploads-drive-copy"
                       aria-label={`Copy ${name}`}
                       onClick={() => onCopy(link)}
@@ -157,7 +157,7 @@ export function LeaveOutLink({
       data-slot="uploads-leave-out-link"
       disabled={disabled}
       onClick={onClick}
-      className="text-muted-foreground -my-1.5 size-11 shrink-0 max-md:-mr-2.5 md:my-0 md:size-8"
+      className="text-muted-foreground -my-1.5 size-11 shrink-0 max-md:-mr-2.5 md:my-0 md:size-(--button-h)"
     >
       <XIcon aria-hidden />
     </Button>

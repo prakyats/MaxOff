@@ -206,8 +206,8 @@ select set_eq($$
   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
     and format_type(a.atttypid, a.atttypmod) = 'date' and not pg_temp.covers(c.oid, 'write_dates', a.attname) $$,
   array['client_work_alerts.armed_for', 'eod_reports.report_date', 'upload_links.paused_day', 'month_snapshots.month',
-        'app_speed_times.day'],
-  'every date column is under the rule, but the five the server alone works out');
+        'access_refusals.day', 'app_speed_times.day'],
+  'every date column is under the rule, but the six the server alone works out');
 select set_eq($$
   select c.relname || '.' || a.attname from pg_class c join pg_attribute a on a.attrelid = c.oid
   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped

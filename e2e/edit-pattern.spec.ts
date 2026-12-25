@@ -5,6 +5,7 @@ import { expect, test } from "./fixtures";
 import {
   expectBackStack,
   hydrated,
+  openMyProfile,
   pageHeader,
   runInstalled,
   signIn,
@@ -35,16 +36,37 @@ const discardDialog = (page: Page) => page.getByRole("alertdialog", { name: "Dis
 const phoneValue = (page: Page) =>
   record(page).locator('[data-slot="record-value"]', { hasText: "Phone" }).locator("dd");
 
-async function openMe(page: Page, isMobile: boolean, info: TestInfo) {
+const profileSheet = (page: Page) => page.getByRole("dialog", { name: "Your profile" });
+
+/**
+ * The profile on Me: in the sheet its first row opens (v7.5), or on the page itself for the welcome
+ * (`?welcome=1`), where the tabs and Sign out stay in reach while editing.
+ */
+async function openMe(
+  page: Page,
+  isMobile: boolean,
+  info: TestInfo,
+  { welcome = false }: { welcome?: boolean } = {},
+) {
   if (isMobile) await runInstalled(page);
   const person = profilePerson(info);
   await signIn(page, person.email, PASSWORD);
   // A real entry beneath /me, so "back leaves /me" is observable.
   await page.goto("/my-day");
   await expect(pageHeader(page)).toBeVisible();
-  await page.goto("/me");
+  await page.goto(welcome ? "/me?welcome=1" : "/me");
   await hydrated(page);
+  if (!welcome) await openMyProfile(page);
   await expect(editButton(page)).toBeVisible();
+}
+
+/** Every way out backed its entry out: one back closes the sheet, the next leaves /me. */
+async function backLeavesMe(page: Page) {
+  await page.goBack();
+  await expect(profileSheet(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/me$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/my-day$/);
 }
 
 /** Saves `phone` through the whole pattern: Edit, type, Save, confirm. */
@@ -87,11 +109,11 @@ test.describe("/me: the profile is read-only first and edited deliberately", () 
     await confirmation(page).getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Profile saved")).toBeVisible();
     await expect(phoneValue(page)).toHaveText("98450 12345");
-    await page.reload();
-    await expect(phoneValue(page)).toHaveText("98450 12345");
     // The reloaded page answers a tap only once hydrated (main CI run 37792867778: Edit before
-    // hydration did nothing, and "Phone" was never a field).
-    await hydrated(page);
+    // hydration did nothing, and "Phone" was never a field): `openMyProfile` waits for it.
+    await page.reload();
+    await openMyProfile(page);
+    await expect(phoneValue(page)).toHaveText("98450 12345");
 
     // Put it back: a removal is named as one.
     await savePhone(page, "", "Your phone number will be removed.");
@@ -130,16 +152,14 @@ test.describe("/me: the profile is read-only first and edited deliberately", () 
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(editButton(page)).toBeVisible();
 
-    // Every way out backed its entry out: one back leaves /me for the page beneath.
-    await page.goBack();
-    await expect(page).toHaveURL(/\/my-day$/);
+    await backLeavesMe(page);
   });
 
   test("a link while editing asks first, and Discard follows it", async ({
     page,
     isMobile,
   }, info) => {
-    await openMe(page, isMobile, info);
+    await openMe(page, isMobile, info, { welcome: true });
     await editButton(page).click();
     await page.getByLabel("Full name").fill("Someone Else");
 
@@ -147,7 +167,7 @@ test.describe("/me: the profile is read-only first and edited deliberately", () 
     await myDay.click();
     await expect(discardDialog(page)).toBeVisible();
     await discardDialog(page).getByRole("button", { name: "Keep editing" }).click();
-    await expect(page).toHaveURL(/\/me$/);
+    await expect(page).toHaveURL(/\/me\?welcome=1$/);
     await expect(page.getByLabel("Full name")).toHaveValue("Someone Else");
 
     await myDay.click();
@@ -155,14 +175,46 @@ test.describe("/me: the profile is read-only first and edited deliberately", () 
     await expect(page).toHaveURL(/\/my-day$/);
     // Nothing was saved.
     await page.goto("/me");
-    await expect(record(page)).toContainText(profilePerson(info).name);
+    await expect(page.locator('[data-slot="me-identity"]')).toContainText(profilePerson(info).name);
+  });
+
+  test("closing the sheet asks first when something was typed, and leaves no spare entry", async ({
+    page,
+    isMobile,
+  }, info) => {
+    await openMe(page, isMobile, info);
+    const close = profileSheet(page).getByRole("button", { name: "Close" });
+    // Nothing typed: the ✕, or a tap beside the sheet, closes it and the edit with it, and one back leaves Me.
+    for (const leave of [() => close.click(), () => page.mouse.click(5, 5)]) {
+      await editButton(page).click();
+      await leave();
+      await expect(profileSheet(page)).toBeHidden();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/my-day$/);
+      await page.goForward();
+      await expect(page).toHaveURL(/\/me$/);
+      await openMyProfile(page);
+    }
+
+    await editButton(page).click();
+    await page.getByLabel("Full name").fill("Someone Else");
+    await close.click();
+    await expect(discardDialog(page)).toBeVisible();
+    await discardDialog(page).getByRole("button", { name: "Keep editing" }).click();
+    await expect(page.getByLabel("Full name")).toHaveValue("Someone Else");
+    await close.click();
+    await discardDialog(page).getByRole("button", { name: "Discard changes" }).click();
+    await expect(profileSheet(page)).toBeHidden();
+    await expect(page.locator('[data-slot="me-identity"]')).toContainText(profilePerson(info).name);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/my-day$/);
   });
 
   test("Sign out while editing warns that the changes will be lost", async ({
     page,
     isMobile,
   }, info) => {
-    await openMe(page, isMobile, info);
+    await openMe(page, isMobile, info, { welcome: true });
     await editButton(page).click();
     await page.getByLabel("Full name").fill("Someone Else");
     await page.getByRole("button", { name: "Sign out" }).click();
@@ -382,9 +434,7 @@ test.describe("keys (owner's note 2026-10-08, ARCHITECTURE §14.3)", () => {
     await expect(record(page)).toContainText(name);
     await expect(record(page)).not.toContainText(`${name} typo`);
 
-    // Every way out backed its entry out: one back leaves /me for the page beneath.
-    await page.goBack();
-    await expect(page).toHaveURL(/\/my-day$/);
+    await backLeavesMe(page);
   });
 
   test("touch: Edit opens no keyboard (no field takes focus by itself)", async ({
@@ -413,7 +463,7 @@ test.describe("desktop: action rows have no band", () => {
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto("/me");
-      await hydrated(page);
+      await openMyProfile(page);
       await editButton(page).click();
       await expectPlainRow(page.locator('[data-slot="sticky-actions"]'), "Cancel", "Save");
       await page.getByRole("button", { name: "Cancel" }).click();

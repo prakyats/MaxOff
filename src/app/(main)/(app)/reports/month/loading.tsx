@@ -30,9 +30,9 @@ export default function Loading() {
         aria-hidden
         className="mb-3 flex min-h-11 items-center justify-between gap-2 md:justify-start md:gap-1"
       >
-        <Skeleton className="size-11 rounded-md md:size-8" />
+        <Skeleton className="size-11 rounded-md md:size-(--button-h)" />
         <Skeleton className="h-4 w-28" />
-        <Skeleton className="size-11 rounded-md md:size-8" />
+        <Skeleton className="size-11 rounded-md md:size-(--button-h)" />
       </div>
       {/* The page's grid: Team, then (a laptop) Expenses beside it; a phone puts Expenses last. */}
       <div className={MONTH_GRID}>
@@ -69,7 +69,7 @@ export default function Loading() {
               {[0, 1, 2, 3].map((row) => (
                 <div key={row} className={PAY_ROW}>
                   <span className={PAY_WHO}>
-                    <Skeleton className="size-7 shrink-0 rounded-full" />
+                    <Skeleton className="soft:size-8.5 size-7 shrink-0 rounded-full" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="bg-muted block w-fit max-w-full truncate rounded-md font-medium text-transparent select-none motion-safe:animate-pulse">
                         {ghostText("Someone Name")}
