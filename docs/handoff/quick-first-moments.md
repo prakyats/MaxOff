@@ -19,6 +19,8 @@ Branch `quick-first-moments`, for **v4.32.0**, on `main` with v4.31.0 (Smooth mo
 
 - **The head leaves before the outline** (`core/ui/shell/head-first.tsx`, 25 Dec). An answer to a tap holds the page's title too, and Next draws that outside every error boundary: a line that breaks off before it takes the whole app to "MaxOff couldn't load", not the page to "Couldn't reach MaxOff". Asking for nothing, the outlines were written before it, every role's: on Clients it ended at byte 28,594 of 34,264, not 6,836 of 24,029. Found by the whole browser suite (`lost-answer.spec.ts:680`: 32 red of 40 with three at once, the base 0 of 40). `ByRole` now waits one turn of the server's loop, no read: the title is where it was, on 17 screens. The gap itself is older and stays (IDEAS, 25 Dec).
 
+- **The independent review of 862dbfa3 (25 Dec), mended:** Back right after a save (the page left was held under the other page's address; now only a move forward holds it, `isAt` in `late-screen.tsx`); the page one is on, tapped to stay there (the other line stayed marked, and Retry opened the page given up; `staysHere`); the Owner's sample lines in the Reports outline are grey bars without words; the Money card's Show box has the button's height. Left in IDEAS: two early taps on a record's tabs, and More opened during the wait.
+
 **Measured** (same machine, +150 ms a read; `maxoff_data` wip/quick-first-moments):
 
 | | Before | After |
