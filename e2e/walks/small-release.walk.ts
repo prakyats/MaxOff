@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
-import { animationsSettled, hydrated, scrollByHand } from "../helpers";
+import { hydrated, scrollByHand } from "../helpers";
 import { asMember } from "./as-member";
 import { HOME, justLooking } from "./role";
 
@@ -17,6 +17,16 @@ const walked = (info: TestInfo, what: string) =>
   process.stdout.write(`walk [${info.project.name}] ${what}\n`);
 const slot = (scope: Page | Locator, name: string) =>
   scope.locator(`[data-slot="${name}"]:visible`);
+
+/** As main's helper has it: Soft's fade under the bell follows the scroll, so it has no end to wait for. */
+const animationsSettled = (page: Page) =>
+  page.waitForFunction(() =>
+    document.getAnimations().every((animation) => {
+      if (animation.timeline !== document.timeline) return true;
+      const iterations = animation.effect?.getComputedTiming().iterations;
+      return iterations === Infinity || animation.playState !== "running";
+    }),
+  );
 
 async function press(page: Page, info: TestInfo, target: Locator): Promise<void> {
   await scrollByHand(page, target);
