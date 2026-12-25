@@ -216,7 +216,7 @@ test.describe("on a screen whose outline the bar waits on", () => {
  * MaxOff's own count (`core/observability/app-speed.ts`; the Owner's App speed page): a real tap, the
  * app put away as a phone switching apps does, one small request, and what the table then holds.
  */
-test.describe("what a phone tells MaxOff", () => {
+test.describe("what a phone or a laptop tells MaxOff", () => {
   const PATH = "/api/app-speed";
 
   const show = (page: Page, state: "hidden" | "visible") =>
@@ -269,7 +269,7 @@ test.describe("what a phone tells MaxOff", () => {
     return { told, visit };
   }
 
-  test("each screen's times once, as the app is put away, and a laptop tells it nothing", async ({
+  test("each screen's times once, as the app is put away, a laptop's apart from the phones'", async ({
     page,
     isMobile,
   }) => {
@@ -279,33 +279,33 @@ test.describe("what a phone tells MaxOff", () => {
     await roundTrip(page);
     expect(told, "nothing while the app is in use").toEqual([]);
 
-    const answered = isMobile
-      ? page.waitForResponse((response) => new URL(response.url()).pathname === PATH)
-      : null;
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === PATH);
     await show(page, "hidden");
     await roundTrip(page);
-    if (!answered) {
-      expect(told, "only the phones are timed").toEqual([]);
-      return;
-    }
     const response = await answered;
     expect(response.status()).toBe(200);
     expect(await response.json()).toEqual({ ok: true, data: null });
-    const said = JSON.parse(told[0]!) as { version: string; times: Record<string, number[]> };
-    expect(Object.keys(said)).toEqual(["version", "times"]);
+    // The one word that says which kind it is, and nothing else about it.
+    const kind = isMobile ? "times" : "laptop";
+    const said = JSON.parse(told[0]!) as { version: string } & Record<
+      typeof kind,
+      Record<string, number[]>
+    >;
+    expect(Object.keys(said)).toEqual(["version", kind]);
     // By name, not in the order they were opened; whole milliseconds.
-    expect(Object.keys(said.times)).toEqual(["/approvals", "/tasks"]);
-    const [ms] = said.times["/approvals"]!;
+    expect(Object.keys(said[kind])).toEqual(["/approvals", "/tasks"]);
+    const [ms] = said[kind]["/approvals"]!;
     expect(ms).toEqual(expect.any(Number));
     expect(told[0]!.length, "a few bytes").toBeLessThan(120);
 
-    // The table counts it, and has no place for whose it was.
+    // The table counts it, and has no place for whose it was. Phones and laptops have one each.
+    const table = isMobile ? "app_speed_times" : "app_speed_laptop_times";
     const query = new URLSearchParams({
       screen: "eq./approvals",
       answer_ms: `eq.${ms}`,
       version: `eq.${said.version}`,
     });
-    const rows = (await (await serviceRest(`app_speed_times?${query}`)).json()) as object[];
+    const rows = (await (await serviceRest(`${table}?${query}`)).json()) as object[];
     expect(rows).toHaveLength(1);
     expect(Object.keys(rows[0]!).sort()).toEqual([
       "answer_ms",
@@ -328,7 +328,7 @@ test.describe("what a phone tells MaxOff", () => {
     context,
     isMobile,
   }) => {
-    test.skip(!isMobile, "only a phone is timed");
+    test.skip(!isMobile, "the same code on a laptop");
     const { told, visit } = await opened(page);
     await visit("/tasks");
     await context.setOffline(true);

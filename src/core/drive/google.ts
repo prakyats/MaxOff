@@ -51,16 +51,20 @@ export function consentUrl(input: {
   scope: string;
   redirectUri: string;
   state: string;
+  /** The account to sign in with, when it is known (a Reconnect). */
+  account?: string | null;
 }): string {
   const params = new URLSearchParams({
     client_id: input.clientId,
     redirect_uri: input.redirectUri,
     response_type: "code",
     scope: input.scope,
-    // A refresh token on every connect, also on a reconnect of the same account; the account
-    // chooser every time, so "Use another account" can switch.
+    // A refresh token on every connect, also on a reconnect of the same account. Google opens with that
+    // account chosen; otherwise it asks which one, so "Use another account" can switch.
     access_type: "offline",
-    prompt: "select_account consent",
+    ...(input.account
+      ? { prompt: "consent", login_hint: input.account }
+      : { prompt: "select_account consent" }),
     include_granted_scopes: "false",
     state: input.state,
   });

@@ -10,7 +10,7 @@ import { captureException } from "@/core/observability/capture";
 import { can } from "@/core/permissions/can";
 import { systemClock } from "@/core/time";
 
-import { type DriveApp, driveApp, readDriveEnv } from "./env";
+import { type DriveApp, driveApp, type DriveClient, readDriveEnv } from "./env";
 import { ROOT_FOLDER } from "./folders";
 import {
   about,
@@ -21,6 +21,7 @@ import {
   exchangeCode,
   type Fetch,
   folderUsable,
+  refreshAccess,
 } from "./google";
 import { folderClaims, folderStore } from "./server";
 import { decryptToken, encryptToken } from "./token-crypto";
@@ -31,8 +32,9 @@ import { googleOrigins } from "./endpoints";
  * callback. The `state` is random, kept in a short-lived httpOnly cookie on `/api/drive` and
  * tied to the member who started, so a callback from another person or another tab's start is
  * refused; it also keeps which Google app was used (ADR-0020), and only that app's own permission is
- * asked for. The tokens are sealed before they reach the database, and the account's address is
- * stored there only (never logged, never in the repo).
+ * asked for; and what was tapped, so a Reconnect that comes back with another account changes nothing.
+ * The tokens are sealed before they reach the database, and the account's address is stored there only
+ * (never logged, never in the repo).
  */
 
 export const DRIVE_CALLBACK_PATH = "/api/drive/callback";
@@ -45,6 +47,8 @@ export type ConnectOutcome =
   | "connected"
   | "reconnected"
   | "account_switched"
+  | "another_account"
+  | "folder_not_seen"
   | "cancelled"
   | "expired"
   | "no_access"
@@ -82,8 +86,13 @@ async function secureCookies(): Promise<boolean> {
   return (await redirectUri()).startsWith("https://");
 }
 
+/** What was tapped: Connect and Reconnect stay with the account there is, "Use another account" changes it. */
+type Meant = "same" | "another";
+
 /** Where the start route sends the Owner: Google's consent screen, or back with why not. */
-export async function startDriveConnect(): Promise<string> {
+export async function startDriveConnect({
+  anotherAccount = false,
+}: { anotherAccount?: boolean } = {}): Promise<string> {
   const member = await getCurrentMember();
   if (!member) return "/login";
   if (!can(member.role, "drive.manage")) return "/forbidden?for=drive.manage";
@@ -91,8 +100,9 @@ export async function startDriveConnect(): Promise<string> {
   if (env.mode === "off") return settingsUrl("off");
 
   const { app, client } = env.connectWith;
+  const meant: Meant = anotherAccount ? "another" : "same";
   const state = randomState();
-  (await cookies()).set(STATE_COOKIE, `${state}.${member.id}.${app}`, {
+  (await cookies()).set(STATE_COOKIE, `${state}.${member.id}.${app}.${meant}`, {
     httpOnly: true,
     sameSite: "lax",
     secure: await secureCookies(),
@@ -104,20 +114,33 @@ export async function startDriveConnect(): Promise<string> {
     scope: APP_SCOPE[app],
     redirectUri: await redirectUri(),
     state,
+    account: meant === "same" ? await accountInUse(member.id) : null,
   });
 }
 
-/** The app a sign-in was started with, when this answer is to it (its state, its person). */
+/** Only so that Google opens with the right account: when it can't be read, the sign-in goes on without it. */
+async function accountInUse(memberId: string): Promise<string | null> {
+  try {
+    const row = await storedRow(await orgOf(memberId));
+    return row && row.state !== "disconnected" ? row.google_email : null;
+  } catch (error) {
+    captureException(error);
+    return null;
+  }
+}
+
+/** The app a sign-in was started with and what was tapped, when this answer is to it (its state, its person). */
 function startedWith(
   cookie: string | undefined,
   state: string | null,
   memberId: string,
-): DriveApp | null {
+): { app: DriveApp; meant: Meant } | null {
   if (!cookie || !state) return null;
-  const [kept, startedBy, app] = cookie.split(".");
+  const [kept, startedBy, name, meant] = cookie.split(".");
   if (kept !== state || startedBy !== memberId) return null;
-  // Started on the release before this one, which had the main app only.
-  return driveApp(app ?? "main");
+  // Started on an earlier release: the first ones knew the main app only, none kept what was tapped (it ends as there).
+  const app = driveApp(name ?? "main");
+  return app && { app, meant: meant === "same" ? "same" : "another" };
 }
 
 /** The callback: checks the state, takes the grant, prepares the top folder, stores it all. */
@@ -130,9 +153,10 @@ export async function completeDriveConnect(
   if (!can(member.role, "drive.manage")) return "/forbidden?for=drive.manage";
 
   const jar = await cookies();
-  const app = startedWith(jar.get(STATE_COOKIE)?.value, params.get("state"), member.id);
+  const started = startedWith(jar.get(STATE_COOKIE)?.value, params.get("state"), member.id);
   jar.delete({ name: STATE_COOKIE, path: "/api/drive" });
-  if (!app) return settingsUrl("expired");
+  if (!started) return settingsUrl("expired");
+  const { app, meant } = started;
   if (params.get("error")) return settingsUrl("cancelled");
   const code = params.get("code");
   if (!code) return settingsUrl("failed");
@@ -155,6 +179,11 @@ export async function completeDriveConnect(
     const account = await about(fetchImpl, grant.accessToken);
     const orgId = await orgOf(member.id);
     const previous = await storedConnection(orgId);
+    // A Reconnect never changes the account: new files would go to another Drive without a word. Through the studio's
+    // own app that is the likely slip, as Google lets in only the account that made it. Nothing is made or stored.
+    if (meant === "same" && previous?.connected && previous.accountId !== account.accountId) {
+      return settingsUrl("another_account");
+    }
     // Never back to the main app (the database refuses it too): it can't see what the other app
     // made, so it would make a second top folder and every newer file would read as removed.
     if (app === "main" && previous?.accountId === account.accountId && previous.app !== "main") {
@@ -163,7 +192,14 @@ export async function completeDriveConnect(
     const rootFolderId = await prepareRoot(orgId, account.accountId, {
       make: (input) => createFolder(fetchImpl, grant.accessToken, input),
       usable: (folderId) => folderUsable(fetchImpl, grant.accessToken, folderId),
+      // Only when another app takes over in the same account.
+      stillSeen: async (folderId) =>
+        previous !== null &&
+        previous.accountId === account.accountId &&
+        previous.app !== app &&
+        (await seenByAppBefore(fetchImpl, env.apps, previous, folderId, now)),
     });
+    if (rootFolderId === null) return settingsUrl("folder_not_seen");
     const sealedRefresh = await encryptToken(grant.refreshToken, env.tokenKey);
 
     const supabase = await createServerSupabase();
@@ -208,10 +244,40 @@ async function orgOf(memberId: string): Promise<string> {
 }
 
 /**
+ * Whether the app used until now still sees MaxOff's folder, outside the bin. No when it can't be asked for good (its
+ * access was taken back, its settings are gone), so nobody is held up by it; an outage throws, and is tried again.
+ */
+async function seenByAppBefore(
+  fetchImpl: Fetch,
+  apps: Record<DriveApp, DriveClient | null>,
+  before: { app: string; refreshToken: string | null },
+  folderId: string,
+  now: Date,
+): Promise<boolean> {
+  const app = driveApp(before.app);
+  const client = app && apps[app];
+  if (!client || !before.refreshToken) return false;
+  try {
+    const grant = await refreshAccess(
+      fetchImpl,
+      { refreshToken: before.refreshToken, client },
+      now,
+    );
+    return await folderUsable(fetchImpl, grant.accessToken, folderId);
+  } catch (error) {
+    if (error instanceof DriveAuthError) return false;
+    throw error;
+  }
+}
+
+/**
  * MaxOff's top folder in this account: the one already made for it (a reconnect) while it is
  * still there and not in the bin, otherwise a new "MaxOff" folder in My Drive, which the cached
  * key then points at (review S6). Kept in the folder cache under the account, so switching to
  * another account makes that account its own and never reuses (or deletes) the first's.
+ *
+ * Null, and nothing made: this sign-in can't see the folder while the app before it still can. A second
+ * top folder would hide every older file from MaxOff.
  */
 async function prepareRoot(
   orgId: string,
@@ -219,8 +285,9 @@ async function prepareRoot(
   drive: {
     make: (input: { name: string; parentId: null; description: string }) => Promise<{ id: string }>;
     usable: (folderId: string) => Promise<boolean>;
+    stillSeen: (folderId: string) => Promise<boolean>;
   },
-): Promise<string> {
+): Promise<string | null> {
   const store = folderStore(createServiceSupabase(), orgId);
   const step = {
     kind: "root",
@@ -231,6 +298,7 @@ async function prepareRoot(
   } as const;
   const cached = await store.find(step, accountId);
   if (cached && (await drive.usable(cached.driveFolderId))) return cached.driveFolderId;
+  if (cached && (await drive.stillSeen(cached.driveFolderId))) return null;
   // One maker per top folder (walk, 10 Dec 2026): a double callback makes it once. The key names
   // the folder it replaces, so a reconnect after the old one went to the bin makes a fresh one.
   const claim = folderClaims(createServiceSupabase(), orgId, accountId, systemClock);
@@ -245,24 +313,38 @@ async function prepareRoot(
   return (await store.put(step, accountId, null, made.id)).driveFolderId;
 }
 
-/** The connection stored before this sign-in: its account, its app and its grant, when readable. */
-async function storedConnection(
-  orgId: string,
-): Promise<{ accountId: string; app: string; refreshToken: string | null } | null> {
-  const env = readDriveEnv();
-  if (env.mode === "off") return null;
+async function storedRow(orgId: string) {
   const { data, error } = await createServiceSupabase()
     .from("drive_account")
-    .select("google_sub, oauth_app, refresh_token_encrypted")
+    .select("google_sub, google_email, state, oauth_app, refresh_token_encrypted")
     .eq("org_id", orgId)
     .maybeSingle();
   if (error) throw new Error(`drive_account: ${error.message}`);
+  return data;
+}
+
+/** The connection stored before this sign-in: its account, its app and its grant, when readable. */
+async function storedConnection(orgId: string): Promise<{
+  accountId: string;
+  app: string;
+  /** Not disconnected: in use, or waiting for a Reconnect. */
+  connected: boolean;
+  refreshToken: string | null;
+} | null> {
+  const env = readDriveEnv();
+  if (env.mode === "off") return null;
+  const data = await storedRow(orgId);
   if (!data) return null;
   let refreshToken: string | null = null;
   if (data.refresh_token_encrypted) {
     refreshToken = await decryptToken(data.refresh_token_encrypted, env.tokenKey).catch(() => null);
   }
-  return { accountId: data.google_sub, app: data.oauth_app, refreshToken };
+  return {
+    accountId: data.google_sub,
+    app: data.oauth_app,
+    connected: data.state !== "disconnected",
+    refreshToken,
+  };
 }
 
 /**

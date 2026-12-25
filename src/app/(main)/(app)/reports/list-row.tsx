@@ -43,7 +43,7 @@ export const MORE_REPORTS: readonly OwnerReport[] = Object.freeze([
     label: "App speed",
     href: "/reports/speed",
     // Approved with the page (owner 23 Dec 2026).
-    description: "How fast screens open on the team’s phones",
+    description: "How fast screens open on the team’s phones and laptops",
     permission: "reports.all",
   },
 ]);

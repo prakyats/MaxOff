@@ -43,4 +43,4 @@ Except the screen times, which are nobody's record: what is older than 30 days g
 
 Supabase (database), Cloudflare (hosting and files), Google Drive (files), Resend (email) and Sentry (error
 reports, scrubbed of names, emails and money, and how long screens take to open on a phone:
-`core/observability`).
+`core/observability`; a laptop's times go to MaxOff's own count only, `app_speed_laptop_times`).

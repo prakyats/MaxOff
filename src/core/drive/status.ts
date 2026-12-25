@@ -155,6 +155,8 @@ export function connectionView(
 /** What the screen says after Google sends the Owner back (`?drive=`); null for anything else. */
 export function outcomeLine(
   outcome: string | null | undefined,
+  /** The account in use, and whether the sign-in goes through the studio's own Google app. */
+  now: { email: string | null; own: boolean } = { email: null, own: false },
 ): { tone: "success" | "error"; text: string } | null {
   switch (outcome) {
     case "connected":
@@ -165,6 +167,20 @@ export function outcomeLine(
       return {
         tone: "success",
         text: "Now using the new Google account. Nothing was moved or deleted from the old one.",
+      };
+    case "another_account": {
+      const say = `That was another Google account, so nothing has changed. Reconnect with ${now.email ?? "the one below"}`;
+      return {
+        tone: "error",
+        text: now.own
+          ? `${say}. If Google refuses it, the studio's Google app was made with a different account.`
+          : `${say}, or disconnect first to use another one.`,
+      };
+    }
+    case "folder_not_seen":
+      return {
+        tone: "error",
+        text: "Nothing has changed, and files are saved as before. MaxOff's folder can't be seen through the studio's own Google app yet. Reconnect again in a few minutes.",
       };
     case "disconnected":
       return {

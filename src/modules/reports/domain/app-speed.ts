@@ -2,7 +2,7 @@ import { addISTDays, formatIST, type ISODate, istDayStart } from "@/core/time";
 
 /**
  * App speed (owner 23 Dec 2026, "the answer first"; DATA-MODEL §9.z, ARCHITECTURE §18.4): how fast each
- * screen opens on the team's phones, as the Owner's page says it. It judges the app, never a person:
+ * screen opens on the team's phones and laptops, as the Owner's page says it. It judges the app, never a person:
  * a typical time per screen, never how often it was opened. Pure.
  */
 
@@ -63,6 +63,18 @@ export type SpeedScreen = {
   days: readonly (number | null)[];
 };
 
+/** The page's two groups, always apart: a laptop on the office's Wi-Fi answers on other terms. */
+export const SPEED_DEVICES = ["phones", "laptops"] as const;
+export type SpeedDevices = (typeof SPEED_DEVICES)[number];
+
+export type SpeedGroup = {
+  /** Every screen together; null until a release has enough openings. */
+  all: SpeedScreen | null;
+  /** The screens with enough openings, slowest first. */
+  screens: readonly SpeedScreen[];
+};
+export type AppSpeed = Readonly<Record<SpeedDevices, SpeedGroup>>;
+
 export const isSlow = (ms: number): boolean => ms > SPEED_LIMIT_MS;
 
 /** "340 ms", "1,240 ms". */
@@ -93,35 +105,65 @@ function inSentence(name: string, first: boolean): string {
 const NAMED = 3;
 
 /**
- * Every screen together reaches 20 openings before each one does, so after a release it speaks first:
- * over the limit while no screen is, or alone. Which screen it is, nobody can say yet.
+ * Every screen together reaches 20 openings before each one does, so it speaks first: over the limit while
+ * no screen is. Which screen it is, nobody can say yet.
  */
-const togetherOnly = (screens: readonly SpeedScreen[], all: SpeedScreen | null): boolean =>
-  all !== null && !screens.some(({ ms }) => isSlow(ms)) && (screens.length === 0 || isSlow(all.ms));
+const slowTogether = ({ all, screens }: SpeedGroup): boolean =>
+  all !== null && isSlow(all.ms) && !screens.some(({ ms }) => isSlow(ms));
 
-/** The page's answer: "Calendar is slow", or "Every screen is fast". `screens`: slowest first. */
-export function speedAnswer(
-  screens: readonly SpeedScreen[],
-  all: SpeedScreen | null = null,
-): string {
-  if (all !== null && togetherOnly(screens, all)) {
-    return `All screens together are ${isSlow(all.ms) ? "slow" : "fast"}`;
+/** What is slow in one group: "Calendar and Tasks", "4 screens", "All screens together"; null: nothing. */
+function slowIn(group: SpeedGroup, first: boolean): { what: string; many: boolean } | null {
+  if (slowTogether(group)) {
+    return { what: `${first ? "All" : "all"} screens together`, many: true };
   }
-  const slow = screens.filter(({ ms }) => isSlow(ms));
-  if (slow.length === 0) return "Every screen is fast";
-  if (slow.length > NAMED) return `${slow.length} screens are slow`;
-  const names = slow.map(({ name }, index) => inSentence(name, index === 0));
-  const last = names.pop();
-  return names.length === 0 ? `${last} is slow` : `${names.join(", ")} and ${last} are slow`;
+  const slow = group.screens.filter(({ ms }) => isSlow(ms));
+  if (slow.length === 0) return null;
+  if (slow.length > NAMED) return { what: `${slow.length} screens`, many: true };
+  const names = slow.map(({ name }, index) => inSentence(name, first && index === 0));
+  const last = names.pop()!;
+  return names.length === 0
+    ? { what: last, many: false }
+    : { what: `${names.join(", ")} and ${last}`, many: true };
+}
+
+/** Whether the very same screens are slow on both, in whatever order: only then are they said once. */
+function sameSlow(phones: SpeedGroup, laptops: SpeedGroup): boolean {
+  if (slowTogether(phones) || slowTogether(laptops)) {
+    return slowTogether(phones) && slowTogether(laptops);
+  }
+  const [a, b] = [phones, laptops].map(({ screens }) =>
+    screens.filter(({ ms }) => isSlow(ms)).map(({ key }) => key),
+  ) as [string[], string[]];
+  return a.length === b.length && a.every((key) => b.includes(key));
+}
+
+/** The page's answer: "Calendar is slow on phones", or "Every screen is fast". Screens: slowest first. */
+export function speedAnswer({ phones, laptops }: AppSpeed): string {
+  const onPhones = slowIn(phones, true);
+  const onLaptops = slowIn(laptops, onPhones === null);
+  if (onPhones === null && onLaptops === null) {
+    const none = phones.screens.length === 0 && laptops.screens.length === 0;
+    return none ? "All screens together are fast" : "Every screen is fast";
+  }
+  const says = ({ what, many }: { what: string; many: boolean }) =>
+    `${what} ${many ? "are" : "is"} slow`;
+  if (onLaptops === null) return `${says(onPhones!)} on phones`;
+  if (onPhones === null) return `${says(onLaptops)} on laptops`;
+  return sameSlow(phones, laptops)
+    ? `${says(onPhones)} on phones and laptops`
+    : `${says(onPhones)} on phones, ${onLaptops.what} on laptops`;
 }
 
 /** The line under the answer: how the others do, and what they are compared with. */
-export function speedAnswerSub(
-  screens: readonly SpeedScreen[],
-  all: SpeedScreen | null = null,
-): string {
-  if (togetherOnly(screens, all)) {
-    return "On the team’s phones. Each screen says its own time once it has been opened 20 times in the last 7 days.";
+export function speedAnswerSub(speed: AppSpeed): string {
+  // Only the kind that has a time is spoken for: the other list says "No timings yet".
+  const timed = SPEED_DEVICES.filter(
+    (device) => speed[device].all !== null || speed[device].screens.length > 0,
+  );
+  const where = `On the team’s ${timed.join(" and ")}`;
+  const screens = SPEED_DEVICES.flatMap((device) => speed[device].screens);
+  if (screens.length === 0 || SPEED_DEVICES.some((device) => slowTogether(speed[device]))) {
+    return `${where}. Each screen says its own time once it has been opened 20 times in the last 7 days.`;
   }
   const slow = screens.filter(({ ms }) => isSlow(ms)).length;
   const fast = screens.length - slow;
@@ -135,11 +177,11 @@ export function speedAnswerSub(
           : `All ${fast} open in ${limit}.`
         : `The other ${fast === 1 ? "one opens" : `${fast} open`} in ${limit}.`;
   if (screens.every(({ since }) => since === null)) {
-    return `${others} On the team’s phones, in the last 7 days.`;
+    return `${others} ${where}, in the last 7 days.`;
   }
   return screens.some(({ before }) => before !== null)
-    ? `${others} On the team’s phones, against the release before.`
-    : `${others} On the team’s phones; nothing to compare with yet.`;
+    ? `${others} ${where}, against the release before.`
+    : `${others} ${where}; nothing to compare with yet.`;
 }
 
 /** A bar's full width, ms: the limit stands at three quarters, or further left for a slower screen. */
