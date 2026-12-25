@@ -31,7 +31,7 @@ test("two tabs tapped as soon as they are seen: the last one opens, and stays", 
   await hydrated(page);
   await justLooking(page);
   let path = "/leave";
-  if (ROLE !== "staff") {
+  if (ROLE === "owner") {
     await page.goto("/people");
     await hydrated(page);
     path = (await page.locator('main a[href^="/people/"]:visible').first().getAttribute("href"))!;
@@ -42,11 +42,14 @@ test("two tabs tapped as soon as they are seen: the last one opens, and stays", 
   const tabs = page.locator(
     '[data-slot="person-tabs"] a:visible, [data-slot="leave-tabs"] a:visible',
   );
-  await expect(tabs.nth(2)).toBeVisible({ timeout: 30_000 });
-  const last = await tabs.nth(1).getAttribute("href");
-  const early = (await tabs.nth(2).getAttribute("data-live")) === null;
-  await press(tabs.nth(2), info.project.name);
-  await press(tabs.nth(1), info.project.name);
+  await expect(tabs.nth(1)).toBeVisible({ timeout: 30_000 });
+  // The last tab, and then the one before it: on Leave that is the page one is on, which then stays.
+  const first = tabs.last();
+  const second = tabs.nth((await tabs.count()) - 2);
+  const last = await second.getAttribute("href");
+  const early = (await first.getAttribute("data-live")) === null;
+  await press(first, info.project.name);
+  await press(second, info.project.name);
   await expect(page).toHaveURL(new RegExp(`${last}$`), { timeout: 30_000 });
   await page.waitForLoadState("networkidle");
   await expect(page).toHaveURL(new RegExp(`${last}$`));
