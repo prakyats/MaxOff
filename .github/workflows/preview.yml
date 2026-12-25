@@ -754,6 +754,7 @@ jobs:
           GOOGLE_PERSONAL_CLIENT_ID: ${{ secrets.GOOGLE_PERSONAL_CLIENT_ID }}
           GOOGLE_PERSONAL_CLIENT_SECRET: ${{ secrets.GOOGLE_PERSONAL_CLIENT_SECRET }}
           GOOGLE_DRIVE_API_KEY: ${{ secrets.GOOGLE_DRIVE_API_KEY }}
+          DRIVE_CHECK_ACCOUNT: ${{ secrets.DRIVE_CHECK_ACCOUNT }}
           DRIVE_CHECK_LINKS: ${{ secrets.DRIVE_CHECK_LINKS }}
         run: |
           set -euo pipefail

@@ -8,7 +8,7 @@
  *   token), with the permission its app has: a client id that starts with "own-" is the studio's
  *   own app, for the whole Drive (ADR-0020).
  * - `GET /drive/v3/about`: a 2 TB Drive, half used.
- * - `GET|POST /drive/v3/files/:id/permissions`: a file's sharing, listed and added.
+ * - `GET|POST /drive/v3/files/:id/permissions`, `DELETE …/permissions/:id`: a file's sharing, listed, added, ended.
  * - `POST /drive/v3/files` (a folder), `PATCH /drive/v3/files/:id`, `GET /drive/v3/files/:id`:
  *   folders and files by id, with their name and type; a removed id is 404, a trashed one says so.
  * - `POST /upload/drive/v3/files?uploadType=resumable`: a session on this server (Location).
@@ -98,6 +98,7 @@ const base = `http://127.0.0.1:${port}`;
 let sessions = new Map<string, Session>();
 let files = new Map<string, DriveFile>();
 let removed = new Set<string>();
+const permissionId = (type: string) => (type === "anyone" ? "anyoneWithLink" : `perm-${type}`);
 /** Each file's sharing, as `permissions.create` set it (`state` shows it). */
 let permissions = new Map<string, Array<{ type: string; role: string; discoverable: boolean }>>();
 let dailyLimit = false;
@@ -533,6 +534,17 @@ const server = createServer(async (req, res) => {
     if (fault) return void req.socket.destroy();
     return json(res, 200, described(made));
   }
+  // Sharing ended: "anyoneWithLink" is Google's own id for it.
+  const ended = /^\/drive\/v3\/files\/([^/]+)\/permissions\/([^/]+)$/.exec(path);
+  if (ended && req.method === "DELETE") {
+    const id = decodeURIComponent(ended[1]!);
+    const list = permissions.get(id) ?? [];
+    const left = list.filter((one) => permissionId(one.type) !== ended[2]);
+    if (left.length === list.length)
+      return json(res, 404, { error: { code: 404, message: "Permission not found" } });
+    permissions.set(id, left);
+    return res.writeHead(204).end();
+  }
   // Sharing (owner, 10 Dec 2026): a file's permissions, listed and added.
   const perms = /^\/drive\/v3\/files\/([^/]+)\/permissions$/.exec(path);
   if (perms) {
@@ -552,9 +564,11 @@ const server = createServer(async (req, res) => {
         discoverable: asked.allowFileDiscovery !== false,
       });
       permissions.set(id, list);
-      return json(res, 200, { id: `perm-${list.length}` });
+      return json(res, 200, { id: permissionId(asked.type ?? "") });
     }
-    return json(res, 200, { permissions: list.map(({ type, role }) => ({ type, role })) });
+    return json(res, 200, {
+      permissions: list.map(({ type, role }) => ({ id: permissionId(type), type, role })),
+    });
   }
   const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(path);
   if (one) {
