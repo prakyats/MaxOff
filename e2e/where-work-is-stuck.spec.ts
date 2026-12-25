@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import {
+  animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
   hydrated,
@@ -10,12 +11,12 @@ import {
   pageHeader,
   removeClientFixture,
   rpcAs,
+  runInstalled,
   serviceInsert,
   serviceSelect,
   serviceUpdate,
   storageStateFor,
   USERS,
-  runInstalled,
 } from "./helpers";
 import { addISTDays, istDayStart, systemClock, todayIST } from "../src/core/time";
 
@@ -203,6 +204,7 @@ test.describe("Where work is stuck", () => {
       // v3.15 W2: "Show fewer" folds them back, in place, with no history.
       const fewer = stuckNow.locator('[data-slot="stuck-fewer"]');
       await expect(fewer).toHaveText("Show fewer‹");
+      await animationsSettled(page);
       expect((await fewer.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await fewer.click();
       await expect(rows.filter({ visible: true })).toHaveCount(4);
@@ -298,6 +300,7 @@ test.describe("Where work is stuck", () => {
 
       const quick = page.locator('[data-slot="steps-quick"] summary');
       await expect(quick).toBeVisible();
+      await animationsSettled(page);
       expect((await quick.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await quick.click();
       await expect(
