@@ -4,6 +4,7 @@ import { addISTDays, istInstant, todayIST } from "../src/core/time";
 
 import { expect, test } from "./fixtures";
 import {
+  animationsSettled,
   expectNoHorizontalScroll,
   holdReads,
   hydrated,
@@ -291,6 +292,7 @@ test.describe("a list's rows", () => {
         for (const action of ["Move up", "Move down", "Edit", "Archive", "Delete"]) {
           const button = sheet.getByRole("button", { name: action, exact: true });
           await expect(button).toBeVisible();
+          await animationsSettled(page);
           expect((await button.boundingBox())?.height, action).toBeGreaterThanOrEqual(44);
         }
         await closed();

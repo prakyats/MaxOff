@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test } from "./fixtures";
 import {
+  animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
   expectSettled,
@@ -61,6 +62,7 @@ test.describe("Exports (Owner)", () => {
     expect(records).toHaveLength(0);
     // 44 px targets on a phone (the mobile standard).
     if (info.project.name !== "desktop") {
+      await animationsSettled(page);
       for (const slot of ["everything-copy", "everything-download"]) {
         expect(
           (await card.locator(`[data-slot="${slot}"]`).boundingBox())?.height ?? 0,

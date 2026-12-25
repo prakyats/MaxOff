@@ -375,3 +375,41 @@ test("windows, their veil and menus move by place and opacity alone, a phone's s
   expect(menu.length).toBeGreaterThan(0);
   expect(menu.filter((one) => one.includes("filter"))).toEqual([]);
 });
+
+test("a window pressed while it still comes in stands still under the finger until it lifts", async ({
+  page,
+}) => {
+  await ready(page, "/tasks");
+  const opener = page.locator('[data-slot="new-task"]:visible');
+  const tops = await opener.evaluate(async (button: HTMLElement) => {
+    const frame = () => new Promise<number>((seen) => requestAnimationFrame(seen));
+    button.click();
+    const form = () => document.querySelector<HTMLElement>('[data-slot="task-form-dialog"]');
+    const way = () =>
+      form()
+        ?.getAnimations()
+        .find((one) => one instanceof CSSAnimation);
+    while (Number(way()?.currentTime ?? 0) < 40) await frame();
+    // A finger comes between two frames, not in one: a pause that waits for the next has let it go on by then.
+    await new Promise((over) => setTimeout(over));
+    const top = () => form()!.getBoundingClientRect().top;
+    const field = form()!.querySelector("input, button")!;
+    const { left, top: y } = field.getBoundingClientRect();
+    const seen = [top()];
+    field.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        clientX: left + 4,
+        clientY: y + 4,
+        bubbles: true,
+        isPrimary: true,
+        button: 0,
+      }),
+    );
+    for (let frames = 0; frames < 4; frames += 1) {
+      seen.push(top());
+      await frame();
+    }
+    return seen;
+  });
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(0.1);
+});
