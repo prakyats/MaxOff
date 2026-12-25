@@ -304,8 +304,9 @@
 
   /*
    * The menu stands on its side from top to foot, and its fill goes to the window's edge. The 14 px a page has
-   * around it is shared by its two sides, so what is in it stands in its middle (owner, 25 Dec 2026). Nothing in it is a sheet but the line one is on: that one is glass, the only raised thing. The
-   * others are quiet, and clear again under the mouse.
+   * around it is shared by its two sides, so what is in it stands in its middle (owner, 25 Dec 2026). Nothing
+   * in it is a sheet but the line one is on: that one is glass, the only raised thing. The others are quiet,
+   * and clear again under the mouse.
    */
   html[data-look="soft"] [data-slot="sidebar"] {
     padding-block: calc(var(--app-gap) + 1px);

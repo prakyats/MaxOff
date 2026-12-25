@@ -178,15 +178,40 @@ test("Attendance offers no plain Approve all: only on-time days go together (v4.
   expect((await dayOf(ids(info).day))?.state).toBe("pending_review");
 });
 
-/** Two taps on one spot, `gap` ms apart by the finger's clock, on a machine six times slower. */
+/**
+ * Two taps on one spot, `gap` ms apart by the finger's own clock (each event is sent with its time, so a slow
+ * runner can't stretch it), on a machine six times slower.
+ */
 async function hurriedTaps(page: Page, info: TestInfo, at: { x: number; y: number }, gap: number) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
-  const tap = () =>
-    isPhone(info) ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y);
-  const first = tap();
+  const start = (await page.evaluate(() => performance.timeOrigin + performance.now())) / 1_000;
+  const tap = (after: number) => {
+    const down = start + after / 1_000;
+    const up = down + 0.02;
+    if (isPhone(info)) {
+      return [
+        cdp.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [at],
+          timestamp: down,
+        }),
+        cdp.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+          timestamp: up,
+        }),
+      ];
+    }
+    const mouse = { ...at, button: "left", clickCount: 1 } as const;
+    return [
+      cdp.send("Input.dispatchMouseEvent", { ...mouse, type: "mousePressed", timestamp: down }),
+      cdp.send("Input.dispatchMouseEvent", { ...mouse, type: "mouseReleased", timestamp: up }),
+    ];
+  };
+  const first = tap(0);
   await new Promise((done) => setTimeout(done, gap));
-  await Promise.all([first, tap()]);
+  await Promise.all([...first, ...tap(gap)]);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
 }
 

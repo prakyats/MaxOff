@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { HELD_BACK } from "@/core/ui/motion/held-back";
+import { HELD_BACK, personsBack } from "@/core/ui/motion/held-back";
 import { FIRST_ON_BACK } from "@/core/ui/navigation/attributes";
 import { ownHistoryWrite, shownAddress } from "@/core/ui/navigation/history-writes";
 import { replaceViewAddress } from "@/core/ui/navigation/view-address";
@@ -465,6 +465,7 @@ function reclaimed(layer: OpenOverlay | null): boolean {
 function onPopState(event: PopStateEvent): void {
   // A back this module started, or null for the person's own.
   const asked = landing();
+  if (asked === null) personsBack.at = event.timeStamp;
   if (onlyALayer(asked)) keepFromNext(event);
   const backedOut = asked !== null && backOutInFlight;
   step = null;

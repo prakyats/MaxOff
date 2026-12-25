@@ -1,5 +1,5 @@
 import { comingIn } from "./blend";
-import { HELD_BACK } from "./held-back";
+import { HELD_BACK, personsBack } from "./held-back";
 import { REDUCED_MOTION_QUERY } from "./nav-types";
 import { canSlide } from "./slide";
 import { MOTION, MOTION_EASE } from "./values";
@@ -23,6 +23,8 @@ const TAP_OUTLINE = '#main > [data-slot="tap-skeleton"]';
 const OUTLINE = '[data-slot="skeleton"], [data-slot^="loading"], [aria-busy="true"]';
 /** On `<html>` while the old page is being kept as a fading picture (`globals.css`). */
 const OLD_PAGE = "data-old-page";
+/** On `<html>` from then until that picture has gone. */
+const PAGE_FADES = "data-page-fades";
 const LAYER = "motion-layer";
 /** A change this soon after a tap is the tap's own answer. */
 const ANSWER_MS = 150;
@@ -150,6 +152,8 @@ function keepOldPage(): void {
     // Hidden under the outline a tap drew: there is no old page to look at any more.
     if (from?.checkVisibility() !== true || document.querySelector(TAP_OUTLINE) !== null)
       return atOnce(update);
+    root.style.setProperty("--page-around-bars", aroundTheBars());
+    root.setAttribute(PAGE_FADES, "");
     root.setAttribute(OLD_PAGE, "");
     const transition = real(() => {
       root.removeAttribute(OLD_PAGE);
@@ -178,6 +182,8 @@ function keepOldPage(): void {
     );
     const over = () => {
       root.removeAttribute(OLD_PAGE);
+      root.removeAttribute(PAGE_FADES);
+      root.style.removeProperty("--page-around-bars");
       if (oldPage === transition) oldPage = null;
     };
     transition.finished.then(over, over);
@@ -191,6 +197,42 @@ function keepOldPage(): void {
     } as ViewTransition;
   };
   document.startViewTransition = start as typeof document.startViewTransition;
+}
+
+/** What stands over every page and stays live: the bars, messages, bands. */
+const OVER_IT = [
+  '[data-slot="top-bar-controls"]',
+  '[data-slot="top-bar"]',
+  '[data-slot="bottom-nav"]',
+  "[data-sonner-toast]",
+  '[data-slot="offline-banner"], [data-slot="app-updated"], [data-slot="push-banner"]',
+].join();
+
+/**
+ * The window without what stands over the page. Kept as pictures of their own above the fading page, the
+ * bars took no tap: it fell through to the page for as long as the fade went on (25 Dec 2026).
+ */
+function aroundTheBars(): string {
+  const holes = [...document.querySelectorAll(OVER_IT)].flatMap((part) => {
+    const style = getComputedStyle(part);
+    // A top bar is a bar, or (Soft) only the room its round controls stand in: the one or the other.
+    const bar = part.closest('[data-slot="top-bar"]');
+    if (bar !== null) {
+      const filled = !/, 0\)$|^transparent$/.test(getComputedStyle(bar).backgroundColor);
+      if (filled !== (part === bar)) return [];
+    }
+    const box = part.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return [];
+    const round = parseFloat(style.borderTopLeftRadius) || 0;
+    const r = Math.min(round, box.width / 2, box.height / 2);
+    const corner = (x: number, y: number) => `a${r} ${r} 0 0 1 ${x} ${y}`;
+    return [
+      `M${box.left + r} ${box.top}h${box.width - 2 * r}${corner(r, r)}v${box.height - 2 * r}${corner(-r, r)}` +
+        `h${2 * r - box.width}${corner(-r, -r)}v${2 * r - box.height}${corner(r, -r)}z`,
+    ];
+  });
+  const all = `M0 0H${window.innerWidth}V${window.innerHeight}H0z`;
+  return `path(evenodd, "${[all, ...holes].join("")}")`;
 }
 
 /** The change itself, now, with nothing to look at: what a browser without view transitions does. */
@@ -571,7 +613,7 @@ function onScroll({ target }: Event): void {
 }
 
 /** The last click, and whether a window has gone since. */
-let clicked = { x: 0, y: 0, at: -Infinity };
+let clicked = { x: 0, y: 0, at: -Infinity, page: "" };
 let went = false;
 const DOUBLE_MS = 250;
 const DOUBLE_PX = 24;
@@ -582,6 +624,9 @@ const DOUBLE_PX = 24;
  */
 const secondOfTwo = (event: MouseEvent) =>
   event.timeStamp - clicked.at < DOUBLE_MS &&
+  clicked.at > personsBack.at &&
+  // On another page by now: a tap there is one of its own.
+  clicked.page === window.location.pathname &&
   Math.hypot(event.clientX - clicked.x, event.clientY - clicked.y) < DOUBLE_PX;
 /** A window on its way out, by itself or as a picture (`seeOut`). */
 const CLOSING = '[data-leaving], [data-slot$="-overlay"][data-state="closed"]';
@@ -642,7 +687,10 @@ function onAnyClick(event: MouseEvent): void {
     return;
   }
   // A key's click has no place a finger could come back to.
-  if (event.detail > 0) clicked = { x: event.clientX, y: event.clientY, at: event.timeStamp };
+  if (event.detail > 0) {
+    const page = window.location.pathname;
+    clicked = { x: event.clientX, y: event.clientY, at: event.timeStamp, page };
+  }
   went = false;
   letGo();
 }

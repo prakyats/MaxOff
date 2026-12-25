@@ -2097,12 +2097,21 @@ export async function openBilling(page: Page): Promise<Locator> {
 }
 
 /**
+ * The time a person needs to see what has come before they tap again. A second tap on the same spot within a
+ * quarter of a second, while a window opens or closes, is the second half of a double tap and does nothing
+ * (`soft-motion.ts`, 25 Dec 2026); a script is there in 100 ms. Only where two targets lie on one spot.
+ */
+export const personLooks = (page: Page): Promise<void> => page.waitForTimeout(300);
+
+/**
  * New project's steps (V5b PP-forms-7: 1 Basics, 2 Deliverables & stages, 3 Preview & create):
  * Next until the dialog is on step `to`, each step waited for.
  */
 export async function newProjectStep(dialog: Locator, to: 1 | 2 | 3): Promise<void> {
   const current = dialog.locator('[data-slot="new-project-steps"] [aria-current="step"]');
   let at = Number((await current.innerText()).trim().charAt(0));
+  // On a phone Next lies under the choice just made ("Weekly").
+  if (at < to) await personLooks(dialog.page());
   while (at < to) {
     await dialog.locator('[data-slot="new-project-next"]').click();
     at += 1;

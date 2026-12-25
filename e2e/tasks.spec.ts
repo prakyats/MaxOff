@@ -32,6 +32,7 @@ import {
   closePeoplePicker,
   openPeoplePicker,
   pickerRow,
+  personLooks,
 } from "./helpers";
 
 /**
@@ -1000,7 +1001,11 @@ test.describe("staff tasks, the flows", () => {
           if (late === 0) await answer;
           await page.evaluate(watchPeople);
           await page.getByRole("menuitem", { name: "Edit task" }).click();
-          if (phone) await dialog.getByRole("button", { name: "Add a person" }).click();
+          if (phone) {
+            await expect(dialog).toBeVisible();
+            await personLooks(page);
+            await dialog.getByRole("button", { name: "Add a person" }).click();
+          }
           const list = page.locator('[data-slot="picker-list"]:visible');
           if (late > 0) await expect(list.locator('[data-slot="picker-outline"]')).toBeVisible();
           await expect(list).not.toHaveAttribute("aria-busy", "true");

@@ -29,6 +29,7 @@ import {
   USERS,
   withoutLiveUpdates,
   RED_PNG,
+  personLooks,
 } from "./helpers";
 
 /**
@@ -470,6 +471,9 @@ test.describe("a create whose reply is lost, as Crew", () => {
       await question.getByRole("button", { name: "Keep editing" }).click();
       await expect(dialog.getByLabel("Amount (₹)")).toHaveValue("65");
       await dialog.getByRole("button", { name: "Cancel" }).click();
+      // Close comes right under the finger that pressed Cancel.
+      await expect(question).toBeVisible();
+      await personLooks(page);
       await question.getByRole("button", { name: "Close" }).click();
       await expect(dialog).toBeHidden();
       await expect(page.locator("#main").getByText(note)).toBeVisible();

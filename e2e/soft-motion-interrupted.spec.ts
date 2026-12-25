@@ -234,3 +234,24 @@ test("a double tap opens a window and never closes it again", async ({ page }) =
   await page.waitForTimeout(400);
   await expect(form).toBeVisible();
 });
+
+test("the bars take a tap while the page still fades", async ({ page, isMobile }) => {
+  await open(page, "/settings");
+  await page.locator('#main a[href="/settings/job-titles"]').click();
+  await expect(page).toHaveURL(/job-titles/);
+  await inTheMiddle(page);
+  // Kept as pictures, they let it through to the page under them (25 Dec 2026).
+  const way = isMobile
+    ? page.locator('[data-slot="bottom-nav"] a[href="/tasks"]')
+    : page.locator('[data-slot="top-bar"] a[href="/notifications"]');
+  const box = (await way.boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  expect(
+    await way.evaluate((link, { x, y }) => link.contains(document.elementFromPoint(x, y)), at),
+    "what lies under the finger",
+  ).toBe(true);
+  if (isMobile) await page.touchscreen.tap(at.x, at.y);
+  else await page.mouse.click(at.x, at.y);
+  await expect(page).toHaveURL(isMobile ? /\/tasks$/ : /\/notifications$/);
+  await nothingLeft(page);
+});

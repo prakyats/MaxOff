@@ -4,13 +4,17 @@
  */
 
 /* The old page as a picture that fades above the new one, which is live under it. */
-html[data-old-page] {
-  & [data-slot="route"] {
-    view-transition-name: old-page;
-  }
+html[data-old-page] [data-slot="route"] {
+  view-transition-name: old-page;
+}
+/* The bars stay themselves, live and tappable: the picture is cut out around them (`soft-motion.ts`). */
+html[data-page-fades] {
   & [data-slot="top-bar"],
   & [data-slot="bottom-nav"] {
     view-transition-name: none;
+  }
+  &::view-transition {
+    clip-path: var(--page-around-bars);
   }
 }
 ::view-transition-group(old-page),
