@@ -313,3 +313,59 @@ test.describe("Crew", () => {
     expect(await form.evaluate((open) => open.scrollWidth - open.clientWidth)).toBeLessThan(2);
   });
 });
+
+test("windows, their veil and menus move by place and opacity alone, a phone's sheet by its place", async ({
+  page,
+  isMobile,
+}) => {
+  // With a `blur(0)` moved beside it, over a veil's blur, Chrome could stop drawing the page for good (`motion.css`).
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { __moved: seen });
+    addEventListener(
+      "animationstart",
+      ({ target }) => {
+        if (!(target instanceof Element) || target.closest("[data-state]") !== target) return;
+        const names = target
+          .getAnimations()
+          .filter((one) => one instanceof CSSAnimation)
+          .flatMap((one) => (one.effect as KeyframeEffect).getKeyframes())
+          .flatMap((frame) => Object.keys(frame))
+          .filter((name) => !["offset", "computedOffset", "easing", "composite"].includes(name));
+        const what = target.getAttribute("data-slot") ?? target.getAttribute("role");
+        const state = target.getAttribute("data-state");
+        seen.push(`${what} ${state}: ${[...new Set(names)].sort().join(", ")}`);
+      },
+      true,
+    );
+  });
+  const moved = async () =>
+    new Set(await page.evaluate(() => (window as unknown as { __moved: string[] }).__moved));
+
+  await ready(page, "/tasks");
+  await page.locator('[data-slot="new-task"]:visible').click();
+  const form = page.locator('[data-slot="task-form-dialog"]');
+  await expect(form).toBeVisible();
+  await animationsSettled(page);
+  await page.goBack();
+  await expect(form).toBeHidden();
+  const sheet = isMobile ? "transform" : "opacity, transform";
+  expect(await moved()).toEqual(
+    new Set([
+      "dialog-overlay open: opacity, transform",
+      `task-form-dialog open: ${sheet}`,
+      "dialog-overlay closed: opacity, transform",
+      `task-form-dialog closed: ${sheet}`,
+    ]),
+  );
+
+  // A row's ⋯ on a laptop, More on a phone.
+  await ready(page, "/people");
+  const opener = isMobile ? '[data-nav="more"]' : 'main [aria-haspopup="menu"]';
+  await page.locator(`${opener}:visible`).first().click();
+  await expect(page.locator('[role="menu"], [data-slot="more-sheet"]').first()).toBeVisible();
+  await animationsSettled(page);
+  const menu = [...(await moved())];
+  expect(menu.length).toBeGreaterThan(0);
+  expect(menu.filter((one) => one.includes("filter"))).toEqual([]);
+});

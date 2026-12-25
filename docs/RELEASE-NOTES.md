@@ -4,6 +4,18 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.31.1: A window's opening no longer stops the page (`freeze-fix`)
+
+**Not released yet.** No migration, no new screen, no new words. Nothing looks or moves differently.
+
+- **On a phone-sized screen, a page could stop for good as a window came up from the foot:** no tap answered until MaxOff was
+  closed and opened again. Seen in tests only, about once in 300 openings on a busy machine, since v4.31.0; nobody has
+  reported it.
+
+**What the Crew will notice:** nothing.
+
+**After the release, on its own:** nothing new runs.
+
 ## v4.31.0: Smooth movement (`smooth-motion`)
 
 **Not released yet.** No migration, no new screen, no new permission, no new read. Nothing on any page has another place, size, word or colour than before.
