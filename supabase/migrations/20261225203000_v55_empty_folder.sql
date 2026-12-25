@@ -3,8 +3,11 @@
 -- in it", and nothing looked again until somebody tapped Try again. Now it is looked at every minute for ten minutes
 -- and then daily for 7 days, as a link that is private; whoever pasted it hears of it only after those ten minutes.
 -- The same when the studio's account sees the files already and a stranger doesn't yet: until now "private" at once.
--- Replaces app.drive_link_why, app.drive_link_fails, app.drive_link_idle and public.drive_links_claim (same signatures and
--- rights).
+-- Those looks are the timer's: they hold neither Mark done nor a deadline. A person's own tap (Copy, Try again, Put back)
+-- starts the ten minutes anew, and is waited for as ever.
+-- Replaces app.drive_link_why, app.drive_link_fails, app.drive_link_idle, app.drive_link_back, app.drive_links_wait_for,
+-- app.drive_copying_since, public.drive_links_claim, public.drive_link_start and public.drive_link_retry (same signatures
+-- and rights).
 
 alter table public.drive_links add column empty_since timestamptz null;
 comment on column public.drive_links.empty_since is
@@ -171,10 +174,175 @@ begin
   update public.drive_links l
   set lease_token = gen_random_uuid(), lease_until = now() + interval '5 minutes',
       -- An empty folder whose turn has come is looked at from the start, as after Try again.
-      state = case when l.state = 'failed' and l.problem = 'empty' then 'checking' else l.state end
+      state = case when l.state = 'failed' and l.problem = 'empty' then 'checking' else l.state end,
+      -- It moves again: never taken for one that has stood still since its last look.
+      moved_at = case when l.state = 'failed' and l.problem = 'empty' then now() else l.moved_at end
   from due where l.id = due.id
   returning l.id, l.lease_token, l.org_id;
 end;
 $$;
 revoke all on function public.drive_links_claim(uuid, integer) from public, anon, authenticated;
 grant execute on function public.drive_links_claim(uuid, integer) to service_role;
+
+-- A person's own tap: the ten minutes start anew.
+create or replace function public.drive_link_start(p_link_id uuid, p_on_behalf_of uuid default null)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  v public.drive_links;
+begin
+  select * into r from app.drive_link_for_change(p_link_id, p_on_behalf_of);
+  v := r.link;
+  if v.state = 'left_out' then
+    perform app.fail('INVALID_STATE', 'This link was left out.');
+  end if;
+  if v.started_at is null then
+    -- Finished now, says the person: it is looked at and counted again, so what came since the paste is copied too.
+    update public.drive_links
+    set started_at = now(), started_by = r.actor, moved_at = now(), next_at = now(), stuck_at = null, empty_since = null,
+        state = case when state in ('counting', 'ready') then 'checking' else state end,
+        -- Counted: whoever says it has read how many can't be copied.
+        said_missing = case when state = 'ready' then files_refused + not_open else 0 end,
+        -- Said while it was being counted: the folders listed already are listed again, too.
+        round = case when rounds_done < round then round + 1 else round end
+    where id = v.id returning * into v;
+    perform app.drive_link_history(v, r.actor, 'drive_link_started',
+      jsonb_build_object('files', v.files_total, 'bytes', v.bytes_total), p_on_behalf_of);
+  end if;
+  return v.state;
+end;
+$$;
+revoke all on function public.drive_link_start(uuid, uuid) from public, anon;
+grant execute on function public.drive_link_start(uuid, uuid) to authenticated, service_role;
+
+create or replace function public.drive_link_retry(p_link_id uuid, p_on_behalf_of uuid default null)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  v public.drive_links;
+begin
+  select * into r from app.drive_link_for_change(p_link_id, p_on_behalf_of, true);
+  v := r.link;
+  if v.state = 'left_out' and v.cleanup is not null and v.cleanup_failed_at is not null then
+    update public.drive_links set cleanup_failed_at = null, cleanup_error = null, next_at = now() where id = v.id;
+    return 'left_out';
+  end if;
+  if v.state = 'left_out' or not (v.state in ('private', 'failed', 'partly', 'stopped') or v.stuck_at is not null) then
+    perform app.fail('INVALID_STATE', 'There is nothing to try again.');
+  end if;
+  if v.problem = 'account_changed' then
+    perform app.drive_link_anew(v.id); -- Nothing of it is in the account that is connected now.
+  end if;
+  -- What was refused for a passing reason is asked for again; what is copied stays. A folder of the copy that somebody
+  -- removed is made again with everything in it.
+  update public.drive_link_items
+  set state = 'waiting', tries = 0, again = 0, failing_since = null, next_try_at = null,
+      drive_id = case when reason = 'gone' then null else drive_id end, copied_at = case when reason = 'gone' then null else copied_at end,
+      reason = null
+  where link_id = v.id and state = 'refused'
+    and reason in ('no_access', 'refused', 'changing', 'gave_up', 'copy_off', 'cannot_list', 'folder_limit', 'gone');
+  update public.drive_links
+  set state = 'checking', problem = null, stuck_at = null, waiting_since = null, moved_at = now(), next_at = now(), relist_at = null,
+      failing_since = null, failures = 0, empty_since = null, round = round + 1
+  where id = v.id returning * into v;
+  delete from public.drive_link_alerts where link_id = v.id and kind = 'drive_link_stuck'; -- Should it stop again, that is said again.
+  return v.state;
+end;
+$$;
+revoke all on function public.drive_link_retry(uuid, uuid) from public, anon;
+grant execute on function public.drive_link_retry(uuid, uuid) to authenticated, service_role;
+
+create or replace function app.drive_link_back(p_link_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v public.drive_links;
+begin
+  update public.drive_links l
+  set state = case when l.state_before in ('done', 'partly') then l.state_before when t.state = 'cancelled' then 'stopped'
+                   when l.state_before in ('counting', 'copying', 'verifying') then 'checking' else l.state_before end,
+      state_before = null, left_out_at = null, left_out_by = null, cleanup = null, trashed_at = null,
+      cleanup_failed_at = null, cleanup_error = null, moved_at = now(), empty_since = null,
+      -- Left out in the middle of a listing: that one is made again, from its first folder.
+      round = case when l.rounds_done < l.round then l.round + 1 else l.round end,
+      next_at = case when t.state = 'cancelled' then null
+                     when l.state_before in ('checking', 'counting', 'copying', 'verifying', 'private') then now()
+                     when l.state_before in ('done', 'partly') then case when l.rounds_done < l.round then now() else l.relist_at end
+                     when l.state_before = 'failed' and l.problem = 'copy_off' and l.waiting_since is not null then now()
+                     when l.state_before = 'failed' and l.problem = 'empty' then now() end
+  from public.tasks t
+  where l.id = p_link_id and l.state = 'left_out' and t.id = l.task_id
+  returning l.* into v;
+  if v.id is not null then
+    perform app.drive_link_history(v, v.cleanup_by, 'drive_link_put_back', '{}', v.cleanup_for);
+  end if;
+end;
+$$;
+revoke all on function app.drive_link_back(uuid) from public, anon, authenticated;
+grant execute on function app.drive_link_back(uuid) to service_role;
+
+-- What waits for a link on its way.
+create or replace function app.drive_links_wait_for(p_task_id uuid, p_version integer)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_back text;
+  v_count integer;
+  v_ready integer;
+  v_name text;
+begin
+  -- Only while somebody could still finish it: the copier ran in the last 15 minutes and the link isn't stuck. A dead job,
+  -- a disconnected Drive or a hanging copy frees Mark done by itself; so does a Put back Drive didn't answer the first time.
+  select min(app.drive_link_words(l)) filter (where l.state = 'left_out'),
+         count(*) filter (where l.state <> 'left_out'), count(*) filter (where l.state = 'ready'),
+         coalesce(min(app.drive_link_words(l)) filter (where l.state = 'ready'), min(app.drive_link_words(l)) filter (where l.state <> 'left_out'))
+  into v_back, v_count, v_ready, v_name
+  from public.drive_links l
+  where l.task_id = p_task_id and l.version = p_version and l.submission_id is null and l.stuck_at is null
+    and (l.state in ('checking', 'counting', 'ready', 'copying', 'verifying')
+         or (l.state = 'left_out' and l.cleanup = 'untrash' and l.failing_since is null))
+    -- The timer's look at a folder nobody has seen a file in: nothing to wait for, unless it finds some.
+    and not (l.empty_since is not null and l.state in ('checking', 'counting'))
+    and app.drive_copying_on(l.org_id);
+  return case
+    when v_back is not null then format('%s is still being put back. Try again in a moment.', v_back)
+    -- One nobody has started waits for a tap, so it is said before those that only take time.
+    when v_ready > 1 then format('%s Drive links haven''t been copied yet. Copy them, or leave them out.', v_ready)
+    when v_ready = 1 then format('%s hasn''t been copied yet. Copy it, or leave it out.', v_name)
+    when v_count > 1 then format('%s Drive links are still being copied. Wait for them, or leave them out.', v_count)
+    when v_count = 1 then format('%s is still copying. Wait for it, or leave it out.', v_name) end;
+end;
+$$;
+revoke all on function app.drive_links_wait_for(uuid, integer) from public, anon, authenticated;
+grant execute on function app.drive_links_wait_for(uuid, integer) to service_role;
+
+create or replace function app.drive_copying_since(p_task_id uuid, p_now timestamptz default now())
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select min(l.pasted_at) from public.drive_links l join public.tasks t on t.id = l.task_id
+  where l.task_id = p_task_id and l.submission_id is null and l.stuck_at is null and l.version = app.handin_open_version(p_task_id)
+    and l.pasted_at <= t.due_at and l.state in ('checking', 'counting', 'copying', 'verifying')
+    -- Nor does the timer's look at a folder nobody has seen a file in hold the deadline.
+    and not (l.empty_since is not null and l.state in ('checking', 'counting')) and app.drive_copying_on(l.org_id, p_now);
+$$;
+revoke all on function app.drive_copying_since(uuid, timestamptz) from public, anon, authenticated;
+grant execute on function app.drive_copying_since(uuid, timestamptz) to service_role;

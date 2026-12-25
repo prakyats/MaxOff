@@ -7,7 +7,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(432);
+select plan(442);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -487,11 +487,34 @@ select is((select row(next_at, empty_since)::text from pg_temp.l('shut')), row(n
 select is(pg_temp.told('crew2', 'drive_link_needs_you'), 1::bigint, 'and nobody is told that it is empty yet');
 select is(pg_temp.holds('shut'), false, 'not before its minute');
 savepoint empty_folder;
+select pg_temp.does('crew2', 'left_out', 'shut');
+select pg_temp.does('crew2', 'put_back', 'shut');
+select is((select row(state, problem, next_at, empty_since)::text from pg_temp.l('shut')), row('failed', 'empty', now(), null::timestamptz)::text, 'left out and put back: looked at again, too');
+rollback to savepoint empty_folder;
 update public.drive_links set next_at = now() where id = pg_temp.fx('shut');
 select is(pg_temp.holds('shut'), true, 'a minute later its turn has come');
 select is(pg_temp.next('shut') ->> 'do', 'look', 'it is looked at from the start');
+select is((select row(state, moved_at)::text from pg_temp.l('shut')), row('checking', now())::text, 'and counts as moving: never taken for one that stands still');
 select pg_temp.reports('shut', 'looked', $$'{"kind": "folder", "name": "Now open"}'$$);
 savepoint still_empty;
+-- The task is handed in, completed or cancelled in the middle of that look: it ends as it began, and nobody is told.
+update public.drive_links set empty_since = now() - interval '11 minutes' where id = pg_temp.fx('shut');
+savepoint moves_on;
+update public.tasks set state = 'submitted' where id = pg_temp.fx('trouble');
+select pg_temp.lists('shut', 'shut', array[]::text[]);
+select pg_temp.next('shut');
+select is((select row(state, problem, next_at)::text from pg_temp.l('shut')) || pg_temp.told('crew2', 'drive_link_needs_you'), row('failed', 'empty', now() + interval '1 day')::text || 1, 'handed in meanwhile');
+rollback to savepoint moves_on;
+update public.tasks set state = 'completed', completed_at = now() where id = pg_temp.fx('trouble');
+select pg_temp.lists('shut', 'shut', array[]::text[]);
+select pg_temp.next('shut');
+select is((select row(state, problem, next_at)::text from pg_temp.l('shut')) || pg_temp.told('crew2', 'drive_link_needs_you'), row('failed', 'empty', now() + interval '1 day')::text || 1, 'completed meanwhile');
+rollback to savepoint moves_on;
+update public.tasks set state = 'cancelled', cancelled_at = now(), cancelled_reason = 'x' where id = pg_temp.fx('trouble');
+select pg_temp.lists('shut', 'shut', array[]::text[]);
+select is(pg_temp.next('shut') ->> 'do', 'nothing', 'cancelled meanwhile: nothing more to do');
+select is((select row(state, next_at)::text from pg_temp.l('shut')), row('stopped', null::timestamptz)::text, 'and it is stopped, as every link of the task');
+rollback to savepoint still_empty;
 select pg_temp.lists('shut', 'shut', array[]::text[]);
 select pg_temp.next('shut');
 select is((select row(state, problem, next_at)::text from pg_temp.l('shut')), row('failed', 'empty', now() + interval '1 minute')::text, 'still empty: again in a minute');
@@ -516,6 +539,20 @@ select pg_temp.lists('shut', 'shut', array[]::text[]);
 select pg_temp.next('shut');
 select is((select row(state, problem, next_at)::text from pg_temp.l('shut')), row('failed', 'empty', null::timestamptz)::text, 'after seven days nobody looks any more: Try again does');
 select is(pg_temp.told('crew2', 'drive_link_needs_you'), 2::bigint, 'and nothing more is said');
+select pg_temp.lets_go('shut');
+-- A person's own tap starts the ten minutes anew, however old the empty folder is.
+select is(pg_temp.does('crew2', 'retry', 'shut'), 'yes', 'Try again on it');
+select is((select row(state, empty_since, next_at)::text from pg_temp.l('shut')), row('checking', null::timestamptz, now())::text, 'looks at once');
+select pg_temp.holds('shut');
+select pg_temp.reports('shut', 'looked', $$'{"kind": "folder", "name": "Now open"}'$$);
+savepoint tried_again;
+select pg_temp.lists('shut', 'shut', array[]::text[]);
+select pg_temp.next('shut');
+select is((select row(state, problem, next_at, empty_since)::text from pg_temp.l('shut')), row('failed', 'empty', now() + interval '1 minute', now())::text, 'empty still: every minute again');
+rollback to savepoint tried_again;
+select pg_temp.lists('shut', 'shut', array['refilled.mov:file:10']);
+select pg_temp.next('shut');
+select is((select row(state, files_total)::text from pg_temp.l('shut')), row('ready', 1)::text, 'refilled meanwhile: counted, and ready');
 rollback to savepoint still_empty;
 select pg_temp.lists('shut', 'shut', array['late.mov:file:10']);
 select pg_temp.next('shut');

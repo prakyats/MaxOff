@@ -5,7 +5,7 @@
 -- Neutral names, example.com addresses and made-up ids only. People and helpers as in 212.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(148);
+select plan(155);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -326,6 +326,34 @@ select is(pg_temp.done_says('waits'), 'Two_a hasn''t been copied yet. Copy it, o
 select pg_temp.folder('two_b', 'crew', 'waits', 1, 0, false);
 select is(pg_temp.done_says('waits'), '2 Drive links haven''t been copied yet. Copy them, or leave them out.', 'two nobody has started');
 rollback to savepoint words;
+-- The timer's looks at a folder nobody has seen a file in (migration v55_empty_folder) hold nobody; a person's own tap does
+savepoint nobody_seen;
+select pg_temp.pastes('void', 'crew', 'ontime');
+select pg_temp.holds('void');
+select pg_temp.reports('void', 'looked', $$'{"kind": "folder", "name": "Void"}'$$);
+select is(pg_temp.done_says('ontime'), 'Void is still copying. Wait for it, or leave it out.', 'the first look at a folder is waited for');
+select pg_temp.lists('void', 'void', array[]::text[]);
+select pg_temp.next('void');
+select pg_temp.lets_go('void');
+update public.drive_links set next_at = now(), started_at = now(), started_by = pg_temp.fx('crew') where id = pg_temp.fx('void');
+select pg_temp.holds('void');
+savepoint marked;
+select is((select state from pg_temp.l('void')) || coalesce(pg_temp.done_says('ontime'), ''), 'checking', 'empty: the timer looks again, and Mark done doesn''t wait for that');
+rollback to savepoint marked;
+select pg_temp.reports('void', 'looked', $$'{"kind": "folder", "name": "Void"}'$$);
+select is((select state from pg_temp.l('void')) || coalesce(pg_temp.read('crew', 'ontime') ->> 'copying', ''), 'counting', 'nor while it lists the folder');
+select is((select copying_since from public.tasks where id = pg_temp.fx('ontime')), null, 'and no deadline is held');
+savepoint by_the_timer;
+select pg_temp.lists('void', 'void', array['v1.mp4:file:100']);
+select pg_temp.next('void');
+select is(pg_temp.done_says('ontime'), 'Void is still copying. Wait for it, or leave it out.', 'there is a file: it is copied, and waited for');
+select is((select copying_since from public.tasks where id = pg_temp.fx('ontime')), now(), 'and the deadline with it');
+rollback to savepoint by_the_timer;
+select pg_temp.lists('void', 'void', array[]::text[]);
+select pg_temp.next('void');
+select pg_temp.does('crew', 'retry', 'void');
+select is(pg_temp.done_says('ontime'), 'Void is still copying. Wait for it, or leave it out.', 'Try again is a person''s: that look is waited for');
+rollback to savepoint nobody_seen;
 -- A Put back is waited for, as one of a file is; one Drive doesn't do ends with Mark done
 savepoint put_back;
 select pg_temp.folder('pb', 'crew', 'waits', 1, 1);
