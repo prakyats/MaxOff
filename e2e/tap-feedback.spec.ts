@@ -341,14 +341,14 @@ test.describe("the pressed state", () => {
       .filter({ visible: true });
     // A press on a piece React has not taken over yet makes it do so there and then, all ~5,000 elements of it: 80 to
     // 200 ms before the first frame (traced 26 Dec 2026, the same on v4.29.0). The screen arriving once more, not the look.
+    const row = page.locator("main a[href^='/people/']").filter({ visible: true }).first();
     await answers(button);
+    await answers(row);
     const pressedButton = await pressedLook(page, button);
     expect(pressedButton.tint, "the neutral tint").toContain("gradient");
     expect(pressedButton.transform, "the 0.97 press").not.toBe("none");
     expect(pressedButton.elapsed).toBeLessThan(100);
 
-    const row = page.locator("main a[href^='/people/']").filter({ visible: true }).first();
-    await answers(row);
     const pressedRow = await pressedLook(page, row);
     expect(pressedRow.tint, "a row is tinted").toContain("gradient");
     expect(pressedRow.transform, "a row does not shrink").toBe("none");
