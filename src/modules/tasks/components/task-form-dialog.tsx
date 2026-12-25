@@ -293,6 +293,7 @@ export function TaskFormDialog({
         }}
       >
         <DialogContent
+          data-grows=""
           className={
             typed ? "soft:md:max-w-[56.5rem] md:max-w-4xl" : "soft:md:max-w-[36.5rem] md:max-w-xl"
           }

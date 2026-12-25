@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 
 import "./globals.css";
 import "./soft.css";
+import "./motion.css";
 
 import { cn } from "@/core/lib/utils";
 import { WARM_ZONE_SCRIPT } from "@/core/time/warm-zone";

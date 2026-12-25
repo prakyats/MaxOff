@@ -382,8 +382,10 @@
   /* Calm motion (DESIGN.md §7): one ease, three durations. */
   --motion-fast: 120ms;
   --motion-base: 200ms;
-  --motion-slow: 260ms;
+  --motion-out: 160ms;
+  --motion-slow: 280ms;
   --motion-ease: cubic-bezier(0, 0, 0.2, 1);
+  --motion-soft: cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
 /* Dark: graphite. Surfaces sit one step above the page so cards read as surfaces, not borders. */

@@ -598,14 +598,44 @@ the table lists every screen using it and what V5a changed (before → after).
 | Token | Value | Used for |
 |---|---|---|
 | `--motion-fast` | 120 ms | press and hover feedback, a tick |
-| `--motion-base` | 200 ms | fades, a sheet or dialog arriving, a chip changing |
-| `--motion-slow` | 260 ms | the phone's page slide, a progress fill |
-| `--motion-ease` | `cubic-bezier(0, 0, 0.2, 1)` | everything (ease out: fast start, soft landing) |
+| `--motion-out` | 160 ms | whatever leaves: the page left, a window, an outline's bars |
+| `--motion-base` | 200 ms | a page, a window, a tab's part, a fold, a line that comes |
+| `--motion-slow` | 280 ms | a panel, a phone's sheet, words that travel to a title |
+| `--motion-soft` | `cubic-bezier(0.22, 0.8, 0.24, 1)` | every movement below (fast start, long soft landing) |
+| `--motion-ease` | `cubic-bezier(0, 0, 0.2, 1)` | the parts older than that: the phone's page slide (260 ms), menus on a phone |
+
+**Between any two states (owner, 24 Dec 2026).** `core/ui/motion/soft-motion.ts`, loaded after the page, and
+`motion.css`. Pages and parts hold no motion of their own; the two files look at what changed:
+- **Page to page and "‹ Back":** the page left stays as one picture and fades above the new one; a tapped line's words
+  travel to the title (laptop, and only from nearby: a quarter of the window's width). **From the laptop's menu** a
+  line's name always glides to its page's title, however far, but never from Reports, Settings and Help, which stand low in it
+  (owner, 25 Dec 2026). **The outline** dissolves into the page: what says the same in both stands still.
+- **Windows, panels, sheets, questions, menus:** in and out, the veil with them, also where their owner takes them
+  away whole. **Tabs:** the plate glides, the part under it comes in. **Folds, "Show all", Edit:** what is under them
+  glides to its new place. **Lists:** a line that leaves fades, the rest closes up; a new one comes in.
+- **A window on its way out** is whole to the end, before its own veil, and takes no tap: the next one is for what is
+  under it. Only the second tap of a double tap (250 ms by the taps' own times, the same spot) is held back while a window
+  opens or closes; not after a Back or after typing.
+- **Never moved:** a block that holds something fixed to the screen (a phone's bar at the foot would go with it).
+- **It decides how, never when.** The new state is whole and tappable from its first frame; a finger or a key ends
+  every movement. Only `transform` and `opacity`, but for a window that grows and a tab's plate (their real edges move, or they
+  would be stretched). Read places at finger-down, never at the click (a slow machine works
+  the page's styles out twice otherwise, +200 ms).
+- **Stays plain, on purpose:** light and dark (a cut since v2.0); a browser's own Back and Forward and a phone's back gesture (the browser has changed the
+  page before a script may keep the old one); the outline a tap draws itself when the router is slow; the first load; a
+  re-read that changes nothing; a dragged line. The laptop menu's narrow and wide keep their own movement.
 
 - Nothing bounces, nothing loops except a spinner, nothing moves on its own.
 - `prefers-reduced-motion`: movement goes, the state change stays (a press keeps its tint, a
   slide becomes a cut, a fill is static).
-- Modal surfaces animate open and close and never transition (ARCHITECTURE §14.1).
+- Modal surfaces animate open and close and never transition (ARCHITECTURE §14.1). **Amended (owner, 25 Dec 2026, on
+  New task once its type is chosen: "that moment is rough. It should expand very smoothly and should have a premium feel"):**
+  New and Edit task, a window that asks for a reason, Request leave and Add a deliverable go to a new size in one movement (one that keeps its size moves nothing in it) (`grow` in `soft-motion.ts`, 280 ms).
+  It is laid out once, at its last size, and has no transition; a plate behind it has the ground, corners and shadow of the
+  moment, and the window is cut to it. What stood in it keeps its place in it, a field's edge goes with the window's, what is
+  new comes in, once what passes it has gone by. Typing goes on through it; a tap, a key that does something, a scroll or a
+  phone's keyboard ends it. **A window is marked `data-grows` only once it was looked at frame by frame, on a laptop and on a
+  phone; every other one changes at once.** Not a side panel: its height is the screen's.
 
 ## 8. Guard rails (lint)
 `maxoff/design-tokens` (`eslint.config.mjs`, proved by `tests/lint-rules.test.ts` with the

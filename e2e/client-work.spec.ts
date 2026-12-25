@@ -37,6 +37,7 @@ import {
   ownSession,
   controlHits,
   watchReads,
+  personLooks,
 } from "./helpers";
 import { istDate, wallClock } from "./run-state";
 import { nameShortener } from "../src/core/lib/short-name";
@@ -1631,6 +1632,8 @@ test.describe("back and gestures, installed (ARCHITECTURE §14.2)", () => {
     await discard.getByRole("button", { name: "Keep editing" }).click();
     await expect(discard).toBeHidden();
     await expect(title).toHaveValue("Reel 1, retitled");
+    // Cancel lies right where Keep editing was.
+    await personLooks(page);
     await sheet.getByRole("button", { name: "Cancel" }).click();
     await discard.getByRole("button", { name: "Discard changes" }).click();
     await onFacts("Discard returns to the facts");

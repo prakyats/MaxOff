@@ -130,7 +130,7 @@ export function LeaveFormDialog({
         asking={guard.asking}
         onOpenChange={(open) => (open ? undefined : guard.requestClose())}
       >
-        <DialogContent {...guard.fields}>
+        <DialogContent data-grows="" {...guard.fields}>
           <DialogHeader>
             <DialogTitle>{original ? "Change this leave" : "Request leave"}</DialogTitle>
             <DialogDescription>

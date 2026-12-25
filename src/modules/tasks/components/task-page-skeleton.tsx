@@ -9,6 +9,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { TASK_BACK } from "../domain/back";
 import { parseTaskView, type TaskView } from "../domain/views";
 
+import { TappedPhoneTitle, TappedTitle } from "./tapped-title";
 import { ChatComposerSkeleton, ChatFeedSkeleton, ChatHeadSkeleton } from "./task-chat-skeleton";
 
 /**
@@ -59,17 +60,14 @@ export function TaskViewsSkeleton({ view: asked }: { view?: TaskView | undefined
             drawn under it to move: the page grows down from here, and a task that takes no files (a
             meeting) shows its Brief in this slot (owner's walk 18 Dec, B4). Neutral (his re-walk,
             19 Dec): a heading and a line, and its border transparent, so such a task never sees an
-            Uploads box. */}
+            Uploads box. **Room only, nothing drawn** (owner, 24 Dec 2026): a heading and a line promised
+            a brief on tasks that say "No brief or stages on this task." */}
         <div
           data-slot="loading-task-files"
           className="mb-4 flex min-w-0 flex-col rounded-lg border border-transparent px-4"
         >
-          <div className="flex min-h-14 items-center md:min-h-12">
-            <Skeleton className="h-4 w-16" />
-          </div>
-          <div className="flex min-h-11 min-w-0 items-center md:min-h-10">
-            <Skeleton className="h-3.5 w-full max-w-full" />
-          </div>
+          <div className="min-h-14 md:min-h-12" />
+          <div className="min-h-11 md:min-h-10" />
         </div>
       </div>
 
@@ -114,9 +112,11 @@ export function TaskViewsSkeleton({ view: asked }: { view?: TaskView | undefined
 
 /**
  * The right side while the task loads (the final task page, owner 22 Dec 2026), and Details where
- * there is one column (a phone's view; under the work on a laptop). **Neutral:** the frame to the
- * foot of the screen, the Details | Chat switch and the box to write in, with nothing between them:
- * whether anyone has written is not known before the task is. Asked for Details (`?tab=details`), it
+ * there is one column (a phone's view; under the work on a laptop). **Neutral:** the Details | Chat
+ * switch and the box to write in, as small as a chat nobody has written in: whether anyone has is not
+ * known before the task is, and a tall card that folds up is the worse promise (owner, 24 Dec 2026).
+ * With messages it grows down from here. Asked for the chat itself (`?tab=chat`, an alert about a
+ * message), there is one, and the card stands to the foot of the screen. Asked for Details (`?tab=details`), it
  * is the people, each once, then the facts as label and value pairs (PP-task-3).
  */
 export function TaskSideSkeleton({ view: asked }: { view?: TaskView | undefined } = {}) {
@@ -139,7 +139,7 @@ export function TaskSideSkeleton({ view: asked }: { view?: TaskView | undefined 
       <div
         data-slot="loading-task-conversation"
         data-view={view}
-        className="@min-[50rem]:bg-card @min-[50rem]:border-border @min-[50rem]:shadow-raised @min-[50rem]:rounded-sheet contents @min-[50rem]:flex @min-[50rem]:min-h-0 @min-[50rem]:flex-1 @min-[50rem]:flex-col @min-[50rem]:overflow-hidden @min-[50rem]:border @min-[50rem]:data-[view=details]:flex-initial"
+        className="@min-[50rem]:bg-card @min-[50rem]:border-border @min-[50rem]:shadow-raised @min-[50rem]:rounded-sheet contents @min-[50rem]:flex @min-[50rem]:min-h-0 @min-[50rem]:flex-initial @min-[50rem]:flex-col @min-[50rem]:overflow-hidden @min-[50rem]:border @min-[50rem]:data-[view=chat]:flex-1"
       >
         <div className="border-border hidden shrink-0 items-center gap-1 border-b p-1.5 @min-[50rem]:flex">
           <div className="bg-muted flex min-w-0 flex-1 gap-1 rounded-lg p-1">
@@ -149,9 +149,12 @@ export function TaskSideSkeleton({ view: asked }: { view?: TaskView | undefined 
               </div>
             ))}
           </div>
-          <div className="flex size-11 shrink-0 items-center justify-center">
-            <Skeleton className="size-4 rounded-sm" />
-          </div>
+          {/* The enlarge icon comes with the first message (`TaskSide`), and only a chat asked for has one for sure. */}
+          {view === "chat" ? (
+            <div className="flex size-11 shrink-0 items-center justify-center">
+              <Skeleton className="size-4 rounded-sm" />
+            </div>
+          ) : null}
         </div>
         <div
           data-slot="loading-task-details"
@@ -203,7 +206,10 @@ export function TaskSideSkeleton({ view: asked }: { view?: TaskView | undefined 
         <div
           data-slot="loading-task-write"
           data-view={view}
-          className="bg-card mt-auto hidden shrink-0 border-t px-3 pt-2.5 pb-2.5 @min-[50rem]:block @min-[50rem]:data-[view=details]:hidden"
+          className={cn(
+            "bg-card mt-auto hidden shrink-0 px-3 pt-2.5 pb-2.5 @min-[50rem]:block @min-[50rem]:data-[view=details]:hidden",
+            view === "chat" && "border-t",
+          )}
         >
           <ChatComposerSkeleton />
         </div>
@@ -244,9 +250,11 @@ export function TaskPageSkeleton({ manages, view }: { manages: boolean; view?: T
             titleLines="whole"
             title={
               // The title's own line box: 24px on a phone, 32px from `md` up (`PageHeader`'s h1).
-              <span className="flex h-6 items-center md:h-(--title-line)">
-                <Skeleton className="h-5 w-48 max-w-full" />
-              </span>
+              <TappedTitle>
+                <span className="flex h-6 items-center md:h-(--title-line)">
+                  <Skeleton className="h-5 w-48 max-w-full" />
+                </span>
+              </TappedTitle>
             }
             // History (every viewer), then the ⋯ an Owner or Admin usually has.
             menu={
@@ -264,9 +272,14 @@ export function TaskPageSkeleton({ manages, view }: { manages: boolean; view?: T
               are neither. */}
           <div aria-hidden data-slot="loading-task-glance" className="flex min-w-0 flex-col gap-2">
             {/* A phone's full title under the one-line bar (its 28px line). */}
-            <div className="flex h-7 min-w-0 items-center md:hidden">
-              <Skeleton className="h-5 w-56 max-w-full" />
-            </div>
+            <TappedPhoneTitle>
+              <div
+                data-slot="loading-task-title-bar"
+                className="flex h-7 min-w-0 items-center md:hidden"
+              >
+                <Skeleton className="h-5 w-56 max-w-full" />
+              </div>
+            </TappedPhoneTitle>
             <div className="max-md:contents md:flex md:h-5 md:min-w-0 md:items-center md:gap-x-3.5">
               <Skeleton className="h-5 w-20 rounded-full" />
               <div className="flex h-5 min-w-0 items-center gap-1.5">

@@ -166,7 +166,7 @@ export function AddItemDialog({
           if (!open) requestClose();
         }}
       >
-        <DialogContent data-slot="add-item-dialog">
+        <DialogContent data-slot="add-item-dialog" data-grows="">
           <form onSubmit={submit} noValidate className="flex flex-col gap-4">
             <DialogHeader>
               <DialogTitle>Add a deliverable</DialogTitle>

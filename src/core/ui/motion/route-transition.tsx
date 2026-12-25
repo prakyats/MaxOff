@@ -14,6 +14,11 @@ import { NAV_BACK, NAV_FORWARD } from "./nav-types";
 import { routeKey } from "./route-key";
 import { canSlide, slideCommitted, subscribeSlide } from "./slide";
 
+/** The page's own parts first: how it moves is loaded a moment after it stands. */
+const SOFT_MOTION_AFTER_MS = 300;
+/** The longest it waits for a busy page. */
+const SOFT_MOTION_WAIT_MS = 2_000;
+
 /** The class each typed navigation gets; anything untyped gets none. */
 const SLIDE = { [NAV_FORWARD]: NAV_FORWARD, [NAV_BACK]: NAV_BACK, default: "none" } as const;
 
@@ -47,6 +52,22 @@ export function RouteTransition({ children }: { children: ReactNode }) {
   useEffect(() => {
     slideCommitted();
   }, [pathname]);
+  // How the screen changes comes after the page, once the browser has nothing to do, so it is never read
+  // in the middle of a tap (`soft-motion.ts`); without it, as before.
+  useEffect(() => {
+    const load = () =>
+      void import("./soft-motion").then(
+        (m) => m.installSoftMotion(),
+        () => undefined,
+      );
+    if (typeof window.requestIdleCallback === "function") {
+      const handle = window.requestIdleCallback(load, { timeout: SOFT_MOTION_WAIT_MS });
+      return () => window.cancelIdleCallback(handle);
+    }
+    // Safari can't say when it is idle.
+    const timer = window.setTimeout(load, SOFT_MOTION_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   // A drill-down's screen opens at its top, before it paints (`drill-top.ts`).
   useLayoutEffect(() => {
     if (takeDrill(pathname)) window.scrollTo(0, 0);

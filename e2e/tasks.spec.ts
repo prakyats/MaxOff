@@ -978,31 +978,38 @@ test.describe("staff tasks, the flows", () => {
         });
         const dialog = formDialog(page);
         const phone = info.project.name !== "desktop";
-        let wait = 0;
+        /** The answer waits for this. */
+        let asked: Promise<void> = Promise.resolve();
         await page.route("**/api/tasks/availability*", async (route) => {
-          await new Promise((resolve) => setTimeout(resolve, wait));
+          await asked;
           await route.continue();
         });
-        // A shoot (its groups) and a task with a deadline (one list); the answer a second and a half
-        // late, then before the form is there.
+        // A shoot (its groups) and a task with a deadline (one list); the answer only once the list has
+        // stood with its outline (by the clock a slow machine opened the list after it), then before the
+        // form is there.
         for (const [taskId, late] of [
-          [shootId, 1500],
-          [shootId, 0],
-          [reelId, 1500],
-          [reelId, 0],
+          [shootId, true],
+          [shootId, false],
+          [reelId, true],
+          [reelId, false],
         ] as const) {
-          const at = `${taskId === shootId ? "a shoot" : "a deadline"}, ${late} ms late`;
+          const at = `${taskId === shootId ? "a shoot" : "a deadline"}, ${late ? "late" : "at once"}`;
           await page.goto(`/tasks/${taskId}`);
           await hydrated(page);
-          wait = late;
+          let comes = () => {};
+          asked = late ? new Promise((resolve) => (comes = resolve)) : Promise.resolve();
           const answer = page.waitForResponse("**/api/tasks/availability*");
           await page.getByRole("button", { name: "Task actions" }).click();
-          if (late === 0) await answer;
+          if (!late) await answer;
           await page.evaluate(watchPeople);
           await page.getByRole("menuitem", { name: "Edit task" }).click();
-          if (phone) await dialog.getByRole("button", { name: "Add a person" }).click();
+          if (phone) {
+            await expect(dialog).toBeVisible();
+            await dialog.getByRole("button", { name: "Add a person" }).click();
+          }
           const list = page.locator('[data-slot="picker-list"]:visible');
-          if (late > 0) await expect(list.locator('[data-slot="picker-outline"]')).toBeVisible();
+          if (late) await expect(list.locator('[data-slot="picker-outline"]')).toBeVisible();
+          comes();
           await expect(list).not.toHaveAttribute("aria-busy", "true");
           await expect(
             list.locator(`[data-member="${otherId}"] [data-slot="picker-line"]`),
@@ -1017,7 +1024,7 @@ test.describe("staff tasks, the flows", () => {
           const moved = Object.entries(places).filter(([, seen]) => seen.length > 1);
           expect(moved, `${at}: these moved`).toEqual([]);
           expect(Object.keys(places).length, `${at}: people were watched`).toBeGreaterThan(2);
-          if (late === 0) expect(outline, `${at}: no outline`).toBe(false);
+          if (!late) expect(outline, `${at}: no outline`).toBe(false);
           if (phone) await page.getByRole("button", { name: "Done" }).click();
           await dialog.getByRole("button", { name: "Cancel" }).click();
           await expect(dialog).toBeHidden();
@@ -1691,6 +1698,8 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       expect(await page.evaluate(() => history.length)).toBe(entries + 1);
       await summary.click();
       await expect(rows).toHaveCount(0);
+      // What stood below glides back up: the form's height once it stands.
+      await animationsSettled(page);
       expect(await dialog.evaluate((element) => element.scrollHeight)).toBe(closedHeight);
       await summary.click();
       await expect(rows).toHaveCount(3);

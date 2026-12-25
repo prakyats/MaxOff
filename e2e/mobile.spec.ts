@@ -1345,6 +1345,8 @@ test.describe("record screens meet the mobile standard (3.4)", () => {
     await page.waitForLoadState("networkidle");
     await page.locator('[data-slot="client-brand"] [data-slot="edit-record"]').click();
     await expect(page.getByLabel("Colour 2 hex", { exact: true })).toBeVisible();
+    // The fields under the one that opened glide to their place: measured where they stand.
+    await animationsSettled(page);
     await expectNoHorizontalScroll(page);
     await expectTouchTargets(page);
     await expectNoZoomOnFocus(page);
