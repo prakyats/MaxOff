@@ -260,6 +260,36 @@ describe("a folder of the source", () => {
     expect(b.store.listed.mock.calls.at(-1)).toEqual([LINK, FOLDER_STEP, [], true, 0]);
   });
 
+  it("the pasted one, just opened: asked again for a few seconds before it is called empty", async () => {
+    const day = (b: Bench) => {
+      const folder = b.google.folder("Day 1");
+      b.google.add({ name: "a.mov", parents: [folder.id] });
+      return folder;
+    };
+    const late = bench([]);
+    late.google.lag = 2;
+    late.store.next.mockResolvedValueOnce(list(day(late)));
+    await runCopier(late.deps);
+    expect(listed(late).map((item) => item.name)).toEqual(["a.mov"]);
+    expect(late.slept).toEqual([2_000, 3_000]);
+
+    // Longer than that: empty for now, and the database looks again by itself (pgTAP 212, 5a).
+    const later = bench([]);
+    later.google.lag = 100;
+    later.store.next.mockResolvedValueOnce(list(day(later)));
+    await runCopier(later.deps);
+    expect(later.slept).toEqual([2_000, 3_000, 5_000]);
+    expect(later.store.listed.mock.calls.at(-1)?.[2]).toEqual([]);
+
+    // One inside another may well be empty: not waited for.
+    const inside = bench([]);
+    const root = day(inside);
+    const empty = inside.google.folder("Empty", { parents: [root.id] });
+    inside.store.next.mockResolvedValueOnce(list(empty, root));
+    await runCopier(inside.deps);
+    expect(inside.slept).toEqual([]);
+  });
+
   it("takes what a stranger sees when Google lists nothing to the studio's account", async () => {
     const b = bench([]);
     const day = b.google.folder("Day 1");

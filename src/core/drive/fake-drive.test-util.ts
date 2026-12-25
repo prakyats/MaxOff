@@ -97,6 +97,8 @@ export class FakeDrive {
   onCall: ((call: FakeCall, count: number) => void) | null = null;
   /** How many items a page of a listing holds at most. */
   pageSize = 1000;
+  /** As Google right after a folder was opened: a stranger's next lists that come back empty. */
+  lag = 0;
   private next = 1;
 
   /** An id in Google's shape. */
@@ -310,6 +312,10 @@ export class FakeDrive {
         (name === undefined || item.name === name) &&
         (!marker || item.appProperties[marker[1] ?? ""] === marker[2]),
     );
+    if (this.lag > 0 && this.stranger(call)) {
+      this.lag -= 1;
+      return json(200, { files: [] });
+    }
     const size = Math.min(Number(call.query.get("pageSize") ?? 100), this.pageSize);
     const from = Number(call.query.get("pageToken") ?? 0);
     const page = found.slice(from, from + size);

@@ -32,7 +32,8 @@
  * `forget-session/:name` (Google loses every open session of a file of that name, as it does after
  * a week; review 3, B6), `fail/:n` (the next n chunk PUTs answer 503), `copy-fault/:json` (v5.5: the next `times`
  * copies are refused with `status`, `reason` and `message`, or with `drop` made and never answered), `used/:bytes`
- * (how full the Drive is), `damage/:name` (the next file of that name arrives with another checksum), `reset`.
+ * (how full the Drive is), `damage/:name` (the next file of that name arrives with another checksum), `lag/{id, looks,
+ * shows}` (a stranger's next lists of a folder that was just opened show only its first items), `reset`.
  *
  * Strict, as Google is (review 3): a chunk that is not the last must be a multiple of 256 KiB, the
  * `Content-Range` total must be the size the session was opened with, a chunk's body must be as
@@ -108,6 +109,9 @@ let fails = 0;
 /** v5.0 (owner 18 Dec): the next N file updates (trash, untrash, move) answer 500, as a Drive outage. */
 let patchFails = 0;
 let copyFault: CopyFault | null = null;
+/** A folder that was just opened: a stranger's next `looks` lists of it show only its first `shows` items. */
+type Lag = { id: string; looks: number; shows: number };
+let lag: Lag | null = null;
 /** Copies made, in order, by name; ids handed out so far. */
 let copied: string[] = [];
 let idsGiven = 0;
@@ -286,6 +290,7 @@ const server = createServer(async (req, res) => {
     fails = 0;
     patchFails = 0;
     copyFault = null;
+    lag = null;
     copied = [];
     usedBytes = 1_000_000_000_000;
     cancelled = [];
@@ -325,7 +330,7 @@ const server = createServer(async (req, res) => {
     });
   }
   const control =
-    /^\/__fake\/(add|change|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|damage|copy|copy-fault|used|fail|patch-fail)\/(.+)$/.exec(
+    /^\/__fake\/(add|change|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|damage|copy|copy-fault|lag|used|fail|patch-fail)\/(.+)$/.exec(
       path,
     );
   if (control) {
@@ -340,6 +345,7 @@ const server = createServer(async (req, res) => {
       files.set(change.id, { ...files.get(change.id)!, ...change });
     }
     if (what === "copy-fault") copyFault = JSON.parse(decodeURIComponent(arg!)) as CopyFault;
+    if (what === "lag") lag = JSON.parse(decodeURIComponent(arg!)) as Lag;
     if (what === "used") usedBytes = Number(arg);
     if (what === "remove") removed.add(arg!);
     if (what === "trash") {
@@ -430,7 +436,13 @@ const server = createServer(async (req, res) => {
         ? notFound(res, holder.id)
         : json(res, 200, { files: [] });
     }
-    const found =
+    const lags =
+      lag !== null &&
+      lag.id === parent &&
+      lag.looks > 0 &&
+      req.headers["x-goog-api-key"] !== undefined;
+    if (lags) lag!.looks -= 1;
+    const all =
       holder?.canList === false
         ? []
         : [...files.values()].filter(
@@ -442,6 +454,7 @@ const server = createServer(async (req, res) => {
               !removed.has(file.id) &&
               sees(req, file, true),
           );
+    const found = lags ? all.slice(0, lag!.shows) : all;
     const from = Number(url.searchParams.get("pageToken") ?? 0);
     const size = Number(url.searchParams.get("pageSize") ?? 100);
     return json(res, 200, {

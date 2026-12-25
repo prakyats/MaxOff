@@ -69,6 +69,8 @@ export const AT_ONCE = 3;
 export const LOOK_MS = 20_000;
 /** Google busy with a copy: the waits inside one run, doubling up to this. Then the whole studio rests. */
 const LONGEST_WAIT_MS = 32_000;
+/** Google opens a folder a moment before what is in it: the pasted one is asked again before it is called empty. */
+const EMPTY_WAITS_MS = [2_000, 3_000, 5_000];
 /** Ids for new files asked of Google at a time. */
 const IDS = 100;
 /** One more than a link may hold: its folder is not read further. */
@@ -326,8 +328,14 @@ class LinkRun {
    * empty to an account, with no error) is taken all the same.
    */
   private async list(item: string, folder: KeyedId, root: KeyedId): Promise<void> {
-    const { store, fetchImpl, apiKey } = this.deps;
-    const open = await strangerChildren(fetchImpl, apiKey, { folder, keys: [root], most: MOST });
+    const { store, fetchImpl, apiKey, sleep } = this.deps;
+    const seen = () => strangerChildren(fetchImpl, apiKey, { folder, keys: [root], most: MOST });
+    let open = await seen();
+    for (const wait of folder.id === root.id ? EMPTY_WAITS_MS : []) {
+      if (!(open instanceof Map) || open.size > 0 || this.timeIsUp(wait)) break;
+      await sleep(wait);
+      open = await seen();
+    }
     if (open === "too_many") return store.fails(this.link, "too_many");
     if (!open) {
       return folder.id === root.id

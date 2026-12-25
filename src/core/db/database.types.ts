@@ -1735,6 +1735,7 @@ export type Database = {
           drive_checked_at: string | null;
           drive_id: string | null;
           drive_name: string | null;
+          empty_since: string | null;
           failing_since: string | null;
           failures: number;
           files_copied: number;
@@ -1795,6 +1796,7 @@ export type Database = {
           drive_checked_at?: string | null;
           drive_id?: string | null;
           drive_name?: string | null;
+          empty_since?: string | null;
           failing_since?: string | null;
           failures?: number;
           files_copied?: number;
@@ -1855,6 +1857,7 @@ export type Database = {
           drive_checked_at?: string | null;
           drive_id?: string | null;
           drive_name?: string | null;
+          empty_since?: string | null;
           failing_since?: string | null;
           failures?: number;
           files_copied?: number;

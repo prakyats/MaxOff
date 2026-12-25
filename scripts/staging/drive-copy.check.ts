@@ -18,6 +18,8 @@
  *   another Google account. A link to something the connected account owns itself is refused. Left
  *   out: that part is skipped, and said to be.
  *
+ * A wrong answer is red, and the questions after it are asked all the same: one run answers them all.
+ *
  * Environment (the staging GitHub environment): SUPABASE_URL, SUPABASE_SECRET_KEY, and the Drive settings as the app
  * reads them (`core/drive/env.ts`), DRIVE_CHECK_ACCOUNT and DRIVE_CHECK_LINKS. The log is public, so nothing of the
  * Drive is printed: no address, name or id. The job masks the links' ids before this starts, a failure at Google is
@@ -38,6 +40,7 @@ import {
   strangerChildren,
   strangerItem,
   type KeyedId,
+  type SourceItem,
 } from "@/core/drive/copy";
 import {
   createFolder,
@@ -65,17 +68,27 @@ async function quietly<T>(what: string, call: Promise<T>): Promise<T> {
     throw error instanceof Said ? error : new Said(told(what, error));
   }
 }
-/** Google takes a moment until a change of sharing holds everywhere: asked every 2 seconds, for a minute at most. */
-async function holdsSoon(holds: () => Promise<boolean>): Promise<boolean> {
-  for (let i = 0; i < 30; i += 1) {
+/** Google takes a moment until a change of sharing holds everywhere: asked every 2 seconds, for a minute if not longer. */
+async function holdsSoon(holds: () => Promise<boolean>, seconds = 60): Promise<boolean> {
+  for (let i = 0; i < seconds / 2; i += 1) {
     if (await holds()) return true;
     await new Promise((resolve) => setTimeout(resolve, 2_000));
   }
   return holds();
 }
 
-/** One step of the check. */
-const step = (name: string, run: () => Promise<void>) => it(name, () => quietly(name, run()));
+/** The check's own folder is there, and the one its copies go into. */
+const placed = () => drive.copies !== "";
+
+/**
+ * One question to Google. A wrong answer is red and the others are asked all the same, so one run answers them all;
+ * a question whose folder or file was never made is skipped.
+ */
+const step = (name: string, run: () => Promise<void>, ready: () => boolean = () => true) =>
+  it(name, (context) => {
+    if (!ready()) context.skip("what it needs was not made");
+    return quietly(name, run());
+  });
 
 type Made = KeyedId & { md5: string; size: number };
 const drive = {
@@ -115,6 +128,26 @@ async function closeAgain(): Promise<void> {
   drive.shared = false;
 }
 
+/** A stranger's list of the open folder, or null: they can't look inside it. */
+async function openList(): Promise<Map<string, SourceItem> | null> {
+  const listed = await strangerChildren(fetch, drive.apiKey, {
+    folder: { id: drive.open, resourceKey: null },
+    most: 100,
+  });
+  return listed instanceof Map ? listed : null;
+}
+const WHOLE = "both";
+/** What of the check's own two is in that list, in numbers and kinds: never a name. */
+function openLook(listed: Map<string, SourceItem> | null): string {
+  if (listed === null) return "closed";
+  const names = [...listed.values()].map((item) => item.name);
+  const [folder, file] = [names.includes("inside"), names.includes("one.bin")];
+  const others = names.length - Number(folder) - Number(file);
+  const own =
+    folder && file ? WHOLE : folder ? "the folder only" : file ? "the file only" : "neither";
+  return others > 0 ? `${own}, and ${others} more` : own;
+}
+
 const id = async () => (await newFileIds(fetch, drive.token, 1))[0]!;
 
 describe("the connection", () => {
@@ -132,115 +165,153 @@ describe("the connection", () => {
     );
   });
 
-  step("works in the MaxOff folder", async () => {
-    sure(await folderUsable(fetch, drive.token, drive.root), "MaxOff's folder isn't usable.");
-    // Its id is chosen and kept before Google is asked: a run cancelled at any moment leaves nothing unknown behind.
-    const folder = await id();
-    remember({ folder });
-    drive.folder = folder;
-    await makeCopyFolder(fetch, drive.token, {
-      id: folder,
-      name: `MaxOff check ${formatFileStamp(systemClock())} (safe to delete)`,
-      parentId: drive.root,
-      marker: randomUUID(),
-    });
-    drive.copies = (
-      await createFolder(fetch, drive.token, { name: "copies", parentId: drive.folder })
-    ).id;
-    tell("The app in use sees MaxOff's folder and makes folders in it.");
-  });
+  step(
+    "works in the MaxOff folder",
+    async () => {
+      sure(await folderUsable(fetch, drive.token, drive.root), "MaxOff's folder isn't usable.");
+      // Its id is chosen and kept before Google is asked: a run cancelled at any moment leaves nothing unknown behind.
+      const folder = await id();
+      remember({ folder });
+      drive.folder = folder;
+      await makeCopyFolder(fetch, drive.token, {
+        id: folder,
+        name: `MaxOff check ${formatFileStamp(systemClock())} (safe to delete)`,
+        parentId: drive.root,
+        marker: randomUUID(),
+      });
+      drive.copies = (
+        await createFolder(fetch, drive.token, { name: "copies", parentId: drive.folder })
+      ).id;
+      tell("The app in use sees MaxOff's folder and makes folders in it.");
+    },
+    () => drive.token !== "",
+  );
 });
 
 describe("a stranger's look", () => {
-  step("sees what is shared with anyone, and nothing else", async () => {
-    drive.open = (
-      await createFolder(fetch, drive.token, { name: "open", parentId: drive.folder })
-    ).id;
-    const inside = await createFolder(fetch, drive.token, {
-      name: "inside",
-      parentId: drive.open,
-    });
-    files.one = await put("one.bin", drive.open, 300_000);
-    files.two = await put("two.bin", inside.id, 200_000);
-    files.closed = await put("closed.bin", drive.folder, 100_000);
-    remember({ folder: drive.folder, open: drive.open });
-    drive.shared = true;
-    await shareWithLink(fetch, drive.token, drive.open);
+  step(
+    "sees what is shared with anyone, and nothing else",
+    async () => {
+      drive.open = (
+        await createFolder(fetch, drive.token, { name: "open", parentId: drive.folder })
+      ).id;
+      const inside = await createFolder(fetch, drive.token, {
+        name: "inside",
+        parentId: drive.open,
+      });
+      files.one = await put("one.bin", drive.open, 300_000);
+      files.two = await put("two.bin", inside.id, 200_000);
+      files.closed = await put("closed.bin", drive.folder, 100_000);
+      remember({ folder: drive.folder, open: drive.open });
+      drive.shared = true;
+      await shareWithLink(fetch, drive.token, drive.open);
 
-    const open = { id: drive.open, resourceKey: null };
-    sure(
-      await holdsSoon(async () => {
-        const seen = await strangerItem(fetch, drive.apiKey, open);
-        return seen?.kind === "folder" && seen.canList;
-      }),
-      "A stranger doesn't see an open folder.",
-    );
-    const listed = await strangerChildren(fetch, drive.apiKey, {
-      folder: { id: drive.open, resourceKey: null },
-      most: 100,
-    });
-    if (!(listed instanceof Map)) throw new Said("A stranger can't look inside an open folder.");
-    const names = [...listed.values()].map((item) => item.name).sort();
-    sure(names.join() === "inside,one.bin", "A stranger's list of the open folder is another one.");
-    // What is shared with nobody, though the connected account sees it.
-    sure(
-      (await sourceItem(fetch, drive.token, files.closed)) !== null,
-      "The connected account doesn't see its own file.",
-    );
-    sure(
-      (await strangerItem(fetch, drive.apiKey, files.closed)) === null,
-      "A stranger sees a file that is shared with nobody.",
-    );
-    tell("With the key alone: the open folder and what is in it are seen, a closed file is not.");
-  });
+      const open = { id: drive.open, resourceKey: null };
+      sure(
+        await holdsSoon(async () => {
+          const seen = await strangerItem(fetch, drive.apiKey, open);
+          return seen?.kind === "folder" && seen.canList;
+        }),
+        "A stranger doesn't see an open folder.",
+      );
+      // The folder may be open before what is in it: how long that takes is said, for whoever taps Check again at once.
+      const opened = systemClock().getTime();
+      const looks: string[] = [];
+      const complete = await holdsSoon(async () => {
+        const look = openLook(await openList());
+        const after = Math.round((systemClock().getTime() - opened) / 1_000);
+        if (looks.at(-1)?.split(": ")[1] !== look) looks.push(`after ${after} s: ${look}`);
+        return look === WHOLE;
+      }, 90);
+      tell(
+        `What a stranger's list of the folder just opened shows, of a folder and a file: ${looks.join("; ")}.`,
+      );
+      sure(complete, "A stranger's list of the open folder is another one, also after 90 seconds.");
+      // What is shared with nobody, though the connected account sees it.
+      sure(
+        (await sourceItem(fetch, drive.token, files.closed)) !== null,
+        "The connected account doesn't see its own file.",
+      );
+      sure(
+        (await strangerItem(fetch, drive.apiKey, files.closed)) === null,
+        "A stranger sees a file that is shared with nobody.",
+      );
+      tell("With the key alone: the open folder and what is in it are seen, a closed file is not.");
+    },
+    placed,
+  );
 
-  step("tells what a folder shows when one in it is limited to some people", async () => {
-    drive.limited = (
-      await createFolder(fetch, drive.token, { name: "limited", parentId: drive.open })
-    ).id;
-    files.three = await put("three.bin", drive.limited, 100_000);
-    const refused = await driveCall(
-      fetch,
-      drive.token,
-      `/files/${encodeURIComponent(drive.limited)}?fields=id`,
-      {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ inheritedPermissionsDisabled: true }),
-      },
-    ).then(
-      () => null,
-      (error: Error) => error.message,
-    );
-    if (refused !== null) {
-      tell("NOT CHECKED: Google didn't let the check limit a folder; try it by hand on the walk.");
-      return;
-    }
-    sure(
-      await holdsSoon(async () => (await strangerItem(fetch, drive.apiKey, files.three!)) === null),
-      "A stranger sees a file in a limited folder.",
-    );
-    const listed = await strangerChildren(fetch, drive.apiKey, {
-      folder: { id: drive.open, resourceKey: null },
-      most: 100,
-    });
-    if (!(listed instanceof Map)) throw new Said("A stranger can't look inside an open folder.");
-    const shown = listed.get(drive.limited);
-    // Hidden, or shown and closed: the count of what isn't open to anyone comes from comparing the two lists.
-    sure(!shown?.canList, "A stranger can look inside a limited folder.");
-    tell(
-      `A limited folder is ${shown ? "shown to a stranger, closed" : "hidden from a stranger completely"}; what is in it can't be opened.`,
-    );
-  });
+  step(
+    "tells what a folder shows when one in it is limited to some people",
+    async () => {
+      drive.limited = (
+        await createFolder(fetch, drive.token, { name: "limited", parentId: drive.open })
+      ).id;
+      files.three = await put("three.bin", drive.limited, 100_000);
+      // Seen first: what a slow list doesn't show yet would pass for hidden.
+      sure(
+        await holdsSoon(
+          async () =>
+            (await openList())?.has(drive.limited) === true &&
+            (await strangerItem(fetch, drive.apiKey, files.three!)) !== null,
+          90,
+        ),
+        "A stranger doesn't see a folder that was just made in the open one.",
+      );
+      const refused = await driveCall(
+        fetch,
+        drive.token,
+        `/files/${encodeURIComponent(drive.limited)}?fields=id`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ inheritedPermissionsDisabled: true }),
+        },
+      ).then(
+        () => null,
+        (error: Error) => error.message,
+      );
+      if (refused !== null) {
+        tell(
+          "NOT CHECKED: Google didn't let the check limit a folder; try it by hand on the walk.",
+        );
+        return;
+      }
+      sure(
+        await holdsSoon(
+          async () => (await strangerItem(fetch, drive.apiKey, files.three!)) === null,
+        ),
+        "A stranger sees a file in a limited folder.",
+      );
+      // Hidden, or shown and closed: the count of what isn't open to anyone comes from comparing the two lists.
+      let shown: SourceItem | undefined;
+      sure(
+        await holdsSoon(async () => {
+          const listed = await openList();
+          shown = listed?.get(drive.limited);
+          return listed !== null && !shown?.canList;
+        }),
+        "A stranger can look inside a limited folder.",
+      );
+      tell(
+        `A limited folder is ${shown ? "shown to a stranger, closed" : "hidden from a stranger completely"}; what is in it can't be opened.`,
+      );
+    },
+    () => drive.shared,
+  );
 
-  step("ends when the folder is closed again", async () => {
-    await closeAgain();
-    sure(
-      await holdsSoon(async () => (await strangerItem(fetch, drive.apiKey, files.one!)) === null),
-      "A stranger still sees the folder that was closed.",
-    );
-    tell("Closed again: a stranger sees nothing of it.");
-  });
+  step(
+    "ends when the folder is closed again",
+    async () => {
+      await closeAgain();
+      sure(
+        await holdsSoon(async () => (await strangerItem(fetch, drive.apiKey, files.one!)) === null),
+        "A stranger still sees the folder that was closed.",
+      );
+      tell("Closed again: a stranger sees nothing of it.");
+    },
+    () => drive.shared,
+  );
 });
 
 /** The copy is there and is what its original is. */
@@ -262,59 +333,73 @@ describe("a copy on Google's side", () => {
       marker,
     });
 
-  step("has its checksum at once, and the same id again makes no second file", async () => {
-    const source = files.one!;
-    const target = await id();
-    const marker = randomUUID();
-    const made = await copy(source, target, marker);
-    if (made === "taken") throw new Said("A new id was taken already.");
-    sure(made.id === target, "The copy has another id than it was given.");
-    whole(made, { sizeBytes: source.size, md5: source.md5 });
-    sure((await copy(source, target, marker)) === "taken", "The same id made a second file.");
-    tell("A copy has its size and checksum in Google's first answer; the same id again: refused.");
-  });
+  step(
+    "has its checksum at once, and the same id again makes no second file",
+    async () => {
+      const source = files.one!;
+      const target = await id();
+      const marker = randomUUID();
+      const made = await copy(source, target, marker);
+      if (made === "taken") throw new Said("A new id was taken already.");
+      sure(made.id === target, "The copy has another id than it was given.");
+      whole(made, { sizeBytes: source.size, md5: source.md5 });
+      sure((await copy(source, target, marker)) === "taken", "The same id made a second file.");
+      tell(
+        "A copy has its size and checksum in Google's first answer; the same id again: refused.",
+      );
+    },
+    () => files.one !== undefined,
+  );
 
-  step("asked for twice at the same moment, makes one file", async () => {
-    files.big = await put("big.bin", drive.folder, BIG);
-    const source = files.big;
-    const target = await id();
-    const marker = randomUUID();
-    const answers = await Promise.allSettled([
-      copy(source, target, marker),
-      copy(source, target, marker),
-    ]);
-    const kinds = answers.map((one) =>
-      one.status === "rejected" ? "refused" : one.value === "taken" ? "taken" : "copied",
-    );
-    const there = await copiedFile(fetch, drive.token, target);
-    whole(there, { sizeBytes: source.size, md5: source.md5 });
-    // Google's search may be a few seconds behind; the marker finds the one copy, never two.
-    let marked = await copiesMarked(fetch, drive.token, { parentId: drive.copies, marker });
-    for (let i = 0; i < 10 && marked.length === 0; i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
-      marked = await copiesMarked(fetch, drive.token, { parentId: drive.copies, marker });
-    }
-    sure(marked.length === 1 && marked[0]!.id === target, `Google found ${marked.length} copies.`);
-    tell(`The same copy asked for twice at once: ${kinds.join(" and ")}; one file in Drive.`);
-  });
+  step(
+    "asked for twice at the same moment, makes one file",
+    async () => {
+      files.big = await put("big.bin", drive.folder, BIG);
+      const source = files.big;
+      const target = await id();
+      const marker = randomUUID();
+      const answers = await Promise.allSettled([
+        copy(source, target, marker),
+        copy(source, target, marker),
+      ]);
+      const kinds = answers.map((one) =>
+        one.status === "rejected" ? "refused" : one.value === "taken" ? "taken" : "copied",
+      );
+      const there = await copiedFile(fetch, drive.token, target);
+      whole(there, { sizeBytes: source.size, md5: source.md5 });
+      // Google's search may be a few seconds behind; the marker finds the one copy, never two.
+      let marked = await copiesMarked(fetch, drive.token, { parentId: drive.copies, marker });
+      for (let i = 0; i < 10 && marked.length === 0; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 3_000));
+        marked = await copiesMarked(fetch, drive.token, { parentId: drive.copies, marker });
+      }
+      sure(
+        marked.length === 1 && marked[0]!.id === target,
+        `Google found ${marked.length} copies.`,
+      );
+      tell(`The same copy asked for twice at once: ${kinds.join(" and ")}; one file in Drive.`);
+    },
+    placed,
+  );
 
-  step("makes a folder under a chosen id once", async () => {
-    const target = await id();
-    const folder = { id: target, name: "folder", parentId: drive.copies, marker: randomUUID() };
-    for (let time = 1; time <= 2; time += 1) {
-      const made = await makeCopyFolder(fetch, drive.token, folder);
-      sure(made.id === target, "The folder has another id than it was given.");
-    }
-    tell("A folder asked for twice under one id: one folder.");
-  });
+  step(
+    "makes a folder under a chosen id once",
+    async () => {
+      const target = await id();
+      const folder = { id: target, name: "folder", parentId: drive.copies, marker: randomUUID() };
+      for (let time = 1; time <= 2; time += 1) {
+        const made = await makeCopyFolder(fetch, drive.token, folder);
+        sure(made.id === target, "The folder has another id than it was given.");
+      }
+      tell("A folder asked for twice under one id: one folder.");
+    },
+    placed,
+  );
 });
 
 describe("somebody else's files", () => {
   const links = (process.env.DRIVE_CHECK_LINKS ?? "").split(/\s+/).filter(Boolean);
 
-  it.skipIf(links.length === 0)("are copied and checked", () =>
-    quietly("Somebody else's files", copyTheirs()),
-  );
   async function copyTheirs() {
     for (const [n, text] of links.entries()) {
       const link = readPastedLink(text);
@@ -366,9 +451,11 @@ describe("somebody else's files", () => {
     }
   }
 
-  it.runIf(links.length === 0)("are not checked: no links were given", () => {
-    tell("NOT CHECKED: files of another Google account (DRIVE_CHECK_LINKS isn't set).");
-  });
+  if (links.length > 0) step("are copied and checked", copyTheirs, placed);
+  else
+    it("are not checked: no links were given", () => {
+      tell("NOT CHECKED: files of another Google account (DRIVE_CHECK_LINKS isn't set).");
+    });
 });
 
 // Also when the check stopped halfway; a cancelled run is cleaned up by the job's last step (`drive-copy.clean.ts`).

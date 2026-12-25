@@ -7,7 +7,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(414);
+select plan(426);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -481,6 +481,46 @@ select is(pg_temp.lists('shut', 'shut', array[]::text[]), '0', 'and empty');
 select pg_temp.next('shut');
 select is((select row(state, problem)::text from pg_temp.l('shut')), row('failed', 'empty')::text, 'no files behind it is never "copied"');
 select pg_temp.lets_go('shut');
+-- 5a. A folder that looks empty is looked at again by itself (migration v55_empty_folder): Google opens a folder a
+-- moment before the files in it.
+select is((select row(next_at, empty_since)::text from pg_temp.l('shut')), row(now() + interval '1 minute', now())::text, 'an empty folder is looked at again a minute later');
+select is(pg_temp.told('crew2', 'drive_link_needs_you'), 1::bigint, 'and nobody is told that it is empty yet');
+select is(pg_temp.holds('shut'), false, 'not before its minute');
+savepoint empty_folder;
+update public.drive_links set next_at = now() where id = pg_temp.fx('shut');
+select is(pg_temp.holds('shut'), true, 'a minute later its turn has come');
+select is(pg_temp.next('shut') ->> 'do', 'look', 'it is looked at from the start');
+select pg_temp.reports('shut', 'looked', $$'{"kind": "folder", "name": "Now open"}'$$);
+savepoint still_empty;
+select pg_temp.lists('shut', 'shut', array[]::text[]);
+select pg_temp.next('shut');
+select is((select row(state, problem, next_at)::text from pg_temp.l('shut')), row('failed', 'empty', now() + interval '1 minute')::text, 'still empty: again in a minute');
+select pg_temp.lets_go('shut');
+update public.drive_links set empty_since = now() - interval '11 minutes', next_at = now() where id = pg_temp.fx('shut');
+select pg_temp.holds('shut');
+select pg_temp.next('shut');
+select pg_temp.reports('shut', 'looked', $$'{"kind": "folder", "name": "Now open"}'$$);
+select pg_temp.lists('shut', 'shut', array[]::text[]);
+select pg_temp.next('shut');
+select is((select row(next_at, empty_since)::text from pg_temp.l('shut')), row(now() + interval '1 day', now() - interval '11 minutes')::text, 'after ten minutes it is looked at daily');
+select is(pg_temp.told('crew2', 'drive_link_needs_you'), 2::bigint, 'and whoever pasted it is told');
+select is((select count(*) from public.notifications where kind = 'drive_link_needs_you' and recipient_id = pg_temp.fx('crew2')
+           and body = 'There are no files behind the link. MaxOff looks again every day.'), 1::bigint, 'in these words');
+select pg_temp.lets_go('shut');
+update public.drive_links set empty_since = now() - interval '7 days', next_at = now() where id = pg_temp.fx('shut');
+update public.drive_link_alerts set sent_at = now() - interval '6 days', answers = 'empty:2026-01-01' where link_id = pg_temp.fx('shut') and answers like 'empty:%';
+select pg_temp.holds('shut');
+select pg_temp.next('shut');
+select pg_temp.reports('shut', 'looked', $$'{"kind": "folder", "name": "Now open"}'$$);
+select pg_temp.lists('shut', 'shut', array[]::text[]);
+select pg_temp.next('shut');
+select is((select row(state, problem, next_at)::text from pg_temp.l('shut')), row('failed', 'empty', null::timestamptz)::text, 'after seven days nobody looks any more: Try again does');
+select is(pg_temp.told('crew2', 'drive_link_needs_you'), 2::bigint, 'and nothing more is said');
+rollback to savepoint still_empty;
+select pg_temp.lists('shut', 'shut', array['late.mov:file:10']);
+select pg_temp.next('shut');
+select is((select row(state, problem, files_total, empty_since)::text from pg_temp.l('shut')), row('ready', null::text, 1, null::timestamptz)::text, 'its file is seen now: counted, and ready');
+rollback to savepoint empty_folder;
 savepoint off_the_task;
 update public.task_assignees set removed_at = now() where task_id = pg_temp.fx('trouble') and member_id = pg_temp.fx('crew2');
 select is(app.drive_link_person(pg_temp.l('shut')), pg_temp.fx('crew'), 'somebody taken off the task isn''t told of it any more: the primary owner is');

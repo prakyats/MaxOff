@@ -14,8 +14,7 @@ export default defineConfig({
     environment: "node",
     // The job's last step runs the cleaning up alone.
     include: [`scripts/staging/drive-copy.${process.env.DRIVE_CHECK_STEP ?? "check"}.ts`],
-    // Each step builds on the one before it.
-    bail: 1,
+    // In one order; a step whose folder or file was never made skips itself, and the others still answer.
     fileParallelism: false,
     testTimeout: 180_000,
     hookTimeout: 180_000,
