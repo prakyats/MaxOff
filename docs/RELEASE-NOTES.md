@@ -6,7 +6,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ## Next: smooth movement (`smooth-motion`; its number comes with its tag)
 
-**Not released yet.** No migration, no new screen, no new permission, no new read. Nothing on any page has another place, size, word or colour than before.
+**Not released yet.** No migration, no new screen, no new permission, no new read. But for the laptop's side menu (below), nothing on any page has another place, size, word or colour than before.
 
 **What ships (the Owner's order of 24 Dec 2026):** what changes on the screen comes and goes softly instead of being swapped at once.
 
@@ -15,6 +15,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **Windows, panels, menus and questions** come in gently and leave faster than they came. A few that were simply gone on closing now fade.
 - **Inside a page:** Show all, the folds, a tab's plate, a line that leaves or comes: what stands below moves to its new place instead of jumping.
 - **A task's outline** no longer shows a tall chat that then shrinks, and carries the tapped task's name.
+
+- **The laptop's side menu** stands in the middle of its room: as much on the left of its lines as on their right, open and narrow (the Owner, 25 Dec 2026). Its line and the page stay where they were.
 
 ### What stays plain, on purpose
 Light and dark, the browser's own Back, a phone's back gesture, the first load, and everything for a person whose device asks for less motion.
