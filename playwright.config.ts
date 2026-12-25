@@ -37,8 +37,8 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
  * alone on their own runners and databases, one width each (ci.yml shards 13-15).
  * v4.0: Settings → Google Drive joins them for the same reason: the connection is one row per
  * organisation (`drive_account`), which its spec sets and clears; v5.0's hand-in spec sets it too.
- * v7.5: two-step sign-in's switch as well (`two-step.spec.ts`): on, every new sign-in of the Owner or an
- * Admin owes a code.
+ * v7.5: two-step sign-in as well (`two-step.spec.ts`): with the Owner's on, every new sign-in of the Owner the
+ * other files share owes a code.
  */
 // v3.2: the Owner's routine days fold only against set hours (today-routine.spec.ts). The calm Today
 // (today-calm.spec.ts, owner 22 Dec 2026) taps every row the three roles have, and the calm Approvals
@@ -134,6 +134,8 @@ const APP_SPEED_SPECS = /app-speed\.spec\.ts$/;
 const REPORTS_GLANCE_SPECS = /reports-glance\.spec\.ts$/;
 /** The calm Settings (owner 23 Dec 2026): its lines, rows and held emails at 375, 430 and 1280. */
 const SETTINGS_CALM_SPECS = /settings-calm\.spec\.ts$/;
+/** Me's Theme line, under a finger at both phone widths. */
+const ME_FOCUS_SPECS = /me-focus\.spec\.ts$/;
 
 /**
  * Web Push (5.2): the e2e server sends real, encrypted pushes to a fake push service the spec
@@ -351,6 +353,7 @@ export default defineConfig({
         REVENUE_DAILY_SPECS,
         SIDEBAR_RAIL_SPECS,
         SETTINGS_CALM_SPECS,
+        ME_FOCUS_SPECS,
       ],
       use: { ...devices["Pixel 5"], viewport: { width: 430, height: 932 } },
     },

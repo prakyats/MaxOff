@@ -10,7 +10,7 @@ import { useAction } from "@/core/ui/action/use-action";
 import { Button } from "@/core/ui/primitives/button";
 
 import { logout } from "../actions";
-import { ME_PATH, SET_PASSWORD_PATH, SIGN_IN_SETTINGS_PATH } from "../second-step-paths";
+import { ME_PATH, SET_PASSWORD_PATH } from "../second-step-paths";
 import { keyInFours } from "../second-step";
 import {
   type SecondStepSetup,
@@ -36,8 +36,8 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
 }
 
 /** The key, to paste into the app or to keep. Shown once it is asked for, so it can be typed or written down. */
-function TheKey({ secret, shown = false }: { secret: string; shown?: boolean }) {
-  const [asked, setAsked] = useState(shown);
+function TheKey({ secret }: { secret: string }) {
+  const [asked, setAsked] = useState(false);
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col items-stretch gap-2 md:items-start">
@@ -83,7 +83,6 @@ function AddToTheApp({
   owner: boolean;
   onRetry: (() => void) | null;
 }) {
-  const [cannotScan, setCannotScan] = useState(false);
   const tryAgain = onRetry ? (
     <Button type="button" variant="secondary" data-slot="second-step-retry" onClick={onRetry}>
       Try again
@@ -108,19 +107,7 @@ function AddToTheApp({
         ) : (
           (tryAgain ?? <div aria-hidden className="bg-muted size-44 rounded-md" />)
         )}
-        {owner || cannotScan ? (
-          setup ? (
-            <TheKey secret={setup.secret} shown={cannotScan} />
-          ) : null
-        ) : (
-          <button
-            type="button"
-            className="text-muted-foreground pressable underline underline-offset-4"
-            onClick={() => setCannotScan(true)}
-          >
-            Can&apos;t scan it?
-          </button>
-        )}
+        {setup ? <TheKey secret={setup.secret} /> : null}
       </div>
       <div className="flex flex-col gap-2 md:hidden">
         {setup ? (
@@ -145,9 +132,9 @@ function AddToTheApp({
 
 /**
  * The code at sign-in, and setting the authenticator app up (v7.5, ADR-0019): as few words as say what
- * to do. `why` is what the code is for: a sign-in that owes it, somebody turning two-step sign-in on (the
- * Owner from Settings, an Admin from Me: "Not now" goes back there), or a new password for somebody who has
- * an app set up.
+ * to do. `why` is what the code is for: a sign-in that owes it, somebody turning two-step sign-in on
+ * from Me ("Not now" goes back there, to `next` when it was a new joiner's), or a new password for somebody
+ * who has an app set up.
  * On success the action redirects, so only a refusal ever comes back.
  */
 export function SecondStepForm({
@@ -282,9 +269,9 @@ export function SecondStepForm({
           </p>
         ) : null}
         {why === "turn-on" ? (
-          // Replace: this screen is a one-time step and never stays under Settings or Me (§14.2 e).
+          // Replace: this screen is a one-time step and never stays under Me (§14.2 e).
           <Button asChild variant="ghost" className="w-full">
-            <Link href={owner ? SIGN_IN_SETTINGS_PATH : ME_PATH} replace>
+            <Link href={next ?? ME_PATH} replace>
               Not now
             </Link>
           </Button>

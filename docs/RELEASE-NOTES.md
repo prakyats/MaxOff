@@ -24,6 +24,46 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 Light and dark, the browser's own Back, a phone's back gesture, the first load, and everything for a person whose device asks for less motion.
 A second tap, a key or Back ends a movement at once: nobody waits for one.
 
+## v4.28.0: App speed on a day with many releases (`app-speed-seven-days`)
+
+**Not released yet.** One migration (it only adds the page's new read; the old one stays, so v4.27.0's page still works beside it). The Owner only.
+
+- **Reports, App speed no longer stays empty when several releases go out close together.** A screen that no release has 20
+  openings of yet shows the last 7 days, every version together, once those are 20. It says "In the last 7 days", or "last 7 days"
+  on its line beside screens with a release of their own.
+- **Such a time is never called faster or slower:** it mixes versions, so it can hide that the newest one is slower. As soon as a
+  release has its own 20 openings, that release's time is shown again, by itself.
+- Still never how often a screen was opened, and nothing with fewer than 20 openings.
+
+**The Crew and the Admins** notice nothing. **What happens by itself:** nothing.
+
+## v4.27.0: Two-step sign-in is each person's own (`two-step-own`)
+
+**Not released yet.** One expand-only migration, of functions only. No new screen, no new permission. Two-step sign-in is off
+for everybody until they turn it on themselves: the release changes nothing about how anybody signs in.
+
+### What everybody will notice (Owner, Admins, Crew)
+- **Me → Two-step sign-in** says On or Off, and is yours alone. On, each new sign-in asks for a code from an authenticator app
+  after your password; off again there, with a code. Nobody's choice changes anybody else's. When you turn it on, your other
+  devices ask you to sign in again.
+- **Help has one topic for it,** "Add a code to your sign-in", the same for everybody.
+- **Me → Theme:** the whole line opens Light, Dark and System, not the icon alone.
+
+### What the Owner will notice
+- **Settings → Sign-in is gone.** The one switch for the whole team has become each person's own line in Me. An old link to it opens Me.
+- **A person's page → ⋯ → Reset two-step sign-in** is there for Crew too, once they have set up a code.
+- **Turned off, your code goes,** as everybody's does: on again is a new set-up, with a new key to keep.
+- **A new role changes nothing about it:** an Admin made Crew keeps theirs.
+
+### What Admins will notice
+- You may turn it on whenever you like: it no longer waits for the Owner. The set-up says "Copy the key" on a laptop, as the Owner's
+  does, in place of "Can't scan it?".
+
+**What the Crew will notice:** one more line in Me, Two-step sign-in, and its topic in Help. It says Off, and asks for nothing until
+they turn it on.
+
+**After the release, on its own:** nothing.
+
 ## v4.26.0: Soft, the laptop's new look (`soft-main`)
 
 **Not released yet.** No migration, no new screen, no new permission. Every page of every role on a laptop.

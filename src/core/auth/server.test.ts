@@ -460,7 +460,7 @@ describe("a session whose own row does not come back", () => {
   it("was ended by Auth: signed out, through /auth/signout, which ends it here too", async () => {
     closed({ status: "ended", role: "owner", code: true });
     await expect(requireMember()).rejects.toMatchObject(goesTo("/auth/signout?reason=ended"));
-    await expect(endDeadSession()).resolves.toBe("/login");
+    await expect(endDeadSession()).resolves.toBe("/login?reason=ended");
     expect(signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 

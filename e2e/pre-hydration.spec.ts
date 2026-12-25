@@ -511,7 +511,9 @@ for (const role of ["staff", "admin"] as const) {
         const opener = page.locator(`[data-hold-tap^="${mark.split(":")[0]}"]:visible`).first();
         await expect(opener).toBeVisible();
         await expect(opener, "the tap lands before hydration").not.toHaveAttribute("data-live");
-        await opener.scrollIntoViewIfNeeded();
+        // Clear of what floats at the window's foot, as a person scrolls to it: Me's Sign out starts under the
+        // notifications bar in a low window, and a tap there is the bar's.
+        await opener.evaluate((element) => element.scrollIntoView({ block: "center" }));
         const box = await opener.boundingBox();
         if (!box) throw new Error("the opener is not on screen");
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

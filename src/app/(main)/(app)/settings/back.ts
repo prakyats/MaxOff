@@ -7,6 +7,3 @@ import type { BackOrigin } from "@/core/ui/composites/back-link";
 export const FROM_NOTIFICATIONS: readonly BackOrigin[] = [
   { path: "/settings/notifications", label: "Notifications" },
 ];
-
-/** Settings → Sign-in, which the Owner's "Two-step sign-in" in Me opens too: back returns to Me from there. */
-export const FROM_ME: readonly BackOrigin[] = [{ path: "/me", label: "Me" }];

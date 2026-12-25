@@ -32,9 +32,9 @@ describe("describeMemberActivity (PP-person-1)", () => {
   it("says what happened to two-step sign-in, once (v7.5)", () => {
     expect(text({ action: "second_step_on", actorId: "m" })).toBe("turned two-step sign-in on");
     expect(text({ action: "second_step_off", actorId: "m" })).toBe("turned two-step sign-in off");
-    // An Admin made Crew: the Owner's doing, on their row.
+    // The written step that turns it off for everybody.
     expect(text({ action: "second_step_off" })).toBe("turned their two-step sign-in off");
-    // Off for everybody already: what went is the app they had kept.
+    // Off already: what went is an app they had set up and never turned on.
     const kept = { old: { second_step_since: null }, action: "second_step_off" };
     expect(text(kept)).toBe("removed their code for two-step sign-in");
     expect(text({ ...kept, actorId: "m" })).toBe("removed their code for two-step sign-in");
@@ -42,7 +42,7 @@ describe("describeMemberActivity (PP-person-1)", () => {
     expect(text({ action: "second_step_recovered", actorId: null })).toBe(
       "turned two-step sign-in off, for a lost phone",
     );
-    // The Owner's switch also lands on the row of every Admin who chose it: nothing a reader of theirs needs.
+    // Written by hand, with no word of its own: nothing a reader needs.
     expect(text({ new: { second_step_since: "x" } })).toBeUndefined();
   });
   it("names what an edit changed, and a new role", () => {

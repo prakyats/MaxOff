@@ -630,7 +630,7 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
     role: "owner",
     path: "/reports/speed",
     marker: 'data-slot="loading-app-speed"',
-    hold: "/rest/v1/rpc/app_speed",
+    hold: "/rest/v1/rpc/app_speed_recent",
     fixture: "app speed",
     trace: {
       "the first screen": {
@@ -1164,23 +1164,6 @@ const LOADING_SCREENS: readonly LoadingScreen[] = [
       "the card": {
         held: '[data-slot="loading-drive"]',
         settled: '[data-slot="drive-connection"]',
-      },
-    },
-  },
-  // Settings → Sign-in (v7.5): one card, held by the page's own read (the shell's is session_early).
-  {
-    role: "owner",
-    path: "/settings/sign-in",
-    marker: 'data-slot="loading-state"',
-    hold: "/rest/v1/members",
-    trace: {
-      card: {
-        held: '[data-slot="loading-state"] > :first-child',
-        settled: '[data-slot="two-step"]',
-      },
-      button: {
-        held: '[data-slot="loading-state"] div > [data-slot="skeleton"]:last-child',
-        settled: '[data-slot="two-step-change"]',
       },
     },
   },

@@ -13,8 +13,8 @@ vi.mock("server-only", () => ({}));
 const log: string[] = [];
 const state = { current: { kind: "none" } as Record<string, unknown> };
 const signIn = { recorded: "admin" as string | null, status: null as unknown };
-/** The caller's own row: whether it is on for them, and whether an Admin may turn it on (the Owner has it on). */
-const own = { on: false, offered: true };
+/** The caller's own row: whether it is on for them. */
+const own = { on: false };
 type AuthError = { name?: string; code?: string; __isAuthError?: true; message?: string };
 const auth = {
   apps: [] as { id: string; factor_type: string; status: string; created_at: string }[],
@@ -78,7 +78,7 @@ vi.mock("./record-sign-in", () => ({
   landingFor: async (role: string, next?: string) => next ?? `/home-of-${role}`,
 }));
 vi.mock("./sign-in-status", () => ({
-  readOwnTwoStep: async () => ({ ...own }),
+  readOwnTwoStep: async () => own.on,
 }));
 
 const { startSecondStepSetup, turnOffTwoStep, verifySecondStep } =
@@ -95,7 +95,8 @@ const OLDEST_APP = { ...OLDER_APP, id: "oldest", created_at: at(1) };
 const WRONG: AuthError = { __isAuthError: true, code: "mfa_verification_failed", message: "x" };
 const GONE: AuthError = { __isAuthError: true, code: "mfa_factor_not_found", message: "x" };
 const member = (role: string) => ({ kind: "member", member: { id: "m", role } });
-const owed = (role = "admin") => ({ kind: "owed", userId: "m", role, code: true });
+const owed = (role: string = "admin") => ({ kind: "owed", userId: "m", role, code: true });
+const ROLES = ["owner", "admin", "staff"] as const;
 const goesTo = (path: string) => ({
   digest: expect.stringContaining(`;replace;${path};`) as string,
 });
@@ -104,7 +105,7 @@ beforeEach(() => {
   log.length = 0;
   state.current = { kind: "none" };
   signIn.recorded = "admin";
-  Object.assign(own, { on: false, offered: true });
+  own.on = false;
   Object.assign(auth, {
     apps: [APP],
     listError: null,
@@ -117,9 +118,9 @@ beforeEach(() => {
 });
 
 describe("setting the app up", () => {
-  it("is for a sign-in that owes a code, for the Owner, and for an Admin who may choose it", async () => {
+  it("is for a sign-in that owes a code, and for every member who turns it on", async () => {
     auth.apps = [];
-    for (const who of [owed(), owed("owner"), member("owner"), member("admin")]) {
+    for (const who of [...ROLES.map(owed), ...ROLES.map(member)]) {
       log.length = 0;
       state.current = who;
       await expect(startSecondStepSetup()).resolves.toEqual({
@@ -146,11 +147,8 @@ describe("setting the app up", () => {
     expect(new Set(auth.names).size).toBe(2);
   });
 
-  it("is refused to anybody else, and to an Admin while the Owner has it off", async () => {
-    own.offered = false;
+  it("is refused to anybody else", async () => {
     for (const [who, code] of [
-      [member("admin"), "INVALID_STATE"],
-      [member("staff"), "FORBIDDEN"],
       [{ kind: "none" }, "UNAUTHENTICATED"],
       [{ kind: "inactive", userId: "m" }, "UNAUTHENTICATED"],
     ] as const) {
@@ -167,11 +165,18 @@ describe("setting the app up", () => {
   });
 
   it("says plainly when apps are switched off for the project", async () => {
-    state.current = owed();
     auth.apps = [];
     auth.enrolError = { __isAuthError: true, code: "mfa_totp_enroll_not_enabled", message: "x" };
-    const result = await startSecondStepSetup();
-    expect(result.ok ? "" : result.error.message).toContain("switched off in Supabase");
+    for (const who of [owed, member]) {
+      for (const role of ROLES) {
+        state.current = who(role);
+        const result = await startSecondStepSetup();
+        const said = result.ok ? "" : result.error.message;
+        expect(said).toContain("switched off in Supabase");
+        // The Owner is not sent to the Owner.
+        expect(said.includes("Tell the Owner"), role).toBe(role !== "owner");
+      }
+    }
   });
 });
 
@@ -269,31 +274,36 @@ describe("the code", () => {
     expect(log).toEqual([]);
   });
 
-  it("turns two-step sign-in on, once it has passed: the Owner's switch, an Admin's own", async () => {
-    state.current = member("owner");
-    await expect(verifySecondStep({ code: "123456", turnOn: true })).rejects.toMatchObject(
-      goesTo("/settings/sign-in"),
-    );
-    expect(log).toEqual(["code 123456 for app", "second_step_switch(true)", "screens re-read"]);
-    log.length = 0;
-    state.current = member("admin");
-    await expect(verifySecondStep({ code: "123456", turnOn: true })).rejects.toMatchObject(
-      goesTo("/me"),
-    );
-    expect(log).toEqual(["code 123456 for app", "second_step_choose(true)", "screens re-read"]);
+  it("turns two-step sign-in on for them, once it has passed: every role the same, and back to Me", async () => {
+    for (const role of ROLES) {
+      log.length = 0;
+      state.current = member(role);
+      await expect(verifySecondStep({ code: "123456", turnOn: true })).rejects.toMatchObject(
+        goesTo("/me"),
+      );
+      expect(log).toEqual(["code 123456 for app", "second_step_choose(true)", "screens re-read"]);
+    }
   });
 
-  it("turns it on for nobody else, nor for an Admin while the Owner has it off, and asks for no code", async () => {
-    own.offered = false;
-    for (const [who, code] of [
-      [member("admin"), "INVALID_STATE"],
-      [member("staff"), "FORBIDDEN"],
-      [owed(), "FORBIDDEN"],
-      [owed("owner"), "FORBIDDEN"],
+  it("goes back to a new joiner's welcome when they left it for this, and to no other page", async () => {
+    state.current = member("staff");
+    for (const [next, back] of [
+      ["/me?welcome=1", "/me?welcome=1"],
+      ["/tasks", "/me"],
+      ["https://elsewhere.example/me", "/me"],
     ] as const) {
-      state.current = who;
+      await expect(
+        verifySecondStep({ code: "123456", turnOn: true, next }),
+        next,
+      ).rejects.toMatchObject(goesTo(back));
+    }
+  });
+
+  it("turns nothing on from a sign-in that still owes its code, and asks for none", async () => {
+    for (const role of ROLES) {
+      state.current = owed(role);
       await expect(verifySecondStep({ code: "123456", turnOn: true })).resolves.toMatchObject({
-        error: { code },
+        error: { code: "FORBIDDEN" },
       });
     }
     expect(log).toEqual([]);
@@ -307,7 +317,7 @@ describe("the code", () => {
     expect(log).toEqual(["code 123456 for app"]);
   });
 
-  it("records the sign-in of somebody whose code the Owner stopped asking for meanwhile", async () => {
+  it("records the sign-in when theirs is off by now and their app is still there", async () => {
     state.current = member("admin");
     await expect(
       verifySecondStep({ code: "123456", signIn: true, next: "/tasks" }),
@@ -315,7 +325,7 @@ describe("the code", () => {
     expect(log).toEqual(["code 123456 for app", "recorded"]);
   });
 
-  it("asks for none from somebody made Crew while they stood there: they go on", async () => {
+  it("asks for none from somebody who turned it off meanwhile, on another device: they go on", async () => {
     state.current = member("staff");
     signIn.recorded = "staff";
     auth.apps = [];
@@ -354,15 +364,12 @@ describe("the code", () => {
 });
 
 describe("turning it off", () => {
-  it("takes a code first: the Owner's switch, an Admin's own", async () => {
-    for (const [role, asked] of [
-      ["owner", "second_step_switch(false)"],
-      ["admin", "second_step_choose(false)"],
-    ] as const) {
+  it("takes a code first, and is theirs alone: every role the same", async () => {
+    for (const role of ROLES) {
       log.length = 0;
       state.current = member(role);
       await expect(turnOffTwoStep({ code: "123456" })).resolves.toEqual({ ok: true, data: null });
-      expect(log).toEqual(["code 123456 for app", asked, "screens re-read"]);
+      expect(log).toEqual(["code 123456 for app", "second_step_choose(false)", "screens re-read"]);
     }
   });
 
@@ -379,9 +386,9 @@ describe("turning it off", () => {
     expect(log).toHaveLength(1);
   });
 
-  it("changes nothing on a wrong one, or for anybody else", async () => {
+  it("changes nothing on a wrong one, or from a sign-in that owes its code", async () => {
     auth.codeError = { __isAuthError: true, code: "mfa_verification_failed", message: "x" };
-    for (const role of ["owner", "admin"]) {
+    for (const role of ROLES) {
       log.length = 0;
       state.current = member(role);
       await expect(turnOffTwoStep({ code: "123456" })).resolves.toMatchObject({
@@ -389,13 +396,10 @@ describe("turning it off", () => {
       });
       expect(log).toEqual(["code 123456 for app"]);
     }
-    for (const [who, code] of [
-      [member("staff"), "FORBIDDEN"],
-      [owed("owner"), "UNAUTHENTICATED"],
-    ] as const) {
-      state.current = who;
-      await expect(turnOffTwoStep({ code: "123456" })).resolves.toMatchObject({ error: { code } });
-    }
+    state.current = owed("owner");
+    await expect(turnOffTwoStep({ code: "123456" })).resolves.toMatchObject({
+      error: { code: "UNAUTHENTICATED" },
+    });
     expect(log).toHaveLength(1);
   });
 });

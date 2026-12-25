@@ -15,19 +15,17 @@ import {
   enterPassword,
   keyOnScreen,
   turnOnFromMe,
-  twoStepButton,
   twoStepLine,
-  twoStepStatus,
 } from "../two-step-screens";
 import { justLooking } from "./role";
 
 /**
- * v7.5, second part, walked on its branch preview as the walk's role (docs/handoff/phase-v75b.md): Me in
+ * v7.5, second part, walked on its branch preview as the walk's role (docs/handoff/two-step-own.md): Me in
  * its short form, Your information and the guide; and as the Owner, two-step sign-in from off to off, with
- * an Admin of the walk's own.
+ * a person of the walk's own, an Admin and then Crew.
  *
- * The switch is the whole team's, so the Owner's walk needs staging to itself. It ends as it began, passed or
- * failed: the switch off, the Owner without an authenticator app, its own Admin switched off. The report is
+ * It changes the test Owner's own sign-in, so no other walk of theirs runs beside it. It ends as it began, passed
+ * or failed: theirs off, without an authenticator app, its own person switched off. The report is
  * public, so no test ends on the set-up screen (each one's last screen is in it).
  */
 const ROLE = (process.env.WALK_ROLE ?? "owner") as ShellRole;
@@ -48,7 +46,7 @@ test("Me: a line each, the rest one tap in, and back closes it", async ({ page }
   await open(page, "/me");
   await expect(row(page, "me-leave-link")).toHaveCount(ROLE === "owner" ? 0 : 1);
   await expect(row(page, "me-work-link")).toHaveCount(ROLE === "owner" ? 0 : 1);
-  await expect(twoStepLine(page)).toHaveCount(ROLE === "staff" ? 0 : 1);
+  await expect(twoStepLine(page)).toBeVisible();
 
   await press(row(page, "me-identity"));
   const profile = page.getByRole("dialog", { name: "Your profile" });
@@ -84,12 +82,7 @@ test("Your information: five lines, each opens, and back returns to Me", async (
 
 test("the guide has the topics of this release", async ({ page }) => {
   await open(page, "/me/guide");
-  const own = {
-    owner: ["Ask for a code at sign-in"],
-    admin: ["Add a code to your sign-in"],
-    staff: [],
-  }[ROLE];
-  for (const topic of ["How MaxOff uses your information", ...own]) {
+  for (const topic of ["How MaxOff uses your information", "Add a code to your sign-in"]) {
     await page.locator('[data-slot="guide-search"]').fill(topic);
     await expect(page.locator("main").getByText(topic, { exact: true }).first()).toBeVisible();
   }
@@ -99,7 +92,10 @@ test("the guide has the topics of this release", async ({ page }) => {
 const ADMIN = { email: "walk-two-step@maxoff.invalid", name: "Walk Two-step" };
 
 test("two-step sign-in, from off to off", async ({ page, browser }, info) => {
-  test.skip(ROLE !== "owner", "the switch is the Owner's");
+  test.skip(
+    ROLE !== "owner",
+    "the reset is the Owner's, and the walk's own person is made by them",
+  );
   test.setTimeout(8 * 60_000);
   const press = pressOn(info);
   let password = randomBytes(18).toString("base64url");
@@ -116,6 +112,13 @@ test("two-step sign-in, from off to off", async ({ page, browser }, info) => {
       await service.auth.admin.mfa.deleteFactor({ id, userId });
     }
   };
+  // A walk that was stopped half way may have left theirs on: off first, as at the end.
+  const turnOff = (ids: string[]) =>
+    service.from("members").update({ second_step_since: null }).in("id", ids);
+  const { data: walked } = await service.from("members").select("id").eq("email", ADMIN.email);
+  const ours = [owner.id, ...(walked ?? []).map((person) => person.id as string)];
+  await turnOff(ours);
+  for (const id of ours) await removeApp(id);
   const adminId = await walkAdmin(service, owner, password);
   // Another device: the Admin's own browser, at the walk's size.
   const newDevice = async () => {
@@ -138,19 +141,13 @@ test("two-step sign-in, from off to off", async ({ page, browser }, info) => {
     // Off. "Not now" leaves it off.
     await meSays(page, "Off");
     await press(twoStepLine(page));
-    await expect(page).toHaveURL(/\/settings\/sign-in$/);
-    await expect(twoStepStatus(page)).toHaveText("· Off");
-    await page.screenshot({ path: info.outputPath("off.png") });
-    const ask = page.getByRole("dialog", { name: "Turn on two-step sign-in?" });
-    await press(twoStepButton(page));
-    await press(ask.getByRole("button", { name: "Set up my code" }));
     await codeScreen(page, "Set up two-step sign-in");
     await press(page.getByRole("link", { name: "Not now" }));
-    await expect(twoStepStatus(page)).toHaveText("· Off");
+    await expect(page).toHaveURL(/\/me$/);
+    await expect(twoStepLine(page)).toHaveText("Two-step sign-inOff");
 
     // The Owner's own code: a wrong one, then the right one, and it is on.
-    await press(twoStepButton(page));
-    await press(ask.getByRole("button", { name: "Set up my code" }));
+    await press(twoStepLine(page));
     await codeScreen(page, "Set up two-step sign-in");
     const ownerKey = await keyOnScreen(page, press);
     await codeBox(page).fill(wrongCodeFor(ownerKey));
@@ -158,9 +155,8 @@ test("two-step sign-in, from off to off", async ({ page, browser }, info) => {
     await expect(page.getByText("That code didn't work.")).toBeVisible();
     await codeBox(page).fill(codeFrom(ownerKey));
     await nextStep(page, "Turn on");
-    await expect(page).toHaveURL(/\/settings\/sign-in$/);
-    await expect(twoStepStatus(page)).toHaveText("· On");
-    await page.screenshot({ path: info.outputPath("on.png") });
+    await expect(page).toHaveURL(/\/me$/);
+    await expect(twoStepLine(page)).toHaveText("Two-step sign-inOn");
 
     // An Admin who was signed in carries on; one who chose nothing signs in as always.
     await before.goto("/tasks");
@@ -242,22 +238,19 @@ test("two-step sign-in, from off to off", async ({ page, browser }, info) => {
     await enterPassword(device, ADMIN.email, password, { press });
     await expect(device).toHaveURL(/\/today$/);
     await meSays(device, "Off");
-    await turnOnFromMe(device, press);
+    adminKey = await turnOnFromMe(device, press);
 
-    // The Owner turns it off, with a code: a password is enough for everybody.
-    await open(page, "/settings/sign-in");
-    await press(twoStepButton(page));
+    // The Owner turns theirs off, with a code: nobody else's changes.
+    await open(page, "/me");
+    await press(twoStepLine(page));
     const off = page.getByRole("dialog", { name: "Turn off two-step sign-in?" });
     await codeBox(page).fill(codeFrom(ownerKey));
     await press(off.getByRole("button", { name: "Turn off" }));
     await expect(off).toHaveCount(0);
-    await expect(twoStepStatus(page)).toHaveText("· Off");
-    await device.context().clearCookies();
-    await enterPassword(device, ADMIN.email, password, { press });
-    await expect(device).toHaveURL(/\/today$/);
+    await expect(twoStepLine(page)).toHaveText("Two-step sign-inOff");
+    await stepBackLanded(page);
 
-    // Made Crew, they are never asked again: the code they kept goes too.
-    expect(await appsOf(adminId)).toHaveLength(1);
+    // Made Crew: theirs stays on, and it asks before the day starts.
     await open(page, `/people/${adminId}`);
     await press(page.getByRole("button", { name: `Actions for ${ADMIN.name}` }));
     await press(page.getByRole("menuitem", { name: "Edit" }));
@@ -268,7 +261,13 @@ test("two-step sign-in, from off to off", async ({ page, browser }, info) => {
     await expect(change).toContainText(`from ${ROLE_LABELS.admin} to ${ROLE_LABELS.staff}.`);
     await press(change.getByRole("button", { name: "Save" }));
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
-    expect(await appsOf(adminId)).toHaveLength(0);
+    expect(await appsOf(adminId)).toHaveLength(1);
+    await device.context().clearCookies();
+    await enterPassword(device, ADMIN.email, password, { press });
+    await codeScreen(device, "Enter your code");
+    await codeBox(device).fill(codeFrom(adminKey));
+    await nextStep(device, "Continue");
+    await expect(device).toHaveURL(/\/my-day$/);
   } finally {
     // Every step on its own: one that fails must not keep the next from running.
     const left: string[] = [];
@@ -279,12 +278,8 @@ test("two-step sign-in, from off to off", async ({ page, browser }, info) => {
       );
       if (failed) left.push(name);
     };
-    await step("the switch", () =>
-      service
-        .from("members")
-        .update({ second_step_since: null })
-        .not("second_step_since", "is", null),
-    );
+    // These two alone: anybody else's is their own.
+    await step("their two-step sign-in", () => turnOff([owner.id, adminId]));
     await step("the Owner's authenticator", () => removeApp(owner.id));
     await step("the walk's Admin's authenticator", () => removeApp(adminId));
     await step("the walk's Admin", () =>

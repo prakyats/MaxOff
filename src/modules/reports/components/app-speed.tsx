@@ -13,6 +13,7 @@ import {
   daysLabel,
   firstDayWords,
   isSlow,
+  lineNote,
   msWords,
   sinceWords,
   SPEED_DAYS,
@@ -50,11 +51,13 @@ export function AppSpeedReport({ speed, today }: { speed: AppSpeed; today: ISODa
       <EmptyState
         icon={GaugeIcon}
         title="No timings yet"
-        description="Every release starts counting anew: the team’s phones send their times as MaxOff is put away. A screen shows here once it has been opened 20 times since a release."
+        description="The team’s phones send their times as MaxOff is put away. A screen shows here once it has been opened 20 times in the last 7 days."
       />
     );
   }
-  const scale = speedScale(all ? [all, ...screens] : screens);
+  const lines = all ? [all, ...screens] : screens;
+  const scale = speedScale(lines);
+  const mixed = lines.some(({ since }) => since !== null);
   return (
     <div className="flex flex-col gap-5" data-slot="app-speed">
       <div className="flex flex-col gap-1">
@@ -64,13 +67,13 @@ export function AppSpeedReport({ speed, today }: { speed: AppSpeed; today: ISODa
         <p className="text-muted-foreground text-sm">{speedAnswerSub(screens, all)}</p>
       </div>
       <ul className={LIST} data-slot="speed-screens">
-        {[...(all ? [all] : []), ...screens].map((screen) => (
+        {lines.map((screen) => (
           <li key={screen.key}>
             <AppSpeedRow
               id={screen.key}
               name={screen.name}
               className={ROW}
-              row={<Row screen={screen} scale={scale} />}
+              row={<Row screen={screen} scale={scale} mixed={mixed} />}
             >
               <Panel screen={screen} today={today} />
             </AppSpeedRow>
@@ -82,16 +85,16 @@ export function AppSpeedReport({ speed, today }: { speed: AppSpeed; today: ISODa
   );
 }
 
-function Row({ screen, scale }: { screen: SpeedScreen; scale: number }) {
+function Row({ screen, scale, mixed }: { screen: SpeedScreen; scale: number; mixed: boolean }) {
   const slow = isSlow(screen.ms);
-  const change = speedChange(screen);
+  const note = lineNote(screen, mixed);
   return (
     <>
       <span className={NAME_AND_TIMES}>
         <span className="min-w-0 font-medium">{screen.name}</span>
-        <span className="text-muted-foreground hidden text-right md:block">{change}</span>
+        <span className="text-muted-foreground hidden text-right md:block">{note}</span>
         <span className="ml-auto text-right">
-          {change ? <span className="text-muted-foreground mr-3 md:hidden">{change} </span> : null}
+          {note ? <span className="text-muted-foreground mr-3 md:hidden">{note} </span> : null}
           <Time ms={screen.ms} />
         </span>
       </span>
@@ -149,16 +152,18 @@ function Panel({ screen, today }: { screen: SpeedScreen; today: ISODate }) {
         <Fact label={sinceWords(screen.since, today)}>
           <Time ms={screen.ms} />
         </Fact>
-        <Fact label={beforeWords(screen.since, today)}>
-          {screen.before === null ? (
-            <span className="text-muted-foreground">nothing to compare with yet</span>
-          ) : (
-            <>
-              {msWords(screen.before)}
-              <span className="text-muted-foreground"> · now {change}</span>
-            </>
-          )}
-        </Fact>
+        {screen.since === null ? null : (
+          <Fact label={beforeWords(screen.since, today)}>
+            {screen.before === null ? (
+              <span className="text-muted-foreground">nothing to compare with yet</span>
+            ) : (
+              <>
+                {msWords(screen.before)}
+                <span className="text-muted-foreground"> · now {change}</span>
+              </>
+            )}
+          </Fact>
+        )}
         <Fact label="Limit">{msWords(SPEED_LIMIT_MS)}</Fact>
       </dl>
       <section aria-label={`The last ${SPEED_DAYS} days`}>

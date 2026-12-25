@@ -254,10 +254,10 @@ insert into app_internal values
   ('upload_files_place'),
   -- v7.5: the limits on write, trigger functions nobody calls (migration v75_write_limits, pgTAP 202)
   ('write_texts'), ('write_dates'), ('write_comment_pace'),
-  -- v7.5: two-step sign-in's rule, read by the two helpers and sign_in_status() only, a new Admin's trigger, the
-  -- app that goes with an Admin's own off, and the Owner's written recovery (migration v75_two_step_switch, pgTAP
-  -- 207-208); and what the helpers ask when one of a member's two columns is set (migration v75_two_step_helpers)
-  ('signed_in_at'), ('sign_in_owed'), ('members_second_step'), ('second_step_app_gone'), ('second_step_recover'),
+  -- v7.5: two-step sign-in's rule, read by the two helpers and sign_in_status() only, a new person's trigger, the
+  -- app that goes with somebody's own off, and the two written steps (migrations v75_two_step_switch and
+  -- v75_two_step_own, pgTAP 207-208); and what the helpers ask when one of a member's two columns is set (migration v75_two_step_helpers)
+  ('signed_in_at'), ('sign_in_owed'), ('members_second_step'), ('second_step_app_gone'), ('second_step_recover'), ('second_step_all_off'),
   ('session_counts'),
   -- v5.5 (ADR-0020): the shared half of drive_connect_complete's two signatures, which run as its owner
   -- (migration drive_two_google_apps, pgTAP 211)
@@ -287,7 +287,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 231::bigint,
+             and p.proname in (select name from app_internal)), 232::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

@@ -20,7 +20,7 @@ const GROUPS: readonly { key: string; label: string; sections: readonly string[]
     label: "Company and working days",
     sections: ["company", "days-off", "thresholds"],
   },
-  { key: "team", label: "Team", sections: ["notifications", "job-titles", "sign-in"] },
+  { key: "team", label: "Team", sections: ["notifications", "job-titles"] },
   {
     key: "lists",
     label: "Lists, fields and templates",
@@ -84,7 +84,7 @@ export function settingsGroupsFor(
 /** The header line for the reader's role: the Owner's control centre, or an Admin's lists. */
 export function settingsDescription(role: ShellRole): string {
   return role === "owner"
-    ? "Everything configurable lives here: company, days off, thresholds, notifications, sign-in, lists, fields, templates and integrations."
+    ? "Everything configurable lives here: company, days off, thresholds, notifications, lists, fields, templates and integrations."
     : "The lists and templates you may edit, and who on your tasks can't be reached. Company settings, days off, thresholds and the team are the Owner's.";
 }
 

@@ -76,6 +76,9 @@ answered, counted by day, version and screen, kept 30 days, with nothing that sa
 §18.4, DATA-MODEL §9.z). It needs no key. The Owner's page for it is **Reports → App speed**
 (`/reports/speed`). A new screen that more than one person can open needs a name there (`SCREEN_NAMES`; a unit test asks for it). The two should agree on first answers: the same taps are behind both.
 
+**"In the last 7 days"** on a line or in its panel is every version of those days together, shown while no release has 20 openings
+of that screen. It can hide that the newest release is slower: never judge a release by it.
+
 **After a rollback** it goes on calling the higher number the newest release, until the fix's own version has 20 openings:
 judge a rollback in Sentry, version against version.
 

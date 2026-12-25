@@ -41,9 +41,9 @@ create temporary table api_public (name text primary key) on commit drop;
 insert into api_public values
   -- v7.5 Q6: a refusal counted against the caller (migration v75_access_refusals).
   ('access_refusal_note'),
-  -- v7.5: two-step sign-in (migration v75_two_step_switch): the caller's own sign-in, the Owner's switch and
-  -- reset, an Admin's own choice, and two fields of a member's row: one answers the Owner only, one an Admin on
-  -- their own.
+  -- v7.5: two-step sign-in (migrations v75_two_step_switch, v75_two_step_own): the caller's own sign-in, their own
+  -- choice (the Owner's by its old name too), the Owner's reset, and two fields of a member's row: one answers the
+  -- Owner only, one each person on their own.
   ('sign_in_status'), ('second_step_switch'), ('second_step_choose'), ('second_step_reset'), ('two_step_set_up'),
   ('two_step_offered'),
   -- v2.0.1 (main 0214c60, migration split_leave_days): a split leave request, the caller's own.
@@ -114,6 +114,8 @@ insert into api_public values
   -- Owner's three keys, first), and MaxOff's own count of how fast screens open: a member's phone adds to it, the
   -- Owner alone reads it (reports.all).
   ('month_saved_report'), ('app_speed_add'), ('app_speed'),
+  -- The same with the last 7 days (24 Dec 2026; reports.all).
+  ('app_speed_recent'),
   -- The calm Settings (read on 23 Dec 2026): the emails the daily limit held back, counts only, the Owner's
   -- (settings.manage); an Admin gets no row, Crew are refused.
   ('emails_held_back'),
@@ -154,8 +156,8 @@ insert into api_only values
   ('my_undated_deliverables'), ('report_my_admin_facts'), ('report_my_client_board'), ('upload_card'),
   ('upload_files_received'), ('upload_link_create'), ('upload_link_renew'), ('upload_link_secret'),
   ('upload_link_stop'), ('upload_uploader_erase_network'), ('upload_uploader_files'),
-  -- 23 Dec 2026 (asserted by pgTAP 233 and 234): the count of how fast screens open.
-  ('app_speed_add'), ('app_speed');
+  -- 23 and 24 Dec 2026 (asserted by pgTAP 233, 234 and 261): the count of how fast screens open.
+  ('app_speed_add'), ('app_speed'), ('app_speed_recent');
 
 select is(
   (select coalesce(array_agg(signature order by signature), '{}') from definer_fn

@@ -77,7 +77,7 @@ test.describe("as the Owner", () => {
       said(info, `App speed: ${await screens.count()} lines`);
       await press(info, screens.first());
       const panel = page.getByRole("dialog");
-      await expect(panel).toContainText("Since the release of");
+      await expect(panel).toContainText(/Since the release of|In the last (7|30) days/);
       await expect(panel).toContainText("The last 14 days");
       await animationsSettled(page);
       await expectNoHorizontalScroll(page);

@@ -30,7 +30,6 @@ export const SETTINGS_HEADERS = {
   jobTitles: same(
     "What people do, shown next to their name. A job title carries no permissions: roles do that.",
   ),
-  signIn: same("How the team signs in to MaxOff."),
   taskTypes: same(
     "The kinds of task offered when one is created, in this order, and what each asks for. An archived type stays on the tasks that have it.",
   ),

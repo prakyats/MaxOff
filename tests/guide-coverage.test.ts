@@ -30,6 +30,7 @@ const NOT_GUIDED: Record<string, string> = {
   "/open": "a redirect for notification links: it never draws a screen",
   "/me/guide": "the guide itself",
   "/settings/stage-presets": "a redirect to Settings → Templates (6b.6)",
+  "/settings/sign-in": "a redirect to Me: two-step sign-in is each person's own (24 Dec 2026)",
   "/clients/[id]/projects": "a redirect to the client's Work (the calm Clients, 23 Dec 2026)",
   "/clients/[id]/brand": "a redirect to the client's About (the calm Clients, 23 Dec 2026)",
 };

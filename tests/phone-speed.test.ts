@@ -29,6 +29,7 @@ describe("the timed screens", () => {
     "/clients/:id/activity",
     "/clients/:id/brand",
     "/clients/:id/projects",
+    "/settings/sign-in",
     "/settings/stage-presets",
   ];
   /** A page's gate when it has no `requirePermission` of its own: the shared one it calls. */
