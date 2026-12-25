@@ -101,7 +101,7 @@ Ready before it, in another Google account: a folder of about 20 photos and vide
 
 **On staging, before the owner's walk**
 1. The key: `GOOGLE_DRIVE_API_KEY` in GitHub → Environments → `staging`, made in the test app's project and limited to the Google Drive API. Preview → `staging-drive-secrets`, then Preview.
-2. Preview → `drive-copy-check`: what only the real Google can answer. It works only in a Drive of at most 20 GB, a test account's, or in the one its owner named in `DRIVE_CHECK_ACCOUNT` (a staging secret), so the studio's own can never be the one it writes to by mistake. There it makes one folder of its own and lists nothing else. With two or three links made in another Google account (`DRIVE_CHECK_LINKS`, a staging secret) it copies those too. Run it again more than 8 days after staging was connected.
+2. Preview → `drive-copy-check`: what only the real Google can answer. It works only in a Drive of at most 20 GB, a test account's, or in the one its owner named in `DRIVE_CHECK_ACCOUNT` (a staging secret), so the studio's own can never be the one it writes to by mistake. There it makes one folder of its own and lists nothing else. That folder goes to the trash at the end, also after a run that failed or was cancelled (the job's last step). With two or three links made in another Google account (`DRIVE_CHECK_LINKS`, a staging secret) it copies those too. Run it again more than 8 days after staging was connected.
 
 **On production:** the studio's own app must be connected first (above), then the key, made in that app's project. Without either, nobody is offered to paste; everything else works.
 
