@@ -5,7 +5,7 @@
  *
  * It works in a test account's Drive, or in the one its owner named (`check-account.ts`). There it makes one folder of
  * its own inside the MaxOff folder, with about 60 MB of random bytes, copies included, and puts that folder in Drive's
- * trash when it is done. Nothing else in that Drive is listed, opened or changed, and one folder in its own is open to
+ * trash when it is done (`check-clean-up.ts`), also when it was cancelled. Nothing else in that Drive is listed, opened or changed, and one folder in its own is open to
  * anyone with its link only while the stranger's look lasts.
  *
  * - The connection renews. Run it again more than 8 days after staging was connected: a Google app that is still
@@ -24,7 +24,6 @@
  * told by its status and reason alone (its words may hold a file's id), and values are compared, never shown.
  */
 import { randomBytes, randomUUID } from "node:crypto";
-import { appendFileSync } from "node:fs";
 
 import { afterAll, describe, it } from "vitest";
 
@@ -40,46 +39,23 @@ import {
   strangerItem,
   type KeyedId,
 } from "@/core/drive/copy";
-import { driveApp, readDriveEnv } from "@/core/drive/env";
 import {
-  about,
   createFolder,
   DRIVE_SCOPE,
-  DriveApiError,
   driveCall,
   folderUsable,
-  refreshAccess,
-  setTrashed,
   shareWithLink,
 } from "@/core/drive/google";
 import { readPastedLink } from "@/core/drive/pasted-link";
 import { openResumableSession } from "@/core/drive/resumable";
-import { decryptToken } from "@/core/drive/token-crypto";
 import { formatFileStamp, systemClock } from "@/core/time";
 
-import { refusedDrive } from "./check-account";
+import { cleanUp, closeToLink, type Made as MadeThere, Said, told } from "./check-clean-up";
+import { connect, remember, sure, tell } from "./drive-connection";
 
-/** Staging's Supabase project, the one this may read (or a rehearsal on this machine). */
-const STAGING_PROJECT_REF = "jcejebyjaqwcumyzrhge";
 const MB = 1_000_000;
 /** Big enough for two copies asked for at once to overlap; with its copy, most of what the check writes. */
 const BIG = 29 * MB;
-
-function env(name: string): string {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Said(`${name} is not set`);
-  return value;
-}
-
-/** One line for the run's summary: what was found, never an id, a name or an address. */
-function tell(line: string): void {
-  const summary = process.env.GITHUB_STEP_SUMMARY;
-  if (summary) appendFileSync(summary, `- ${line}\n`);
-  process.stdout.write(`${line}\n`);
-}
-
-/** What this file says itself: nothing of anybody's Drive in it. */
-class Said extends Error {}
 
 /** A failure is told by its status and reason alone. */
 async function quietly<T>(what: string, call: Promise<T>): Promise<T> {
@@ -89,16 +65,6 @@ async function quietly<T>(what: string, call: Promise<T>): Promise<T> {
     throw error instanceof Said ? error : new Said(told(what, error));
   }
 }
-const told = (what: string, error: unknown) =>
-  error instanceof DriveApiError
-    ? `${what}: Google answered ${error.status}${error.reason ? ` (${error.reason})` : ""}.`
-    : `${what}: no answer from Google, or not the one it always gives (${error instanceof Error ? error.name : "unknown"}).`;
-
-/** Compared, never shown: a failed `expect` prints both sides. */
-function sure(holds: boolean, otherwise: string): void {
-  if (!holds) throw new Said(otherwise);
-}
-
 /** Google takes a moment until a change of sharing holds everywhere: asked every 2 seconds, for a minute at most. */
 async function holdsSoon(holds: () => Promise<boolean>): Promise<boolean> {
   for (let i = 0; i < 30; i += 1) {
@@ -145,16 +111,7 @@ async function put(name: string, folderId: string, size: number): Promise<Made> 
 /** Nobody but the account sees the open folder any more. */
 async function closeAgain(): Promise<void> {
   if (!drive.shared) return;
-  const path = `/files/${encodeURIComponent(drive.open)}/permissions`;
-  const { permissions = [] } = await driveCall<{ permissions?: { id: string; type: string }[] }>(
-    fetch,
-    drive.token,
-    `${path}?fields=permissions(id,type)`,
-  );
-  for (const one of permissions.filter(({ type }) => type === "anyone"))
-    await driveCall(fetch, drive.token, `${path}/${encodeURIComponent(one.id)}`, {
-      method: "DELETE",
-    });
+  await closeToLink(fetch, drive.token, drive.open);
   drive.shared = false;
 }
 
@@ -162,68 +119,31 @@ const id = async () => (await newFileIds(fetch, drive.token, 1))[0]!;
 
 describe("the connection", () => {
   step("is staging's own, and renews", async () => {
-    const url = new URL(env("SUPABASE_URL"));
-    const here = url.hostname === "127.0.0.1" || url.hostname === "localhost";
-    sure(here || url.hostname === `${STAGING_PROJECT_REF}.supabase.co`, "Staging only.");
-
-    const key = env("SUPABASE_SECRET_KEY");
-    const answer = await fetch(
-      `${url.origin}/rest/v1/drive_account?state=eq.connected&select=refresh_token_encrypted,root_folder_id,oauth_app,connected_at`,
-      { headers: { apikey: key, authorization: `Bearer ${key}` } },
-    );
-    const rows = (await answer.json()) as {
-      refresh_token_encrypted: string;
-      root_folder_id: string;
-      oauth_app: string;
-      connected_at: string;
-    }[];
-    sure(answer.ok && rows.length === 1, "Staging has no connected Google Drive.");
-    const account = rows[0]!;
-    // Without it Google would put the check's folder at the top of that Drive.
-    sure(/^[\w-]{10,}$/.test(account.root_folder_id), "The connection has no MaxOff folder.");
-
-    const settings = readDriveEnv();
-    if (settings.mode === "off") throw new Said(settings.reason);
-    if (settings.apiKey === null) throw new Said("GOOGLE_DRIVE_API_KEY is not set, or not a key.");
-    drive.apiKey = settings.apiKey;
-    const app = driveApp(account.oauth_app);
-    const client = app && settings.apps[app];
-    if (!client) throw new Said("The settings of the app that made this connection aren't here.");
-
-    const now = systemClock();
-    const grant = await refreshAccess(
-      fetch,
-      {
-        refreshToken: await decryptToken(account.refresh_token_encrypted, settings.tokenKey),
-        client,
-      },
-      now,
-    );
-    // Asked before anything is made there: the studio's own account connected on staging by mistake stops here.
-    const refused = refusedDrive(
-      await about(fetch, grant.accessToken),
-      process.env.DRIVE_CHECK_ACCOUNT,
-    );
-    if (refused !== null) throw new Said(refused);
-    drive.token = grant.accessToken;
-    drive.root = account.root_folder_id;
-    const days = Math.floor((now.getTime() - Date.parse(account.connected_at)) / 86_400_000);
+    const { token, root, app, apiKey, scopes, connectedAt } = await connect();
+    if (apiKey === null) throw new Said("GOOGLE_DRIVE_API_KEY is not set, or not a key.");
+    Object.assign(drive, { token, root, apiKey });
+    const days = Math.floor((systemClock().getTime() - Date.parse(connectedAt)) / 86_400_000);
     tell(
       `Connected ${days} ${days === 1 ? "day" : "days"} ago through ${app === "personal" ? "the studio's own app" : "MaxOff's first app"}; it renews.`,
     );
     sure(
-      grant.scopes.includes(DRIVE_SCOPE),
+      scopes.includes(DRIVE_SCOPE),
       "The connection may not see the whole Drive, which copying other people's files needs.",
     );
   });
 
   step("works in the MaxOff folder", async () => {
     sure(await folderUsable(fetch, drive.token, drive.root), "MaxOff's folder isn't usable.");
-    const made = await createFolder(fetch, drive.token, {
+    // Its id is chosen and kept before Google is asked: a run cancelled at any moment leaves nothing unknown behind.
+    const folder = await id();
+    remember({ folder });
+    drive.folder = folder;
+    await makeCopyFolder(fetch, drive.token, {
+      id: folder,
       name: `MaxOff check ${formatFileStamp(systemClock())} (safe to delete)`,
       parentId: drive.root,
+      marker: randomUUID(),
     });
-    drive.folder = made.id;
     drive.copies = (
       await createFolder(fetch, drive.token, { name: "copies", parentId: drive.folder })
     ).id;
@@ -243,6 +163,7 @@ describe("a stranger's look", () => {
     files.one = await put("one.bin", drive.open, 300_000);
     files.two = await put("two.bin", inside.id, 200_000);
     files.closed = await put("closed.bin", drive.folder, 100_000);
+    remember({ folder: drive.folder, open: drive.open });
     drive.shared = true;
     await shareWithLink(fetch, drive.token, drive.open);
 
@@ -450,17 +371,10 @@ describe("somebody else's files", () => {
   });
 });
 
+// Also when the check stopped halfway; a cancelled run is cleaned up by the job's last step (`drive-copy.clean.ts`).
 afterAll(async () => {
   if (!drive.folder) return;
-  // Also when the check stopped halfway. One that can't be closed still goes to the trash.
-  const open = await closeAgain().then(
-    () => null,
-    (error: unknown) => told("The open folder stays open to anyone with its link", error),
-  );
-  await quietly(
-    "The check's folder isn't in the trash",
-    setTrashed(fetch, drive.token, { fileId: drive.folder, trashed: true }),
-  );
+  const made: MadeThere = { folder: drive.folder, open: drive.shared ? drive.open : undefined };
+  await cleanUp({ fetchImpl: fetch, token: drive.token }, made);
   tell("The check's folder is in that Drive's trash.");
-  if (open !== null) throw new Said(open);
-});
+}, 300_000);

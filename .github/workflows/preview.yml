@@ -763,6 +763,26 @@ jobs:
             echo "::add-mask::$id"
           done
           pnpm exec vitest run --config vitest.staging.config.ts --reporter=verbose
+      # Also after a run that failed or was cancelled: the one folder it made is closed and goes to the trash.
+      - name: Leave nothing behind
+        if: always()
+        env:
+          DRIVE_CHECK_STEP: clean
+          SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          DRIVE_TOKEN_KEY: ${{ secrets.DRIVE_TOKEN_KEY }}
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+          GOOGLE_PERSONAL_CLIENT_ID: ${{ secrets.GOOGLE_PERSONAL_CLIENT_ID }}
+          GOOGLE_PERSONAL_CLIENT_SECRET: ${{ secrets.GOOGLE_PERSONAL_CLIENT_SECRET }}
+          DRIVE_CHECK_ACCOUNT: ${{ secrets.DRIVE_CHECK_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "$RUNNER_TEMP/drive-copy-check.json" ]; then
+            echo "The check made nothing in that Drive."
+            exit 0
+          fi
+          pnpm exec vitest run --config vitest.staging.config.ts --reporter=verbose
 
   # v4.5 upload link end to end on staging (the upload unit; advisor 25 Nov 2026): the staging Owner
   # (the perf probe's magic-link sign-in) makes one test task of their own and taps Get upload
