@@ -15,6 +15,7 @@ import {
   serviceSelect,
   storageStateFor,
   USERS,
+  phoneLooks,
 } from "./helpers";
 import { istDate, wallClock } from "./run-state";
 
@@ -120,6 +121,7 @@ test("+ Another revision round names the next round after the deliverable's own,
   await hydrated(page);
   const sheet = await openItem(page, "Item 1");
   await sheet.getByRole("button", { name: "More for Item 1" }).click();
+  await phoneLooks(page);
   await page.getByRole("menuitem", { name: "Another revision round" }).click();
   await expect(page.getByText("Added Revision 2")).toBeVisible();
   await expect

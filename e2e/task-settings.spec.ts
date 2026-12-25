@@ -27,6 +27,7 @@ import {
   openMoreOptions,
   chooseTaskType,
   templatesTab,
+  phoneLooks,
 } from "./helpers";
 
 /**
@@ -580,6 +581,7 @@ test.describe("drag to reorder stages before saving (6b.18)", () => {
     await page.getByRole("menuitem", { name: "Move down" }).click();
     await expect.poll(() => stageValues(rows)).toEqual(["Stage 1", "Stage 3", "Stage 2"]);
 
+    await phoneLooks(page);
     await dialog.getByRole("button", { name: "Save template" }).click();
     await expect(dialog).toBeHidden();
     await expect

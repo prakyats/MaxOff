@@ -14,6 +14,7 @@ import {
   serviceUpdate,
   storageStateFor,
   USERS,
+  phoneLooks,
 } from "./helpers";
 import { todayIST } from "../src/core/time";
 
@@ -103,6 +104,7 @@ test.describe("the Owner", () => {
     await menu(page, name).click();
     await expect(page.getByRole("menuitem", { name: "Change who runs it" })).toBeVisible();
     await page.getByRole("menuitem", { name: "Activate" }).click();
+    await phoneLooks(page);
     await page.getByRole("button", { name: `Activate ${name}` }).click();
     await expect(page.locator('[data-slot="client-state-banner"]')).toHaveCount(0);
 

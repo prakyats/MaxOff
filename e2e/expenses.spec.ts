@@ -20,6 +20,7 @@ import {
   serviceSelect,
   signIn,
   USERS,
+  phoneLooks,
 } from "./helpers";
 
 /**
@@ -161,6 +162,7 @@ test('End day\'s "Any expenses to claim today?", and an Admin never sees a claim
   await dialog.getByLabel("Amount (₹)").fill("5");
   await dialog.getByRole("button", { name: "Done" }).click();
   const question = page.getByRole("alertdialog", { name: "Discard this claim?" });
+  await phoneLooks(page);
   await question.getByRole("button", { name: "Keep editing" }).click();
   await dialog.getByLabel("Amount (₹)").fill("");
   await dialog.getByRole("button", { name: "Done" }).click();
