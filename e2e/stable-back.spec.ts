@@ -68,6 +68,9 @@ for (const record of RECORDS) {
     page,
   }, info) => {
     const url = await record.url(page, info.project.name);
+    // This tab goes on fetching pages ahead, held back like the other one's: they took all six of the browser's
+    // connections to the test server, and the other tab never got its styles (run 51832162676, a blank page).
+    await page.goto("about:blank");
     const session = await ownSession(page, USERS.owner.email, USERS.owner.password);
 
     const fresh = await page.context().newPage();
