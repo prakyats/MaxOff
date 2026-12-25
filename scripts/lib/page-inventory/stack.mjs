@@ -1,6 +1,7 @@
 // Page inventory: the local stack's API, the seeded people and the dates the rows are made with.
 // **Local stack only:** anything else is refused.
 
+import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 
 /** @typedef {{ url: string, publishable: string, secret: string, jwt: string }} Stack `jwt`: what the local stack signs its tokens with */
@@ -47,6 +48,18 @@ function signed(/** @type {string} */ secret, /** @type {string} */ memberId) {
     exp: 4_102_444_800, // 2100: the local stack's own secret, signed for nothing else
   })}`;
   return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
+}
+
+/**
+ * The local database's scheduled jobs, on or off. Every five minutes they send alerts of their own: in one
+ * reading of a few the 20th alert was gone from a page that shows 20 (24 Dec 2026). A reset turns them on again.
+ * @param {boolean} on
+ */
+export function scheduledJobs(on) {
+  const sql = `select cron.alter_job(jobid, active := ${on}) from cron.job`;
+  execFileSync("pnpm", ["exec", "supabase", "db", "query", "--local", sql], {
+    stdio: ["ignore", "ignore", "pipe"],
+  });
 }
 
 /**
@@ -157,9 +170,11 @@ export function api(stack, memberId) {
  * @param {string} today
  */
 export function clockOf(today, at = now()) {
+  const step = 300_000;
+  const near = (/** @type {number} */ minutes) =>
+    Math.round((at.getTime() + minutes * 60_000) / step) * step;
   const iso = (/** @type {number} */ minutes, latest = "23:50") => {
-    const step = 300_000;
-    const wanted = Math.round((at.getTime() + minutes * 60_000) / step) * step;
+    const wanted = near(minutes);
     const first = Date.parse(istAt(today, "00:10"));
     const last = Date.parse(istAt(today, latest));
     return new Date(Math.min(Math.max(wanted, first), last)).toISOString();
@@ -167,5 +182,7 @@ export function clockOf(today, at = now()) {
   /** The same as an Indian clock says it: "18:35". */
   const clock = (/** @type {number} */ minutes, latest = "23:50") =>
     new Date(Date.parse(iso(minutes, latest)) + IST_MINUTES * 60_000).toISOString().slice(11, 16);
-  return { iso, clock };
+  /** So many minutes ago, last evening too: for what the app counts in minutes, not in days. */
+  const ago = (/** @type {number} */ minutes) => new Date(near(-minutes)).toISOString();
+  return { iso, clock, ago };
 }

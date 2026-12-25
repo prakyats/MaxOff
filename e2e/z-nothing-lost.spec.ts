@@ -9,7 +9,7 @@ import { namesOf } from "../scripts/lib/page-inventory/names.mjs";
 import { openerCheck, provedOpeners } from "../scripts/lib/page-inventory/openers.mjs";
 import { inMotion, KEPT, pagesFor, ROLES, WIDTHS } from "../scripts/lib/page-inventory/routes.mjs";
 import { makeRows } from "../scripts/lib/page-inventory/rows.mjs";
-import { istDay, now as clock } from "../scripts/lib/page-inventory/stack.mjs";
+import { istDay, now as clock, scheduledJobs } from "../scripts/lib/page-inventory/stack.mjs";
 import { makeStudio } from "../scripts/lib/page-inventory/studio.mjs";
 import { approvedRemovals, fromText, toText } from "../scripts/lib/page-inventory/text.mjs";
 import { startWalk } from "../scripts/lib/page-inventory/walk.mjs";
@@ -59,10 +59,12 @@ function localSecret(): string {
 test.afterAll(async () => {
   for (const { walk } of readers) await walk.close();
   await unlock();
+  scheduledJobs(true);
 });
 
 test("a studio of its own, and its people signed in", async ({ browser, baseURL }) => {
   const app = baseURL ?? "";
+  scheduledJobs(false);
   const studio = await makeStudio({
     url: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
     publishable: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
@@ -95,9 +97,9 @@ test("a studio of its own, and its people signed in", async ({ browser, baseURL 
         canOpen,
         tabs: 1,
         follow: false,
-        // Of what a press opens only the menus: the whole comparison opens the rest.
+        // Of what a press opens only the menus, one for each kind of line: the whole comparison opens the rest.
         menus: true,
-        kinds: 1,
+        kinds: Infinity,
         deepest: 1,
         // Half a test's time: a page that gets stuck is named, and the others are still read.
         within: 15_000,
@@ -130,10 +132,13 @@ test("nothing is gone without the owner's yes", () => {
   const later: string[] = [];
   const moving = inMotion(istDay(), new Date(clock().getTime() + 330 * 60_000).getUTCHours());
   const removals = approvedRemovals(readFileSync(APPROVED, "utf8"));
+  // What the reading left closed, so nobody takes it for read.
+  const closed: string[] = [];
   for (const { role, walk } of readers) {
     const who = LABELS[role];
     // A page this role is sent away from is on no list; once it was on one, it is gone.
-    const { warnings } = walk.found();
+    const { warnings, notOpened } = walk.found();
+    closed.push(...notOpened.map((what) => `${who}, ${what}`));
     wrong.push(
       ...warnings
         .filter((warning) => !warning.includes(": answered with /"))
@@ -181,6 +186,11 @@ test("nothing is gone without the owner's yes", () => {
       ]);
     }
   }
+  // A menu or a folded part the source does not prove safe to press: said in the run's own words.
+  if (closed.length > 0)
+    process.stdout.write(
+      `\nNot opened, so not read:\n${closed.map((what) => `  ${what}\n`).join("")}`,
+    );
   if (later.length > 0)
     test.info().annotations.push({
       type: "not judged at this hour or on this day of the month",

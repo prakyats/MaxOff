@@ -86,8 +86,9 @@ into the same folder.
 - What a button opens that the source does not prove safe: it is listed, not opened (`notOpened`).
 - What a question says once the server has answered it through an action: "Delete Travel?" stays at "Checking…", because
   the lock stops the asking.
-- Only four of the same kind are opened: a month's days, the rows of one list. What a task's Chat and History say is read
-  on three of its states.
+- Of the same button on many lines (a month's days, the rows of one list) six kinds of line are opened. The table names
+  what is left closed, under "Buttons the tool did not open". What a task's Chat and History say is read on three of its
+  states. A part that is folded away is always opened: behind each is a text of its own.
 - A state no row has, and other months than this and the last.
 - The signed-out pages and the client's upload page.
 
@@ -108,15 +109,22 @@ files anybody can read, `owner`, `admin` and `crew` at 1280 and 375 px.
   a client and a project the states whose buttons differ most (`KEPT` in `routes.mjs`). Each is loaded once and read at
   both widths. The pages that open on this month are opened on last month or the last seven weeks, because on the 1st this
   month says almost nothing.
-- **When a page is told about, not judged** (`inMotion` in `routes.mjs`): in the first and last five days of a month the ten
-  pages that say how this month goes (a client, a project, a person, the calendar and the Owner's reports: nothing is stuck
-  yet on the 1st), and from nine in the evening to six in the morning, India, the twelve that say how the day goes (Today,
-  My Day, Tasks, Approvals…: at half past midnight nothing can be two hours late). What differs there stands in the run's
-  notes, their part of the files stays as it was, and the first run after that judges them again. Every other page is
-  judged always. Whoever changes one of these pages in those days looks at the notes, and runs `pnpm inventory` once more
-  when the days are over.
-- **What it opens:** the ⋯ menus, one of each kind a page, and every part of a page that is folded away, all of them at
-  once at each width (in the files: “what is folded away”). It takes about two minutes on two processors.
+- **When a page is told about, not judged** (`inMotion` in `routes.mjs`): in the first and last five days of a month the
+  ten pages that say how this month goes (a client, a person, the calendar and the Owner's reports: nothing is stuck yet
+  on the 1st) and the two of a project, those from seven days before the next month (it may be started then); and from
+  nine in the evening to six in the morning, India, the twelve that say how the day goes (Today, My Day, Tasks,
+  Approvals…: at half past midnight nothing can be two hours late). What differs there stands in the run's notes, their
+  part of the files stays as it was, and the first run after that judges them again. Every other page is judged always.
+  Whoever changes one of these pages in those days looks at the notes, and runs `pnpm inventory` once more when the days
+  are over.
+- **What it opens:** the ⋯ menus, one for each kind of line, and every part of a page that is folded away, also inside
+  another one (in the files: “what is folded away”). None is left out for being like the others. One that the source does
+  not prove safe to press stays closed, and the run says so in its own words ("Not opened, so not read"). It takes about
+  two minutes on two processors.
+- **What it keeps out of the lists:** the build's own name ("Version <build>") and all data. The database's scheduled jobs
+  are off while it reads, since they send alerts every five minutes; they are on again afterwards.
+- **A few lines change with the weekday alone:** "Launch film master" and "Lamp reel four" stand under "This week" or
+  "Later". The test takes both; in a diff they mean nothing.
 - **What it leaves to the whole comparison:** what stands behind every other button (sheets, dialogs, tabs, pickers);
   the other states of a task (new, late, on hold, sent back, cancelled…), of a client and of a project; the empty pages and
   the other days (scenes); other counts and fewer rows. So a big change of a screen still gets `scripts/page-inventory.sh`.

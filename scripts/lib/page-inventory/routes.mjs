@@ -177,9 +177,7 @@ export const KEPT = [
 const BY_THE_MONTH = [
   "/calendar",
   "/clients/:client",
-  "/clients/:client/projects/:project",
   "/clients/:clientOwn",
-  "/clients/:clientOwn/projects/:projectOwn",
   "/people/:staff",
   "/reports",
   "/reports/stages",
@@ -187,6 +185,14 @@ const BY_THE_MONTH = [
   "/reports/end-of-day",
   "/reports/revenue",
   "/reports/close/:lastMonth",
+];
+/**
+ * These as well, and from seven days before the next month: it may be started then (`cycle_start_next`), and the
+ * page asks what to carry over to it.
+ */
+const BY_THE_NEXT_MONTH = [
+  "/clients/:client/projects/:project",
+  "/clients/:clientOwn/projects/:projectOwn",
 ];
 /** What these say follows the working day: at half past midnight nothing can be two hours late. */
 const BY_THE_DAY = [
@@ -206,7 +212,7 @@ const BY_THE_DAY = [
 
 /**
  * The pages the permanent test only tells about now, and does not judge: in the first and last five days
- * of a month, and from nine in the evening to six in the morning (India). Every other page is judged always.
+ * of a month (a project's in its last seven), and from nine in the evening to six in the morning (India). Every other page is judged always.
  * @param {string} day "2026-12-24"
  * @param {number} hour 0 to 23
  * @returns {(page: string) => boolean}
@@ -216,6 +222,7 @@ export function inMotion(day, hour) {
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const pages = new Set([
     ...(date <= 5 || date > days - 5 ? BY_THE_MONTH : []),
+    ...(date <= 5 || date > days - 7 ? BY_THE_NEXT_MONTH : []),
     ...(hour >= 21 || hour < 6 ? BY_THE_DAY : []),
   ]);
   return (page) => pages.has(page.split(/[ ?]/)[0] ?? "");

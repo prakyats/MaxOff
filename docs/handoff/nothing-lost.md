@@ -21,22 +21,42 @@ other way … don't remove anything explicitly without asking me." A test tool; 
   that a lock that passes on reads only.
 - **It waits for the page's own work** (timers up to half a second, requests, scripts, steps back), never for a fixed time.
 - **The permanent test is the small one.** Each page is loaded once and read at both widths, and only its ⋯ menus and
-  the parts folded away are opened: two minutes on two processors. What stands behind every other button is the big comparison's.
+  the parts folded away are opened, all of them: two minutes on two processors. What stands behind every other button is
+  the big comparison's.
 - **Its lists hold on any day and at any hour.** Pages that open on this month are opened on last month (or the last seven
   weeks), with rows of every kind there: on the 1st this month says almost nothing. What still follows the month's turn or
-  the night is told, not judged (`inMotion`). Tried with the stack's clock moved to ten days and hours, every weekday
-  among them: the lists are the same.
+  the night is told, not judged (`inMotion`).
 
-## State (24 Dec 2026, evening)
-- On main `b0c56c0b4` (v4.26.0, the Soft look), its lists written there: against v4.25.0 only the guide's words differ.
-- Tried with the stack's clock moved to 26 other days and hours, 26 Nov to 31 Jan, every weekday, the 1st and the 31st among
-  them: the same lists (25 of them on v4.25.0, 31 Jan on v4.26.0).
+## State (25 Dec 2026, night)
+- On main `b0c56c0b4` (v4.26.0, the Soft look), its lists written there. **Goes in first on 25 Dec** (advisor), so every
+  release after it is held by it. The next one, two-step sign-in as each person's own, takes `/settings/sign-in` out of
+  `PAGES` and writes its own lists.
+- **Mended that night**, found by the two-step session on the first heads:
+  - Every part that is folded away is read, also inside another one. Before, four of a kind: 58 of the Owner's 129 Help
+    topics stood in the lists. Every kind of ⋯ menu as well ("Copy invite link", "Reactivate").
+    None is skipped for its name ("Save…", "Install…"); a unit test holds that every topic of Help is in the lists.
+  - The rows hold at any hour: the Stay until was refused from 20:45, the shoot no longer ended after the working day from
+    20:48, an upload that had stopped was not "Stuck" until 00:25.
+  - A project's page is told, not judged, from seven days before the next month ("Start January", and what to carry over).
+  - The build's own name is kept out ("Version <build>"), and the scheduled jobs are off while the test reads: every five
+    minutes they send the Owner alerts, and the 20th, "A wedding", fell off the page.
+  - Tried for the months ahead: a lone "May" or "Mar" is a month too, and a line about somebody that leaves one list is no
+    longer taken for another line about them.
+- **Tried** with the stack's clock moved to 27 days and hours: every month from January to December, every weekday, 25, 26
+  and 31 December, 1 and 25 January, and 00:20, 20:50, 22:43 and 23:40. The last five Help topics came after that: four.
+- **As CI runs it:** shard 15 from its sign-ins to its end, the jobs on, a pull request's build name, this test last: green.
+  Two-step sign-in's own specs could not run there: a code needs the real clock, and the stack's was moved to daytime.
+- **From 23:50 to midnight it does not hold:** today's deadlines pass one by one then. A run in CI takes 11 to 15
+  minutes and none starts between 23:29 and 00:01 (`scripts/wait-for-ist-day.mjs`), so it is done before.
 - `pnpm check` green on v4.26.0.
-- Every version of the release line was read with the whole comparison, laptop and phone: nothing gone without the owner's yes.
+- `e2e/windows-at-once.spec.ts` on this branch: main's own red from the 25th of a month (the menu's "Start January"), mended
+  by the smooth-motion session, taken in here because this branch is merged first.
+- `e2e/lost-answer.spec.ts` likewise: the first run of #276 was red there alone, from the same date. On a phone the
+  question about the next month pushes a line under two messages; the test now waits until they have gone.
+- Every version of the release line was read with the whole comparison, laptop and phone: nothing gone without the owner's
+  yes. Those readings opened six of Help's topics a section; from the source, none of its topics or links has gone since
+  v4.10.3, and the six topics that became much shorter follow their redesigned screens.
 - The line in CLAUDE.md's Definition of Done: the owner's yes of 24 Dec 2026 ("Yes to all three", point 3, through the advisor).
-- **Goes in as the second small release of 25 Dec**, behind two-step sign-in as each person's own (advisor). On that head:
-  merge `main`, take `/settings/sign-in` out of `PAGES` (that release removes the page), `pnpm db:reset && pnpm inventory`,
-  look at the difference, `pnpm db:reset`, `pnpm check`, then ask for the push.
 - Any merge of `main` that changes a screen: `pnpm db:reset && pnpm inventory`, look at the difference, commit it,
   `pnpm db:reset`.
 

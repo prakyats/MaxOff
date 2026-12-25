@@ -192,6 +192,11 @@ test.describe("a project's forms and buttons, as its Admin", () => {
       await expect(sheet).toBeHidden();
       await expectPageOnTop(page);
 
+      // The two messages lie over the foot of a phone's screen and go by themselves; a pointer on one would
+      // hold it there. In a month's last week the page asks about the next month, and Reel B stands under them.
+      await page.mouse.move(0, 0);
+      await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+
       // A change that would be made twice: the answer lost on the way back offers no Retry.
       await page.getByRole("button", { name: "Select", exact: true }).click();
       await page.getByRole("checkbox", { name: "Select Reel A, new cut" }).click();

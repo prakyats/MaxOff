@@ -41,7 +41,7 @@ import { watchWork } from "./work.mjs";
 
 /** Presses one page may take, and how deep: a sheet, a menu in it, a dialog from that menu. */
 const MOST_PRESSES = 250;
-/** The same control under names that are data (a month's days, the guide's topics): so many are opened. */
+/** The same control under names that are data (a month's days): so many are opened, the rest is said. */
 const MOST_ALIKE = 4;
 const DEEPEST = 3;
 /** What a task did and what was said on it: opened on the first three of its states in the list. */
@@ -93,7 +93,9 @@ export function readable(
     const to = thing.to === undefined ? undefined : addressOf(thing.to, base);
     const of = opens.get(thing.row);
     // A control is named by its first fact; what else it says stands beside it ("Show all 12 · 1 on leave").
-    const facts = factsOf(thing.seen ?? thing.name)
+    // The build says its own name on Me ("Version main · 36b4b95"): that the line stands there is what counts.
+    const said = thing.slot === "app-version" ? "Version <build>" : (thing.seen ?? thing.name);
+    const facts = factsOf(said)
       .map((fact) => ({ name: words.read(fact), numbers: words.numbers(fact) }))
       .filter(({ name }) => /[\p{L}\p{N}#]/u.test(name));
     for (const [index, { name, numbers }] of facts.entries()) {
@@ -290,6 +292,8 @@ export async function startWalk({
   const stopped = new Set();
   /** @type {Set<string>} */
   const notOpened = new Set();
+  /** Left closed because so many like them were opened; said with `notOpened`. @type {Map<string, number>} */
+  const alikeLeft = new Map();
   /** @type {string[]} */
   const warnings = [];
   /** @type {Map<string, Place>} */
@@ -523,6 +527,25 @@ export async function startWalk({
       );
     };
 
+    /** What may be pressed among `things`; what the source does not prove safe is said in `notOpened`. */
+    const pressableIn = (/** @type {Thing[]} */ things, /** @type {string} */ where) =>
+      things.filter((thing) => {
+        if (thing.ref === undefined || thing.off || thing.commits) return false;
+        if (menus && !thing.menu && !thing.fold) return false;
+        if (!["button", "tab", "item", "select"].includes(thing.kind)) return false;
+        const name = words.read(thing.name);
+        if (/-close$/.test(thing.own ?? "")) return false;
+        const opens =
+          thing.opens || canOpen({ own: thing.own, slot: thing.slot, name: thing.name });
+        // By its name it acts. Not so a fold: Help's "Save as a template" is a topic, and only opens.
+        const acts = !thing.fold && NEVER.test(name);
+        if (!acts && !thing.fold && !thing.opens && PLAIN.test(name)) return false;
+        if (opens && !acts) return true;
+        if (acts && !opens) return false;
+        notOpened.add(`${where}: ${name || thing.slot}`);
+        return false;
+      });
+
     /**
      * What is worth pressing among `things`. The same button on many lines ("Review") is pressed once
      * for each kind of line, up to `kinds`: which line stands for its kind goes by the record's name,
@@ -534,22 +557,7 @@ export async function startWalk({
      */
     const openersIn = (things, among, where, pressed) => {
       const { kindOf, recordOf } = linesIn(among);
-      const open = things.filter((thing) => {
-        if (thing.ref === undefined || thing.off || thing.commits) return false;
-        if (menus && !thing.menu && !thing.fold) return false;
-        if (!["button", "tab", "item", "select"].includes(thing.kind)) return false;
-        const name = words.read(thing.name);
-        if (
-          NEVER.test(name) ||
-          (!thing.opens && PLAIN.test(name)) ||
-          /-close$/.test(thing.own ?? "")
-        )
-          return false;
-        if (thing.opens || canOpen({ own: thing.own, slot: thing.slot, name: thing.name }))
-          return true;
-        notOpened.add(`${where}: ${name || thing.slot}`);
-        return false;
-      });
+      const open = pressableIn(things, where);
       /** @type {Map<string, Map<string, Thing>>} */
       const byKey = new Map();
       for (const thing of open) {
@@ -565,11 +573,17 @@ export async function startWalk({
       const chosen = new Set();
       for (const [key, lines] of [...byKey].sort(([a], [b]) => (a < b ? -1 : 1))) {
         const own = [...lines.values()][0]?.own;
-        const some = [...lines].sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, kinds);
-        for (const [kind, thing] of some) {
+        const sorted = [...lines].sort(([a], [b]) => (a < b ? -1 : 1));
+        for (const [index, [kind, thing]] of sorted.entries()) {
           // Under names that are data (a month's days) each is a key of its own: only so many of them.
           const like = own ? `${thing.kind} ${own} ${partOf(thing.at, words)}` : key;
-          if ((likes.get(like) ?? 0) >= Math.max(MOST_ALIKE, kinds)) continue;
+          const many = index >= kinds || (likes.get(like) ?? 0) >= Math.max(MOST_ALIKE, kinds);
+          // Behind each fold is a text of its own (Help's topics): none is left out.
+          if (many && !thing.fold) {
+            const what = `${where}: ${words.read(thing.name) || thing.slot}`;
+            alikeLeft.set(what, (alikeLeft.get(what) ?? 0) + 1);
+            continue;
+          }
           likes.set(like, (likes.get(like) ?? 0) + 1);
           pressed.add(`${key}|${kind}`);
           chosen.add(thing);
@@ -662,7 +676,9 @@ export async function startWalk({
 
     /**
      * Folds out every part of the page that is folded away, all together, and lists what that shows: one
-     * reading, where pressing one after another is a reading each.
+     * reading, where pressing one after another is a reading each. None is left out for being like the
+     * others: behind each is a text of its own (24 Dec 2026: only four of Help's topics a section were
+     * read). What is folded away inside such a part is folded out too.
      * @param {Tool} tool
      * @param {string} where
      * @param {Thing[]} things the page as it opens
@@ -670,47 +686,63 @@ export async function startWalk({
      * @returns {Promise<boolean>} whether there was one
      */
     const foldOut = async (tool, where, things, into) => {
-      const folds = openersIn(
-        things.filter((thing) => thing.fold && !thing.shell),
-        things,
-        where,
-        new Set(),
-      );
-      if (folds.length === 0) return false;
-      const before = await tool.page.evaluate(pageMark);
-      await tool.page.evaluate(
-        (refs) => {
-          for (const ref of refs) {
-            const el = document.querySelector(`[data-inventory-ref="${ref}"]`);
-            if (!(el instanceof HTMLElement)) continue;
-            el.setAttribute("data-inventory-fold", "");
-            el.click();
-          }
-        },
-        folds.map(({ ref }) => ref),
-      );
-      presses += folds.length;
-      const after = await tool.settled(60, before);
-      if ((after ?? before).layers > before.layers || (after ?? before).at !== before.at) {
-        warnings.push(`${where}: a fold opened something else than a part of the page`);
-        return true;
+      const { page } = tool;
+      const here = `${where} › ${FOLDED_OUT}`;
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll("[data-inventory-fold]"))
+          el.removeAttribute("data-inventory-fold");
+      });
+      /** @type {Thing[] | null} */
+      let view = null;
+      let title = "";
+      for (;;) {
+        const folds = pressableIn(
+          (view ?? things).filter((thing) => thing.fold && !thing.shell),
+          view ? here : where,
+        );
+        const before = await page.evaluate(pageMark);
+        const pressed = await page.evaluate(
+          (refs) => {
+            let count = 0;
+            for (const ref of refs) {
+              const el = document.querySelector(`[data-inventory-ref="${ref}"]`);
+              if (!(el instanceof HTMLElement) || el.hasAttribute("data-inventory-fold")) continue;
+              el.setAttribute("data-inventory-fold", "");
+              el.click();
+              count += 1;
+            }
+            return count;
+          },
+          folds.map(({ ref }) => ref),
+        );
+        // Pressed before and folded away again: opening another one closed it.
+        if (folds.length > pressed)
+          warnings.push(`${here}: ${folds.length - pressed} folded away again when others opened`);
+        if (pressed === 0) break;
+        presses += pressed;
+        const after = (await tool.settled(60, before)) ?? before;
+        if (after.layers > before.layers || after.at !== before.at) {
+          warnings.push(`${where}: a fold opened something else than a part of the page`);
+          return true;
+        }
+        const now = await readAtRest(tool, false, here);
+        view = now.things;
+        title = now.title;
       }
-      const view = await readAtRest(tool, false, `${where} › ${FOLDED_OUT}`);
+      if (view === null) return false;
       const own = new Set(spotsOf(things).values());
-      const spots = spotsOf(view.things);
-      const fresh = view.things.filter(
-        (inside) => !inside.shell && !own.has(spots.get(inside) ?? ""),
-      );
-      const sight = view.things.filter((inside) => !inside.shell);
-      if (fresh.length > 0) keep(where, [FOLDED_OUT], view.title, fresh, sight, into);
+      const spots = spotsOf(view);
+      const sight = view.filter((inside) => !inside.shell);
+      const fresh = sight.filter((inside) => !own.has(spots.get(inside) ?? ""));
+      if (fresh.length > 0) keep(where, [FOLDED_OUT], title, fresh, sight, into);
       return true;
     };
 
-    /** The parts folded away again; the page opened anew when that is not how it stood. */
+    /** The parts folded away again, an inner one first; the page opened anew when that is not how it stood. */
     const foldIn = async (/** @type {Tool} */ tool, /** @type {Home} */ home) => {
       const before = await tool.page.evaluate(pageMark);
       await tool.page.evaluate(() => {
-        for (const el of document.querySelectorAll("[data-inventory-fold]"))
+        for (const el of [...document.querySelectorAll("[data-inventory-fold]")].reverse())
           if (el instanceof HTMLElement) el.click();
       });
       await tool.settled(60, before);
@@ -1104,7 +1136,10 @@ export async function startWalk({
         places: [...(at === narrow ? narrowPlaces : places).values()].sort((a, b) =>
           JSON.stringify([a.page, a.opened]) < JSON.stringify([b.page, b.opened]) ? -1 : 1,
         ),
-        notOpened: [...notOpened].sort(),
+        notOpened: [
+          ...notOpened,
+          ...[...alikeLeft].map(([what, count]) => `${what} (${count} more like it)`),
+        ].sort(),
         stopped: [...stopped].sort(),
         warnings: [...warnings].sort(),
         presses,

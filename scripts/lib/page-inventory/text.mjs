@@ -17,7 +17,9 @@ const inParts = (/** @type {string} */ text) =>
  */
 export function toText({ role, width, places }, heading) {
   const out = [`# ${role} ${width}`, `# ${heading}`];
-  for (const place of places) {
+  // Always in one order, so a page kept as it was doesn't move about in the file.
+  const nameOf = (/** @type {Place} */ { page, opened }) => JSON.stringify([page, opened]);
+  for (const place of [...places].sort((a, b) => (nameOf(a) < nameOf(b) ? -1 : 1))) {
     const opened = place.opened.length > 0 ? ` › ${place.opened.map(quoted).join(" › ")}` : "";
     out.push("", `== ${place.page}${opened}`);
     if (place.address !== place.page) out.push(`address ${place.address}`);
