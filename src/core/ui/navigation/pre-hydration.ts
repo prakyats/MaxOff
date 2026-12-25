@@ -50,6 +50,7 @@ import {
   NAV_PENDING_ATTRIBUTE,
   NAV_TARGET_ATTRIBUTE,
   startsNavigation,
+  staysHere,
 } from "./progress";
 
 export {
@@ -149,7 +150,8 @@ d.addEventListener("touchstart",function(){},{passive:true});
 var backSteps=${backSteps.toString()};
 function entryPaths(nav,i){if(!nav||i===undefined||!nav.entries)return null;var es=nav.entries().slice(0,i+1),out=[];for(var k=0;k<es.length;k++)out.push(es[k].url?new URL(es[k].url).pathname:null);return out}
 var startsNavigation=${startsNavigation.toString()};
-function startNav(a,u){try{if(!startsNavigation({origin:u.origin,pathname:u.pathname,search:u.search},location))return;var h=d.documentElement;h.removeAttribute("${NAV_DONE_ATTRIBUTE}");h.setAttribute("${NAV_PENDING_ATTRIBUTE}",String(Date.now()));var old=d.querySelectorAll("[${NAV_TARGET_ATTRIBUTE}]");for(var k=0;k<old.length;k++)old[k].removeAttribute("${NAV_TARGET_ATTRIBUTE}");a.setAttribute("${NAV_TARGET_ATTRIBUTE}",u.href)}catch(err){}}
+var staysHere=${staysHere.toString()};
+function startNav(a,u){try{var go=startsNavigation({origin:u.origin,pathname:u.pathname,search:u.search},location);if(!go&&!staysHere(u,location))return;var old=d.querySelectorAll("[${NAV_TARGET_ATTRIBUTE}]");for(var k=0;k<old.length;k++)old[k].removeAttribute("${NAV_TARGET_ATTRIBUTE}");if(!go)return;var h=d.documentElement;h.removeAttribute("${NAV_DONE_ATTRIBUTE}");h.setAttribute("${NAV_PENDING_ATTRIBUTE}",String(Date.now()));a.setAttribute("${NAV_TARGET_ATTRIBUTE}",u.href)}catch(err){}}
 function tabMove(href,path,home,top,standalone,pushed){if(!standalone||top.indexOf(href)<0||top.indexOf(path)<0)return null;if(href===path)return "replace";if(href===home)return pushed?"back":"replace";return path===home?"push":"replace"}
 function sameLink(a,kind,href){if(a.isConnected!==false)return a;var all=d.querySelectorAll(kind),k;for(k=0;k<all.length;k++){if(all[k].href===href)return all[k]}return null}
 function perform(move,href,steps){if(move==="back")history.go(-steps);else if(move==="replace")location.replace(href);else location.assign(href)}

@@ -50,6 +50,20 @@ export function startsNavigation(link: Place, current: Place): boolean {
   return link.pathname !== current.pathname || link.search !== current.search;
 }
 
+/**
+ * A tap on the page one is on: whoever is on the way elsewhere stays after all, so the line tapped before gives
+ * up its mark (the script, `startsNavigation`'s way) and the move is forgotten (`NavProgress`). Not a link into
+ * the page (`#…`).
+ */
+export function staysHere(link: Place & { hash: string }, current: Place): boolean {
+  return (
+    link.origin === current.origin &&
+    link.pathname === current.pathname &&
+    link.search === current.search &&
+    link.hash === ""
+  );
+}
+
 /** What the bar area offers after `elapsed` ms of one navigation. */
 export type NavStage = "working" | "slow" | "stuck";
 

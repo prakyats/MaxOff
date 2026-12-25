@@ -427,6 +427,34 @@ test.describe("navigation shows it is on its way", () => {
     expect(await look("today")).toBe(plain);
   });
 
+  test("the page one is on, tapped to stay there: its own mark again, no bar, no Retry", async ({
+    page,
+    isMobile,
+  }) => {
+    const slow = await holdScreen(page, "/tasks");
+    await page.goto("/today");
+    await hydrated(page);
+    const bars = page.locator(`[data-slot="${isMobile ? "bottom-nav" : "sidebar"}"]`);
+    const line = (key: string) => bars.locator(`[data-nav="${key}"]`);
+    const weight = (key: string) =>
+      (isMobile ? line(key).locator('[data-slot="nav-label"]') : line(key)).evaluate(
+        (node) => getComputedStyle(node).fontWeight,
+      );
+    const marked = await weight("today");
+    await line("tasks").click();
+    await expect.poll(() => weight("tasks")).toBe(marked);
+    await line("today").click();
+    await expect.poll(() => weight("today")).toBe(marked);
+    expect(await weight("tasks")).not.toBe(marked);
+    await expect(html(page)).not.toHaveAttribute("data-nav-pending");
+    // Longer than the bar takes to say "Still loading" and to offer Retry.
+    await page.waitForTimeout(8_600);
+    await expect(page.locator('[data-slot="nav-progress-status"]')).toHaveCount(0);
+    await slow.release();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(pageHeader(page)).toContainText("Today");
+  });
+
   for (const width of [375, 1280]) {
     test(`a record's tapped tab is marked at the tap, its plate goes once (${width} px)`, async ({
       page,

@@ -35,6 +35,7 @@ import {
   trackCommit,
   trackFetch,
   trackSettle,
+  staysHere,
 } from "./progress";
 import {
   BACK_FROM_ATTRIBUTE,
@@ -365,9 +366,24 @@ export function NavProgress() {
 
     // Taps: the head script marks the document in the capture phase; pick it up after the
     // app's own handlers have run (bubble phase on window, the last to hear the click).
-    const onClick = () => {
+    const onClick = (event: MouseEvent) => {
       abandoned = null;
       if (!pending()) return;
+      const plain = event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey);
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      const elsewhere = destination.current !== null && addressOf(destination.current) !== here();
+      // The page one is on, tapped to stay there: the move is given up, and Retry with it. (The router has
+      // dropped it: this tap was a move of its own.)
+      if (
+        plain &&
+        elsewhere &&
+        link instanceof HTMLAnchorElement &&
+        staysHere(new URL(link.href), location)
+      ) {
+        asked = null;
+        clear();
+        return;
+      }
       const target = document.querySelector(`[${NAV_TARGET_ATTRIBUTE}]`);
       begin(target?.getAttribute(NAV_TARGET_ATTRIBUTE) ?? null, "tap");
     };
