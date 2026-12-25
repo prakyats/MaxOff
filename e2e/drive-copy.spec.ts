@@ -418,7 +418,7 @@ test("a private link: asked once, looked at daily, and copied when it opens, wha
   expect(await told(admin.email, "drive_link_late", waiting)).toEqual([]);
 });
 
-test("a folder opened a moment ago: a short first list is counted again at Copy it, an empty one looks again by itself", async ({
+test("a folder opened a moment ago: a short first list is counted again at Copy it, one that shows nothing looks again by itself", async ({
   request,
 }, info) => {
   // Google shows a stranger the folder at once and what is in it a little later.
@@ -432,24 +432,29 @@ test("a folder opened a moment ago: a short first list is counted again at Copy 
   await minute(request);
   expect(await link(first)).toMatchObject({ state: "done", files_total: 3, files_copied: 3 });
 
-  const empty = await folder("Day 2");
-  await theirs("d.mov", { parents: [empty] });
-  // One look asks a few times; this one stays behind for longer than that.
-  await steer("lag", { id: empty, looks: 4, shows: 0 });
-  const taskId = await task(info, "empty list");
-  const second = await paste(taskId, empty);
-  await tap("start", second);
-  await minute(request);
-  const waits = await link(second);
-  expect(waits).toMatchObject({ state: "failed", problem: "empty" });
-  expect(Date.parse(waits.next_at!) - systemClock().getTime()).toBeLessThanOrEqual(60_000);
-  // Nobody hears "no files" of a folder that has some.
-  expect(await told(crew.email, "drive_link_needs_you", taskId)).toEqual([]);
-  // A minute later, with nobody's tap.
-  await due(second);
-  await minute(request);
-  expect(await link(second)).toMatchObject({ state: "done", problem: null, files_copied: 1 });
-  expect(await told(crew.email, "drive_link_needs_you", taskId)).toEqual([]);
+  // Longer than one look goes on asking: nobody sees anything in it yet, or only the studio's account does.
+  for (const [name, everyone, waits] of [
+    ["Day 2", true, { state: "failed", problem: "empty" }],
+    ["Day 3", false, { state: "private", problem: null }],
+  ] as const) {
+    const late = await folder(name);
+    await theirs("d.mov", { parents: [late] });
+    await steer("lag", { id: late, looks: 4, shows: 0, everyone });
+    const taskId = await task(info, `nothing seen ${name}`);
+    const id = await paste(taskId, late);
+    await tap("start", id);
+    await minute(request);
+    const now = await link(id);
+    expect(now).toMatchObject(waits);
+    expect(Date.parse(now.next_at!) - systemClock().getTime()).toBeLessThanOrEqual(60_000);
+    // Nobody hears that it is empty, or closed.
+    expect(await told(crew.email, "drive_link_needs_you", taskId)).toEqual([]);
+    // A minute later, with nobody's tap.
+    await due(id);
+    await minute(request);
+    expect(await link(id)).toMatchObject({ state: "done", problem: null, files_copied: 1 });
+    expect(await told(crew.email, "drive_link_needs_you", taskId)).toEqual([]);
+  }
 });
 
 test("a big clip still on its way when the folder was copied comes in with the second look", async ({

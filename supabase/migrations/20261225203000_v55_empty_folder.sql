@@ -2,11 +2,13 @@
 -- Google opens a folder a moment before the files in it. Whoever taps "Check again" at once could be told "No files
 -- in it", and nothing looked again until somebody tapped Try again. Now it is looked at every minute for ten minutes
 -- and then daily for 7 days, as a link that is private; whoever pasted it hears of it only after those ten minutes.
--- Replaces app.drive_link_fails, app.drive_link_idle and public.drive_links_claim (same signatures and rights).
+-- The same when the studio's account sees the files already and a stranger doesn't yet: until now "private" at once.
+-- Replaces app.drive_link_why, app.drive_link_fails, app.drive_link_idle and public.drive_links_claim (same signatures and
+-- rights).
 
 alter table public.drive_links add column empty_since timestamptz null;
 comment on column public.drive_links.empty_since is
-  'v5.5: since when a folder that is open has had no files in it (problem empty); null once it has.';
+  'v5.5: since when a stranger has seen no file in a folder that is open (problem empty, or private); null once one is seen.';
 
 -- What follows from now: the next look at an empty folder is its own clock's, everything else as asked.
 create or replace function app.drive_link_idle(p_link_id uuid, p_next timestamptz)
@@ -26,6 +28,32 @@ $$;
 revoke all on function app.drive_link_idle(uuid, timestamptz) from public, anon, authenticated;
 grant execute on function app.drive_link_idle(uuid, timestamptz) to service_role;
 
+create or replace function app.drive_link_why(p_link_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when l.files_owned > 0 and l.files_refused = 0 and l.not_open = 0 then 'studio_owned'
+    when 'copy_off' = any (r.reasons) then 'copy_off'
+    when 'cannot_list' = any (r.reasons) then 'private'
+    when l.not_open > 0 then 'unseen' -- The folder is open, and only the studio's account sees what is in it.
+    when 'too_big' = any (r.reasons) then 'too_big'
+    when r.reasons && array['no_access', 'gone', 'refused', 'folder_limit', 'changing', 'gave_up'] then 'gave_up'
+    else 'empty' end
+  from public.drive_links l
+  cross join lateral (select coalesce(array_agg(distinct i.reason) filter (where i.reason is not null), '{}') as reasons
+                      from public.drive_link_items i where i.link_id = l.id) r
+  where l.id = p_link_id;
+$$;
+revoke all on function app.drive_link_why(uuid) from public, anon, authenticated;
+grant execute on function app.drive_link_why(uuid) to service_role;
+comment on function app.drive_link_why(uuid) is
+  'Internal (v5.5): the reason (drive_links.problem) of a link nothing could be copied of: its owner''s to put right first. '
+  '''unseen'': the folder is open and only the studio''s account sees what is in it (app.drive_link_fails makes it private).';
+
 create or replace function app.drive_link_fails(p_link_id uuid, p_problem text)
 returns void
 language plpgsql
@@ -36,8 +64,16 @@ declare
   v public.drive_links;
   v_task public.tasks;
   v_words text;
+  -- Nothing seen in an open folder: maybe Google only hasn't opened its files yet. For ten minutes it is looked at every
+  -- minute and nobody is told; after that it is empty, or private.
+  v_unseen boolean := p_problem in ('empty', 'unseen');
+  v_early boolean;
 begin
   select l.* into v from public.drive_links l where l.id = p_link_id;
+  v_early := v_unseen and coalesce(v.empty_since, now()) > now() - interval '10 minutes';
+  if p_problem = 'unseen' then
+    p_problem := 'private';
+  end if;
   select t.* into v_task from public.tasks t where t.id = v.task_id;
   if v.files_copied > 0 and (v.submission_id is not null or (v.done_at is not null and p_problem not in ('no_room', 'folder_removed'))) then
     perform app.drive_link_settles(v.id, p_problem in ('account_changed', 'folder_removed', 'gave_up'));
@@ -62,9 +98,9 @@ begin
   set state = case when p_problem = 'private' then 'private' else 'failed' end,
       problem = case when p_problem <> 'private' then p_problem end,
       waiting_since = case when p_problem in ('private', 'copy_off') then coalesce(waiting_since, now()) end,
-      next_at = case when p_problem in ('private', 'copy_off') then now() + interval '1 day'
-                     when p_problem = 'empty' then now() + interval '1 minute' end, -- drive_link_idle says when exactly.
-      empty_since = case when p_problem = 'empty' then coalesce(empty_since, now()) end,
+      next_at = case when v_early then now() + interval '1 minute'
+                     when p_problem in ('private', 'copy_off', 'empty') then now() + interval '1 day' end,
+      empty_since = case when v_unseen then coalesce(empty_since, now()) end,
       relist_at = null, stuck_at = null, moved_at = now()
   where id = v.id;
   perform app.drive_link_late(v.id); -- What came in before it stopped.
@@ -86,11 +122,11 @@ begin
                  and a.sent_at >= v.waiting_since and split_part(a.answers, ':', 1) = p_problem) then
     return; -- Said already, and the daily look says nothing more. Another reason is.
   end if;
-  if p_problem = 'empty'
-     and (coalesce(v.empty_since, now()) > now() - interval '10 minutes'
-          or exists (select 1 from public.drive_link_alerts a where a.link_id = v.id and a.kind = 'drive_link_needs_you'
-                     and a.sent_at >= v.empty_since and split_part(a.answers, ':', 1) = 'empty')) then
-    return; -- Maybe Google only hasn't opened its files yet. Later it is said, once.
+  if v_early
+     or p_problem = 'empty'
+        and exists (select 1 from public.drive_link_alerts a where a.link_id = v.id and a.kind = 'drive_link_needs_you'
+                    and a.sent_at >= v.empty_since and split_part(a.answers, ':', 1) = 'empty') then
+    return; -- Said once, and not before those ten minutes.
   end if;
   v_words := case p_problem
     when 'private' then 'The Drive link isn''t open. Ask its owner to share it as "Anyone with the link". MaxOff looks again every day.'

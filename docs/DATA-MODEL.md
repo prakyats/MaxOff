@@ -2374,7 +2374,7 @@ drive_links            id, org_id, task_id, version (the open one when it was pa
                        not_open, said_missing (how many that can't be copied somebody has read of: at the tap that started the copy,
                        or in the last notice), files_handed_in / bytes_handed_in null, next_at null (when the copier looks at it), lease_token / _until null,
                        moved_at, failures, failing_since null, waiting_since null, stuck_at null, done_at null,
-                       empty_since null (since when an open folder has had no files in it),
+                       empty_since null (since when a stranger has seen no file in an open folder),
                        state_before / left_out_at / left_out_by null, cleanup null ('trash' | 'untrash'),
                        cleanup_by / cleanup_for null (who tapped it, and for whom), cleanup_failed_at / cleanup_error null,
                        trashed_at null, placed_at null (when the task's folder was last asked for), drive_checked_at /

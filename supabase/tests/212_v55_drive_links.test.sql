@@ -7,7 +7,7 @@
 -- Neutral names, example.com addresses and made-up ids only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(426);
+select plan(432);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -520,6 +520,24 @@ rollback to savepoint still_empty;
 select pg_temp.lists('shut', 'shut', array['late.mov:file:10']);
 select pg_temp.next('shut');
 select is((select row(state, problem, files_total, empty_since)::text from pg_temp.l('shut')), row('ready', null::text, 1, null::timestamptz)::text, 'its file is seen now: counted, and ready');
+rollback to savepoint still_empty;
+select pg_temp.lists('shut', 'shut', array[]::text[], '{}'::jsonb, 2);
+select pg_temp.next('shut');
+select is((select row(state, problem, next_at, empty_since is null)::text from pg_temp.l('shut')), row('private', null::text, now() + interval '1 minute', false)::text,
+  'only the studio''s account sees what is in it: again in a minute, too');
+select is(pg_temp.told('crew2', 'drive_link_needs_you'), 1::bigint, 'and nobody is asked to open it yet');
+update public.drive_links set empty_since = now() - interval '11 minutes' where id = pg_temp.fx('shut');
+update public.drive_links set next_at = now() where id = pg_temp.fx('shut');
+delete from public.drive_link_alerts where link_id = pg_temp.fx('shut');
+select is(pg_temp.next('shut') ->> 'do', 'look', 'its turn');
+select pg_temp.reports('shut', 'looked', $$'{"kind": "folder", "name": "Now open"}'$$);
+select pg_temp.lists('shut', 'shut', array[]::text[], '{}'::jsonb, 2);
+select pg_temp.next('shut');
+select is((select row(state, next_at)::text from pg_temp.l('shut')), row('private', now() + interval '1 day')::text, 'after ten minutes it is private: daily');
+select is(pg_temp.told('crew2', 'drive_link_needs_you'), 2::bigint, 'and whoever pasted it is asked');
+update public.drive_links set next_at = now() where id = pg_temp.fx('shut');
+select pg_temp.reports('shut', 'looked', $$'{"problem": "private"}'$$);
+select is((select row(next_at, empty_since)::text from pg_temp.l('shut')), row(now() + interval '1 day', null::timestamptz)::text, 'the folder itself closed: tomorrow, as ever');
 rollback to savepoint empty_folder;
 savepoint off_the_task;
 update public.task_assignees set removed_at = now() where task_id = pg_temp.fx('trouble') and member_id = pg_temp.fx('crew2');

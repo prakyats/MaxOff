@@ -109,8 +109,9 @@ let fails = 0;
 /** v5.0 (owner 18 Dec): the next N file updates (trash, untrash, move) answer 500, as a Drive outage. */
 let patchFails = 0;
 let copyFault: CopyFault | null = null;
-/** A folder that was just opened: a stranger's next `looks` lists of it show only its first `shows` items. */
-type Lag = { id: string; looks: number; shows: number };
+/** A folder that was just opened: a stranger's next `looks` lists of it show only its first `shows` items; so do an
+ * account's in between, with `everyone`. */
+type Lag = { id: string; looks: number; shows: number; everyone?: boolean; behind?: boolean };
 let lag: Lag | null = null;
 /** Copies made, in order, by name; ids handed out so far. */
 let copied: string[] = [];
@@ -436,12 +437,13 @@ const server = createServer(async (req, res) => {
         ? notFound(res, holder.id)
         : json(res, 200, { files: [] });
     }
-    const lags =
-      lag !== null &&
-      lag.id === parent &&
-      lag.looks > 0 &&
-      req.headers["x-goog-api-key"] !== undefined;
-    if (lags) lag!.looks -= 1;
+    const stranger = req.headers["x-goog-api-key"] !== undefined;
+    const late = lag !== null && lag.id === parent ? lag : null;
+    if (late && stranger) {
+      late.behind = late.looks > 0;
+      late.looks -= 1;
+    }
+    const lags = late?.behind === true && (stranger || late.everyone === true);
     const all =
       holder?.canList === false
         ? []
@@ -454,7 +456,7 @@ const server = createServer(async (req, res) => {
               !removed.has(file.id) &&
               sees(req, file, true),
           );
-    const found = lags ? all.slice(0, lag!.shows) : all;
+    const found = lags ? all.slice(0, late.shows) : all;
     const from = Number(url.searchParams.get("pageToken") ?? 0);
     const size = Number(url.searchParams.get("pageSize") ?? 100);
     return json(res, 200, {
