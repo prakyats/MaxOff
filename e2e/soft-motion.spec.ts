@@ -39,7 +39,9 @@ async function slowly(page: Page) {
 /** Nothing a movement put on the page is left on it. */
 async function nothingLeft(page: Page) {
   await expect(
-    page.locator('[data-slot="motion-layer"], [data-leaving], [data-plate], html[data-old-page]'),
+    page.locator(
+      '[data-slot="motion-layer"], [data-leaving], [data-plate], html[data-old-page], html[data-page-fades], [data-growing]',
+    ),
   ).toHaveCount(0);
 }
 
@@ -322,7 +324,7 @@ test("New task grows in one movement once its type is chosen, and is written in 
     .getByRole("option", { name: /^Normal/ })
     .first()
     .click();
-  await expect(form).toHaveAttribute("data-growing", "");
+  await expect(form).toHaveAttribute("data-growing", /.*/);
   // The ground under it has the size of this moment, its own fill and corners; the form is all there.
   const ground = page.locator('body > [data-slot="motion-layer"]:has(+ [data-growing])');
   const now = (await ground.boundingBox())!;
@@ -337,12 +339,14 @@ test("New task grows in one movement once its type is chosen, and is written in 
   const title = form.getByLabel("Title");
   if (info.project.name !== "desktop") await title.focus();
   await expect(title).toBeFocused();
-  await page.keyboard.type("A reel");
+  // As a hand writes it: the capital comes with its Shift.
+  await page.keyboard.press("Shift+A");
+  await page.keyboard.type(" reel");
   await expect(title).toHaveValue("A reel");
-  await expect(form, "a word written doesn't cut it short").toHaveAttribute("data-growing", "");
+  await expect(form, "a word written doesn't cut it short").toHaveAttribute("data-growing", /.*/);
   // A key that does something ends it, at its place.
-  await page.keyboard.press("Shift");
-  await expect(form).not.toHaveAttribute("data-growing");
+  await page.keyboard.press("ArrowDown");
+  await expect(form).not.toHaveAttribute("data-growing", /.*/);
   await nothingLeft(page);
   expect(await form.boundingBox()).toEqual(large);
 });
@@ -385,9 +389,9 @@ test("a window that asks for a reason goes with its edge, title and all, when it
   const before = await under("window");
   await slowly(page);
   await dialog.getByRole("button", { name: "Put on hold" }).click();
-  await expect(dialog).toHaveAttribute("data-growing", "");
+  await expect(dialog).toHaveAttribute("data-growing", /.*/);
   expect(Math.abs((await under("plate")) - before), "the title keeps its place").toBeLessThan(1);
-  await page.keyboard.press("Shift");
+  await page.keyboard.press("ArrowDown");
   await nothingLeft(page);
   await removeTasksTitled(title);
 });
@@ -407,7 +411,7 @@ test.describe("Crew", () => {
     await animationsSettled(page);
     await slowly(page);
     await page.getByRole("option", { name: "Half day" }).click();
-    await expect(form).toHaveAttribute("data-growing", "");
+    await expect(form).toHaveAttribute("data-growing", /.*/);
     /** How much two texts lie on one spot, times how well the new one is seen. */
     const worst = await form.evaluate(async (open) => {
       const reason = open.querySelector("textarea")!;

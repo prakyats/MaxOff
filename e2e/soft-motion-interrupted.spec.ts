@@ -80,7 +80,9 @@ async function twice(page: Page, target: Locator) {
 
 async function nothingLeft(page: Page) {
   await expect(
-    page.locator('[data-slot="motion-layer"], [data-leaving], [data-plate], html[data-old-page]'),
+    page.locator(
+      '[data-slot="motion-layer"], [data-leaving], [data-plate], html[data-old-page], html[data-page-fades], [data-growing]',
+    ),
   ).toHaveCount(0);
   await expect
     .poll(() =>
@@ -247,9 +249,15 @@ test("the bars take a tap while the page still fades", async ({ page, isMobile }
   const box = (await way.boundingBox())!;
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   expect(
-    await way.evaluate((link, { x, y }) => link.contains(document.elementFromPoint(x, y)), at),
-    "what lies under the finger",
-  ).toBe(true);
+    await way.evaluate(
+      (link, { x, y }) => [
+        document.documentElement.hasAttribute("data-page-fades"),
+        link.contains(document.elementFromPoint(x, y)),
+      ],
+      at,
+    ),
+    "the old page still fades, and what lies under the finger",
+  ).toEqual([true, true]);
   if (isMobile) await page.touchscreen.tap(at.x, at.y);
   else await page.mouse.click(at.x, at.y);
   await expect(page).toHaveURL(isMobile ? /\/tasks$/ : /\/notifications$/);

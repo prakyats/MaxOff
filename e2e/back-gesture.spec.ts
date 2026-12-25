@@ -1356,8 +1356,6 @@ test.describe("a tap in the moment after a layer closes", () => {
     await step.hold();
     await form.getByRole("button", { name: "Cancel" }).click();
     await expect(form).toBeHidden();
-    // On a phone Cancel lies right over the bar's Tasks. The step back stays on its way.
-    await personLooks(page);
     return { add, form, landed: step.landed };
   }
 
@@ -1373,6 +1371,8 @@ test.describe("a tap in the moment after a layer closes", () => {
   test("a link opens its page, and back returns", async ({ page, isMobile }) => {
     const { landed } = await cancelled(page, isMobile);
     const bar = page.locator(isMobile ? '[data-slot="bottom-nav"]' : '[data-slot="sidebar"]');
+    // On a phone Cancel lies right over the bar's Tasks. The step back stays on its way.
+    if (isMobile) await personLooks(page);
     await bar.locator('a[href="/tasks"]').click();
     await landed();
     await expect(page).toHaveURL(/\/tasks$/);

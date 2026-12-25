@@ -32,7 +32,6 @@ import {
   closePeoplePicker,
   openPeoplePicker,
   pickerRow,
-  personLooks,
 } from "./helpers";
 
 /**
@@ -1003,7 +1002,6 @@ test.describe("staff tasks, the flows", () => {
           await page.getByRole("menuitem", { name: "Edit task" }).click();
           if (phone) {
             await expect(dialog).toBeVisible();
-            await personLooks(page);
             await dialog.getByRole("button", { name: "Add a person" }).click();
           }
           const list = page.locator('[data-slot="picker-list"]:visible');

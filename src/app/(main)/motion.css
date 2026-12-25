@@ -40,11 +40,24 @@ html[data-page-fades] {
 }
 
 /* A window on its way to another size (`grow`): its ground, edge and shadow are the plate's under it. */
-[data-growing] {
+[data-growing][data-state="open"] {
   background: none !important;
   border-color: transparent !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
+  transition: none !important;
+}
+/* What is on its way in it lies outside its last size: no scroll bar for that, and nothing cut off (the plate's
+   edge cuts it). One that scrolls standing still goes on scrolling. */
+[data-growing=""][data-state="open"] {
+  overflow: visible !important;
+}
+[data-growing="scrolls"][data-state="open"] {
+  overflow-x: hidden !important;
+}
+/* The plate is there only for its window: closed on the way, that has its own ground again. */
+[data-ground]:not(:has(+ [data-growing][data-state="open"])) {
+  display: none;
 }
 
 /* A tab's plate on its way (`glidePlate`). */

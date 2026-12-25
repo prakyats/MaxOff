@@ -470,10 +470,10 @@ test.describe("a create whose reply is lost, as Crew", () => {
       await expect(question).toContainText("MaxOff didn't answer. Send it again to be sure");
       await question.getByRole("button", { name: "Keep editing" }).click();
       await expect(dialog.getByLabel("Amount (₹)")).toHaveValue("65");
-      await dialog.getByRole("button", { name: "Cancel" }).click();
-      // Close comes right under the finger that pressed Cancel.
-      await expect(question).toBeVisible();
+      // Cancel lies right where Keep editing was.
+      await expect(question).toHaveCount(0);
       await personLooks(page);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
       await question.getByRole("button", { name: "Close" }).click();
       await expect(dialog).toBeHidden();
       await expect(page.locator("#main").getByText(note)).toBeVisible();
@@ -631,6 +631,9 @@ test.describe("a create whose reply is lost, as the Owner", () => {
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(mayBeSaved(page)).toBeVisible();
       await mayBeSaved(page).getByRole("button", { name: answer }).click();
+      await expect(mayBeSaved(page)).toHaveCount(0);
+      // Cancel lies right where Keep editing was.
+      if (answer === "Keep editing") await personLooks(page);
     }
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(/\/tasks$/);

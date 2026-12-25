@@ -122,7 +122,7 @@ export function ReasonDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent>
+      <DialogContent data-grows="">
         <form onSubmit={submit} noValidate className="contents">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>

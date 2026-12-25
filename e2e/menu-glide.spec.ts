@@ -26,14 +26,15 @@ async function watchTitles(page: Page) {
     };
   });
 }
-/** Whether one has since the last time this was asked. */
-const glided = (page: Page) =>
+/** How many have since the last time this was asked. */
+const glides = (page: Page) =>
   page.evaluate(() => {
     const count = window as unknown as { __glides: number };
     const since = count.__glides;
     count.__glides = 0;
-    return since > 0;
+    return since;
   });
+const glided = async (page: Page) => (await glides(page)) > 0;
 
 for (const role of ["owner", "admin", "staff"] as const satisfies readonly SessionRole[]) {
   for (const state of ["full", "rail"] as const) {
@@ -88,3 +89,46 @@ for (const role of ["owner", "admin", "staff"] as const satisfies readonly Sessi
     }
   }
 }
+
+test.describe("a hurried hand", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("a glide cut short by the next tap costs no later name its own", async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "a laptop's menu");
+    await watchTitles(page);
+    await withoutLiveUpdates(page);
+    await page.goto("/");
+    await hydrated(page);
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "ready");
+    const go = (key: string) => page.locator(`[data-slot="sidebar"] [data-nav="${key}"]`).click();
+    const stands = async (path: string) => {
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page.locator('#main [data-slot="route"] h1').first()).toBeVisible();
+      await expect(page.locator('#main [data-slot^="loading"]:visible')).toHaveCount(0);
+      await page.waitForTimeout(350);
+    };
+    for (const key of ["clients", "tasks", "people"]) {
+      await go(key);
+      await stands(`/${key}`);
+    }
+    await go("tasks");
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .some(
+          (one) =>
+            one.playState === "running" &&
+            one.effect instanceof KeyframeEffect &&
+            one.effect.target?.matches("h1") === true,
+        ),
+    );
+    await go("clients");
+    await stands("/clients");
+    for (const key of ["people", "tasks"]) {
+      await glides(page);
+      await go(key);
+      await stands(`/${key}`);
+      expect(await glides(page), key).toBe(1);
+    }
+  });
+});

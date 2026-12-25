@@ -613,10 +613,12 @@ the table lists every screen using it and what V5a changed (before → after).
   away whole. **Tabs:** the plate glides, the part under it comes in. **Folds, "Show all", Edit:** what is under them
   glides to its new place. **Lists:** a line that leaves fades, the rest closes up; a new one comes in.
 - **A window on its way out** is whole to the end, before its own veil, and takes no tap: the next one is for what is
-  under it. Only the second tap of a double tap (120 ms, the same spot) is held back.
+  under it. Only the second tap of a double tap (250 ms by the taps' own times, the same spot) is held back while a window
+  opens or closes; not after a Back or after typing.
 - **Never moved:** a block that holds something fixed to the screen (a phone's bar at the foot would go with it).
 - **It decides how, never when.** The new state is whole and tappable from its first frame; a finger or a key ends
-  every movement. Only `transform` and `opacity`. Read places at finger-down, never at the click (a slow machine works
+  every movement. Only `transform` and `opacity`, but for a window that grows and a tab's plate (their real edges move, or they
+  would be stretched). Read places at finger-down, never at the click (a slow machine works
   the page's styles out twice otherwise, +200 ms).
 - **Stays plain, on purpose:** light and dark (a cut since v2.0); a browser's own Back and Forward and a phone's back gesture (the browser has changed the
   page before a script may keep the old one); the outline a tap draws itself when the router is slow; the first load; a
@@ -627,10 +629,12 @@ the table lists every screen using it and what V5a changed (before → after).
   slide becomes a cut, a fill is static).
 - Modal surfaces animate open and close and never transition (ARCHITECTURE §14.1). **Amended (owner, 25 Dec 2026, on
   New task once its type is chosen: "that moment is rough. It should expand very smoothly and should have a premium feel"):**
-  a window that grows or shrinks while it stands goes to its new size in one movement (`grow` in `soft-motion.ts`, 280 ms).
+  New and Edit task, a window that asks for a reason, Request leave and Add a deliverable go to their new size in one movement (`grow` in `soft-motion.ts`, 280 ms).
   It is laid out once, at its last size, and has no transition; a plate behind it has the ground, corners and shadow of the
   moment, and the window is cut to it. What stood in it keeps its place in it, a field's edge goes with the window's, what is
-  new comes in. Typing goes on through it; a tap or a key that does something ends it.
+  new comes in, once what passes it has gone by. Typing goes on through it; a tap, a key that does something, a scroll or a
+  phone's keyboard ends it. **A window is marked `data-grows` only once it was looked at frame by frame, on a laptop and on a
+  phone; every other one changes at once.** Not a side panel: its height is the screen's.
 
 ## 8. Guard rails (lint)
 `maxoff/design-tokens` (`eslint.config.mjs`, proved by `tests/lint-rules.test.ts` with the
