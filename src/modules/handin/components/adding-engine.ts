@@ -85,6 +85,9 @@ export function startEngine(adding: Adding): UploadEngine {
     for (const listener of adding.settled) listener(already);
   }
 
+  /** When each pick was first asked about: an answer that is lost, or late, is asked for once more. */
+  const firstAsked = new WeakMap<UploadItem, number>();
+
   const engine = createUploadEngine({
     hashFile: digestOf,
     // A chunk's progress is told as it leaves the device; a stalled one is given up and sent again.
@@ -96,6 +99,8 @@ export function startEngine(adding: Adding): UploadEngine {
       const why = hold.reason();
       if (why && !(why === "six_at_once" && isKnown(item.key))) return waits(item, why);
       const file = adding.files.get(item.key);
+      const before = firstAsked.get(item);
+      if (before === undefined) firstAsked.set(item, performance.now());
       const result = await answered<StartAnswer>("/api/handin/start", {
         viewerId,
         taskId,
@@ -107,6 +112,10 @@ export function startEngine(adding: Adding): UploadEngine {
         ...(context?.sessionGone ? { sessionGone: true } : {}),
         // The file this carries on with: somebody may have left it out while it was sent, or waited.
         ...(file?.id ? { fileId: file.id } : {}),
+        // Without an answer its row isn't known here, and it may have been left out as well.
+        ...(before !== undefined && !file?.id
+          ? { askedMsAgo: Math.round(performance.now() - before) }
+          : {}),
       });
       // Stopped and picked again since: this answers the pick before, and the new one asks for itself.
       if (adding.items.get(item.key) !== item) return { refused: "left_out" };
@@ -129,7 +138,7 @@ export function startEngine(adding: Adding): UploadEngine {
           });
           return { refused: "left_out" };
         }
-        setId(adding, item.key, answer.fileId);
+        if (!setId(adding, item.key, answer.fileId)) return { refused: "left_out" };
         if (answer.kind === "wait") return waits(item, answer.reason);
         hold.accepted();
         return { sessionUrl: answer.sessionUrl, fileId: answer.fileId, resumed: answer.resumed };

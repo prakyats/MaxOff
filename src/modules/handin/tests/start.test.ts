@@ -5,6 +5,7 @@ import { DriveDailyLimitError } from "@/core/drive/refusals";
 import { UploadPolicyError } from "@/core/drive/resumable";
 import type * as DriveServer from "@/core/drive/server";
 import type * as UploadSession from "@/core/drive/upload-session";
+import { systemClock } from "@/core/time";
 
 /**
  * Starting a hand-in file (WORKFLOWS §5C): what Google answers decides whether it waits, is refused or is
@@ -32,6 +33,9 @@ let called: string[];
 let starts: { outcome: string; file_id?: string; version: number }[];
 /** The state of the row the page says it carries on with. */
 let rowState: string;
+/** Files of this size that were left out since the first ask, as the database lists them. */
+let leftOut: { name: string; relative_path: string; on_behalf_of: string | null }[];
+let leftOutSince: string | null;
 const ANSWERS: Record<string, unknown> = {
   handin_session_get: [
     {
@@ -55,6 +59,10 @@ const client = {
     const chain = {
       select: () => chain,
       eq: () => chain,
+      gte: async (_: string, since: string) => {
+        leftOutSince = since;
+        return { data: leftOut, error: null };
+      },
       single: async () => ({
         data: { id: "task-1", org_id: "org-1", title: "Reel", client_id: null, clients: null },
         error: null,
@@ -70,7 +78,7 @@ vi.mock("@/core/db/service", () => ({ createServiceSupabase: () => client }));
 const { DriveBusyError } = await import("@/core/drive/server");
 const { startFile } = await import("../data/handin");
 
-const start = (more: { fileId?: string } = {}) =>
+const start = (more: { fileId?: string; askedBefore?: { memberId: string; msAgo: number } } = {}) =>
   startFile({
     taskId: "task-1",
     name: "clip.mov",
@@ -92,6 +100,8 @@ beforeEach(() => {
   called = [];
   starts = [STARTED];
   rowState = "uploading";
+  leftOut = [];
+  leftOutSince = null;
   ANSWERS.handin_file_drive = [{ drive_name: "v2 - clip.mov", drive_file_id: null }];
   openUploadSession.mockReset().mockResolvedValue(SESSION);
   driveSetTrashed.mockReset();
@@ -196,6 +206,31 @@ describe("a file left out from elsewhere", () => {
       refused: "left_out",
     });
     expect(called).toEqual([]);
+  });
+
+  it("asked once more because no answer came: it doesn't become a new file", async () => {
+    const askedBefore = { memberId: "me", msAgo: 20_000 };
+    leftOut = [{ name: "clip.mov", relative_path: "", on_behalf_of: null }];
+    await expect(start({ askedBefore })).resolves.toEqual({
+      kind: "refused",
+      refused: "left_out",
+    });
+    expect(called).toEqual([]);
+    // Only one made since the first ask: an older one was left out before this pick.
+    const back = systemClock().getTime() - Date.parse(leftOutSince!);
+    expect(back).toBeGreaterThanOrEqual(20_000);
+    expect(back).toBeLessThan(30_000);
+  });
+
+  it("another file of that size, or one for somebody else, says nothing of this one", async () => {
+    leftOut = [
+      { name: "clip.mov", relative_path: "Day 1", on_behalf_of: null },
+      { name: "clip2.mov", relative_path: "", on_behalf_of: null },
+      { name: "clip.mov", relative_path: "", on_behalf_of: "freelancer" },
+    ];
+    await expect(start({ askedBefore: { memberId: "me", msAgo: 20_000 } })).resolves.toMatchObject({
+      kind: "open",
+    });
   });
 
   it("carries on when nobody left it out", async () => {

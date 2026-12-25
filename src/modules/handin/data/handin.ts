@@ -39,7 +39,7 @@ import {
   type WaitingFor,
 } from "../domain/choices";
 import type { DriveLink } from "../domain/drive-links";
-import { handinFolderPath } from "../domain/files";
+import { handinFolderPath, sameFileKey } from "../domain/files";
 import type { FileState } from "../domain/summary";
 import { type RawDriveLink, toDriveLink } from "./drive-links";
 
@@ -444,10 +444,14 @@ export async function startFile(input: {
   sessionGone?: boolean | undefined;
   /** The file this page is carrying on with, once it knows it. */
   fileId?: string | undefined;
+  /** Asked before for the same pick, by whom and how long ago, without an answer: it may have a row by now. */
+  askedBefore?: { memberId: string; msAgo: number } | undefined;
 }): Promise<StartAnswer> {
   // Left out from elsewhere while this page was sending it, or waiting to: sent on as a new file, that would
   // be undone (v5.5). Whoever wants it after all picks it again.
   if (input.fileId && (await isLeftOut(input.taskId, input.fileId)))
+    return { kind: "refused", refused: "left_out" };
+  if (input.askedBefore && (await leftOutUnheard(input, input.askedBefore)))
     return { kind: "refused", refused: "left_out" };
   const service = createServiceSupabase();
   let raw = await askToStart(input);
@@ -640,6 +644,38 @@ async function isLeftOut(taskId: string, fileId: string): Promise<boolean> {
     .maybeSingle();
   if (error) throw error;
   return data?.state === "left_out";
+}
+
+/** The way of a second ask to MaxOff, at most: the row can't be older than the first one by more. */
+const ON_THE_WAY_MS = 5_000;
+
+/** Whether this pick got a row that was left out from elsewhere before the page heard of it. */
+async function leftOutUnheard(
+  file: {
+    taskId: string;
+    name: string;
+    relativePath: string;
+    size: number;
+    onBehalfOf: string | null;
+  },
+  { memberId, msAgo }: { memberId: string; msAgo: number },
+): Promise<boolean> {
+  const since = new Date(systemClock().getTime() - msAgo - ON_THE_WAY_MS).toISOString();
+  const { data, error } = await createServiceSupabase()
+    .from("handin_files")
+    .select("name, relative_path, on_behalf_of")
+    .eq("task_id", file.taskId)
+    .eq("added_by", memberId)
+    .eq("size_bytes", file.size)
+    .eq("state", "left_out")
+    .gte("created_at", since);
+  if (error) throw error;
+  return data.some(
+    (one) =>
+      one.on_behalf_of === file.onBehalfOf &&
+      sameFileKey({ name: one.name, relativePath: one.relative_path, size: file.size }) ===
+        sameFileKey(file),
+  );
 }
 
 export async function reportProgress(fileId: string, bytes: number): Promise<void> {

@@ -50,6 +50,8 @@ export type Adding = Whose & {
   /** Keys left out before the server knew them: left out there as soon as it does. */
   leftOut: Set<string>;
   leaving: Set<string>;
+  /** The ids the page's own list has as left out. */
+  listedOut: ReadonlySet<string>;
   hold: Hold<UploadItem> | null;
   engine: Promise<UploadEngine> | null;
   view: AddingView;
@@ -77,6 +79,7 @@ export function addingFor(whose: Whose): Adding {
     items: new Map(),
     leftOut: new Set(),
     leaving: new Set(),
+    listedOut: new Set(),
     hold: null,
     engine: null,
     view: NOTHING,
@@ -150,12 +153,16 @@ export function finished(
   }
 }
 
-/** The server's id for a file, once it has answered. */
-export function setId(adding: Adding, key: string, id: string): void {
+/**
+ * The server's id for a file, once it has answered. False: it was left out from elsewhere before that answer
+ * was here, and the page's list has it so already; it stops here too.
+ */
+export function setId(adding: Adding, key: string, id: string): boolean {
   const file = adding.files.get(key);
-  if (!file || file.id === id) return;
+  if (!file || file.id === id) return true;
   adding.files.set(key, { ...file, id });
   publish(adding);
+  return !adding.listedOut.has(id);
 }
 
 function engineOf(adding: Adding): Promise<UploadEngine> {
@@ -329,6 +336,7 @@ export function setLeaving(adding: Adding, id: string, on: boolean): void {
  */
 export function settleLeaving(adding: Adding, leftOut: Iterable<string>): void {
   const out = new Set(leftOut);
+  adding.listedOut = out;
   let any = false;
   for (const id of out) any = adding.leaving.delete(id) || any;
   for (const file of adding.files.values()) {

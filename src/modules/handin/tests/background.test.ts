@@ -44,6 +44,14 @@ describe("a hand-in file's name (v7.5)", () => {
     expect(repo.startFile).toHaveBeenCalledExactlyOnceWith(FILE);
   });
 
+  it("asked again without an answer: the person signed in is who asked before", async () => {
+    await startHandinFile({ ...FILE, askedMsAgo: 21_000 });
+    expect(repo.startFile).toHaveBeenCalledExactlyOnceWith({
+      ...FILE,
+      askedBefore: { memberId: KAVYA, msAgo: 21_000 },
+    });
+  });
+
   it("is refused on its own row, before the database, when it can't be saved", async () => {
     const half = "🎬".slice(0, 1);
     for (const change of [
