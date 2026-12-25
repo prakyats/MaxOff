@@ -1706,6 +1706,7 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       expect(await dialog.evaluate((element) => element.scrollHeight)).toBe(closedHeight);
       await summary.click();
       await expect(rows).toHaveCount(3);
+      await animationsSettled(page);
       for (const target of [
         dialog.getByLabel("Reminder 1: how many"),
         dialog.getByRole("button", { name: "Remove reminder 1" }),
