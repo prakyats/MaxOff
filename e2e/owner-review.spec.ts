@@ -260,7 +260,8 @@ for (const gap of [60, 180]) {
     await openApprovals(page);
     await expect(page.locator("html")).toHaveAttribute("data-motion", "ready");
     const row = approvalRow(page, "attendance", "day", info);
-    await row.scrollIntoViewIfNeeded();
+    // In the middle: at the window's foot, under many others, the notifications strip takes the taps.
+    await row.evaluate((element) => element.scrollIntoView({ block: "center" }));
     const opener = (await row.locator('[data-slot="approval-row-open"]').boundingBox())!;
     const at = { x: opener.x + 30, y: opener.y + opener.height / 2 };
     await hurriedTaps(page, info, at, gap);

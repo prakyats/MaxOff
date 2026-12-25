@@ -45,7 +45,7 @@ export function ProjectMenuDropdown({
 }: ProjectMenuDropdownProps) {
   return (
     <DropdownMenu ahead={ahead} defaultOpen={defaultOpen}>
-      <DropdownMenuTrigger asChild>
+      <DropdownMenuTrigger asChild type="button" data-hold-tap="project-menu">
         <ProjectMenuTrigger name={name} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" title={name}>

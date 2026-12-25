@@ -90,7 +90,7 @@ export function ThemeRow() {
         slot="me-theme"
         title="Theme"
         value={<ThemeLabel />}
-        trailing={<ThemeToggle className={OVER_THE_LINE} />}
+        trailing={<ThemeToggle at="me" className={OVER_THE_LINE} />}
       />
     </div>
   );

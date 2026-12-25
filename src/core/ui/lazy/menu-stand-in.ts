@@ -36,7 +36,8 @@ export function menuStandInPress(open: () => void): {
 /**
  * All a stand-in button needs: how a press lands, what a screen reader hears, and the mark that keeps a tap made
  * before the page works (`data-hold-tap`, ARCHITECTURE §14.2 l; the real trigger has its own). `name` is the
- * button's own on its screen.
+ * button's own on its screen, and the real trigger's too (`<DropdownMenuTrigger data-hold-tap>`): the code may come
+ * between the tap and the look for its button (`tests/hold-tap.test.ts`).
  */
 export function menuStandIn(name: string, open: () => void) {
   return {
