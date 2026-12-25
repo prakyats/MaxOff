@@ -32,6 +32,7 @@ import {
   storageStateFor,
   taskTypeId,
   USERS,
+  openTaskActions,
 } from "./helpers";
 
 /**
@@ -431,7 +432,7 @@ test.describe("New task, type first: the flows", () => {
 
       await signIn(page, me.email, PASSWORD);
       await page.goto(`/tasks/${taskId}`);
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Edit task" }).click();
       const dialog = formDialog(page);
       await expect(dialog.getByRole("heading", { name: "Edit task" })).toBeVisible();

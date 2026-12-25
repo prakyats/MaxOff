@@ -12,6 +12,7 @@ import {
   hydrated,
   memberIdOf,
   openMoreOptions,
+  openTaskActions,
   pageHeader,
   removeClientFixture,
   removeFieldDefinitions,
@@ -256,7 +257,7 @@ function step(page: Page): Locator {
 /** The ⋯: the viewer's other work and a manager's edits (decision 26). */
 async function fromMenu(page: Page, item: string | RegExp): Promise<void> {
   await closeHistory(page);
-  await page.getByRole("button", { name: "Task actions" }).click();
+  await openTaskActions(page);
   await page.getByRole("menuitem", { name: item }).click();
 }
 
@@ -598,7 +599,7 @@ test.describe("staff tasks, the flows", () => {
 
       await page.goto(`/tasks/${taskId}`);
       await hydrated(page);
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Edit task" }).click();
       const dialog = formDialog(page);
       await expect(dialog.getByRole("heading", { name: "Edit task" })).toBeVisible();
@@ -619,7 +620,7 @@ test.describe("staff tasks, the flows", () => {
       ).toHaveCount(1);
       await closeHistory(page);
 
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Cancel task" }).click();
       const cancel = page.getByRole("dialog", { name: "Cancel this task?" });
       await cancel.getByRole("button", { name: "Cancel task" }).click();
@@ -629,7 +630,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(cancel).toBeHidden();
       await expect(summary(page)).toContainText("Cancelled: The client moved the launch");
 
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Reopen task" }).click();
       const reopen = page.getByRole("dialog", { name: "Reopen this task?" });
       await reopen.getByLabel("Reason").fill("The launch is back on");
@@ -775,7 +776,7 @@ test.describe("staff tasks, the flows", () => {
 
       await page.goto(`/tasks/${taskId}`);
       await hydrated(page);
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Edit task" }).click();
       const dialog = formDialog(page);
       await addTaskPeople(page, dialog, [coord.name]);
@@ -793,7 +794,7 @@ test.describe("staff tasks, the flows", () => {
       await closeHistory(page);
 
       // Only the title: no date moved and nobody was added, so nothing is recorded again (S1).
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Edit task" }).click();
       await dialog.getByLabel("Title").fill(`${prefix}shoot, day 2`);
       await dialog.getByRole("button", { name: "Save changes" }).click();
@@ -890,7 +891,7 @@ test.describe("staff tasks, the flows", () => {
         await hydrated(page);
         await page.waitForLoadState("networkidle");
         const before = code.length;
-        await page.getByRole("button", { name: "Task actions" }).click();
+        await openTaskActions(page);
         const edit = page.getByRole("menuitem", { name: "Edit task" });
         await expect(edit).toBeVisible();
         // The menu is read for a moment: long enough for what it asked for, and for what that asks for.
@@ -933,7 +934,7 @@ test.describe("staff tasks, the flows", () => {
         const dialog = formDialog(page);
         for (const answer of ["free", "leave", "nothing"] as const) {
           await staysPut(page, dialog, { people: 1, answer, at: "Edit" }, async () => {
-            await page.getByRole("button", { name: "Task actions" }).click();
+            await openTaskActions(page);
             await page.getByRole("menuitem", { name: "Edit task" }).click();
           });
           await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -999,7 +1000,7 @@ test.describe("staff tasks, the flows", () => {
           let comes = () => {};
           asked = late ? new Promise((resolve) => (comes = resolve)) : Promise.resolve();
           const answer = page.waitForResponse("**/api/tasks/availability*");
-          await page.getByRole("button", { name: "Task actions" }).click();
+          await openTaskActions(page);
           if (!late) await answer;
           await page.evaluate(watchPeople);
           await page.getByRole("menuitem", { name: "Edit task" }).click();
@@ -1060,7 +1061,7 @@ test.describe("staff tasks, the flows", () => {
           await page.goto(`/tasks/${taskId}`);
           await hydrated(page);
           const told = page.waitForResponse("**/api/tasks/availability*");
-          await page.getByRole("button", { name: "Task actions" }).click();
+          await openTaskActions(page);
           await told;
           const edit = page.getByRole("menuitem", { name: "Edit task" });
           await expect(edit).toBeVisible();
@@ -1125,7 +1126,7 @@ test.describe("staff tasks, the flows", () => {
         await page.goto(`/tasks/${taskId}`);
         await hydrated(page);
         const told = page.waitForResponse("**/api/tasks/availability*");
-        await page.getByRole("button", { name: "Task actions" }).click();
+        await openTaskActions(page);
         await told;
         const edit = page.getByRole("menuitem", { name: "Edit task" });
         await expect(edit).toBeVisible();
@@ -1774,12 +1775,12 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await hydrated(page);
       const url = new RegExp(`/tasks/${taskId}$`);
 
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       const menu = page.getByRole("menu");
       await expect(menu).toBeVisible();
       await expectBackStack(page, [{ closes: menu, url }]);
 
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Cancel task" }).click();
       const cancel = page.getByRole("dialog", { name: "Cancel this task?" });
       await expect(cancel).toBeVisible();
@@ -1789,19 +1790,19 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       const chat = await openChat(page);
       await expectBackStack(page, [{ closes: chat, url }]);
 
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Edit task" }).click();
       await expect(formDialog(page)).toBeVisible();
       await expectBackStack(page, [{ closes: formDialog(page), url }]);
 
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Change approver" }).click();
       const approver = page.locator('[data-slot="task-approver-dialog"]');
       await expect(approver).toBeVisible();
       await expectBackStack(page, [{ closes: approver, url }]);
 
       // The task has no stages yet: the first one is added from ⋯.
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Add a stage" }).click();
       const stage = page.locator('[data-slot="task-stage-dialog"]');
       await expect(stage).toBeVisible();
@@ -1890,7 +1891,7 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       // A completed task's ⋯ → Reopen task: back closes the reason, the task stays complete.
       await page.goto(`/tasks/${completed}`);
       await hydrated(page);
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Reopen task" }).click();
       const reopen = page.getByRole("dialog", { name: "Reopen this task?" });
       await expect(reopen).toBeVisible();
@@ -1907,7 +1908,7 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await expect(summary(page)).toContainText("Waiting for");
 
       // Edit with a change typed: back asks first, and back on the question keeps editing.
-      await page.getByRole("button", { name: "Task actions" }).click();
+      await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Edit task" }).click();
       const dialog = formDialog(page);
       await dialog.getByLabel("Title").fill(`${prefix}waiting, renamed`);
