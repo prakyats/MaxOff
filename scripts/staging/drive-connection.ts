@@ -14,6 +14,7 @@ import { systemClock } from "@/core/time";
 
 import { refusedDrive } from "./check-account";
 import { type Made, Said } from "./check-clean-up";
+import { type FoundAccount, notConnected } from "./connection-state";
 
 /** Staging's Supabase project, the one this may read (or a rehearsal on this machine). */
 const STAGING_PROJECT_REF = "jcejebyjaqwcumyzrhge";
@@ -58,17 +59,20 @@ export async function connect(): Promise<Connection> {
 
   const key = env("SUPABASE_SECRET_KEY");
   const answer = await fetch(
-    `${url.origin}/rest/v1/drive_account?state=eq.connected&select=refresh_token_encrypted,root_folder_id,oauth_app,connected_at`,
+    `${url.origin}/rest/v1/drive_account?select=state,last_error,updated_at,refresh_token_encrypted,root_folder_id,oauth_app,connected_at`,
     { headers: { apikey: key, authorization: `Bearer ${key}` } },
   );
-  const rows = (await answer.json()) as {
-    refresh_token_encrypted: string;
-    root_folder_id: string;
-    oauth_app: string;
-    connected_at: string;
-  }[];
-  sure(answer.ok && rows.length === 1, "Staging has no connected Google Drive.");
-  const account = rows[0]!;
+  const rows = answer.ok
+    ? ((await answer.json()) as (FoundAccount & {
+        refresh_token_encrypted: string;
+        root_folder_id: string;
+        oauth_app: string;
+        connected_at: string;
+      })[])
+    : null;
+  const why = notConnected(answer.status, rows);
+  if (why !== null) throw new Said(why);
+  const account = rows!.find((row) => row.state === "connected")!;
   // Without it Google would put the check's folder at the top of that Drive.
   sure(/^[\w-]{10,}$/.test(account.root_folder_id), "The connection has no MaxOff folder.");
 
