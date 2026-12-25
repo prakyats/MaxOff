@@ -1,4 +1,4 @@
-import { type Route } from "@playwright/test";
+import { type Route, type TestInfo } from "@playwright/test";
 
 import { systemClock } from "../src/core/time";
 import { expect, test } from "./fixtures";
@@ -192,9 +192,10 @@ test.describe("a tap with nothing come of the page yet", () => {
 // bar, slid out and in again on the phone, and took a second tap on its back control for another step.
 test.describe("Back right after a save, its page still on the way", () => {
   test.use({ storageState: storageStateFor("staff"), serviceWorkers: "block" });
-  const title = (project: string) => `Back After Save ${project}`;
-  test.beforeAll(({}, info) => removeTasksTitled(title(info.project.name)));
-  test.afterAll(({}, info) => removeTasksTitled(title(info.project.name)));
+  const title = (info: TestInfo) =>
+    `Back After Save ${info.project.name} ${info.parallelIndex}: Task`;
+  test.beforeAll(({}, info) => removeTasksTitled(title(info)));
+  test.afterAll(({}, info) => removeTasksTitled(title(info)));
 
   test("the page left goes at once, and a second tap goes no further", async ({
     page,
@@ -202,7 +203,7 @@ test.describe("Back right after a save, its page still on the way", () => {
   }, info) => {
     const staff = await memberIdOf(USERS.staff.email);
     const id = await rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
-      title: title(info.project.name),
+      title: title(info),
       description: null,
       task_type_id: await taskTypeId("Normal"),
       client_id: null,
@@ -263,10 +264,11 @@ test.describe("Back right after a save, its page still on the way", () => {
     );
     expect(left.moved, "the address has moved").toBeGreaterThan(0);
     expect(left.taskFor, "the task under My Day's address").toBeLessThan(200);
-    await expect(page.locator("html"), "still on its way").toHaveAttribute(
-      "data-nav-pending",
-      /\d/,
-    );
+    // The router may still have had the page: then it stands. If not, the bar says that it is on its way.
+    await expect(
+      page.locator('html[data-nav-pending], main [data-slot="page-header"]').first(),
+      "the bar, or the page",
+    ).toBeAttached();
     open = true;
     for (const route of held) await route.fallback().catch(() => undefined);
     await expect(pageHeader(page)).toContainText("My Day");

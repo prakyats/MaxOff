@@ -76,6 +76,8 @@ const SKELETON = 'main :is([data-slot="loading-state"], [data-slot="tap-skeleton
 const OUTLINE = 'main [data-slot="skeleton"]';
 /** The route's wrapper: another element once the router has drawn another screen in it. */
 const ROUTE = '#main > [data-slot="route"]';
+/** The router writes its entry a frame or more before the new screen stands (a view transition is made between). */
+const SCREEN_FOLLOWS_MS = 150;
 /** Anything that owns the screen while open: the status line waits until it has closed. */
 const OVERLAY = '[role="dialog"], [role="alertdialog"]';
 
@@ -240,6 +242,10 @@ export function NavProgress() {
     let backTo: string | null = null;
     const holdsPlace = (address: string) => address === backTo || address === leftByBack;
     let commits = 0;
+    /** How many there had been when the move began. */
+    let commitsBefore = 0;
+    /** When the router's entry for it was first seen, and 0 until then. */
+    let writtenAt = 0;
 
     const clear = () => {
       window.cancelAnimationFrame(frame);
@@ -292,6 +298,15 @@ export function NavProgress() {
       }, 500);
     };
 
+    // Whether the router has drawn the screen since the move began: another element, or, where that stays (a
+    // record's tabs, a task left before it was drawn), an entry of its own and a moment for the screen to follow.
+    const drawnSince = (t: number) => {
+      if (document.querySelector(ROUTE) !== left) return true;
+      if (commits === commitsBefore) return false;
+      writtenAt ||= t;
+      return t - writtenAt > SCREEN_FOLLOWS_MS;
+    };
+
     // One loop per navigation: arrival, standing down, and the slow line.
     const watch = () => {
       window.cancelAnimationFrame(frame);
@@ -303,7 +318,10 @@ export function NavProgress() {
         if (moved && !movedAt) movedAt = t;
         const done = navigationDone({
           moved,
-          skeleton: document.querySelector(SKELETON) !== null,
+          // A Back has moved the address before the router has drawn anything: that is not the screen yet.
+          skeleton:
+            document.querySelector(SKELETON) !== null ||
+            (kind.current === "history" && !drawnSince(t)),
           track,
           unloading,
           sinceAnswered: settledAt ? t - settledAt : 0,
@@ -347,6 +365,8 @@ export function NavProgress() {
       // One from before the tap, or still out at a back, is for a screen nobody waits for now.
       if (asked && (how === "history" || asked.at < startedAt)) asked = null;
       left = document.querySelector(ROUTE);
+      commitsBefore = commits;
+      writtenAt = 0;
       movedAt = 0;
       settledAt = 0;
       if (to) destination.current = to;
