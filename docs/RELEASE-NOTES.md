@@ -4,6 +4,58 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.34.0: Paste a Google Drive link (`phase-v55`)
+
+**Not released yet.** Four migrations; they add tables and columns and replace functions, and take nothing away. It needs the
+studio's own Google app connected and Google's key saved (both done on 25 December): without them nobody is offered to paste, and
+everything else works as before.
+
+**What ships (the Owner's answers of 22 December):** files that are already in somebody's Google Drive no longer have to be
+downloaded and uploaded again. Somebody pastes the link on the task, and MaxOff copies the files into the task's folder in the
+studio's Drive, at full quality. Google does the copying; nothing passes through anyone's phone.
+
+### What everybody will notice on a task
+- **The Crew:** the card's button is now **Uploads** ("Add more" once there are files). It asks where the files are: **Upload files**,
+  as before, or **Paste a Drive link**.
+- **Admins:** the same question, with **Create an upload link** as a third way. That button no longer stands on the card by itself.
+- **The Owner:** can paste on a task they are on. On others nothing changes, but a pasted link shows there like a file.
+- **Before the copy** MaxOff says what the link is: its name, how many files, how big, and what can't be copied. A folder asks for
+  the tick "All files are in this folder". Then "Copy 118 files", and MaxOff can be closed.
+- **A link that isn't open** says "This link is private" and nothing else of it. "Ask the sender" has a message ready.
+- **In Approvals** the Owner's panel has one line for each pasted link, with how many files, and ↗ to the copy in Drive.
+
+### Late or in time
+- **Pasted before the deadline, a link counts as in time, also while MaxOff is still copying it.** Until then the task isn't shown as
+  overdue on the task, Today, Calendar, Reports and the lists, and Mark done afterwards doesn't ask why it is late.
+- **If the copy fails in the end** ("Private", "Couldn't be copied", "Stuck"), the task is overdue by its deadline like any other, at
+  once. If nothing of the link was copied, Mark done after the deadline asks "Why is it late?". If part of it was copied, that part
+  still counts from when the link was pasted.
+
+### What also changes on a task without a pasted link
+- A file that waits for Google's daily limit in an account that is no longer connected says Stuck and no longer holds Mark done.
+- After another Google account was connected, older files are no longer called "Removed in Drive".
+- An upload link that no longer works no longer counts as somebody sending files.
+- A file and a folder uploaded with the same name: the file gets " (2)" in Drive.
+- A task handed in with only a note, sent back and then cancelled says why it came back.
+- "1 left out" comes at the tap. An upload that hangs on a bad line is given up after 20 seconds and asked again; one that carries on
+  after a pause isn't called Stuck too early. A file left out on another device stays out.
+- MaxOff never puts a file in Drive's trash that a second record also points to: it says Try again.
+
+### What stays
+Uploading, the upload link, Leave out, Put back, Request changes and who may see which files. The sender's own files are never changed,
+moved or deleted. Revenue, attendance and leave are not touched.
+
+### What happens by itself
+- **Copying runs every minute.** At most 500 GB in 24 hours, so uploads always have room. A tenth of the studio's Drive stays free; a
+  link that doesn't fit is refused before anything is copied, and the Owner is told.
+- **A folder is looked at again** 3 hours after its copy and at 9 the next morning, for files that came late. A private link is looked at
+  daily for 7 days, then the task's Admins are told. A folder that looks empty is looked at every minute for ten minutes, then daily for
+  7 days.
+- **Nobody is told that a copy has finished.** Whoever pasted the link hears when it is private, stuck, or when more is missing than was
+  said before.
+- **Leave out** puts the copy in Drive's trash, until Mark done; "Put back" brings it back. **Request changes** can tick a pasted link as
+  one line, and its folder moves to "Earlier versions" with the next version.
+
 ## v4.31.0: Smooth movement (`smooth-motion`)
 
 **Not released yet.** No migration, no new screen, no new permission, no new read. Nothing on any page has another place, size, word or colour than before.

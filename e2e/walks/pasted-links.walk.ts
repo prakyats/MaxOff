@@ -155,7 +155,7 @@ test.describe("as the test Crew member", () => {
 test.describe("as the test Admin", () => {
   test.use({ role: "admin" });
 
-  test("looks at it, sends it back, and pastes a link on a task they run", async ({
+  test("looks at it, pastes a link on a task they run, and approves the first", async ({
     page,
   }, info) => {
     await test.step("10. one line each, and into Drive", async () => {
@@ -170,16 +170,7 @@ test.describe("as the test Admin", () => {
       await shot(page, info, "10-panel");
       await closePanel(page);
     });
-    await test.step("11. sent back, with the folder ticked", async () => {
-      await press(info, step(page, "Request changes"));
-      const sheet = page.getByRole("dialog", { name: "Request changes" });
-      await press(info, sheet.getByLabel(`v1 - ${OPEN}`));
-      await sheet.getByLabel("What needs to change?").fill("Grade it warmer.");
-      await shot(page, info, "11-request-changes");
-      await press(info, sheet.getByRole("button", { name: "Request changes" }));
-      await expect(status(page)).toHaveText("Changes requested");
-    });
-    await test.step("12. three ways, on a task they aren't on", async () => {
+    await test.step("11. three ways, on a task they aren't on", async () => {
       await on(page, info, RUN_BY_ADMIN);
       await openPaste(page, info, 3);
       await copyOpen(page, info);
@@ -189,7 +180,14 @@ test.describe("as the test Admin", () => {
         row(page, OPEN).getByRole("link", { name: `Open ${OPEN} in Drive` }),
       ).toBeVisible(BY_ITSELF);
       await expect(wordOf(page, OPEN)).toHaveCount(0);
-      await shot(page, info, "12-in-drive");
+      await shot(page, info, "11-in-drive");
+    });
+    await test.step("12. approved: on to the Owner", async () => {
+      await on(page, info, HANDED_IN);
+      await press(info, step(page, "Approve"));
+      await press(info, page.getByRole("button", { name: "Approve task" }));
+      await expect(status(page)).toHaveText("Checked");
+      await shot(page, info, "12-approved");
     });
   });
 });
@@ -197,30 +195,69 @@ test.describe("as the test Admin", () => {
 test.describe("as the Owner", () => {
   test.use({ role: "owner" });
 
-  test("sees it, isn't offered to paste, and reads the help", async ({ page }, info) => {
-    await test.step("13. the pasted link, no ✕, one way of their own", async () => {
+  test("sees both in Approvals, sends it back, isn't offered to paste, and reads the help", async ({
+    page,
+  }, info) => {
+    await test.step("13. in Approvals' panel, one line each", async () => {
+      await page.goto("/approvals");
+      await hydrated(page);
+      await press(
+        info,
+        page
+          .locator('main [data-slot="approval-row"]')
+          .filter({ hasText: HANDED_IN })
+          .locator('[data-slot="approval-row-open"]'),
+      );
+      const files = page.locator('[data-slot="review-files"]:visible');
+      await expect(files.getByRole("heading")).toHaveText("Files · 4");
+      const lines = files.locator('[data-slot="review-drive-link"]');
+      await expect(lines).toHaveCount(2);
+      for (const [name, many] of [
+        [OPEN, "3 files"],
+        [PRIVATE, "1 file"],
+      ] as const) {
+        const line = lines.filter({ hasText: name });
+        await expect(line).toContainText(many);
+        await expect(line.getByRole("link")).toHaveAttribute(
+          "href",
+          /^https:\/\/drive\.google\.com\//,
+        );
+      }
+      await shot(page, info, "13-approvals-panel");
+    });
+    await test.step("14. sent back from the task, with the folder ticked", async () => {
+      await on(page, info, HANDED_IN);
+      await press(info, step(page, "Request changes"));
+      const sheet = page.getByRole("dialog", { name: "Request changes" });
+      await press(info, sheet.getByLabel(`v1 - ${OPEN}`));
+      await sheet.getByLabel("What needs to change?").fill("Grade it warmer.");
+      await shot(page, info, "14-request-changes");
+      await press(info, sheet.getByRole("button", { name: "Request changes" }));
+      await expect(status(page)).toHaveText("Changes requested");
+    });
+    await test.step("15. the pasted link, no ✕, one way of their own", async () => {
       await on(page, info, RUN_BY_ADMIN);
       await expect(row(page, OPEN)).toHaveCount(1);
       await expect(place(page).getByRole("button", { name: /^Leave out/ })).toHaveCount(0);
       await expect(place(page).locator('[data-slot="uploads-button"]')).toHaveText(
         "Create an upload link",
       );
-      await shot(page, info, "13-owner");
+      await shot(page, info, "15-owner");
     });
-    await test.step("14. Settings: connected, nothing missing", async () => {
+    await test.step("16. Settings: connected, nothing missing", async () => {
       await page.goto("/settings/drive");
       await hydrated(page);
       await expect(page.getByText("Connected", { exact: true }).first()).toBeVisible();
       await expect(page.getByText("Missing or wrong")).toHaveCount(0);
       // No picture: it shows a Google address.
     });
-    await test.step("15. the help", async () => {
+    await test.step("17. the help", async () => {
       await page.goto("/me/guide");
       await hydrated(page);
       await page.getByRole("searchbox").fill("Drive link");
       const topic = page.getByText("Paste a Drive link", { exact: true }).first();
       await expect(topic).toBeVisible();
-      await shot(page, info, "15-help");
+      await shot(page, info, "17-help");
     });
   });
 });
@@ -234,6 +271,6 @@ test.describe("as the test Crew member, sent back", () => {
     await expect(place(page)).toContainText(`Redo: v1 - ${OPEN}`);
     await press(info, place(page).locator('[data-slot="uploads-version"]').getByRole("button"));
     await expect(page.locator('[data-slot="uploads-earlier"]')).toContainText(OPEN);
-    await shot(page, info, "16-sent-back");
+    await shot(page, info, "18-sent-back");
   });
 });

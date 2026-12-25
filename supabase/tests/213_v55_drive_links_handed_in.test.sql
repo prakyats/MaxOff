@@ -5,7 +5,7 @@
 -- Neutral names, example.com addresses and made-up ids only. People and helpers as in 212.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(155);
+select plan(159);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -479,6 +479,22 @@ update public.tasks set due_at = now() - interval '1 hour' where id = pg_temp.fx
 select is(pg_temp.done_says('plain'), 'The deadline has passed: say why the task is late.', 'without a pasted link: judged at the tap, as always');
 select is(pg_temp.done_says('plain', 'crew', 'The client called late'), null, 'with a reason');
 select is((select judged_at from public.task_submissions where task_id = pg_temp.fx('plain')), null, 'and nothing is kept beside it');
+-- Pasted in time and the copy fails in the end: overdue at once, by its deadline. Mark done asks why it is late when
+-- nothing of the link was copied; what was copied still counts from the paste.
+savepoint fails_in_the_end;
+select pg_temp.make('none_in', 'crew', array['crew']);
+select pg_temp.make('some_in', 'crew', array['crew']);
+select pg_temp.folder('lost', 'crew', 'none_in', 2, 0);
+select pg_temp.folder('half_lost', 'crew', 'some_in', 2, 1);
+update public.drive_links set pasted_at = now() - interval '2 hours' where id in (pg_temp.fx('lost'), pg_temp.fx('half_lost'));
+update public.tasks set due_at = now() - interval '1 hour' where id in (pg_temp.fx('none_in'), pg_temp.fx('some_in'));
+select is((select count(*) from public.tasks where id in (pg_temp.fx('none_in'), pg_temp.fx('some_in')) and copying_since is not null), 2::bigint, 'past the deadline and still copied: not overdue');
+update public.drive_links set state = 'failed', problem = 'gave_up', next_at = null where id = pg_temp.fx('lost');
+update public.drive_links set state = 'partly', files_refused = 1, next_at = null where id = pg_temp.fx('half_lost');
+select is((select count(*) from public.tasks where id in (pg_temp.fx('none_in'), pg_temp.fx('some_in')) and copying_since is null), 2::bigint, 'the copies end: overdue by the deadline, at once');
+select is(pg_temp.done_says('none_in'), 'The deadline has passed: say why the task is late.', 'nothing of it came in: late');
+select is(pg_temp.done_says('some_in'), null, 'what came in counts from the paste: in time');
+rollback to savepoint fails_in_the_end;
 select pg_temp.folder('after', 'crew', 'late', 1, 1);
 update public.tasks set due_at = now() - interval '1 hour' where id = pg_temp.fx('late');
 select is(pg_temp.done_says('late'), 'The deadline has passed: say why the task is late.', 'pasted after the deadline: late');
