@@ -9,14 +9,15 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 **Not released yet.** No migration, no new screen, no new words, no new read. Ships on its own tag, after its full run, the speed
 gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
 
-- **Approve keeps an early tap, and so does opening a request** (Today and Approvals). On a slow phone they stand there for most of a
-  second before they work, and a tap in it did nothing. An Approve still waits its 6 seconds with Undo. If the item was changed or
-  decided in that moment, or the app was put away, nothing is approved: the row still waits.
+- **Approve keeps an early tap, and so does opening a request** (Today, Approvals and a person's Leave tab). On a slow phone they stand there for most of a
+  second before they work, and a tap in it did nothing. An Approve still waits its 6 seconds with Undo. If the
+  row says something else by the time the page works, is gone, or the app was put away, nothing is approved: it still waits. (A row
+  changed in the very same instant can still be approved, with its Undo.) Tapped once more as its panel opens, a request stays open.
 - **Of two quick taps in a page's first moment the last one counts.** On a person's tabs the first one opened, though the second was
   marked. Approve and then the request's own line opens the request and approves nothing.
 - **A ⋯ tapped just as its menu's code arrives opens,** and the theme's two buttons on Me no longer take each other's tap.
 - **A click on the menu while a page is just changing counts.** For a blink of an eye the browser heard no click at all: on the side
-  menu, the phone's bar, the bell and a laptop's photo it is now made again, once, as soon as the new page stands.
+  menu, the phone's bar, a laptop's bell and photo it is now made again, once, as soon as the new page stands.
 
 **What the Crew will notice:** nothing to learn. A quick tap no longer gets lost.
 

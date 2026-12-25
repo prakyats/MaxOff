@@ -312,7 +312,11 @@ export function NavProgress() {
       window.cancelAnimationFrame(frame);
       window.clearInterval(ticker);
       const check = () => {
-        if (!pending()) return;
+        // The head script has let go of the tap it began with (the bell, then Approve): so do the line and its clock.
+        if (!pending()) {
+          clear();
+          return;
+        }
         const t = now();
         const moved = here() !== from;
         if (moved && !movedAt) movedAt = t;

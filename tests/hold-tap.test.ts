@@ -165,6 +165,17 @@ describe("data-hold-tap marks view controls and layer openers only, and one Appr
     expect(real).toEqual(standIns);
   });
 
+  it("the theme's buttons have a name each: Me shows two at once on a laptop", () => {
+    const places = walk(ROOT)
+      .flatMap((file) => [...readFileSync(file, "utf8").matchAll(/<ThemeToggle\b[^>]*>/g)])
+      .map(([tag]) => /\bat="([^"]+)"/.exec(tag)?.[1] ?? "bar");
+    expect(places.length).toBeGreaterThan(1);
+    expect(new Set(places).size).toBe(places.length);
+    const theme = (file: string) => readFileSync(join(ROOT, "core", "ui", "theme", file), "utf8");
+    expect(theme("theme-toggle.tsx")).toContain("const name = `theme-menu:${at}`");
+    expect(theme("theme-menu.tsx")).toMatch(/<DropdownMenuTrigger[^>]*data-hold-tap=\{name\}/);
+  });
+
   it("never puts a fixed name on a control inside a .map() (one per row)", () => {
     const mapped = walk(ROOT).flatMap((file) => {
       const source = readFileSync(file, "utf8");

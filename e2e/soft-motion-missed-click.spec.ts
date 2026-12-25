@@ -5,7 +5,7 @@ import { hydrated, storageStateFor, withoutLiveUpdates } from "./helpers";
 
 /**
  * A click made while the browser takes its picture of the old page lands on `<html>`, on nothing (25 Dec 2026,
- * 4 of 52 on a laptop). One on the side menu, the phone's bar or the bell is made again once the new page
+ * 4 of 52 on a laptop). One on the side menu, the phone's bar or a laptop's bell is made again once the new page
  * stands. Here that moment, 25 to 75 ms, lasts until the test ends it, so the click is sure to fall into it.
  */
 test.use({ storageState: storageStateFor("owner") });

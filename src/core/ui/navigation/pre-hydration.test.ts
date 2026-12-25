@@ -664,6 +664,35 @@ describe("a tap on a marked button before hydration is held, never lost (v2.0 X3
     expect(approve.click).not.toHaveBeenCalled();
   });
 
+  it("any other opener is kept as it was: live just past the wait, or behind a hidden page", () => {
+    const doc = page();
+    const more = doc.buttonFor("more", false);
+    doc.tapButton(more);
+    // One long piece of work, from before the end of the wait to after it.
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS - 60);
+    markLive(more as unknown as HTMLElement);
+    vi.setSystemTime(systemClock().getTime() + 160);
+    vi.advanceTimersByTime(50);
+    expect(more.click).toHaveBeenCalledTimes(1);
+
+    const task = doc.buttonFor("new-task", false);
+    doc.tapButton(task);
+    doc.show("hidden");
+    markLive(task as unknown as HTMLElement);
+    vi.advanceTimersByTime(100);
+    expect(task.click).toHaveBeenCalledTimes(1);
+  });
+
+  it("an opener that never gets ready is let go once the wait is over", () => {
+    const doc = page();
+    const more = doc.buttonFor("more", false);
+    doc.tapButton(more);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS + 100);
+    markLive(more as unknown as HTMLElement);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS);
+    expect(more.click).not.toHaveBeenCalled();
+  });
+
   it("never holds a submit button, or one in a form or a commit footer, marked or not", () => {
     for (const options of [
       { type: "submit" },

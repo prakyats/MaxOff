@@ -70,6 +70,12 @@ export {
 export const PRE_HYDRATION_WAIT_MS = 2_000;
 /** How often a held tap looks again. */
 const HELD_TAP_POLL_MS = 50;
+/**
+ * A press on the same spot this soon after a kept tap was given back is that tap once more: "tap, nothing, tap
+ * again" opened a request's panel and shut it in the same moment. (400 ms was too short on a slow phone.)
+ */
+const SAME_TAP_MS = 650;
+const SAME_TAP_PX = 24;
 
 /*
  * `viewMove` and `tabMove` below are `moves.ts` written out in ES5 for a `<head>` script (no
@@ -124,7 +130,9 @@ const HELD_TAP_POLL_MS = 50;
  * **Approve in a list is held too (v7.1, 23 Dec 2026), the one commit that is.** On a slow phone the
  * approval rows stand there for most of a second before their chunk has come, and a tap in it did
  * nothing. The tap belongs to the item as it was read: the button's name holds its id and its words
- * (`composites/approval-hold.ts`), and a button whose name has changed, or that is gone, gets no tap. It
+ * (`composites/approval-hold.ts`), and a button whose name has changed, or that is gone, gets no tap. (A row
+ * changed in the very moment the page takes over is drawn as it was sent first, so it can still be approved: under
+ * its new words, with its Undo, as by a tap just before a re-read.) It
  * is given back once, within the wait by the clock (a phone that slept meanwhile approves nothing) and
  * never once the app has been put away (its Undo would run out unseen), and what it starts is the row's own Approve, with its 6-second Undo.
  */
@@ -171,11 +179,12 @@ function perform(move,href,steps){if(move==="back")history.go(-steps);else if(mo
 function sameButton(b,key){if(b.isConnected!==false)return b.getAttribute("${HOLD_TAP_ATTRIBUTE}")===key?b:null;var all=d.querySelectorAll('[${HOLD_TAP_ATTRIBUTE}="'+key+'"]'),k;for(k=0;k<all.length;k++){if(all[k].getClientRects&&all[k].getClientRects().length)return all[k]}return null}
 function neverHeld(b){if(b.type==="submit")return true;if(!b.closest)return false;if(b.closest("${NEVER_HELD}"))return true;return !!b.closest("${PAGE_ACTIONS}")&&!(b.type==="button"&&b.hasAttribute("${HOLD_TAP_ATTRIBUTE}"))}
 function letLinkGo(){if(!held)return;clearInterval(held.timer);held=null;d.documentElement.removeAttribute("${NAV_PENDING_ATTRIBUTE}");var on=d.querySelectorAll("[${NAV_TARGET_ATTRIBUTE}]");for(var k=0;k<on.length;k++)on[k].removeAttribute("${NAV_TARGET_ATTRIBUTE}")}
-var tapTimer=null;
+var tapTimer=null,tapApproves=false,given=null,samePress=false;
 function dropTap(){if(tapTimer!==null){clearInterval(tapTimer);tapTimer=null}}
-d.addEventListener("visibilitychange",function(){if(d.visibilityState==="hidden")dropTap()},true);
-if(window.addEventListener){window.addEventListener("pagehide",dropTap);window.${FIRST_ON_BACK}=null;window.addEventListener("popstate",function(e){var f=window.${FIRST_ON_BACK};if(f)f(e)})}
-function holdTap(b){dropTap();var key=b.getAttribute("${HOLD_TAP_ATTRIBUTE}"),started=Date.now(),at=location.href;tapTimer=setInterval(function(){try{if(location.href!==at||Date.now()-started>${PRE_HYDRATION_WAIT_MS}){dropTap();return}var el=sameButton(b,key);if(el&&el.hasAttribute("${LIVE_ATTRIBUTE}")){dropTap();if(!neverHeld(el))el.click()}}catch(err){dropTap()}},${HELD_TAP_POLL_MS})}
+d.addEventListener("visibilitychange",function(){if(tapApproves&&d.visibilityState==="hidden")dropTap()},true);
+function sameTap(e){if(!given||!e.isTrusted)return;var near=e.timeStamp-given.at<${SAME_TAP_MS}&&Math.abs(e.clientX-given.x)<${SAME_TAP_PX}&&Math.abs(e.clientY-given.y)<${SAME_TAP_PX};if(e.type==="pointerdown")samePress=near;else{near=near||samePress;samePress=false}if(!near)return;e.preventDefault();e.stopImmediatePropagation()}
+if(window.addEventListener){window.addEventListener("pointerdown",sameTap,true);window.addEventListener("click",sameTap,true);window.addEventListener("pagehide",dropTap);window.${FIRST_ON_BACK}=null;window.addEventListener("popstate",function(e){var f=window.${FIRST_ON_BACK};if(f)f(e)})}
+function holdTap(b,e){dropTap();var key=b.getAttribute("${HOLD_TAP_ATTRIBUTE}"),approves=tapApproves=key.indexOf("approve:")===0,started=Date.now(),at=location.href;tapTimer=setInterval(function(){try{var late=Date.now()-started>${PRE_HYDRATION_WAIT_MS};if(location.href!==at||(late&&approves)){dropTap();return}var el=sameButton(b,key);if(el&&el.hasAttribute("${LIVE_ATTRIBUTE}")){dropTap();if(neverHeld(el))return;given={x:e.clientX,y:e.clientY,at:performance.now()};el.click();return}if(late)dropTap()}catch(err){dropTap()}},${HELD_TAP_POLL_MS})}
 function hold(a,kind,move,href,steps){if(held)return;var started=Date.now();var timer=setInterval(function(){try{var link=sameLink(a,kind,href);if(link&&link.hasAttribute("${LIVE_ATTRIBUTE}")){clearInterval(timer);held=null;link.click();return}if(Date.now()-started>=${PRE_HYDRATION_WAIT_MS}){clearInterval(timer);held=null;perform(move,href,steps)}}catch(err){clearInterval(timer);held=null;perform(move,href,steps)}},${HELD_TAP_POLL_MS});held={timer:timer,href:href}}
 var replaysPress=${replaysPress.toString()};
 function linkKind(a){if(!a||!a.getAttribute)return null;var slot=a.getAttribute("data-slot");if(slot==="page-back")return "back";if(slot==="${HEADER_BELL_SLOT}")return "bell";if(a.hasAttribute("${VIEW_LINK_ATTRIBUTE}"))return "view";if(a.hasAttribute("${TAB_ATTRIBUTE}")&&a.closest&&a.closest("[${TAB_HOME_ATTRIBUTE}]"))return "tab";return null}
@@ -190,7 +199,7 @@ if(replay){var c=linkIn(e.target);if(c&&(c===replay||(c.href===replay.href&&link
 if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
 var b=e.target&&e.target.closest?e.target.closest("[${HOLD_TAP_ATTRIBUTE}]"):null;
 if(b&&(neverHeld(b)||e.target.closest("${INTERACTIVE}")!==b))b=null;
-if(b){letLinkGo();if(b.hasAttribute("${LIVE_ATTRIBUTE}")){dropTap();return}e.preventDefault();if(e.stopImmediatePropagation)e.stopImmediatePropagation();holdTap(b);return}
+if(b){letLinkGo();if(b.hasAttribute("${LIVE_ATTRIBUTE}")){dropTap();return}e.preventDefault();if(e.stopImmediatePropagation)e.stopImmediatePropagation();holdTap(b,e);return}
 dropTap();
 var a=e.target&&e.target.closest?e.target.closest("a[href]"):null;
 if(!a||(a.target&&a.target!=="_self")||a.hasAttribute("download"))return;

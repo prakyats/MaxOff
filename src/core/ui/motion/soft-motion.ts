@@ -23,9 +23,12 @@ import { MOTION, MOTION_EASE } from "./values";
 const ROUTE = '#main > [data-slot="route"]';
 /** The outline a tap drew over the screen it was made on (`TaskTapSkeleton`). */
 const TAP_OUTLINE = '#main > [data-slot="tap-skeleton"]';
-/** What says and does the same on every page: the side menu, the phone's bar, the bell, a laptop's photo. */
+/**
+ * What says and does the same on every page: the side menu, the phone's bar, a laptop's bell and photo. (The phone's
+ * bell is part of each page's own title, another one after the change.)
+ */
 const BARS =
-  '[data-slot="sidebar"], [data-slot="bottom-nav"], [data-slot="header-bell"], [data-slot="top-bar-bell"], [data-slot="top-bar-me"]';
+  '[data-slot="sidebar"], [data-slot="bottom-nav"], [data-slot="top-bar-bell"], [data-slot="top-bar-me"]';
 const OUTLINE = '[data-slot="skeleton"], [data-slot^="loading"], [aria-busy="true"]';
 /** On `<html>` while the old page is being kept as a fading picture (`globals.css`). */
 const OLD_PAGE = "data-old-page";
@@ -821,7 +824,8 @@ const fallsThrough = (event: MouseEvent) =>
 /**
  * A click made while the browser takes its picture of the old page and the new one is put in its place. It hits
  * nothing on the page then: it lands on `<html>` (4 of 52 on a laptop, 25 Dec 2026). The side menu, the
- * phone's bar and the bell stand through the change, so a tap on one of theirs is made again once the new page stands: once, only on what lay under the finger
+ * phone's bar, a laptop's bell and photo stand through the change, so a tap on one of theirs is made again once the
+ * new page stands: once, only on what lay under the finger
  * at the click and lies there still. Never on a page, which has changed; nor the second half of a double tap, a
  * click with a key held, one whose press went down elsewhere, or one made before another press.
  */

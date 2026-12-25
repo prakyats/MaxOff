@@ -2,12 +2,13 @@
 
 Use the **installed app on your phone**, on the **preview** of this release
 (`https://every-tap-at-once-maxoff-staging.pixoraclips.workers.dev`, release candidate ‹sha at READY›), never on the live app. Use only
-the staging test sign-in for you (Owner). Nothing is made or changed (step 1 is undone).
+the staging test sign-in for you (Owner). Nothing is made or changed, but for step 1's Approve, which you take back.
 
 Each step: **do this → you should see this.**
 
 1. **Approve, early** (only if something waits for you). Close the app completely, open it, go to **Approvals** and tap **Approve**
-   the **moment a row appears** → the row fades and **Undo** comes up. Tap **Undo** → the row waits again.
+   the **moment a row appears** → the row fades and **Undo** comes up. Tap **Undo within 6 seconds** and stay in the app → the row waits
+   again. (After that, or if you leave the app, it is approved. If nothing happened at all, try once more.)
 2. **A request, early.** Close the app completely, open it, go to **Approvals** and tap **a request's line** the moment it appears →
    the request opens. Close it.
 3. **Two quick taps.** Open **a person**, and tap **Leave** and right after it **Profile** → Profile opens and stays.

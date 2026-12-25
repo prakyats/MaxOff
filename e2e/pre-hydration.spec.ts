@@ -869,6 +869,53 @@ test.describe("an approval row tapped before its script has come", () => {
     });
   });
 
+  test("the bell, then Approve as the page starts to work: no line about a move that was let go", async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, "the phone's bell is the one whose early tap is kept");
+    await withWaitingLeave(info, async (id) => {
+      const release = await openWithoutScripts(page, "/approvals?all=leave");
+      const approve = page.locator(`[data-hold-tap^="approve:leave:${id}:"]:visible`);
+      await tapEarly(page, page.locator('[data-slot="header-bell"]:visible'));
+      // In the moment the app has taken the bell's move over, before its first look at it.
+      await approve.evaluate((button: HTMLElement) => {
+        new MutationObserver((_, watch) => {
+          if (!document.documentElement.hasAttribute("data-nav-ready")) return;
+          watch.disconnect();
+          button.click();
+        }).observe(document.documentElement, { attributes: true });
+      });
+      await release();
+      await expect(undo(page)).toBeVisible();
+      // "Still loading · Retry" came 8 s after the bell and stood there until the next move.
+      await page.waitForTimeout(9_000);
+      await expect(page.locator('[data-slot="nav-progress-status"]')).toHaveCount(0);
+      await expect(page).toHaveURL(/\/approvals/);
+    });
+  });
+
+  test("a request's line, tapped early and once more as its panel comes: the panel stays", async ({
+    page,
+  }, info) => {
+    await withWaitingLeave(info, async (id) => {
+      const release = await openWithoutScripts(page, "/approvals?all=leave");
+      const line = page.locator(`[data-hold-tap="open:leave:${id}"]:visible`);
+      await tapEarly(page, line);
+      const box = (await line.boundingBox())!;
+      await release();
+      const panel = page.locator('[data-slot="review-sheet"]:visible').first();
+      await expect(panel).toBeVisible();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(700);
+      await expect(panel).toBeVisible();
+      await expect(panel).toContainText("Dates");
+      // The next one is a tap of its own.
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+    });
+  });
+
   test("Today: an early tap on Approve shows its Undo, which takes it back", async ({
     page,
   }, info) => {
