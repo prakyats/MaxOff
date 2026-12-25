@@ -17,7 +17,7 @@ export const TEMPLATE_SECTIONS: readonly { key: TemplateSectionKey; tab: string 
  * equal columns cut it to "Deliverabl…"); at large system text they wrap to two rows instead of
  * cutting the names short.
  */
-export const TEMPLATE_TABS_CLASS = "bg-muted rounded-control flex flex-wrap gap-1 p-1 md:hidden";
+export const TEMPLATE_TABS_CLASS = "bg-muted flex flex-wrap gap-1 rounded-lg p-1 md:hidden";
 
 /** One segment of that track: grows from its name's width (the skeleton's segments too). */
 export const TEMPLATE_TAB_ITEM_CLASS = "min-h-11 min-w-0 flex-[1_1_auto]";

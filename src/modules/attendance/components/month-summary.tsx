@@ -480,10 +480,12 @@ export function TeamMonthGlance({
               {waiting}
             </span>
             <span className={WAITING_PAGE} data-slot="team-month-waiting-page">
-              {waitingNames ? (
-                <span className="min-w-16 truncate">{waitingNames}&nbsp;·&nbsp;</span>
-              ) : null}
-              <span className="shrink-0">Approvals</span>
+              {waitingNames ? <span className="min-w-16 truncate">{waitingNames}</span> : null}
+              {/* The dot stands with Approvals, so cut names never take it (owner, 24 Dec 2026). */}
+              <span className="shrink-0">
+                {waitingNames ? <>&nbsp;·&nbsp;</> : null}
+                Approvals
+              </span>
             </span>
           </span>
           <ArrowRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />

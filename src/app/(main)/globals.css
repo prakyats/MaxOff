@@ -3,6 +3,15 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/*
+ * The side menu's width as a length, so the menu can glide on it (`Sidebar`): only its own step between open and
+ * narrow moves it. What a look adds beside it, on one side of a window's width, is there at once.
+ */
+@property --app-sidebar-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 184px;
+}
 /* Soft, the laptop's look: the few shared parts that change shape, not only value. The same rule as soft.css. */
 @custom-variant soft {
   @media (width > 48rem) and (hover: hover) and (pointer: fine) {
@@ -140,6 +149,12 @@
   --radius-lg: var(--radius-card);
   --radius-xl: var(--card-radius-lg);
   --radius-panel: var(--panel-radius);
+  /*
+   * The buttons in a switch (All | Unread, Week | Month | Custom): the corner of the bar behind them less the
+   * gap between the two, so both turn round one centre (owner, 25 Dec 2026). A bar with another corner or gap
+   * than a card's and 4 px says so in --segment-bar and --segment-gap.
+   */
+  --radius-segment: calc(var(--segment-bar, var(--radius)) - var(--segment-gap, 0.25rem));
   --radius-2xl: var(--radius-sheet);
   --radius-3xl: var(--radius-sheet);
   --radius-4xl: var(--radius-sheet);

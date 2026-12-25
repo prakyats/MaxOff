@@ -2,7 +2,7 @@
 
 import { CheckIcon, CopyIcon } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { ResultError } from "@/core/errors";
 import { ActionStatus } from "@/core/ui/action/action-status";
@@ -19,6 +19,7 @@ import {
 } from "../second-step-actions";
 
 import { CodeField } from "./code-field";
+import { LostPhone } from "./lost-phone";
 import { FormAlert } from "./form-alert";
 
 function Step({ n, children }: { n: number; children: ReactNode }) {
@@ -153,9 +154,7 @@ export function SecondStepForm({
   const [setup, setSetup] = useState<SecondStepSetup | null>(null);
   const [noKey, setNoKey] = useState(false);
   const [error, setError] = useState<ResultError | null>(null);
-  const [lost, setLost] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  const lostId = useId();
 
   const start = useAction(async () => {
     const result = await startSecondStepSetup();
@@ -242,31 +241,7 @@ export function SecondStepForm({
           {mode === "setup" || why === "turn-on" ? "Turn on" : "Continue"}
         </Button>
         {mode === "verify" ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="w-full"
-            aria-expanded={lost}
-            aria-controls={lost ? lostId : undefined}
-            data-slot="second-step-lost"
-            onClick={() => setLost((shown) => !shown)}
-          >
-            Lost your phone?
-          </Button>
-        ) : null}
-        {lost ? (
-          <p
-            id={lostId}
-            data-slot="second-step-lost-help"
-            className="bg-muted/60 rounded-lg px-3 py-2.5 text-sm"
-          >
-            {owner
-              ? "Add the key you kept to your new phone, then enter its code. No key, or somebody may have the phone? One step in Supabase lets you in: MaxOff's two-step sign-in runbook."
-              : next === SET_PASSWORD_PATH
-                ? // The reset ends the session their link opened, and they still have no password.
-                  "Ask the Owner to reset it. Then ask for a new link."
-                : "Ask the Owner to reset it. Then turn it on again in Me."}
-          </p>
+          <LostPhone owner={owner} forPassword={next === SET_PASSWORD_PATH} />
         ) : null}
         {why === "turn-on" ? (
           // Replace: this screen is a one-time step and never stays under Me (§14.2 e).

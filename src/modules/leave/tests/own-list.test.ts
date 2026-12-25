@@ -105,6 +105,20 @@ describe("where it stands", () => {
     ).toMatchObject({ word: null, note: null });
   });
 
+  it("the Owner's list says Approved on past leave too, on every row", () => {
+    const past = { state: "approved", startDate: "2026-12-09", endDate: "2026-12-09" } as const;
+    expect(ownLeaveRow(single(past), TODAY, true)).toMatchObject({
+      word: "Approved",
+      quiet: true,
+      status: "approved",
+      note: null,
+    });
+    expect(ownLeaveRow(single({ ...past, source: "attendance" }), TODAY, true)).toMatchObject({
+      word: "Approved",
+      note: "Chosen at the start of the day",
+    });
+  });
+
   it("says why it was not approved, in the Owner's words", () => {
     expect(row({ state: "rejected", decisionReason: "Too many out that day" })).toMatchObject({
       word: "Not approved",

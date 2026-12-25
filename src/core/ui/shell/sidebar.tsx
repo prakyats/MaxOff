@@ -59,7 +59,7 @@ export function Sidebar({
       id={SIDEBAR_ID}
       data-slot="sidebar"
       data-state={state}
-      className="group/sidebar border-sidebar-border bg-sidebar text-sidebar-foreground soft:ml-(--app-gap) soft:bg-right soft:bg-origin-border sticky top-0 hidden h-dvh w-(--app-sidebar-w) shrink-0 flex-col overflow-hidden border-r bg-(image:--sidebar-wash) bg-size-(--sidebar-wash-size) bg-no-repeat transition-[width] duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none md:flex"
+      className="group/sidebar border-sidebar-border bg-sidebar text-sidebar-foreground soft:ml-[calc(var(--app-gap)/2)] soft:w-[calc(var(--app-sidebar-w)+var(--app-gap)/2)] soft:pr-[calc(var(--app-gap)/2)] soft:bg-right soft:bg-origin-border sticky top-0 hidden h-dvh w-(--app-sidebar-w) shrink-0 flex-col overflow-hidden border-r bg-(image:--sidebar-wash) bg-size-(--sidebar-wash-size) bg-no-repeat transition-[--app-sidebar-w] duration-[220ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none md:flex"
     >
       <div
         data-slot="sidebar-head"

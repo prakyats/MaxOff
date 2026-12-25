@@ -35,7 +35,7 @@ export default function Loading() {
           className="bg-muted mb-[-0.5rem] grid grid-cols-4 gap-1 rounded-lg p-1 md:inline-grid md:w-[32rem]"
         >
           {[0, 1, 2, 3].map((tab) => (
-            <Skeleton key={tab} className="h-11 rounded-md" />
+            <Skeleton key={tab} className="rounded-segment h-11" />
           ))}
         </div>
         <div aria-hidden className="flex max-w-2xl flex-col gap-3">

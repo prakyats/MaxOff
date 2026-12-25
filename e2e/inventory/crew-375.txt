@@ -460,7 +460,9 @@ title How MaxOff works
   button “The extra work note form with the What you worked on field highlighted.” [guide-shot] in a row
   link “Open Expenses” → /leave/expenses [guide-link] in a row
   link “Open Extra work” → /leave/extra-work [guide-link] in a row
+  text “<date>"). It never shows an amount: one you typed into the words is left out there, and stays on the claim.” [guide-topic-body] of /leave/expenses in a row
   text “Add a receipt photo (highlighted), if one is needed.” [guide-steps] in a row
+  text “Auto to the shoot” [guide-topic-body] of /leave/expenses in a row
   text “Claims is where you note overtime and days off worked, and claim what you spent for work.” [guide-topic-body] of /leave/extra-work in a row
   text “Each group says how many claims it has. "To be paid" comes first, with its sum: the Owner agreed, and payment comes next.” [guide-steps] in a row
   text “Enter "Amount (₹)" (the ₹ is already in the field: type the number), "Category" and "Date".” [guide-steps] in a row
@@ -477,6 +479,7 @@ title How MaxOff works
   text “Tap a claim to see its receipt photo. Claims you took back are behind the last line, such as "# withdrawn".” [guide-topic-body] of /leave/expenses in a row
   text “The Add an expense form with the Receipt photo field highlighted.” [guide-shot] in a row
   text “The "Comp leave" line at the top says what you have and the last day to use it. Tap it to see each day granted.” [guide-topic-body] of /leave/extra-work in a row
+  text “The alert about a claim says its kind, what it was for and its date ("Travel” [guide-topic-body] of /leave/expenses in a row
   text “The extra work note form with the What you worked on field highlighted.” [guide-shot] in a row
   text “What happens next: The Owner approves it and pays it with your salary. You can withdraw it while it waits.” [guide-next] of /leave/expenses in a row
   text “What happens next: You see "Note sent to the Owner". On the "Extra work" tab each note says what you did, the day, and the Owner's answer: an hourglass while it waits, then "# comp leave granted" or "Reviewed by the Owner".” [guide-next] of /leave/extra-work in a row
@@ -489,8 +492,8 @@ title How MaxOff works
   text “"Waiting for the Owner", with an hourglass: you can still open it and "Withdraw" it.” [guide-steps] in a row
   row “Add a receipt photo (highlighted), if one is needed.” + “The Add an expense form with the Receipt photo field highlighted.” + “[The Add an expense form with the Receipt photo field highlighted.]” [guide-steps]
   row “Say roughly how long (optional) and "What you worked on" (highlighted).” + “The extra work note form with the What you worked on field highlighted.” + “[The extra work note form with the What you worked on field highlighted.]” [guide-steps]
+  row “<date>"). It never shows an amount: one you typed into the words is left out there, and stays on the claim.” + “Auto to the shoot” + “Good to know: Only you and the Owner can see your claims. Nobody else does, and a receipt is shown only to you and the Owner.” + “Open Expenses” + “Tap a claim to see its receipt photo. Claims you took back are behind the last line, such as "# withdrawn".” + “The alert about a claim says its kind, what it was for and its date ("Travel” + “What it's for: To be paid, waiting, rejected or paid, and who sees it.” → /leave/expenses [guide-purpose]
   row “Good to know: A receipt photo is needed when the amount is above the Owner's limit, which is ₹# unless the Owner changed it. At exactly ₹# none is needed. The date must be this month, or last month until the #th. You can also add claims when you end your day.” + “Open Expenses” + “What happens next: The Owner approves it and pays it with your salary. You can withdraw it while it waits.” + “What it's for: Claim what you spent for work. The Owner pays it with your salary.” → /leave/expenses [guide-purpose]
-  row “Good to know: Only you and the Owner can see your claims. Nobody else does, and a receipt is shown only to you and the Owner.” + “Open Expenses” + “Tap a claim to see its receipt photo. Claims you took back are behind the last line, such as "# withdrawn".” + “What it's for: To be paid, waiting, rejected or paid, and who sees it.” → /leave/expenses [guide-purpose]
   row “Claims is where you note overtime and days off worked, and claim what you spent for work.” + “Example: Yesterday you stayed until <time> on Reel # edit. Choose yesterday, write "About <length>" and "Reel # edit".” + “Good to know: Nothing is automatic. The Owner decides whether a note earns comp leave.” + “Open Extra work” + “The "Comp leave" line at the top says what you have and the last day to use it. Tap it to see each day granted.” + “What happens next: You see "Note sent to the Owner". On the "Extra work" tab each note says what you did, the day, and the Owner's answer: an hourglass while it waits, then "# comp leave granted" or "Reviewed by the Owner".” + “What it's for: Tell the Owner. The Owner decides if it earns comp leave.” → /leave/extra-work [guide-purpose]
 -- Getting around
   link “Open Alerts” → /notifications [guide-link] in a row
@@ -1205,13 +1208,18 @@ title Alerts
   text “Leave approved” [notification-row] of /open?n=:id in a row
   text “Leave rejected” [notification-row] of /open?n=:id in a row
   text “New task: {task}” [notification-row] of /open?n=:id in a row
+  text “Parking at the mall” [notification-row] of /open?n=:id&run=# in a row
   text “Part of the shoot” [notification-row] of /open?n=:id in a row
   text “Please stay until <time> on <date>” [notification-row] of /open?n=:id in a row
+  text “Props for the lamp” [notification-row] of /open?n=:id in a row
   text “Snacks are not paid back” [notification-row] of /open?n=:id in a row
+  text “Snacks” [notification-row] of /open?n=:id in a row
   text “The <date> edit” [notification-row] of /open?n=:id in a row
   text “The first one is too warm Redo: still #.jpg” [notification-row] of /open?n=:id&run=# in a row
   text “The launch is that day” [notification-row] of /open?n=:id in a row
   text “The night shoot” [notification-row] of /open?n=:id in a row
+  text “Travel” [notification-row] of /open?n=:id in a row
+  text “Travel” [notification-row] of /open?n=:id&run=# in a row
   text “Unread:” [notification-row] of /open?n=:id&run=# in a row only heard
   text “Your day ends at <time>.” [notification-row] of /open?n=:id in a row
   text “Your extra work note was reviewed” [notification-row] of /open?n=:id in a row
@@ -1221,9 +1229,9 @@ title Alerts
   text “use by <date>” [notification-row] of /open?n=:id in a row
   row “<date> to <date>” + “<time>” + “Leave approved” → /open?n=:id [notification-row]
     heard in it “Unread:”
-  row “<date>” + “<time>” + “Expense claim approved” → /open?n=:id [notification-row]
+  row “<date>” + “<time>” + “Expense claim approved” + “Props for the lamp” + “Travel” → /open?n=:id [notification-row]
     heard in it “Unread:”
-  row “<date>” + “<time>” + “Expense claim rejected” + “Snacks are not paid back” → /open?n=:id [notification-row]
+  row “<date>” + “<time>” + “Expense claim rejected” + “Snacks” + “Snacks are not paid back” + “Travel” → /open?n=:id [notification-row]
     heard in it “Unread:”
   row “<date>” + “<time>” + “Leave approved” → /open?n=:id [notification-row]
     heard in it “Unread:”
@@ -1249,7 +1257,7 @@ title Alerts
     heard in it “Unread:”
   row “<time>” + “Please stay until <time> on <date>” + “Your day ends at <time>.” → /open?n=:id [notification-row]
     heard in it “Unread:”
-  row “#” + “<date>” + “<time>” + “Expense claim paid” + “paid on <date>” → /open?n=:id&run=# [notification-row]
+  row “#” + “<date>” + “<time>” + “Expense claim paid” + “Parking at the mall” + “Travel” + “paid on <date>” → /open?n=:id&run=# [notification-row]
     heard in it “Unread:”
     heard in it “alerts about this”
   row Grade the lamp stills: “#” + “<time>” + “Changes requested: {task}” + “The first one is too warm Redo: still #.jpg” → /open?n=:id&run=# [notification-row]

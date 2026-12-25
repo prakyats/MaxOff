@@ -70,7 +70,7 @@ export function PeriodControls({
     >
       <nav
         aria-label="Report period"
-        className="bg-muted order-last flex min-w-0 flex-auto gap-0.5 rounded-lg p-0.5 md:order-none md:grid md:flex-none md:grid-cols-3 md:gap-1 md:p-1"
+        className="bg-muted order-last flex min-w-0 flex-auto gap-0.5 rounded-lg p-0.5 max-md:[--segment-gap:0.125rem] md:order-none md:grid md:flex-none md:grid-cols-3 md:gap-1 md:p-1"
       >
         {kinds.map(({ kind, label, href }) => (
           <ViewLink
@@ -79,7 +79,7 @@ export function PeriodControls({
             scroll={false}
             aria-current={period?.kind === kind ? "page" : undefined}
             className={cn(
-              "focus-visible:ring-ring flex min-h-11 min-w-0 flex-auto items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 max-[23rem]:px-1.5 min-[390px]:px-2.5 md:min-h-9 md:px-[22px]",
+              "focus-visible:ring-ring rounded-segment flex min-h-11 min-w-0 flex-auto items-center justify-center px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 max-[23rem]:px-1.5 min-[390px]:px-2.5 md:min-h-9 md:px-[22px]",
               period?.kind === kind
                 ? "bg-segment text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground active:bg-background/60",

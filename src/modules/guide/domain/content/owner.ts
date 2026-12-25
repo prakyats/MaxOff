@@ -418,6 +418,9 @@ export const OWNER_GUIDE: Guide = {
             ),
             next("The claim is approved at once, with no Undo, and waits to be paid."),
             text(
+              'The alert about a claim says its kind, what it was for and its date ("Travel · Auto to the shoot · 24 Dec"). It never shows an amount: one typed into the words is left out there, and stays on the claim.',
+            ),
+            text(
               `Set your pay day in Settings → Expenses, under "Pay day" (a day from 1 to 28; the 1st unless you change it). On that day at 8 am, if any approved claims are still unpaid, you get one reminder: "Pay day: 2 people to reimburse · 3 claims from earlier months". If the pay day is a day off or a holiday, it comes on the next working day. If a claim is approved later that month, the reminder comes at the next 8 am, still only once a month. It never shows an amount. Tap it to open Month and mark the claims paid. Admins and ${CREW} never get it.`,
             ),
             note(
@@ -1363,7 +1366,7 @@ export const OWNER_GUIDE: Guide = {
               'Tap "‹n› stuck over 3 days" on the Work card.',
               "Choose Week, Month or Custom.",
               {
-                text: 'Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over 3 days, red from 5. Tap one to open it. With nothing stuck, one quiet line says so. Under the rows, "Who to ask": every Admin and how many of their deliverables are stuck, 0 when they are clear ("Lata 3 · Yours 1 · Kiran 0"); tap a name to open Client work By Admin at that Admin\'s card.',
+                text: 'Read "Stuck now" (highlighted): each open deliverable whose next stage has waited more than 3 days, oldest first, with its client, the stage it is at, who runs the client, and the days: since the stage ticked last, or, with none ticked, since the month began or the deliverable was added, whichever is later. Amber over 3 days, red from 5. Tap one to open it. With nothing stuck, one quiet line says so. Beside "Stuck now" on a laptop, and under the rows as "Who to ask" on a phone: every Admin and how many of their deliverables are stuck, 0 when they are clear ("Lata 3 · Yours 1 · Kiran 0"); tap a name to open Client work By Admin at that Admin\'s card.',
                 shot: "owner/report-stages",
               },
             ),

@@ -2041,6 +2041,10 @@ expense_claim_decide(claim_id, decision 'approve'|'reject', reason)
 expense_claim_mark_paid(claim_id, paid_on default today IST)
                                 expenses.decide, approved only -> paid; paid_on not in the future and not
                                 before the expense. Audit: paid.
+app.expense_claim_words(claim_id) -> text
+                                what the alerts of submit, decide and mark_paid say (owner 24 Dec 2026): the
+                                kind, what it was for, the date; an amount typed into the words is left out.
+                                service_role only; migration claim_alerts_say_what_for.
 app.file_visible(file)          re-created (same signature): also true for a receipt when the caller holds
                                 expenses.decide (the claimant is its uploader already).
 ```
