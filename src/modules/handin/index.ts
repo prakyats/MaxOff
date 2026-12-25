@@ -20,7 +20,13 @@ export type {
   UploadWay,
   WaitingFor,
 } from "./domain/choices";
-export type { DriveLink, DriveLinkProblem, DriveLinkState, NotCopied } from "./domain/drive-links";
+export {
+  type DriveLink,
+  type DriveLinkProblem,
+  type DriveLinkState,
+  keptLinks,
+  type NotCopied,
+} from "./domain/drive-links";
 export type { ListedLink } from "./domain/drive-rows";
 export { handedInShort } from "./domain/drive-details";
 export { linkName } from "./domain/drive-rows";

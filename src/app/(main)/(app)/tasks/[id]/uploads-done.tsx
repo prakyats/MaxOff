@@ -47,6 +47,7 @@ export async function UploadsDoneSummary({
       whose={{ taskId, version: open?.version ?? read.openVersion, viewerId, onBehalfOf }}
       // The database refuses with the same words, one at a time.
       waits={[markDoneBlock(read.waiting), read.copying].filter((words) => words !== null)}
+      copying={read.copying !== null}
       short={handedInShort(links, read.copying !== null)}
       behind={behind.length}
       behindKeys={behind.filter((file) => file.mine).map(sameFileKey)}

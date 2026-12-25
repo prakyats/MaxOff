@@ -120,40 +120,42 @@ function Steps({
             <DialogDescription>Where are the files now?</DialogDescription>
           </DialogHeader>
           <ul className="flex min-w-0 flex-col gap-2">
-            <Choice
-              way="files"
-              dismisses
-              onChoose={() => {
-                onFiles();
-                onClose();
-              }}
-              icon={<UploadIcon className="size-5" />}
-              title="Upload files"
-              line={
-                <>
-                  On this <span className="md:hidden">phone</span>
-                  <span className="hidden md:inline">computer</span>.
-                  {cantOpen ? (
-                    <span className="block">{`The ${ROLE_LABELS.staff} can't open them.`}</span>
-                  ) : null}
-                </>
-              }
-              // At the row's far end, so a tap on "Upload files" never opens a folder.
-              extra={
-                <button
-                  type="button"
-                  data-way="folder"
-                  data-dismiss=""
-                  onClick={() => {
-                    onFolder();
-                    onClose();
-                  }}
-                  className="pressable text-muted-foreground focus-visible:ring-ring relative hidden min-h-8 shrink-0 items-center rounded-sm px-1.5 text-xs underline underline-offset-2 outline-none focus-visible:ring-2 md:inline-flex"
-                >
-                  Pick a folder
-                </button>
-              }
-            />
+            {ways.files ? (
+              <Choice
+                way="files"
+                dismisses
+                onChoose={() => {
+                  onFiles();
+                  onClose();
+                }}
+                icon={<UploadIcon className="size-5" />}
+                title="Upload files"
+                line={
+                  <>
+                    On this <span className="md:hidden">phone</span>
+                    <span className="hidden md:inline">computer</span>.
+                    {cantOpen ? (
+                      <span className="block">{`The ${ROLE_LABELS.staff} can't open them.`}</span>
+                    ) : null}
+                  </>
+                }
+                // At the row's far end, so a tap on "Upload files" never opens a folder.
+                extra={
+                  <button
+                    type="button"
+                    data-way="folder"
+                    data-dismiss=""
+                    onClick={() => {
+                      onFolder();
+                      onClose();
+                    }}
+                    className="pressable text-muted-foreground focus-visible:ring-ring relative hidden min-h-8 shrink-0 items-center rounded-sm px-1.5 text-xs underline underline-offset-2 outline-none focus-visible:ring-2 md:inline-flex"
+                  >
+                    Pick a folder
+                  </button>
+                }
+              />
+            ) : null}
             {ways.link ? (
               <Choice
                 way="link"

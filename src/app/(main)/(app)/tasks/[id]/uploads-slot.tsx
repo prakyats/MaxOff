@@ -5,12 +5,14 @@ import { can, type MemberRole } from "@/core/permissions";
 import { formatDateTime, formatIST, systemClock } from "@/core/time";
 import { clockWords, dayClockWords, dayKeyWords } from "@/core/time/clock-words";
 import {
+  type DriveLink,
   handedInSummary,
   NO_FILES,
   type HandinFile,
   type HandinRead,
   type HandinVersion,
   isRiskyName,
+  keptLinks,
   leftOutNote,
   type ListedFile,
   type ListedLink,
@@ -132,7 +134,7 @@ export async function UploadsSlot({
   const card = linkRead?.kind === "card" && linkRead.card.state !== "none" ? linkRead.card : null;
   const hasFiles = read.versions.some(
     (version) =>
-      version.files.length > 0 || version.driveLinks.length > 0 || (version.link?.files ?? 0) > 0,
+      version.files.length > 0 || keptLinks(version).length > 0 || (version.link?.files ?? 0) > 0,
   );
   const something =
     hasFiles || card !== null || read.received !== null || (hasHandin && before.length > 0);
@@ -191,8 +193,8 @@ export async function UploadsSlot({
             ? 'In "Earlier versions"'
             : 'Moving to "Earlier versions"…',
   });
-  const pasted = (version: HandinVersion | null): ListedLink[] =>
-    (version?.driveLinks ?? []).map((one) => ({
+  const pasted = (links: readonly DriveLink[]): ListedLink[] =>
+    links.map((one) => ({
       ...one,
       by: one.mine ? "You" : short(one.onBehalfOf ?? one.pastedBy),
     }));
@@ -234,14 +236,14 @@ export async function UploadsSlot({
       line:
         line === null
           ? null
-          : summary === NO_FILES && version.driveLinks.length === 0
+          : summary === NO_FILES && version.driveLinks.every((one) => one.state === "left_out")
             ? `${withoutFiles(note)} ${whoWhen(version, nameOf)}`
             : [line, summary].filter(Boolean).join(" · "),
       why: cameBack(version),
       note: note ? <LinkedText text={note} lead={`${short(version.submittedBy)}: `} /> : null,
       late: late ? <LinkedText slot="uploads-late" text={late} lead="Late: " /> : null,
       files: added(version),
-      pasted: pasted(version).filter((one) => one.state !== "left_out"),
+      pasted: pasted(keptLinks(version)),
       link: version.link,
       received: version.received,
       linkEnded: version.version === linkVersion,
@@ -253,7 +255,7 @@ export async function UploadsSlot({
   if (
     open &&
     open !== inView &&
-    (open.files.length > 0 || open.driveLinks.length > 0 || (open.link?.files ?? 0) > 0)
+    (open.files.length > 0 || keptLinks(open).length > 0 || (open.link?.files ?? 0) > 0)
   )
     earlier.unshift({
       version: open.version,
@@ -264,7 +266,7 @@ export async function UploadsSlot({
       note: null,
       late: null,
       files: added(open),
-      pasted: pasted(open),
+      pasted: pasted(keptLinks(open)),
       link: open.link,
       received: open.received,
       linkEnded: false,
@@ -302,7 +304,7 @@ export async function UploadsSlot({
       held={held}
       version={earlier.length > 0 ? (inView?.version ?? read.openVersion) : null}
       files={added(inView)}
-      pasted={pasted(inView)}
+      pasted={pasted(inView?.driveLinks ?? [])}
       says={standing(read, inView?.driveLinks ?? [])}
       connected={read.drive === "connected"}
       handedIn={inView?.handedIn ? handedInLine(inView, nameOf) : null}

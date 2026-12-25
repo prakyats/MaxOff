@@ -18,6 +18,7 @@ import {
   type SessionRole,
   serviceDelete,
   serviceInsert,
+  serviceRest,
   serviceSelect,
   serviceUpdate,
   storageStateFor,
@@ -195,6 +196,33 @@ async function linkRow(
   return id;
 }
 
+/** Files of the Crew member's that are in Drive already. */
+async function fileInDrive(taskId: string, files = 1): Promise<void> {
+  const who = await memberIdOf(crew.email);
+  const org = await orgId();
+  const response = await serviceRest("handin_files", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(
+      Array.from({ length: files }, (_, index) => ({
+        org_id: org,
+        task_id: taskId,
+        version: 1,
+        added_by: who,
+        name: `photo ${index + 1}.jpg`,
+        relative_path: "",
+        size_bytes: 1_000_000,
+        state: "done",
+        account_sub: ACCOUNT,
+        drive_file_id: `seeded-${taskId.slice(0, 8)}-${index + 1}`,
+        done_at: systemClock().toISOString(),
+        check_kind: "size_only",
+      })),
+    ),
+  });
+  expect(response.ok, await response.text()).toBe(true);
+}
+
 /** Who was told that the studio's Drive is too full. */
 async function toldOfRoom(): Promise<string[]> {
   const told = await serviceSelect<{ recipient_id: string }>(
@@ -258,6 +286,7 @@ async function as(browser: Browser, role: SessionRole): Promise<Page> {
 }
 /** Rules that don't change with the width are proven once. */
 const wide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 768;
+const wideInfo = (info: TestInfo) => info.project.name === "working-hours";
 /** Every tap's request takes this long to be answered, as on a slow line. */
 const slowLine = (page: Page, ms: number) =>
   page.route("**/tasks/*", async (route) => {
@@ -1062,6 +1091,110 @@ test.describe("the others", () => {
     await place(maker).locator('[data-slot="uploads-version"]').getByRole("button").click();
     await expect(detail(maker)).toContainText("To redo");
     await maker.context().close();
+  });
+
+  test("a wrong link taken out leaves nothing: handed in with a note only says so, now and once it is sent back", async ({
+    browser,
+  }, info) => {
+    test.skip(!wideInfo(info), "once, at 1280: no width changes it");
+    const taskId = await crewTask(info, "note only");
+    const maker = await as(browser, "staff");
+    await openTask(maker, taskId);
+    await openPaste(maker);
+    await pasteText(maker, folderUrl(await shoot("Wrong day", 1)));
+    await expect(found(maker)).toContainText("Wrong day");
+    await paste(maker).getByRole("button", { name: "Take this link out" }).click();
+    await expect(box(maker)).toBeVisible();
+    await rpcAs(crew.email, crew.password, "task_submit_done", {
+      task_id: taskId,
+      note: "It is on the drive in the office.",
+    });
+    await maker.context().close();
+
+    const only = "Handed in with a note only.";
+    const top = await as(browser, "owner");
+    await openTask(top, taskId);
+    await expect(place(top)).toContainText(only);
+    await expect(place(top)).not.toContainText("No files yet");
+    await rpcAs(admin.email, admin.password, "task_review", {
+      task_id: taskId,
+      decision: "rejected",
+      reason: "Please upload it.",
+    });
+    await openTask(top, taskId);
+    await place(top).locator('[data-slot="uploads-version"]').getByRole("button").click();
+    await expect(panel(top)).toContainText(only);
+    await expect(panel(top)).not.toContainText("no files");
+    await top.context().close();
+  });
+
+  test("left out of version 1 with its trash still owed: after the send-back Try again is still there", async ({
+    browser,
+  }, info) => {
+    test.skip(!wideInfo(info), "once, at 1280: no width changes it");
+    const taskId = await crewTask(info, "owed");
+    const now = systemClock().toISOString();
+    await fileInDrive(taskId);
+    await linkRow(taskId, {
+      name: "Shoot day 4",
+      state: "left_out",
+      state_before: "copying",
+      left_out_at: now,
+      left_out_by: await memberIdOf(crew.email),
+      cleanup: "trash",
+      cleanup_by: await memberIdOf(crew.email),
+      cleanup_failed_at: now,
+      cleanup_error: "Drive did not answer.",
+    });
+    await rpcAs(crew.email, crew.password, "task_submit_done", { task_id: taskId });
+    await rpcAs(admin.email, admin.password, "task_review", {
+      task_id: taskId,
+      decision: "rejected",
+      reason: "One more.",
+    });
+    const maker = await as(browser, "staff");
+    await openTask(maker, taskId);
+    await place(maker).locator('[data-slot="uploads-version"]').getByRole("button").click();
+    const out = panel(maker).locator('[data-slot="uploads-left-out-link"]');
+    await expect(out).toContainText("Shoot day 4");
+    await expect(out.getByRole("button", { name: /^Try again/ })).toBeVisible();
+    await maker.context().close();
+  });
+
+  test("a task without a link asks for nothing more as it is marked done", async ({
+    browser,
+  }, info) => {
+    test.skip(!wideInfo(info), "once, at 1280: no width changes it");
+    const taskId = await crewTask(info, "no link");
+    await fileInDrive(taskId);
+    const maker = await as(browser, "staff");
+    await openTask(maker, taskId);
+    await maker.waitForLoadState("networkidle");
+    const reads: string[] = [];
+    maker.on("request", (one) => {
+      if (one.url().includes("/api/handin/versions")) reads.push(one.url());
+    });
+    await openMarkDone(maker);
+    await doneDialog(maker).getByRole("button", { name: "Mark done" }).click();
+    await expect(maker.getByRole("button", { name: "Mark done", exact: true })).toHaveCount(0);
+    // It would come two seconds later.
+    await maker.waitForTimeout(4_000);
+    expect(reads).toEqual([]);
+    await maker.context().close();
+  });
+
+  test("a version that holds as many files as it can: Upload files isn't among the ways", async ({
+    browser,
+  }, info) => {
+    test.skip(!wideInfo(info), "once, at 1280: no width changes it");
+    const taskId = await crewTask(info, "full");
+    await fileInDrive(taskId, 2000);
+    const boss = await as(browser, "admin");
+    await openTask(boss, taskId);
+    await boss.locator('[data-slot="uploads-button"]').first().click();
+    await expect(asked(boss).locator('[data-slot="uploads-way"]')).toHaveCount(2);
+    await expect(asked(boss)).not.toContainText("Upload files");
+    await boss.context().close();
   });
 
   test("handed in, and somebody removes the copy in Drive: a reviewer who opens the task is told", async ({

@@ -83,7 +83,8 @@ export function useDriveLinks({
       setOnline(connected);
       setKnown(says);
     }
-    if (says !== known) setUnsure((soon) => soon ?? LOST_MS);
+    // Without a link there is nothing to be unsure of, however the task changes.
+    if (says !== known && listed.length + links.length > 0) setUnsure((soon) => soon ?? LOST_MS);
   }
   const follows = useRef(pageFollows(says));
   useEffect(() => {

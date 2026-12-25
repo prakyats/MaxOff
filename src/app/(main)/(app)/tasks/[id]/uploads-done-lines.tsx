@@ -10,6 +10,7 @@ import { useOnlyHere } from "@/modules/handin/components/use-only-here";
 export function DoneLines({
   whose,
   waits,
+  copying,
   short,
   behind: known,
   behindKeys,
@@ -21,6 +22,8 @@ export function DoneLines({
   whose: Whose;
   /** What Mark done still waits for: files on their way, a pasted link being copied. */
   waits: readonly string[];
+  /** One of those is a pasted link: its files aren't counted yet, so nothing is counted. */
+  copying: boolean;
   /** Which pasted Drive links go in only in part. */
   short: readonly string[];
   /** How many MaxOff knows won't go with it, and which of those are the viewer's own. */
@@ -67,12 +70,14 @@ export function DoneLines({
           Someone is still sending files by the upload link. Marking it done stops the link.
         </p>
       ) : null}
-      {/* While it waits, only that. */}
-      {waits.length === 0 && count !== null ? (
+      {count !== null && !copying ? (
         <p className="border-border flex min-w-0 items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
           <span className="font-medium">{count}</span>
           <span className="text-muted-foreground shrink-0 tabular-nums">
-            {[size, behind > 0 || short.length > 0 || sending ? null : "all in Drive"]
+            {[
+              size,
+              waits.length > 0 || behind > 0 || short.length > 0 || sending ? null : "all in Drive",
+            ]
               .filter(Boolean)
               .join(" · ")}
           </span>

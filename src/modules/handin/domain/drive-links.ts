@@ -133,3 +133,7 @@ export type NotCopied = {
     | "changing"
     | "gave_up";
 };
+
+/** What a version says of its links: one taken out before its copy was asked for leaves nothing to say, or to finish. */
+export const keptLinks = ({ driveLinks }: { driveLinks: readonly DriveLink[] }): DriveLink[] =>
+  driveLinks.filter((one) => one.state !== "left_out" || one.started);
