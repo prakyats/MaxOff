@@ -38,6 +38,8 @@ const calm = () => less;
 /* ── What is moving now ─────────────────────────────────────────────────────────────────────── */
 
 const moving = new Set<Animation>();
+/** Of these, the ones of a window that changes its size (`grow`). */
+const growing = new Set<Animation>();
 const leaving = new Set<Element>();
 let oldPage: ViewTransition | null = null;
 /** The new page stands: from here on the picture may be taken away. Before it, React would hear of a failure. */
@@ -61,6 +63,7 @@ function move(
   moving.add(animation);
   const over = () => {
     moving.delete(animation);
+    growing.delete(animation);
     after?.();
   };
   animation.finished.then(over, over);
@@ -98,7 +101,7 @@ const carries = (animation: Animation, pressed: Element | null) =>
  * Every movement is over: the screen is what it was going to be. All but what the finger is on: moved
  * away from under it, its click would land beside it (25 Dec 2026, "Save" in Set dates, 3 of 10).
  */
-function land(pressed: Element | null = null): void {
+function land(pressed: Element | null = null, typing = false): void {
   letGo();
   if (oldPage !== null && !stands) hurried = true;
   else {
@@ -106,14 +109,20 @@ function land(pressed: Element | null = null): void {
     oldPage = null;
   }
   for (const animation of [...moving]) {
+    // Written into while it grows (New task's Title): the window goes on, only a key that does something ends it.
+    if (typing && growing.has(animation)) continue;
     if (carries(animation, pressed)) {
       animation.pause();
       held.add(animation);
     } else animation.cancel();
+    moving.delete(animation);
   }
-  moving.clear();
-  for (const element of [...leaving]) element.remove();
-  leaving.clear();
+  for (const element of [...leaving]) {
+    // The ground of a window that goes on growing under the words.
+    if (typing && growing.size > 0 && element.getAttribute("data-slot") === LAYER) continue;
+    leaving.delete(element);
+    element.remove();
+  }
 }
 
 /** Something already gone stays in sight a moment, out of reach of fingers, keys and readers. */
@@ -257,19 +266,21 @@ interface Words {
   middle: number;
   size: number;
   at: number;
+  /** A line of the laptop's menu. */
+  menu?: boolean;
 }
 let tapped: Words | null = null;
 /** A laptop's width, kept as `less` is. */
 let wide = false;
 
 /** The words of a link that open a page of that name: read at the tap, before anything changes. */
-function wordsOf(link: Element): Words | null {
+function wordsOf(link: Element, fewest = 3): Words | null {
   const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
   let best: Words | null = null;
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
     const text = node.nodeValue?.trim() ?? "";
     const parent = node.parentElement;
-    if (text.length < 3 || parent === null || parent.closest(".sr-only") !== null) continue;
+    if (text.length < fewest || parent === null || parent.closest(".sr-only") !== null) continue;
     const size = parseFloat(getComputedStyle(parent).fontSize);
     if (best !== null && best.size >= size && best.text.length >= text.length) continue;
     const range = document.createRange();
@@ -281,15 +292,62 @@ function wordsOf(link: Element): Words | null {
   return best;
 }
 
+/**
+ * What travels from a tapped link. From the menu every line's name goes to its page's title, however far, but
+ * for the three that stand low in it (owner, 25 Dec 2026: "don't include that effect for reports and settings
+ * because I feel that it is a bit lower on the page"; Help is lower still).
+ */
+const LOW_IN_MENU = '[data-nav="reports"], [data-nav="settings"], [data-slot="sidebar-help"]';
+function travelling(link: Element): Words | null {
+  if (link.closest('[data-slot="sidebar"]') === null) return wordsOf(link);
+  if (link.matches(LOW_IN_MENU)) return null;
+  // "Me" too.
+  const words = wordsOf(link, 2);
+  return words === null ? null : { ...words, menu: link.hasAttribute("data-nav") };
+}
+
+/** The title on its way, and how. */
+let flying: {
+  title: Element;
+  way: Animation;
+  frames: Keyframe[];
+  origin: string;
+  at: number;
+} | null = null;
+
+function travel(title: HTMLElement, frames: Keyframe[], origin: string, since = 0): void {
+  if (since >= MOTION.slow) return;
+  title.style.transformOrigin = origin;
+  const known = new Set(moving);
+  move(title, frames, MOTION.slow, { after: () => (title.style.transformOrigin = "") });
+  const way = [...moving].find((animation) => !known.has(animation));
+  if (way === undefined) return;
+  way.currentTime = since;
+  flying = { title, way, frames, origin, at: performance.now() - since };
+}
+
 /** Words travel only this part of the window's width: across the whole page they would fly. */
 const NEAR = 1 / 4;
 
 /** The new page's title starts where its words were tapped, if near; a laptop's only (a phone slides). */
 function fly(within: ParentNode): void {
+  // The page has taken its outline's place while the title was on its way: the page's own goes on from there.
+  if (flying !== null && !flying.title.isConnected && flying.way.playState === "idle") {
+    const next = within.querySelector("h1");
+    if (next === null || next.textContent !== flying.title.textContent) return;
+    const { title, frames, origin, at } = flying;
+    flying = null;
+    if (title !== next) travel(next, frames, origin, performance.now() - at);
+    return;
+  }
   if (tapped === null || !wide) return;
   const gone = performance.now() - tapped.at;
   const title = within.querySelector("h1");
-  if (title === null || gone > 1_500 || title.textContent?.trim() !== tapped.text) return;
+  // Late, a list's name is forgotten; the menu's still says where one went, however long the page took.
+  if (title === null || (gone > 1_500 && tapped.menu !== true)) return;
+  // The menu's word and the title may differ ("Tasks", "My tasks"): then the title comes in on its way.
+  const same = title.textContent?.trim() === tapped.text;
+  if (!same && tapped.menu !== true) return;
   const range = document.createRange();
   range.selectNodeContents(title);
   const box = range.getClientRects()[0];
@@ -298,13 +356,13 @@ function fly(within: ParentNode): void {
   const own = title.getBoundingClientRect();
   const x = tapped.left - box.left;
   const y = tapped.middle - (box.top + box.height / 2);
-  if (Math.hypot(x, y) > window.innerWidth * NEAR) return;
-  title.style.transformOrigin = `${box.left - own.left}px ${box.top + box.height / 2 - own.top}px`;
+  if (tapped.menu !== true && Math.hypot(x, y) > window.innerWidth * NEAR) return;
   tapped = null;
-  const over = () => (title.style.transformOrigin = "");
-  move(title, [{ transform: `translate(${x}px, ${y}px) scale(${scale})` }, {}], MOTION.slow, {
-    after: over,
-  });
+  const from = {
+    transform: `translate(${x}px, ${y}px) scale(${scale})`,
+    ...(same ? {} : { opacity: 0 }),
+  };
+  travel(title, [from, {}], `${box.left - own.left}px ${box.top + box.height / 2 - own.top}px`);
 }
 
 /* ── The outline turns into the page ────────────────────────────────────────────────────────── */
@@ -401,10 +459,11 @@ let tap: {
 
 /** Whether what changes now is what the last tap asked for. */
 function answersTap(): boolean {
-  if (tap === null || window.location.pathname !== tap.path) return false;
+  if (tap === null) return false;
   const now = performance.now();
   if (now - tap.at < ANSWER_MS) return true;
-  if (window.location.search === tap.search) return false;
+  // Another view, or another tab with an address of its own (a client's Work and About).
+  if (window.location.pathname === tap.path && window.location.search === tap.search) return false;
   if (tap.answered === 0) tap.answered = now;
   return now - tap.answered < ANSWER_MS;
 }
@@ -484,15 +543,18 @@ function onPress(event: PointerEvent): void {
   pressedAt = { x: event.clientX, y: event.clientY };
   land(event.target instanceof Element ? event.target : null);
   settleWindow(event, closing);
+  measureWindows();
   pressed = null;
-  if (calm() || busy || !event.isPrimary || event.button !== 0) return;
+  if (calm() || !event.isPrimary || event.button !== 0) return;
   const control = event.target instanceof Element ? event.target.closest(CONTROL) : null;
   if (control === null) return;
   const link = control.closest("a[href]");
+  // What moved a moment ago can't be read now. The menu never moves: its names go however fast one taps.
+  if (busy && link?.closest('[data-slot="sidebar"]') == null) return;
   // A link takes the whole page with it, or a tab's part: nothing under it has a place to come from.
   pressed = {
     control,
-    words: link === null ? null : wordsOf(link),
+    words: link === null ? null : travelling(link),
     below: link === null ? placesOf(following(control)) : [],
     scroll: window.scrollY,
   };
@@ -519,6 +581,14 @@ function onClick(event: MouseEvent): void {
   };
   tap = now;
   const fold = control.closest("summary") === null ? null : control.closest("details");
+  const within = control.closest(OPEN_WINDOW);
+  if (within !== null) {
+    // What opens in a window without anything new in it (a fold): the window itself makes the room.
+    now.below = [];
+    requestAnimationFrame(() => {
+      if (!calm()) grow(within, []);
+    });
+  }
   if (now.below.length === 0 && fold === null) return;
   // React answers a tap before the next frame: what moved by then moved because of it.
   requestAnimationFrame(() => {
@@ -773,6 +843,192 @@ function stayFull(place: Element, gone: Map<HTMLElement, Node | null>, words: Te
   for (const animation of closing.getAnimations()) animation.finished.then(over, over);
 }
 
+/* ── A window that changes its size while it stands ─────────────────────────────────────────── */
+
+const OPEN_WINDOW = ':is([role="dialog"], [role="alertdialog"])[data-state="open"]';
+/** Read as one, never looked into: what is in them keeps its place in them. */
+const WHOLE =
+  "a, button, input, textarea, select, label, legend, p, h1, h2, h3, h4, svg, img, [role]";
+/** Controls as wide as their column: their edge goes with the window's. */
+const FIELDS = 'input, textarea, [role="combobox"], [data-slot="select-trigger"]';
+const writes = (target: Element) => target.matches("input, textarea, [contenteditable]");
+
+interface Spot {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+/** A window and its parts as they stand, and what they are still on their way from. */
+interface Room {
+  parts: Map<Element, Spot>;
+  way: { from: Map<Element, Spot>; edge: Animation } | null;
+}
+const rooms = new Map<Element, Room>();
+
+/** Where a window's parts stand. Only while none of them moves. */
+function partsOf(open: Element): Map<Element, Spot> {
+  const parts = new Map<Element, Spot>();
+  const queue: Element[] = [open];
+  for (let part = queue.shift(); part !== undefined && parts.size < 160; part = queue.shift()) {
+    const { left, top, width, height } = part.getBoundingClientRect();
+    if (width === 0 || height === 0) continue;
+    parts.set(part, { left, top, width, height });
+    if (part === open || !part.matches(WHOLE)) queue.push(...part.children);
+  }
+  return parts;
+}
+
+/** Read at every press and key, with nothing moving, so that what they change has a place to come from. */
+function measureWindows(): void {
+  rooms.clear();
+  if (calm() || held.size > 0) return;
+  for (const open of document.querySelectorAll(OPEN_WINDOW)) {
+    rooms.set(open, { parts: partsOf(open), way: null });
+  }
+}
+
+const between = (from: Spot, to: Spot, part: number): Spot => ({
+  left: from.left + (to.left - from.left) * part,
+  top: from.top + (to.top - from.top) * part,
+  width: from.width + (to.width - from.width) * part,
+  height: from.height + (to.height - from.height) * part,
+});
+
+/**
+ * A window that grows or shrinks (New task, once its type is chosen: "It should expand very smoothly and
+ * should have a premium feel", owner, 25 Dec 2026). Its content is laid out once, at its last size. Its edges
+ * go there in one movement: a plate with the window's own ground, corners and shadow has the size of that
+ * moment, and the window is cut to it. What stood in it goes with them, what is new comes in.
+ */
+function grow(open: Element, came: HTMLElement[]): void {
+  const run = (element: Element, frames: Keyframe[], after?: () => void) => {
+    const known = new Set(moving);
+    move(element, frames, MOTION.slow, after === undefined ? {} : { after });
+    for (const animation of moving) if (!known.has(animation)) growing.add(animation);
+  };
+  const room = rooms.get(open);
+  if (room === undefined || !(open instanceof HTMLElement) || calm()) return;
+  const comeIn = () => {
+    for (const node of came) {
+      if (node.isConnected && node.parentElement?.closest("button, label, summary") === null) {
+        run(node, [{ opacity: 0 }, {}]);
+      }
+    }
+  };
+  // Something small in it on the way, its size still the same: the movement goes on.
+  const last = room.parts.get(open);
+  if (room.way !== null && room.way.edge.playState !== "running") room.way = null;
+  if (room.way !== null && last !== undefined) {
+    const { width, height } = open.getBoundingClientRect();
+    if (Math.abs(last.width - width) < 1 && Math.abs(last.height - height) < 1) return comeIn();
+  }
+  // Changed again on its way: on from where everything is seen now.
+  const far = room.way?.edge.effect?.getComputedTiming().progress ?? 1;
+  const seen = new Map(
+    [...room.parts].map(([part, to]) => [part, between(room.way?.from.get(part) ?? to, to, far)]),
+  );
+  if (room.way !== null) {
+    for (const animation of [...growing]) animation.cancel();
+    growing.clear();
+    // Its own look again, to be read.
+    open.removeAttribute("data-growing");
+  }
+  const parts = partsOf(open);
+  const was = seen.get(open);
+  const is = parts.get(open);
+  rooms.set(open, { parts, way: null });
+  if (was === undefined || is === undefined) return;
+  const start = moving.size;
+  /** How far a part is seen from its place, and so all that is in it. */
+  const off = new Map<Element, { x: number; y: number }>();
+  for (const [part, to] of parts) {
+    if (part === open) continue;
+    let over: Element | null = part.parentElement;
+    while (over !== null && over !== open && !off.has(over)) over = over.parentElement;
+    const carried = (over === null ? undefined : off.get(over)) ?? { x: 0, y: 0 };
+    const from = seen.get(part);
+    // A new part comes with the one it stands under, or it would lie over it on the way.
+    const above = part.previousElementSibling;
+    const mine =
+      from === undefined
+        ? ((above === null ? undefined : off.get(above)) ?? carried)
+        : { x: from.left - to.left, y: from.top - to.top };
+    off.set(part, mine);
+    const [x, y] = [mine.x - carried.x, mine.y - carried.y];
+    if (Math.hypot(x, y) >= 1) run(part, [{ transform: `translate(${x}px, ${y}px)` }, {}]);
+    if (from !== undefined && Math.abs(from.width - to.width) >= 1 && part.matches(FIELDS)) {
+      run(part, [{ width: `${from.width}px` }, { width: `${to.width}px` }]);
+    }
+  }
+  comeIn();
+  const same =
+    Math.abs(was.width - is.width) < 2 &&
+    Math.abs(was.height - is.height) < 2 &&
+    Math.hypot(was.left - is.left, was.top - is.top) < 2;
+  if (!same) edges(open, was, is, run);
+  const [edge] = [...moving].slice(start);
+  if (edge !== undefined) rooms.set(open, { parts, way: { from: seen, edge } });
+}
+
+function edges(
+  open: HTMLElement,
+  was: Spot,
+  is: Spot,
+  run: (element: Element, frames: Keyframe[], after?: () => void) => void,
+): void {
+  const look = getComputedStyle(open);
+  const round = `${look.borderTopLeftRadius} ${look.borderTopRightRadius} ${look.borderBottomRightRadius} ${look.borderBottomLeftRadius}`;
+  const plate = document.createElement("div");
+  plate.setAttribute("aria-hidden", "true");
+  plate.setAttribute("data-slot", LAYER);
+  const px = (spot: Spot) => ({
+    left: `${spot.left}px`,
+    top: `${spot.top}px`,
+    width: `${spot.width}px`,
+    height: `${spot.height}px`,
+  });
+  Object.assign(plate.style, px(is), {
+    inset: "auto",
+    left: `${is.left}px`,
+    top: `${is.top}px`,
+    boxSizing: "border-box",
+    zIndex: look.zIndex,
+    background: look.background,
+    border: look.border,
+    borderRadius: round,
+    boxShadow: look.boxShadow,
+    backdropFilter: look.backdropFilter,
+    contain: "layout style",
+    overflow: "visible",
+  });
+  document.body.insertBefore(plate, open);
+  open.setAttribute("data-growing", "");
+  leaving.add(plate);
+  const over = () => {
+    leaving.delete(plate);
+    plate.remove();
+    // Another movement of the same window has its own plate by now.
+    if (open.previousElementSibling?.getAttribute("data-slot") !== LAYER)
+      open.removeAttribute("data-growing");
+  };
+  run(plate, [px(was), px(is)]);
+  const cut = [
+    was.top - is.top,
+    is.left + is.width - was.left - was.width,
+    is.top + is.height - was.top - was.height,
+    was.left - is.left,
+  ];
+  run(
+    open,
+    [
+      { clipPath: `inset(${cut.map((side) => `${side}px`).join(" ")} round ${round})` },
+      { clipPath: `inset(0px round ${round})` },
+    ],
+    over,
+  );
+}
+
 /* ── The chosen tab's plate glides to it ────────────────────────────────────────────────────── */
 
 const CHOSEN = ["aria-current", "aria-selected", "aria-pressed", "aria-checked"];
@@ -803,8 +1059,9 @@ function glidePlate(changed: Set<Element>): void {
     to.setAttribute("data-plate", "");
     const animation = to.animate(
       [
-        { transform: `translateX(${start.left - end.left}px) scaleX(${start.width / end.width})` },
-        { transform: "none" },
+        // Its real edges, not a stretch: its corners stay the tab's own all the way.
+        { left: `${start.left - end.left}px`, right: `${end.right - start.right}px` },
+        { left: "0px", right: "0px" },
       ],
       { duration: MOTION.base, easing: MOTION_EASE, pseudoElement: "::before" },
     );
@@ -863,6 +1120,7 @@ function onChange(records: MutationRecord[]): void {
   }
   if (tabs.size > 1 && tabs.size <= MANY) glidePlate(tabs);
   const main = document.getElementById("main");
+  const grown = new Map<Element, HTMLElement[]>();
   for (const [target, { gone, came, words }] of places) {
     // Moved, not gone and not new (a line dragged to its place has its own movement).
     const moved = new Set([...gone.keys()].filter((node) => node.isConnected));
@@ -873,9 +1131,12 @@ function onChange(records: MutationRecord[]): void {
       continue;
     }
     if (here.length === 0) stayFull(target as Element, gone, words);
+    const open = target instanceof Element ? target.closest(OPEN_WINDOW) : null;
+    if (open !== null) grown.set(open, [...(grown.get(open) ?? []), ...here]);
     if (main === null || !main.contains(target) || !target.isConnected) continue;
     change(target as Element, gone, here);
   }
+  for (const [open, came] of grown) grow(open, came);
   // What was put back and taken away again to be measured is no change.
   watcher.takeRecords();
 }
@@ -943,9 +1204,15 @@ export function installSoftMotion(): void {
   for (const type of ["pointerup", "mousedown", "mouseup", "touchend"] as const) {
     window.addEventListener(type, onDeaf, { capture: true, passive: false });
   }
-  for (const type of ["keydown", "wheel"] as const) {
-    window.addEventListener(type, () => land(), { capture: true, passive: true });
-  }
+  window.addEventListener("wheel", () => land(), { capture: true, passive: true });
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      land(null, event.key.length === 1 && event.target instanceof Element && writes(event.target));
+      if (growing.size === 0) measureWindows();
+    },
+    { capture: true, passive: true },
+  );
   // Something typed in between: the next tap is one of its own.
   for (const type of ["keydown", "input"] as const) {
     window.addEventListener(type, () => (clicked.at = -Infinity), { capture: true, passive: true });

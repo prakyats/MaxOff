@@ -14,6 +14,8 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **From page to page** the old page fades while the new one comes in; the menu and the bell stand still. On a laptop a tapped name near the page's title travels to it.
 - **Windows, panels, menus and questions** come in gently and leave faster than they came. A few that were simply gone on closing now fade.
 - **Inside a page:** Show all, the folds, a tab's plate, a line that leaves or comes: what stands below moves to its new place instead of jumping.
+- **New task** grows into its full form in one calm movement once the type is chosen, and so does every window that changes its size while it is open.
+- **From the laptop's menu** a line's name glides to the title of its page (not from Reports, Settings and Help).
 - **A task's outline** no longer shows a tall chat that then shrinks, and carries the tapped task's name.
 
 - **The laptop's side menu** stands in the middle of its room: as much on the left of its lines as on their right, open and narrow (the Owner, 25 Dec 2026). Its line and the page stay where they were.

@@ -1,7 +1,13 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { hydrated, pageHeader, storageStateFor, withoutLiveUpdates } from "./helpers";
+import {
+  animationsSettled,
+  hydrated,
+  pageHeader,
+  storageStateFor,
+  withoutLiveUpdates,
+} from "./helpers";
 
 /**
  * How one state becomes the next (owner, 24 Dec 2026; `core/ui/motion/soft-motion.ts`): what it must
@@ -289,4 +295,47 @@ test("a panel about one thing leaves whole, not as an empty card", async ({ page
   // A key ends it: nothing of it could be met by a window opened anew.
   await page.keyboard.press("Shift");
   await nothingLeft(page);
+});
+
+test("New task grows in one movement once its type is chosen, and is written in all the way", async ({
+  page,
+}, info) => {
+  await withoutLiveUpdates(page);
+  await page.goto("/tasks");
+  await ready(page);
+  await page.locator('[data-slot="new-task"]:visible').click();
+  const form = page.locator('[data-slot="task-form-dialog"]');
+  await expect(form.locator('[data-field="task-type"]')).toBeVisible();
+  await animationsSettled(page);
+  const small = (await form.boundingBox())!;
+  await form.locator('[data-field="task-type"]').click();
+  await animationsSettled(page);
+  await slowly(page);
+  await page
+    .getByRole("option", { name: /^Normal/ })
+    .first()
+    .click();
+  await expect(form).toHaveAttribute("data-growing", "");
+  // The ground under it has the size of this moment, its own fill and corners; the form is all there.
+  const ground = page.locator('body > [data-slot="motion-layer"]:has(+ [data-growing])');
+  const now = (await ground.boundingBox())!;
+  const large = (await form.boundingBox())!;
+  expect(now.height).toBeGreaterThanOrEqual(small.height);
+  expect(now.height, "still on its way").toBeLessThan(large.height - 20);
+  expect(
+    await ground.evaluate((node) => getComputedStyle(node).backgroundColor),
+    "never a window without its ground",
+  ).not.toMatch(/, 0\)$/);
+  await expect(form.getByLabel("Deadline")).toBeAttached();
+  const title = form.getByLabel("Title");
+  if (info.project.name !== "desktop") await title.focus();
+  await expect(title).toBeFocused();
+  await page.keyboard.type("A reel");
+  await expect(title).toHaveValue("A reel");
+  await expect(form, "a word written doesn't cut it short").toHaveAttribute("data-growing", "");
+  // A key that does something ends it, at its place.
+  await page.keyboard.press("Shift");
+  await expect(form).not.toHaveAttribute("data-growing");
+  await nothingLeft(page);
+  expect(await form.boundingBox()).toEqual(large);
 });

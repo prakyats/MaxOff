@@ -56,6 +56,10 @@ export function ReviewSheet({
   const [said, setSaid] = useState(description);
   if (open && said !== description) setSaid(description);
   const under = open ? description : said;
+  // And its foot keeps its room: without the buttons' own the body took it, and they dropped 24 px.
+  const [footed, setFooted] = useState(Boolean(actions));
+  if (open && footed !== Boolean(actions)) setFooted(Boolean(actions));
+  const foot = open ? Boolean(actions) : footed;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -82,7 +86,7 @@ export function ReviewSheet({
         <div
           data-slot="review-sheet-body"
           // Soft: the panel ends with what it holds, so without a foot the body keeps the edge clear.
-          className={cn("px-(--sheet-p) text-sm", !actions && "soft:pb-(--sheet-p)")}
+          className={cn("px-(--sheet-p) text-sm", !foot && "soft:pb-(--sheet-p)")}
         >
           {children}
         </div>

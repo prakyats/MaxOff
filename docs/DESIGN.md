@@ -606,7 +606,9 @@ the table lists every screen using it and what V5a changed (before → after).
 **Between any two states (owner, 24 Dec 2026).** `core/ui/motion/soft-motion.ts`, loaded after the page, and
 `motion.css`. Pages and parts hold no motion of their own; the two files look at what changed:
 - **Page to page and "‹ Back":** the page left stays as one picture and fades above the new one; a tapped line's words
-  travel to the title (laptop, and only from nearby: a quarter of the window's width). **The outline** dissolves into the page: what says the same in both stands still.
+  travel to the title (laptop, and only from nearby: a quarter of the window's width). **From the laptop's menu** a
+  line's name always glides to its page's title, however far, but never from Reports, Settings and Help, which stand low in it
+  (owner, 25 Dec 2026). **The outline** dissolves into the page: what says the same in both stands still.
 - **Windows, panels, sheets, questions, menus:** in and out, the veil with them, also where their owner takes them
   away whole. **Tabs:** the plate glides, the part under it comes in. **Folds, "Show all", Edit:** what is under them
   glides to its new place. **Lists:** a line that leaves fades, the rest closes up; a new one comes in.
@@ -623,7 +625,12 @@ the table lists every screen using it and what V5a changed (before → after).
 - Nothing bounces, nothing loops except a spinner, nothing moves on its own.
 - `prefers-reduced-motion`: movement goes, the state change stays (a press keeps its tint, a
   slide becomes a cut, a fill is static).
-- Modal surfaces animate open and close and never transition (ARCHITECTURE §14.1).
+- Modal surfaces animate open and close and never transition (ARCHITECTURE §14.1). **Amended (owner, 25 Dec 2026, on
+  New task once its type is chosen: "that moment is rough. It should expand very smoothly and should have a premium feel"):**
+  a window that grows or shrinks while it stands goes to its new size in one movement (`grow` in `soft-motion.ts`, 280 ms).
+  It is laid out once, at its last size, and has no transition; a plate behind it has the ground, corners and shadow of the
+  moment, and the window is cut to it. What stood in it keeps its place in it, a field's edge goes with the window's, what is
+  new comes in. Typing goes on through it; a tap or a key that does something ends it.
 
 ## 8. Guard rails (lint)
 `maxoff/design-tokens` (`eslint.config.mjs`, proved by `tests/lint-rules.test.ts` with the
