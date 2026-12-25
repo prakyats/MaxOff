@@ -2110,8 +2110,6 @@ export const personLooks = (page: Page): Promise<void> => page.waitForTimeout(30
 export async function newProjectStep(dialog: Locator, to: 1 | 2 | 3): Promise<void> {
   const current = dialog.locator('[data-slot="new-project-steps"] [aria-current="step"]');
   let at = Number((await current.innerText()).trim().charAt(0));
-  // On a phone Next lies under the choice just made ("Weekly").
-  if (at < to) await personLooks(dialog.page());
   while (at < to) {
     await dialog.locator('[data-slot="new-project-next"]').click();
     at += 1;

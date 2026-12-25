@@ -13,6 +13,7 @@ import {
   insertAs,
   memberIdOf,
   newProjectStep,
+  personLooks,
   removeClientFixture,
   rpcAs,
   runInstalled,
@@ -196,6 +197,8 @@ test("New project: six deliverables × three preset groups, a drag, the preview,
   await dialog.getByLabel("Project name").fill("Weekly set");
   await dialog.getByRole("combobox", { name: "Repeats" }).click();
   await page.getByRole("option", { name: "Weekly" }).click();
+  // On a phone Next lies right under the choice just made.
+  if ((page.viewportSize()?.width ?? 1280) < 768) await personLooks(page);
   // Step 2: "Item" × 6, each with the three presets as its groups, in the order ticked.
   await newProjectStep(dialog, 2);
   await dialog.getByLabel("Deliverable name").fill("Item");

@@ -872,7 +872,11 @@ function partsOf(open: Element, known?: Map<Element, Spot>): Map<Element, Spot> 
   const queue: Element[] = [open];
   for (let part = queue.shift(); part !== undefined && parts.size < 160; part = queue.shift()) {
     const { left, top, width, height } = part.getBoundingClientRect();
-    if (width === 0 || height === 0) continue;
+    if (width === 0 || height === 0) {
+      // A form around the whole window has no box of its own; what is in it does.
+      if (getComputedStyle(part).display === "contents") queue.push(...part.children);
+      continue;
+    }
     parts.set(part, { left, top, width, height });
     if (known !== undefined && !known.has(part)) continue;
     if (part === open || !part.matches(WHOLE)) queue.push(...part.children);
@@ -888,6 +892,19 @@ function measureWindows(): void {
     rooms.set(open, { parts: partsOf(open), way: null });
   }
 }
+
+/** A window's foot with a ground of its own covers what it passes; on a laptop it often has none. */
+const covers = (part: Element) => {
+  const foot = part.closest('[data-slot="dialog-footer"]');
+  return (
+    foot !== null && !/^(transparent|rgba\(.*, 0\))$/.test(getComputedStyle(foot).backgroundColor)
+  );
+};
+const crosses = (a: Spot, b: Spot) =>
+  a.left < b.left + b.width - 1 &&
+  b.left < a.left + a.width - 1 &&
+  a.top < b.top + b.height - 1 &&
+  b.top < a.top + a.height - 1;
 
 const between = (from: Spot, to: Spot, part: number): Spot => ({
   left: from.left + (to.left - from.left) * part,
@@ -910,10 +927,12 @@ function grow(open: Element, came: HTMLElement[]): void {
   };
   const room = rooms.get(open);
   if (room === undefined || !(open instanceof HTMLElement) || calm()) return;
-  const comeIn = () => {
+  const comeIn = (inTheWay: (node: Element) => boolean = () => false) => {
     for (const node of came) {
       if (node.isConnected && node.parentElement?.closest("button, label, summary") === null) {
-        run(node, [{ opacity: 0 }, {}]);
+        // Where something still passes it is seen once that has nearly gone: never two texts on one spot.
+        const late = inTheWay(node) ? [{ opacity: 0, offset: 0.9 }] : [];
+        run(node, [{ opacity: 0 }, ...late, {}]);
       }
     }
   };
@@ -949,11 +968,19 @@ function grow(open: Element, came: HTMLElement[]): void {
     while (over !== null && over !== open && !off.has(over)) over = over.parentElement;
     const carried = (over === null ? undefined : off.get(over)) ?? { x: 0, y: 0 };
     const from = seen.get(part);
-    // A new part comes with the one it stands under, or it would lie over it on the way.
+    // A new part comes with the one it stands under, or it would lie over it on the way; and with
+    // the one after it in its row (Back, beside Next).
     const above = part.previousElementSibling;
+    const next = part.nextElementSibling;
+    const nextTo = next === null ? undefined : parts.get(next);
+    const nextFrom = next === null ? undefined : seen.get(next);
+    const beside =
+      nextTo !== undefined && nextFrom !== undefined && nextTo.top < to.top + to.height - 1
+        ? { x: carried.x, y: nextFrom.top - nextTo.top }
+        : undefined;
     const mine =
       from === undefined
-        ? ((above === null ? undefined : off.get(above)) ?? carried)
+        ? ((above === null ? undefined : off.get(above)) ?? beside ?? carried)
         : { x: from.left - to.left, y: from.top - to.top };
     off.set(part, mine);
     const [x, y] = [mine.x - carried.x, mine.y - carried.y];
@@ -962,7 +989,22 @@ function grow(open: Element, came: HTMLElement[]): void {
       run(part, [{ width: `${from.width}px` }, { width: `${to.width}px` }]);
     }
   }
-  comeIn();
+  comeIn((node) => {
+    const to = parts.get(node);
+    const by = off.get(node);
+    if (to === undefined || by === undefined) return false;
+    const spot = { ...to, left: to.left + by.x, top: to.top + by.y };
+    return [...parts.keys()].some((part) => {
+      const from = seen.get(part);
+      return (
+        from !== undefined &&
+        !part.contains(node) &&
+        (part.childElementCount === 0 || part.matches(WHOLE)) &&
+        crosses(from, spot) &&
+        !covers(part)
+      );
+    });
+  });
   const same =
     Math.abs(was.width - is.width) < 2 &&
     Math.abs(was.height - is.height) < 2 &&

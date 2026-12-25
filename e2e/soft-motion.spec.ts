@@ -1,11 +1,18 @@
 import type { Page } from "@playwright/test";
 
+import { addISTDays, istInstant, todayIST } from "../src/core/time";
+
 import { expect, test } from "./fixtures";
 import {
   animationsSettled,
   hydrated,
+  memberIdOf,
   pageHeader,
+  removeTasksTitled,
+  rpcAs,
   storageStateFor,
+  taskTypeId,
+  USERS,
   withoutLiveUpdates,
 } from "./helpers";
 
@@ -338,4 +345,90 @@ test("New task grows in one movement once its type is chosen, and is written in 
   await expect(form).not.toHaveAttribute("data-growing");
   await nothingLeft(page);
   expect(await form.boundingBox()).toEqual(large);
+});
+
+test("a window that asks for a reason goes with its edge, title and all, when it says one is missing", async ({
+  page,
+}, info) => {
+  // Its form around everything has no box of its own; the title used to be at its new place at once.
+  const title = `Grows ${info.project.name}`;
+  await removeTasksTitled(title);
+  const { email, password } = USERS.owner;
+  const staffId = await memberIdOf(USERS.staff.email);
+  const taskId = await rpcAs<string>(email, password, "task_create", {
+    title,
+    description: null,
+    task_type_id: await taskTypeId("Normal"),
+    client_id: null,
+    priority: "medium",
+    due_at: istInstant(addISTDays(todayIST(), 40), "18:00"),
+    assignee_ids: [staffId],
+    primary_owner_id: staffId,
+    approving_admin_id: null,
+    stages: [],
+  });
+  await withoutLiveUpdates(page);
+  await page.goto(`/tasks/${taskId}`);
+  await ready(page);
+  await page.getByRole("button", { name: "Task actions" }).click();
+  await page.getByRole("menuitem", { name: /hold/i }).click();
+  const dialog = page.locator('[data-slot="dialog-content"]');
+  await expect(dialog.getByRole("textbox")).toBeVisible();
+  await animationsSettled(page);
+  const under = (top: string) =>
+    dialog.evaluate((open, edge) => {
+      const from = edge === "plate" ? open.previousElementSibling! : open;
+      return (
+        open.querySelector("h2")!.getBoundingClientRect().top - from.getBoundingClientRect().top
+      );
+    }, top);
+  const before = await under("window");
+  await slowly(page);
+  await dialog.getByRole("button", { name: "Put on hold" }).click();
+  await expect(dialog).toHaveAttribute("data-growing", "");
+  expect(Math.abs((await under("plate")) - before), "the title keeps its place").toBeLessThan(1);
+  await page.keyboard.press("Shift");
+  await nothingLeft(page);
+  await removeTasksTitled(title);
+});
+
+test.describe("Crew", () => {
+  test.use({ storageState: storageStateFor("staff") });
+
+  test("what comes in between two things is seen once the lower one has passed", async ({
+    page,
+  }) => {
+    await withoutLiveUpdates(page);
+    await page.goto("/leave");
+    await ready(page);
+    await page.getByRole("button", { name: "Request leave" }).first().click();
+    const form = page.getByRole("dialog", { name: "Request leave" });
+    await form.getByRole("combobox", { name: "Kind of leave" }).click();
+    await animationsSettled(page);
+    await slowly(page);
+    await page.getByRole("option", { name: "Half day" }).click();
+    await expect(form).toHaveAttribute("data-growing", "");
+    /** How much two texts lie on one spot, times how well the new one is seen. */
+    const worst = await form.evaluate(async (open) => {
+      const reason = open.querySelector("textarea")!;
+      const half = [...open.querySelectorAll("label")].find((label) =>
+        label.textContent?.startsWith("Afternoon"),
+      )!;
+      const seen = () => {
+        let opacity = 1;
+        for (let up: Element | null = half; up !== null && up !== open; up = up.parentElement)
+          opacity *= Number(getComputedStyle(up).opacity);
+        return opacity;
+      };
+      let most = 0;
+      while (open.hasAttribute("data-growing")) {
+        const over = half.getBoundingClientRect().bottom - reason.getBoundingClientRect().top;
+        if (over > 0) most = Math.max(most, seen());
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+      return { most, last: seen() };
+    });
+    expect(worst.most).toBeLessThan(0.1);
+    expect(worst.last).toBe(1);
+  });
 });

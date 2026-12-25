@@ -346,6 +346,8 @@ test("a project from the client's Work: per-item stages, Mark done with Undo, Ma
         element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight),
     );
     expect(Math.round(line), "the stepper is one line").toBe(1);
+    // Two reads of a window that grows would be of two moments.
+    await animationsSettled(page);
     const back = await dialog.locator('[data-slot="new-project-back"]').boundingBox();
     const next = await dialog.locator('[data-slot="new-project-next"]').boundingBox();
     expect(Math.abs((back?.y ?? 0) - (next?.y ?? 99)), "Back and Next on one row").toBeLessThan(2);
