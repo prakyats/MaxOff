@@ -399,7 +399,10 @@ for (const { role, home, labels } of ROLES) {
           const widthMove = () =>
             aside
               .getAnimations()
-              .find((move) => move instanceof CSSTransition && move.transitionProperty === "width");
+              .find(
+                (move) =>
+                  move instanceof CSSTransition && move.transitionProperty === "--app-sidebar-w",
+              );
           aside.querySelector<HTMLElement>('[data-slot="sidebar-toggle"]')!.click();
           const pressed = performance.now();
           while (!widthMove() && performance.now() - pressed < 2000)
@@ -426,6 +429,28 @@ for (const { role, home, labels } of ROLES) {
         await expect(nav).toHaveAttribute("data-state", target);
         await expect.poll(() => widthOf(page, '[data-slot="sidebar"]')).toBe(end);
       }
+    });
+
+    test("a window made narrower than Soft's: the menu and the page stand at once", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1024, height: 800 });
+      await page.goto(home);
+      await hydrated(page);
+      await page.evaluate(() => {
+        const places: string[] = [];
+        Object.assign(window, { places });
+        const read = () => {
+          const menu = document.querySelector('[data-slot="sidebar"]')!.getBoundingClientRect();
+          if (window.innerWidth === 768) places.push(menu.right.toFixed(1));
+          requestAnimationFrame(read);
+        };
+        requestAnimationFrame(read);
+      });
+      await page.setViewportSize({ width: 768, height: 800 });
+      const places = () => page.evaluate(() => (window as unknown as { places: string[] }).places);
+      await expect.poll(async () => (await places()).length).toBeGreaterThan(20);
+      expect([...new Set(await places())], "no glide where the look changes").toHaveLength(1);
     });
 
     test("with reduced motion the switch is instant", async ({ page }) => {

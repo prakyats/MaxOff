@@ -21,6 +21,9 @@ For v4.29.0. On main 29ab1806 (v4.28.0). Pictures, brief and the full list: `max
   by `soft-look.spec.ts`, and `soft-look.test.ts` names a switch that forgets it. On a phone a project's months and Settings'
   Templates have the bar of every other switch. The side menu's equal room (993db7d6 of `smooth-motion`). Two help texts for
   two-step sign-in.
+- **The menu's width glides only on its own step between open and narrow:** the transition is on `--app-sidebar-w`, a
+  registered length (globals.css), no longer on `width`. Its equal room had made the page slide 7 px for 0.2 s where a window
+  crosses 768 px (CI run 51732523337, `calendar.spec.ts:1625`). `sidebar-rail.spec.ts` holds both.
 
 ## The nothing-lost lists
 - Written whole on Fri 25 Dec, 10:10 IST. Only this release's words differ: a claim's alert, "Approved" on past leave, Help.

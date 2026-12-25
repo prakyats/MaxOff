@@ -3,6 +3,15 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/*
+ * The side menu's width as a length, so the menu can glide on it (`Sidebar`): only its own step between open and
+ * narrow moves it. What a look adds beside it, on one side of a window's width, is there at once.
+ */
+@property --app-sidebar-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 184px;
+}
 /* Soft, the laptop's look: the few shared parts that change shape, not only value. The same rule as soft.css. */
 @custom-variant soft {
   @media (width > 48rem) and (hover: hover) and (pointer: fine) {
