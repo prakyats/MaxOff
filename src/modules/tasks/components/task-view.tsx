@@ -442,7 +442,7 @@ export function TaskTabs({
               }
               aria-haspopup={tab.name === "chat" && desktop === false ? "dialog" : undefined}
               className={cn(
-                "pressable text-muted-foreground hover:text-foreground focus-visible:ring-ring flex min-h-11 flex-1 shrink-0 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none select-none focus-visible:ring-2 md:flex-none md:px-4",
+                "pressable text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-segment flex min-h-11 flex-1 shrink-0 items-center justify-center px-3 text-sm font-medium whitespace-nowrap outline-none select-none focus-visible:ring-2 md:flex-none md:px-4",
                 ACTIVE[tab.name],
                 tab.className,
               )}

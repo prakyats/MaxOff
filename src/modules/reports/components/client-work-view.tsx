@@ -50,7 +50,7 @@ export function ClientWorkViewSwitch({
           scroll={false}
           aria-current={view === item.view ? "page" : undefined}
           className={cn(
-            "focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 md:min-h-9",
+            "focus-visible:ring-ring rounded-segment flex min-h-11 items-center justify-center px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2 md:min-h-9",
             view === item.view
               ? "bg-segment text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground active:bg-background/60",

@@ -258,6 +258,19 @@ test.describe("the Owner's Billing section, v2.5", () => {
       await expect(planned.locator('[data-slot="billing-planned-toggle"]')).toContainText(
         "Planned deliverables · 3",
       );
+      // Its line is whole on the narrowest phone too (owner, 24 Dec 2026).
+      const wide = page.viewportSize()!;
+      await page.setViewportSize({ width: 360, height: wide.height });
+      const line = planned.getByText("Each one's value: its own, or a share of the amount");
+      expect(
+        await line.evaluate((node) => {
+          const words = document.createRange();
+          words.selectNodeContents(node);
+          return words.getBoundingClientRect().width - node.getBoundingClientRect().width;
+        }),
+        "cut at 360 px",
+      ).toBeLessThanOrEqual(1);
+      await page.setViewportSize(wide);
       await expect(planned.locator('[data-slot="billing-planned-row"]').first()).toBeHidden();
       const entries = await page.evaluate(() => history.length);
       await planned.locator('[data-slot="billing-planned-toggle"]').click();

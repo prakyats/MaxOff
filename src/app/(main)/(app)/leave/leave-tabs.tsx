@@ -41,7 +41,7 @@ export function LeaveTabs({ tabs, label }: { tabs: readonly LeaveTab[]; label: s
           scroll={false}
           aria-current={pathname === href ? "page" : undefined}
           className={cn(
-            "focus-visible:ring-ring flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2",
+            "focus-visible:ring-ring rounded-segment flex min-h-11 items-center justify-center px-2 text-center text-sm font-medium outline-none select-none focus-visible:ring-2",
             pathname === href
               ? "bg-segment text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground active:bg-background/60",

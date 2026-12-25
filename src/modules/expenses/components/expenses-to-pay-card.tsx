@@ -144,7 +144,12 @@ export function ExpensesToPayCard({
               to its own line when the line is short, and wraps inside only when even a whole line
               is too narrow, so at large text it never sticks out past the card (v4.5.2; it was
               whitespace-nowrap: " · 1 from earlier month" reached 1505 px on a 1280 px page). */}
-          {earlier ? <span className="inline-block max-w-full">{` · ${earlier}`}</span> : null}
+          {earlier ? (
+            <>
+              {" "}
+              <span className="inline-block max-w-full">{`· ${earlier}`}</span>
+            </>
+          ) : null}
         </p>
       </div>
       <ul className={PAY_LIST} aria-label="People to pay">
@@ -158,8 +163,9 @@ export function ExpensesToPayCard({
           />
         ))}
       </ul>
-      {/* Owner, 8 Dec: four rows as drawn, then "+ n more", which opens everyone in a sheet; a
-          quiet spacer keeps the card's height when there are four or fewer. */}
+      {/* Owner, 8 Dec: four rows as drawn, then "+ n more", which opens everyone in a sheet. With
+          four or fewer the card ends with its rows; its place keeps the room (`MONTH_EXPENSES`), so
+          nothing under it moves (owner, 24 Dec 2026: no empty strip). */}
       {groups.length > PAY_SHOWN ? (
         <button
           type="button"
@@ -173,14 +179,7 @@ export function ExpensesToPayCard({
           <span className="flex-1">+ {groups.length - PAY_SHOWN} more</span>
           <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
         </button>
-      ) : (
-        // The spacer keeps "+ n more"'s room on a laptop only; a phone's card ends with its rows.
-        <div
-          aria-hidden
-          className={cn(PAY_MORE, "hidden lg:flex")}
-          data-slot="month-expenses-spacer"
-        />
-      )}
+      ) : null}
       <ReviewSheet
         open={allOpen}
         onOpenChange={setAllOpen}

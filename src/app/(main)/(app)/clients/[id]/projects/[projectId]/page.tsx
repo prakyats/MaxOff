@@ -558,7 +558,7 @@ export default async function ProjectPage({
 
 /** A month tab: the segmented control's cell, 44 px, one line (§14.1). */
 const CYCLE_TAB =
-  "pressable text-muted-foreground focus-visible:ring-ring rounded-control flex min-h-11 min-w-0 items-center justify-center px-2 text-sm font-medium outline-none focus-visible:ring-2";
+  "pressable text-muted-foreground focus-visible:ring-ring rounded-segment flex min-h-11 min-w-0 items-center justify-center px-2 text-sm font-medium outline-none focus-visible:ring-2";
 
 /**
  * A neighbouring tab's label: the cycle's own, without the year it shares with the chosen one
@@ -606,7 +606,7 @@ function CycleTabs({
   return (
     <nav
       aria-label="Cycles"
-      className="bg-muted rounded-control grid grid-cols-3 gap-1 p-1"
+      className="bg-muted soft:rounded-control soft:[--segment-bar:var(--control-radius)] grid grid-cols-3 gap-1 rounded-lg p-1"
       data-slot="cycle-switcher"
     >
       {other(previous, "Previous")}

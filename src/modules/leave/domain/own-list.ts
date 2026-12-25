@@ -62,7 +62,7 @@ export type OwnLeaveRow = {
   what: string;
   /** Still with the Owner: the hourglass and its word. */
   waiting: boolean;
-  /** Where it stands, once decided; null for approved leave that is past: that is the ordinary case. */
+  /** Where it stands, once decided; null for their own approved leave that is past: the ordinary case. */
   word: string | null;
   /** Said quietly: leave that is simply approved. */
   quiet: boolean;
@@ -122,8 +122,9 @@ export function ownLeaveRow(
   const asks =
     request.requestsCancellation || (request.original !== null && request.source !== "owner");
   const why = waiting ? null : apart ? otherHalves(pair, status, forOwner) : said.why;
-  // Approved leave that is past is the ordinary case, but for one half of a split day standing alone.
-  const settled = status === "approved" && request.endDate < today && !apart;
+  // On their own list approved leave that is past is the ordinary case, but for one half of a split day
+  // standing alone. The Owner's list says it on every row (owner, 24 Dec 2026).
+  const settled = !forOwner && status === "approved" && request.endDate < today && !apart;
   return {
     dates: ownLeaveDates(request.startDate, request.endDate),
     what: pair ? (comp ? pendingPairTitle(comp) : PAIR_TITLE) : leaveTitle(request),

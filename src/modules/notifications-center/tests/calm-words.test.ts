@@ -185,6 +185,13 @@ describe("the Owner's alerts, as his list says them (owner 23 Dec 2026)", () => 
     ).toEqual(["Meera added an expense claim", "Travel · 17 Dec"]);
     expect(
       says(
+        "expense_submitted",
+        "Meera Pillai added an expense claim",
+        "Travel · Auto with Kiran Das · 17 Dec",
+      ),
+    ).toEqual(["Meera added an expense claim", "Travel · Auto with Kiran Das · 17 Dec"]);
+    expect(
+      says(
         "early_leave_requested",
         "Kiran Das asks to leave early",
         "Not well · asked at 15:20, day ends 4 pm",
@@ -584,6 +591,27 @@ describe("an Admin's alerts, as their list says them", () => {
     expect(
       among("expense_decided", "Expense claim paid", "15 Dec · paid on 22 Dec", owner),
     ).toEqual(["Owner paid {n} of your expense claims", null, "15 Dec", "paid on 22 Dec"]);
+    // Since 25 Dec 2026 it says what the claim was for.
+    const claim = "Travel · Auto to the shoot · 24 Dec";
+    expect(says("expense_decided", "Expense claim approved", claim, owner)).toEqual([
+      "Expense claim approved",
+      claim,
+    ]);
+    for (const [answer, why] of [
+      ["approved", null],
+      ["paid", "paid on 1 Jan"],
+      ["rejected", "No receipt · ask on 28 Dec"],
+    ] as const) {
+      expect(
+        among(
+          "expense_decided",
+          `Expense claim ${answer}`,
+          why ? `${claim} · ${why}` : claim,
+          owner,
+        ),
+        answer,
+      ).toEqual([`Owner ${answer} {n} of your expense claims`, null, claim, why]);
+    }
   });
 
   it("an answer to an extra work note stands alone, with every word of it: no page shows them", () => {

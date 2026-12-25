@@ -6,7 +6,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { TeamMonthGlanceSkeleton, TeamMonthListSkeleton } from "@/modules/attendance";
 import { DayStripLegend } from "@/core/ui/composites/day-strip";
 
-import { PAY_CARD, PAY_HEAD, PAY_LIST, PAY_MORE, PAY_ROW, PAY_WHO } from "@/modules/expenses";
+import { PAY_CARD, PAY_HEAD, PAY_LIST, PAY_ROW, PAY_WHO } from "@/modules/expenses";
 
 import { MONTH_DESCRIPTION } from "../copy";
 import { MONTH_EXPENSES, MONTH_GRID, MONTH_PEOPLE, MONTH_TEAM } from "./month-layout";
@@ -90,14 +90,6 @@ export default function Loading() {
                   </span>
                 </div>
               ))}
-            </div>
-            {/* "+ n more", or its spacer: the same height either way. */}
-            <div className={PAY_MORE}>
-              <span className="font-medium">
-                <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-                  {ghostText("+ 3 more")}
-                </span>
-              </span>
             </div>
           </div>
         </div>

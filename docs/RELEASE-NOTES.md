@@ -6,7 +6,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ## Next: smooth movement (`smooth-motion`; its number comes with its tag)
 
-**Not released yet.** No migration, no new screen, no new permission, no new read. But for the laptop's side menu (below), nothing on any page has another place, size, word or colour than before.
+**Not released yet.** No migration, no new screen, no new permission, no new read. Nothing on any page has another place, size, word or colour than before.
 
 **What ships (the Owner's order of 24 Dec 2026):** what changes on the screen comes and goes softly instead of being swapped at once.
 
@@ -18,11 +18,33 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **From the laptop's menu** a line's name glides to the title of its page (not from Reports, Settings and Help).
 - **A task's outline** no longer shows a tall chat that then shrinks, and carries the tapped task's name.
 
-- **The laptop's side menu** stands in the middle of its room: as much on the left of its lines as on their right, open and narrow (the Owner, 25 Dec 2026). Its line and the page stay where they were.
 
 ### What stays plain, on purpose
 Light and dark, the browser's own Back, a phone's back gesture, the first load, and everything for a person whose device asks for less motion.
 A second tap, a key or Back ends a movement at once: nobody waits for one.
+
+## v4.29.0: Small repairs, and round shapes that fit (`small-after-walk3`)
+
+**Not released yet.** One expand-only migration, of functions only. No new screen, no new permission, no new read.
+
+### What everybody will notice (Owner, Admins, Crew)
+- **The chosen button in a switch follows the shape of the bar behind it** (All | Unread, Week | Month | Custom, a person's
+  tabs and the others), with the same gap all round. On a phone only Week | Month | Custom, a project's months and
+  Settings' Templates change, by a few pixels at their corners. Nothing has another size, place, word or colour.
+- **The laptop's side menu** stands in the middle of its room: as much on the left of its lines as on their right, open and
+  narrow. Its line and the page stay where they were.
+- **An alert about an expense claim says what the claim was for:** "Travel · Auto to the shoot · 24 Dec". Never an amount; one
+  typed into the words is left out. For the one who claimed and the Owner only, as before. Alerts already sent keep their words.
+- **Two-step sign-in:** a wrong code also says what to do with two MaxOff entries in the app, and "Lost your phone?" stands in
+  "Turn off two-step sign-in?" too.
+
+### What the Owner will notice
+- **A person's Leave** says "Approved" on past leave again.
+- **Reports, Month:** "Expenses to pay" ends without an empty strip, and "Approvals" keeps its dot after names cut short.
+- **Billing** on a narrow phone: the line under "Planned deliverables" is whole.
+
+### What the Owner and the Admins will notice
+- **A client's page on a laptop:** "No date" stands level with "+ Date".
 
 ## v4.28.0: App speed on a day with many releases (`app-speed-seven-days`)
 
