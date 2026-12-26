@@ -94,6 +94,7 @@ const TASK_PAGE_SPECS = /task-page\.spec\.ts$/;
 const PUSH_SPECS = /push\.spec\.ts$/;
 const NOTIFICATIONS_SPECS = /notifications\.spec\.ts$/;
 const STICKY_ACTIONS_SPECS = /sticky-actions\.spec\.ts$/;
+const NAME_OPENS_PERSON_SPECS = /name-opens-person\.spec\.ts$/;
 const VIEW_ADDRESS_SPECS = /view-address\.spec\.ts$/;
 const REACHABILITY_SPECS = /reachability\.spec\.ts$/;
 const ONBOARDING_SPECS = /onboarding\.spec\.ts$/;
@@ -328,6 +329,7 @@ export default defineConfig({
         PUSH_SPECS,
         NOTIFICATIONS_SPECS,
         STICKY_ACTIONS_SPECS,
+        NAME_OPENS_PERSON_SPECS,
         VIEW_ADDRESS_SPECS,
         REACHABILITY_SPECS,
         ONBOARDING_SPECS,

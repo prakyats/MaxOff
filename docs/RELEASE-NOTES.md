@@ -55,11 +55,14 @@ moved or deleted. Revenue, attendance and leave are not touched.
   said before.
 - **Leave out** puts the copy in Drive's trash, until Mark done; "Put back" brings it back. **Request changes** can tick a pasted link as
   one line, and its folder moves to "Earlier versions" with the next version.
-## v4.33.0: Early taps count (`every-tap-at-once`)
 
-**Not released yet.** No migration, no new screen, no new words, no new read. Ships on its own tag, after its full run, the speed
-gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
+## v4.33.0: Early taps count, and a name opens the person (`every-tap-at-once`)
 
+**Released before v4.34.0** (merged 26 Dec 2026). No migration, no new screen; the lists read nothing more.
+The Owner's walk: `docs/handoff/every-tap-at-once-walk.md`.
+
+- **Tap the person's name at the top of a window on Approvals or Today, and their page opens** (the Owner): a waiting day, an extra-work note, an
+  expense claim, a leave request. A small › behind the name says so. Back returns to the list, with the window closed.
 - **Approve keeps an early tap, and so does opening a request** (Today, Approvals and a person's Leave tab). On a slow phone they stand there for most of a
   second before they work, and a tap in it did nothing. An Approve still waits its 6 seconds with Undo. If the
   row says something else by the time the page works, is gone, or the app was put away, nothing is approved: it still waits. (A row
@@ -69,6 +72,11 @@ gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
 - **A ⋯ tapped just as its menu's code arrives opens,** and the theme's two buttons on Me no longer take each other's tap.
 - **A click on the menu while a page is just changing counts.** For a blink of an eye the browser heard no click at all: on the side
   menu, the phone's bar, a laptop's bell and photo it is now made again, once, as soon as the new page stands.
+- **The Calendar stays on the day you tapped.** If it was just being read again as you tapped another day, it could jump back to the
+  one before. The live app has done this for a long time.
+- **A task you tap no longer throws you back.** Pick a day (or a list's filter) while the page is being read again, then tap a task: it could
+  open and at once take you back. Back now also returns to the day or filter you had picked. This one is old too. (On a weak signal, tapping a
+  second time while you wait can still do it, on some lists.)
 
 **What the Crew will notice:** nothing to learn. A quick tap no longer gets lost.
 
@@ -76,7 +84,7 @@ gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
 
 ## v4.32.0: Quick first moments (`quick-first-moments`)
 
-**Not released yet.** No migration, no new screen, no new words.
+**Released before v4.34.0** (merged 26 Dec 2026). No migration, no new screen, no new words.
 
 - **A screen's own outline is the first thing you see when you open or reload it.** An empty "Loading" came first, for a third of a
   second. That is gone, on every screen.
@@ -91,7 +99,7 @@ gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
 
 ## v4.31.1: A tap always reaches the button it was made on; a window no longer stops the page (`freeze-fix`)
 
-**Not released yet.** No migration, no new screen, no new words. Nothing looks or moves differently.
+**Released 26 Dec 2026.** No migration, no new screen, no new words. Nothing looks or moves differently.
 
 - **A quick second tap could reach the next line's button.** Since v4.31.0, for the fifth of a second in which a list closes up or makes room: on a
   phone a tap on a deliverable's "Next: Shoot" could tick the next deliverable, or mark that one done if all its stages were ticked (its message

@@ -99,6 +99,7 @@ export function PendingClaimsGroup({
         // meanwhile would show this one's pending state and outcome (v1.0.0 review).
         onOpenChange={(open) => (open || approving ? null : setReviewId(null))}
         title={review?.memberName ?? ""}
+        person={review ? { memberId: review.memberId, held: approving } : undefined}
         description={review ? `${formatRupees(review.amount)} · ${review.categoryName}` : undefined}
         actions={
           review ? (

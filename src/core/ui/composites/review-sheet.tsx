@@ -12,6 +12,8 @@ import {
   SheetTitle,
 } from "@/core/ui/primitives/sheet";
 
+import { WindowPerson } from "./window-person";
+
 const DESKTOP = "(min-width: 768px)";
 
 function subscribe(onChange: () => void): () => void {
@@ -33,6 +35,7 @@ export function ReviewSheet({
   onEscapeKeyDown,
   title,
   description,
+  person,
   children,
   actions,
 }: {
@@ -42,6 +45,11 @@ export function ReviewSheet({
   onEscapeKeyDown?: ((event: KeyboardEvent) => void) | undefined;
   title: ReactNode;
   description?: ReactNode;
+  /**
+   * The team member the window is about: the name at its head, the title or (`under`) the line
+   * under it, opens their page (`WindowPerson`). `held`: not while the window can't be left.
+   */
+  person?: { memberId: string; under?: boolean; held?: boolean } | undefined;
   children: ReactNode;
   actions?: ReactNode;
 }) {
@@ -56,6 +64,15 @@ export function ReviewSheet({
   const [said, setSaid] = useState(description);
   if (open && said !== description) setSaid(description);
   const under = open ? description : said;
+  const [saidUnder, setSaidUnder] = useState<string | undefined>(undefined);
+  const underPerson = person?.under ? person.memberId : undefined;
+  if (open && saidUnder !== underPerson) setSaidUnder(underPerson);
+  const named = (memberId: string | undefined, words: ReactNode) =>
+    memberId && typeof words === "string" && words !== "" ? (
+      <WindowPerson memberId={memberId} name={words} held={person?.held ?? false} />
+    ) : (
+      words
+    );
   // And its foot keeps its room: without the buttons' own the body took it, and they dropped 24 px.
   const [footed, setFooted] = useState(Boolean(actions));
   if (open && footed !== Boolean(actions)) setFooted(Boolean(actions));
@@ -78,9 +95,9 @@ export function ReviewSheet({
           />
         ) : null}
         <SheetHeader className={cn("pr-12", bottom && "soft:pb-0 pt-3 pb-0")}>
-          <SheetTitle>{title}</SheetTitle>
+          <SheetTitle>{named(person?.under ? undefined : person?.memberId, title)}</SheetTitle>
           <SheetDescription className={under ? undefined : "sr-only"}>
-            {under ?? "Details and actions"}
+            {named(open ? underPerson : saidUnder, under) ?? "Details and actions"}
           </SheetDescription>
         </SheetHeader>
         <div

@@ -1,6 +1,7 @@
 # every-tap-at-once: handoff (26 Dec 2026)
 
-Branch `every-tap-at-once`, for **v4.33.0**, on `quick-first-moments` (v4.32.0). **Early taps only.** No migration, no permission, no new
+Branch `every-tap-at-once`, for **v4.33.0**, on `quick-first-moments` (v4.32.0). Since 26 Dec it carries "a name opens the person" too
+(`name-opens-person.md`); this file is the early taps. No migration, no permission, no new
 read, no new words, no sample (nothing looks different). The guide is unchanged: it says nothing of a page's first second.
 
 **Not in it:** how MaxOff reads a screen again (the other half of v7.1). That comes as its own later version, from the local branch
@@ -13,6 +14,8 @@ read, no new words, no sample (nothing looks different). The guide is unchanged:
 | Of two early taps the last one counts: two links, or a link and then Approve | `pre-hydration.ts` (`startNav`, `letLinkGo`, `dropTap`) | `pre-hydration.test.ts` |
 | A ⋯ whose code comes between the tap and the look for its button | one name on the stand-in and on the real button (`menuStandIn`, `data-hold-tap`), five menus; the theme's two buttons on Me have a name each | `tests/hold-tap.test.ts` (the theme's two names too), `pre-hydration.spec` "the real button has come…" |
 | A click on the bars in the 25 to 75 ms in which a page changes | `soft-motion.ts`, `keepMissed` | `soft-motion-missed-click.spec` |
+| The Calendar's chosen day, while the page is read again: an answer asked for before the tap threw it back (older than v4.30.0; CI run 51876323657, `calendar.spec` "the Owner's move shows…") | `calendar-screen.tsx` (`chosen`, `unwritten`: only while the address and the view are those it was chosen on) | `calendar.spec` "stays chosen when the older answer lands", "a link to another day of the month", at 1280, 375 and 430; "the next week, then a day's row", Crew's "Open day", at 1280 |
+| A view's waiting address (a day, a filter, a task's tab) written while the next screen was on its way: it took the person back (older than v4.30.0). A commit of its own, on top | `view-address.ts` (`whenMoveOver`), `nav-progress.tsx` (`pushState`), `calendar-screen.tsx` (`go`) | `calendar.spec` "a task tapped next stays open" and "another month opened next stays", `view-address.spec` "then a task", `view-address.test.ts` |
 
 ## An early Approve: the conditions, and what holds each
 The Owner said yes on 23 Dec 2026 (through the advisor), under these:

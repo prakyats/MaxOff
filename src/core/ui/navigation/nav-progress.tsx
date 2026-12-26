@@ -58,6 +58,7 @@ import {
   noteRouterFetchStarted,
   noteScreenFetchSettled,
 } from "./screen-fetches";
+import { takeViewAddress } from "./view-address";
 import { openAllTabPrefetchGates, watchTabPrefetch } from "./tab-prefetch-gate";
 
 /** How long a tap may go without the router starting anything before the bar stands down. */
@@ -565,6 +566,14 @@ export function NavProgress() {
       // Read before the push, and only for one that may leave the screen (a layer's entry names no
       // address): the router pushes just before it draws the next screen, shorter as a rule.
       const y = url ? window.scrollY : 0;
+      // A view chosen here whose address still waited belongs to this entry (`view-address.ts`):
+      // written past the router, which is on its way to the next one. The next may be the router's
+      // or the one a task's row makes for its outline (`task-tap-skeleton.tsx`).
+      const view = url ? takeViewAddress() : null;
+      if (view !== null) {
+        realReplace.call(this, this.state, "", view);
+        showing(here());
+      }
       const before = shown;
       realPush.call(this, data, unused, url);
       showing(here());

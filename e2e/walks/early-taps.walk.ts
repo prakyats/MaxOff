@@ -27,6 +27,7 @@ test.afterEach(() => {
 test("two tabs tapped as soon as they are seen: the last one opens, and stays", async ({
   page,
 }, info) => {
+  test.setTimeout(120_000);
   await page.goto(HOME);
   await hydrated(page);
   await justLooking(page);
@@ -34,7 +35,20 @@ test("two tabs tapped as soon as they are seen: the last one opens, and stays", 
   if (ROLE === "owner") {
     await page.goto("/people");
     await hydrated(page);
-    path = (await page.locator('main a[href^="/people/"]:visible').first().getAttribute("href"))!;
+    // Tabs are an employee's who has joined: not the Owner's own, a freelancer's or somebody's only invited.
+    const listed = page.locator('main a[href^="/people/"]:visible');
+    await expect(listed.first(), "the list has come").toBeVisible();
+    const people = await listed.evaluateAll((links) =>
+      links.map((link) => link.getAttribute("href")!),
+    );
+    const tabbed = page.locator('[data-slot="person-tabs"] a:visible');
+    for (path of people.slice(0, 12)) {
+      await page.goto(path);
+      await hydrated(page);
+      await page.waitForLoadState("networkidle");
+      if ((await tabbed.count()) > 0) break;
+    }
+    await expect(tabbed.first(), "one of the first twelve people has tabs").toBeVisible();
   }
   const cpu = await page.context().newCDPSession(page);
   await cpu.send("Emulation.setCPUThrottlingRate", { rate: 6 });
@@ -70,6 +84,39 @@ test("Theme in Me, tapped as soon as it is seen: its menu opens, once", async ({
   await press(theme, info.project.name);
   await expect(page.locator('[role="menu"]:visible')).toHaveCount(1, { timeout: 30_000 });
   walked(info, `Theme, ${early ? "before" : "after"} the page worked: open`);
+});
+
+test("Calendar: one day tapped, and at once another: the second is chosen, and stays", async ({
+  page,
+}, info) => {
+  test.skip(!info.project.name.startsWith("phone"), "the phone's Calendar");
+  await page.goto(HOME);
+  await hydrated(page);
+  await justLooking(page);
+  await page.goto("/calendar");
+  await hydrated(page);
+  const days = page.locator('[data-slot="calendar-day"]:visible');
+  const detail = page.locator('[data-slot="calendar-detail"]:visible').first();
+  await expect(detail).toBeVisible();
+  // Two days of this month, neither of them the one that stands there (today, which has no date in the address).
+  const standing = await detail.getAttribute("data-date");
+  const month = standing!.slice(0, 7);
+  const dates = await days.evaluateAll((boxes) =>
+    boxes.map((box) => box.getAttribute("data-date")!),
+  );
+  const [first, second] = dates.filter((date) => date.startsWith(month) && date !== standing);
+  const day = (date: string) =>
+    page.locator(`[data-slot="calendar-day"][data-date="${date}"]:visible`);
+  await press(day(first!), info.project.name);
+  await press(day(second!), info.project.name);
+  await expect(detail).toHaveAttribute("data-date", second!);
+  await page.waitForLoadState("networkidle");
+  await expect(detail).toHaveAttribute("data-date", second!);
+  await expect(page).toHaveURL(new RegExp(`date=${second}$`));
+  await page.reload();
+  await hydrated(page);
+  await expect(detail).toHaveAttribute("data-date", second!);
+  walked(info, "Calendar, two days: the second stays, after a reload too");
 });
 
 test("Approve tapped the moment its row appears, on a slow phone: its Undo comes, and takes it back", async ({

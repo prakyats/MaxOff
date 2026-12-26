@@ -18,7 +18,7 @@ import { cn } from "@/core/lib/utils";
 import { addISTDays, formatIST, istDayStart, type ISODate } from "@/core/time";
 import { ViewLink } from "@/core/ui/composites/view-link";
 import { markLive } from "@/core/ui/navigation/attributes";
-import { replaceViewAddress } from "@/core/ui/navigation/view-address";
+import { dropViewAddress, replaceViewAddress } from "@/core/ui/navigation/view-address";
 import {
   afterBackOut,
   closeOverlaysThen,
@@ -191,10 +191,33 @@ export function CalendarScreen({
   const [filtersOpen, setFiltersOpen] = useState(false);
   // The address when the filters opened: the close writes the page's entry only if it changed.
   const filtersOpenedAt = useRef<string | null>(null);
-  // A new address from the server (another month, a view, a filter) brings its own day.
+  // A day chosen in the month read whose address is still to be written (`replaceViewAddress` waits
+  // for a read under way): the `date` it will hold (none for today), and the address and view it was
+  // chosen on. Whatever changes those (a row of the week, "Open day", a link) has its own day.
+  const [chosen, setChosen] = useState<{
+    date: ISODate;
+    param: string | null;
+    from: string | null;
+    view: CalendarQuery["view"];
+  } | null>(null);
+  const unwritten =
+    chosen !== null &&
+    chosen.param !== address &&
+    chosen.from === address &&
+    chosen.view === query.view
+      ? chosen
+      : null;
+  if (chosen !== null && unwritten === null) setChosen(null);
+  // A new address from the server (another month, a view, a filter) brings its own day. An answer
+  // asked for before the last tap (a live update, a refresh on return) does not: it carries the day
+  // chosen before, and threw the person back to it (26 Dec 2026).
   if (shownDate !== query.date) {
     setShownDate(query.date);
-    setSelected(query.date);
+    setSelected(
+      unwritten !== null && monthOf(unwritten.date) === monthOf(query.date)
+        ? unwritten.date
+        : openingDay(query, address, today),
+    );
   }
   // All · Tasks · Client work (SCOPE §6): the Owner's and Admins'; a view control, so it is state,
   // never the address or history (§14.2), and this device remembers it.
@@ -244,8 +267,16 @@ export function CalendarScreen({
     const href = calendarHref({ ...query, date }, today);
     setSelected(date);
     if (!pending && monthOf(date) === grid.month) {
+      setChosen({
+        date,
+        param: date === today ? null : date,
+        from: address,
+        view: query.view,
+      });
       replaceViewAddress(href);
     } else {
+      setChosen(null);
+      dropViewAddress();
       startTransition(() => router.replace(href, { scroll: false }));
     }
   }
