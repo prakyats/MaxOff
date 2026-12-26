@@ -27,6 +27,7 @@ test.afterEach(() => {
 test("two tabs tapped as soon as they are seen: the last one opens, and stays", async ({
   page,
 }, info) => {
+  test.setTimeout(120_000);
   await page.goto(HOME);
   await hydrated(page);
   await justLooking(page);
@@ -34,7 +35,18 @@ test("two tabs tapped as soon as they are seen: the last one opens, and stays", 
   if (ROLE === "owner") {
     await page.goto("/people");
     await hydrated(page);
-    path = (await page.locator('main a[href^="/people/"]:visible').first().getAttribute("href"))!;
+    // Tabs are an employee's who has joined: not the Owner's own, a freelancer's or somebody's only invited.
+    const people = await page
+      .locator('main a[href^="/people/"]:visible')
+      .evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+    const tabbed = page.locator('[data-slot="person-tabs"] a:visible');
+    for (path of people.slice(0, 12)) {
+      await page.goto(path);
+      await hydrated(page);
+      await page.waitForLoadState("networkidle");
+      if ((await tabbed.count()) > 0) break;
+    }
+    await expect(tabbed.first(), "one of the first twelve people has tabs").toBeVisible();
   }
   const cpu = await page.context().newCDPSession(page);
   await cpu.send("Emulation.setCPUThrottlingRate", { rate: 6 });
