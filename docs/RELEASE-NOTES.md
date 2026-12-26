@@ -20,13 +20,17 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **New in the guide:** "When somebody leaves", what to do before the last day, on it and after it.
 - **After a short outage a page is back as soon as MaxOff is.** The menu and Back brought the old "This page couldn't load" for up to
   half a minute; now the page is asked for again.
+- **A new task asks for its client.** The field starts empty; pick a client, or "No client" on purpose. Create with it empty says so and
+  sends nothing. The Crew's suggestions stay as they are, and Edit never asks.
+- **Mark done says how many stages are left:** "2 stages not ticked". It stops nobody.
 - **An approval that failed is never silent.** Tap Approve and go on to another screen: if MaxOff refused it, or could not be reached, you are
   told where you are, with what its line said. The count on the menu is put right too.
 - **"Approve all" on the on-time days counts to the last one.** With one answer lost and the others slow, the count stayed wrong.
 - **Days on their way are not offered twice.** Start it on Today and open Approvals within its 6 seconds: the lines wait there too, instead of
   offering an Approve whose Undo did nothing. Once sent, the button waits until the list has been read again.
 
-**What the Crew will notice:** whoever takes over the tasks gets one alert for all of them, and taps Task Noted on each as always.
+**What the Crew will notice:** whoever takes over the tasks gets one alert for all of them, and taps Task Noted on each as always. Mark done
+says how many stages aren't ticked.
 
 **After the release, on its own:** nothing runs.
 

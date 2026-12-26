@@ -2138,11 +2138,11 @@ title How MaxOff works
   text “A task's Uploads card before any link, with Get upload link highlighted.” [guide-shot] in a row
   text “A task's menu open with Decide it yourself highlighted.” [guide-shot] in a row
   text “A task's ⋯ menu open with Put on hold… highlighted.” [guide-shot] in a row
-  text “Add a "Client (label)" if it helps, then tap "Create task".” [guide-steps] in a row
   text “Admins can suggest tasks. They appear on Suggested tasks under Waiting.” [guide-topic-body] of /tasks/requests in a row
   text “An event type, such as a shoot or a meeting, asks "When", then "From" and "To" if it has a time, and "Where" if the type has a place. A date with no time counts as the whole day. "Done by" then shows the deadline: the end of the event. Tap "Change" to set a different deadline; from then on it stays as you set it.” [guide-steps] in a row
   text “Any other type asks one "Deadline" and "Time (IST)": an empty one reads "Choose a date" or "Choose a time"; tap it to open the picker. Times use the #-hour clock, such as "<time>".” [guide-steps] in a row
   text “Approve, or tap "Request changes", tick the files that need redoing (none is fine, for "add one more photo") and say what to fix. The ticked files are named in the reason ("Redo: v# - photo#.jpg").” [guide-steps] in a row
+  text “Choose the "Client (label)", or "No client" if it isn't for one, then tap "Create task". It asks for one of the two.” [guide-steps] in a row
   text “Assignees tick stages as they work. Adding, removing and reordering stages is for you, the person who created the task, and its approving Admin. Crew members never do this, even as primary owner.” [guide-topic-body] in a row
   text “Chat opens at a red "New" line where unread messages start, otherwise at the latest. Days are divided ("Today", "Yesterday", "<date>"). Quiet lines in the middle show when someone noted the task, started it or handed it in, when the deadline moved, and when a reminder went out; the full story stays in History (the clock at the top).” [guide-topic-body] of /tasks in a row
   text “Choose an Admin, or "Nobody: you approve it".” [guide-steps] in a row
@@ -2184,7 +2184,7 @@ title How MaxOff works
   text “N new" counts what you have not read. On a laptop, opening a task shows you its chat, so its messages count as read.” [guide-next] of /tasks in a row
   text “On a laptop, ⤢ at the top right of the chat opens it large. It is there while the chat shows, once somebody has written. Esc, ✕ or back closes it, and you are where you were.” [guide-steps] in a row
   text “On any open task that takes files, Uploads can make an upload link (so can the task's Admins): a private link for someone with no MaxOff login, such as a freelancer or a camera operator. They open it, type their name and send files straight into the task's folder in the studio's Google Drive. The files never pass through MaxOff. Their page shows MaxOff and the company name from Settings, then Company: rename it there and the page follows. On a laptop the upload carries on in another tab; on a phone, the screen must stay on. The studio's Drive must be connected first (Settings, then Google Drive).” [guide-topic-body] in a row
-  text “Only the primary owner taps "Mark done". They may add a note, and say why if it is late.” [guide-steps] in a row
+  text “Only the primary owner taps "Mark done". They may add a note, and say why if it is late. If stages are left, the window tells them how many ("# stage not ticked"); it stop nobody.” [guide-steps] in a row
   text “Open All tasks.” [guide-steps] in a row
   text “Open Suggested tasks.” [guide-steps] in a row
   text “Open the task and tap "Create an upload link" in Uploads. On a task you are on yourself, tap "Uploads" first.” [guide-steps] in a row

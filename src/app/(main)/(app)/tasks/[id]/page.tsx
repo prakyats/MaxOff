@@ -81,6 +81,7 @@ import { everyoneSent, readUploadCardForPage } from "@/modules/uploads";
 import { TaskChat } from "@/modules/tasks/components/task-chat";
 import { TaskHoldLine } from "@/modules/tasks/components/task-hold";
 import { TaskMenu } from "@/modules/tasks/components/task-menu";
+import { StagesNotTicked } from "@/modules/tasks/components/stages-left";
 import { TaskNextStep } from "@/modules/tasks/components/task-next-step";
 import { TaskRemind } from "@/modules/tasks/components/task-remind";
 import { TaskSideDetails, TaskSideHead } from "@/modules/tasks/components/task-side";
@@ -341,14 +342,20 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       primaryName={name(task.primaryOwnerId)}
       // On any type: someone may still be sending by a link from before "Takes files" went off.
       doneExtra={
-        <Suspense fallback={null}>
-          <UploadsDoneSummary
+        <>
+          <StagesNotTicked
             taskId={task.id}
-            viewerId={viewer.id}
-            onBehalfOf={actions.handin.onBehalfOf}
-            read={handinRead}
+            left={data.stages.filter((stage) => !stage.doneAt).length}
           />
-        </Suspense>
+          <Suspense fallback={null}>
+            <UploadsDoneSummary
+              taskId={task.id}
+              viewerId={viewer.id}
+              onBehalfOf={actions.handin.onBehalfOf}
+              read={handinRead}
+            />
+          </Suspense>
+        </>
       }
       handin={hasHandin}
       redoChoices={redoChoices}

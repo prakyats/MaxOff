@@ -29,6 +29,7 @@ import {
   taskView,
   USERS,
   addTaskPeople,
+  chooseClient,
   chooseTaskType,
   closePeoplePicker,
   openPeoplePicker,
@@ -463,6 +464,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(chip(staffId)).toContainText("Clashes");
       await expect(chip(awayId)).toContainText("Leave requested");
 
+      await chooseClient(page, dialog);
       await dialog.getByRole("button", { name: "Create task" }).click();
       await expect(page).toHaveURL(TASK_URL);
       await expect(pageHeader(page)).toContainText(`${prefix}main`);
@@ -529,6 +531,7 @@ test.describe("staff tasks, the flows", () => {
         // L9: custom fields sit under More options on New task.
         await openMoreOptions(dialog);
         await dialog.getByLabel(label).fill("45");
+        await chooseClient(page, dialog);
         await dialog.getByRole("button", { name: "Create task" }).click();
         await expect(page).toHaveURL(TASK_URL);
         await expect(page.locator('[data-slot="task-details"]')).toContainText(label);
@@ -1145,6 +1148,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(rows.nth(1).locator('[data-slot="field-error"]')).toHaveText(
         "Use a whole number, like 2.",
       );
+      await chooseClient(page, dialog);
       await dialog.getByRole("button", { name: "Create task" }).click();
       await expect(dialog).toContainText("Fix the reminders, or use the default.");
       await expect(page).toHaveURL(/\/tasks$/);
@@ -1423,6 +1427,7 @@ test.describe("staff tasks, the flows", () => {
       await dialog.getByLabel("Title").fill(`${prefix}thumbnail`);
       await addTaskPeople(page, dialog, [staff.name]);
       await dialog.getByLabel("Deadline").fill(workingDay(16));
+      await chooseClient(page, dialog);
       await dialog.getByRole("button", { name: "Create task" }).click();
       await expect(page).toHaveURL(TASK_URL);
       await openView(page, "details");
@@ -1586,6 +1591,7 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await addTaskPeople(page, dialog, [person("staff", info).name]);
       await dialog.getByLabel("Deadline").fill(workingDay(17));
       await expectTargets(page);
+      await chooseClient(page, dialog);
       await dialog.getByRole("button", { name: "Create task" }).click();
       await expect(page).toHaveURL(TASK_URL);
       await expectBackStack(page, [{ closes: dialog, url: /\/tasks$/ }]);
@@ -2076,6 +2082,7 @@ test.describe("tasks for the Owner", () => {
     await dialog.getByLabel("Title").fill(`${prefix}plan`);
     await addTaskPeople(page, dialog, [name]);
     await dialog.getByLabel("Deadline").fill(workingDay(20));
+    await chooseClient(page, dialog);
     await dialog.getByRole("button", { name: "Create task" }).click();
     await expect(page).toHaveURL(TASK_URL);
     const taskId = new URL(page.url()).pathname.split("/").at(-1) as string;
@@ -2132,6 +2139,7 @@ test.describe("tasks for the Owner", () => {
     await dialog.getByLabel("Title").fill(`${prefix}brief`);
     await addTaskPeople(page, dialog, [name]);
     await dialog.getByLabel("Deadline").fill(workingDay(21));
+    await chooseClient(page, dialog);
     await dialog.getByRole("button", { name: "Create task" }).click();
     await expect(page).toHaveURL(TASK_URL);
     const taskId = new URL(page.url()).pathname.split("/").at(-1) as string;

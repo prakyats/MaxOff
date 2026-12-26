@@ -71,6 +71,7 @@ import {
   addAssignee,
   assignmentChange,
   chosenType,
+  clientMissing,
   deadlineError,
   type DraftErrors,
   draftChanges,
@@ -257,6 +258,7 @@ export function TaskFormDialog({
         ...emptyDraft(),
         title: mode.request.title,
         description: mode.request.details ?? "",
+        // Suggested without one, it starts empty: the Crew's field stands on "No client" by itself.
         clientId: mode.request.clientId ?? "",
         approverId: mode.request.approverId ?? "",
       };
@@ -632,6 +634,18 @@ function TaskForm({
     [pickerPeople],
   );
 
+  // A refused Create or Save puts the cursor in the first field that is wrong, in sight.
+  const form = useRef<HTMLFormElement>(null);
+  const toWrong = useRef(false);
+  useEffect(() => {
+    if (!toWrong.current) return;
+    toWrong.current = false;
+    const wrong = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? null;
+    wrong?.focus({ preventScroll: true });
+    // Its label and its message with it.
+    wrong?.parentElement?.scrollIntoView({ block: "center" });
+  }, [errors]);
+
   const titleInput = useRef<HTMLInputElement>(null);
   /** Set by the choice of the first type, read as the list of types closes. */
   const toTitle = useRef(false);
@@ -675,6 +689,8 @@ function TaskForm({
   const types = loaded.types.filter((option) => !option.archived || option.id === draft.taskTypeId);
   // A suggestion's client may have closed since (a label is Active or Paused, decision 22).
   const clientOffered = draft.clientId === "" || clients.some((c) => c.id === draft.clientId);
+  const offered = clients.map((client) => client.id);
+  const noClientYet = clientMissing(draft, { creating, offered });
   const templates = creating ? loaded.templates : [];
   const definitions = loaded.definitions.filter(
     (definition) => definition.taskTypeId === null || definition.taskTypeId === type?.id,
@@ -727,13 +743,13 @@ function TaskForm({
 
   function pickClient(value: string) {
     const clientId = value === NO_CLIENT ? "" : value;
-    const patch: Partial<TaskDraft> = { clientId };
+    const patch: Partial<TaskDraft> = { clientId, noClient: clientId === "" };
     // Kickoff 4 decision 3: a label pre-selects that client's Admin for the Owner.
     if (loaded?.isOwner && creating) {
       const admin = clients.find((client) => client.id === clientId)?.adminId ?? null;
       if (admin && loaded.admins.some((option) => option.id === admin)) patch.approverId = admin;
     }
-    update(patch);
+    update(patch, ["clientId"]);
   }
 
   function togglePerson(memberId: string, on: boolean) {
@@ -754,7 +770,8 @@ function TaskForm({
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!loaded) return;
-    const found = validateDraft(draft, type, { creating, now: systemClock() });
+    const found = validateDraft(draft, type, { creating, now: systemClock(), offered });
+    toWrong.current = Object.keys(found).length > 0;
     setErrors(found);
     setCustomErrors({});
     if (!type || Object.keys(found).length > 0 || savingWaits) return;
@@ -763,7 +780,7 @@ function TaskForm({
 
   async function send() {
     if (!loaded || !type) return;
-    const found = validateDraft(draft, type, { creating, now: systemClock() });
+    const found = validateDraft(draft, type, { creating, now: systemClock(), offered });
     if (Object.keys(found).length > 0 || savingWaits) {
       setErrors(found);
       return;
@@ -1012,16 +1029,16 @@ function TaskForm({
     <FormField
       label="Client (label)"
       hint={`${ROLE_LABELS.staff} see only the client's name and brand basics.`}
+      error={errors.clientId}
       className="min-w-0"
     >
       {(control) => (
-        <Select value={(clientOffered && draft.clientId) || NO_CLIENT} onValueChange={pickClient}>
-          <SelectTrigger
-            id={control.id}
-            className="w-full"
-            aria-describedby={control["aria-describedby"]}
-          >
-            <SelectValue />
+        <Select
+          value={(clientOffered && draft.clientId) || (noClientYet ? "" : NO_CLIENT)}
+          onValueChange={pickClient}
+        >
+          <SelectTrigger {...control} className="w-full" data-field="task-client">
+            <SelectValue placeholder="Choose a client" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={NO_CLIENT}>No client</SelectItem>
@@ -1038,6 +1055,7 @@ function TaskForm({
 
   return (
     <form
+      ref={form}
       onSubmit={submit}
       noValidate
       className="flex min-w-0 flex-col gap-4"

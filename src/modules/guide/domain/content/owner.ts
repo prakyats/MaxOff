@@ -535,7 +535,7 @@ export const OWNER_GUIDE: Guide = {
                 text: 'Under "Who\'s on it?" (highlighted), tick each person. On a laptop the list is beside the form. On a phone, tap "Add a person" to open it, then "Done". You can pick yourself too. With two or more people, choose the "Primary owner" under their names.',
                 shot: "owner/new-task-people",
               },
-              'Add a "Client (label)" if it helps, then tap "Create task".',
+              'Choose the "Client (label)", or "No client" if it isn\'t for one, then tap "Create task". It asks for one of the two.',
               {
                 text: 'For the rest, tap "More options": "Start from" (if task templates exist), "Priority" (Medium by default), "Reminders" (the default unless you change them), "Purpose" for an event, "Checked first by" (highlighted): "Nobody: you approve it" or an Admin, a "Description", optional "Stages" and any custom fields.',
                 shot: "owner/new-task",
@@ -628,7 +628,7 @@ export const OWNER_GUIDE: Guide = {
             steps(
               'Each assignee taps "Task Noted" once.',
               '"Start work" is optional.',
-              'Only the primary owner taps "Mark done". They may add a note, and say why if it is late.',
+              'Only the primary owner taps "Mark done". They may add a note, and say why if it is late. If stages are left, the window tells them how many ("2 stages not ticked"); it stops nobody.',
               "Then the approving Admin checks it, if there is one.",
               "Then you approve it.",
             ),

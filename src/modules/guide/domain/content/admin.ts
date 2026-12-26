@@ -433,7 +433,7 @@ export const ADMIN_GUIDE: Guide = {
                   text: "Under “Who’s on it?” (highlighted), tick each person. On a laptop the list is beside the form. On a phone, tap Add a person to open it, then Done. With two or more people, choose the Primary owner under their names.",
                   shot: "admin/new-task",
                 },
-                `Add a Client (label) only if it helps. ${CREW} never see client records.`,
+                `Choose the Client (label), or “No client” if it isn’t for one. Create task asks for one of the two. ${CREW} never see client records.`,
                 "Tap Create task.",
               ],
             },
@@ -489,7 +489,7 @@ export const ADMIN_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                "The primary owner taps Mark done and may add a note.",
+                "The primary owner taps Mark done and may add a note. If stages are left, the window says how many (“2 stages not ticked”); it stops nobody.",
                 "If the task is late, they also say why.",
                 "You check it and approve it or ask for changes.",
                 "The Owner gives the final approval.",

@@ -1501,7 +1501,6 @@ title How MaxOff works
   text “A task's Uploads card before any link, with Get upload link highlighted.” [guide-shot] in a row
   text “A task's stages with the drag handle of the first stage highlighted.” [guide-shot] in a row
   text “A task's ⋯ menu open with Put on hold… highlighted.” [guide-shot] in a row
-  text “Add a Client (label) only if it helps. Crew never see client records.” [guide-steps] in a row
   text “Add a stage, or open the menu on a stage to Remove it.” [guide-steps] in a row
   text “Adjust the form and tap Create task.” [guide-steps] in a row
   text “All tasks shows every open task you can see, and the latest finished ones: the tasks you are on, the ones you made or check, and those on your clients. A task only the Owner is on is not listed, even on your client, unless you made it or check it. The Calendar shows when the Owner is busy.” [guide-topic-body] of /tasks/all in a row
@@ -1512,6 +1511,7 @@ title How MaxOff works
   text “Approve, or tap "Request changes", tick the files that need redoing (none is fine, for "add one more photo") and say what to fix. The ticked files are named in the reason ("Redo: v# - photo#.jpg").” [guide-steps] in a row
   text “Assignees tick stages as they go; you read the list, with how many are done and who ticked each one. The ticks lock once the task is marked done. Once the task is complete, its stages fold to one row, such as “Stages # of # done”: tap it to see who ticked what. A task with no stage show none; add the first one with Add a stage in its ⋯ menu.” [guide-topic-body] in a row
   text “Chat opens at a red “New” line where unread messages start, otherwise at the latest. Days are divided (“Today”, “Yesterday”, “<date>”). Quiet lines in the middle show when someone noted the task, started it or handed it in, when the deadline moved, and when a reminder went out; the full story stays in History (the clock at the top).” [guide-topic-body] of /tasks in a row
+  text “Choose the Client (label), or “No client” if it isn’t for one. Create task asks for one of the two. Crew never see client records.” [guide-steps] in a row
   text “Choose Edit task, Reopen task or Cancel task.” [guide-steps] in a row
   text “Choose the Type, then enter the Title.” [guide-steps] in a row
   text “Everyone who sends gets a row: "Uploading" while files come in, "Stuck" in red when nothing has moved for <length> (you is told), and nothing once everything is in. Tap a row for how many file and how much; tap the person there for the file themselve, each with its own Open in Drive.” [guide-steps] in a row
@@ -1584,7 +1584,7 @@ title How MaxOff works
   text “The Put on hold sheet with its reason written and the Put on hold button highlighted.” [guide-shot] in a row
   text “The Resume sheet of a task whose deadline passed, with the New deadline field highlighted.” [guide-shot] in a row
   text “The Uploads card with three people sending files; Alex's row, marked Stuck, is highlighted.” [guide-shot] in a row
-  text “The primary owner taps Mark done and may add a note.” [guide-steps] in a row
+  text “The primary owner taps Mark done and may add a note. If stages are left, the window says how many (“# stage not ticked”); it stop nobody.” [guide-steps] in a row
   text “The ⋯ menu (Task actions) offers Edit task, Add a stage while the task has none, Reopen task on a finished task, and Cancel task. These appear only on tasks you created or approve.” [guide-topic-body] in a row
   text “To accept, tap Make it a task. The New task form opens filled in.” [guide-steps] in a row
   text “To go on, tap Resume (highlighted) on the amber “On hold since ‹date›” line (or Resume in ⋯).” [guide-steps] in a row

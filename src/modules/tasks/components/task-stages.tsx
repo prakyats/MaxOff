@@ -23,6 +23,7 @@ import { toastResult } from "@/core/ui/toast";
 
 import { moveTaskStage, removeTaskStage, tickStage } from "../actions/tasks";
 import type { ActingFor } from "../domain/task";
+import { useSayStagesLeft } from "./stages-left";
 
 /** Loaded on the first tap of Add stage, not with the page (4B review S12). */
 const AddStageDialog = tapPart(() =>
@@ -159,6 +160,8 @@ export function TaskStages({
   const [addLoaded, setAddLoaded] = useState(false);
   const [removing, setRemoving] = useState<StageRow | null>(null);
   const done = shown.filter((stage) => stage.done).length;
+  // Mark done says how many are open, by what the list shows now.
+  useSayStagesLeft(taskId, shown.length - done);
 
   function toggle(stage: StageRow, next: boolean) {
     if (!tick || pending) return;
