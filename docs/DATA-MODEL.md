@@ -211,16 +211,21 @@ public.member_accept_invite()   the caller's own row, invited → active with jo
                                 signature, same behaviour) it also inserts the new joiner's
                                 member_onboarding row (§9): their first-login walkthrough starts here
 public.member_deactivate(member_id, reason)
-public.member_leaving(member_id) → jsonb          -- leaving list (26 Dec 2026): what is open for a person;
-                                                 -- counts only, never an amount; team.manage
-public.member_leave(member_id, reason, client_moves, freelancer_moves, task_moves) → jsonb
-                                                 -- moves everything, then member_deactivate, all or
-                                                 -- nothing; CONFLICT unless the lists are exact
                                 team.manage. active | invited → deactivated (deactivated_at). Never the
                                 caller, never the Owner. Deletes the person's auth.refresh_tokens and
                                 auth.sessions rows in the same transaction, so a live session cannot
                                 refresh (ADR-0012). reason is optional free text, kept in meta.reason.
                                 Audit action 'deactivated'
+public.member_leaving(member_id) → jsonb
+                                (leaving list, 26 Dec 2026) team.manage. What is open for a person, read
+                                as the Deactivate window opens: their open tasks, who may take them, who
+                                is busy at a shoot's time (app.leaving_busy), and what waits for the
+                                Owner. Counts only, never an amount
+public.member_leave(member_id, reason, client_moves, freelancer_moves, task_moves) → jsonb
+                                (leaving list) team.manage, never the caller. Moves the clients, the
+                                freelancers and the open tasks and then runs member_deactivate, all or
+                                nothing; CONFLICT unless the three lists are exactly what the person has.
+                                A taker kept in spite of a clash or leave is a task_warnings row
 public.member_reactivate(member_id)
                                 team.manage. deactivated → active when joined_at is set, otherwise back
                                 to invited (they still have to accept). deactivated_at is cleared; the

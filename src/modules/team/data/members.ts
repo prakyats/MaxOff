@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { createServerSupabase } from "@/core/db/server";
+import { daysLabel } from "@/modules/leave";
 import { createServiceSupabase } from "@/core/db/service";
 import { captureMessage } from "@/core/observability/capture";
 import { AppError } from "@/core/errors";
@@ -412,13 +413,14 @@ const leavingAnswer = z.object({
     z.object({
       task_id: z.string(),
       member_id: z.string(),
-      leave: z.boolean(),
+      leave: z.string().nullable(),
       start_at: z.string().nullable(),
       end_at: z.string().nullable(),
     }),
   ),
   checks: z.number(),
   days: z.number(),
+  days_from: z.string().nullable(),
   leave_requests: z.number(),
   notes: z.number(),
   claims: z.number(),
@@ -460,11 +462,12 @@ export async function rpcLeaving(memberId: string): Promise<LeavingData> {
     })),
     checks: answer.checks,
     days: answer.days,
+    daysFrom: answer.days_from,
     leaveRequests: answer.leave_requests,
     notes: answer.notes,
     claims: answer.claims,
     claimsToPay: answer.claims_to_pay,
-    compLeave: answer.comp_leave.map((one) => ({ days: one.days, useBy: one.use_by })),
+    compLeave: answer.comp_leave.map((one) => ({ days: daysLabel(one.days), useBy: one.use_by })),
     leaveAhead: answer.leave_ahead,
     today: answer.today,
     startedAt: answer.started_at,

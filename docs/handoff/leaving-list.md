@@ -24,8 +24,8 @@ Branch `leaving-list`, on `phase-v55` 165a1fe1 (v4.34.0). **"When somebody leave
 
 pgTAP 270 (each role, each path of a move, all or nothing, the alert, the reopened task) and 271 (two windows at once, on two real connections).
 
-## Both functions re-created from their last definition
-`task_reopen` from `20260930050132`, `task_submit_done` from `20261225201000` (v5.5): each has one block added and no line removed or changed. **If `main` brings a newer definition of either, re-create it again from that one.** `member_deactivate`, `client_hand_over`, `member_set_coordinator` and `task_update_assignment` are untouched, so the build before this one works on the new database.
+## The functions re-created from their last definition
+`task_reopen` from `20260930050132`, `task_submit_done` from `20261225201000` (v5.5): each has one block added and no line removed or changed. `report_people_v2` likewise. **If `main` brings a newer definition of any, re-create it again from that one.** `member_deactivate`, `client_hand_over`, `member_set_coordinator` and `task_update_assignment` are untouched, so the build before this one works on the new database.
 
 ## Compared with the approved pictures
 Same rows, words and places. Kept differences: "1 pm" no longer breaks between two lines, and the alert says the Owner's first name, as every alert does. With nothing open the window is the old one to the pixel, laptop and phone. Not in the pictures, from the Owner's answers: "hasn't started today" and "is on leave today"; a taker on leave at a shoot's time. While the window reads there is one more "Checking what … has open…" line for a moment.
@@ -35,6 +35,9 @@ Same rows, words and places. Kept differences: "1 pm" no longer breaks between t
 - A task whose leader had left before is led by whoever takes the leaver's place.
 - The tasks the person checks do not count their own.
 - The alert about clients that `client_hand_over` writes to the person leaving stays as it was.
+
+## The review of 124dfc2a (26 Dec), mended
+The busy rule is one function, `app.leaving_busy`, read by the window and recorded by `member_leave` (`task_warnings`): an hour without an end, half days said as such, nothing once the shoot is over. A task given to somebody else while the red button runs is `CONFLICT`. A split day is one request and one line. "Days to approve" opens the month of the oldest. Only a deactivated person has left. Whoever stays on a task whose lead changes gets "Task changed". A day still open from yesterday is said until the cutoff. `report_people_v2` (third re-created function, from `20261225201000`, one condition added) leaves a hand-in from before the assignment out of "First handed in". On the phone the buttons let go while the keyboard is open; a › line to the person's own tab replaces; a list that can't be read has "Try again"; "Waiting for …" at the top skips who has left. Their tests: pgTAP 271 and 272, `handover.spec.ts`.
 
 ## Tests
 `e2e/handover.spec.ts` "the leaving list" (1280, 375 and 430), `team/tests/leaving.test.ts`. The walk: `leaving-list-items` (people for the Owner's own walk), `leaving-list` (the script's), `leaving-list-clear`. On staging they make freelancers "Walk …" only: no sign-in, no email.

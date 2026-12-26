@@ -1,11 +1,11 @@
 -- "When somebody leaves" from two windows at once (migration leaving_list): the second waits on the
--- person's row and then reads that they have left, so nothing moves twice and nobody is told twice;
--- a task given to the person while the window's call runs waits too. Two real connections, as
+-- person's row and then reads that they have left, so nothing moves twice and nobody is told twice; and
+-- a task given to somebody else while the window's call runs moves nothing. Two real connections, as
 -- 09_start_day_concurrency: the fixture is COMMITTED through c0 and removed at the start and the end.
 begin;
 create extension if not exists pgtap with schema extensions;
 create extension if not exists dblink with schema extensions;
-select plan(6);
+select plan(9);
 
 create function pg_temp.conninfo() returns text language sql stable as $$
   select format('hostaddr=%s port=%s dbname=%s user=postgres password=postgres',
@@ -61,17 +61,39 @@ select extensions.dblink_connect('a', pg_temp.conninfo());
 select extensions.dblink_connect('b', pg_temp.conninfo());
 select pg_temp.cleanup();
 select extensions.dblink_exec('c0', format($q$
-  insert into auth.users (id, email) values (%1$L, 'leaver-27@example.com'), (%2$L, 'taker-27@example.com');
-  insert into public.members (id, org_id, full_name, email, role, status, joined_at)
-  select v.id::uuid, o.id, v.n, v.e, 'staff', 'active', now() from (select id from public.organizations limit 1) o,
-    (values (%1$L, 'Leaver 27', 'leaver-27@example.com'), (%2$L, 'Taker 27', 'taker-27@example.com')) v(id, n, e);
+  insert into auth.users (id, email) values (%2$L, 'taker-27@example.com');
+  -- A freelancer: no alert of their own makes the other call wait on their row before the lists are read.
+  insert into public.members (id, org_id, full_name, email, role, status, engagement, joined_at)
+  select v.id::uuid, o.id, v.n, v.e, 'staff', 'active', v.g::public.engagement, now() from (select id from public.organizations limit 1) o,
+    (values (%1$L, 'Leaver 27', null, 'freelance'), (%2$L, 'Taker 27', 'taker-27@example.com', 'permanent')) v(id, n, e, g);
   insert into public.tasks (id, org_id, title, task_type_id, due_at, created_by, primary_owner_id)
   select %3$L, tt.org_id, 'Two windows', tt.id, now() + interval '2 days', m.id, %1$L
   from public.task_types tt join public.members m on m.org_id = tt.org_id and m.role = 'owner' where tt.name = 'Normal' limit 1;
   insert into public.task_assignees (task_id, member_id, is_primary) values (%3$L, %1$L, true);
 $q$, pg_temp.id('leaver'), pg_temp.id('taker'), pg_temp.id('task')));
 
+-- Edit task gives the task to the taker; the window's call has compared its list by then. -----------------
 create temporary table pid as select p from extensions.dblink('b', 'select pg_backend_pid()') as t(p integer);
+select pg_temp.begin_as_owner('a');
+select r from extensions.dblink('a', format('select public.task_update_assignment(%L, %L)::text', pg_temp.id('task'),
+  jsonb_build_object('assignee_ids', jsonb_build_array((select id from public.members where role = 'owner' and status = 'active' limit 1)),
+                     'primary_owner_id', (select id from public.members where role = 'owner' and status = 'active' limit 1)))) as t(r text);
+select pg_temp.begin_as_owner('b');
+select extensions.dblink_send_query('b', pg_temp.leave_sql());
+select is(pg_temp.lock_wait_of((select p from pid)), 'Lock', 'the window''s call waits for the task');
+select extensions.dblink_exec('a', 'commit');
+select throws_ok($$ select r from extensions.dblink_get_result('b') as t(r text) $$, 'P0001', 'CONFLICT', 'then it reads that the task is somebody else''s');
+select count(*) from extensions.dblink_get_result('b', false) as t(r text);
+select extensions.dblink_exec('b', 'rollback');
+select is((select status::text from public.members where id = pg_temp.id('leaver')), 'active', 'and nothing has moved');
+-- Back as it was, for the two windows.
+select extensions.dblink_exec('c0', format($q$
+  delete from public.task_assignees where task_id = %1$L;
+  insert into public.task_assignees (task_id, member_id, is_primary) values (%1$L, %2$L, true);
+  update public.tasks set primary_owner_id = %2$L where id = %1$L;
+$q$, pg_temp.id('task'), pg_temp.id('leaver')));
+
+-- Two windows ------------------------------------------------------------------------------------------
 select pg_temp.begin_as_owner('a');
 select is((select r from extensions.dblink('a', pg_temp.leave_sql()) as t(r text)), '{"tasks": 1, "clients": 0, "freelancers": 0}', 'the first window moves the task');
 select pg_temp.begin_as_owner('b');

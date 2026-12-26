@@ -23,6 +23,7 @@ import { toastResult } from "@/core/ui/toast";
 import { deactivateMember } from "../actions/members";
 import { ClientHandover, type HandoverMove } from "./client-handover";
 import { FreelancerHandover, type FreelancerMove } from "./coordinator-dialogs";
+import { CouldNotLoad } from "./could-not-load";
 import { forgetChoices, useKeptChoice } from "./kept-choices";
 import { StillWaiting, TaskHandover } from "./leaving-list";
 import { deactivatedWords, type LeavingData, type TaskMove } from "../domain/leaving";
@@ -31,7 +32,8 @@ import { DEACTIVATE_REASON_MAX_LENGTH } from "../domain/limits";
 import { ErrorText } from "@/core/ui/composites/error-text";
 
 const STAYS_IN_REACH =
-  "sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 md:bottom-[calc(-1*var(--dialog-p))] md:-mx-(--dialog-p) md:-mt-3 md:-mb-(--dialog-p) md:bg-popover md:px-(--dialog-p) md:pt-3 md:pb-(--dialog-p)";
+  // With the keyboard open they scroll with the rest, or they would cover the field typed in.
+  "in-data-[keyboard=open]:static sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 md:bottom-[calc(-1*var(--dialog-p))] md:-mx-(--dialog-p) md:-mt-3 md:-mb-(--dialog-p) md:bg-popover md:px-(--dialog-p) md:pt-3 md:pb-(--dialog-p)";
 
 /** Whether the window around this footer holds more than it can show, asked as its content changes. */
 function useTallerThanScreen(): [boolean, (footer: HTMLDivElement | null) => void] {
@@ -111,6 +113,13 @@ export function DeactivateMemberDialog({
     if (!opensLine.current) forgetChoices(keep);
     onClose();
   };
+  function readAgain() {
+    if (runsClients) setMoves(null);
+    if (mayCoordinate) setFreelancers(null);
+    setTasks(null);
+    setLeaving(null);
+    setRound((now) => now + 1);
+  }
   const action = useAction(async () => {
     const result = await deactivateMember({
       memberId: member.id,
@@ -123,11 +132,7 @@ export function DeactivateMemberDialog({
     if (toastResult(result, { success })) {
       close();
     } else if (leaves && !result.ok && result.error.code === "CONFLICT") {
-      if (runsClients) setMoves(null);
-      if (mayCoordinate) setFreelancers(null);
-      setTasks(null);
-      setLeaving(null);
-      setRound((now) => now + 1);
+      readAgain();
     }
   });
   const { pending } = action;
@@ -159,6 +164,7 @@ export function DeactivateMemberDialog({
             member={member}
             onChange={setMoves}
             keep={keep}
+            onRetry={readAgain}
           />
         ) : null}
         {mayCoordinate ? (
@@ -167,6 +173,7 @@ export function DeactivateMemberDialog({
             member={member}
             onChange={setFreelancers}
             keep={keep}
+            onRetry={readAgain}
           />
         ) : null}
         {!leaves ? null : leaving === null ? (
@@ -178,9 +185,7 @@ export function DeactivateMemberDialog({
             Checking what {member.fullName} has open…
           </p>
         ) : leaving === "failed" ? (
-          <ErrorText>
-            Couldn&apos;t load what {member.fullName} has open. Close and try again.
-          </ErrorText>
+          <CouldNotLoad what={`what ${member.fullName} has open`} onRetry={readAgain} />
         ) : (
           <>
             <TaskHandover
@@ -193,6 +198,7 @@ export function DeactivateMemberDialog({
             <StillWaiting
               member={member}
               data={leaving}
+              busy={pending}
               onOpen={() => {
                 opensLine.current = true;
               }}

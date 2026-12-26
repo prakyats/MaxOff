@@ -231,7 +231,7 @@ select is((select (t -> 'others')::text || (t ->> 'leads') from r, jsonb_array_e
 select is((select (j ->> 'checks')::int from r), 2, 'what they check for others, not their own task');
 select is((select count(*)::int from r, jsonb_array_elements(j -> 'busy') b), 1, 'one person is booked at the shoot''s time; one who starts as it ends is not');
 select is((select b ->> 'member_id' from r, jsonb_array_elements(j -> 'busy') b), pg_temp.fx('staff1')::text, 'that person');
-select ok((select not j::text ~* 'amount' and (select bool_and(k in ('tasks', 'people', 'busy', 'checks', 'days', 'leave_requests',
+select ok((select not j::text ~* 'amount' and (select bool_and(k in ('tasks', 'people', 'busy', 'checks', 'days', 'days_from', 'leave_requests',
     'notes', 'claims', 'claims_to_pay', 'comp_leave', 'leave_ahead', 'today', 'started_at')) from jsonb_object_keys(j) k) from r), 'counts, never an amount');
 select ok((select jsonb_typeof(j -> 'claims') = 'number' and jsonb_typeof(j -> 'claims_to_pay') = 'number' from r), 'claims are two numbers');
 select is((select j -> 'people' -> 0 ->> 'name' from r), 'owner', 'the Owner is offered first');

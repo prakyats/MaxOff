@@ -48,6 +48,7 @@ function data(more: Partial<LeavingData> = {}): LeavingData {
     busy: [],
     checks: 0,
     days: 0,
+    daysFrom: null,
     leaveRequests: 0,
     notes: 0,
     claims: 0,
@@ -151,14 +152,22 @@ describe("what the window says", () => {
     const one = task("1");
     const busy = (more: object) =>
       data({
-        busy: [{ taskId: "1", memberId: "a", leave: false, startAt: null, endAt: null, ...more }],
+        busy: [{ taskId: "1", memberId: "a", leave: null, startAt: null, endAt: null, ...more }],
       });
     const at = { startAt: "2026-12-29T13:00:00+05:30", endAt: "2026-12-29T15:00:00+05:30" };
     expect(busyLine(busy(at), one, "a")).toBe(
       "Asha Kulkarni is already booked 1\u00a0pm to 3\u00a0pm.",
     );
     expect(busyLine(busy({}), one, "a")).toBe("Asha Kulkarni is already booked that day.");
-    expect(busyLine(busy({ leave: true }), one, "a")).toBe("Asha Kulkarni is on leave that day.");
+    expect(busyLine(busy({ leave: "leave" }), one, "a")).toBe(
+      "Asha Kulkarni is on leave that day.",
+    );
+    expect(busyLine(busy({ leave: "comp_leave" }), one, "a")).toBe(
+      "Asha Kulkarni is on leave that day.",
+    );
+    expect(busyLine(busy({ leave: "half_day" }), one, "a")).toBe(
+      "Asha Kulkarni has a half day that day.",
+    );
     expect(busyLine(busy({ ...at, memberId: "o" }), one, "o")).toMatch(/^You are already booked/);
     expect(busyLine(busy(at), one, "d")).toBeNull();
     expect(busyLine(busy(at), task("2"), "a")).toBeNull();
@@ -177,7 +186,7 @@ describe("what the window says", () => {
           notes: 1,
           claims: 2,
           claimsToPay: 1,
-          compLeave: [{ days: 1, useBy: "2026-12-31" }],
+          compLeave: [{ days: "½ day", useBy: "2026-12-31" }],
           leaveAhead: [
             { from: "2027-01-12", to: "2027-01-13" },
             { from: "2027-01-20", to: "2027-01-20" },
@@ -192,24 +201,34 @@ describe("what the window says", () => {
       ["Extra work notes", "1", "/approvals"],
       ["Claims to approve", "2", "/approvals"],
       ["Claims to pay", "1", "/people/m/month"],
-      ["Comp leave", "1 day, use by Thu 31 Dec", "/people/m/leave"],
+      ["Comp leave", "½ day, use by Thu 31 Dec", "/people/m/leave"],
       ["Approved leave", "Tue 12 Jan to Wed 13 Jan", "/people/m/leave"],
       ["Approved leave", "Wed 20 Jan", "/people/m/leave"],
     ]);
   });
 
+  it("the waiting days open the month the oldest is in", () => {
+    const href = (daysFrom: string) =>
+      waitingRows(data({ days: 2, daysFrom }), "m", TODAY)[0]?.href;
+    expect(href("2026-12-02")).toBe("/people/m/attendance");
+    expect(href("2026-11-30")).toBe("/people/m/attendance?month=2026-11");
+  });
+
   it("today's own day", () => {
     const at = "2026-12-26T09:52:00+05:30";
-    expect(todayLine("Ravi", data({ today: "started", startedAt: at }))).toBe(
+    expect(todayLine("Ravi", data({ today: "started", startedAt: at }), TODAY)).toBe(
       "Ravi is in since 9:52 am. If you do this now, the day gets no end time.",
     );
-    expect(todayLine("Ravi", data({ today: "not_started" }))).toBe(
+    expect(todayLine("Ravi", data({ today: "not_started" }), TODAY)).toBe(
       "Ravi hasn't started today. If you do this now, the day will have no record.",
     );
-    expect(todayLine("Ravi", data({ today: "leave" }))).toBe(
+    expect(todayLine("Ravi", data({ today: "leave" }), TODAY)).toBe(
       "Ravi is on leave today. If you do this now, the day will have no record.",
     );
-    expect(todayLine("Ravi", data())).toBeNull();
+    expect(todayLine("Ravi", data(), TODAY)).toBeNull();
+    expect(todayLine("Ravi", data({ today: "started", startedAt: at }), "2026-12-27")).toBe(
+      "Ravi is in since yesterday, 9:52 am. If you do this now, the day gets no end time.",
+    );
   });
 
   it("what moved", () => {

@@ -108,8 +108,9 @@ test("an Admin who runs clients: the window is looked at, its choices kept, then
   if (count > 0) {
     await press(page, info, lines.first());
     await expect(first.window_).toBeHidden();
-    await page.goBack();
-    await expect(page).toHaveURL(new RegExp(`/people/${id}$`));
+    // Their own tab took the page's place; another screen (Approvals) is left with Back.
+    if (!page.url().includes(`/people/${id}`)) await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/people/${id}`));
     await hydrated(page);
     const back = await again(page, info);
     await expect(back.window_.getByLabel("Reason (optional)")).toHaveValue("Only looking");

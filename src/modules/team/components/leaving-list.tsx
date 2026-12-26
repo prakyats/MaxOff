@@ -1,11 +1,13 @@
 "use client";
 
 import { ChevronRightIcon } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { type MouseEvent, useEffect, useId, useMemo, useState } from "react";
 
 import { nameShortener } from "@/core/lib/short-name";
 import { systemClock, todayIST } from "@/core/time";
 import { OverlayLink } from "@/core/ui/composites/overlay-link";
+import { closeOverlaysThen } from "@/core/ui/overlay/overlay-history";
 import { Button } from "@/core/ui/primitives/button";
 import { Label } from "@/core/ui/primitives/label";
 import {
@@ -79,6 +81,8 @@ export function TaskHandover({
 
   if (data.tasks.length === 0) return null;
   const { all, each, picks } = choice;
+  // Somebody chosen before who can't take them any more reads as not chosen.
+  const offered = (id: string) => (data.people.some((person) => person.id === id) ? id : "");
   const count = openTasks(data.tasks.length);
   const needsOne = data.tasks.some((task) => task.others.length === 0);
   const late = lateLine(data.tasks, now);
@@ -98,7 +102,10 @@ export function TaskHandover({
             <Label htmlFor={allId}>
               Move {member.fullName}&apos;s {count} to
             </Label>
-            <Select value={all} onValueChange={(next) => setChoice({ ...choice, all: next })}>
+            <Select
+              value={offered(all)}
+              onValueChange={(next) => setChoice({ ...choice, all: next })}
+            >
               <SelectTrigger id={allId} className="w-full">
                 <SelectValue placeholder="Choose who takes them" />
               </SelectTrigger>
@@ -212,10 +219,13 @@ function TaskRow({
 export function StillWaiting({
   member,
   data,
+  busy,
   onOpen,
 }: {
   member: { id: string; fullName: string };
   data: LeavingData;
+  /** The deactivation is on its way: no line leaves the window meanwhile. */
+  busy: boolean;
   /** A line was tapped: the window closes and its choices are kept. */
   onOpen: () => void;
 }) {
@@ -224,8 +234,29 @@ export function StillWaiting({
   );
   const checks = checksLine(first, data.checks);
   const rows = waitingRows(data, member.id, todayIST());
-  const today = todayLine(first, data);
+  const today = todayLine(first, data, todayIST());
   const headingId = useId();
+  const router = useRouter();
+  const pathname = usePathname();
+  const person = `/people/${member.id}`;
+
+  function open(event: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    onOpen();
+    // Another tab of the page this window stands on takes its place in history, as the tabs do (§14.2 d).
+    if (
+      href.startsWith(`${person}/`) &&
+      (pathname === person || pathname.startsWith(`${person}/`))
+    ) {
+      event.preventDefault();
+      closeOverlaysThen(() => router.replace(href));
+    }
+  }
+
   return (
     <>
       {checks ? <p className="text-sm">{checks}</p> : null}
@@ -239,13 +270,12 @@ export function StillWaiting({
             Still waiting for you
           </h3>
           <ul className="divide-border divide-y rounded-md border">
-            {rows.map((row) => (
-              <li key={`${row.title} ${row.fact}`}>
+            {rows.map((row, index) => (
+              <li key={`${index} ${row.title}`}>
                 <OverlayLink
                   href={row.href}
-                  onClick={(event) => {
-                    if (!event.metaKey && !event.ctrlKey && !event.shiftKey) onOpen();
-                  }}
+                  onClick={(event) => open(event, row.href)}
+                  aria-disabled={busy || undefined}
                   className="focus-visible:ring-ring flex min-h-11 items-center gap-3 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset md:min-h-10"
                 >
                   <span className="min-w-0 flex-1">{row.title}</span>

@@ -3,11 +3,16 @@ import { type Locator, type Page, type TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import {
+  animationsSettled,
+  closeKeyboard,
   expectBackStack,
+  expectSheetAboveKeyboard,
   hydrated,
   memberIdOf,
+  openKeyboard,
   openTaskActions,
   pageHeader,
+  personLooks,
   removeClientFixture,
   removeTasksTitled,
   resetAttendanceAndLeave,
@@ -204,7 +209,8 @@ test.describe("the leaving list", () => {
   test.use({ storageState: storageStateFor("owner") });
 
   const OWNER = [USERS.owner.email, USERS.owner.password] as const;
-  const taskName = (info: TestInfo, what: string) => `Test Leaving ${info.project.name} · ${what}`;
+  const taskName = (info: TestInfo, what: string) =>
+    `Test Leaving (${info.project.name}) · ${what}`;
 
   async function seedTask(info: TestInfo, what: string, people: string[]): Promise<string> {
     return rpcAs<string>(...OWNER, "task_create", {
@@ -220,7 +226,7 @@ test.describe("the leaving list", () => {
   }
 
   async function fresh(info: TestInfo): Promise<string> {
-    await removeTasksTitled(`Test Leaving ${info.project.name}`);
+    await removeTasksTitled(`Test Leaving (${info.project.name})`);
     const id = await resetPerson(info);
     await resetAttendanceAndLeave(id);
     return id;
@@ -339,6 +345,149 @@ test.describe("the leaving list", () => {
     }
   });
 
+  /** A waiting day from an earlier month: its line opens that month. */
+  async function seedWaitingDay(id: string) {
+    const lastMonth = istDate(
+      new Date(Date.parse(`${istDate(wallClock()).slice(0, 7)}-01`) - 43_200_000),
+    );
+    await serviceInsert("attendance_days", {
+      member_id: id,
+      work_date: lastMonth,
+      state: "pending_review",
+      submitted_choice: "present",
+      submitted_at: wallClock().toISOString(),
+    });
+    return lastMonth.slice(0, 7);
+  }
+
+  test("a › line to the person's own tab takes the page's place; Back goes where they came from", async ({
+    page,
+  }, info) => {
+    const person = personOf(info);
+    const id = await fresh(info);
+    const month = await seedWaitingDay(id);
+    try {
+      await page.goto("/people");
+      await openPerson(page, id, person.name);
+      const { dialog } = await openWindow(page, person.name);
+      await dialog.getByRole("link", { name: /Days to approve/ }).click();
+      await expect(page).toHaveURL(new RegExp(`/people/${id}/attendance\\?month=${month}$`));
+      await expect(dialog).toBeHidden();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/people$/);
+    } finally {
+      await fresh(info);
+    }
+  });
+
+  test("a list that can't be read is read again in place, and what was chosen stands", async ({
+    page,
+  }, info) => {
+    const person = personOf(info);
+    const id = await fresh(info);
+    await seedTask(info, "Reel", [id]);
+    await seedWaitingDay(id);
+    const label = `Move ${person.name}'s 1 open task to`;
+    try {
+      await openPerson(page, id, person.name);
+      const first = await openWindow(page, person.name);
+      await choose(page, first.dialog.getByLabel(label), "Local Admin");
+      await first.dialog.getByRole("link", { name: /Days to approve/ }).click();
+      await expect(first.dialog).toBeHidden();
+      await page.route("**/api/team/leaving*", (route) => route.abort());
+      const { dialog, commit } = await openWindow(page, person.name);
+      await expect(dialog).toContainText(`Couldn't load what ${person.name} has open.`);
+      await expect(commit).toBeDisabled();
+      await page.unroute("**/api/team/leaving*");
+      await dialog.getByRole("button", { name: "Try again" }).click();
+      await expect(dialog.getByLabel(label)).toContainText("Local Admin");
+      await expect(commit).toBeEnabled();
+
+      // Whoever was chosen has left meanwhile: the box says nobody is chosen.
+      await dialog.getByRole("link", { name: /Days to approve/ }).click();
+      await expect(dialog).toBeHidden();
+      const admin = await memberIdOf(USERS.admin.email);
+      await page.route("**/api/team/leaving*", async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as { data: { people: { id: string }[] } };
+        body.data.people = body.data.people.filter((one) => one.id !== admin);
+        await route.fulfill({ response, json: body });
+      });
+      const last = await openWindow(page, person.name);
+      await expect(last.dialog.getByLabel(label)).toContainText("Choose who takes them");
+      await expect(last.commit).toBeDisabled();
+    } finally {
+      await fresh(info);
+    }
+  });
+
+  test("while it is deactivating no line leaves the window", async ({ page }, info) => {
+    const person = personOf(info);
+    const id = await fresh(info);
+    await seedWaitingDay(id);
+    try {
+      await openPerson(page, id, person.name);
+      const { dialog, commit } = await openWindow(page, person.name);
+      let answer = () => {};
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      await page.route(`**/people/${id}`, async (route) => {
+        if (route.request().method() === "POST") await held;
+        await route.continue();
+      });
+      await commit.click();
+      await expect(dialog.getByRole("button", { name: /Deactivating/ })).toBeVisible();
+      // Marked as disabled, so only a forced press reaches it, as a finger would.
+      await dialog.getByRole("link", { name: /Days to approve/ }).click({ force: true });
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/people/${id}$`));
+      answer();
+      await expect(dialog).toBeHidden();
+      await expect(page.locator('[data-slot="person-profile"]:visible')).toContainText(
+        "Deactivated",
+      );
+      // A line taken at the press would open once the window is gone, a moment later.
+      await personLooks(page);
+      await personLooks(page);
+      await expect(page).toHaveURL(new RegExp(`/people/${id}$`));
+      expect(await statusOf(id)).toBe("deactivated");
+    } finally {
+      await fresh(info);
+    }
+  });
+
+  test("on a phone the buttons never cover the reason being typed", async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, "an on-screen keyboard");
+    const person = personOf(info);
+    const id = await fresh(info);
+    for (const what of ["Reel", "Poster", "Plan"]) await seedTask(info, what, [id]);
+    await seedWaitingDay(id);
+    try {
+      await openPerson(page, id, person.name);
+      const { dialog, commit } = await openWindow(page, person.name);
+      await dialog.getByRole("button", { name: "Choose per task" }).click();
+      await expect(commit).toBeInViewport({ ratio: 1 });
+      const reason = dialog.getByLabel("Reason (optional)");
+      await animationsSettled(page);
+      await expectSheetAboveKeyboard(page, dialog, reason);
+      await reason.focus();
+      await openKeyboard(page, 320);
+      await expect
+        .poll(async () => {
+          const field = await reason.boundingBox();
+          const footer = await dialog.locator('[data-slot="dialog-footer"]').boundingBox();
+          return field && footer ? Math.round(footer.y - (field.y + field.height)) : -1;
+        })
+        .toBeGreaterThanOrEqual(0);
+      await closeKeyboard(page);
+      await expect(commit).toBeInViewport({ ratio: 1 });
+    } finally {
+      await fresh(info);
+    }
+  });
+
   test("a list that changed meanwhile moves nothing and is read again", async ({ page }, info) => {
     const person = personOf(info);
     const id = await fresh(info);
@@ -375,7 +524,9 @@ test.describe("the leaving list", () => {
       await expect(dialog.locator('[data-slot$="-handover"]')).toHaveCount(0);
       await expect(dialog.locator('[data-slot="still-waiting"]')).toHaveCount(0);
       await commit.click();
-      await expect(page.getByText("Deactivated", { exact: true }).first()).toBeVisible();
+      await expect(
+        page.getByText("Deactivated", { exact: true }).filter({ visible: true }).first(),
+      ).toBeVisible();
       expect(await statusOf(id)).toBe("deactivated");
     } finally {
       await fresh(info);
@@ -399,6 +550,11 @@ test.describe("the leaving list", () => {
       const row = page.locator(`[data-slot="task-person"][data-member="${id}"]:visible`);
       await expect(row).toContainText(`${person.name} · left`);
       await expect(page.getByRole("button", { name: /^Remind/ })).not.toContainText("Test");
+      // Neither noted it: only who is still here is waited for.
+      await expect(
+        page.getByText(/^Waiting for .+ to note it$/).filter({ visible: true }),
+      ).toHaveCount(1);
+      await expect(page.getByText(/^Waiting for .*Test.* to note it$/)).toHaveCount(0);
 
       await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Edit task" }).click();

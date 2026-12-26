@@ -238,8 +238,9 @@ export const changeMemberEmail = action(
 /**
  * Deactivate an active member, or revoke a pending invite (WORKFLOWS §1a). A person who leaves hands
  * over first (their clients, their freelancers, their open tasks), all in one transaction with the
- * deactivation (`member_leave`): refused, nothing has moved and the same tap can be made again. An
- * invite being revoked has nothing to hand over.
+ * deactivation (`member_leave`): refused, nothing has moved and the same tap can be made again.
+ * Revoking an invite hands nothing over: a freelancer invited as an employee keeps their open tasks,
+ * as before (docs/IDEAS.md, 26 Dec 2026).
  */
 export const deactivateMember = action(
   async (input: DeactivateMemberInput): Promise<Result<Moved>> => {

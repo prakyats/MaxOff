@@ -1,4 +1,11 @@
-import { formatDateTime, formatListDay, formatTime, type ISODate, lateWords } from "@/core/time";
+import {
+  formatDateTime,
+  formatListDay,
+  formatTime,
+  type ISODate,
+  lateWords,
+  toISTDate,
+} from "@/core/time";
 
 /**
  * "When somebody leaves" (owner 26 Dec 2026, "Yes, build it so"; WORKFLOWS §1a): what the Owner's
@@ -31,17 +38,21 @@ export type LeavingData = {
   busy: {
     taskId: string;
     memberId: string;
-    leave: boolean;
+    /** Off that day: `leave`, `comp_leave` or `half_day`; null for a booking. */
+    leave: string | null;
     startAt: string | null;
     endAt: string | null;
   }[];
   checks: number;
   days: number;
+  /** The oldest of them, of any month. */
+  daysFrom: ISODate | null;
   leaveRequests: number;
   notes: number;
   claims: number;
   claimsToPay: number;
-  compLeave: { days: number; useBy: ISODate }[];
+  /** `days` in the leave module's words ("½ day", "1 day"). */
+  compLeave: { days: string; useBy: ISODate }[];
   leaveAhead: { from: ISODate; to: ISODate }[];
   today: "started" | "not_started" | "leave" | null;
   startedAt: string | null;
@@ -144,12 +155,13 @@ export function sharedSummary(data: LeavingData): string | null {
 /** Said, never a stop: whoever takes a shoot is booked or on leave at its time. */
 export function busyLine(data: LeavingData, task: LeavingTask, taker: string): string | null {
   const busy = data.busy.filter((one) => one.taskId === task.id && one.memberId === taker);
-  const [first] = busy;
-  if (!first) return null;
+  if (busy.length === 0) return null;
   const { name, owner } = nameOf(data, taker);
   const who = owner ? "You are" : `${name} is`;
-  if (busy.some((one) => one.leave)) return `${who} on leave that day.`;
-  return `${who} already booked ${first.startAt ? span(first.startAt, first.endAt) : "that day"}.`;
+  if (busy.some((one) => one.leave && one.leave !== "half_day")) return `${who} on leave that day.`;
+  const booking = busy.find((one) => one.leave === null);
+  if (!booking) return `${name} has a half day that day.`;
+  return `${who} already booked ${booking.startAt ? span(booking.startAt, booking.endAt) : "that day"}.`;
 }
 
 export function checksLine(first: string, checks: number): string | null {
@@ -164,8 +176,11 @@ export type WaitingRow = { title: string; fact: string; href: string };
 /** What still waits for the Owner about this person, each with the place where it is decided. */
 export function waitingRows(data: LeavingData, memberId: string, today: ISODate): WaitingRow[] {
   const person = `/people/${memberId}`;
+  // Attendance shows one month: the one the oldest of them is in, as the person's Needs you opens it.
+  const from = data.daysFrom?.slice(0, 7);
+  const month = from && from !== today.slice(0, 7) ? `?month=${from}` : "";
   const counted: [string, number, string][] = [
-    ["Days to approve", data.days, `${person}/attendance`],
+    ["Days to approve", data.days, `${person}/attendance${month}`],
     ["Leave requests", data.leaveRequests, `${person}/leave`],
     ["Extra work notes", data.notes, "/approvals"],
     ["Claims to approve", data.claims, "/approvals"],
@@ -177,7 +192,7 @@ export function waitingRows(data: LeavingData, memberId: string, today: ISODate)
       .map(([title, count, href]) => ({ title, fact: String(count), href })),
     ...data.compLeave.map(({ days, useBy }) => ({
       title: "Comp leave",
-      fact: `${days === 1 ? "1 day" : `${days} days`}, use by ${formatListDay(useBy, today)}`,
+      fact: `${days}, use by ${formatListDay(useBy, today)}`,
       href: `${person}/leave`,
     })),
     ...data.leaveAhead.map(({ from, to }) => ({
@@ -192,9 +207,11 @@ export function waitingRows(data: LeavingData, memberId: string, today: ISODate)
 }
 
 /** What deactivating now does to today's own day; nothing on a day off or once it is ended. */
-export function todayLine(first: string, data: LeavingData): string | null {
+export function todayLine(first: string, data: LeavingData, today: ISODate): string | null {
   if (data.today === "started" && data.startedAt) {
-    return `${first} is in since ${formatTime(data.startedAt)}. If you do this now, the day gets no end time.`;
+    // After midnight, before the cutoff: yesterday's day is the one still open.
+    const yesterday = toISTDate(data.startedAt) < today ? "yesterday, " : "";
+    return `${first} is in since ${yesterday}${formatTime(data.startedAt)}. If you do this now, the day gets no end time.`;
   }
   if (data.today === "not_started") {
     return `${first} hasn't started today. If you do this now, the day will have no record.`;

@@ -42,6 +42,7 @@ import { DEACTIVATE_REASON_MAX_LENGTH } from "../domain/limits";
 import type { TeamMember } from "../domain/members";
 
 import { InviteLinkPanel } from "./invite-link-panel";
+import { CouldNotLoad } from "./could-not-load";
 import { useKeptChoice } from "./kept-choices";
 
 /**
@@ -448,11 +449,14 @@ export function FreelancerHandover({
   member,
   onChange,
   keep,
+  onRetry,
 }: {
   member: { id: string; fullName: string };
   onChange: (moves: FreelancerMove[] | null) => void;
   /** Keeps the choices under this name while the window is away (`kept-choices.ts`). */
   keep?: string;
+  /** "Try again" reads the list again in place; without it the window is closed and opened. */
+  onRetry?: () => void;
 }) {
   const [data, setData] = useState<FreelancerHandoverData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -490,7 +494,9 @@ export function FreelancerHandover({
   }, [moves, onChange]);
 
   if (failed) {
-    return (
+    return onRetry ? (
+      <CouldNotLoad what={`${member.fullName}'s freelancers`} onRetry={onRetry} />
+    ) : (
       <ErrorText>
         Couldn&apos;t load {member.fullName}&apos;s freelancers. Close and try again.
       </ErrorText>
@@ -509,6 +515,7 @@ export function FreelancerHandover({
       </ErrorText>
     );
   }
+  const shown = (id: string) => (data.coordinators.some((person) => person.id === id) ? id : "");
   const items = data.coordinators.map((person) => (
     <SelectItem key={person.id} value={person.id}>
       {person.name}
@@ -521,7 +528,7 @@ export function FreelancerHandover({
         <Label htmlFor={allId}>
           Move {member.fullName}&apos;s {count} to
         </Label>
-        <Select value={all} onValueChange={setAll}>
+        <Select value={shown(all)} onValueChange={setAll}>
           <SelectTrigger id={allId} className="w-full">
             <SelectValue placeholder="Choose a coordinator" />
           </SelectTrigger>
@@ -545,7 +552,7 @@ export function FreelancerHandover({
             <li key={freelancer.id} className="flex flex-col gap-1.5">
               <Label htmlFor={`${allId}-${freelancer.id}`}>{freelancer.name}</Label>
               <Select
-                value={picks[freelancer.id] || all}
+                value={shown(picks[freelancer.id] || all)}
                 onValueChange={(next) => setPicks({ ...picks, [freelancer.id]: next })}
               >
                 <SelectTrigger id={`${allId}-${freelancer.id}`} className="w-full">

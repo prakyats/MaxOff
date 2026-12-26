@@ -5,11 +5,16 @@
 --      only: no amount leaves the database (CLAUDE.md invariant 2).
 --   2. member_leave(...): moves the clients, the freelancers and the open tasks and deactivates, in
 --      one transaction. Anything refused, or a list that changed meanwhile, moves nothing.
---   3. task_reopen and task_submit_done: a checking Admin who has left checks nothing; the work goes
+--   3. app.leaving_busy(): who can't well take a shoot, the one rule behind what the window says and what
+--      member_leave records (the rule of every other assignment: domain/warnings.ts, member_availability).
+--   4. report_people_v2: the median "First handed in" leaves out a hand-in older than the task's
+--      assignment to its owner (a task moved after it was handed in), so no time is negative. Re-created
+--      from 20261225201000 with that one condition added.
+--   5. task_reopen and task_submit_done: a checking Admin who has left checks nothing; the work goes
 --      to the Owner, as member_deactivate already does for open tasks. Both are re-created from
 --      their last definition (20260930050132; 20261225201000) with that one block added.
 --
--- Expand-only: three new functions, one new notification kind, two functions replaced with the same
+-- Expand-only: four new functions, one new notification kind, three functions replaced with the same
 -- signature and grants. member_deactivate stays as it is, for the build before this one.
 
 insert into public.notification_kinds (kind, actionable, always_email, description) values
@@ -30,6 +35,43 @@ revoke all on function app.is_active_admin(uuid) from public, anon, authenticate
 grant execute on function app.is_active_admin(uuid) to service_role;
 comment on function app.is_active_admin(uuid) is
   'Internal (leaving list): true while this person is an active Admin, so may be a task''s checker.';
+
+-- For each shoot or meeting a person would leave behind that isn't over: who is booked at that time (an
+-- event without an end lasts an hour, one without a time the whole day) or off that day, a half day
+-- said as one. One row for each booking.
+create function app.leaving_busy(p_org uuid, p_member_id uuid)
+returns table (task_id uuid, busy_id uuid, event_date date, leave text, start_at timestamptz, end_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with events as (
+    select t.id, a.member_id, t.event_date as day, t.event_start_at as starts,
+           coalesce(t.event_end_at, t.event_start_at + interval '1 hour') as ends
+    from public.tasks t
+    join public.task_assignees a on a.task_id = t.id and a.removed_at is null
+    where t.org_id = p_org and t.event_date is not null and t.state not in ('completed', 'cancelled')
+  ),
+  theirs as (
+    select e.* from events e
+    where e.member_id = p_member_id and coalesce(e.ends, app.ist_day_start(e.day + 1)) > app.now()
+  )
+  select e.id, o.member_id, e.day, null::text, o.starts, o.ends
+  from theirs e
+  join events o on o.day = e.day and o.id <> e.id and o.member_id <> p_member_id
+    and (o.starts is null or e.starts is null or (o.starts < e.ends and e.starts < o.ends))
+  union all
+  select e.id, m.id, e.day, (app.leave_covering(m.id, e.day)).type::text, null, null
+  from theirs e
+  join public.members m on m.org_id = p_org and m.status = 'active' and m.id <> p_member_id
+  where (app.leave_covering(m.id, e.day)).id is not null;
+$$;
+revoke all on function app.leaving_busy(uuid, uuid) from public, anon, authenticated;
+grant execute on function app.leaving_busy(uuid, uuid) to service_role;
+comment on function app.leaving_busy(uuid, uuid) is
+  'Internal (leaving list): for each coming shoot or meeting this person is on, who is booked at its time '
+  '(leave null) or off that day (leave, half_day, comp_leave). Read by member_leaving, recorded by member_leave.';
 
 -- 2. What is open for a person ----------------------------------------------------------------------
 create function public.member_leaving(member_id uuid)
@@ -56,6 +98,15 @@ begin
   -- marks it without an end time), or no record at all (`app.absent_check` reads active people only,
   -- so neither a leave day nor an absence is written). The same people and days as that job's.
   select d.* into v_day from public.attendance_days d where d.member_id = v_who.id and d.work_date = v_today;
+  if v_day.started_at is null then
+    -- After midnight they may still end yesterday's day, until the cutoff: that one is open then.
+    select d.* into v_day from public.attendance_days d
+    where d.member_id = v_who.id and d.work_date = v_today - 1 and d.started_at is not null and d.ended_at is null
+      and app.end_day_late_allowed(app.now(), app.end_day_cutoff(v_org));
+    if v_day.id is null then
+      select d.* into v_day from public.attendance_days d where d.member_id = v_who.id and d.work_date = v_today;
+    end if;
+  end if;
   if v_day.started_at is not null then
     v_state := case when v_day.ended_at is null then 'started' end;
   elsif v_who.status = 'active' and v_who.engagement = 'permanent'
@@ -64,7 +115,7 @@ begin
         and app.to_ist_date(v_who.joined_at) < v_today
         and exists (select 1 from public.role_permissions rp
                     where rp.role = v_who.role and rp.permission = 'attendance.self') then
-    v_state := case when (app.leave_covering(v_who.id, v_today)).id is not null then 'leave' else 'not_started' end;
+    v_state := case when (app.leave_covering(v_who.id, v_today)).type in ('leave', 'comp_leave') then 'leave' else 'not_started' end;
   end if;
 
   return jsonb_build_object(
@@ -75,7 +126,7 @@ begin
         'client_id', t.client_id, 'client', c.name,
         'handed_in', t.state in ('submitted', 'admin_approved'), 'held', t.held_at is not null,
         -- Whoever takes the person's place leads the task, unless somebody still here already does.
-        'leads', t.primary_owner_id = v_who.id or p.status <> 'active',
+        'leads', t.primary_owner_id = v_who.id or p.status = 'deactivated',
         -- Who else is on it and still here: whoever leads it first, then in the order they joined.
         'others', (select coalesce(jsonb_agg(o.member_id order by o.is_primary desc, o.assigned_at, m.full_name), '[]'::jsonb)
                    from public.task_assignees o join public.members m on m.id = o.member_id and m.status = 'active'
@@ -90,33 +141,18 @@ begin
       select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'name', m.full_name, 'owner', m.role = 'owner')
         order by m.role = 'owner' desc, m.full_name, m.id), '[]'::jsonb)
       from public.members m where m.org_id = v_org and m.status = 'active' and m.id <> v_who.id),
-    -- For each shoot or meeting they would leave behind: who is booked or on leave at that time.
     'busy', (
-      select coalesce(jsonb_agg(distinct x.line), '[]'::jsonb)
-      from public.tasks t
-      join public.task_assignees a on a.task_id = t.id and a.member_id = v_who.id and a.removed_at is null
-      cross join lateral (
-        select jsonb_build_object('task_id', t.id, 'member_id', oa.member_id, 'leave', false,
-                 'start_at', o.event_start_at, 'end_at', o.event_end_at) as line
-        from public.tasks o
-        join public.task_assignees oa on oa.task_id = o.id and oa.removed_at is null and oa.member_id <> v_who.id
-        where o.org_id = v_org and o.id <> t.id and o.event_date = t.event_date
-          and o.state not in ('completed', 'cancelled')
-          and (o.event_start_at is null or t.event_start_at is null
-               or (o.event_start_at < coalesce(t.event_end_at, t.event_start_at + interval '1 minute')
-                   and t.event_start_at < coalesce(o.event_end_at, o.event_start_at + interval '1 minute')))
-        union all
-        select jsonb_build_object('task_id', t.id, 'member_id', m.id, 'leave', true, 'start_at', null, 'end_at', null)
-        from public.members m
-        where m.org_id = v_org and m.status = 'active' and m.id <> v_who.id
-          and (app.leave_covering(m.id, t.event_date)).id is not null) x
-      where t.org_id = v_org and t.state not in ('completed', 'cancelled') and t.event_date is not null),
+      select coalesce(jsonb_agg(jsonb_build_object('task_id', b.task_id, 'member_id', b.busy_id, 'leave', b.leave,
+               'start_at', b.start_at, 'end_at', b.end_at) order by b.task_id, b.busy_id, b.leave nulls first, b.start_at nulls first), '[]'::jsonb)
+      from app.leaving_busy(v_org, v_who.id) b),
     -- Their own tasks are not among the ones they check for others.
     'checks', (select count(*) from public.tasks t
                where t.org_id = v_org and t.approving_admin_id = v_who.id and t.state not in ('completed', 'cancelled')
                  and not app.is_task_assignee(t.id, v_who.id)),
     'days', (select count(*) from public.attendance_days d where d.member_id = v_who.id and d.state = 'pending_review'),
-    'leave_requests', (select count(*) from public.leave_requests l
+    'days_from', (select min(d.work_date) from public.attendance_days d where d.member_id = v_who.id and d.state = 'pending_review'),
+    -- A split day is two rows and one request (pair_id), as Approvals counts it.
+    'leave_requests', (select count(distinct coalesce(l.pair_id, l.id)) from public.leave_requests l
                        where l.member_id = v_who.id and l.state = 'submitted' and l.source <> 'attendance'),
     'notes', (select count(*) from public.extra_work_notes n where n.member_id = v_who.id and n.state = 'submitted'),
     'claims', (select count(*) from public.expense_claims e where e.member_id = v_who.id and e.state = 'submitted'),
@@ -129,10 +165,10 @@ begin
             group by k.expires_on) g
       where g.days > 0),
     'leave_ahead', (
-      select coalesce(jsonb_agg(jsonb_build_object('from', greatest(l.start_date, v_today + 1), 'to', l.end_date)
-        order by l.start_date), '[]'::jsonb)
-      from public.leave_requests l
-      where l.member_id = v_who.id and l.state = 'approved' and not l.requests_cancellation and l.end_date > v_today),
+      select coalesce(jsonb_agg(jsonb_build_object('from', greatest(g.starts, v_today + 1), 'to', g.ends) order by g.starts, g.ends), '[]'::jsonb)
+      from (select min(l.start_date) as starts, max(l.end_date) as ends from public.leave_requests l
+            where l.member_id = v_who.id and l.state = 'approved' and not l.requests_cancellation and l.end_date > v_today
+            group by coalesce(l.pair_id, l.id)) g),
     'today', v_state,
     'started_at', case when v_state = 'started' then v_day.started_at end);
 end;
@@ -163,13 +199,15 @@ declare
   v_row public.task_assignees;
   v_leads boolean;
   v_group record;
+  -- What the window says about the takers' day, as it stands before anything moves.
+  v_busy jsonb;
   -- Per moved task, who it was handed to (nobody when somebody still here led it already).
   v_given jsonb := '[]'::jsonb;
 begin
   select r.caller_id, r.org_id into v_caller, v_org from app.require_team_manager() r;
 
   -- The person's row first, as member_deactivate takes it: a second window waits here, then reads
-  -- "already deactivated"; a task given to them at this instant waits on the same row.
+  -- "already deactivated".
   select m.* into v_who from public.members m where m.id = member_leave.member_id and m.org_id = v_org for update;
   if v_who.id is null then
     perform app.fail('NOT_FOUND', 'This person is not on the team.');
@@ -221,6 +259,8 @@ begin
     perform public.member_set_coordinator(v_move.freelancer, v_move.coordinator, 'Their coordinator was deactivated');
   end loop;
 
+  select coalesce(jsonb_agg(to_jsonb(b) order by b.start_at nulls first), '[]'::jsonb) into v_busy
+  from app.leaving_busy(v_org, v_who.id) b;
   for v_move in
     select (e ->> 'task_id')::uuid as task, (e ->> 'member_id')::uuid as taker
     from jsonb_array_elements(task_moves) e order by 1
@@ -230,18 +270,21 @@ begin
     end if;
     perform app.task_assignee_check(v_org, v_move.taker);
     v_task := app.task_lock(v_move.task, v_org);
-    if v_task.state in ('completed', 'cancelled') then
-      perform app.fail('CONFLICT', format('"%s" was closed meanwhile. Nothing was moved.', v_task.title));
+    -- Asked again under the task's own lock: given to somebody else, finished or cancelled meanwhile.
+    if v_task.state in ('completed', 'cancelled') or not app.is_task_assignee(v_task.id, v_who.id) then
+      perform app.fail('CONFLICT', format(
+        'What %s has open changed while this window was open. Nothing was moved. Look again, then tap once more.',
+        v_who.full_name));
     end if;
     -- The taker leads it when the person did, or when whoever leads it has left before.
     v_leads := v_task.primary_owner_id = v_who.id
-      or not exists (select 1 from public.members p where p.id = v_task.primary_owner_id and p.status = 'active');
+      or exists (select 1 from public.members p where p.id = v_task.primary_owner_id and p.status = 'deactivated');
 
     -- The person's row stays, with removed_at (WORKFLOWS §3.2).
     perform set_config('app.audit_override', jsonb_build_object(
       'action', 'unassigned', 'meta', jsonb_build_object('member_id', v_who.id, 'reason', 'left'))::text, true);
     update public.task_assignees set removed_at = now(), is_primary = false
-    where task_assignees.task_id = v_task.id and task_assignees.member_id = v_who.id;
+    where task_assignees.task_id = v_task.id and task_assignees.member_id = v_who.id and removed_at is null;
     if v_leads and v_task.primary_owner_id <> v_who.id then
       perform set_config('app.audit_override', jsonb_build_object(
         'action', 'primary_changed',
@@ -281,6 +324,28 @@ begin
       update public.tasks set primary_owner_id = v_move.taker where id = v_task.id;
     end if;
     perform set_config('app.audit_override', '', true);
+
+    -- Somebody new on it in spite of a clash or leave is on record, as from Edit task (WORKFLOWS §3.1): one
+    -- line for each kind, with what the window showed.
+    if v_row.task_id is null or v_row.removed_at is not null then
+      perform app.task_record_warnings(v_task.id, v_caller, array[v_move.taker], (
+        select jsonb_agg(w.line) from (
+          select distinct on (b ->> 'leave' is null) jsonb_build_object(
+            'kind', case when b ->> 'leave' is null then 'overlap' else 'on_leave' end, 'member_id', v_move.taker,
+            'details', jsonb_strip_nulls(jsonb_build_object('date', b ->> 'event_date', 'leave', b ->> 'leave',
+              'start_at', b ->> 'start_at', 'end_at', b ->> 'end_at'))) as line
+          from jsonb_array_elements(v_busy) b
+          where b ->> 'task_id' = v_task.id::text and b ->> 'busy_id' = v_move.taker::text
+          order by b ->> 'leave' is null, b ->> 'start_at' nulls first) w));
+    end if;
+    -- Whoever stays on it reads that its lead changed, as from Edit task; the taker has their own alert.
+    if v_leads then
+      perform app.notify(array(select a.member_id from public.task_assignees a
+          where a.task_id = v_task.id and a.removed_at is null and a.member_id <> v_move.taker),
+        'task_changed', 'Task changed: ' || v_task.title, 'Changed: primary owner',
+        '/tasks/' || v_task.id, 'tasks', v_task.id,
+        jsonb_build_object('task_id', v_task.id, 'fields', jsonb_build_array('assignee_ids', 'primary_owner_id')));
+    end if;
     -- Handed in and waiting for the very Admin who now has it: straight to the Owner (4A, A-M2).
     perform app.task_skip_admin_step(v_task.id);
 
@@ -565,5 +630,137 @@ begin
   -- v4.5 (WORKFLOWS §3.1, §5B.1): Done stops the task's upload link in the same transaction.
   perform app.upload_stop_link(v_task.id, 'task_done', v_actor);
   return v_state;
+end;
+$$;
+
+-- 5. The report's "First handed in" -------------------------------------------------------------------
+create or replace function public.report_people_v2(p_from date, p_to date)
+returns table (member_id uuid, full_name text, engagement text, status text, due integer, due_done integer, owned_completed integer, on_time integer, completed_late integer, helped integer, revision_loops integer, hand_in_hours numeric, noted_in_hours numeric, open_now integer, overdue_now integer)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  -- The guard first: reports.all, a bounded period.
+  v_window tstzrange := app.report_window(p_from, p_to);
+  v_org uuid := app.current_org_id();
+begin
+  return query
+  with people as materialized (
+    select m.id, m.full_name::text as full_name, m.engagement::text as engagement,
+      m.status::text as status
+    from public.members m
+    where m.org_id = v_org and m.role <> 'owner'
+  ),
+  due_work as (
+    select t.primary_owner_id as member_id, count(*)::integer as due,
+      count(*) filter (where t.state = 'completed')::integer as due_done
+    from public.tasks t
+    where t.org_id = v_org and t.state <> 'cancelled' and t.archived_at is null
+      and t.held_at is null
+      and t.due_at >= lower(v_window) and t.due_at < upper(v_window)
+    group by t.primary_owner_id
+  ),
+  -- Completed in the period, with the primary owner's assignment and first hand-in.
+  done as materialized (
+    select t.id, t.primary_owner_id, t.due_at,
+      (select coalesce(s.judged_at, s.at) from public.task_submissions s where s.task_id = t.id
+        order by s.version limit 1) as first_hand_in,
+      -- How long it took is by the clock; whether it was on time is judged_at's to say (v5.5).
+      (select s.at from public.task_submissions s where s.task_id = t.id order by s.version limit 1) as handed_in_at,
+      (select a.assigned_at from public.task_assignees a where a.task_id = t.id
+        and a.member_id = t.primary_owner_id and a.removed_at is null
+        order by a.assigned_at limit 1) as owner_assigned_at,
+      (select count(*) from public.task_reviews r
+        where r.task_id = t.id and r.decision = 'rejected')::integer as sent_back
+    from public.tasks t
+    where t.org_id = v_org and t.state = 'completed'
+      and t.completed_at >= lower(v_window) and t.completed_at < upper(v_window)
+  ),
+  owned as (
+    select d.primary_owner_id as member_id,
+      count(*) filter (where d.owner_assigned_at is not null)::integer as owned_completed,
+      count(*) filter (where d.owner_assigned_at is not null
+        and d.first_hand_in <= d.due_at)::integer as on_time,
+      sum(d.sent_back)::integer as loops,
+      percentile_cont(0.5) within group (
+        order by extract(epoch from d.handed_in_at - d.owner_assigned_at) / 3600
+      ) filter (where d.owner_assigned_at is not null
+        -- Handed in before this person had it (somebody left): not a time of theirs.
+        and d.handed_in_at >= d.owner_assigned_at) as hand_in_hours
+    from done d
+    group by d.primary_owner_id
+  ),
+  helped as (
+    select a.member_id, count(distinct d.id)::integer as helped
+    from done d
+    join public.task_assignees a on a.task_id = d.id
+    where a.removed_at is null and a.member_id <> d.primary_owner_id
+    group by a.member_id
+  ),
+  noted_rows as materialized (
+    select a.member_id, a.assigned_at, a.acknowledged_at
+    from public.task_assignees a
+    join public.tasks t on t.id = a.task_id
+    where t.org_id = v_org and a.removed_at is null
+      and a.acknowledged_at >= lower(v_window) and a.acknowledged_at < upper(v_window)
+  ),
+  -- The working days the notes span, each with its 10:00 and 18:00 IST instants. A note assigned
+  -- more than a year before the period is measured from that year only (no real note waits so long).
+  work_days as materialized (
+    select app.ist_day_start(g.d::date) + interval '10 hours' as opens,
+      app.ist_day_start(g.d::date) + interval '18 hours' as closes
+    from generate_series(
+      greatest(coalesce((select min(app.to_ist_date(n.assigned_at)) from noted_rows n), p_from),
+        p_from - 366),
+      p_to, interval '1 day') g(d)
+    where app.is_working_day(g.d::date) is not false
+  ),
+  noted as (
+    select x.member_id, percentile_cont(0.5) within group (order by x.hours) as lag_hours
+    from (
+      select n.member_id,
+        coalesce((
+          select sum(extract(epoch from least(n.acknowledged_at, w.closes)
+            - greatest(n.assigned_at, w.opens)))
+          from work_days w
+          where w.closes > n.assigned_at and w.opens < n.acknowledged_at
+        ), 0) / 3600 as hours
+      from noted_rows n
+    ) x
+    group by x.member_id
+  ),
+  open_work as (
+    select t.primary_owner_id as member_id, count(*)::integer as open_now,
+      count(*) filter (
+        where app.task_is_overdue(t.state, t.due_at, coalesce(t.held_at, t.copying_since), now()))::integer as overdue_now
+    from public.tasks t
+    where t.org_id = v_org and t.archived_at is null
+      and t.state in ('todo', 'in_progress', 'submitted', 'admin_approved', 'changes_requested')
+    group by t.primary_owner_id
+  )
+  select p.id, p.full_name, p.engagement, p.status,
+    coalesce(u.due, 0),
+    coalesce(u.due_done, 0),
+    coalesce(o.owned_completed, 0),
+    coalesce(o.on_time, 0),
+    coalesce(o.owned_completed - o.on_time, 0),
+    coalesce(h.helped, 0),
+    coalesce(o.loops, 0),
+    round(o.hand_in_hours::numeric, 1),
+    round(n.lag_hours::numeric, 1),
+    coalesce(w.open_now, 0),
+    coalesce(w.overdue_now, 0)
+  from people p
+  left join due_work u on u.member_id = p.id
+  left join owned o on o.member_id = p.id
+  left join helped h on h.member_id = p.id
+  left join noted n on n.member_id = p.id
+  left join open_work w on w.member_id = p.id
+  where p.status = 'active' or u.member_id is not null or o.member_id is not null
+    or h.member_id is not null or n.member_id is not null or w.member_id is not null
+  order by lower(p.full_name), p.id;
 end;
 $$;
