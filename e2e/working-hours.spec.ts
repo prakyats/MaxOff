@@ -1149,18 +1149,21 @@ test("a prompt opened with no signal still asks why, and a late sheet that got n
   page,
 }, info) => {
   const email = person("staff", info);
-  await page.route("**/api/attendance/late-rule", (route) => route.abort());
-  const { prompt, start } = await lateMorning(page, email);
-  // The signal is back while the prompt is open: the rule is read again by itself, and a tap that comes
-  // before its answer waits for it.
+  // One route for the rule, with a switch inside: it is read again by itself, and a request leaving while a route
+  // is taken away or put on can be held for ever (`must-know.md`).
+  let signal = false;
   let answer = () => {};
   const held = new Promise<void>((resolve) => (answer = resolve));
-  await page.unrouteAll({ behavior: "ignoreErrors" });
-  const asked = page.waitForRequest("**/api/attendance/late-rule");
   await page.route("**/api/attendance/late-rule", async (route) => {
+    if (!signal) return route.abort();
     await held;
     await route.fallback();
   });
+  const { prompt, start } = await lateMorning(page, email);
+  // The signal is back while the prompt is open: the rule is read again by itself, and a tap that comes
+  // before its answer waits for it.
+  const asked = page.waitForRequest("**/api/attendance/late-rule");
+  signal = true;
   await asked;
   await start.click();
   await expect(prompt.getByRole("button", { name: "Starting…" })).toBeVisible();

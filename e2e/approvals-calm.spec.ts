@@ -417,13 +417,17 @@ test("a task's panel lists the hand-in's files by name, on Approvals and from To
   });
 
   // No signal for the files alone: the panel says so, the decision still works, Try again reads them.
-  await page.route("**/api/handin/versions**", (route) => route.abort("connectionreset"));
+  // The route stays when the signal is back: taken away, it can hold a request that is just leaving (`must-know.md`).
+  let signal = false;
+  await page.route("**/api/handin/versions**", (route) =>
+    signal ? route.fallback() : route.abort("connectionreset"),
+  );
   await openApprovals(page, info);
   await open(row()).click();
   const lost = reviewSheet(page).getByRole("alert");
   await expect(lost).toHaveText("Couldn't load the files.");
   await expect(reviewSheet(page).locator('[data-slot="review-approve"]')).toBeEnabled();
-  await page.unroute("**/api/handin/versions**");
+  signal = true;
   await reviewSheet(page).getByRole("button", { name: "Try again" }).click();
   await shows();
   await expect(lost).toHaveCount(0);

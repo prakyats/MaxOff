@@ -21,15 +21,24 @@ import {
  * answers a read that fails by loading the whole page. Nothing the app reads by itself may do that
  * (`own-reread.ts`): the page and every typed word stay, and the read is made up for later.
  */
+const deadNow = new WeakSet<BrowserContext>();
 const DEAD = {
   "no connection": {
     lose: (context: BrowserContext) => context.setOffline(true),
     back: (context: BrowserContext) => context.setOffline(false),
   },
-  /** The browser thinks it is online, and nothing gets through. */
+  /**
+   * The browser thinks it is online, and nothing gets through. The route stays when the signal is back and lets
+   * everything pass: taking it away can hold a request that is just leaving for ever (`must-know.md`).
+   */
   "a dead signal": {
-    lose: (context: BrowserContext) => context.route("**/*", (route) => route.abort()),
-    back: (context: BrowserContext) => context.unrouteAll({ behavior: "ignoreErrors" }),
+    lose: async (context: BrowserContext) => {
+      deadNow.add(context);
+      await context.route("**/*", (route) =>
+        deadNow.has(context) ? route.abort() : route.fallback(),
+      );
+    },
+    back: async (context: BrowserContext) => void deadNow.delete(context),
   },
 };
 
