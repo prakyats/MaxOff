@@ -14,28 +14,15 @@ import {
   isStaleDeployError,
   NETWORK_ERROR_SCREEN,
 } from "@/core/ui/action/stale-deploy";
+import { frameCanBeRead } from "@/core/ui/connection/frame";
 import { ErrorState, UNDER_THE_BELL } from "@/core/ui/composites/error-state";
 import { LateScreen } from "@/core/ui/motion/late-screen";
 import { pageFreshness } from "@/core/ui/navigation/history-freshness";
 import { Button } from "@/core/ui/primitives/button";
 import { rereadPage } from "@/core/upload/sending";
 
-/** How long a question may take, and how long the page may take after a good answer, before the error is back. */
+/** How long the page may take after a good answer before the error is back. */
 const WAIT_MS = 8_000;
-
-/**
- * Whether the person's own row can be read, which the frame around every page stands on. The page is read again
- * together with the frame (Next has no other way past a kept page), so in an outage that goes on the menu would
- * go with it. `/api/deployment`, which `rereadPage` asks, reads no database and says yes even then.
- */
-const frameCanBeRead = () =>
-  fetch("/api/notifications/unread", {
-    cache: "no-store",
-    signal: AbortSignal.timeout(WAIT_MS),
-  }).then(
-    (answer) => answer.ok,
-    () => false,
-  );
 
 /**
  * Asks for the page again when `error` is one the router kept from an earlier visit (26 Dec 2026). It keeps a

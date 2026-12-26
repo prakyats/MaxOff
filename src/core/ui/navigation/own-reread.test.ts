@@ -221,6 +221,22 @@ describe("a re-read MaxOff starts by itself", () => {
       expect(refresh).toHaveBeenCalledTimes(1);
     });
 
+    it("after a failure, only once the frame can be read: MaxOff may answer with its database down", async () => {
+      let database = false;
+      vi.stubGlobal("fetch", async (input: string) =>
+        input === "/api/notifications/unread"
+          ? new Response(null, { status: database ? 200 : 503 })
+          : Response.json({ id: "local" }),
+      );
+      const refresh = vi.fn();
+      rereadByItself(refresh, { overForms: true, everywhere: true, afterFailure: true });
+      await pass(NO_ANSWER_MS);
+      expect(refresh).not.toHaveBeenCalled();
+      database = true;
+      await pass(NO_ANSWER_MS * 2);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
     it("also when a page's own joins it", async () => {
       answers = false;
       const [frame, screen] = [vi.fn(), vi.fn()];

@@ -45,9 +45,9 @@ export class RoutineBatch {
   private ids: string[] = [];
   /** Sent, and not answered yet. */
   private sending: string[] = [];
-  private readonly listeners = new Set<(outcome: BatchOutcome) => unknown>();
-  /** Runs once a sent batch is over, on whatever page the person is by then. `said`: a row has told them. */
-  ended?: (outcome: Exclude<BatchOutcome, { undone: true }>, said: boolean) => void;
+  private readonly listeners = new Set<(outcome: BatchOutcome) => void>();
+  /** Runs once a sent batch is over, on whatever page the person is by then. */
+  ended?: (outcome: Exclude<BatchOutcome, { undone: true }>) => void;
   private readonly sends: DelayedSends;
 
   constructor(
@@ -92,11 +92,8 @@ export class RoutineBatch {
     return [...this.ids, ...this.sending];
   }
 
-  /**
-   * Hears how each batch ends (sent or undone); returns the unsubscribe. A listener that shows the person a
-   * failure itself returns true.
-   */
-  subscribe(listener: (outcome: BatchOutcome) => unknown): () => void {
+  /** Hears how each batch ends (sent or undone); returns the unsubscribe. */
+  subscribe(listener: (outcome: BatchOutcome) => void): () => void {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
@@ -109,14 +106,13 @@ export class RoutineBatch {
     this.sending = [...this.sending, ...ids];
     const over = (outcome: Exclude<BatchOutcome, { undone: true }>) => {
       this.sending = this.sending.filter((id) => !ids.includes(id));
-      this.ended?.(outcome, this.tell(outcome));
+      this.tell(outcome);
+      this.ended?.(outcome);
     };
     void this.post(ids).then(over, () => over({ ok: false, message: "" }));
   }
 
-  private tell(outcome: BatchOutcome): boolean {
-    let said = false;
-    for (const listener of this.listeners) if (listener(outcome) === true) said = true;
-    return said;
+  private tell(outcome: BatchOutcome): void {
+    for (const listener of this.listeners) listener(outcome);
   }
 }

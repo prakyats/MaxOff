@@ -4,7 +4,10 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## v4.35.0: When somebody leaves, and approvals that say how they ended (`leaving-list`)
+## v5.0.0: When somebody leaves, and approvals that say how they ended (`leaving-list`)
+
+Version 5 by the Owner's word (26 Dec 2026: "Release the next version as version 5"). It is not the old roadmap phase "v5.0 Hand in work", which
+went out as v4.7.0.
 
 **Not released yet.** One migration, `20261226120000_leaving_list.sql`: it adds and replaces functions, and takes nothing away.
 
@@ -36,7 +39,7 @@ says how many stages aren't ticked.
 
 ## v4.34.0: Paste a Google Drive link (`phase-v55`)
 
-**Merged 26 Dec 2026 (the Owner's walk: 19 of 19).** Four migrations; they add tables and columns and replace functions, and take nothing away. It needs the
+**Live since 26 Dec 2026** (the Owner's walk: 19 of 19). Four migrations; they add tables and columns and replace functions, and take nothing away. It needs the
 studio's own Google app connected and Google's key saved (both done on 25 December): without them nobody is offered to paste, and
 everything else works as before.
 

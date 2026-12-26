@@ -1,6 +1,6 @@
 # approvals-say-so: handoff (26 Dec 2026)
 
-Branch `approvals-say-so`, on `phase-v55` (v4.34.0, with v4.33.0 in it); goes out with **v4.35.0**. Approved by the Owner on 26 Dec 2026 as on
+Branch `approvals-say-so`, on `phase-v55` (v4.34.0, with v4.33.0 in it); goes out with **v5.0.0**. Approved by the Owner on 26 Dec 2026 as on
 the sample page, nothing more ("Yes, build it so"). Faults of the live Approvals, found by the independent review of v7.1. No
 migration, no permission, no new read, only words MaxOff already had. The guide has one more sentence for the Owner.
 

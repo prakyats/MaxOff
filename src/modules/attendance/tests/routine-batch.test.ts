@@ -65,7 +65,7 @@ describe("the Approve-all batch (advisor review of #190, M1 and M2)", () => {
     await vi.waitFor(() => expect(batch.held()).toEqual([]));
   });
 
-  it("says once a sent batch is over, and whether a row has told of it; not after an Undo", async () => {
+  it("says once a sent batch is over, whoever listens; not after an Undo", async () => {
     const { clock, batch } = setup();
     const ended = vi.fn();
     batch.ended = ended;
@@ -74,11 +74,11 @@ describe("the Approve-all batch (advisor review of #190, M1 and M2)", () => {
     batch.start(["day-a"]);
     clock.advance(UNDO_MS);
     await vi.waitFor(() => expect(ended).toHaveBeenCalledTimes(1));
-    expect(ended).toHaveBeenLastCalledWith({ ok: true }, false);
-    const leave = batch.subscribe(() => true);
+    expect(ended).toHaveBeenLastCalledWith({ ok: true });
+    const leave = batch.subscribe(() => {});
     batch.start(["day-a"]);
     clock.advance(UNDO_MS);
-    await vi.waitFor(() => expect(ended).toHaveBeenLastCalledWith({ ok: true }, true));
+    await vi.waitFor(() => expect(ended).toHaveBeenCalledTimes(2));
     leave();
   });
 

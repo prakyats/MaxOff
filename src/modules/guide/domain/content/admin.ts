@@ -526,7 +526,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "Approve works at once and shows a 6-second Undo. An approved task goes to the Owner. A task sent back returns to its people.",
+              text: "Approve works at once and shows a 6-second Undo. If an approval could not go through and you are on another screen by then, MaxOff tells you there which one it was. An approved task goes to the Owner. A task sent back returns to its people.",
             },
             {
               kind: "note",

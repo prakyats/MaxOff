@@ -7,6 +7,7 @@ import {
   chooseTaskType,
   hydrated,
   memberIdOf,
+  openMoreOptions,
   openTaskActions,
   removeClientFixture,
   removeTasksTitled,
@@ -83,11 +84,15 @@ test.describe("a new task's client, as the Owner", () => {
     await expect(client(dialog)).toHaveText("Choose a client");
     const create = dialog.getByRole("button", { name: "Create task" });
 
-    // With more missing, every field says its own, and the cursor is in the first one.
+    // With more missing, every field says its own, and the first one is in sight: with the cursor in it on a
+    // laptop, without a keyboard thrown up on a phone (§14.3 rule 5).
     await create.click();
     await expect(dialog).toContainText("Give the task a title.");
     await expect(dialog).toContainText(ASK);
-    await expect(dialog.getByLabel("Title")).toBeFocused();
+    const titleField = dialog.getByLabel("Title");
+    await expect(titleField).toBeInViewport();
+    if ((page.viewportSize()?.width ?? 0) < 768) await expect(titleField).not.toBeFocused();
+    else await expect(titleField).toBeFocused();
 
     await dialog.getByLabel("Title").fill(title);
     await dialog.getByLabel("Deadline").fill(addISTDays(todayIST(), 30));
@@ -103,6 +108,16 @@ test.describe("a new task's client, as the Owner", () => {
 
     await chooseClient(page, dialog);
     await expect(dialog.getByText(ASK)).toHaveCount(0);
+
+    // A stage without a name has no marked field of its own: its message comes into sight.
+    await openMoreOptions(dialog);
+    await dialog.getByRole("button", { name: "Add stage" }).click();
+    await openMoreOptions(dialog);
+    await dialog.getByLabel("Title").scrollIntoViewIfNeeded();
+    await create.click();
+    await expect(dialog.getByText("Name each stage, or remove it.")).toBeInViewport();
+    await dialog.getByRole("button", { name: "Actions for Stage 1" }).click();
+    await page.getByRole("menuitem", { name: "Remove stage" }).click();
     // "Keep editing" keeps the choice too.
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await page

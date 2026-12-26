@@ -54,6 +54,8 @@ const opened = new Set<string>();
 export type ApprovalRow = {
   id: string;
   title: string;
+  /** Whose it is, where the row itself doesn't say (their own page): told with it on another screen. */
+  whose?: string;
   /**
    * The second line. In the Owner's rows (`list`, `rows`) the row's one fact, what and when ("Absent ·
    * Thu 8 Oct"): short by design.
@@ -237,7 +239,7 @@ export function ApprovalGroup<T>({
       if (left.current) {
         // All the row said: one person can have a day and a request waiting at once.
         const row = latest.current.rows.find((each) => each.id === rowId);
-        const which = row && [row.title, row.subtitle].filter(Boolean).join(" · ");
+        const which = row && [row.whose, row.title, row.subtitle].filter(Boolean).join(" · ");
         // No row stands here to say it by itself once it has been read again: not that it wasn't approved.
         const said = noAnswer ? NETWORK_ERROR_CREATE_MESSAGE : message;
         if (which) toast.error(which, { description: said });
@@ -249,6 +251,7 @@ export function ApprovalGroup<T>({
         rereadByItself(() => latest.current.router.refresh(), {
           overForms: true,
           everywhere: true,
+          afterFailure: true,
         });
       }
     };

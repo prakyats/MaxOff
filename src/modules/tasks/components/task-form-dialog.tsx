@@ -61,6 +61,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { ReorderNameList } from "@/core/ui/reorder/name-list";
 import { Textarea } from "@/core/ui/primitives/textarea";
 import { describeError } from "@/core/ui/toast";
+import { isTextField } from "@/core/ui/viewport/keyboard-lift";
 import { showInLayer } from "@/core/ui/viewport/show-in-layer";
 import { useIsDesktop } from "@/core/ui/viewport/use-desktop";
 import { toast } from "sonner";
@@ -634,16 +635,20 @@ function TaskForm({
     [pickerPeople],
   );
 
-  // A refused Create or Save puts the cursor in the first field that is wrong, in sight.
+  // A refused Create or Save brings the first field that is wrong into sight, with the focus on it; on touch
+  // never on one that is typed in, which would throw the keyboard up (§14.3 rule 5).
   const form = useRef<HTMLFormElement>(null);
   const toWrong = useRef(false);
   useEffect(() => {
     if (!toWrong.current) return;
     toWrong.current = false;
     const wrong = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? null;
-    wrong?.focus({ preventScroll: true });
+    // A message with no marked control of its own (a stage without a name): the message itself.
+    if (!wrong)
+      return showInLayer(form.current?.querySelector('[data-slot="field-error"]') ?? null);
+    if (onLaptop() || !isTextField(wrong)) wrong.focus({ preventScroll: true });
     // Its label and its message with it.
-    wrong?.parentElement?.scrollIntoView({ block: "center" });
+    wrong.parentElement?.scrollIntoView({ block: "center" });
   }, [errors]);
 
   const titleInput = useRef<HTMLInputElement>(null);
@@ -866,6 +871,7 @@ function TaskForm({
         if (target && messages[0]) mapped[target] = messages[0];
       }
     }
+    toWrong.current = Object.keys(mapped).length + Object.keys(custom).length > 0;
     setErrors(mapped);
     setCustomErrors(custom);
     if (Object.keys(mapped).length === 0 && Object.keys(custom).length === 0) setFormError(error);

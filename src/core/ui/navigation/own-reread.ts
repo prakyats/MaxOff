@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 
 import { signedOutShown } from "@/core/ui/connection/app-updated";
+import { frameCanBeRead } from "@/core/ui/connection/frame";
 import { anySendWaiting } from "@/core/ui/delayed-sends";
 import { anyEditDirty } from "@/core/ui/edit/edit-guard";
 import { openFormHoldsWords } from "@/core/ui/edit/typed-words";
@@ -30,6 +31,7 @@ type Owed = {
   page: string;
   overForms: boolean;
   everywhere: boolean;
+  afterFailure: boolean;
   since: number;
 };
 
@@ -38,6 +40,8 @@ type Options = {
   overForms?: boolean;
   /** It is for the frame around the pages (the bell, the badges), which a move doesn't draw again: a move holds it for a moment, and it is made on the page the person lands on. */
   everywhere?: boolean;
+  /** It follows something that failed, maybe with the whole database: the frame is asked for first (`frameCanBeRead`), and a bad answer is no answer. */
+  afterFailure?: boolean;
 };
 
 let owed: Owed | null = null;
@@ -70,6 +74,7 @@ export function rereadByItself(refresh: () => void, options: Options = {}): void
     page: location.pathname,
     overForms: (options.overForms || owed?.overForms) ?? false,
     everywhere: (options.everywhere || owed?.everywhere) ?? false,
+    afterFailure: (options.afterFailure || owed?.afterFailure) ?? false,
     since: systemClock().getTime(),
   };
   wait = 0;
@@ -135,7 +140,7 @@ async function pay(): Promise<void> {
   const { page } = owed;
   const mine = round;
   let held = false;
-  const answer = await rereadPage(() => {
+  const read = () => {
     if (!owed) return;
     // Looked at once more: the answer took its time.
     held = heldBack(owed);
@@ -144,7 +149,9 @@ async function pay(): Promise<void> {
     const { refresh } = owed;
     settle();
     refresh();
-  });
+  };
+  const answer =
+    owed.afterFailure && !(await frameCanBeRead()) ? "no-answer" : await rereadPage(read);
   if (mine === round) asks -= 1;
   // Paid by another; or one from before the last return gave up, which says nothing about now.
   if (!owed || (mine !== round && answer === "no-answer")) return;

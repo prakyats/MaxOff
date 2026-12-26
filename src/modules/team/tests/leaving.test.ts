@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { APPROVALS_IN_FULL } from "@/core/ui/navigation/deep-link";
+
 import {
   busyLine,
   checksLine,
@@ -204,8 +206,8 @@ describe("what the window says", () => {
       ["Leave requests", "1", "/people/m/leave"],
       ["Leaving early", "1", "/approvals"],
       ["Left early, not answered", "1", "/approvals"],
-      ["Extra work notes", "1", "/approvals"],
-      ["Claims to approve", "2", "/approvals"],
+      ["Extra work notes", "1", APPROVALS_IN_FULL],
+      ["Claims to approve", "2", APPROVALS_IN_FULL],
       ["Claims to pay", "1", "/people/m/month"],
       ["Comp leave", "½ day, use by Thu 31 Dec", "/people/m/leave"],
       ["Approved leave", "Tue 12 Jan to Wed 13 Jan", "/people/m/leave"],

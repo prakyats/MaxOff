@@ -55,11 +55,11 @@ const batch = new RoutineBatch((ids) => {
 });
 /** Reads the open screen again, from whichever row started the last batch. */
 let refresh = () => {};
-// The answer comes 6 s and more after the tap, wherever the person is by then: a failure no row shows is told
-// there, and that page and the counts are read again (it may have had no answer).
-batch.ended = (outcome, said) => {
-  if (!outcome.ok && !said) toast.error(outcome.message || NOT_EVERY_DAY);
-  rereadByItself(refresh, { overForms: true, everywhere: true });
+// The answer comes 6 s and more after the tap, wherever the person is by then: a failure is told
+// there (a row that says it too may go with the next read), and that page and the counts are read again (it may have had no answer).
+batch.ended = (outcome) => {
+  if (!outcome.ok) toast.error(outcome.message || NOT_EVERY_DAY);
+  rereadByItself(refresh, { overForms: true, everywhere: true, afterFailure: !outcome.ok });
 };
 if (typeof window !== "undefined") onLeaving(() => batch.flush());
 
@@ -96,14 +96,11 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
   useEffect(
     () =>
       batch.subscribe((outcome) => {
-        if ("undone" in outcome) {
-          setSent([]);
-          return false;
+        if (!("undone" in outcome)) {
+          if (outcome.ok) return;
+          setError(outcome.message || NOT_EVERY_DAY);
         }
-        if (outcome.ok) return false;
-        setError(outcome.message || NOT_EVERY_DAY);
         setSent([]);
-        return true;
       }),
     [],
   );

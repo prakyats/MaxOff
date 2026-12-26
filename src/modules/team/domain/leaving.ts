@@ -175,6 +175,9 @@ export function checksLine(first: string, checks: number): string | null {
     : `${checks} tasks ${first} was checking come to you.`;
 }
 
+/** Approvals with every group in full (`APPROVALS_IN_FULL`): what one came for is never behind "Show all n". */
+const IN_FULL = "/approvals?all=all";
+
 export type WaitingRow = { title: string; fact: string; href: string };
 
 /** What still waits for the Owner about this person, each with the place where it is decided. */
@@ -188,8 +191,8 @@ export function waitingRows(data: LeavingData, memberId: string, today: ISODate)
     ["Leave requests", data.leaveRequests, `${person}/leave`],
     ["Leaving early", data.leavingEarly, "/approvals"],
     ["Left early, not answered", data.leftEarly, "/approvals"],
-    ["Extra work notes", data.notes, "/approvals"],
-    ["Claims to approve", data.claims, "/approvals"],
+    ["Extra work notes", data.notes, IN_FULL],
+    ["Claims to approve", data.claims, IN_FULL],
     ["Claims to pay", data.claimsToPay, `${person}/month`],
   ];
   return [
