@@ -6,7 +6,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ## Approvals say how it ended (`approvals-say-so`)
 
-**Not released yet.** The version is the advisor's to name. No migration, no new screen, no new words.
+**Not released yet.** Goes out with v4.35.0. No migration, no new screen, no new words.
 
 - **An approval that failed is never silent.** Tap Approve and go on to another screen: if MaxOff refused it, or could not be reached, you are
   told where you are, with what its line said. The count on the menu is put right too.
