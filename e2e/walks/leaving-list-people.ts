@@ -68,6 +68,28 @@ export async function makePeople(api: Api, mark: string): Promise<WalkPeople> {
   return { leaver, taker, tasks, name };
 }
 
+/** A task whose lead has left: today's own call deactivates and hands nothing over. */
+export async function makeGone(api: Api, mark: string): Promise<string> {
+  const gone = await person(api, `Walk Gone ${mark}`);
+  const [type] = await api<Row[]>(
+    "task_types?name=eq.Normal&archived_at=is.null&select=id&limit=1",
+  );
+  const at = "18:00";
+  if (!isISTTime(at)) throw new Error("not a time");
+  const task = await api<string>("rpc/task_create", {
+    title: `Walk ${mark} · Banner`,
+    description: null,
+    task_type_id: type!.id,
+    client_id: null,
+    priority: "medium",
+    due_at: istInstant(addISTDays(todayIST(), 5), at),
+    assignee_ids: [gone],
+    primary_owner_id: gone,
+  });
+  await api("rpc/member_deactivate", { member_id: gone });
+  return task;
+}
+
 /** The walk's open tasks are cancelled and its people leave; nothing is deleted (CLAUDE.md rule 9). */
 export async function settlePeople(api: Api, mark: string): Promise<void> {
   const title = encodeURIComponent(`Walk ${mark} · *`);
@@ -76,7 +98,7 @@ export async function settlePeople(api: Api, mark: string): Promise<void> {
   )) {
     await api("rpc/task_cancel", { task_id: id, reason: "The walk is over" });
   }
-  for (const who of ["Leaver", "Taker"]) {
+  for (const who of ["Leaver", "Taker", "Gone"]) {
     for (const { id } of await api<Row[]>(
       `members?${named(`Walk ${who} ${mark}`)}&status=eq.active&select=id`,
     )) {

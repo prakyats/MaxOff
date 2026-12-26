@@ -155,6 +155,9 @@ begin
     -- A split day is two rows and one request (pair_id), as Approvals counts it.
     'leave_requests', (select count(distinct coalesce(l.pair_id, l.id)) from public.leave_requests l
                        where l.member_id = v_who.id and l.state = 'submitted' and l.source <> 'attendance'),
+    -- Asks to leave early, as Approvals has them: waiting now, and left early without an answer.
+    'leaving_early', (select count(*) from public.early_leave_requests e where e.member_id = v_who.id and e.state = 'waiting'),
+    'left_early', (select count(*) from public.early_leave_requests e where e.member_id = v_who.id and e.state = 'left_unanswered'),
     'notes', (select count(*) from public.extra_work_notes n where n.member_id = v_who.id and n.state = 'submitted'),
     'claims', (select count(*) from public.expense_claims e where e.member_id = v_who.id and e.state = 'submitted'),
     'claims_to_pay', (select count(*) from public.expense_claims e where e.member_id = v_who.id and e.state = 'approved'),

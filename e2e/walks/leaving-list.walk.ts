@@ -77,6 +77,10 @@ test("their tasks move with them; a task they are still on says they left", asyn
     await expect(page.locator('[data-slot="task-person"]:visible')).toContainText(
       `${taker} · left`,
     );
+    // They led it: the task's own line says so.
+    await expect(
+      page.getByText(`${taker} has left. Choose who leads it.`).filter({ visible: true }),
+    ).toHaveCount(1);
     await openTaskActions(page);
     await press(page, info, page.getByRole("menuitem", { name: "Edit task" }));
     await expect(page.locator('[data-slot="task-assignee"]')).toContainText(taker);
@@ -104,6 +108,8 @@ test("an Admin who runs clients: the window is looked at, its choices kept, then
   const reason = first.window_.getByLabel("Reason (optional)");
   await reason.fill("Only looking");
   const lines = first.window_.locator('[data-slot="still-waiting"] a');
+  const early = lines.filter({ hasText: /^(Leaving early|Left early, not answered)/ });
+  walked(info, `${await early.count()} lines about leaving early`);
   const count = await lines.count();
   if (count > 0) {
     await press(page, info, lines.first());

@@ -48,6 +48,10 @@ export type LeavingData = {
   /** The oldest of them, of any month. */
   daysFrom: ISODate | null;
   leaveRequests: number;
+  /** Asks to leave early, waiting now. */
+  leavingEarly: number;
+  /** Left early, the ask never answered. */
+  leftEarly: number;
   notes: number;
   claims: number;
   claimsToPay: number;
@@ -182,6 +186,8 @@ export function waitingRows(data: LeavingData, memberId: string, today: ISODate)
   const counted: [string, number, string][] = [
     ["Days to approve", data.days, `${person}/attendance${month}`],
     ["Leave requests", data.leaveRequests, `${person}/leave`],
+    ["Leaving early", data.leavingEarly, "/approvals"],
+    ["Left early, not answered", data.leftEarly, "/approvals"],
     ["Extra work notes", data.notes, "/approvals"],
     ["Claims to approve", data.claims, "/approvals"],
     ["Claims to pay", data.claimsToPay, `${person}/month`],

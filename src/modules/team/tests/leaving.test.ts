@@ -50,6 +50,8 @@ function data(more: Partial<LeavingData> = {}): LeavingData {
     days: 0,
     daysFrom: null,
     leaveRequests: 0,
+    leavingEarly: 0,
+    leftEarly: 0,
     notes: 0,
     claims: 0,
     claimsToPay: 0,
@@ -183,6 +185,8 @@ describe("what the window says", () => {
         data({
           days: 3,
           leaveRequests: 1,
+          leavingEarly: 1,
+          leftEarly: 1,
           notes: 1,
           claims: 2,
           claimsToPay: 1,
@@ -198,6 +202,8 @@ describe("what the window says", () => {
     ).toEqual([
       ["Days to approve", "3", "/people/m/attendance"],
       ["Leave requests", "1", "/people/m/leave"],
+      ["Leaving early", "1", "/approvals"],
+      ["Left early, not answered", "1", "/approvals"],
       ["Extra work notes", "1", "/approvals"],
       ["Claims to approve", "2", "/approvals"],
       ["Claims to pay", "1", "/people/m/month"],

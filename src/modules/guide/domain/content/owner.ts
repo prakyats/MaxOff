@@ -620,7 +620,7 @@ export const OWNER_GUIDE: Guide = {
           summary: "Noted, worked on, marked done, checked, approved.",
           blocks: [
             text(
-              'Under the task\'s name: its state, then when it is due (red when late). A shoot, visit or meeting says its day, time and place instead. The task page shows one next step at a time: at the top right on a laptop, where it stays while you scroll, and in a bar at the bottom on a phone. When nothing waits for you, one line says where the task is, such as "Rohan marks it done" or "Waiting for Sneha to note it".',
+              'Under the task\'s name: its state, then when it is due (red when late). A shoot, visit or meeting says its day, time and place instead. The task page shows one next step at a time: at the top right on a laptop, where it stays while you scroll, and in a bar at the bottom on a phone. When nothing waits for you, one line says where the task is, such as "Rohan marks it done" or "Waiting for Sneha to note it". When the person who leads it has left, it says so ("Sneha has left. Choose who leads it."): choose somebody in ⋯, Edit task.',
             ),
             steps(
               'Each assignee taps "Task Noted" once.',

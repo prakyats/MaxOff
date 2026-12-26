@@ -6,7 +6,7 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(34);
 
 -- Fixtures as 41. Rolled back at the end.
 -- Fixtures as 40. Rolled back at the end.
@@ -217,6 +217,10 @@ from (select id from public.list_items where list_key = 'expense_category' limit
 insert into public.extra_work_notes (member_id, work_date, kind, duration_minutes, note, state, decision, decided_by, decided_at) values
   (pg_temp.fx('admin5'), app.today_ist() - 1, 'overtime', 60, 'late', 'submitted', null, null, null),
   (pg_temp.fx('admin5'), app.today_ist() - 2, 'overtime', 60, 'late', 'reviewed', 'no_comp_leave', pg_temp.fx('owner'), now());
+insert into public.early_leave_requests (org_id, member_id, day_id, reason, end_at, state, left_at)
+select pg_temp.fx('org'), d.member_id, d.id, 'train', now(), 'left_unanswered', now() from public.attendance_days d where d.member_id = pg_temp.fx('admin5');
+insert into public.early_leave_requests (org_id, member_id, day_id, reason, end_at, state)
+select pg_temp.fx('org'), d.member_id, d.id, 'train', now(), 'waiting' from public.attendance_days d where d.member_id = pg_temp.fx('admin5') limit 1;
 
 select pg_temp.as_member('owner');
 create temporary table r as select public.member_leaving(pg_temp.fx('admin5')) as j;
@@ -235,6 +239,9 @@ select is((select j ->> 'leave_requests' from r), '1', 'a split day waiting is o
 select is((select jsonb_array_length(j -> 'leave_ahead') from r), 1, 'and one line ahead');
 select is((select row(j ->> 'days', j ->> 'days_from')::text from r), row('2', (app.today_ist() - 40)::text)::text, 'the oldest waiting day beside the count');
 select is((select row(j ->> 'claims', j ->> 'claims_to_pay', j ->> 'notes')::text from r), '(2,1,1)', 'waiting claims, approved and unpaid ones, waiting notes: each by its own state');
+
+select is((select j ->> 'left_early' from r), '2', 'left early and never answered: said');
+select is((select j ->> 'leaving_early' from r), '1', 'an ask waiting now: said');
 
 -- Kept on in spite of a clash or leave: recorded, as Edit task does; the alert for those who stay.
 select is(public.member_leave(pg_temp.fx('admin5'), null, '[]', '[]',

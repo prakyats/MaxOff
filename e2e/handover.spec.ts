@@ -550,11 +550,11 @@ test.describe("the leaving list", () => {
       const row = page.locator(`[data-slot="task-person"][data-member="${id}"]:visible`);
       await expect(row).toContainText(`${person.name} · left`);
       await expect(page.getByRole("button", { name: /^Remind/ })).not.toContainText("Test");
-      // Neither noted it: only who is still here is waited for.
+      // They led it: nobody is waited for, somebody has to be chosen.
       await expect(
-        page.getByText(/^Waiting for .+ to note it$/).filter({ visible: true }),
+        page.getByText(/^Test .* has left\. Choose who leads it\.$/).filter({ visible: true }),
       ).toHaveCount(1);
-      await expect(page.getByText(/^Waiting for .*Test.* to note it$/)).toHaveCount(0);
+      await expect(page.getByText(/^Waiting for .+ to note it$/)).toHaveCount(0);
 
       await openTaskActions(page);
       await page.getByRole("menuitem", { name: "Edit task" }).click();
@@ -576,6 +576,7 @@ test.describe("the leaving list", () => {
       await expect(
         theirs.getByText(/^Waiting for Test.* to note it$/).filter({ visible: true }),
       ).toHaveCount(1);
+      await expect(theirs.getByText(/has left/)).toHaveCount(0);
     } finally {
       await crew.close();
       await fresh(info);

@@ -468,7 +468,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "A freelancer’s coordinator notes the task and marks it done for them. On the task page, one line says where the task is while nothing waits for you, such as “Waiting for Sneha to note it” or “Rohan marks it done”; Details lists everyone once, with a dot on whoever has not noted it.",
+              text: "A freelancer’s coordinator notes the task and marks it done for them. On the task page, one line says where the task is while nothing waits for you, such as “Waiting for Sneha to note it” or “Rohan marks it done”; when the person who leads it has left, it says so (“Sneha has left. Choose who leads it.”): choose somebody in ⋯, Edit task, if the task is yours to edit; Details lists everyone once, with a dot on whoever has not noted it.",
             },
             {
               kind: "text",

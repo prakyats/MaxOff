@@ -295,7 +295,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     viewer.role === "staff"
       ? data.assignees
       : data.assignees.filter((assignee) => !gone.has(assignee.memberId));
-  const standing = next === null && hold === null ? standingLine(task, here, shortOrYou) : null;
+  const leadLeft = !left.has(task.primaryOwnerId) ? null : actions.manage.edit ? "choose" : "say";
+  const standing =
+    next === null && hold === null ? standingLine(task, here, shortOrYou, leadLeft) : null;
   // v5.0 (owner 18 Dec 2026): the files are read with the page (their place awaits them too): the
   // reviewer ticks the latest version's files to redo, and files ticked in an earlier send-back whose
   // next version is now handed in move into "Earlier versions" after the response.
@@ -352,7 +354,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       redoChoices={redoChoices}
       waiting={next !== null && !isLocked(task.state) ? notNotedLine(others, shortName) : null}
       standsAfter={Object.fromEntries(
-        landed.map((after) => [after.step, standingLine(after.task, here, shortOrYou)]),
+        landed.map((after) => [after.step, standingLine(after.task, here, shortOrYou, leadLeft)]),
       )}
     />
   );
