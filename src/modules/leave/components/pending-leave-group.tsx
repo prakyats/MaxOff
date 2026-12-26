@@ -111,6 +111,7 @@ export function PendingLeaveGroup({
         onOpenChange={(open) => (open ? null : setReviewId(null))}
         title={review ? pendingLeaveTitle(review) : ""}
         description={onPage ? undefined : review?.memberName}
+        person={!onPage && review ? { memberId: review.memberId, under: true } : undefined}
         actions={
           review ? (
             <>

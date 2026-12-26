@@ -100,6 +100,7 @@ export function PendingNotesGroup({
         open={review !== null}
         onOpenChange={(open) => (open ? null : setReviewId(null))}
         title={review?.memberName ?? ""}
+        person={review ? { memberId: review.memberId } : undefined}
         description={review ? noteTitle(review) : undefined}
         actions={
           review ? (

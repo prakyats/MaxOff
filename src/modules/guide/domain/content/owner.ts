@@ -280,6 +280,9 @@ export const OWNER_GUIDE: Guide = {
               'It opens with when they started, their week (this day marked), their comp leave and any note. Tap Approve there, or "Correct…" if the day was something else.',
             ),
             text(
+              "Tap the person's name at the top to open their page; Back returns to Approvals. It works the same for a leave request, an extra-work note and an expense claim.",
+            ),
+            text(
               'A late start with "no network" beside the name: their phone had no signal when they first tapped Start day, and that was in time. The button is "Clear Late" instead of Approve. Tap it and the day is on time; it still waits for Approve, and today\'s joins "Approve 5 on time…". You can Undo for 6 seconds. Tap the line first to see both times ("First tried 9:52 am, no network (phone time)", "Started 10:22 am · 22 min late"), how far their phone\'s clock is off when it is, and "Approve as late" or "Correct…". It is their phone\'s word, so you decide.',
             ),
             next(
