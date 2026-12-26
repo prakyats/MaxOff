@@ -456,6 +456,14 @@ test.describe("big batches and folders (owner walk, 10 Dec 2026)", () => {
       })),
     );
     await page.getByRole("button", { name: "Upload 10 files" }).click();
+    // The task's page looks again by itself only while something is on its way when it is opened (WORKFLOWS §5B.3).
+    await expect
+      .poll(
+        async () =>
+          (await serviceSelect(`upload_files?task_id=eq.${taskId}&state=eq.uploading&select=id`))
+            .length,
+      )
+      .toBeGreaterThan(0);
     const context = await browser.newContext({ storageState: storageStateFor("admin") });
     const adminPage = await context.newPage();
     await adminPage.goto(`/tasks/${taskId}`);

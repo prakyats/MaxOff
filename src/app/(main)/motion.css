@@ -97,6 +97,28 @@ html[data-page-fades] {
   pointer-events: none !important;
 }
 
+/*
+ * What `animate-in` and `animate-out` play (tw-animate-css), without the `filter: blur(0)` its own frames move
+ * along. That one shows nothing, and beside a veil's blur Chrome 153 could stop drawing the page for good
+ * (`sheet-in` below).
+ */
+@keyframes enter {
+  from {
+    opacity: var(--tw-enter-opacity, 1);
+    transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0)
+      scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1))
+      rotate(var(--tw-enter-rotate, 0));
+  }
+}
+@keyframes exit {
+  to {
+    opacity: var(--tw-exit-opacity, 1);
+    transform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0)
+      scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1))
+      rotate(var(--tw-exit-rotate, 0));
+  }
+}
+
 /* Windows, questions, panels, sheets and their veil: the veil and what stands on it as one. */
 :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"]),
 :is([role="dialog"], [role="alertdialog"], [data-leaving]).bg-popover {
@@ -126,22 +148,38 @@ html
   }
 }
 @media (width < 48rem) {
-  /* A sheet comes up from the foot of the phone and goes back down there. */
+  /*
+   * A sheet comes up from the foot of the phone and goes back down there, moved by its place alone. With the
+   * ready-made frames (an opacity and a `filter: blur(0)` beside it) the page stopped for good over the
+   * veil's blur, about once in 300 openings on a busy machine (25 Dec 2026).
+   */
   :is([role="dialog"], [role="alertdialog"], [data-leaving]).bg-popover:not(
       [data-side="right"],
       [data-side="left"],
       [data-side="top"]
     ) {
-    --tw-enter-opacity: 1;
-    --tw-enter-translate-y: 100%;
-    --tw-exit-opacity: 1;
-    --tw-exit-translate-y: 100%;
+    &[data-state="open"] {
+      animation-name: sheet-in;
+    }
+    &[data-state="closed"] {
+      animation-name: sheet-out;
+    }
   }
   html
     :is([role="dialog"], [role="alertdialog"]).bg-popover[data-state="open"]:not(
       [data-side="right"]
     ) {
     animation-duration: var(--motion-slow);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
   }
 }
 

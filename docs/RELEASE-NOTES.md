@@ -4,6 +4,23 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.31.1: A tap always reaches the button it was made on; a window no longer stops the page (`freeze-fix`)
+
+**Not released yet.** No migration, no new screen, no new words. Nothing looks or moves differently.
+
+- **A quick second tap could reach the next line's button.** Since v4.31.0, for the fifth of a second in which a list closes up or makes room: on a
+  phone a tap on a deliverable's "Next: Shoot" could tick the next deliverable, or mark that one done if all its stages were ticked (its message
+  with Undo stood there), one on a client could open the next client, and in Task types the ⋯ could be the next type's. With a mouse such a click was lost. Approvals and Today never did this.
+- **A button pressed in a window that is still coming in takes the press.** The window went on a little under the finger, and the lift was beside
+  the button: "Not sure yet" in Add a deliverable, for example, stayed unticked.
+- **On a phone-sized screen, a page could stop for good as a window came up from the foot:** no tap answered until MaxOff was
+  closed and opened again. Seen in tests only, about once in 300 openings on a busy machine, since v4.31.0; nobody has
+  reported it.
+
+**What the Crew will notice:** nothing. The Admins: ticking one deliverable right after another always ticks the one tapped.
+
+**After the release, on its own:** nothing new runs.
+
 ## v4.31.0: Smooth movement (`smooth-motion`)
 
 **Not released yet.** No migration, no new screen, no new permission, no new read. Nothing on any page has another place, size, word or colour than before.

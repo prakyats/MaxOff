@@ -16,6 +16,7 @@ import {
   storageStateFor,
   taskTypeId,
   USERS,
+  phoneLooks,
 } from "./helpers";
 
 /**
@@ -393,6 +394,7 @@ test.describe("a ⋯ menu that leaves slowly, as on a slow machine", () => {
     const more = page.locator('[data-slot="item-more"]');
 
     await more.click();
+    await phoneLooks(page);
     await page.getByRole("menuitem", { name: "Another revision round" }).click();
     await expect(page.getByText(/^Added Revision/)).toBeVisible();
     await expect(menu(page)).toHaveCount(0);

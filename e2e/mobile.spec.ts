@@ -852,6 +852,7 @@ test.describe("More, for Owner and Admin", () => {
         await expect(appearance.getByRole("heading", { name: "Appearance" })).toBeVisible();
         const options = appearance.getByRole("radio");
         await expect(options).toHaveText([/^Light/, /^Dark/, /^System/]);
+        await animationsSettled(page);
         for (const option of await options.all()) {
           expect((await option.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
         }
@@ -1099,6 +1100,8 @@ test.describe("dialogs are bottom sheets", () => {
 
     const dialog = page.locator('[data-slot="alert-dialog-content"]');
     await expect(dialog).toBeVisible();
+    // Two places are compared: read while the sheet comes up, the second is higher only for being later.
+    await animationsSettled(page);
 
     const confirm = await dialog.getByRole("button", { name: /^Archive / }).boundingBox();
     const cancel = await dialog.getByRole("button", { name: "Cancel" }).boundingBox();

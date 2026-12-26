@@ -41,6 +41,8 @@ const calm = () => less;
 const moving = new Set<Animation>();
 /** Of these, the ones of a window that changes its size (`grow`). */
 const growing = new Set<Animation>();
+/** And the ones of what goes to its new place in one step with what stands around it (`glide`). */
+const gliding = new Set<Animation>();
 const leaving = new Set<Element>();
 let oldPage: ViewTransition | null = null;
 /** The new page stands: from here on the picture may be taken away. Before it, React would hear of a failure. */
@@ -54,7 +56,7 @@ function move(
   frames: Keyframe[],
   duration: number,
   { pseudoElement, after }: { pseudoElement?: string; after?: () => void } = {},
-): void {
+): Animation {
   const animation = target.animate(frames, {
     duration,
     easing: MOTION_EASE,
@@ -65,9 +67,11 @@ function move(
   const over = () => {
     moving.delete(animation);
     growing.delete(animation);
+    gliding.delete(animation);
     after?.();
   };
   animation.finished.then(over, over);
+  return animation;
 }
 
 /** Pushed further than this, a thing comes in at its new place: it would only cross what is there. */
@@ -79,6 +83,18 @@ const fadeIn = (element: Element, duration: number = MOTION.base) =>
 /** What moves under a finger stands still there until it lifts: `let go` puts it in its place. */
 const held = new Set<Animation>();
 let lifting: number | undefined;
+
+/**
+ * It stands still where the press found it. `pause` alone waits for the thread that draws, which is a frame or
+ * more ahead: a window coming up went on by up to 40 px between a press and its lift, and a tick box pressed
+ * in it took no click (26 Dec 2026, "Not sure yet" in Add a deliverable).
+ */
+function standStill(animation: Animation): void {
+  const at = animation.currentTime;
+  animation.pause();
+  animation.currentTime = at;
+  held.add(animation);
+}
 
 /** The click has been made where the finger was: what stood still for it goes to its place. */
 function letGo(): void {
@@ -101,6 +117,8 @@ const carries = (animation: Animation, pressed: Element | null) =>
 /**
  * Every movement is over: the screen is what it was going to be. All but what the finger is on: moved
  * away from under it, its click would land beside it (25 Dec 2026, "Save" in Set dates, 3 of 10).
+ * Where that glides, all stands still with it: the lines around it, let go alone, went to their new places
+ * at once, and one's "Preview" lay over the button the finger was on (26 Dec 2026, "Add project template").
  */
 function land(pressed: Element | null = null, typing = false): void {
   letGo();
@@ -110,13 +128,12 @@ function land(pressed: Element | null = null, typing = false): void {
     oldPage?.skipTransition();
     oldPage = null;
   }
+  const still = [...gliding].some((one) => moving.has(one) && carries(one, pressed));
   for (const animation of [...moving]) {
     // Written into while it grows (New task's Title): the window goes on, only a key that does something ends it.
     if (typing && growing.has(animation)) continue;
-    if (carries(animation, pressed)) {
-      animation.pause();
-      held.add(animation);
-    } else animation.cancel();
+    if (still || carries(animation, pressed)) standStill(animation);
+    else animation.cancel();
     moving.delete(animation);
   }
   for (const element of [...leaving]) {
@@ -576,7 +593,7 @@ function glide(places: Place[], scrolled = 0): void {
       if (seen) fadeIn(step.element);
       continue;
     }
-    move(step.element, [{ transform: `translateY(${step.y}px)` }, {}], MOTION.base);
+    gliding.add(move(step.element, [{ transform: `translateY(${step.y}px)` }, {}], MOTION.base));
   }
 }
 
@@ -790,10 +807,8 @@ function settleWindow(event: PointerEvent, closing: boolean): void {
     event.target instanceof Element &&
     event.target.closest('[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]');
   for (const animation of coming) {
-    if (inside && !second) {
-      animation.pause();
-      held.add(animation);
-    } else animation.finish();
+    if (inside && !second) standStill(animation);
+    else animation.finish();
   }
   if (second) hold(event, true);
 }
