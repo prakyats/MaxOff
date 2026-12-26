@@ -104,10 +104,10 @@ select is((select always_email from public.notification_kinds where kind = 'task
 select is((select actionable from public.notification_kinds where kind = 'task_assigned'), true,
   'task assigned stays an email fallback for a member with no working push');
 select is((select array_agg(kind order by kind) from public.notification_kinds where actionable),
-  array['attendance_decided', 'comp_leave_granted', 'comp_leave_revoked', 'cycle_generated', 'drive_needs_reconnect', 'drive_space_low', 'expense_decided',
-        'extra_work_decided', 'handin_space_held', 'item_rejected', 'items_to_decide', 'leave_decided', 'task_assigned', 'task_changes_requested',
+  array['attendance_decided', 'comp_leave_granted', 'comp_leave_revoked', 'cycle_generated', 'drive_link_needs_you', 'drive_link_no_room',
+        'drive_link_paused', 'drive_link_stuck', 'drive_needs_reconnect', 'drive_space_low', 'expense_decided', 'extra_work_decided', 'handin_space_held', 'item_rejected', 'items_to_decide', 'leave_decided', 'task_assigned', 'task_changes_requested',
         'upload_daily_limit', 'upload_files_received', 'upload_space_held'],
-  'fallback only: assigned, changes requested, the leave / attendance / extra-work decisions, comp leave, an expense decided; 7A''s cycle generated, item sent back and items to decide; v4.0 D1''s two Drive notices to the Owner; v4.5''s files received, space held and daily limit; v5.0''s hand-in space notice to the Owner');
+  'fallback only: assigned, changes requested, the leave / attendance / extra-work decisions, comp leave, an expense decided; 7A''s cycle generated, item sent back and items to decide; v4.0 D1''s two Drive notices to the Owner; v4.5''s files received, space held and daily limit; v5.0''s hand-in space notice to the Owner; v5.5''s pasted link that needs somebody, waits for Google or for room, or is stuck');
 select is((select count(*) from public.notification_kinds where always_email and kind not like 'reminder\_%' and kind not like 'escalation\_%' and kind not in ('owner_digest_weekly', 'member_unreachable')), 0::bigint,
   'no 5.1 kind is always emailed (5.3''s reminders and escalations are 51''s, the Owner''s weekly summary 55''s and 64''s, the unreachable alert 56''s)');
 select is((select array_agg(kind order by kind) from public.notification_kinds

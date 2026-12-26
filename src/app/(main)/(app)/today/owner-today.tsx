@@ -618,5 +618,6 @@ function toRiskTask(row: TaskListRow) {
     assigneeIds: activeAssignees(row.assignees).map((a) => a.memberId),
     // v1.9 W7: a held task is never an overdue risk.
     heldAt: row.heldAt ?? null,
+    copyingSince: row.copyingSince ?? null,
   };
 }

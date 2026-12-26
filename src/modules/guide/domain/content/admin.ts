@@ -545,7 +545,7 @@ export const ADMIN_GUIDE: Guide = {
               kind: "steps",
               steps: [
                 "Open the task.",
-                'Tap ↗ on a file to open it in Drive, or "Open in Drive" for the task\'s folder. Every version\'s files sit in it, named "v1 - …", "v2 - …"; what came by the upload link is there in a folder per person. Use the studio\'s Google account in your browser.',
+                'Tap ↗ on a file to open it in Drive, or "Open in Drive" for the task\'s folder. Every version\'s files sit in it, named "v1 - …", "v2 - …"; what came by the upload link is there in a folder per person, and a pasted Drive link as its own folder. Use the studio\'s Google account in your browser.',
                 'Approve, or tap "Request changes", tick the files that need redoing (none is fine, for "add one more photo") and say what to fix. The ticked files are named in the reason ("Redo: v1 - photo3.jpg").',
               ],
             },
@@ -731,6 +731,59 @@ export const ADMIN_GUIDE: Guide = {
             "freelancer",
             "drive",
             "send files",
+            "stuck",
+          ],
+        },
+        {
+          id: "admin-paste-drive-link",
+          title: "Paste a Drive link",
+          summary: "Files already in someone's Google Drive? MaxOff copies them into the task.",
+          blocks: [
+            {
+              kind: "text",
+              text: `Paste the link of a folder or a file in someone's Google Drive, and MaxOff copies it into the task's folder in the studio's Drive at full quality. Nothing goes through your phone. You can on tasks you created, approve, are on, or whose freelancer you coordinate; the ${CREW} on the task can too.`,
+            },
+            {
+              kind: "steps",
+              steps: [
+                'Open the task and tap "Uploads" ("Add more" once there are some), then "Paste a Drive link".',
+                "Paste the link. MaxOff says what it is and how many files are in it: compare the number with whoever sent it.",
+                'For a folder, tick "All files are in this folder" once nothing more is being added to it. Then tap "Copy 118 files". You can close MaxOff now.',
+                'Its row shows that it is copying, whoever pasted it; tap it to see how far it is ("34 of 118 files"). Once it is in, ↗ there opens the copy in Drive.',
+              ],
+            },
+            {
+              kind: "next",
+              text: "What was copied is handed in with the task, under the name of whoever pasted the link. Nobody is told when a copy finishes; whoever pasted the link hears only when more is missing than MaxOff said before the copy. Google's time is nobody's: a link pasted before the due time is on time, and the task isn't overdue while it is copied.",
+            },
+            {
+              kind: "note",
+              text: '"Private" means MaxOff can\'t open the link. "Ask the sender" copies a message for them: they set the link to "Anyone with the link" in Google Drive. MaxOff looks again every day for 7 days, then stops and tells you; "Check again" looks now.',
+            },
+            {
+              kind: "note",
+              text: '"2 not copied" means the rest is in: tap the row, then "See which" for the names and why. "Paused" carries on by itself, as Google copies only so much a day. "Stuck" hasn\'t moved for 30 minutes. "Try again" is yours too, whoever pasted the link, until the task is marked done.',
+            },
+            {
+              kind: "note",
+              text: "Tap ✕ to leave out a link you pasted: the copying stops, and what was copied goes to Drive's trash. \"Put back\" brings it back until the task is marked done. The sender's own files are never touched.",
+            },
+            {
+              kind: "note",
+              text: "MaxOff looks into the sender's folder once more 3 hours later and the next morning, for files that came late. What comes in after Mark done is kept, and the link says so, but it isn't part of what was handed in.",
+            },
+          ],
+          keywords: [
+            "paste",
+            "drive link",
+            "google drive",
+            "copy",
+            "folder",
+            "footage",
+            "private",
+            "anyone with the link",
+            "not copied",
+            "paused",
             "stuck",
           ],
         },

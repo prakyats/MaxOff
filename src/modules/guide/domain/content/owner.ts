@@ -671,11 +671,11 @@ export const OWNER_GUIDE: Guide = {
           summary: "See what was handed in with a task and open it in the studio's Drive.",
           blocks: [
             text(
-              'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. A task waiting for you lists them by name on Approvals and Today too, what came by the upload link included: tap its line, then a file to open it in Drive. "Version 1 · Sent back" opens an earlier version: its files, who sent by the link, and why it went back.',
+              'A task marked done with files shows them in Uploads by name. Tap a name for the whole list: who handed it in and when, and each file\'s size, who added it and when. A task waiting for you lists them by name on Approvals and Today too, what came by the upload link included, and a pasted Drive link as one line with how many files it holds: tap its line, then a file to open it in Drive. "Version 1 · Sent back" opens an earlier version: its files, who sent by the link, and why it went back.',
             ),
             steps(
               "Open the task.",
-              'Tap ↗ on a file to open it in Drive, or "Open in Drive" for the task\'s folder. Every version\'s files sit in it, named "v1 - …", "v2 - …"; what came by the upload link is there in a folder per person. Use the studio\'s Google account in your browser.',
+              'Tap ↗ on a file to open it in Drive, or "Open in Drive" for the task\'s folder. Every version\'s files sit in it, named "v1 - …", "v2 - …"; what came by the upload link is there in a folder per person, and a pasted Drive link as its own folder. Use the studio\'s Google account in your browser.',
               'Approve, or tap "Request changes", tick the files that need redoing (none is fine, for "add one more photo") and say what to fix. The ticked files are named in the reason ("Redo: v1 - photo3.jpg").',
             ),
             next(
@@ -871,6 +871,51 @@ export const OWNER_GUIDE: Guide = {
           ],
         },
         {
+          id: "owner-paste-drive-link",
+          title: "Paste a Drive link",
+          summary: "Files already in someone's Google Drive? MaxOff copies them into the task.",
+          blocks: [
+            text(
+              `Whoever is on a task, and its Admins, can paste the link of a folder or a file in someone's Google Drive. MaxOff copies it into the task's folder in the studio's Drive at full quality. Nothing goes through anyone's phone. On a task you are on yourself, you can too.`,
+            ),
+            steps(
+              'Open the task and tap "Uploads" ("Add more" once there are some), then "Paste a Drive link".',
+              "Paste the link. MaxOff says what it is and how many files are in it: compare the number with whoever sent it.",
+              'For a folder, tick "All files are in this folder" once nothing more is being added to it. Then tap "Copy 118 files". You can close MaxOff now.',
+              'Its row shows that it is copying, whoever pasted it; tap it to see how far it is ("34 of 118 files"). Once it is in, ↗ there opens the copy in Drive.',
+            ),
+            next(
+              "What was copied is handed in with the task, under the name of whoever pasted the link. Nobody is told when a copy finishes; whoever pasted the link hears only when more is missing than MaxOff said before the copy. Google's time is nobody's: a link pasted before the due time is on time, and the task isn't overdue while it is copied.",
+            ),
+            note(
+              '"No room" is yours to put right, and you are told. A tenth of the studio\'s Drive always stays free, so a link that doesn\'t fit is refused before anything is copied. Free some space, then tap "Try again" on the link.',
+            ),
+            note(
+              '"Private" means MaxOff can\'t open the link: its owner has to set it to "Anyone with the link" in Google Drive. MaxOff looks again every day for 7 days, then stops and tells the task\'s Admins. "2 not copied" means the rest is in: tap the row, then "See which" for the names and why.',
+            ),
+            note(
+              '"Paused" carries on by itself: Google copies only so much a day, or Drive needs reconnecting (Settings, then Google Drive). "Stuck" hasn\'t moved for 30 minutes. "Try again" is yours on every task, whoever pasted the link, until it is marked done.',
+            ),
+            note(
+              "MaxOff looks into the sender's folder once more 3 hours later and the next morning, for files that came late. What comes in after Mark done is kept, and the link says so, but it isn't part of what was handed in. MaxOff never changes the sender's own files.",
+            ),
+          ],
+          keywords: [
+            "paste",
+            "drive link",
+            "google drive",
+            "copy",
+            "folder",
+            "footage",
+            "private",
+            "anyone with the link",
+            "not copied",
+            "no room",
+            "paused",
+            "stuck",
+          ],
+        },
+        {
           id: "owner-all-tasks",
           title: "Filter all tasks",
           summary: "Find any task by state, deadline, client, type or person.",
@@ -946,7 +991,7 @@ export const OWNER_GUIDE: Guide = {
               "A toast appears with Undo. You have 6 seconds to take it back. Expenses, extra work and leaving early are decided at once, without one.",
             ),
             note(
-              'Opened, attendance shows the person\'s week and comp leave, with "Correct…"; leave and expenses have "Reject…"; a task lists the files handed in by name (tap one to open it in Drive; files sent through an upload link are on the task itself), with "Open the task" and "Request changes…". For attendance, leave and tasks, Approve closes the panel with the same 6-second Undo.',
+              'Opened, attendance shows the person\'s week and comp leave, with "Correct…"; leave and expenses have "Reject…"; a task lists the files handed in by name, a pasted Drive link as one line with its number of files (tap one to open it in Drive; files sent through an upload link are on the task itself), with "Open the task" and "Request changes…". For attendance, leave and tasks, Approve closes the panel with the same 6-second Undo.',
             ),
             note(
               'If a task\'s panel says "Couldn\'t load the files.", the signal dropped: tap "Try again". You can still decide.',
@@ -3093,8 +3138,7 @@ export const OWNER_GUIDE: Guide = {
         {
           id: "owner-google-drive",
           title: "Connect Google Drive",
-          summary:
-            "Link the studio's Google account, where handed-in files and files from upload links are saved.",
+          summary: "Link the studio's Google account, where every file of a task is saved.",
           blocks: [
             text(
               'Settings, then Google Drive shows whether Drive is connected, which Google account it uses and how much space is left ("640 GB free of 2 TB"). Only you see this section.',
@@ -3108,10 +3152,10 @@ export const OWNER_GUIDE: Guide = {
               'Google sends you back to MaxOff, which says "Google Drive is connected."',
             ),
             next(
-              'MaxOff makes one folder called "MaxOff" in that Drive. Files handed in on tasks and files sent through upload links are saved there, filed as Clients, then the client, then the month (2026-12), then the task, starting with the day its folder was made ("10 - Brand reel"); a task with no client goes under Internal.',
+              'MaxOff makes one folder called "MaxOff" in that Drive. Files handed in on tasks, sent through upload links or copied from Drive links are saved there, filed as Clients, then the client, then the month (2026-12), then the task, starting with the day its folder was made ("10 - Brand reel"); a task with no client goes under Internal.',
             ),
             text(
-              "MaxOff only ever sees the files it made there, never your other files. That changes only once the studio's own Google app is set up: this section then asks you to reconnect once, and Google asks to let MaxOff see and manage the whole Drive, which copying files from Drive links needs. MaxOff never changes a file it didn't make.",
+              "MaxOff only ever sees the files it made there, never your other files. That changes only once the studio's own Google app is set up: this section then asks you to reconnect once, and Google asks to let MaxOff see and manage the whole Drive, which copying files from Drive links needs: from then on, tasks offer \"Paste a Drive link\". MaxOff never changes a file it didn't make.",
             ),
             text(
               'Every morning MaxOff checks the space and tells you once when the Drive is 80% full and once more at 90%. If Google stops letting MaxOff in (a changed password, or access removed in your Google account), you get a notification and the section says "Needs reconnecting": tap "Reconnect" and choose the same Google account. With another one nothing changes, and the section names the account it expects.',

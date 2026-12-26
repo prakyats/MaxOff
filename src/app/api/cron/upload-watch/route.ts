@@ -1,4 +1,5 @@
 import { cronAuthorised } from "@/core/http/cron-auth";
+import { jobRan } from "@/core/notifications/job-runs";
 import { captureException } from "@/core/observability/capture";
 import { systemClock } from "@/core/time";
 import { uploadWatchJob } from "@/modules/uploads";
@@ -12,6 +13,7 @@ import { uploadWatchJob } from "@/modules/uploads";
  */
 export async function POST(request: Request): Promise<Response> {
   if (!cronAuthorised(request)) return Response.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  await jobRan("upload_watch");
   try {
     const report = await uploadWatchJob(systemClock);
     return Response.json({ job: "upload_watch", ...report });

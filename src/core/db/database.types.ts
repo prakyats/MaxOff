@@ -1348,6 +1348,10 @@ export type Database = {
           access_token_encrypted: string | null;
           connected_at: string;
           connected_by: string;
+          copier_ran_at: string | null;
+          copy_pause_reason: string | null;
+          copy_paused_until: string | null;
+          copy_refused_since: string | null;
           google_email: string;
           google_sub: string;
           grant_ends_at: string | null;
@@ -1370,6 +1374,10 @@ export type Database = {
           access_token_encrypted?: string | null;
           connected_at: string;
           connected_by: string;
+          copier_ran_at?: string | null;
+          copy_pause_reason?: string | null;
+          copy_paused_until?: string | null;
+          copy_refused_since?: string | null;
           google_email: string;
           google_sub: string;
           grant_ends_at?: string | null;
@@ -1392,6 +1400,10 @@ export type Database = {
           access_token_encrypted?: string | null;
           connected_at?: string;
           connected_by?: string;
+          copier_ran_at?: string | null;
+          copy_pause_reason?: string | null;
+          copy_paused_until?: string | null;
+          copy_refused_since?: string | null;
           google_email?: string;
           google_sub?: string;
           grant_ends_at?: string | null;
@@ -1546,6 +1558,452 @@ export type Database = {
           },
           {
             foreignKeyName: "drive_folders_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      drive_link_alerts: {
+        Row: {
+          answers: string;
+          id: string;
+          kind: string;
+          link_id: string;
+          org_id: string;
+          sent_at: string;
+        };
+        Insert: {
+          answers: string;
+          id?: string;
+          kind: string;
+          link_id: string;
+          org_id: string;
+          sent_at?: string;
+        };
+        Update: {
+          answers?: string;
+          id?: string;
+          kind?: string;
+          link_id?: string;
+          org_id?: string;
+          sent_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "drive_link_alerts_link_id_fkey";
+            columns: ["link_id"];
+            isOneToOne: false;
+            referencedRelation: "drive_links";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_link_alerts_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      drive_link_items: {
+        Row: {
+          again: number;
+          arrived_at: string | null;
+          aside_id: string | null;
+          changed_at: string | null;
+          copied_at: string | null;
+          created_at: string;
+          drive_id: string | null;
+          failing_since: string | null;
+          id: string;
+          kept_id: string | null;
+          kind: string;
+          link_id: string;
+          listed_round: number;
+          md5: string | null;
+          name: string;
+          next_try_at: string | null;
+          not_open: number;
+          org_id: string;
+          parent_id: string | null;
+          path: string;
+          reason: string | null;
+          seen_round: number;
+          size_bytes: number | null;
+          source_id: string;
+          source_key_sealed: string | null;
+          state: string;
+          tries: number;
+        };
+        Insert: {
+          again?: number;
+          arrived_at?: string | null;
+          aside_id?: string | null;
+          changed_at?: string | null;
+          copied_at?: string | null;
+          created_at?: string;
+          drive_id?: string | null;
+          failing_since?: string | null;
+          id?: string;
+          kept_id?: string | null;
+          kind: string;
+          link_id: string;
+          listed_round?: number;
+          md5?: string | null;
+          name: string;
+          next_try_at?: string | null;
+          not_open?: number;
+          org_id: string;
+          parent_id?: string | null;
+          path?: string;
+          reason?: string | null;
+          seen_round?: number;
+          size_bytes?: number | null;
+          source_id: string;
+          source_key_sealed?: string | null;
+          state?: string;
+          tries?: number;
+        };
+        Update: {
+          again?: number;
+          arrived_at?: string | null;
+          aside_id?: string | null;
+          changed_at?: string | null;
+          copied_at?: string | null;
+          created_at?: string;
+          drive_id?: string | null;
+          failing_since?: string | null;
+          id?: string;
+          kept_id?: string | null;
+          kind?: string;
+          link_id?: string;
+          listed_round?: number;
+          md5?: string | null;
+          name?: string;
+          next_try_at?: string | null;
+          not_open?: number;
+          org_id?: string;
+          parent_id?: string | null;
+          path?: string;
+          reason?: string | null;
+          seen_round?: number;
+          size_bytes?: number | null;
+          source_id?: string;
+          source_key_sealed?: string | null;
+          state?: string;
+          tries?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "drive_link_items_link_id_fkey";
+            columns: ["link_id"];
+            isOneToOne: false;
+            referencedRelation: "drive_links";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_link_items_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_link_items_parent_id_fkey";
+            columns: ["parent_id"];
+            isOneToOne: false;
+            referencedRelation: "drive_link_items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      drive_links: {
+        Row: {
+          account_sub: string | null;
+          bytes_copied: number;
+          bytes_handed_in: number | null;
+          bytes_total: number;
+          cleanup: string | null;
+          cleanup_by: string | null;
+          cleanup_error: string | null;
+          cleanup_failed_at: string | null;
+          cleanup_for: string | null;
+          created_at: string;
+          done_at: string | null;
+          drive_checked_at: string | null;
+          drive_id: string | null;
+          drive_name: string | null;
+          empty_since: string | null;
+          failing_since: string | null;
+          failures: number;
+          files_copied: number;
+          files_handed_in: number | null;
+          files_owned: number;
+          files_refused: number;
+          files_total: number;
+          folders_total: number;
+          id: string;
+          kind: string | null;
+          lease_token: string | null;
+          lease_until: string | null;
+          left_out_at: string | null;
+          left_out_by: string | null;
+          missing_seen_at: string | null;
+          moved_at: string;
+          name: string | null;
+          next_at: string | null;
+          not_open: number;
+          on_behalf_of: string | null;
+          org_id: string;
+          parent_drive_id: string | null;
+          pasted_at: string;
+          pasted_by: string;
+          placed_at: string | null;
+          problem: string | null;
+          relist_at: string | null;
+          relists: number;
+          round: number;
+          rounds_done: number;
+          said_missing: number;
+          source_id: string;
+          source_key_sealed: string | null;
+          started_at: string | null;
+          started_by: string | null;
+          state: string;
+          state_before: string | null;
+          stuck_at: string | null;
+          submission_id: string | null;
+          task_id: string;
+          trashed_at: string | null;
+          updated_at: string;
+          version: number;
+          waiting_since: string | null;
+        };
+        Insert: {
+          account_sub?: string | null;
+          bytes_copied?: number;
+          bytes_handed_in?: number | null;
+          bytes_total?: number;
+          cleanup?: string | null;
+          cleanup_by?: string | null;
+          cleanup_error?: string | null;
+          cleanup_failed_at?: string | null;
+          cleanup_for?: string | null;
+          created_at?: string;
+          done_at?: string | null;
+          drive_checked_at?: string | null;
+          drive_id?: string | null;
+          drive_name?: string | null;
+          empty_since?: string | null;
+          failing_since?: string | null;
+          failures?: number;
+          files_copied?: number;
+          files_handed_in?: number | null;
+          files_owned?: number;
+          files_refused?: number;
+          files_total?: number;
+          folders_total?: number;
+          id?: string;
+          kind?: string | null;
+          lease_token?: string | null;
+          lease_until?: string | null;
+          left_out_at?: string | null;
+          left_out_by?: string | null;
+          missing_seen_at?: string | null;
+          moved_at?: string;
+          name?: string | null;
+          next_at?: string | null;
+          not_open?: number;
+          on_behalf_of?: string | null;
+          org_id: string;
+          parent_drive_id?: string | null;
+          pasted_at?: string;
+          pasted_by: string;
+          placed_at?: string | null;
+          problem?: string | null;
+          relist_at?: string | null;
+          relists?: number;
+          round?: number;
+          rounds_done?: number;
+          said_missing?: number;
+          source_id: string;
+          source_key_sealed?: string | null;
+          started_at?: string | null;
+          started_by?: string | null;
+          state?: string;
+          state_before?: string | null;
+          stuck_at?: string | null;
+          submission_id?: string | null;
+          task_id: string;
+          trashed_at?: string | null;
+          updated_at?: string;
+          version: number;
+          waiting_since?: string | null;
+        };
+        Update: {
+          account_sub?: string | null;
+          bytes_copied?: number;
+          bytes_handed_in?: number | null;
+          bytes_total?: number;
+          cleanup?: string | null;
+          cleanup_by?: string | null;
+          cleanup_error?: string | null;
+          cleanup_failed_at?: string | null;
+          cleanup_for?: string | null;
+          created_at?: string;
+          done_at?: string | null;
+          drive_checked_at?: string | null;
+          drive_id?: string | null;
+          drive_name?: string | null;
+          empty_since?: string | null;
+          failing_since?: string | null;
+          failures?: number;
+          files_copied?: number;
+          files_handed_in?: number | null;
+          files_owned?: number;
+          files_refused?: number;
+          files_total?: number;
+          folders_total?: number;
+          id?: string;
+          kind?: string | null;
+          lease_token?: string | null;
+          lease_until?: string | null;
+          left_out_at?: string | null;
+          left_out_by?: string | null;
+          missing_seen_at?: string | null;
+          moved_at?: string;
+          name?: string | null;
+          next_at?: string | null;
+          not_open?: number;
+          on_behalf_of?: string | null;
+          org_id?: string;
+          parent_drive_id?: string | null;
+          pasted_at?: string;
+          pasted_by?: string;
+          placed_at?: string | null;
+          problem?: string | null;
+          relist_at?: string | null;
+          relists?: number;
+          round?: number;
+          rounds_done?: number;
+          said_missing?: number;
+          source_id?: string;
+          source_key_sealed?: string | null;
+          started_at?: string | null;
+          started_by?: string | null;
+          state?: string;
+          state_before?: string | null;
+          stuck_at?: string | null;
+          submission_id?: string | null;
+          task_id?: string;
+          trashed_at?: string | null;
+          updated_at?: string;
+          version?: number;
+          waiting_since?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "drive_links_cleanup_by_fkey";
+            columns: ["cleanup_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_cleanup_by_fkey";
+            columns: ["cleanup_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_cleanup_for_fkey";
+            columns: ["cleanup_for"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_cleanup_for_fkey";
+            columns: ["cleanup_for"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_left_out_by_fkey";
+            columns: ["left_out_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_left_out_by_fkey";
+            columns: ["left_out_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_on_behalf_of_fkey";
+            columns: ["on_behalf_of"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_on_behalf_of_fkey";
+            columns: ["on_behalf_of"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_org_id_fkey";
+            columns: ["org_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_pasted_by_fkey";
+            columns: ["pasted_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_pasted_by_fkey";
+            columns: ["pasted_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_started_by_fkey";
+            columns: ["started_by"];
+            isOneToOne: false;
+            referencedRelation: "member_directory";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_started_by_fkey";
+            columns: ["started_by"];
+            isOneToOne: false;
+            referencedRelation: "members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_submission_id_fkey";
+            columns: ["submission_id"];
+            isOneToOne: false;
+            referencedRelation: "task_submissions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "drive_links_task_id_fkey";
             columns: ["task_id"];
             isOneToOne: false;
             referencedRelation: "tasks";
@@ -2322,6 +2780,7 @@ export type Database = {
       handin_redo: {
         Row: {
           created_at: string;
+          drive_link_id: string | null;
           file_id: string | null;
           id: string;
           move_claimed_at: string | null;
@@ -2337,6 +2796,7 @@ export type Database = {
         };
         Insert: {
           created_at?: string;
+          drive_link_id?: string | null;
           file_id?: string | null;
           id?: string;
           move_claimed_at?: string | null;
@@ -2352,6 +2812,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          drive_link_id?: string | null;
           file_id?: string | null;
           id?: string;
           move_claimed_at?: string | null;
@@ -2366,6 +2827,13 @@ export type Database = {
           upload_file_id?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "handin_redo_drive_link_id_fkey";
+            columns: ["drive_link_id"];
+            isOneToOne: false;
+            referencedRelation: "drive_links";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "handin_redo_file_id_fkey";
             columns: ["file_id"];
@@ -2552,6 +3020,27 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      job_runs: {
+        Row: {
+          job: string;
+          quiet_after: string;
+          ran_at: string | null;
+          reported_at: string | null;
+        };
+        Insert: {
+          job: string;
+          quiet_after: string;
+          ran_at?: string | null;
+          reported_at?: string | null;
+        };
+        Update: {
+          job?: string;
+          quiet_after?: string;
+          ran_at?: string | null;
+          reported_at?: string | null;
+        };
+        Relationships: [];
       };
       leave_requests: {
         Row: {
@@ -5249,6 +5738,7 @@ export type Database = {
         Row: {
           at: string;
           id: string;
+          judged_at: string | null;
           note: string | null;
           on_behalf_of: string | null;
           submitted_by: string;
@@ -5258,6 +5748,7 @@ export type Database = {
         Insert: {
           at?: string;
           id?: string;
+          judged_at?: string | null;
           note?: string | null;
           on_behalf_of?: string | null;
           submitted_by: string;
@@ -5267,6 +5758,7 @@ export type Database = {
         Update: {
           at?: string;
           id?: string;
+          judged_at?: string | null;
           note?: string | null;
           on_behalf_of?: string | null;
           submitted_by?: string;
@@ -5546,6 +6038,7 @@ export type Database = {
           cancelled_reason: string | null;
           client_id: string | null;
           completed_at: string | null;
+          copying_since: string | null;
           created_at: string;
           created_by: string;
           custom_fields: Json;
@@ -5585,6 +6078,7 @@ export type Database = {
           cancelled_reason?: string | null;
           client_id?: string | null;
           completed_at?: string | null;
+          copying_since?: string | null;
           created_at?: string;
           created_by: string;
           custom_fields?: Json;
@@ -5624,6 +6118,7 @@ export type Database = {
           cancelled_reason?: string | null;
           client_id?: string | null;
           completed_at?: string | null;
+          copying_since?: string | null;
           created_at?: string;
           created_by?: string;
           custom_fields?: Json;
@@ -7230,6 +7725,170 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      drive_ids_elsewhere: {
+        Args: { p_file_id: string; p_ids: string[] };
+        Returns: string[];
+      };
+      drive_link_asided: {
+        Args: { p_items: string[]; p_lease: string; p_link_id: string };
+        Returns: undefined;
+      };
+      drive_link_cleaned: {
+        Args: {
+          p_error?: string;
+          p_lease: string;
+          p_link_id: string;
+          p_ok: boolean;
+          p_there?: boolean;
+        };
+        Returns: undefined;
+      };
+      drive_link_copied: {
+        Args: {
+          p_copy: Json;
+          p_item: string;
+          p_lease: string;
+          p_link_id: string;
+          p_source?: Json;
+        };
+        Returns: string;
+      };
+      drive_link_fails: {
+        Args: { p_lease: string; p_link_id: string; p_problem: string };
+        Returns: undefined;
+      };
+      drive_link_folder_gone: {
+        Args: { p_drive_id: string; p_lease: string; p_link_id: string };
+        Returns: undefined;
+      };
+      drive_link_left_out: {
+        Args: {
+          p_link_id: string;
+          p_on_behalf_of?: string;
+          p_unstarted?: boolean;
+        };
+        Returns: undefined;
+      };
+      drive_link_listed: {
+        Args: {
+          p_done: boolean;
+          p_folder: string;
+          p_items: Json;
+          p_lease: string;
+          p_link_id: string;
+          p_not_open?: number;
+        };
+        Returns: number;
+      };
+      drive_link_looked: {
+        Args: { p_found: Json; p_lease: string; p_link_id: string };
+        Returns: string;
+      };
+      drive_link_made: {
+        Args: { p_items: string[]; p_lease: string; p_link_id: string };
+        Returns: undefined;
+      };
+      drive_link_missed: {
+        Args: {
+          p_item: string;
+          p_lease: string;
+          p_link_id: string;
+          p_reason: string;
+        };
+        Returns: string;
+      };
+      drive_link_next: {
+        Args: {
+          p_ids?: string[];
+          p_lease: string;
+          p_link_id: string;
+          p_slots?: number;
+        };
+        Returns: Json;
+      };
+      drive_link_not_copied: {
+        Args: { p_link_id: string };
+        Returns: {
+          kind: string;
+          name: string;
+          path: string;
+          reason: string;
+        }[];
+      };
+      drive_link_paste: {
+        Args: {
+          p_on_behalf_of?: string;
+          p_source_id: string;
+          p_source_key_sealed?: string;
+          p_task_id: string;
+        };
+        Returns: string;
+      };
+      drive_link_placed: {
+        Args: {
+          p_account_sub: string;
+          p_lease: string;
+          p_link_id: string;
+          p_parent_id: string;
+        };
+        Returns: string;
+      };
+      drive_link_put_back: {
+        Args: { p_link_id: string; p_on_behalf_of?: string };
+        Returns: undefined;
+      };
+      drive_link_release: {
+        Args: { p_again?: boolean; p_lease: string; p_link_id: string };
+        Returns: undefined;
+      };
+      drive_link_rests: {
+        Args: {
+          p_items: string[];
+          p_lease: string;
+          p_link_id: string;
+          p_why: string;
+        };
+        Returns: string;
+      };
+      drive_link_retry: {
+        Args: { p_link_id: string; p_on_behalf_of?: string };
+        Returns: string;
+      };
+      drive_link_seen: {
+        Args: { p_link_id: string; p_seen: string };
+        Returns: boolean;
+      };
+      drive_link_start: {
+        Args: { p_link_id: string; p_on_behalf_of?: string };
+        Returns: string;
+      };
+      drive_link_waits: {
+        Args: { p_busy?: boolean; p_lease: string; p_link_id: string };
+        Returns: string;
+      };
+      drive_links_check_claim: {
+        Args: { p_link_ids: string[] };
+        Returns: {
+          drive_id: string;
+          link_id: string;
+        }[];
+      };
+      drive_links_check_daily: {
+        Args: { p_limit?: number; p_now: string };
+        Returns: {
+          drive_id: string;
+          link_id: string;
+          org_id: string;
+        }[];
+      };
+      drive_links_claim: {
+        Args: { p_limit?: number; p_link_id?: string };
+        Returns: {
+          lease: string;
+          link_id: string;
+          org_id: string;
+        }[];
+      };
       drive_mark_needs_reconnect:
         | { Args: { p_error: string; p_org: string }; Returns: boolean }
         | {
@@ -7807,6 +8466,14 @@ export type Database = {
       items_shift_planned_dates: {
         Args: { days: number; item_ids: string[] };
         Returns: number;
+      };
+      job_ran: { Args: { p_job: string }; Returns: undefined };
+      jobs_stopped: {
+        Args: never;
+        Returns: {
+          job: string;
+          ran_at: string;
+        }[];
       };
       leave_decide: {
         Args: { decision: string; reason?: string; request_id: string };

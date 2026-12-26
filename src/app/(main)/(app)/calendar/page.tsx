@@ -126,6 +126,8 @@ export default async function CalendarPage({
       assigneeIds: task.assignees.filter((a) => a.removedAt === null).map((a) => a.memberId),
       // v1.9 W8: a held task shows with its chip, never overdue.
       held: Boolean(task.heldAt),
+      // v5.5: nor one whose Drive link, pasted in time, is still being copied.
+      copying: Boolean(task.copyingSince),
     })),
     types: typeRows,
     clients: labels.map((label) => ({ id: label.id, name: label.name })),

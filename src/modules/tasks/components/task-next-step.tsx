@@ -56,6 +56,7 @@ const NO_FILES: readonly RedoChoice[] = [];
 export function TaskNextStep({
   taskId,
   dueAt,
+  judgedAt = null,
   next,
   done,
   review,
@@ -70,6 +71,8 @@ export function TaskNextStep({
 }: {
   taskId: string;
   dueAt: string;
+  /** v5.5: when the version was all there, with a pasted Drive link in it; null: judged at the tap. */
+  judgedAt?: string | null;
   next: NextStep | null;
   /** The viewer's Mark done, whether it is the step or waits under ⋯. */
   done: (ActingFor & { again: boolean; completes: boolean }) | null;
@@ -251,6 +254,7 @@ export function TaskNextStep({
           onOpenChange={(open) => setDialog(open ? "done" : null)}
           taskId={taskId}
           dueAt={dueAt}
+          judgedAt={judgedAt}
           onBehalfOf={doing.onBehalfOf}
           forName={forName(doing)}
           completes={doing.completes}

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DriveApiError } from "@/core/drive/google";
 import { DriveDailyLimitError } from "@/core/drive/refusals";
@@ -32,6 +32,28 @@ let called: string[];
 let starts: { outcome: string; file_id?: string; version: number }[];
 /** The state of the row the page says it carries on with. */
 let rowState: string;
+/** The person's files of this size since the first ask, newest first, as the database lists them. */
+let since: string | null;
+let rows: ReturnType<typeof out>[];
+const NOW = "2026-12-25T06:00:00.000Z";
+const ago = (seconds: number) => new Date(Date.parse(NOW) - seconds * 1000).toISOString();
+/** One of them, left out 10 seconds ago unless it says otherwise. */
+const out = (
+  more: Partial<{
+    name: string;
+    relative_path: string;
+    on_behalf_of: string | null;
+    state: string;
+    left_out_at: string | null;
+  }> = {},
+) => ({
+  name: "clip.mov",
+  relative_path: "",
+  on_behalf_of: null as string | null,
+  state: "left_out",
+  left_out_at: ago(10) as string | null,
+  ...more,
+});
 const ANSWERS: Record<string, unknown> = {
   handin_session_get: [
     {
@@ -55,6 +77,11 @@ const client = {
     const chain = {
       select: () => chain,
       eq: () => chain,
+      gte: (_: string, from: string) => {
+        since = from;
+        return chain;
+      },
+      order: async () => ({ data: rows, error: null }),
       single: async () => ({
         data: { id: "task-1", org_id: "org-1", title: "Reel", client_id: null, clients: null },
         error: null,
@@ -70,7 +97,14 @@ vi.mock("@/core/db/service", () => ({ createServiceSupabase: () => client }));
 const { DriveBusyError } = await import("@/core/drive/server");
 const { startFile } = await import("../data/handin");
 
-const start = (more: { fileId?: string } = {}) =>
+const start = (
+  more: {
+    name?: string;
+    relativePath?: string;
+    fileId?: string;
+    askedBefore?: { memberId: string; msAgo: number };
+  } = {},
+) =>
   startFile({
     taskId: "task-1",
     name: "clip.mov",
@@ -92,6 +126,8 @@ beforeEach(() => {
   called = [];
   starts = [STARTED];
   rowState = "uploading";
+  rows = [];
+  since = null;
   ANSWERS.handin_file_drive = [{ drive_name: "v2 - clip.mov", drive_file_id: null }];
   openUploadSession.mockReset().mockResolvedValue(SESSION);
   driveSetTrashed.mockReset();
@@ -196,6 +232,62 @@ describe("a file left out from elsewhere", () => {
       refused: "left_out",
     });
     expect(called).toEqual([]);
+  });
+
+  describe("before MaxOff's answer about it was here", () => {
+    beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(NOW) }));
+    afterEach(() => void vi.useRealTimers());
+    /** Asked first 20 seconds ago, without an answer. */
+    const again = (more: { name?: string; relativePath?: string; msAgo?: number } = {}) =>
+      start({
+        name: more.name ?? "clip.mov",
+        relativePath: more.relativePath ?? "",
+        askedBefore: { memberId: "me", msAgo: more.msAgo ?? 20_000 },
+      });
+    const STAYS_OUT = { kind: "refused", refused: "left_out" };
+
+    it("asked once more: it doesn't become a new file", async () => {
+      rows = [out()];
+      await expect(again()).resolves.toEqual(STAYS_OUT);
+      expect(called).toEqual([]);
+      // The first ask may have been 20 seconds on its way: a row somewhat older than it still counts.
+      expect(since).toBe(ago(50));
+    });
+
+    it("an hour later, on a phone that slept: the same", async () => {
+      rows = [out({ left_out_at: ago(1800) })];
+      await expect(again({ msAgo: 3_600_000 })).resolves.toEqual(STAYS_OUT);
+      expect(since).toBe(ago(3630));
+    });
+
+    it.each([
+      ["two spaces", "clip  final.mov", "clip final.mov"],
+      ["an accent in two characters", "Cafe\u0301.mov", "Caf\u00e9.mov"],
+      ["a Mac's narrow space, kept", "at 5.30\u202fPM.png", "at 5.30\u202fPM.png"],
+      ["a Mac's narrow space, tidied", "at 5.30\u202fPM.png", "at 5.30 PM.png"],
+    ])("a name the database tidies is the same file: %s", async (_, name, kept) => {
+      rows = [out({ name: kept })];
+      await expect(again({ name })).resolves.toEqual(STAYS_OUT);
+    });
+
+    it("another file of that size, or one for somebody else, says nothing of this one", async () => {
+      rows = [
+        out({ relative_path: "Day 1" }),
+        out({ name: "clip2.mov" }),
+        out({ on_behalf_of: "freelancer" }),
+      ];
+      await expect(again()).resolves.toMatchObject({ kind: "open" });
+    });
+
+    it("picked again after it was left out: that is a new file, whatever was lost since", async () => {
+      // The one before it, left out seven seconds before the pick that is asked about now.
+      rows = [out({ left_out_at: ago(27) })];
+      await expect(again()).resolves.toMatchObject({ kind: "open" });
+      // Its own row is there, on its way: carried on with.
+      rows = [out({ state: "uploading", left_out_at: null }), out()];
+      starts = [STARTED];
+      await expect(again()).resolves.toMatchObject({ kind: "open" });
+    });
   });
 
   it("carries on when nobody left it out", async () => {

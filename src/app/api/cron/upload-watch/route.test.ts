@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { cronAuthorised, uploadWatchJob } = vi.hoisted(() => ({
+const { cronAuthorised, jobRan, uploadWatchJob } = vi.hoisted(() => ({
   cronAuthorised: vi.fn(() => true),
+  jobRan: vi.fn(async () => undefined),
   uploadWatchJob: vi.fn(),
 }));
+
+vi.mock("@/core/notifications/job-runs", () => ({ jobRan }));
 
 vi.mock("@/core/http/cron-auth", () => ({ cronAuthorised }));
 vi.mock("@/core/observability/capture", () => ({
@@ -26,6 +29,7 @@ describe("the upload_watch cron route (v4.5)", () => {
     cronAuthorised.mockReturnValueOnce(false);
     expect((await POST(request())).status).toBe(401);
     expect(uploadWatchJob).not.toHaveBeenCalled();
+    expect(jobRan).not.toHaveBeenCalled();
   });
 
   it("answers the job's report", async () => {
@@ -33,6 +37,7 @@ describe("the upload_watch cron route (v4.5)", () => {
     const response = await POST(request());
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ job: "upload_watch", due: 2, received: 1 });
+    expect(jobRan).toHaveBeenCalledExactlyOnceWith("upload_watch");
   });
 
   it("a failed run is a 500 with the Sentry event id only", async () => {

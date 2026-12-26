@@ -13,7 +13,6 @@ import {
 } from "../domain/card-view";
 import {
   activityWords,
-  bytesOf,
   checkBeforeOpening,
   driveFileUrl,
   fileChip,
@@ -29,6 +28,7 @@ import {
   stoppedLine,
   uploaderProgress,
 } from "../domain/panel-view";
+import { sizeOfWords } from "@/core/lib/size-words";
 
 // 18 Nov 2026, 2:30 pm IST.
 const NOW = new Date("2026-11-18T09:00:00.000Z");
@@ -113,8 +113,8 @@ const NBSP = String.fromCharCode(160);
 
 describe("the card's words", () => {
   it("bytes share a unit where they can", () => {
-    expect(bytesOf(3_100_000_000, 5_400_000_000)).toBe("2.9 of 5 GB");
-    expect(bytesOf(640_000_000, 1_200_000_000)).toBe("610 MB of 1.1 GB");
+    expect(sizeOfWords(3_100_000_000, 5_400_000_000)).toBe("2.9 of 5 GB");
+    expect(sizeOfWords(640_000_000, 1_200_000_000)).toBe("610 MB of 1.1 GB");
   });
   it("last activity: just now, minutes ago, the time today, the day before", () => {
     expect(activityWords(ago(0.5), NOW)).toBe("just now");

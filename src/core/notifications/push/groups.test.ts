@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { GROUPED_KINDS, NOTIFY_GROUPS, notifyGroupFor } from "./groups";
 
-/** The kinds `notification_kinds` holds today (5A, 5.3, 5.4, 6.5, 7A, amendment C's escalations and Q9's reminder, 6b.2's Remind, v1.9 W3's approval reminder, v1.9 W0's five working-hours kinds, v1.9 W7's four On hold kinds, v2.5's not-priced notice, v3.0.2's no-date nudge, v3.16's two dates notices, v4.16's due-today reminder, v3.13's pay-day reminder, v4.0's two Drive kinds, v4.5's eight upload-link kinds and v7.5's access_refusals; the email-only digest is never pushed); a new kind falls back to `other` until mapped. */
+/** The kinds `notification_kinds` holds today (5A, 5.3, 5.4, 6.5, 7A, amendment C's escalations and Q9's reminder, 6b.2's Remind, v1.9 W3's approval reminder, v1.9 W0's five working-hours kinds, v1.9 W7's four On hold kinds, v2.5's not-priced notice, v3.0.2's no-date nudge, v3.16's two dates notices, v4.16's due-today reminder, v3.13's pay-day reminder, v4.0's two Drive kinds, v4.5's eight upload-link kinds, v5.5's five pasted-link kinds and v7.5's access_refusals; the email-only digest is never pushed); a new kind falls back to `other` until mapped. */
 const KINDS = [
   "absent_proposed",
   "access_refusals",
@@ -23,6 +23,11 @@ const KINDS = [
   "deliverables_need_dates",
   "deliverables_no_date",
   "deliverables_undated_owner",
+  "drive_link_late",
+  "drive_link_needs_you",
+  "drive_link_no_room",
+  "drive_link_paused",
+  "drive_link_stuck",
   "drive_needs_reconnect",
   "drive_space_low",
   "early_leave_decided",
@@ -124,6 +129,9 @@ describe("notifyGroupFor (the push's large picture, owner 2026-10-02)", () => {
     // v4.5: "Files received: mark it done" is the reader's work; the other upload notices inform.
     expect(notifyGroupFor("upload_files_received")).toBe("tasks");
     expect(notifyGroupFor("upload_stuck")).toBe("other");
+    // v5.5: a pasted link that needs somebody is their work on the task; what Google did informs.
+    expect(notifyGroupFor("drive_link_needs_you")).toBe("tasks");
+    expect(notifyGroupFor("drive_link_paused")).toBe("other");
   });
 
   it("the quiet-hours summary and an unknown or inherited name are other", () => {

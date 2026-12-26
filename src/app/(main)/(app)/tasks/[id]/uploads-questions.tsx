@@ -5,6 +5,8 @@ import { useState } from "react";
 import { ConfirmDialogLazy } from "@/core/ui/composites/confirm-dialog-lazy";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
 import { Label } from "@/core/ui/primitives/label";
+import type { ListedLink } from "@/modules/handin";
+import { linkName } from "@/modules/handin/components/drive-link-rows";
 
 /** What the card is asking before it does it; one at a time, over the card or its panel. */
 export type Asking =
@@ -15,10 +17,37 @@ export type Asking =
       /** Not in Drive yet: it stops, and there is nothing to put back. */
       coming: boolean;
     }
+  | { kind: "leave-link"; link: ListedLink }
   | { kind: "stop"; tell: string | null };
 
+/** Every question of the card, loaded after the page as its windows are. */
+export function UploadsQuestions({
+  asking,
+  coming,
+  onClose,
+  onLeave,
+  onLeaveLink,
+  onStop,
+}: {
+  asking: Asking | null;
+  /** Files on their way by the upload link right now, for the question before Stop link. */
+  coming: string | null;
+  onClose: () => void;
+  onLeave: (key: string) => Promise<boolean>;
+  onLeaveLink: (link: ListedLink) => Promise<boolean>;
+  onStop: (tell: string | null) => Promise<boolean>;
+}) {
+  return (
+    <>
+      <LeaveQuestion asking={asking} onClose={onClose} onLeave={onLeave} />
+      <LeaveLinkQuestion asking={asking} onClose={onClose} onLeave={onLeaveLink} />
+      <StopQuestion asking={asking} coming={coming} onClose={onClose} onStop={onStop} />
+    </>
+  );
+}
+
 /** ✕ on a file. */
-export function LeaveQuestion({
+function LeaveQuestion({
   asking,
   onClose,
   onLeave,
@@ -48,11 +77,46 @@ export function LeaveQuestion({
   );
 }
 
+/** ✕ on a pasted Google Drive link that has begun: its copy stops, and what is in goes with it. */
+function LeaveLinkQuestion({
+  asking,
+  onClose,
+  onLeave,
+}: {
+  asking: Asking | null;
+  onClose: () => void;
+  onLeave: (link: ListedLink) => Promise<boolean>;
+}) {
+  const link = useLast(asking?.kind === "leave-link" ? asking : null)?.link ?? null;
+  const copying =
+    link !== null && !["done", "partly", "failed", "private", "stopped"].includes(link.state);
+  const some = (link?.filesCopied ?? 0) > 0;
+  return (
+    <ConfirmDialogLazy
+      open={asking?.kind === "leave-link"}
+      onOpenChange={(open) => (open ? undefined : onClose())}
+      title={`Leave out ${link ? linkName(link) : "this link"}?`}
+      description={[
+        copying ? "The copy stops." : null,
+        some ? "What was copied goes to Drive's trash." : null,
+        "You can put it back until the task is marked done.",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      destructive
+      confirmLabel="Leave it out"
+      pendingLabel="Leaving it out…"
+      cancelLabel="Keep it"
+      onConfirm={() => (link ? onLeave(link) : undefined)}
+    />
+  );
+}
+
 /**
  * The end of the upload link. The tick tells whoever marks the task done that the files are in: unticked,
  * the link stops and nobody is told. While somebody is in the middle of sending it says so (`coming`).
  */
-export function StopQuestion({
+function StopQuestion({
   asking,
   coming,
   onClose,

@@ -5,14 +5,18 @@ import { can, type MemberRole } from "@/core/permissions";
 import { formatDateTime, formatIST, systemClock } from "@/core/time";
 import { clockWords, dayClockWords, dayKeyWords } from "@/core/time/clock-words";
 import {
+  type DriveLink,
   handedInSummary,
   NO_FILES,
   type HandinFile,
   type HandinRead,
   type HandinVersion,
   isRiskyName,
+  keptLinks,
   leftOutNote,
   type ListedFile,
+  type ListedLink,
+  standing,
 } from "@/modules/handin";
 import {
   lateReasonsByVersion,
@@ -28,7 +32,7 @@ import {
 import { type CardRead, checkBeforeOpening } from "@/modules/uploads";
 
 import { type EarlierVersion, UploadsCard } from "./uploads-card";
-import { heldWords, waysOf, withoutFiles } from "./uploads-words";
+import { countWays, heldWords, waysOf, withoutFiles } from "./uploads-words";
 
 const FILE_URL = (id: string) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
 const FOLDER_URL = (id: string) =>
@@ -104,14 +108,37 @@ export async function UploadsSlot({
   const noteOf = (version: HandinVersion) =>
     submissions.find((one) => one.version === version.version)?.note ?? null;
 
+  const back = sendBacksByVersion(submissions, reviews);
+  const latest = handed[0] ?? null;
+  const reopened = reopenAfterHandIn(submissions[0] ?? null, turns);
+  /** Why a version came back: what the reviewer asked, or why the task was reopened after it. */
+  const cameBack = (version: HandinVersion): ReactNode => {
+    const request = back[version.version] ?? null;
+    const again = version === latest ? reopened : null;
+    return (
+      <>
+        {request ? (
+          <LinkedText text={request.reason} lead={`Sent back by ${short(request.reviewerId)}: `} />
+        ) : null}
+        {again ? (
+          <LinkedText
+            text={again.reason ?? "no reason given"}
+            lead={`Reopened ${formatIST(again.at, "d MMM")}: `}
+          />
+        ) : null}
+      </>
+    );
+  };
+
   // Once a task has had an upload link its place stays: who stopped it, and when, is one tap in.
   const card = linkRead?.kind === "card" && linkRead.card.state !== "none" ? linkRead.card : null;
   const hasFiles = read.versions.some(
-    (version) => version.files.length > 0 || (version.link?.files ?? 0) > 0,
+    (version) =>
+      version.files.length > 0 || keptLinks(version).length > 0 || (version.link?.files ?? 0) > 0,
   );
   const something =
     hasFiles || card !== null || read.received !== null || (hasHandin && before.length > 0);
-  if (!something && !ways.files && !ways.link && linkRead?.kind !== "failed") {
+  if (!something && countWays(ways) === 0 && linkRead?.kind !== "failed") {
     // Handed in with nothing to look at: said, with who and when, also once the task is complete. Whoever
     // did the work is told how to add some.
     if (hasHandin && !read.taskOpen && inView?.handedIn)
@@ -119,6 +146,13 @@ export async function UploadsSlot({
         <QuietPlace>
           <span>{withoutFiles(noteOf(inView))}</span> <span>{whoWhen(inView, nameOf)}</span>
           {working && toDecide ? <span> To add some, ask for changes.</span> : null}
+          {/* Sent back, then cancelled: this version is the last there was, and there is no panel to say it in. */}
+          <div
+            className="mt-1 flex min-w-0 flex-col gap-1 empty:hidden"
+            data-slot="uploads-came-back"
+          >
+            {cameBack(inView)}
+          </div>
         </QuietPlace>
       );
     if (!hasHandin || !held || toDecide) return null;
@@ -159,6 +193,11 @@ export async function UploadsSlot({
             ? 'In "Earlier versions"'
             : 'Moving to "Earlier versions"…',
   });
+  const pasted = (links: readonly DriveLink[]): ListedLink[] =>
+    links.map((one) => ({
+      ...one,
+      by: one.mine ? "You" : short(one.onBehalfOf ?? one.pastedBy),
+    }));
   // What came by the upload link has a row a sender, not a row a file: only those that are to be done
   // again, or came too late for their version, are named.
   const added = (version: HandinVersion | null) =>
@@ -170,9 +209,6 @@ export async function UploadsSlot({
       )
       .map(listed);
 
-  const back = sendBacksByVersion(submissions, reviews);
-  const latest = handed[0] ?? null;
-  const reopened = reopenAfterHandIn(submissions[0] ?? null, turns);
   const lastBack = latest ? (back[latest.version] ?? null) : null;
   const lateBy = lateReasonsByVersion(turns);
 
@@ -186,24 +222,6 @@ export async function UploadsSlot({
           (version) => version.submittedAt !== null && Date.parse(version.submittedAt) >= stoppedAt,
         )?.version ?? null);
 
-  /** Why a version came back: what the reviewer asked, or why the task was reopened after it. */
-  const cameBack = (version: HandinVersion): ReactNode => {
-    const request = back[version.version] ?? null;
-    const again = version === latest ? reopened : null;
-    return (
-      <>
-        {request ? (
-          <LinkedText text={request.reason} lead={`Sent back by ${short(request.reviewerId)}: `} />
-        ) : null}
-        {again ? (
-          <LinkedText
-            text={again.reason ?? "no reason given"}
-            lead={`Reopened ${formatIST(again.at, "d MMM")}: `}
-          />
-        ) : null}
-      </>
-    );
-  };
   const earlier: EarlierVersion[] = before.map((version) => {
     const request = back[version.version] ?? null;
     const again = version === latest ? reopened : null;
@@ -218,13 +236,14 @@ export async function UploadsSlot({
       line:
         line === null
           ? null
-          : summary === NO_FILES
+          : summary === NO_FILES && version.driveLinks.every((one) => one.state === "left_out")
             ? `${withoutFiles(note)} ${whoWhen(version, nameOf)}`
             : [line, summary].filter(Boolean).join(" · "),
       why: cameBack(version),
       note: note ? <LinkedText text={note} lead={`${short(version.submittedBy)}: `} /> : null,
       late: late ? <LinkedText slot="uploads-late" text={late} lead="Late: " /> : null,
       files: added(version),
+      pasted: pasted(keptLinks(version)),
       link: version.link,
       received: version.received,
       linkEnded: version.version === linkVersion,
@@ -233,7 +252,11 @@ export async function UploadsSlot({
   });
 
   // The task was cancelled while the next version was being made: what there was of it is still listed.
-  if (open && open !== inView && (open.files.length > 0 || (open.link?.files ?? 0) > 0))
+  if (
+    open &&
+    open !== inView &&
+    (open.files.length > 0 || keptLinks(open).length > 0 || (open.link?.files ?? 0) > 0)
+  )
     earlier.unshift({
       version: open.version,
       state: "Not handed in",
@@ -243,6 +266,7 @@ export async function UploadsSlot({
       note: null,
       late: null,
       files: added(open),
+      pasted: pasted(keptLinks(open)),
       link: open.link,
       received: open.received,
       linkEnded: false,
@@ -280,6 +304,9 @@ export async function UploadsSlot({
       held={held}
       version={earlier.length > 0 ? (inView?.version ?? read.openVersion) : null}
       files={added(inView)}
+      pasted={pasted(inView?.driveLinks ?? [])}
+      says={standing(read, inView?.driveLinks ?? [])}
+      connected={read.drive === "connected"}
       handedIn={inView?.handedIn ? handedInLine(inView, nameOf) : null}
       without={
         inView?.handedIn
@@ -322,7 +349,10 @@ export async function UploadsSlot({
         read.reviewer &&
         read.versions.some(
           (version) =>
-            (version.handedIn && version.files.length > 0) || (version.link?.files ?? 0) > 0,
+            (version.handedIn &&
+              (version.files.length > 0 ||
+                version.driveLinks.some((one) => one.driveId !== null))) ||
+            (version.link?.files ?? 0) > 0,
         )
       }
       network={can(viewer.role, "uploads.network")}

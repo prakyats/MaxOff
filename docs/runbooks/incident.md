@@ -79,6 +79,11 @@ your start time and anything urgent on paper; nothing you did before is lost." T
 - Older and narrow (one screen, one person): a normal PR with the fix and a test; ship it with the next
   release, or a patch tag if it blocks work.
 - A token that expired (deploys, uploads or email fail at once): `secrets.md`, rotate it.
+- **`JobStoppedError`** ("push_dispatch has stopped…"): Cloudflare no longer calls the Worker's every-minute timer. Alerts and
+  emails go out only right after somebody's tap; reminders, retries and what waited for the morning don't (`push_dispatch`).
+  Files that finished late aren't recorded (`upload_watch`), pasted Drive links aren't copied (`drive_copy`). Cloudflare → Workers → `maxoff` → Settings → Triggers: are the three cron triggers there? If not,
+  deploy the running version again. Nothing is lost: what waits goes out with the first run. Right after a rollback was
+  undone it may say so once, for the time in between.
 - Noise, not harm (a bot, a browser extension): mark it resolved or ignored in Sentry, and say why in the
   issue.
 

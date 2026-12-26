@@ -11,18 +11,36 @@ export const TASK_WORK_STATES = ["todo", "in_progress", "changes_requested"] as 
 
 /**
  * **Overdue** (tasks), `app.task_is_overdue`: still with its people, not held, deadline passed. A task
- * handed in (submitted, admin approved) waits for a decision: "waiting for you", never overdue.
+ * handed in (submitted, admin approved) waits for a decision: "waiting for you", never overdue. Nor is one
+ * whose Drive link was pasted before the deadline while Google copies it (v5.5, `tasks.copying_since`: the
+ * SQL callers pass it where they pass the hold).
  */
 export function isTaskOverdue(
-  task: { state: string; dueAt: string | null; heldAt?: string | null },
+  task: {
+    state: string;
+    dueAt: string | null;
+    heldAt?: string | null;
+    copyingSince?: string | null;
+  },
   now: Date,
 ): boolean {
   return (
     (TASK_WORK_STATES as readonly string[]).includes(task.state) &&
     !task.heldAt &&
+    !task.copyingSince &&
     task.dueAt !== null &&
     Date.parse(task.dueAt) < now.getTime()
   );
+}
+
+/**
+ * **Late** (a task being marked done), as `task_submit_done` judges it: past the deadline by the clock, or, with a pasted
+ * Drive link in the version, by when the version was all there (v5.5, `judgedAt`), never by how long Google takes
+ * to copy it.
+ */
+export function isLateNow(task: { dueAt: string; judgedAt: string | null }, now: Date): boolean {
+  const at = task.judgedAt ? Math.min(Date.parse(task.judgedAt), now.getTime()) : now.getTime();
+  return at > Date.parse(task.dueAt);
 }
 
 export type DeliverableStatus = "done" | "overdue" | "on_track" | "on_hold";

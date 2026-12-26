@@ -1,13 +1,13 @@
 -- v3.1 "One truth" contract test (owner-approved 30 Nov 2026; PRODUCT §2.1; docs/handoff/one-truth-spec.md §D):
 -- ONE fixture, and every surface reports the same counts: the decisions waiting (the shared definition, the
 -- Approvals badge's session_bundle, the end-of-day strip, the morning message), the overdue tasks (the shared
--- definition, the weekly digest's daily payload, the end-of-day report, the morning message; a handed-in task
--- and a held one never count) and the overdue deliverables (per Admin: the shared definition, the end-of-day
+-- definition, the weekly digest's daily payload, the end-of-day report, the morning message; a handed-in task,
+-- a held one and one whose pasted files Google is still copying never count) and the overdue deliverables (per Admin: the shared definition, the end-of-day
 -- report's rows and strip, the morning message's "who is behind"); a waiting day never counts as present.
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(38);
 
 delete from public.early_leave_requests;
 delete from public.client_work_alerts;
@@ -135,7 +135,8 @@ select public.item_update(pg_temp.item('O late'), jsonb_build_object('planned_da
 select pg_temp.as_system();
 
 -- Tasks: one overdue (to do, past due), one held past due, one handed in to the Admin past due, one approved by
--- the Admin past due (the Owner's decision), one on track.
+-- the Admin past due (the Owner's decision), one on track, and one past due whose Drive link was pasted in time and
+-- is still being copied by Google (v5.5, tasks.copying_since).
 create function pg_temp.task(t text, who text, due timestamptz) returns uuid language plpgsql as $$
 declare v_id uuid;
 begin
@@ -153,6 +154,8 @@ select pg_temp.task('t_held', 'lata', now() - interval '5 hours');
 select pg_temp.task('t_submitted', 'mohan', now() - interval '1 day');
 select pg_temp.task('t_admin_approved', 'kiran', now() - interval '1 day');
 select pg_temp.task('t_ahead', 'lata', now() + interval '2 days');
+select pg_temp.task('t_copying', 'kiran', now() - interval '5 hours');
+update public.tasks set copying_since = now() - interval '6 hours' where id = pg_temp.fx('t_copying');
 select pg_temp.as_member('owner');
 select public.task_hold(pg_temp.fx('t_held'), 'Waiting for the client');
 select pg_temp.as_system();
@@ -186,16 +189,23 @@ select is((select pending_days + pending_requests + pending_notes + pending_clai
 select pg_temp.as_system();
 select is((select (dw ->> 'tasks')::int from surf), 1, 'the task waiting is the one the Admin approved; the one handed in to the Admin is not the Owner''s yet');
 
--- 2. Overdue tasks: never handed in, never held.
+-- 2. Overdue tasks: never handed in, never held, never while Google copies a link pasted in time.
 select is((select count(*)::int from app.tasks_overdue(pg_temp.fx('org'), now())), 1, 'one task is overdue (to do, past its deadline)');
 select is((select (dg #>> '{tasks,overdue}')::int from surf), 1, 'the digest payload (the weekly digest reads it) says the same');
 select is((select (mm ->> 'tasks_overdue')::int from surf), 1, 'the morning message says the same');
 select is((select (eod #>> '{tasks,overdue,count}')::int from surf), 1, 'the end-of-day report says the same');
+-- As the Owner in name only: the snapshot is the database's own, no member calls it.
+select pg_temp.as_member('owner');
+select set_config('role', 'postgres', true);
+create temporary table closed as select app.month_snapshot_reports(pg_temp.fx('org'), app.today_ist()) as data;
+select pg_temp.as_system();
+select is((select sum((x ->> 'overdue_now')::int)::int from closed, jsonb_array_elements(data #> '{people,rows}') x), 1,
+  'and so does a month as it is closed');
 select is((select (eod #>> '{tasks,handed_in,count}')::int from surf), 2, 'the handed-in tasks are waiting, in their own list');
 select ok((select not exists (
   select 1 from jsonb_array_elements(eod #> '{tasks,overdue,items}') x
-  where (x ->> 'id')::uuid in (pg_temp.fx('t_submitted'), pg_temp.fx('t_admin_approved'), pg_temp.fx('t_held'))) from surf),
-  'no handed-in or held task sits in the overdue list');
+  where (x ->> 'id')::uuid in (pg_temp.fx('t_submitted'), pg_temp.fx('t_admin_approved'), pg_temp.fx('t_held'), pg_temp.fx('t_copying'))) from surf),
+  'no handed-in or held task sits in the overdue list, nor one whose files are still being copied');
 
 -- 3. Overdue deliverables per Admin: one number everywhere.
 select is((select sum(overdue)::int from by_admin), 4, 'four deliverables are overdue (3 of Ravi''s, 1 of the Owner''s own; the held one is on hold)');

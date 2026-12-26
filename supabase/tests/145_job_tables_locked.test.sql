@@ -46,6 +46,7 @@ select results_eq(
             ('cycle_generate', '30 18 * * *', 'select app.cycle_generate()'),
             ('digest_daily', '30 2 * * *', 'select public.digest_daily(now())'),
             ('digest_weekly', '*/5 2-18 * * *', 'select public.digest_weekly(now())'),
+            ('drive_links_watch', '*/5 * * * *', 'select app.drive_links_watch(now())'),
             ('end_not_recorded', '30 18 * * *', 'select app.end_not_recorded()'),
             ('eod_report', '*/5 * * * *', 'select app.eod_report()'),
             ('expense_pay_day', '30 2 * * *', 'select app.expense_pay_day_reminder(now())'),

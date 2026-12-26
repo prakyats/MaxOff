@@ -261,7 +261,7 @@ export function byFolderAndName(
 
 /**
  * One row a file, by folder and name. `leaving`: ids being left out right now, gone from the tap.
- * A left-out file is not a row (`leftOut` in the slot's data has its own list); the same file added
+ * A left-out file is not a row (`leftOutOf` has its own list); the same file added
  * again is a new one with a new id. `open`: the version still takes files; once it is handed in, one that
  * never got there says so.
  */
@@ -310,6 +310,24 @@ export function uploadRows({
     push(file, null, key);
   }
   return rows.sort((a, b) => byFolderAndName(a, b) || (a.key < b.key ? -1 : 1));
+}
+
+/**
+ * The left-out files, and how many. One that a tap leaves out is among them as its row goes, so the card's
+ * number never waits for the page's next read; what can be done with it comes with that read. `count` also has
+ * those the page hasn't listed at all yet.
+ */
+export function leftOutOf(
+  listed: readonly ListedFile[],
+  leaving: ReadonlySet<string>,
+): { files: ListedFile[]; count: number } {
+  const files = listed.flatMap((file): ListedFile[] => {
+    if (file.state === "left_out") return [file];
+    if (!leaving.has(file.id)) return [];
+    return [{ ...file, state: "left_out", leftOutBy: "you", canPutBack: false, canRetry: false }];
+  });
+  const known = new Set(listed.map((file) => file.id));
+  return { files, count: files.length + [...leaving].filter((id) => !known.has(id)).length };
 }
 
 /** On its way, from here or from someone else's device. */

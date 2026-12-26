@@ -90,6 +90,8 @@ const googleFetch = (async (input: string | URL | Request, init?: RequestInit) =
 /** The hand-in row, and what the database functions do to it (migrations 20261218142854, …42809,
  * 20261222120703). */
 let row: Record<string, unknown>;
+/** Drive ids recorded for something else: a pasted link's copy, another upload (v5.5). */
+let recordedElsewhere: string[];
 /** What `handin_versions` answers (the read's own test). */
 let read: unknown;
 /** What the database says of a file Google holds: whole, or not the bytes that were sent. */
@@ -124,6 +126,10 @@ const client = {
         row = { ...row, trashed_at, cleanup: null, error: null };
       } else if (error === "gone") row = { ...row, cleanup: null, trashed_at: null, error };
       else row = { ...row, cleanup: row.cleanup === "untrash" ? null : row.cleanup, error };
+    }
+    if (name === "drive_ids_elsewhere") {
+      const asked = args.p_ids as string[];
+      return { data: asked.filter((id) => recordedElsewhere.includes(id)), error: null };
     }
     if (name === "handin_versions") return { data: read, error: null };
     return { data: null, error: null };
@@ -246,6 +252,7 @@ beforeEach(() => {
   changed = [];
   calls = 0;
   session = "open";
+  recordedElsewhere = [];
   arrives = "whole";
   drive = { mine: file() };
   row = {
@@ -307,6 +314,29 @@ describe("a finish call for a file already left out", () => {
     await finish("a-folder");
     expect(changed).toEqual([]);
     expect(row).toMatchObject({ drive_file_id: null, trashed_at: null });
+  });
+
+  it("never takes a file recorded for something else: the same clip, copied from a pasted link", async () => {
+    // A cut-off upload left out, and the same clip in the task's folder by the link: same name, same size.
+    drive = { pasted: file() };
+    recordedElsewhere = ["pasted"];
+    await expect(finish("mine")).resolves.toBe("failed");
+    await finish("pasted");
+    expect(changed).toEqual([]);
+    expect(row).toMatchObject({ drive_file_id: null, trashed_at: null });
+    // Its own beside it is still found.
+    drive = { pasted: file(), mine: file() };
+    await finish("mine");
+    expect(changed).toEqual(["trash mine"]);
+  });
+
+  it("nor when its upload is stopped by the Leave out itself", async () => {
+    row = { ...row, cleanup: "cancel", cancel_session_encrypted: sealed.session };
+    drive = { pasted: file() };
+    recordedElsewhere = ["pasted"];
+    await finish("mine");
+    expect(changed).toEqual(["cancel"]);
+    expect(row).toMatchObject({ drive_file_id: null, cleanup: null, error: null });
   });
 
   it.each([

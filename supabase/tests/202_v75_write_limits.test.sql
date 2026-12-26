@@ -236,7 +236,11 @@ select set_eq($$
     'handin_files.account_sub', 'handin_files.drive_parent_id', 'handin_files.drive_file_id', 'handin_files.session_uri_encrypted',
     'handin_files.cancel_session_encrypted', 'handin_files.damaged_copies', 'handin_folders.account_sub', 'handin_folders.drive_folder_id',
     'handin_earlier_folders.account_sub', 'handin_earlier_folders.drive_folder_id',
-    'upload_files.account_sub', 'upload_files.session_uri_encrypted', 'upload_folders.account_sub', 'upload_folders.drive_folder_id'],
+    'upload_files.account_sub', 'upload_files.session_uri_encrypted', 'upload_folders.account_sub', 'upload_folders.drive_folder_id',
+    -- and of pasted Drive links (v5.5): Google's ids, a sealed key, the copier's own codes
+    'drive_links.account_sub', 'drive_links.drive_id', 'drive_links.parent_drive_id', 'drive_links.state_before',
+    'drive_link_items.source_id', 'drive_link_items.source_key_sealed', 'drive_link_items.drive_id', 'drive_link_items.kept_id',
+    'drive_link_items.aside_id', 'drive_link_alerts.kind', 'drive_link_alerts.answers'],
   'every text column is bounded as it is written, under the rule, or named here with why it is neither');
 
 -- 9. Who may call the three: nobody but the triggers ------------------------------------------------------------------------------------

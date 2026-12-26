@@ -70,10 +70,16 @@ async function onlyLoadersReport(page: Page): Promise<void> {
   });
 }
 
-/** Fails every script chunk not named in the first document: "gone" as a deploy, or "dropped". */
-async function loseLazyChunks(page: Page, how: "gone" | "dropped"): Promise<void> {
+/**
+ * Fails every script chunk not named in the first document: "gone" as a deploy, or "dropped". Returns what brings
+ * the connection back: a switch in the route, never `unroute`. A request leaving in the moment a route is taken away
+ * is neither answered nor refused, and what waits for it waits for ever (run 51900730346, 26 Dec 2026).
+ */
+async function loseLazyChunks(page: Page, how: "gone" | "dropped"): Promise<() => void> {
   const shipped = new Set<string>();
+  let lost = true;
   await page.route("**/*", async (route) => {
+    if (!lost) return route.fallback();
     const request = route.request();
     if (request.resourceType() === "document") {
       const response = await route.fetch();
@@ -90,6 +96,7 @@ async function loseLazyChunks(page: Page, how: "gone" | "dropped"): Promise<void
     }
     return route.fallback();
   });
+  return () => (lost = false);
 }
 
 /** After a deploy: the server runs another build than the one this tab was opened with. */
@@ -250,7 +257,7 @@ test("a task's message box is lost to the connection: the task stays, and the bo
     approving_admin_id: null,
   });
   const lost = await lostParts(page);
-  await loseLazyChunks(page, "dropped");
+  const connectionBack = await loseLazyChunks(page, "dropped");
   await page.goto(`/tasks/${taskId}`);
   await hydrated(page);
   await expect.poll(lost, "the task's late parts were lost").toBeGreaterThan(0);
@@ -261,7 +268,7 @@ test("a task's message box is lost to the connection: the task stays, and the bo
   await expect(field).toHaveCount(0);
   await expect(notice(page)).toHaveCount(0);
 
-  await page.unrouteAll({ behavior: "wait" });
+  connectionBack();
   // A phone's box is in its chat, a tap away.
   const chat = page.locator('[data-slot="task-tab"][data-view-tab="chat"]:visible');
   if ((await chat.count()) > 0) await chat.click();

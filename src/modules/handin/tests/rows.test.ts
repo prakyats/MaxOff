@@ -5,6 +5,7 @@ import {
   FIRST_ROWS,
   firstRows,
   isSending,
+  leftOutOf,
   type ListedFile,
   needsViewer,
   onlyHere,
@@ -358,6 +359,24 @@ describe("what a file's row says once this device isn't sending it", () => {
       [sending("reel.mp4", { state: "waiting" }, "f1")],
     );
     expect([rowWords(here!), here!.why]).toEqual(["Waiting", null]);
+  });
+});
+
+describe("leftOutOf: how many are left out, from the tap on", () => {
+  const out = listed("old.mp4", { state: "left_out", canPutBack: true, leftOutBy: "Kavya" });
+
+  it("has one a tap is leaving out beside those the page knows, and nothing to do with it yet", () => {
+    const now = leftOutOf([out, listed("reel.mp4"), listed("keep.mp4")], new Set(["id-reel.mp4"]));
+    expect(now.count).toBe(2);
+    expect(now.files.map((one) => [one.name, one.leftOutBy, one.canPutBack])).toEqual([
+      ["old.mp4", "Kavya", true],
+      ["reel.mp4", "you", false],
+    ]);
+  });
+
+  it("counts one the page hasn't listed yet, and none twice once it has", () => {
+    expect(leftOutOf([out], new Set(["new"]))).toEqual({ files: [out], count: 2 });
+    expect(leftOutOf([out], new Set(["id-old.mp4"]))).toEqual({ files: [out], count: 1 });
   });
 });
 

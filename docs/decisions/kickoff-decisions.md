@@ -146,6 +146,7 @@ Every "Kickoff N decisions" block that was in PROGRESS.md, unchanged, with its s
     - **Anyone else:** the list only, as today.
     - From Mark done on, nobody adds files; Request changes or Reopen opens it again. A task type with hand-in off has Uploads for nobody. The Crew see only the number of files that came by the upload link. When a pasted link has finished copying, nothing else happens: no notice, and the task does not move on by itself.
     - The first release has today's two ways. Paste a Drive link follows in a release of its own.
+    - **Try again on a pasted link** that stopped or failed is always the Owner's and the task's Admins' too, whoever pasted it (owner, 22 Dec 2026, 22:08 IST). After Mark done nobody is asked to.
     - **Held against what was decided before, and confirmed (owner, 23 Dec 2026, 09:07 IST, on a page with each earlier decision and its reason):** every new way is a yes.
       - A file that came by the upload link and is ticked to redo moves into "Earlier versions" when the next version is handed in. It is never deleted. (19 Nov: MaxOff never moves these files, so nothing gets lost; 18 Dec: "Upload-link folders are unchanged".)
       - Mark done doesn't wait for a file that has stood still for 15 minutes; it reads "Stuck" and isn't handed in. (25 Nov: it waits, so nothing half sent is handed in.)

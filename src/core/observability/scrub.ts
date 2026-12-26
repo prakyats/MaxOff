@@ -14,6 +14,8 @@ import { elementPath, isElementPath } from "./element-path";
  *   replaced inside every string.
  * - What was tapped is said by tag and `data-slot` only, never by its label, and what the app or a
  *   library logged is not repeated at all.
+ * - Google Drive access is replaced too (v5.5): the tokens themselves, sealed ones, upload addresses,
+ *   Drive links and file ids (a link-shared file opens for anyone who has its id).
  *   Scrubbing too much is fine; too little is not.
  *
  * `scrub-names.test.ts` holds it with the installed SDK: known names go in by every way a report
@@ -28,6 +30,16 @@ export const PERSONAL_KEY =
 export const SCRUBBED = "[scrubbed]";
 
 const STRING_PATTERNS: readonly (readonly [RegExp, string])[] = [
+  // Google Drive (v5.5). The addresses first, so an id inside one goes with it.
+  [/https?:\/\/(?:drive|docs|drive\.usercontent)\.google\.com\/[^\s"'<>]*/gi, SCRUBBED], // Drive links
+  [/https?:\/\/www\.googleapis\.com\/upload\/[^\s"'<>]*/gi, SCRUBBED], // an upload address is a credential
+  [/\bya29\.[\w.-]+/g, SCRUBBED], // access tokens
+  [/\b1\/\/[\w-]+/g, SCRUBBED], // refresh tokens
+  [/\bGOCSPX-[\w-]+/g, SCRUBBED], // client secrets
+  [/\bv1\.[\w-]{10,}\.[\w-]{10,}/g, SCRUBBED], // sealed by `core/drive/token-crypto`
+  // A Drive id: 25 or more letters, digits, "-" and "_" in one run, mixing capitals, small letters
+  // and digits. MaxOff's own ids and names never mix all three, so they stay readable.
+  [/(?<![\w-])(?=[\w-]*[A-Z])(?=[\w-]*[a-z])(?=[\w-]*\d)[\w-]{25,}(?![\w-])/g, SCRUBBED],
   // Money: ₹12,000 (or a bare rupee sign), Rs. 500, INR 12,000, 500/-, 2.5 lakh, and any number with
   // its thousands grouped (12,000 or 1,20,000), which is how an amount is written with no sign.
   [/₹\s?[\d,.]*/g, SCRUBBED],
@@ -80,7 +92,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Replaces money, emails, phone numbers, file names and quoted values inside a string; the rest of
+ * Replaces money, emails, phone numbers, Drive access, file names and quoted values inside a string; the rest of
  * the message stays. A quoted value is somebody's words unless the word before it says it is code
  * (`constraint "clients_name_key"`, `reading 'map'`).
  */
@@ -102,10 +114,15 @@ export function scrubString(value: string): string {
     .replace(/\uE000(\d+)\uE001/g, (_, at: string) => pairs[Number(at)] ?? SCRUBBED);
 }
 
-/** Origin + path only: query strings and fragments can carry filter values or search text. */
+/**
+ * Origin + path only: query strings and fragments can carry filter values or search text. A Drive id
+ * in the path (`/drive/v3/files/<id>`) goes too.
+ */
 export function scrubUrl(value: string): string {
   try {
     const url = new URL(value, "http://relative.invalid");
+    // A Google Drive link opens the file for anyone who has it, so all of it goes.
+    if (/^(?:drive|docs|drive\.usercontent)\.google\.com$/i.test(url.hostname)) return SCRUBBED;
     // MaxOff's own paths never need escaping: an escaped part is somebody's words.
     const path = scrubString(url.pathname)
       .split("/")

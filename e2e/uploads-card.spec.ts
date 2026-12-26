@@ -887,6 +887,35 @@ test.describe("the task's Admin", () => {
       await expect(asked(page)).toBeVisible();
     });
 
+    test("the questions' code is lost on the way: Stop link says so, and the next tap gets it", async ({
+      page,
+    }, info) => {
+      const title = titleOf(info, "lost question");
+      await removeTasksTitled(title);
+      const taskId = await adminTask(title);
+      await seedSenders(taskId, await linkOn(taskId));
+      let lose = true;
+      let lost = 0;
+      await page.route(/\/_next\/static\/chunks\/[^?]*\.js(\?|$)/, async (route) => {
+        const answer = await route.fetch();
+        // The one file that asks before a file is left out or the link is stopped.
+        if (!lose || !(await answer.text()).includes("Stop the upload link?"))
+          return route.fulfill({ response: answer });
+        lost += 1;
+        return route.abort();
+      });
+      await openTask(page, taskId);
+      await expect.poll(() => lost, { message: "asked for after the page" }).toBeGreaterThan(0);
+      await openPanel(page);
+      const stop = panel(page).locator('[data-slot="uploads-stop-link"]');
+      await stop.click();
+      await expect(toastSaying(page, "Couldn't reach MaxOff")).toBeVisible();
+      await expect(stopQuestion(page)).toHaveCount(0);
+      lose = false;
+      await stop.click();
+      await expect(stopQuestion(page), "asked for again").toBeVisible();
+    });
+
     test("a tap before the page is alive opens the window once it is", async ({ page }, info) => {
       const title = titleOf(info, "early tap");
       await removeTasksTitled(title);
@@ -947,6 +976,33 @@ test.describe("the task's Admin", () => {
     await expect(versions).toContainText("second.mp4");
     // Its words are there while it still slides in; its width is read once it stands.
     await animationsSettled(page);
+    await expectNoHorizontalScroll(page);
+  });
+
+  test("handed in without files, sent back, then cancelled: the line says why it came back", async ({
+    page,
+  }, info) => {
+    const title = titleOf(info, "cancelled, no files");
+    await removeTasksTitled(title);
+    const taskId = await adminTask(title);
+    await rpcAs(staff.email, staff.password, "task_submit_done", { task_id: taskId });
+    const why = place(page).locator('[data-slot="uploads-came-back"]');
+    await openTask(page, taskId);
+    await expect(place(page)).toContainText("Handed in without files.");
+    await expect(why).toBeHidden();
+
+    await rpcAs(admin.email, admin.password, "task_review", {
+      task_id: taskId,
+      decision: "rejected",
+      reason: "Add the photos",
+    });
+    await rpcAs(owner.email, owner.password, "task_cancel", {
+      task_id: taskId,
+      reason: "The client stopped the job",
+    });
+    await openTask(page, taskId);
+    await expect(place(page)).toContainText("Handed in without files.");
+    await expect(why).toHaveText(/^Sent back by .+: Add the photos$/);
     await expectNoHorizontalScroll(page);
   });
 

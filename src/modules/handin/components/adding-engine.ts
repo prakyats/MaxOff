@@ -3,6 +3,7 @@
 import { SIGNED_OUT_STATUS } from "@/core/auth/signed-out";
 import type { Result } from "@/core/errors/result";
 import { postInBackground } from "@/core/http/background";
+import { systemClock } from "@/core/time";
 import { noteActionAnswer } from "@/core/ui/connection/app-updated";
 import {
   createFileHasher,
@@ -31,6 +32,14 @@ function digestOf(file: Blob): Promise<string | null> {
 }
 
 /**
+ * How long one call may take, as on the sender's page. A file's reports go one after the other, so one that
+ * hangs would keep the last ("it's in") waiting, and the row at "Finishing…".
+ */
+const GIVE_UP_MS = 20_000;
+const call = <T>(path: string, body: unknown) =>
+  postInBackground<T>(path, body, { giveUpMs: GIVE_UP_MS });
+
+/**
  * What MaxOff answered. No answer at all is thrown, so the engine asks again by itself, further and
  * further apart (a file whose end never arrives would stay "Uploading" there). So is a session that has
  * ended: the notice at the top says it (v7.5), and the files go on once the person is signed in again, from
@@ -38,7 +47,7 @@ function digestOf(file: Blob): Promise<string | null> {
  * under the next one's name. A refusal is an answer.
  */
 async function answered<T>(path: string, body: unknown): Promise<Result<T>> {
-  const result = await postInBackground<T>(path, body);
+  const result = await call<T>(path, body);
   const signedOut = !result.ok && result.error.code === "UNAUTHENTICATED";
   if (result.ok || signedOut) noteActionAnswer(signedOut ? SIGNED_OUT_STATUS : 200);
   if (signedOut || (!result.ok && ["INTERNAL", OTHER_PERSON].includes(result.error.code)))
@@ -77,6 +86,12 @@ export function startEngine(adding: Adding): UploadEngine {
     for (const listener of adding.settled) listener(already);
   }
 
+  /**
+   * When each pick was first asked about: an answer that is lost, or late, is asked for once more. By the wall clock,
+   * which goes on while a phone sleeps.
+   */
+  const firstAsked = new WeakMap<UploadItem, number>();
+
   const engine = createUploadEngine({
     hashFile: digestOf,
     // A chunk's progress is told as it leaves the device; a stalled one is given up and sent again.
@@ -84,10 +99,14 @@ export function startEngine(adding: Adding): UploadEngine {
     // Mark done waits for what MaxOff knows is on its way.
     askAgain: true,
     openSession: async (item, context): Promise<OpenedSession | SessionRefusal> => {
-      // Nothing more could start a moment ago: this one waits too, without asking.
-      const why = hold.reason();
-      if (why && !(why === "six_at_once" && isKnown(item.key))) return waits(item, why);
       const file = adding.files.get(item.key);
+      const before = firstAsked.get(item);
+      const unheard = before !== undefined && !file?.id;
+      // Nothing more could start a moment ago: this one waits too, without asking. Not one whose answer was lost: it has
+      // a row at MaxOff that this page can't tell from another, and that may have been left out meanwhile.
+      const why = hold.reason();
+      if (why && !unheard && !(why === "six_at_once" && isKnown(item.key))) return waits(item, why);
+      if (before === undefined) firstAsked.set(item, systemClock().getTime());
       const result = await answered<StartAnswer>("/api/handin/start", {
         viewerId,
         taskId,
@@ -99,6 +118,7 @@ export function startEngine(adding: Adding): UploadEngine {
         ...(context?.sessionGone ? { sessionGone: true } : {}),
         // The file this carries on with: somebody may have left it out while it was sent, or waited.
         ...(file?.id ? { fileId: file.id } : {}),
+        ...(unheard ? { askedMsAgo: Math.max(0, systemClock().getTime() - before) } : {}),
       });
       // Stopped and picked again since: this answers the pick before, and the new one asks for itself.
       if (adding.items.get(item.key) !== item) return { refused: "left_out" };
@@ -110,7 +130,7 @@ export function startEngine(adding: Adding): UploadEngine {
           // leaves it out too, so it never holds Mark done; nothing is sent.
           const { fileId } = answer;
           setLeaving(adding, fileId, true);
-          void postInBackground("/api/handin/leave-out", {
+          void call("/api/handin/leave-out", {
             viewerId,
             fileId,
             onBehalfOf,
@@ -121,7 +141,7 @@ export function startEngine(adding: Adding): UploadEngine {
           });
           return { refused: "left_out" };
         }
-        setId(adding, item.key, answer.fileId);
+        if (!setId(adding, item.key, answer.fileId)) return { refused: "left_out" };
         if (answer.kind === "wait") return waits(item, answer.reason);
         hold.accepted();
         return { sessionUrl: answer.sessionUrl, fileId: answer.fileId, resumed: answer.resumed };
@@ -138,7 +158,7 @@ export function startEngine(adding: Adding): UploadEngine {
     report: async (event) => {
       if (event.kind === "progress") {
         // A lost one is made good by the next.
-        await postInBackground("/api/handin/progress", {
+        await call("/api/handin/progress", {
           viewerId,
           fileId: event.fileId,
           bytes: event.sent,

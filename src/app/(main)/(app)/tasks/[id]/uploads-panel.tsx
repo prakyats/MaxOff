@@ -3,10 +3,16 @@
 import { LinkIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { DetailRow, RowTile } from "@/core/ui/composites/quiet-row";
+import { DetailRow, RowTile } from "@/core/ui/composites/detail-row";
 import { ReviewSheet } from "@/core/ui/composites/review-sheet";
-import type { ListedFile, ReceivedByLink } from "@/modules/handin";
+import type { ListedFile, ListedLink, ReceivedByLink } from "@/modules/handin";
+import {
+  DriveLinkDetails,
+  EarlierLinks,
+  LeftOutLinks,
+} from "@/modules/handin/components/drive-link-details";
 import { EarlierFiles, FileDetails, LeftOutFiles } from "@/modules/handin/components/file-details";
+import type { DriveLinks } from "@/modules/handin/components/use-drive-links";
 import type { Files } from "@/modules/handin/components/use-files";
 import { EarlierLink, LinkDetails, sentBefore } from "@/modules/uploads/components/link-details";
 import { UploaderSheetView } from "@/modules/uploads/components/uploader-sheet";
@@ -27,6 +33,7 @@ export function UploadsPanel({
   onOpenChange,
   total,
   files,
+  drive,
   leftOut,
   handedIn,
   cameBack,
@@ -39,6 +46,8 @@ export function UploadsPanel({
   viewerName,
   stopTells,
   onLeave,
+  onCopyLink,
+  onLeaveLink,
   onStop,
 }: {
   open: boolean;
@@ -46,6 +55,7 @@ export function UploadsPanel({
   /** "66 files · 71.5 GB"; null while nothing has arrived. */
   total: string | null;
   files: Files;
+  drive: DriveLinks;
   leftOut: readonly ListedFile[];
   handedIn: string | null;
   cameBack: ReactNode;
@@ -60,6 +70,8 @@ export function UploadsPanel({
   viewerName: string | null;
   stopTells: string | null;
   onLeave: (row: Files["rows"][number]) => void;
+  onCopyLink: (link: ListedLink) => void;
+  onLeaveLink: (link: ListedLink) => void;
   onStop: () => void;
 }) {
   const [sender, setSender] = useState<string | null>(null);
@@ -93,6 +105,12 @@ export function UploadsPanel({
               onLeave={onLeave}
               onAgain={(row) => files.again([row.key])}
             />
+            <DriveLinkDetails
+              links={drive}
+              owner={owner}
+              onCopy={onCopyLink}
+              onLeave={onLeaveLink}
+            />
             <LinkDetails
               link={link}
               owner={owner}
@@ -109,10 +127,11 @@ export function UploadsPanel({
               />
             ) : null}
           </ul>
-          {leftOut.length > 0 ? (
+          {leftOut.length + drive.leftOut.length > 0 ? (
             <Part title="Left out" slot="uploads-left-out-files">
               <ul className="flex min-w-0 flex-col" aria-label="Left out">
                 <LeftOutFiles files={leftOut} actions={files} />
+                <LeftOutLinks links={drive} />
               </ul>
             </Part>
           ) : null}
@@ -127,6 +146,7 @@ export function UploadsPanel({
               </div>
               <ul className="flex min-w-0 flex-col" aria-label={`Version ${version.version}`}>
                 <EarlierFiles files={version.files} />
+                <EarlierLinks links={version.pasted.filter((one) => one.state !== "left_out")} />
                 <EarlierLink
                   title={version.link?.files ? receivedWords(version.link.files) : null}
                   files={version.link}
@@ -143,6 +163,10 @@ export function UploadsPanel({
                 <LeftOutFiles
                   files={version.files.filter((file) => file.state === "left_out")}
                   actions={files}
+                />
+                <LeftOutLinks
+                  links={drive}
+                  rows={version.pasted.filter((one) => one.state === "left_out" && one.started)}
                 />
               </ul>
             </Part>

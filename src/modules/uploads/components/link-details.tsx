@@ -4,7 +4,8 @@ import { ChevronRightIcon, CopyIcon, LinkIcon } from "lucide-react";
 
 import { sizeWords } from "@/core/lib/size-words";
 import { PersonAvatar } from "@/core/ui/composites/person-avatar";
-import { DetailRow, type RowTone, RowTile } from "@/core/ui/composites/quiet-row";
+import { DetailRow, RowTile } from "@/core/ui/composites/detail-row";
+import type { RowTone } from "@/core/ui/composites/quiet-row";
 import { Button } from "@/core/ui/primitives/button";
 
 import type { UploadCardUploader } from "../domain/card";

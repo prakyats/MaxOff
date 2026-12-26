@@ -102,6 +102,23 @@ describe("the lines of the laptop's day window", () => {
     expect(words({ events }, null)).toContain("Tasks · 1 2 pm Studio shoot");
   });
 
+  it("a task of yesterday is late in red, but not one on hold or one whose files are still being copied", () => {
+    const tone = (item: Partial<CalendarDay["due"][number]>) =>
+      /data-tone="(\w+)"/.exec(
+        renderToStaticMarkup(
+          <DaySoft
+            day={{ ...emptyDay(DAY), due: [{ ...due[0]!, ...item }] }}
+            today="2026-11-15"
+            crew={null}
+            twoParts={false}
+          />,
+        ),
+      )?.[1];
+    expect(tone({})).toBe("overdue");
+    expect(tone({ held: true })).toBe("due");
+    expect(tone({ copying: true })).toBe("due");
+  });
+
   it("a time never breaks before am or pm", () => {
     const html = drawn({ events: [event("09:30", "13:30")], due }, null);
     expect(html).toContain("9:30\u00a0am – 1:30\u00a0pm");

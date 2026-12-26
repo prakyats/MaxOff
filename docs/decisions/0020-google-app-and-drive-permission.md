@@ -45,3 +45,11 @@ What Google's own pages say, read on 22 Dec 2026:
 - Google deletes an app nobody has used for six months. MaxOff reads the space every morning, so this one is always in use.
 - If Google ever refuses this permission to a Personal app, the fallback is an ordinary app "In production, unverified": one warning screen for the Owner, no weekly expiry. Only the settings change.
 - Changing the permission or the app again is an ADR.
+
+## Amendment 2026-12-22: an API key, to look at a pasted link as a stranger
+
+The whole-Drive permission lets the studio's account open what other people shared with it alone. If MaxOff looked at a pasted link with that account, anyone on a task could paste the address of such a folder and have it copied where they work. So a pasted link, and every folder inside it, is first read **without an account**, with an API key (`GOOGLE_DRIVE_API_KEY`), and only what is open to anyone with the link is copied. The studio's account copies, and says whose a file is and whether it may be copied.
+
+- One key per environment, made in the same Google Cloud project as that environment's app, restricted to the Google Drive API. It identifies MaxOff's project, not a person: it can open nothing that isn't public.
+- It is sent from the server only, in a header, so it is in no address and no log. A refused key is reported to us and never told to people as "private".
+- Without it nobody is offered to paste a link; everything else works.

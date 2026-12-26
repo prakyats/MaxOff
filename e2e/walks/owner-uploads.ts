@@ -29,15 +29,15 @@ export const STAGES = ["Set up", "Shoot", "Pack up"];
 
 type WalkTask = { id: string; title: string; state: string };
 
-/** The walk's tasks that are still open. */
-export const openTasks = (api: Api) =>
+/** The walk's tasks that are still open; another walk's, by its own mark. */
+export const openTasks = (api: Api, mark = MARK) =>
   api<WalkTask[]>(
-    `tasks?title=like.${encodeURIComponent(`${MARK} · *`)}&state=not.in.(completed,cancelled)&select=id,title,state`,
+    `tasks?title=like.${encodeURIComponent(`${mark} · *`)}&state=not.in.(completed,cancelled)&select=id,title,state`,
   );
 
 /** Cancels them with a reason, through the member's own session: nothing is deleted. */
-export async function cancelOpen(api: Api, reason: string): Promise<string[]> {
-  const left = await openTasks(api);
+export async function cancelOpen(api: Api, reason: string, mark = MARK): Promise<string[]> {
+  const left = await openTasks(api, mark);
   for (const { id } of left) await api("rpc/task_cancel", { task_id: id, reason });
   return left.map(({ title, state }) => `${title} (${state})`);
 }

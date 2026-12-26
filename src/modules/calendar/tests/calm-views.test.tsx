@@ -1,12 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ prefetch: () => undefined }) }));
 
 import { istInstant } from "@/core/time";
 
 import { CalmDay } from "../components/calm-day";
 import { CrewLists } from "../components/crew-lists";
+import { DayLines } from "../components/day-lines";
 import { WeekTable } from "../components/week-table";
-import { emptyDay, type EventItem } from "../domain/calendar";
+import { type DueItem, emptyDay, type EventItem } from "../domain/calendar";
 import { type CrewDay } from "../domain/crew";
 
 /** The calm Calendar's lists as drawn (owner, 22 Dec 2026), for what no seeded day has. */
@@ -97,6 +100,38 @@ describe("the Week's lines", () => {
     const people = /<span data-slot="calendar-week-people" class="([^"]*)">([^<]*)</.exec(html)!;
     expect(people[1]).not.toContain("truncate");
     expect(people[2]).toBe("Karthikeyan\u00a0Balasubramanian, Meera\u00a0Nair");
+  });
+});
+
+describe("the Day's lines for what is due, once the day is past", () => {
+  const due = (id: string, over: Partial<DueItem> = {}): DueItem => ({
+    kind: "due",
+    id,
+    title: id,
+    dueAt: istInstant(DAY, "18:00"),
+    owner: "Ravi Kumar",
+    color: "#7c5cff",
+    ...over,
+  });
+
+  it("are red when late; never while a Drive link pasted in time is still being copied, or on hold (v5.5)", () => {
+    const html = renderToStaticMarkup(
+      <DayLines
+        day={{
+          date: DAY,
+          due: [due("late"), due("copying", { copying: true }), due("held", { held: true })],
+        }}
+        lines={[]}
+        today="2026-11-15"
+        nameOf={first}
+      />,
+    );
+    const tones = [...html.matchAll(/data-task="([^"]*)" data-tone="([^"]*)"/g)];
+    expect(tones.map(([, id, tone]) => [id, tone])).toEqual([
+      ["late", "overdue"],
+      ["copying", "due"],
+      ["held", "due"],
+    ]);
   });
 });
 

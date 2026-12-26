@@ -290,6 +290,8 @@ export type OpenTask = {
   assigneeIds: readonly string[];
   /** On hold since (v1.9 W8): its clock is stopped, so never overdue. */
   heldAt?: string | null;
+  /** v5.5: a Drive link pasted in time is being copied: not overdue meanwhile. Never left out: a caller would count it. */
+  copyingSince: string | null;
 };
 
 const FINAL = ["completed", "cancelled"];

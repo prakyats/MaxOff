@@ -270,7 +270,7 @@ describe("the task KPIs, split by engagement (6.3, PRODUCT §4.13)", () => {
         primaryOwnerId: "farah",
         assigneeIds: ["farah"],
       },
-    ];
+    ].map((task) => ({ ...task, copyingSince: null }));
     expect(overdueNow(open, NOW, engagementOf)).toEqual({ permanent: 1, freelance: 1 });
     const load = loadThisWeek(open, TODAY, NOW, engagementOf, (id) => id);
     expect(load.permanent).toEqual([{ memberId: "asha", open: 2, overdue: 1 }]);
@@ -284,6 +284,9 @@ describe("the task KPIs, split by engagement (6.3, PRODUCT §4.13)", () => {
     expect(
       loadThisWeek(held, TODAY, NOW, engagementOf, (id) => id).freelance[0]?.overdue ?? 0,
     ).toBe(0);
+    // v5.5: nor one whose Drive link was pasted in time, while Google copies.
+    const copying = open.map((task) => ({ ...task, copyingSince: "2026-10-01T00:00:00.000Z" }));
+    expect(overdueNow(copying, NOW, engagementOf)).toEqual({ permanent: 0, freelance: 0 });
   });
 
   it("takes the median of an even list as the mean of its middle two", () => {

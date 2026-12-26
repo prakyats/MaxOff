@@ -11,7 +11,10 @@ import { Button } from "@/core/ui/primitives/button";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
 import type { HandinRead } from "../data/handin";
+import { linkName, notCopied } from "../domain/drive-rows";
 import { isRiskyName } from "../domain/files";
+
+import { copyHref, LinkMark } from "./drive-link-rows";
 
 /** A task's hand-in versions (v5.0), as the task page's Hand-in card reads them. */
 const VERSIONS_URL = "/api/handin/versions";
@@ -79,7 +82,8 @@ const FILE_FOCUS =
 /**
  * The files a hand-in holds, in the Owner's review panel (owner 18 Dec 2026: the reviewer had to open
  * the task to see them; approved 22 Dec 2026): one line each, by name, opening in Drive. Until they are
- * read the same number of lines stands there, so nothing moves when they arrive.
+ * read the same number of lines stands there, so nothing moves when they arrive. A pasted Drive link is one line,
+ * whatever is behind it (v5.5).
  */
 export function ReviewFiles({ handin, reads }: { handin: HandinRef; reads: HandinReads }) {
   const [all, setAll] = useState(false);
@@ -117,9 +121,16 @@ export function ReviewFiles({ handin, reads }: { handin: HandinRef; reads: Handi
     0,
     (version?.link?.files ?? 0) - files.filter((file) => file.link).length,
   );
-  const total = version ? files.length + unlisted : count;
+  // Counted as they were handed in; what came in since isn't part of it (`handin_counts`).
+  const links = (version?.driveLinks ?? [])
+    .map((link) => ({ link, files: link.filesCopied - link.filesLate }))
+    .filter((one) => one.link.state !== "left_out" && one.files > 0);
+  const total = version
+    ? files.length + unlisted + links.reduce((sum, one) => sum + one.files, 0)
+    : count;
   if (total === 0) return null;
-  const folds = !all && total > SHOWN + 1;
+  const lines = version ? links.length + files.length + unlisted : count;
+  const folds = !all && lines > SHOWN + 1;
   return (
     <section data-slot="review-files" className="flex flex-col gap-1.5">
       <div className="flex min-h-11 items-center justify-between gap-3 md:min-h-7">
@@ -149,14 +160,53 @@ export function ReviewFiles({ handin, reads }: { handin: HandinRef; reads: Handi
       ) : (
         <ul className="border-border divide-border divide-y overflow-hidden rounded-lg border">
           {read === undefined
-            ? Array.from({ length: folds ? SHOWN : total }, (_, index) => (
+            ? Array.from({ length: folds ? SHOWN : lines }, (_, index) => (
                 <li key={index} className={FILE_ROW} aria-hidden>
                   <Skeleton className="size-4 shrink-0 rounded" />
                   <Skeleton className="h-3.5 w-44 max-w-full" />
                 </li>
               ))
             : null}
-          {(folds ? files.slice(0, SHOWN) : files).map((file) => {
+          {links.map(({ link, files: many }) => {
+            const missing = notCopied(link);
+            const note = [
+              link.kind === "folder" ? `${many} ${many === 1 ? "file" : "files"}` : null,
+              link.missing ? "Removed in Drive" : missing > 0 ? `${missing} not copied` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            const href = copyHref(link);
+            const line = (
+              <>
+                <LinkMark link={link} className="text-muted-foreground size-4 shrink-0" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="[overflow-wrap:anywhere]">{linkName(link)}</span>
+                  {note ? <span className="text-muted-foreground text-xs">{note}</span> : null}
+                </span>
+              </>
+            );
+            return (
+              <li key={link.id} data-slot="review-drive-link">
+                {href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={cn("pressable-row", FILE_ROW, FILE_FOCUS)}
+                  >
+                    {line}
+                    <ExternalLinkIcon
+                      aria-hidden
+                      className="text-muted-foreground size-3.5 shrink-0"
+                    />
+                  </a>
+                ) : (
+                  <span className={FILE_ROW}>{line}</span>
+                )}
+              </li>
+            );
+          })}
+          {(folds ? files.slice(0, Math.max(0, SHOWN - links.length)) : files).map((file) => {
             // As on the task page: a file removed in Drive opens nothing, and a program or a web
             // page says to look first.
             const says =

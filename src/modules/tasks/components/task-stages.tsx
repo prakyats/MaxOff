@@ -7,7 +7,6 @@ import {
   Loader2Icon,
   PencilIcon,
   PlusIcon,
-  XIcon,
 } from "lucide-react";
 import { useEffect, useOptimistic, useRef, useState } from "react";
 
@@ -19,29 +18,37 @@ import { OFFLINE_BANNER_ID, useOnline } from "@/core/ui/connection/online";
 import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
 import { AfterPage } from "@/core/ui/lazy/after-page";
-import { menuStandIn } from "@/core/ui/lazy/menu-stand-in";
 import { tapPart } from "@/core/ui/lazy/tap-part";
-import { moveItem } from "@/core/ui/reorder/reorder-math";
-import { DragHandle, ReorderItem, ReorderList } from "@/core/ui/reorder/reorder";
-import { type Reorder, useReorder } from "@/core/ui/reorder/use-reorder";
 import { toastResult } from "@/core/ui/toast";
 
 import { moveTaskStage, removeTaskStage, tickStage } from "../actions/tasks";
 import type { ActingFor } from "../domain/task";
-
-import { StageMoveTrigger } from "./task-stage-move-trigger";
 
 /** Loaded on the first tap of Add stage, not with the page (4B review S12). */
 const AddStageDialog = tapPart(() =>
   import("./task-stage-dialog").then((module) => module.AddStageDialog),
 );
 
+/** The list with its rows' controls, for whoever edits it: after the page (ARCHITECTURE §19). */
+const loadEditor = () => import("./task-stages-editor").then((module) => module.StagesEditor);
+
+/** The list and a row of it, the same while it is ticked and while it is edited. */
+export const STAGE_LIST = "border-border bg-card relative flex flex-col rounded-lg border";
+export const STAGE_ROW =
+  "border-border relative flex items-center gap-1 border-t pr-1 first:border-t-0";
+
 /** A stage as the page shows it: the tick's line is written on the server (IST, the pair). */
 export type StageRow = { id: string; name: string; done: boolean; doneLine: string | null };
 
 /** What shows before the saved stages arrive: a tick or untick, or a move (6b.18). */
 type StageChange =
-  { kind: "tick"; id: string; done: boolean } | { kind: "move"; from: number; to: number };
+  { kind: "tick"; id: string; done: boolean } | { kind: "order"; order: readonly string[] };
+
+/** The stages in the order just chosen; one that came since is last. */
+function inOrder(stages: readonly StageRow[], order: readonly string[]): StageRow[] {
+  const at = (stage: StageRow) => order.indexOf(stage.id) + 1 || order.length + 1;
+  return [...stages].sort((one, other) => at(one) - at(other));
+}
 
 /**
  * A task's checklist (4.4; PRODUCT §4.6): an assignee ticks (a freelancer's coordinator ticks for
@@ -122,8 +129,8 @@ export function TaskStages({
   // answer, so nothing flips back for a frame between the two (a refusal or a lost reply puts it
   // back).
   const [shown, showChange] = useOptimistic(stages, (current, change: StageChange) =>
-    change.kind === "move"
-      ? moveItem(current, change.from, change.to)
+    change.kind === "order"
+      ? inOrder(current, change.order)
       : current.map((stage) =>
           stage.id === change.id
             ? { ...stage, done: change.done, doneLine: change.done ? stage.doneLine : null }
@@ -136,24 +143,17 @@ export function TaskStages({
     toastResult(await tickStage({ taskId, stageId, done: next, onBehalfOf: tick.onBehalfOf }));
   });
   const moving = useAction(
-    async (stageId: string, afterStageId: string | null, from: number, to: number) => {
+    async (stageId: string, afterStageId: string | null, order: string[]) => {
       if (!canManage) return;
-      showChange({ kind: "move", from, to });
+      showChange({ kind: "order", order });
       toastResult(await moveTaskStage({ taskId, stageId, afterStageId }));
     },
   );
   const pending = action.pending || moving.pending;
-  const reorder = useReorder({
-    count: shown.length,
-    labelOf: (index) => shown[index]?.name ?? "the stage",
-    onMove: (from, to) => {
-      const stage = shown[from];
-      if (!stage) return;
-      const next = moveItem(shown, from, to);
-      moving.run(stage.id, to === 0 ? null : (next[to - 1]?.id ?? null), from, to);
-    },
-    disabled: !canManage || !editing || pending || !online,
-  });
+  // Fetched while nothing is happening, so the controls are there with the tap on Edit stages.
+  useEffect(() => {
+    if (canManage) void loadEditor().catch(() => undefined);
+  }, [canManage]);
   const [adding, setAdding] = useState(false);
   // Mounted from the first Add stage on, so its typed name survives a back (4B review L6).
   const [addLoaded, setAddLoaded] = useState(false);
@@ -262,6 +262,56 @@ export function TaskStages({
     );
   }
 
+  /** A row's tick, its name and who ticked it. */
+  const label = (stage: StageRow) => (
+    <label
+      aria-disabled={held || undefined}
+      className={cn(
+        "flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pl-3",
+        tick ? "cursor-pointer" : "cursor-default",
+      )}
+    >
+      {action.pending && busy === stage.id ? (
+        <Loader2Icon className="text-muted-foreground size-4 shrink-0 animate-spin" aria-hidden />
+      ) : (
+        <Checkbox
+          checked={stage.done}
+          disabled={!tick || pending || !online}
+          onCheckedChange={(value) => toggle(stage, value === true)}
+          aria-label={stage.name}
+          {...(tick && !online ? { "aria-describedby": OFFLINE_BANNER_ID } : {})}
+        />
+      )}
+      <span className="flex min-w-0 flex-col">
+        <span
+          data-slot="task-stage-name"
+          className={cn(
+            "text-sm break-words",
+            (stage.done || held) && "text-muted-foreground",
+            stage.done && "line-through",
+          )}
+        >
+          {stage.name}
+        </span>
+        <TickedBy stage={stage} />
+      </span>
+    </label>
+  );
+  const list = (
+    <ul aria-label="Stages" className={STAGE_LIST}>
+      {shown.map((stage) => (
+        <li
+          key={stage.id}
+          data-slot="task-stage"
+          data-done={stage.done ? "true" : "false"}
+          className={STAGE_ROW}
+        >
+          {label(stage)}
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <>
       <section
@@ -303,81 +353,20 @@ export function TaskStages({
               <ReadStage key={stage.id} stage={stage} />
             ))}
           </ul>
+        ) : edit ? (
+          <AfterPage
+            load={loadEditor}
+            props={{
+              stages: shown,
+              label,
+              pending,
+              onOrder: moving.run,
+              onRemove: setRemoving,
+            }}
+            fallback={list}
+          />
         ) : (
-          <ReorderList
-            reorder={reorder}
-            label="Stages"
-            className="border-border bg-card rounded-lg border"
-          >
-            {shown.map((stage, index) => (
-              <ReorderItem
-                key={stage.id}
-                reorder={reorder}
-                index={index}
-                data-slot="task-stage"
-                data-done={stage.done ? "true" : "false"}
-                className="border-border flex items-center gap-1 border-t pr-1 first:border-t-0"
-              >
-                <label
-                  aria-disabled={held || undefined}
-                  className={cn(
-                    "flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pl-3",
-                    tick ? "cursor-pointer" : "cursor-default",
-                  )}
-                >
-                  {action.pending && busy === stage.id ? (
-                    <Loader2Icon
-                      className="text-muted-foreground size-4 shrink-0 animate-spin"
-                      aria-hidden
-                    />
-                  ) : (
-                    <Checkbox
-                      checked={stage.done}
-                      disabled={!tick || pending || !online}
-                      onCheckedChange={(value) => toggle(stage, value === true)}
-                      aria-label={stage.name}
-                      {...(tick && !online ? { "aria-describedby": OFFLINE_BANNER_ID } : {})}
-                    />
-                  )}
-                  <span className="flex min-w-0 flex-col">
-                    <span
-                      data-slot="task-stage-name"
-                      className={cn(
-                        "text-sm break-words",
-                        (stage.done || held) && "text-muted-foreground",
-                        stage.done && "line-through",
-                      )}
-                    >
-                      {stage.name}
-                    </span>
-                    <TickedBy stage={stage} />
-                  </span>
-                </label>
-                {edit && shown.length > 1 ? (
-                  <StageMove
-                    name={stage.name}
-                    disabled={pending || !online}
-                    reorder={reorder}
-                    index={index}
-                  />
-                ) : null}
-                {edit && !stage.done ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-11 shrink-0"
-                    aria-label={`Remove stage ${stage.name}`}
-                    disabled={pending}
-                    onClick={() => setRemoving(stage)}
-                  >
-                    <XIcon aria-hidden />
-                  </Button>
-                ) : null}
-                {edit ? <DragHandle reorder={reorder} index={index} /> : null}
-              </ReorderItem>
-            ))}
-          </ReorderList>
+          list
         )}
         <ActionStatus action={action} />
         <ActionStatus action={moving} />
@@ -436,29 +425,5 @@ function ReadStage({ stage }: { stage: StageRow }) {
         <TickedBy stage={stage} />
       </span>
     </li>
-  );
-}
-
-/**
- * A stage's ⋯ menu (Move up, Move down) loads **after the page** (ARCHITECTURE §19; it freed the
- * task page's first load, the advisor's standing item of Dec 2026): until it arrives the same
- * button stands in, and a tap opens the menu as soon as its code is there (`menuStandIn`).
- */
-const loadStageMove = () => import("./task-stage-move-menu").then((module) => module.StageMoveMenu);
-
-function StageMove(props: { name: string; disabled: boolean; reorder: Reorder; index: number }) {
-  const [wanted, setWanted] = useState(false);
-  return (
-    <AfterPage
-      load={loadStageMove}
-      props={{ ...props, defaultOpen: wanted }}
-      fallback={
-        <StageMoveTrigger
-          name={props.name}
-          disabled={props.disabled}
-          {...menuStandIn(`stage-menu:${props.index}`, () => setWanted(true))}
-        />
-      }
-    />
   );
 }

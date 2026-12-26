@@ -15,7 +15,7 @@ import { anySending } from "@/core/upload/sending";
 import { leaveOutFile, putBackFile, retryFileCleanup } from "../actions/handin";
 import type { CleanupOutcome } from "../data/handin";
 import { sameFileKey } from "../domain/files";
-import { isSending, type ListedFile, sentSoFar, uploadRows } from "../domain/rows";
+import { isSending, leftOutOf, type ListedFile, sentSoFar, uploadRows } from "../domain/rows";
 import { sizeOf, versionSummary } from "../domain/summary";
 
 import {
@@ -195,8 +195,7 @@ export function useFiles({
     recent: useMemo(() => new Set(files.keys()), [files]),
     hold,
     sending,
-    /** One was left out by a tap, and the page hasn't read it as left out yet. */
-    leaving: leaving.size > 0,
+    leftOut: useMemo(() => leftOutOf(listed, leaving), [listed, leaving]),
     /** This visit's own: how many are in, of how many, and how much once some of it is ("3.1 of 5.4 GB"). */
     soFar: { ...soFar, amount: bytesDone > 0 ? sizeOf(bytesDone, bytesTotal) : null },
     /** "14 files · 5.4 GB". */

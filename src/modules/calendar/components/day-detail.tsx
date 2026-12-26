@@ -11,6 +11,7 @@ import { formatTime, type ISODate } from "@/core/time";
 import {
   type CalendarDay,
   dayHeading,
+  dueLate,
   dueNames,
   EMPTY_DAY,
   type EventItem,
@@ -225,7 +226,7 @@ export function AllDayChips({
         ? (() => {
             // Each one by name (owner's audit, 19 Dec 2026), at most three, then "+N more"; the
             // laptop's chips open the day's popup, which lists them in full.
-            const names = dueNames(day);
+            const names = dueNames(day, today);
             if (names.length === 0) return null;
             const shown = names.length > DUE_NAMED ? names.slice(0, DUE_NAMED - 1) : names;
             const more = names.length - shown.length;
@@ -419,7 +420,7 @@ export function DayDetail({
                   <span
                     className={cn(
                       "w-16 shrink-0 pt-px text-xs tabular-nums",
-                      day.date < today && !item.held ? "text-danger" : "text-muted-foreground",
+                      dueLate(item, day.date, today) ? "text-danger" : "text-muted-foreground",
                     )}
                   >
                     {formatTime(item.dueAt)}

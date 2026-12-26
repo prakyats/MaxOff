@@ -120,6 +120,40 @@ describe('"Removed in Drive", for the card of a reviewer', () => {
     ]);
   });
 
+  it("asks about the one top item of each pasted link that was handed in", async () => {
+    answers = {
+      handin_versions: {
+        reviewer: true,
+        versions: [
+          { version: 2, handed_in: false, files: [], drive_links: [{ id: "l3", drive_id: "c-3" }] },
+          {
+            version: 1,
+            handed_in: true,
+            files: [file("a1")],
+            // Left out: its copy's id isn't given.
+            drive_links: [
+              { id: "l1", drive_id: "c-1" },
+              { id: "l2", drive_id: null },
+            ],
+          },
+        ],
+      },
+      handin_drive_check_claim: due,
+      drive_links_check_claim: (args: Record<string, unknown>) =>
+        (args.p_link_ids as string[]).map((id) => ({ link_id: id, drive_id: "c-1" })),
+    };
+    driveFilesSeen.mockResolvedValue(
+      new Map([
+        ["d-a1", "present"],
+        ["c-1", "trashed"],
+      ]),
+    );
+    await expect(checkHandinFiles("task-1")).resolves.toBe(2);
+    expect(callsTo("drive_links_check_claim")).toEqual([{ p_link_ids: ["l1"] }]);
+    expect(driveFilesSeen).toHaveBeenCalledTimes(1);
+    expect(callsTo("drive_link_seen")).toEqual([{ p_link_id: "l1", p_seen: "trashed" }]);
+  });
+
   it("asks nothing when all were looked at in the last minutes, or nothing is in Drive", async () => {
     answers = {
       handin_versions: read(true),

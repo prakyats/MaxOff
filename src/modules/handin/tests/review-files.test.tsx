@@ -14,14 +14,31 @@ const file = (n: number, over: Partial<File> = {}) =>
     driveFileId: `d${n}`,
     ...over,
   }) as File;
-const read = (files: File[]) =>
+type Link = HandinRead["versions"][number]["driveLinks"][number];
+const pasted = (over: Partial<Link> = {}) =>
+  ({
+    id: "l1",
+    name: "Shoot day 1",
+    driveName: "v2 - Shoot day 1",
+    kind: "folder",
+    state: "done",
+    filesCopied: 118,
+    filesLate: 0,
+    filesRefused: 0,
+    foldersRefused: 0,
+    notOpen: 0,
+    missing: false,
+    driveId: "copy1",
+    ...over,
+  }) as Link;
+const read = (files: File[], links: Link[] = []) =>
   ({
     ok: true,
     data: {
       versions: [
-        { version: 3, submissionId: null, folderId: "open", files: [file(90)] },
-        { version: 2, submissionId: "s2", folderId: "folder 2", files },
-        { version: 1, submissionId: "s1", folderId: "folder1", files: [file(80)] },
+        { version: 3, submissionId: null, folderId: "open", files: [file(90)], driveLinks: [] },
+        { version: 2, submissionId: "s2", folderId: "folder 2", files, driveLinks: links },
+        { version: 1, submissionId: "s1", folderId: "folder1", files: [file(80)], driveLinks: [] },
       ],
     },
   }) as unknown as { ok: true; data: HandinRead };
@@ -136,5 +153,43 @@ describe("ReviewFiles", () => {
     expect(failed).toContain("Couldn&#x27;t load the files.");
     expect(failed).toContain("Try again");
     expect(html(0, undefined)).toBe("");
+  });
+
+  it("a pasted Drive link is one line: its name, how many files, and its copy in Drive (v5.5)", () => {
+    const alone = html(118, read([], [pasted()]));
+    expect(alone).toContain("· 118");
+    expect(alone).toContain("Shoot day 1");
+    expect(alone).toContain("118 files");
+    expect(alone).toContain('href="https://drive.google.com/drive/folders/copy1"');
+    expect(alone).toContain("Open in Drive");
+    expect(alone).not.toContain("Show all");
+    // Beside uploaded files: all of them counted, each on its line.
+    const both = html(120, read([file(1), file(2)], [pasted()]));
+    expect(both).toContain("· 120");
+    expect(times(both, "<li")).toBe(3);
+  });
+
+  it("says of a pasted link what a reviewer has to know: not all of it, or gone from Drive", () => {
+    const partly = pasted({ state: "partly", filesCopied: 115, filesRefused: 3 });
+    expect(html(115, read([], [partly]))).toContain("115 files · 3 not copied");
+    const gone = html(118, read([], [pasted({ missing: true })]));
+    expect(gone).toContain("118 files · Removed in Drive");
+    expect(gone).not.toContain("folders/copy1");
+    // What came in after Mark done isn't part of the version, nor is a link that was left out.
+    expect(html(118, read([], [pasted({ filesCopied: 120, filesLate: 2 })]))).toContain("· 118");
+    expect(html(1, read([file(1)], [pasted({ state: "left_out" })]))).not.toContain("Shoot day");
+  });
+
+  it("many files beside it fold as before, with the link among the five", () => {
+    const out = html(
+      132,
+      read(
+        Array.from({ length: 14 }, (_, i) => file(i)),
+        [pasted()],
+      ),
+    );
+    expect(times(out, "<li")).toBe(6);
+    expect(out).toContain("Shoot day 1");
+    expect(out).toContain("Show all 132");
   });
 });

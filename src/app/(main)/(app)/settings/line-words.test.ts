@@ -17,6 +17,7 @@ const DRIVE_ON = {
   apps: { main: app, personal: null },
   connectWith: { app: "main" as const, client: app },
   personalFaults: [],
+  apiKey: null,
 };
 const TB = 1024 ** 4;
 

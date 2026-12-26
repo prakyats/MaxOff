@@ -1,6 +1,13 @@
 "use client";
 
-import { ExternalLinkIcon, LinkIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
+import {
+  ExternalLinkIcon,
+  FolderInputIcon,
+  LinkIcon,
+  PlusIcon,
+  UploadIcon,
+  XIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, type RefObject, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -8,14 +15,16 @@ import { toast } from "sonner";
 import { sizeWords } from "@/core/lib/size-words";
 import { cn } from "@/core/lib/utils";
 import type { MemberRole } from "@/core/permissions";
-import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
+import { NETWORK_ERROR_MESSAGE, thrownMessage } from "@/core/ui/action/network-error";
 import { QuietRow, WorkingRow } from "@/core/ui/composites/quiet-row";
 import { ICONS } from "@/core/ui/icons";
 import { AfterPage } from "@/core/ui/lazy/after-page";
 import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
-import type { LinkFiles, ListedFile, ReceivedByLink } from "@/modules/handin";
+import type { LinkFiles, ListedFile, ListedLink, ReceivedByLink } from "@/modules/handin";
+import { DriveLinkRows } from "@/modules/handin/components/drive-link-rows";
 import { FileRows } from "@/modules/handin/components/file-rows";
+import { useDriveLinks } from "@/modules/handin/components/use-drive-links";
 import { type Files, useDriveCheck, useFiles } from "@/modules/handin/components/use-files";
 import type { UploadCard } from "@/modules/uploads";
 import { useTakesSolid } from "@/modules/tasks/components/task-view";
@@ -23,9 +32,10 @@ import { LinkRow, SenderRows } from "@/modules/uploads/components/link-rows";
 import { useUploadLink } from "@/modules/uploads/components/use-upload-link";
 
 import { useDrop } from "./uploads-drop";
-import { type Asking, LeaveQuestion, StopQuestion } from "./uploads-questions";
+import type { Asking } from "./uploads-questions";
 import type { Step } from "./uploads-window";
 import {
+  countWays,
   emptyWords,
   filesWords,
   type Held,
@@ -46,6 +56,8 @@ export type EarlierVersion = {
   /** Why it was handed in late. */
   late: ReactNode;
   files: ListedFile[];
+  /** Its pasted Google Drive links. */
+  pasted: ListedLink[];
   link: LinkFiles | null;
   /** How many came by the upload link, for the Crew: the number and nothing else. */
   received: number | null;
@@ -72,6 +84,12 @@ export type UploadsCardProps = {
   version: number | null;
   /** The version in view, its left-out files too; what came by the upload link is in `link`. */
   files: ListedFile[];
+  /** The Google Drive links pasted into it, the left-out ones too. */
+  pasted: ListedLink[];
+  /** What this page's own parts say of them (`standing`): the card has it read again once that is no longer so. */
+  says: string;
+  /** The studio's Google Drive is connected: links are copied. */
+  connected: boolean;
   handedIn: string | null;
   /** Handed in, should it hold no files: "Handed in with a note only.", and who and when. */
   without: { words: string; by: string | null } | null;
@@ -123,6 +141,7 @@ const onServer = () => false;
 
 const loadWindow = () => import("./uploads-window").then((module) => module.UploadsWindow);
 const loadPanel = () => import("./uploads-panel").then((module) => module.UploadsPanel);
+const loadQuestions = () => import("./uploads-questions").then((module) => module.UploadsQuestions);
 
 /**
  * v5.5: a task's one **Uploads** place (approved by the owner, 22 Dec 2026), calm and different for each
@@ -161,8 +180,20 @@ export function UploadsCard(props: UploadsCardProps) {
     })),
     root,
   });
+  const drive = useDriveLinks({
+    taskId,
+    version: props.inView,
+    onBehalfOf: props.onBehalfOf,
+    listed: props.pasted,
+    says: props.says,
+    connected: props.connected,
+    mayPaste: ways.drive,
+    root,
+  });
   const [panel, setPanel] = useState(false);
   const [choosing, setChoosing] = useState<Step | null>(null);
+  /** The pasted link the window opens at. */
+  const [pastedId, setPastedId] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
   const droppedAt = useRef(Number.NEGATIVE_INFINITY);
   const dragging = useDrop(ways.files, files.add);
@@ -177,20 +208,30 @@ export function UploadsCard(props: UploadsCardProps) {
   /** There is a link, and it opens for nobody: said until a new one takes its place. */
   const oldKey = open && link.oldKey;
   /** Only the upload link: it has its own row, and no Add more. */
-  const linkOnly = ways.link && !ways.files;
-  const leftOut = props.files.filter((file) => file.state === "left_out");
+  const linkOnly = ways.link && !ways.files && !ways.drive;
+  const several = countWays(ways) > 1;
   /** Another row leads to the panel, where they are too. */
-  const opens = files.rows.length + link.senders.length + earlier.length > 0 || received !== null;
+  const opens =
+    files.rows.length + drive.rows.length + link.senders.length + earlier.length > 0 ||
+    received !== null;
   /** Of the left out, those the card itself still speaks of: a version handed in says what went with it. */
-  const outRow = open || !opens || leftOut.some((file) => file.canRetry) ? leftOut.length : 0;
+  const outRow =
+    open || !opens || [...files.leftOut.files, ...drive.leftOut].some((one) => one.canRetry)
+      ? files.leftOut.count + drive.leftOut.length
+      : 0;
   // A file that came after the hand-in is listed, not counted.
   const inDrive = files.rows.filter((row) => row.status === "in" && !row.afterHandin);
   const byLink = props.link?.handedIn ?? {
     files: link.senders.reduce((sum, one) => sum + one.filesDone, 0),
     bytes: link.senders.reduce((sum, one) => sum + one.bytesDone, 0),
   };
-  const count = inDrive.length + byLink.files;
-  const bytes = inDrive.reduce((sum, row) => sum + row.size, 0) + byLink.bytes;
+  const copied = drive.rows.filter((link) => !link.missing);
+  const fromDrive = copied.reduce((sum, link) => sum + link.filesCopied - link.filesLate, 0);
+  const count = inDrive.length + byLink.files + fromDrive;
+  const bytes =
+    inDrive.reduce((sum, row) => sum + row.size, 0) +
+    byLink.bytes +
+    copied.reduce((sum, link) => sum + link.bytesCopied - link.bytesLate, 0);
   // "66 files · 71.5 GB", its size written as the rows under it write theirs.
   const total =
     count === 0
@@ -206,7 +247,7 @@ export function UploadsCard(props: UploadsCardProps) {
     type: "button",
     ref: markLive,
     "data-slot": "uploads-button",
-    ...(ways.link ? { "data-hold-tap": "uploads" } : { disabled: !onThisDevice }),
+    ...(ways.files && !several ? { disabled: !onThisDevice } : { "data-hold-tap": "uploads" }),
   } as const;
   /** A window whose code never came: said, and the next tap asks for it again. */
   const lost = (close: () => void) => {
@@ -218,31 +259,52 @@ export function UploadsCard(props: UploadsCardProps) {
   const pickFolder = () => folderInput.current?.click();
   /** A choice is asked; one way starts at once. */
   const start = () => {
-    if (ways.files && ways.link) return setChoosing("choice");
+    if (several) return setChoosing("choice");
     if (ways.files) return pickFiles();
+    if (ways.drive) return openPaste(null);
     setChoosing("link");
     if (!link.live) link.making.run();
+  };
+  /** The window at a link that was pasted and waits for "copy it"; null: at the empty box. */
+  const openPaste = (id: string | null) => {
+    setPastedId(id);
+    setChoosing("drive");
   };
   const copy = async () => {
     // The browser refused: the window has the address, to copy by hand.
     if ((await link.copy()) === "shown") setChoosing("link");
   };
+  /**
+   * Nothing of it is in Drive: it just goes, and the list moves up. A double tap's second lands on the next
+   * row's ✕, which nobody meant; a link's row goes with the answer, so the guard begins again then.
+   */
+  const dropOnce = (drop: () => Promise<unknown>) => {
+    const now = performance.now();
+    if (now - droppedAt.current < DOUBLE_TAP_MS) return;
+    droppedAt.current = now;
+    drop().then(
+      () => {
+        droppedAt.current = performance.now();
+      },
+      (error: unknown) => toast.error(thrownMessage(error)),
+    );
+  };
   const leave = (row: Files["rows"][number]) => {
-    if (row.id === null) {
-      // Nothing of it was sent: it just goes, and the list moves up. A double tap's second lands on the
-      // next file's ✕, which nobody meant.
-      const now = performance.now();
-      if (now - droppedAt.current < DOUBLE_TAP_MS) return;
-      droppedAt.current = now;
-      return void files.leaveOut(row.key);
-    }
+    if (row.id === null) return dropOnce(() => files.leaveOut(row.key));
     setAsking({ kind: "leave", key: row.key, name: row.name, coming: row.status !== "in" });
+  };
+  const leaveLink = (one: ListedLink) => {
+    if (one.started) return setAsking({ kind: "leave-link", link: one });
+    dropOnce(async () => {
+      const { started } = await drive.leaveOut(one);
+      if (started) setAsking({ kind: "leave-link", link: started });
+    });
   };
   const stop = () => setAsking({ kind: "stop", tell: link.senders.length > 0 ? tell : null });
 
   const empty =
     files.rows.length === 0 &&
-    !files.leaving &&
+    drive.rows.length === 0 &&
     outRow === 0 &&
     link.senders.length === 0 &&
     !link.stoppedHere &&
@@ -251,10 +313,13 @@ export function UploadsCard(props: UploadsCardProps) {
     !linkFailed &&
     received === null &&
     earlier.length === 0;
-  const windowed = ways.link || live;
+
+  // Also at a link of theirs that can't be copied, when it was the tenth and there is no way to paste another.
+  const windowed = ways.link || ways.drive || live || drive.rows.some((one) => one.canLeaveOut);
   // What was open goes with what it was about, and never comes back by itself with the next file or link.
   if (empty && panel) setPanel(false);
   if (!windowed && choosing !== null) setChoosing(null);
+  if (!open && asking !== null) setAsking(null);
 
   return (
     <section
@@ -279,9 +344,9 @@ export function UploadsCard(props: UploadsCardProps) {
           <span className="text-sm" data-slot={held ? "uploads-held" : undefined}>
             {held ? <HeldLine held={held} /> : emptyWords(ways)}
           </span>
-          {held || !(ways.files || ways.link) ? null : (
+          {held || countWays(ways) === 0 ? null : (
             <span className="flex min-w-0 items-center gap-4 max-md:contents">
-              {ways.files && !ways.link ? (
+              {ways.files && !several ? (
                 <PickFolder disabled={!onThisDevice} onClick={pickFolder} />
               ) : null}
               <Button
@@ -290,8 +355,20 @@ export function UploadsCard(props: UploadsCardProps) {
                 className="h-11 max-md:w-full md:h-(--button-h)"
                 onClick={start}
               >
-                {linkOnly ? <LinkIcon aria-hidden /> : <UploadIcon aria-hidden />}
-                {linkOnly ? "Create an upload link" : ways.link ? "Uploads" : "Upload files"}
+                {linkOnly ? (
+                  <LinkIcon aria-hidden />
+                ) : ways.files || several ? (
+                  <UploadIcon aria-hidden />
+                ) : (
+                  <FolderInputIcon aria-hidden />
+                )}
+                {several
+                  ? "Uploads"
+                  : linkOnly
+                    ? "Create an upload link"
+                    : ways.files
+                      ? "Upload files"
+                      : "Paste a Drive link"}
               </Button>
             </span>
           )}
@@ -301,12 +378,12 @@ export function UploadsCard(props: UploadsCardProps) {
           <Head
             version={props.version}
             folder={props.folder}
-            short={props.version !== null && ways.files}
+            short={props.version !== null && (ways.files || ways.drive)}
           >
-            {ways.files && !ways.link ? (
+            {ways.files && !several ? (
               <PickFolder disabled={!onThisDevice} onClick={pickFolder} />
             ) : null}
-            {ways.files ? (
+            {ways.files || ways.drive ? (
               <Button
                 {...opener}
                 variant="secondary"
@@ -319,7 +396,10 @@ export function UploadsCard(props: UploadsCardProps) {
             ) : null}
           </Head>
           {props.asked}
-          {props.without !== null && count === 0 && files.rows.length === 0 && received === null ? (
+          {props.without !== null &&
+          count === 0 &&
+          files.rows.length + drive.rows.length === 0 &&
+          received === null ? (
             <p data-slot="uploads-none" className="text-muted-foreground px-4 pb-2 text-sm">
               <span>{props.without.words}</span> <span>{props.without.by}</span>
             </p>
@@ -333,6 +413,14 @@ export function UploadsCard(props: UploadsCardProps) {
               onOpen={openPanel}
               onLeave={leave}
               onAgain={(row) => files.again([row.key])}
+            />
+            <DriveLinkRows
+              links={drive}
+              owner={owner}
+              full={props.full}
+              onOpen={openPanel}
+              onCopy={(one) => openPaste(one.id)}
+              onLeave={leaveLink}
             />
             {/* Once somebody sends their rows say it, and Add more copies the link. */}
             {live && (link.senders.length === 0 || linkOnly) ? (
@@ -452,7 +540,11 @@ export function UploadsCard(props: UploadsCardProps) {
           props={{
             at: choosing,
             onClose: () => setChoosing(null),
+            ways,
             link,
+            drive,
+            pasted: pastedId,
+            owner,
             cantOpen: props.crewCantOpen,
             corrected: props.corrected,
             onFiles: pickFiles,
@@ -470,7 +562,8 @@ export function UploadsCard(props: UploadsCardProps) {
             onOpenChange: setPanel,
             total,
             files,
-            leftOut,
+            drive,
+            leftOut: files.leftOut.files,
             handedIn: props.handedIn,
             cameBack: props.cameBack,
             earlier,
@@ -482,17 +575,27 @@ export function UploadsCard(props: UploadsCardProps) {
             viewerName: props.viewerName,
             stopTells: link.senders.length > 0 ? tell : null,
             onLeave: leave,
+            onCopyLink: (one: ListedLink) => openPaste(one.id),
+            onLeaveLink: leaveLink,
             onStop: stop,
           }}
         />
       )}
-      <LeaveQuestion asking={asking} onClose={() => setAsking(null)} onLeave={files.leaveOut} />
-      <StopQuestion
-        asking={asking}
-        coming={link.stillUploading}
-        onClose={() => setAsking(null)}
-        onStop={link.stop}
-      />
+      {open ? (
+        <AfterPage
+          load={loadQuestions}
+          wanted={asking !== null}
+          onLost={() => lost(() => setAsking(null))}
+          props={{
+            asking,
+            coming: link.stillUploading,
+            onClose: () => setAsking(null),
+            onLeave: files.leaveOut,
+            onLeaveLink: async (one: ListedLink) => (await drive.leaveOut(one)).done,
+            onStop: link.stop,
+          }}
+        />
+      ) : null}
     </section>
   );
 }

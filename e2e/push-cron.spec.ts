@@ -328,3 +328,35 @@ test.describe("the Owner's morning message (digest_daily)", () => {
     expect(await deliveries()).toHaveLength(1);
   });
 });
+
+test.describe("a timer that stops (v5.5, WORKFLOWS §8)", () => {
+  type Run = { ran_at: string | null; reported_at: string | null };
+  const pushJob = async () =>
+    (await serviceSelect<Run>("job_runs?job=eq.push_dispatch&select=ran_at,reported_at"))[0]!;
+
+  test("the health check finds it, once an outage; the job's next run ends it", async ({
+    request,
+  }) => {
+    const before = systemClock().getTime();
+    await runDispatch(request);
+    const running = await pushJob();
+    expect(Date.parse(running.ran_at!)).toBeGreaterThanOrEqual(before - 1_000);
+    expect(running.reported_at).toBeNull();
+
+    // Nobody has called it for twenty minutes.
+    await serviceUpdate("job_runs?job=eq.push_dispatch", {
+      ran_at: new Date(before - 20 * 60_000).toISOString(),
+    });
+    const healthy = async () => {
+      const response = await request.get("/api/health");
+      expect(await response.text()).toBe("ok");
+    };
+    await healthy();
+    await expect.poll(async () => (await pushJob()).reported_at).not.toBeNull();
+    const told = (await pushJob()).reported_at;
+    await healthy();
+    await runDispatch(request);
+    await expect.poll(async () => (await pushJob()).reported_at).toBeNull();
+    expect(told).not.toBeNull();
+  });
+});

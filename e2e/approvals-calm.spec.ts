@@ -21,6 +21,7 @@ import {
 } from "./calm-day";
 import { expect, test } from "./fixtures";
 import {
+  animationsSettled,
   approvalRowOf,
   expectNoHorizontalScroll,
   hydrated,
@@ -416,16 +417,83 @@ test("a task's panel lists the hand-in's files by name, on Approvals and from To
   });
 
   // No signal for the files alone: the panel says so, the decision still works, Try again reads them.
-  await page.route("**/api/handin/versions**", (route) => route.abort("connectionreset"));
+  // The route stays when the signal is back: taken away, it can hold a request that is just leaving (`must-know.md`).
+  let signal = false;
+  await page.route("**/api/handin/versions**", (route) =>
+    signal ? route.fallback() : route.abort("connectionreset"),
+  );
   await openApprovals(page, info);
   await open(row()).click();
   const lost = reviewSheet(page).getByRole("alert");
   await expect(lost).toHaveText("Couldn't load the files.");
   await expect(reviewSheet(page).locator('[data-slot="review-approve"]')).toBeEnabled();
-  await page.unroute("**/api/handin/versions**");
+  signal = true;
   await reviewSheet(page).getByRole("button", { name: "Try again" }).click();
   await shows();
   await expect(lost).toHaveCount(0);
+  await clearApprovals();
+});
+
+test("a pasted Drive link is one line in that panel, on Approvals and from Today", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  const task = await makeTask("portraits at the library", [ids.anika], at(3, "18:00"));
+  await handedIn(info, task, "anika", "All of day one.");
+  await files(task, ids.anika, ["Contact sheet.pdf"]);
+  const [version] = await serviceSelect<{ id: string }>(
+    `task_submissions?task_id=eq.${task}&select=id`,
+  );
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  const now = systemClock().toISOString();
+  await serviceInsert("drive_links", {
+    org_id: org!.id,
+    task_id: task,
+    version: 1,
+    submission_id: version!.id,
+    pasted_by: ids.anika,
+    source_id: `panel-link-${task}`,
+    kind: "folder",
+    name: "Shoot day 1",
+    state: "partly",
+    started_at: now,
+    started_by: ids.anika,
+    done_at: now,
+    account_sub: "e2e-account",
+    drive_id: "e2e-shoot-day-1",
+    drive_name: "v1 - Shoot day 1",
+    files_total: 121,
+    files_copied: 118,
+    files_refused: 3,
+    files_handed_in: 118,
+    next_at: null,
+  });
+
+  const shows = async () => {
+    const sheet = reviewSheet(page);
+    await expect(sheet).toContainText("Files · 119");
+    const line = sheet.getByRole("link", { name: "Shoot day 1" });
+    await expect(line).toContainText("118 files · 3 not copied");
+    await expect(line).toHaveAttribute(
+      "href",
+      "https://drive.google.com/drive/folders/e2e-shoot-day-1",
+    );
+    await expect(sheet.getByRole("link", { name: "Contact sheet.pdf" })).toBeVisible();
+    await animationsSettled(page);
+    await expectNoHorizontalScroll(page);
+  };
+  const open = (row: Locator) => row.locator('[data-slot="approval-row-open"]');
+  await openApprovals(page, info);
+  await tapAndBack(
+    page,
+    open(rowsOf(page, "tasks").filter({ hasText: "portraits at the library" })),
+    { sheet: reviewSheet(page), shows },
+  );
+  await openToday(page, info);
+  await tapAndBack(page, open(approvalRow(page, "portraits at the library")), {
+    sheet: reviewSheet(page),
+    shows,
+  });
   await clearApprovals();
 });
 

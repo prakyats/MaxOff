@@ -1058,7 +1058,17 @@ test.describe("adding files (fake Google)", () => {
     await expect(page.locator("html")).toHaveAttribute("data-live", "on", { timeout: 20_000 });
     await addFiles(page, [{ name: "shared.jpg", bytes: 1250 }]);
     await inDrive(page, "shared.jpg");
+    // The number comes with the tap, however long the page takes to read itself again.
+    let answer = () => {};
+    const slow = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(`**/tasks/${taskId}*`, async (route) => {
+      const headers = route.request().headers();
+      if (headers.rsc && !headers["next-router-prefetch"]) await slow;
+      await route.fallback();
+    });
     await leaveOut(page, "shared.jpg");
+    await expect(leftOutRow(page)).toHaveText("1 left out");
+    answer();
     await expect(leftOutRow(page)).toHaveText("1 left out");
 
     const other = await context.newPage();
@@ -1761,6 +1771,40 @@ test.describe("adding files (fake Google)", () => {
     await expect
       .poll(async () => (await states(taskId)).sort())
       .toEqual(["again.jpg done", "again.jpg left_out", "stays-out.jpg left_out"]);
+  });
+
+  test("left out on another device before MaxOff's answer is here: it stays out, however often it is asked again", async ({
+    page,
+  }, info) => {
+    test.skip(!wide(page), "once, at 1280: the same calls at every width");
+    const { taskId, foot } = await openLimited(page, info, "elsewhere first");
+    let answer!: () => void;
+    const slow = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/handin/start", async (route) => {
+      const response = await route.fetch();
+      await slow;
+      await route.fulfill({ response });
+    });
+    await addFiles(page, [{ name: "stays-out.jpg", bytes: 1600 }]);
+    await expect.poll(async () => (await recorded(taskId)).length).toBe(1);
+    const [known] = await recorded(taskId);
+    await rpcAs(staff.email, staff.password, "handin_file_left_out", { p_file_id: known!.id });
+
+    await page.clock.fastForward("00:31");
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(leftOutRow(page)).toHaveText("1 left out");
+    answer();
+    await expect(place(page).locator('[data-slot="uploads-file"]')).toHaveCount(0);
+    await expect(foot).toHaveCount(0);
+    // Asked again after 20 seconds without an answer, it didn't become a new file.
+    expect(await states(taskId)).toEqual(["stays-out.jpg left_out"]);
+
+    // Whoever wants it after all picks it again: that is a new file.
+    await addFiles(page, [{ name: "stays-out.jpg", bytes: 1600 }]);
+    await expect(fileRow(page, "stays-out.jpg")).toContainText("Waiting");
+    await expect
+      .poll(async () => (await states(taskId)).sort())
+      .toEqual(["stays-out.jpg left_out", "stays-out.jpg uploading"]);
   });
 
   test("left out as it asks Google once more after a wait: it stays out", async ({

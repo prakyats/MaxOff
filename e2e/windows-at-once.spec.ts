@@ -403,21 +403,26 @@ test("a window whose code can't be had says so on the page, as before", async ({
   const taskId = await task(`At once lost ${info.project.name}`);
   const more = page.getByRole("button", { name: "Task actions" });
   const line = page.getByRole("menuitem", { name: "Add a stage" });
-  const lost = "**/_next/static/chunks/**";
+  // One route for the whole test, with a switch inside: other parts are on their way when the code is back, and
+  // taking the route away can hold one of them for ever (`must-know.md`).
+  let lost = false;
+  await page.route("**/_next/static/chunks/**", (route) =>
+    lost ? route.abort() : route.fallback(),
+  );
   // Lost while the ⋯ asked for it, and back by the tap: the tap asks again.
   await open(page, `/tasks/${taskId}`);
-  await page.route(lost, (route) => route.abort());
+  lost = true;
   await more.click();
   await expect(line).toBeVisible();
-  await page.unroute(lost);
+  lost = false;
   await line.click();
   await expect(page.getByRole("dialog", { name: "Add a stage" })).toBeVisible();
   // Lost for good.
   await open(page, `/tasks/${taskId}`);
-  await page.route(lost, (route) => route.abort());
+  lost = true;
   await more.click();
   await line.click();
   await expect(page.getByRole("button", { name: "Reload" }).first()).toBeVisible();
-  await page.unroute(lost);
+  lost = false;
   await cancel(taskId);
 });

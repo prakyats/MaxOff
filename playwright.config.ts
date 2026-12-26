@@ -46,7 +46,7 @@ const OWNER_BULK_SPECS = /owner-bulk\.spec\.ts$/;
 // Owner's Today to itself, and the hours on for a late start; the calm Tasks (tasks-calm.spec.ts) does
 // the same on Tasks, whose first screen lists the Owner's fifteen soonest.
 const WORKING_HOURS_SPECS =
-  /(working-hours|today-routine|today-calm|approvals-calm|tasks-calm|drive-settings|uploads-card|upload-page|upload-flows|handin|two-step)\.spec\.ts$/;
+  /(working-hours|today-routine|today-calm|approvals-calm|tasks-calm|drive-settings|uploads-card|upload-page|upload-flows|handin|paste-link|two-step)\.spec\.ts$/;
 /**
  * v7.0 unit 2: the core flows at Slow 4G and CPU ×4 (`slow-4g.spec.ts`), Chromium only (the
  * throttling is the DevTools Protocol's), at 375 px, in a project of its own with its own budget.
@@ -59,7 +59,8 @@ const NOTHING_LOST_SPECS = /z-nothing-lost\.spec\.ts$/;
 // The push and email dispatch through the cron route (owner decision 29): the dispatcher is
 // organisation-wide and push-quiet moves the organisation's quiet hours, so these run serially,
 // one worker, after everything else, owning the queue (push-shared.ts `ownTheDispatchQueue`).
-const PUSH_CRON_SPECS = /push-(cron|quiet)\.spec\.ts$/;
+// v5.5: the copier of pasted Drive links is a cron route too, and sets the organisation's one Drive connection.
+const PUSH_CRON_SPECS = /(push-(cron|quiet)|drive-copy)\.spec\.ts$/;
 const LAUNCH_SPECS = /launch\.spec\.ts$/;
 const MOTION_SPECS = /motion\.spec\.ts$/;
 const REFRESH_SPECS = /refresh\.spec\.ts$/;
@@ -483,6 +484,8 @@ export default defineConfig({
         DRIVE_TOKEN_KEY: E2E_DRIVE_TOKEN_KEY,
         // The upload link (v4.5): a throwaway key, so Get upload link works; no link reaches Google.
         GOOGLE_API_ORIGIN_FOR_TESTS: FAKE_GOOGLE_URL,
+        // v5.5: looks at a pasted Drive link as a stranger (the fake Google takes any key).
+        GOOGLE_DRIVE_API_KEY: "e2e-only-google-drive-api-key",
         UPLOAD_LINK_KEY: "ZTJlLW9ubHktdXBsb2FkLWxpbmsta2V5LTMyYnl0ZXM=",
       },
     },

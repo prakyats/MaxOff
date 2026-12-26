@@ -1199,6 +1199,37 @@ describe("a chunk on its way (review 3, BS2, BS3)", () => {
     expect(holdsFile(h.sessionOf(), size)).toBe(true);
   });
 
+  it.each([
+    ["a task's own file says every four minutes how much has left the device", true],
+    ["the upload link's page tells only what Google has confirmed", false],
+  ])("on a very slow line %s", async (_, askAgain) => {
+    let sendTo: typeof fetch | null = null;
+    let tick: (ms: number) => void = () => undefined;
+    const tenth = Math.floor(KIB256 / 10);
+    const sendChunk: EngineOptions["sendChunk"] = async (url, request, onSent) => {
+      // A tenth of the one piece every two minutes: twenty minutes for all of it.
+      for (let n = 1; request.body && n <= 10; n += 1) {
+        tick(120_000);
+        onSent(n === 10 ? KIB256 : tenth * n);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      return sendTo!(url, {
+        method: "PUT",
+        headers: { "content-range": request.contentRange },
+        body: request.body,
+        signal: request.signal,
+      });
+    };
+    const h = harness({ sendChunk, askAgain });
+    sendTo = h.google.fetch;
+    tick = h.tick;
+    h.engine.add([itemOf("a", KIB256)]);
+    await until(() => h.reports.some((event) => event.kind === "done"));
+    const told = h.reports.flatMap((event) => (event.kind === "progress" ? [event.sent] : []));
+    // That all of it is there is Google's to say.
+    expect(told).toEqual(askAgain ? [2 * tenth, 4 * tenth, 6 * tenth, 8 * tenth, KIB256 - 1] : []);
+  });
+
   it("gives up a chunk that sends nothing for a minute, asks Google, and sends it again", async () => {
     let sendTo: typeof fetch | null = null;
     let stalls = 1;

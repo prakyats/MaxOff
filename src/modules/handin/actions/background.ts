@@ -27,9 +27,10 @@ const whose = { viewerId: z.uuid().optional() };
  * the same browser, and the next person's session must never add, finish or leave out these: the caller
  * waits for their own (`adding-engine.ts`).
  */
-async function assertTheirs(viewerId: string | undefined): Promise<void> {
+async function assertTheirs(viewerId: string | undefined): Promise<string> {
   const member = await assertPermission("tasks.work");
   if (viewerId !== undefined && viewerId !== member.id) throw new AppError(OTHER_PERSON);
+  return member.id;
 }
 
 const startSchema = z.object({
@@ -43,6 +44,8 @@ const startSchema = z.object({
   sessionGone: z.boolean().optional(),
   /** The file this page is carrying on with, once it knows it. */
   fileId: z.uuid().optional(),
+  /** Asked before for the same pick, so long ago, and no answer came. */
+  askedMsAgo: z.number().int().min(0).optional(),
 });
 
 const progressSchema = z.object({
@@ -88,13 +91,15 @@ export async function readHandinVersions(input: unknown): Promise<repo.HandinRea
 
 /** `POST /api/handin/start`: one chosen file. */
 export async function startHandinFile(input: unknown): Promise<repo.StartAnswer> {
-  const { viewerId, ...data } = startSchema.parse(input);
-  await assertTheirs(viewerId);
+  const { viewerId, askedMsAgo, ...data } = startSchema.parse(input);
+  const memberId = await assertTheirs(viewerId);
   // A name that can't be saved (v7.5): its row says so, before the database is asked.
   if (!canBeSaved(data.name) || !canBeSaved(data.relativePath)) {
     return { kind: "refused", refused: "bad_name" };
   }
-  return repo.startFile(data);
+  return repo.startFile(
+    askedMsAgo === undefined ? data : { ...data, askedBefore: { memberId, msAgo: askedMsAgo } },
+  );
 }
 
 /** `POST /api/handin/progress`. */

@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 
-import { DetailRow, OpenElsewhere, RowTile, WholeName } from "@/core/ui/composites/quiet-row";
+import { DetailRow, RowTile } from "@/core/ui/composites/detail-row";
+import { OpenElsewhere, WholeName } from "@/core/ui/composites/quiet-row";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { Button } from "@/core/ui/primitives/button";
 

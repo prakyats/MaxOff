@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from "react";
 
 import type { ResultError } from "@/core/errors/result";
+import { isLateNow } from "@/core/lib/one-truth";
 import { systemClock } from "@/core/time";
 import { ActionStatus } from "@/core/ui/action/action-status";
 import { useAction } from "@/core/ui/action/use-action";
@@ -34,6 +35,7 @@ export function DoneDialog({
   onOpenChange,
   taskId,
   dueAt,
+  judgedAt = null,
   onBehalfOf,
   forName,
   completes = false,
@@ -45,6 +47,8 @@ export function DoneDialog({
   onOpenChange: (open: boolean) => void;
   taskId: string;
   dueAt: string;
+  /** With a pasted Drive link in the version: when it was all there (WORKFLOWS §5D). */
+  judgedAt?: string | null;
   onBehalfOf: string | null;
   forName: string | null;
   /** The Owner's own task (6b.2): Done completes it, with no check or approval. */
@@ -68,7 +72,7 @@ export function DoneDialog({
   const [formError, setFormError] = useState<ResultError | null>(null);
   // Read when the dialog renders: the deadline may pass while it is open, and the function
   // decides at the moment it runs (REASON_REQUIRED then shows under the field).
-  const late = systemClock().getTime() > Date.parse(dueAt) || errors.lateReason !== undefined;
+  const late = isLateNow({ dueAt, judgedAt }, systemClock()) || errors.lateReason !== undefined;
   // The inputs are read when it runs, so a Retry sends what is in the fields now.
   const action = useAction(
     async () => {

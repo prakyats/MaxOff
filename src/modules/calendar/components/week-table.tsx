@@ -97,7 +97,7 @@ export function WeekTable({
           <tbody className="divide-border divide-y">
             {days.map((day) => {
               const crew = crewOf(day.date);
-              const cell = weekEvents({ ...day, due: dueNames(day) });
+              const cell = weekEvents({ ...day, due: dueNames(day, today) });
               // A day off with nobody booked or away: nothing to say about the Crew.
               const quiet =
                 cell.off !== null &&

@@ -155,6 +155,11 @@ const STALL_MS = 60_000;
 const FLOOR_BYTES_PER_S = 16 * 1024;
 /** The screen hears of bytes in flight at most this often, per file (BS3). */
 const IN_FLIGHT_EVERY_MS = 250;
+/**
+ * And the server of a task's own file this often while a piece isn't in yet: on a very slow line a piece takes longer
+ * than the 15 minutes after which a file nothing moves is called stuck.
+ */
+const STILL_GOING_EVERY_MS = 4 * 60_000;
 
 /**
  * Whether one byte of the file can still be read at `at` (or at 0). A file moved, deleted or still
@@ -339,6 +344,18 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
       sent: entry.sent,
       total: entry.item.file.size,
     });
+  }
+
+  /** What has left the device of a piece Google hasn't confirmed yet; it was begun at `since`. */
+  function reportStillGoing(entry: Entry, inFlight: number, since: number): void {
+    if (!options.askAgain || !entry.session) return;
+    const at = now();
+    if (at - Math.max(entry.lastReportAt ?? 0, since) < STILL_GOING_EVERY_MS) return;
+    entry.lastReportAt = at;
+    const total = entry.item.file.size;
+    // Never the whole file: that is Google's to say.
+    const sent = Math.min(entry.sent + inFlight, total - 1);
+    deliver(entry, { kind: "progress", fileId: entry.session.fileId, sent, total });
   }
 
   function fail(entry: Entry, reason: string, canRetry: boolean): void {
@@ -567,6 +584,7 @@ export function createUploadEngine(options: EngineOptions): UploadEngine {
               total,
               inFlight: Math.min(bytes, end - start),
             });
+            reportStillGoing(entry, Math.min(bytes, end - start), began);
           },
         );
         // Meanwhile the same bytes are read and hashed, so the line never waits on the MD5. If

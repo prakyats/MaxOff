@@ -7,7 +7,7 @@ import { cn } from "@/core/lib/utils";
 import { OverlayLink } from "@/core/ui/composites/overlay-link";
 import { formatTime, type ISODate } from "@/core/time";
 
-import type { CalendarDay, DueItem } from "../domain/calendar";
+import { type CalendarDay, type DueItem, dueLate } from "../domain/calendar";
 import { type DayLine, wholeNames, wholeTime } from "../domain/crew";
 import { DoneTick, HeldWord, TypeDot } from "./calendar-chip";
 import { eventLink } from "./day-detail";
@@ -125,7 +125,7 @@ export function DayLines({
   const row = cn(FOCUS, LINE, short && "min-h-12 py-1.5");
   const events = lines.flatMap((line) => (line.event ? [{ line, event: line.event }] : []));
   if (events.length + day.due.length === 0) return null;
-  const late = (item: DueItem) => day.date < today && !item.held;
+  const late = (item: DueItem) => dueLate(item, day.date, today);
   return (
     <div className="@container min-w-0">
       <ul

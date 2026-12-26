@@ -19,6 +19,8 @@ export const APP_SCOPE: Record<DriveApp, string> = {
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const tokenUrl = () => `${googleOrigins().oauth}/token`;
 const driveApi = () => `${googleOrigins().api}/drive/v3`;
+/** Drive's API, for a call without an account (a stranger's look at a pasted link, `copy.ts`). */
+export const driveApiUrl = driveApi;
 export const FOLDER_MIME = "application/vnd.google-apps.folder";
 
 export type Fetch = typeof fetch;
@@ -165,7 +167,8 @@ export function refreshAccess(
 /** Google's error body (Drive API v3): `errors[0].reason` names the refusal. */
 export type ErrorBody = { error?: { message?: string; errors?: { reason?: string }[] } };
 
-async function driveCall<T>(
+/** One Drive API call, its answer or a typed refusal. `core/drive` only: it carries the token. */
+export async function driveCall<T>(
   fetchImpl: Fetch,
   accessToken: string,
   path: string,
@@ -252,6 +255,9 @@ export async function renameFolder(
   );
 }
 
+/** A file found in the studio Drive, by its id and size. */
+export type FoundFile = { id: string; size: number | null };
+
 /**
  * The files MaxOff made with this exact name in a folder, not in the trash, with their sizes
  * (`files.list`). v5.0 Leave out (owner's re-walk, 19 Dec 2026): a session Google no longer knows may
@@ -264,7 +270,7 @@ export async function filesNamed(
   fetchImpl: Fetch,
   accessToken: string,
   input: { parentId: string; name: string; mark: string },
-): Promise<{ id: string; size: number | null }[]> {
+): Promise<FoundFile[]> {
   const quote = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
   const query = new URLSearchParams({
     q: `name = '${quote(input.name)}' and '${quote(input.parentId)}' in parents and trashed = false`,

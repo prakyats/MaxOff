@@ -76,7 +76,7 @@ import {
 } from "@/modules/tasks";
 import { TaskActivityList } from "@/modules/tasks/components/task-activity-list";
 import { type BriefFold, TaskBriefText } from "@/modules/tasks/components/task-brief-text";
-import { byFolderAndName, moveRedoneFiles, readHandin } from "@/modules/handin";
+import { byFolderAndName, linkName, moveRedoneFiles, readHandin } from "@/modules/handin";
 import { everyoneSent, readUploadCardForPage } from "@/modules/uploads";
 import { TaskChat } from "@/modules/tasks/components/task-chat";
 import { TaskHoldLine } from "@/modules/tasks/components/task-hold";
@@ -292,14 +292,22 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const latestHandedIn = handinNow?.versions.find((version) => version.handedIn) ?? null;
   const redoChoices =
     actions.review && latestHandedIn
-      ? latestHandedIn.files
-          .filter((file) => file.handedIn && file.state === "done")
-          .sort(byFolderAndName)
-          .map(redoChoice)
+      ? [
+          ...latestHandedIn.files
+            .filter((file) => file.handedIn && file.state === "done")
+            .sort(byFolderAndName)
+            .map(redoChoice),
+          // v5.5: a pasted Drive link is one line, whatever is behind it; its folder moves whole.
+          ...latestHandedIn.driveLinks
+            .filter((link) => link.handedIn)
+            .map((link) => ({ id: link.id, name: link.driveName ?? linkName(link), folder: null })),
+        ]
       : [];
   if (
     handinNow?.versions.some((version) =>
-      version.files.some((file) => file.redoneIn !== null && !file.movedEarlier),
+      [...version.files, ...version.driveLinks].some(
+        (one) => one.redoneIn !== null && !one.movedEarlier,
+      ),
     )
   ) {
     after(() => moveRedoneFiles(task.id).catch(captureException));
@@ -310,6 +318,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     <TaskNextStep
       taskId={task.id}
       dueAt={task.dueAt}
+      // v5.5: with a pasted Drive link in it, late is when it was all there, never how long Google takes.
+      judgedAt={handinNow?.judgedAt ?? null}
       next={next}
       done={actions.done}
       review={actions.review}

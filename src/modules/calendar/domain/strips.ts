@@ -1,6 +1,6 @@
 import { formatIST, compactTime, type ISODate, istDayStart } from "@/core/time";
 
-import { dueCount, type CalendarDay, type EventItem } from "./calendar";
+import { dueCount, dueLate, type CalendarDay, type EventItem } from "./calendar";
 
 /**
  * What a day's box in the month shows (6.4b; Kickoff 6 decision 25 C, **amended by the owner
@@ -159,7 +159,7 @@ export type DueBadge = {
  */
 export function dueBadge(day: CalendarDay, today: ISODate): DueBadge | null {
   // Client items join the count (kickoff 7 decision 21).
-  const count = dueCount(day);
+  const count = dueCount(day, today);
   if (count === 0) return null;
   return day.date < today
     ? { tone: "overdue", count, label: `${count} overdue` }
@@ -232,7 +232,6 @@ export function allStrips(day: CalendarDay, today: ISODate, mode: StripMode = "n
       taskId: event.id,
     });
   }
-  const tone = day.date < today ? "overdue" : "due";
   const badge = mode === "counts" ? dueBadge(day, today) : null;
   if (badge) strips.push({ kind: "tasks", key: "tasks", ...badge });
   for (const due of mode === "counts" ? [] : day.due) {
@@ -240,7 +239,7 @@ export function allStrips(day: CalendarDay, today: ISODate, mode: StripMode = "n
       kind: "due",
       key: `due-${due.id}`,
       label: due.title,
-      tone: due.held === true ? "due" : tone,
+      tone: dueLate(due, day.date, today) ? "overdue" : "due",
       color: due.color,
       ...(due.held === true ? { held: true } : {}),
     });

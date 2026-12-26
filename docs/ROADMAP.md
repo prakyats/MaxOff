@@ -362,6 +362,7 @@ Exit: Staff submit photos and short videos from any device (iPhone included) and
   - **The Admin then sees the company-Drive folder link** to check it. Crew never get company Drive access.
   - **Folder placement:** the owner tells us later.
   - **Kickoff questions:** several links per task, a suggested folder name, quota warnings, a cameraman upload page.
+  - *v5.5 (owner, 22 Dec 2026), built instead of a task type:* "Paste a Drive link" is one of the ways to add files on any task that takes files (WORKFLOWS §5D, ADR-0010 amendment 2026-12-22). Several links a task, the copy checked file by file. **The task doesn't complete itself** (owner: "do nothing, what if that task has other stages to be ticked"): Mark done stays a person's. Branch `phase-v55`, after `uploads-one-place`.
 - [ ] **8.1** [H] Submissions: `submission_items`, resumable uploader (images ≤ 25 MB, video ≤ 100 MB), browser-side JPEG preview generation including **HEIC**, originals stored untouched, `task_submit_version`, reviews tied to a version, RLS + pgTAP
 - [ ] **8.2** [C] Review UI: previews (image, video, PDF), versions timeline, download the original, comment and request changes per version, archive status badges
 - [ ] **8.4a** [C] Link submissions, the pilot half of 8.4 (owner, 2026-09-27): paste a Drive link as a version, basic `https://` validation, stored with the version, the Owner and Admins open it to review. No Drive API access check and no retention job (8.4b, deferred past the launch)
@@ -425,7 +426,9 @@ Exit: everything in PRODUCT §4 **except the items deferred past the launch** is
 Moved out of phases 8–10 to reach a production-ready prototype sooner. Nothing here is dropped; each keeps its original ROADMAP wording.
 - [ ] **8.3** [H] `core/drive`: Google OAuth (Owner-only connect and reconnect, tokens encrypted), folder creation and cache, `files.copy` for links, R2 → Drive upload, `drive_jobs` queue with backoff, link access checks and re-checks, quota checks, Settings screen. pgTAP + unit tests
   - *v4.0 "Drive connected" (18 Nov 2026, branch `phase-v40`):* the OAuth connect, reconnect, disconnect and account switch, encrypted tokens, the folder machinery and cache, the daily quota check and alerts, and Settings → Google Drive are built. Still to come in 8.3: `files.copy`, R2 → Drive upload, the `drive_jobs` queue, and link access checks.
+  - *v5.5 (22 Dec 2026, branch `phase-v55`):* `files.copy` for pasted links, access checks and daily re-checks, Google's day limit and the room left are built (WORKFLOWS §5D). R2 → Drive upload and `drive_jobs` are not needed any more: v4.5 and v5.0 send files straight to Drive, and each way keeps its own state.
 - [ ] **8.4b** [C] The Drive half of link submissions: validate access immediately, "Link is private" flag and notification, automatic re-check, and the `storage_cleanup` retention job for submissions (90/30 days, archived only)
+  - *v5.5:* the access check, "This link is private" with its notice, and the daily re-check are built (WORKFLOWS §5D). The retention job has nothing to do: no submission's files are kept in R2.
 - [ ] **9.6** [C] Activity history: search by person, client, record, action and date
 - [ ] **9.5** [C] Exports: AI-oriented Markdown, CSV (zipped datasets), PDF summary
 - [ ] **10.1** [C] Global search (Ctrl/Cmd + K), filtered by permissions

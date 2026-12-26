@@ -20,13 +20,24 @@ export type {
   UploadWay,
   WaitingFor,
 } from "./domain/choices";
+export {
+  type DriveLink,
+  type DriveLinkProblem,
+  type DriveLinkState,
+  keptLinks,
+  type NotCopied,
+} from "./domain/drive-links";
+export type { ListedLink } from "./domain/drive-rows";
+export { handedInShort } from "./domain/drive-details";
+export { linkName } from "./domain/drive-rows";
+export { standing } from "./domain/page-follows";
 export type { FileState } from "./domain/summary";
+export { leftOutNote } from "./domain/left-out";
 export {
   formatSize,
   handedInSummary,
   NO_FILES,
   handInTag,
-  leftOutNote,
   markDoneBlock,
   versionSummary,
 } from "./domain/summary";

@@ -6,7 +6,7 @@
 -- Neutral names and example.com addresses only.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(281);
+select plan(283);
 
 create temporary table fx (key text primary key, id uuid);
 insert into fx values
@@ -509,20 +509,26 @@ select is(pg_temp.arrives('sound'), 'done', 'another person''s arrives');
 select is(pg_temp.read('crew', 't') -> 'received', '{"files": 2, "more": true}'::jsonb, 'the Crew: two, and more are coming');
 select is(pg_temp.read('crew_k', 't') -> 'received', '{"files": 2, "more": true}'::jsonb, 'a freelancer''s coordinator the same');
 select is(pg_temp.read('adm_l', 't') -> 'received', 'null'::jsonb, 'the client''s Admin may only look: nothing of the link');
+-- A link made with an older key opens for nobody any more: nothing of its is coming (what came stays counted).
+create temp table older_key as select id, token_hash from public.upload_links where id = pg_temp.fx('link1');
+update public.upload_links set token_hash = null where id = pg_temp.fx('link1');
+select is(pg_temp.read('crew', 't') -> 'received', '{"files": 2, "more": false}'::jsonb, 'an older key: the Crew are not told that more are coming');
+select is(pg_temp.read('adm_c', 't') -> 'link_sending', '0'::jsonb, 'and nobody is sending');
+update public.upload_links l set token_hash = o.token_hash from older_key o where l.id = o.id;
 
 -- What each side reads -------------------------------------------------------------------------------------
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.read('crew', 't')) k),
-  array['can_add', 'choices', 'drive', 'link_sending', 'open_version', 'received', 'reviewer', 'task_folder_id', 'task_open',
-        'versions', 'waiting'], 'the read''s own keys');
+  array['can_add', 'choices', 'copying', 'drive', 'judged_at', 'link_sending', 'open_version', 'received', 'reviewer', 'task_folder_id',
+        'task_open', 'versions', 'waiting'], 'the read''s own keys (copying, judged_at: v5.5''s pasted links)');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.version('crew', 't', 1)) k),
-  array['files', 'folder_id', 'handed_in', 'on_behalf_of', 'submission_id', 'submitted_at', 'submitted_by', 'version'],
-  'a version as the Crew read it: nothing about the link');
+  array['drive_links', 'files', 'folder_id', 'handed_in', 'on_behalf_of', 'submission_id', 'submitted_at', 'submitted_by',
+        'version'], 'a version as the Crew read it: nothing about the link');
 select ok(pg_temp.read(w.who, 't')::text !~ '(Sam|Ana|clip|sound|5000|5060|drive-|folder-|parent-)',
   w.label || ': no sender, no file of theirs, no size, no Drive id')
 from (values ('crew', 'the primary owner'), ('crew2', 'Crew on it'), ('crew_k', 'a Crew coordinator'), ('adm_l', 'the client''s Admin')) w(who, label);
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.version('adm_c', 't', 1)) k),
-  array['files', 'folder_id', 'handed_in', 'link', 'on_behalf_of', 'submission_id', 'submitted_at', 'submitted_by', 'version'],
-  'an Admin of the task reads the link''s share');
+  array['drive_links', 'files', 'folder_id', 'handed_in', 'link', 'on_behalf_of', 'submission_id', 'submitted_at', 'submitted_by',
+        'version'], 'an Admin of the task reads the link''s share');
 select is((pg_temp.version('adm_c', 't', 1) -> 'link') - 'rows' - 'senders', '{"files": 2, "bytes": 5060}'::jsonb, 'its count and size');
 select is((select jsonb_agg(s - 'id' order by s ->> 'name') from jsonb_array_elements(pg_temp.version('adm_c', 't', 1) -> 'link' -> 'senders') s),
   '[{"name": "Ana", "files": 1, "bytes": 60}, {"name": "Sam", "files": 1, "bytes": 5000}]'::jsonb, 'who sent what');

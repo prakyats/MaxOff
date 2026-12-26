@@ -172,4 +172,16 @@ describe("Leave out on this device", () => {
     settleLeaving(adding, ["f1"]);
     expect(adding.view.leaving.has("f1")).toBe(false);
   });
+
+  it("from elsewhere, before MaxOff's answer about the file was here: it stops as soon as it is known", () => {
+    const adding = addingFor(whose);
+    pick(adding, "reel.mp4", "clip.mp4");
+    settleLeaving(adding, ["f1"]);
+    expect(setId(adding, keyOf(adding, "reel.mp4"), "f1")).toBe(false);
+    expect(setId(adding, keyOf(adding, "clip.mp4"), "f2")).toBe(true);
+    // Put back meanwhile: the list says so, and it goes on.
+    settleLeaving(adding, []);
+    pick(adding, "later.mp4");
+    expect(setId(adding, keyOf(adding, "later.mp4"), "f1")).toBe(true);
+  });
 });
