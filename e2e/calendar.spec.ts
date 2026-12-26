@@ -4555,3 +4555,82 @@ test.describe("v1.9 W9: a narrowed calendar view is outlined red", () => {
     });
   }
 });
+
+/** The router reads this page again, as a live update or a return to the app does. */
+const readAgain = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh(),
+  );
+
+/** Reads the calendar again; the server answers at once and the answer is held until released. */
+async function holdNextRead(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = 0;
+  let landed = 0;
+  await page.route("**/calendar?*", async (route) => {
+    const headers = route.request().headers();
+    if (headers["rsc"] !== "1" || headers["next-router-prefetch"]) return route.fallback();
+    asked += 1;
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+    landed += 1;
+  });
+  await readAgain(page);
+  await expect.poll(() => asked).toBe(1);
+  return { release: () => release(), landed: () => landed };
+}
+
+/**
+ * 26 Dec 2026: a day tapped while the page is being read again (a live update, a refresh on
+ * return) stays. The answer was asked for before the tap and carries the day chosen before; it
+ * threw the person back to that one, the address already saying the day they had tapped.
+ */
+test.describe("a day chosen while the page is read again", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("stays chosen when the older answer lands", async ({ page }, info) => {
+    const phone = isPhone(info);
+    // Three days of this month in a row, none of them today (today has no date in the address).
+    const start = Number(todayIST().slice(8)) > 14 ? 4 : 20;
+    const day = (step: number) =>
+      `${todayIST().slice(0, 8)}${String(start + step).padStart(2, "0")}`;
+    const choose = async (date: string) => {
+      if (phone) await dayBox(page, date).click();
+      else await page.keyboard.press("ArrowRight");
+    };
+    const stands = (date: string) => expect(detail(page)).toHaveAttribute("data-date", date);
+
+    await page.goto(`/calendar?${phone ? "" : "view=day&"}date=${day(0)}`);
+    await hydrated(page);
+    await calendarReady(page);
+    await choose(day(1));
+    await stands(day(1));
+    await expect(page).toHaveURL(new RegExp(`date=${day(1)}$`));
+
+    const read = await holdNextRead(page);
+    await choose(day(2));
+    await stands(day(2));
+
+    read.release();
+    await expect.poll(read.landed).toBe(1);
+    await expect(page).toHaveURL(new RegExp(`date=${day(2)}$`));
+    await stands(day(2));
+    // The router reads one at a time: once a second read is answered, the first is on the screen.
+    await readAgain(page);
+    await expect.poll(read.landed).toBe(2);
+    await stands(day(2));
+
+    // A link to another day of the month still opens it.
+    await page.evaluate(
+      (href) => {
+        (
+          window as unknown as { next: { router: { push: (href: string) => void } } }
+        ).next.router.push(href);
+      },
+      `/calendar?${phone ? "" : "view=day&"}date=${day(1)}`,
+    );
+    await stands(day(1));
+  });
+});

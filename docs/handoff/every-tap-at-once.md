@@ -13,6 +13,7 @@ read, no new words, no sample (nothing looks different). The guide is unchanged:
 | Of two early taps the last one counts: two links, or a link and then Approve | `pre-hydration.ts` (`startNav`, `letLinkGo`, `dropTap`) | `pre-hydration.test.ts` |
 | A ⋯ whose code comes between the tap and the look for its button | one name on the stand-in and on the real button (`menuStandIn`, `data-hold-tap`), five menus; the theme's two buttons on Me have a name each | `tests/hold-tap.test.ts` (the theme's two names too), `pre-hydration.spec` "the real button has come…" |
 | A click on the bars in the 25 to 75 ms in which a page changes | `soft-motion.ts`, `keepMissed` | `soft-motion-missed-click.spec` |
+| The Calendar's chosen day, while the page is read again: an answer asked for before the tap threw it back (older than v4.30.0; CI run 51876323657, `calendar.spec` "the Owner's move shows…") | `calendar-screen.tsx` (`chosen`, `unwritten`: only while the address and the view are those it was chosen on) | `calendar.spec` "stays chosen when the older answer lands", "a link to another day of the month", at 1280, 375 and 430; "the next week, then a day's row", Crew's "Open day", at 1280 |
 
 ## An early Approve: the conditions, and what holds each
 The Owner said yes on 23 Dec 2026 (through the advisor), under these:

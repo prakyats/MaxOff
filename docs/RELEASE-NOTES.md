@@ -18,6 +18,8 @@ gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
 - **A ⋯ tapped just as its menu's code arrives opens,** and the theme's two buttons on Me no longer take each other's tap.
 - **A click on the menu while a page is just changing counts.** For a blink of an eye the browser heard no click at all: on the side
   menu, the phone's bar, a laptop's bell and photo it is now made again, once, as soon as the new page stands.
+- **The Calendar stays on the day you tapped.** If it was just being read again as you tapped another day, it could jump back to the
+  one before. The live app has done this for a long time.
 
 **What the Crew will notice:** nothing to learn. A quick tap no longer gets lost.
 

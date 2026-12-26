@@ -13,6 +13,8 @@ Each step: **do this → you should see this.**
    the request opens. Close it.
 3. **Two quick taps.** Open **a person**, and tap **Leave** and right after it **Profile** → Profile opens and stays.
 4. **Quick on the bar.** Tap **Tasks**, and at once **Today** → Today opens.
+5. **Two days, quickly.** Tap **Calendar**, tap **a day**, and at once **another day** in the same month → the second day is
+   chosen and stays.
 
 ## Last check
 Everything above as described? **Yes / No** (and what differed).
