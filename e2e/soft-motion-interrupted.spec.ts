@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
+  animationsSettled,
   hydrated,
   memberIdOf,
   pageHeader,
@@ -22,6 +23,10 @@ async function open(page: Page, path: string) {
   await page.goto(path);
   await hydrated(page);
   await expect(page.locator("html")).toHaveAttribute("data-motion", "ready");
+  // The page's own coming in is over. On a slow machine its outline goes this late: a press while it still
+  // fades ends that and starts no movement, as it should (26 Dec 2026).
+  await expect(page.locator('#main [aria-busy="true"]')).toHaveCount(0);
+  await animationsSettled(page);
   const session = await page.context().newCDPSession(page);
   await session.send("Animation.enable");
   await session.send("Animation.setPlaybackRate", { playbackRate: 0.125 });
