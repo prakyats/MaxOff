@@ -1,7 +1,6 @@
 # name-opens-person: handoff (26 Dec 2026)
 
-Branch `name-opens-person`, on `every-tap-at-once` (v4.33.0). Local. Goes out after v4.33.0 and v4.34.0, alone or with
-`approvals-say-so` (they touch no line in common, `git merge-tree` clean on 26 Dec).
+Goes out with **v4.33.0**, on its branch `every-tap-at-once` (one run and one walk for both).
 
 **What:** the person's name at the head of a window on the Owner's Approvals and Today opens `/people/<id>`. Owner, 26 Dec 2026, with the
 small ›. No migration, no permission, no new read on the list; the person's page is read ahead only under a pointer or a finger.

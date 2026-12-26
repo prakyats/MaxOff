@@ -4,22 +4,13 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## Next: A name opens the person (`name-opens-person`)
+## v4.33.0: Early taps count, and a name opens the person (`every-tap-at-once`)
 
-**Not released yet.** No migration, no new screen, no new read of the list. Goes out after v4.33.0 and v4.34.0; its number comes then.
+**Not released yet.** No migration, no new screen; the lists read nothing more. Ships on its own tag, after its full run, the speed
+gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
 
 - **Tap the person's name at the top of a window on Approvals or Today, and their page opens** (the Owner): a waiting day, an extra-work note, an
   expense claim, a leave request. A small › behind the name says so. Back returns to the list, with the window closed.
-
-**What the Crew will notice:** nothing.
-
-**After the release, on its own:** nothing runs.
-
-## v4.33.0: Early taps count (`every-tap-at-once`)
-
-**Not released yet.** No migration, no new screen, no new words, no new read. Ships on its own tag, after its full run, the speed
-gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
-
 - **Approve keeps an early tap, and so does opening a request** (Today, Approvals and a person's Leave tab). On a slow phone they stand there for most of a
   second before they work, and a tap in it did nothing. An Approve still waits its 6 seconds with Undo. If the
   row says something else by the time the page works, is gone, or the app was put away, nothing is approved: it still waits. (A row

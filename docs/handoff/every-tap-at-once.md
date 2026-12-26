@@ -1,6 +1,7 @@
 # every-tap-at-once: handoff (26 Dec 2026)
 
-Branch `every-tap-at-once`, for **v4.33.0**, on `quick-first-moments` (v4.32.0). **Early taps only.** No migration, no permission, no new
+Branch `every-tap-at-once`, for **v4.33.0**, on `quick-first-moments` (v4.32.0). Since 26 Dec it carries "a name opens the person" too
+(`name-opens-person.md`); this file is the early taps. No migration, no permission, no new
 read, no new words, no sample (nothing looks different). The guide is unchanged: it says nothing of a page's first second.
 
 **Not in it:** how MaxOff reads a screen again (the other half of v7.1). That comes as its own later version, from the local branch
