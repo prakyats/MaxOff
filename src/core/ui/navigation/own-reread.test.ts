@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { systemClock } from "@/core/time/clock";
 import { setEditDirty } from "@/core/ui/edit/edit-guard";
 import * as words from "@/core/ui/edit/typed-words";
 
+import { pageFreshness } from "./history-freshness";
 import { ASK_AGAIN_MS, HELD_BACK_MS, NO_ANSWER_MS, rereadByItself } from "./own-reread";
 
 /** A page: its address, what it is asked, and whether MaxOff answers. */
@@ -10,7 +12,7 @@ let answers = true;
 let asked = 0;
 const events = new EventTarget();
 const attributes = new Set<string>();
-const here = { pathname: "/tasks" };
+const here = { pathname: "/tasks", search: "" };
 const device = { onLine: true };
 const doc = {
   visibilityState: "visible",
@@ -49,6 +51,30 @@ afterEach(async () => {
 });
 
 describe("a re-read MaxOff starts by itself", () => {
+  it("isn't made for a page that something else has read since", async () => {
+    const refresh = vi.fn();
+    here.pathname = "/claims";
+    answers = false;
+    rereadByItself(refresh);
+    await pass(1_000);
+    pageFreshness(0).fetched("/claims", systemClock().getTime());
+    answers = true;
+    await pass(120_000);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("is made all the same for the frame around the page", async () => {
+    const refresh = vi.fn();
+    here.pathname = "/claims";
+    answers = false;
+    rereadByItself(refresh, { everywhere: true });
+    await pass(1_000);
+    pageFreshness(0).fetched("/claims", systemClock().getTime());
+    answers = true;
+    await pass(120_000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("is made once MaxOff has answered", async () => {
     const refresh = vi.fn();
     rereadByItself(refresh);

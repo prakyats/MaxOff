@@ -8,6 +8,9 @@ import { anySendWaiting } from "@/core/ui/delayed-sends";
 import { anyEditDirty } from "@/core/ui/edit/edit-guard";
 import { openFormHoldsWords } from "@/core/ui/edit/typed-words";
 import { rereadPage, tellIfUpdated } from "@/core/upload/sending";
+import { systemClock } from "@/core/time/clock";
+
+import { pageFreshness } from "./history-freshness";
 
 /**
  * **The one way MaxOff reads the open screen again by itself** (the owner's walk, 24 Dec 2026): on a return, a
@@ -22,7 +25,13 @@ import { rereadPage, tellIfUpdated } from "@/core/upload/sending";
  * `maxoff/own-reread` (lint) refuses a bare `router.refresh()` in an effect, a timer or a listener. One that
  * follows a person's own saved change stays `router.refresh()`: MaxOff has just answered.
  */
-type Owed = { refresh: () => void; page: string; overForms: boolean; everywhere: boolean };
+type Owed = {
+  refresh: () => void;
+  page: string;
+  overForms: boolean;
+  everywhere: boolean;
+  since: number;
+};
 
 type Options = {
   /** Also under an open form with typed words, and while the page is hidden: what others change. */
@@ -61,6 +70,7 @@ export function rereadByItself(refresh: () => void, options: Options = {}): void
     page: location.pathname,
     overForms: (options.overForms || owed?.overForms) ?? false,
     everywhere: (options.everywhere || owed?.everywhere) ?? false,
+    since: systemClock().getTime(),
   };
   wait = 0;
   looked = false;
@@ -87,6 +97,9 @@ function soon(): void {
   void pay();
 }
 
+const readSince = ({ since }: Owed) =>
+  pageFreshness(since).drawnAt(location.pathname + location.search) > since;
+
 function heldBack({ overForms }: Owed): boolean {
   return (
     anySendWaiting() ||
@@ -105,6 +118,8 @@ async function pay(): Promise<void> {
     if (!owed.everywhere) return settle();
     owed.page = location.pathname;
   }
+  // Read since, by whatever else: nothing is owed for the page itself.
+  if (!owed.everywhere && readSince(owed)) return settle();
   // Coming back, or `online`, calls it then. What others change comes in behind another window too, so it
   // stands under "New" on the return.
   if (!navigator.onLine || (document.visibilityState !== "visible" && !owed.overForms)) return;

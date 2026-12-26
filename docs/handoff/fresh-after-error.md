@@ -9,3 +9,9 @@ On `every-tap-at-once` ea588550 (v4.33.0). A repair: after an outage the menu an
   of this and needs nothing.
 - **Tests:** `e2e/kept-error.spec.ts` (tap, address, Back, an outage that goes on, no signal), `history-freshness.test.ts`.
 - **For the walk:** nothing to see without an outage, so nothing to walk.
+
+## The independent reading of 50df5cfe (26 Dec), all mended
+- The database still down: the second tap took the menu away. Now the frame's own row is asked for first (`frameCanBeRead`).
+- An address spelled another way than the router's (`?a=1,2`) was asked for without end: the attempt is noted where it is judged.
+- A page that hangs: the error with Try again is back after 8 s. Back after 30 s read twice: `own-reread.ts` drops what has been read since.
+- The same page under another query (Calendar with a day, then Calendar) kept the old error: the page lets go of it with the query.
