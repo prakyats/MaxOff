@@ -6,7 +6,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ## v4.35.0: When somebody leaves, and approvals that say how they ended (`leaving-list`)
 
-**Not released yet.** Goes out after v4.34.0. One migration, `20261226120000_leaving_list.sql`: it adds and replaces functions, and takes nothing away.
+**Not released yet.** One migration, `20261226120000_leaving_list.sql`: it adds and replaces functions, and takes nothing away.
 
 - **When somebody leaves, their open tasks move with them** (the Owner's pictures of 26 December). Deactivate asked only for a new Admin for the
   clients; it now also lists the open tasks, each with its deadline and client. Choose one person for all of them, or one by one. The red button
@@ -36,7 +36,7 @@ says how many stages aren't ticked.
 
 ## v4.34.0: Paste a Google Drive link (`phase-v55`)
 
-**Not released yet.** Four migrations; they add tables and columns and replace functions, and take nothing away. It needs the
+**Merged 26 Dec 2026 (the Owner's walk: 19 of 19).** Four migrations; they add tables and columns and replace functions, and take nothing away. It needs the
 studio's own Google app connected and Google's key saved (both done on 25 December): without them nobody is offered to paste, and
 everything else works as before.
 
@@ -88,7 +88,7 @@ moved or deleted. Revenue, attendance and leave are not touched.
 
 ## v4.33.0: Early taps count, and a name opens the person (`every-tap-at-once`)
 
-**Released before v4.34.0** (merged 26 Dec 2026). No migration, no new screen; the lists read nothing more.
+**Live since 26 Dec 2026.** No migration, no new screen; the lists read nothing more.
 The Owner's walk: `docs/handoff/every-tap-at-once-walk.md`.
 
 - **Tap the person's name at the top of a window on Approvals or Today, and their page opens** (the Owner): a waiting day, an extra-work note, an
@@ -114,7 +114,7 @@ The Owner's walk: `docs/handoff/every-tap-at-once-walk.md`.
 
 ## v4.32.0: Quick first moments (`quick-first-moments`)
 
-**Released before v4.34.0** (merged 26 Dec 2026). No migration, no new screen, no new words.
+**Live since 26 Dec 2026.** No migration, no new screen, no new words.
 
 - **A screen's own outline is the first thing you see when you open or reload it.** An empty "Loading" came first, for a third of a
   second. That is gone, on every screen.
