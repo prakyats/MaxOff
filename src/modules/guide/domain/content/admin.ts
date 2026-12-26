@@ -433,7 +433,7 @@ export const ADMIN_GUIDE: Guide = {
                   text: "Under “Who’s on it?” (highlighted), tick each person. On a laptop the list is beside the form. On a phone, tap Add a person to open it, then Done. With two or more people, choose the Primary owner under their names.",
                   shot: "admin/new-task",
                 },
-                `Add a Client (label) only if it helps. ${CREW} never see client records.`,
+                `Choose the Client (label), or “No client” if it isn’t for one. Create task asks for one of the two. ${CREW} never see client records.`,
                 "Tap Create task.",
               ],
             },
@@ -468,7 +468,11 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "A freelancer’s coordinator notes the task and marks it done for them. On the task page, one line says where the task is while nothing waits for you, such as “Waiting for Sneha to note it” or “Rohan marks it done”; Details lists everyone once, with a dot on whoever has not noted it.",
+              text: "A freelancer’s coordinator notes the task and marks it done for them. On the task page, one line says where the task is while nothing waits for you, such as “Waiting for Sneha to note it” or “Rohan marks it done”; when the person who leads it has left, it says so (“Sneha has left. Choose who leads it.”): choose somebody in ⋯, Edit task, if the task is yours to edit; Details lists everyone once, with a dot on whoever has not noted it.",
+            },
+            {
+              kind: "text",
+              text: "When somebody leaves, the Owner hands their tasks on: you get one alert, such as “3 tasks were handed to you”, and tap Task Noted on each. Somebody who left and is still on an open task has “left” behind their name; take them off in Edit task.",
             },
           ],
           keywords: ["acknowledge", "task noted", "primary owner", "assignee"],
@@ -485,7 +489,7 @@ export const ADMIN_GUIDE: Guide = {
             {
               kind: "steps",
               steps: [
-                "The primary owner taps Mark done and may add a note.",
+                "The primary owner taps Mark done and may add a note. If stages are left, the window says how many (“2 stages not ticked”); it stops nobody.",
                 "If the task is late, they also say why.",
                 "You check it and approve it or ask for changes.",
                 "The Owner gives the final approval.",
@@ -522,7 +526,7 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "next",
-              text: "Approve works at once and shows a 6-second Undo. An approved task goes to the Owner. A task sent back returns to its people.",
+              text: "Approve works at once and shows a 6-second Undo. If an approval could not go through and you are on another screen by then, MaxOff tells you there which one it was. An approved task goes to the Owner. A task sent back returns to its people.",
             },
             {
               kind: "note",

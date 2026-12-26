@@ -24,6 +24,7 @@ import {
   serviceSelect,
   signIn,
   addTaskPeople,
+  chooseClient,
   chooseTaskType,
   templatesTab,
   USERS,
@@ -191,6 +192,8 @@ test.describe("task requests and templates, the flows", () => {
     ).toHaveCount(0);
 
     // The Owner: no "Suggest a task" (task_requests.create is Staff's and Admins'), Make it a task.
+    // A client to choose from, so the form asks for one.
+    await adminClient(info);
     await signInAs(page, USERS.owner);
     await page.goto("/tasks");
     await expect(page.locator('[data-slot="tasks-requests-waiting"]:visible')).toBeVisible();
@@ -208,11 +211,13 @@ test.describe("task requests and templates, the flows", () => {
     await expect(form.getByLabel("Description")).toHaveValue(
       "The brief: https://example.com/brief",
     );
-    // No client on the suggestion: nobody checks it first.
+    // No client on the suggestion: it is asked now, and nobody checks it first.
+    await expect(form.getByLabel("Client (label)")).toHaveText("Choose a client");
     await openMoreOptions(form);
     await expect(form.getByLabel("Checked first by")).toContainText("Nobody");
     await addTaskPeople(page, form, [staff.name]);
     await form.getByLabel("Deadline").fill(workingDay(24));
+    await chooseClient(page, form);
     await form.getByRole("button", { name: "Create task" }).click();
     await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
     await expect(pageHeader(page)).toContainText(title);
@@ -246,6 +251,7 @@ test.describe("task requests and templates, the flows", () => {
     await addTaskPeople(page, form, [people(info).staff.name]);
     await form.getByLabel("Deadline").fill(workingDay(24));
     await step.hold();
+    await chooseClient(page, form);
     await form.getByRole("button", { name: "Create task" }).click();
     // The list is read again with the answer: the suggestion is no longer waiting, and its form goes.
     await expect(form).toBeHidden();
@@ -374,6 +380,8 @@ test.describe("task requests and templates, the flows", () => {
     await fresh(info);
     const { staff, admin, otherAdmin } = people(info);
     const name = `${prefix}client call`;
+    // The Admin runs one, so the form asks for it.
+    await adminClient(info);
 
     await signInAs(page, admin);
     await page.goto("/settings");
@@ -414,7 +422,7 @@ test.describe("task requests and templates, the flows", () => {
     await expect(form.locator('[data-slot="task-done-by"]')).toContainText(
       "the end of the meeting, once When is set",
     );
-    await expect(form.getByLabel("Client (label)")).toContainText("No client");
+    await expect(form.getByLabel("Client (label)")).toHaveText("Choose a client");
     const day = workingDay(25);
     await form.getByLabel("Title").fill(`${prefix}call with Sharma`);
     await addTaskPeople(page, form, [staff.name]);
@@ -423,6 +431,7 @@ test.describe("task requests and templates, the flows", () => {
     await expect(form.locator('[data-slot="task-done-by"]')).toContainText(
       "12 pm · an hour after the meeting starts",
     );
+    await chooseClient(page, form);
     await form.getByRole("button", { name: "Create task" }).click();
     await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
     const [template] = await serviceSelect<{ id: string }>(

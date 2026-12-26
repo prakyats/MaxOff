@@ -42,6 +42,8 @@ import { DEACTIVATE_REASON_MAX_LENGTH } from "../domain/limits";
 import type { TeamMember } from "../domain/members";
 
 import { InviteLinkPanel } from "./invite-link-panel";
+import { CouldNotLoad } from "./could-not-load";
+import { useKeptChoice } from "./kept-choices";
 
 /**
  * Who may coordinate, read when the dialog opens. The dialogs' reads are plain requests, never
@@ -446,15 +448,21 @@ export type FreelancerMove = { memberId: string; coordinatorId: string };
 export function FreelancerHandover({
   member,
   onChange,
+  keep,
+  onRetry,
 }: {
   member: { id: string; fullName: string };
   onChange: (moves: FreelancerMove[] | null) => void;
+  /** Keeps the choices under this name while the window is away (`kept-choices.ts`). */
+  keep?: string;
+  /** "Try again" reads the list again in place; without it the window is closed and opened. */
+  onRetry?: () => void;
 }) {
   const [data, setData] = useState<FreelancerHandoverData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [all, setAll] = useState("");
-  const [each, setEach] = useState(false);
-  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [all, setAll] = useKeptChoice(keep, "freelancers", "");
+  const [each, setEach] = useKeptChoice(keep, "freelancers-each", false);
+  const [picks, setPicks] = useKeptChoice<Record<string, string>>(keep, "freelancers-picks", {});
   const allId = useId();
 
   useEffect(() => {
@@ -477,7 +485,8 @@ export function FreelancerHandover({
       memberId: freelancer.id,
       coordinatorId: (each ? picks[freelancer.id] : undefined) || all,
     }));
-    return chosen.every((move) => move.coordinatorId !== "") ? chosen : null;
+    const offered = new Set(data.coordinators.map((person) => person.id));
+    return chosen.every((move) => offered.has(move.coordinatorId)) ? chosen : null;
   }, [data, each, picks, all]);
 
   useEffect(() => {
@@ -485,7 +494,9 @@ export function FreelancerHandover({
   }, [moves, onChange]);
 
   if (failed) {
-    return (
+    return onRetry ? (
+      <CouldNotLoad what={`${member.fullName}'s freelancers`} onRetry={onRetry} />
+    ) : (
       <ErrorText>
         Couldn&apos;t load {member.fullName}&apos;s freelancers. Close and try again.
       </ErrorText>
@@ -504,6 +515,7 @@ export function FreelancerHandover({
       </ErrorText>
     );
   }
+  const shown = (id: string) => (data.coordinators.some((person) => person.id === id) ? id : "");
   const items = data.coordinators.map((person) => (
     <SelectItem key={person.id} value={person.id}>
       {person.name}
@@ -516,7 +528,7 @@ export function FreelancerHandover({
         <Label htmlFor={allId}>
           Move {member.fullName}&apos;s {count} to
         </Label>
-        <Select value={all} onValueChange={setAll}>
+        <Select value={shown(all)} onValueChange={setAll}>
           <SelectTrigger id={allId} className="w-full">
             <SelectValue placeholder="Choose a coordinator" />
           </SelectTrigger>
@@ -528,7 +540,7 @@ export function FreelancerHandover({
           type="button"
           variant="ghost"
           className="self-start"
-          onClick={() => setEach((open) => !open)}
+          onClick={() => setEach(!each)}
           aria-expanded={each}
         >
           {each ? "One coordinator for all" : "Choose per freelancer"}
@@ -540,10 +552,8 @@ export function FreelancerHandover({
             <li key={freelancer.id} className="flex flex-col gap-1.5">
               <Label htmlFor={`${allId}-${freelancer.id}`}>{freelancer.name}</Label>
               <Select
-                value={picks[freelancer.id] || all}
-                onValueChange={(next) =>
-                  setPicks((current) => ({ ...current, [freelancer.id]: next }))
-                }
+                value={shown(picks[freelancer.id] || all)}
+                onValueChange={(next) => setPicks({ ...picks, [freelancer.id]: next })}
               >
                 <SelectTrigger id={`${allId}-${freelancer.id}`} className="w-full">
                   <SelectValue placeholder="Choose a coordinator" />

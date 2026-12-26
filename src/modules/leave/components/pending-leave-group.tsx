@@ -76,6 +76,7 @@ export function PendingLeaveGroup({
           id: request.id,
           ...(onPage
             ? {
+                whose: names[request.memberId] ?? displayName(request.memberName),
                 title: shortDates(request.startDate, request.endDate),
                 subtitle: pendingLeaveTitle(request),
               }

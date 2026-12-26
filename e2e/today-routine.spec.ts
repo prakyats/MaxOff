@@ -5,6 +5,7 @@ import {
   acceptFixtureInvite,
   approvalRowOf,
   expectBackStack,
+  holdNextRefresh,
   hydrated,
   inviteFixturePerson,
   openApprovals,
@@ -14,8 +15,10 @@ import {
   serviceSelect,
   serviceUpdate,
   storageStateFor,
+  unfoldApprovals,
+  withoutLiveUpdates,
 } from "./helpers";
-import { addISTDays, istInstant, istWeekday, systemClock, todayIST } from "../src/core/time";
+import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time";
 
 /**
  * v3.2 "Today": the routine attendance days folded into one row, "‹n› days, all on time ·
@@ -34,9 +37,6 @@ const who = (info: TestInfo, n: 1 | 2) => `today-routine-${n}-${info.project.nam
 const nameOf = (info: TestInfo, n: 1 | 2) =>
   `Routine ${n === 1 ? "Ana" : "Ben"} (${info.project.name})`;
 const isPhone = (info: TestInfo) => info.project.name !== "working-hours";
-
-/** The weekly off (Saturday, Sunday, as `workingDay` in dashboards.spec) has no set hours. */
-const weeklyOff = () => [0, 6].includes(istWeekday(todayIST()));
 
 /** Two people of this project, each with today's day waiting: Present, started an hour ago. */
 async function routineDays(info: TestInfo): Promise<string[]> {
@@ -69,6 +69,28 @@ async function routineRow(page: Page) {
   return row;
 }
 
+/** Today's "Approve all…", confirmed: its 6 s of Undo run. */
+async function approveRoutine(page: Page) {
+  await page.goto("/today");
+  await hydrated(page);
+  await (await routineRow(page)).locator('[data-slot="routine-days-approve-all"]').click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: /^Approve \d+ days$/ })
+    .click();
+  await expect(page.locator('[data-slot="routine-days-row"]')).toHaveAttribute(
+    "data-state",
+    "approved",
+  );
+}
+
+async function memberOfDay(id: string): Promise<string> {
+  const [day] = await serviceSelect<{ member_id: string }>(
+    `attendance_days?id=eq.${id}&select=member_id`,
+  );
+  return day!.member_id;
+}
+
 async function states(ids: readonly string[]): Promise<string[]> {
   const rows = await serviceSelect<{ state: string }>(
     `attendance_days?id=in.(${ids.join(",")})&select=state`,
@@ -90,8 +112,8 @@ test.describe("v3.2 the Owner's Today: the routine days", () => {
   test.use({ storageState: storageStateFor("owner") });
   test.describe.configure({ mode: "serial" });
 
+  // Today is a working day here: the global setup pins it (e2e/calendar.ts `pinWorkingDay`).
   test.beforeEach(async () => {
-    test.skip(weeklyOff(), "no set hours on the weekly off: nothing folds");
     await serviceUpdate("org_settings?org_id=not.is.null", { working_hours_on: true });
   });
 
@@ -156,6 +178,54 @@ test.describe("v3.2 the Owner's Today: the routine days", () => {
     // Past the 6 s the send would have gone: nothing went.
     await page.waitForTimeout(6500);
     expect(await states(ids)).toEqual(["pending_review", "pending_review"]);
+  });
+
+  test("Approve n days, then Approvals within the 6 s: its rows wait with them, and Undo takes all back", async ({
+    page,
+  }, info) => {
+    const ids = await routineDays(info);
+    await approveRoutine(page);
+    await page.locator('a[href="/approvals"]').filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/approvals$/);
+    await unfoldApprovals(page);
+    const row = approvalRowOf(page, "attendance", await memberOfDay(ids[0]!));
+    // Offered again, its Approve gave an Undo of its own, which did nothing once the batch had gone.
+    await expect(row).toHaveAttribute("data-state", "approved");
+    await expect(row.locator('[data-slot="approval-approve"]')).toBeDisabled();
+    await expect(page.locator('[data-slot="routine-approve-all"]')).toBeDisabled();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(row).toHaveAttribute("data-state", "waiting");
+    await expect(page.locator('[data-slot="routine-approve-all"]')).toBeEnabled();
+    await page.waitForTimeout(6500);
+    expect(await states(ids)).toEqual(["pending_review", "pending_review"]);
+  });
+
+  test("Approve n days, then Tasks, and one answer is lost while the others take their time: said there, and the count is right", async ({
+    page,
+  }, info) => {
+    const ids = await routineDays(info);
+    await withoutLiveUpdates(page);
+    let lost = false;
+    await page.route("**/api/approvals/approve", async (route) => {
+      if (!lost) {
+        lost = true;
+        return route.abort("connectionreset");
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      return route.fallback();
+    });
+    const badge = page.locator('a[href="/approvals"] [data-slot="nav-badge"]').first();
+    await approveRoutine(page);
+    const before = Number.parseInt((await badge.textContent()) ?? "", 10);
+    await page.locator('a[href="/tasks"]').filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/\/tasks$/);
+    await expect(
+      page.locator("[data-sonner-toast]").filter({ hasText: "Not every day was approved." }),
+    ).toBeVisible({ timeout: 15_000 });
+    expect((await states(ids)).filter((state) => state === "approved").length).toBeGreaterThan(0);
+    await expect
+      .poll(async () => Number.parseInt((await badge.textContent()) ?? "", 10))
+      .toBeLessThan(before);
   });
 
   test("Approve n days, then the page is reloaded within 6 s: every day is approved", async ({
@@ -320,6 +390,26 @@ test.describe("v4.7.2 Approvals → Attendance: Approve all on-time days, as on 
     });
     await expect.poll(() => states(ids)).toEqual(["approved", "approved"]);
     expect(await states([exception.id])).toEqual(["pending_review"]);
+  });
+
+  test("sent, and the list not read again yet: the days are not offered once more", async ({
+    page,
+  }, info) => {
+    const ids = await routineDays(info);
+    await withoutLiveUpdates(page);
+    await openApprovals(page);
+    const all = page.locator('[data-slot="routine-approve-all"]');
+    await all.click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: /^Approve \d+ days$/ })
+      .click();
+    const refresh = await holdNextRefresh(page, "/approvals");
+    await expect.poll(() => states(ids), { timeout: 10_000 }).toEqual(["approved", "approved"]);
+    await refresh.held;
+    await expect(all).toBeDisabled();
+    refresh.release();
+    await expect(approvalRowOf(page, "attendance", await memberOfDay(ids[0]!))).toHaveCount(0);
   });
 
   test("installed: back closes the on-time Approve all sheet on Approvals; nothing is approved", async ({

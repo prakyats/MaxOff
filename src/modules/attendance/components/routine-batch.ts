@@ -1,9 +1,30 @@
+import type { Result } from "@/core/errors";
+import type { ResultError } from "@/core/errors/result";
 import { DelayedSends, UNDO_MS } from "@/core/ui/delayed-sends";
 
 /** How a batch ended: sent and every day approved, sent with the first error's words, or undone. */
 export type BatchOutcome = { ok: true } | { ok: false; message: string } | { undone: true };
 
 type Timers = ConstructorParameters<typeof DelayedSends>[2];
+
+/**
+ * Each day has a send of its own, and the batch is over when the last of them is: read again before that, the
+ * list and the counts would miss the days still on their way (26 Dec 2026). A refusal is told first; otherwise
+ * one that got no answer (an empty message).
+ */
+export async function sendEach(
+  ids: readonly string[],
+  send: (id: string) => Promise<Result<unknown>>,
+  words: (error: ResultError) => string,
+): Promise<Exclude<BatchOutcome, { undone: true }>> {
+  const ends = await Promise.allSettled(ids.map(send));
+  for (const end of ends) {
+    if (end.status === "fulfilled" && !end.value.ok) {
+      return { ok: false, message: words(end.value.error) };
+    }
+  }
+  return ends.some((end) => end.status === "rejected") ? { ok: false, message: "" } : { ok: true };
+}
 
 /** The one key of the batch's delayed send: one Undo takes back every day at once. */
 const KEY = "routine-days";
@@ -22,7 +43,11 @@ const KEY = "routine-days";
  */
 export class RoutineBatch {
   private ids: string[] = [];
+  /** Sent, and not answered yet. */
+  private sending: string[] = [];
   private readonly listeners = new Set<(outcome: BatchOutcome) => void>();
+  /** Runs once a sent batch is over, on whatever page the person is by then. */
+  ended?: (outcome: Exclude<BatchOutcome, { undone: true }>) => void;
   private readonly sends: DelayedSends;
 
   constructor(
@@ -62,9 +87,9 @@ export class RoutineBatch {
     return this.sends.isWaiting(KEY);
   }
 
-  /** The days the waiting batch holds, never one that joined the list since. */
+  /** The days a batch holds, waiting or on their way: never one that joined the list since. */
   held(): readonly string[] {
-    return this.waiting() ? this.ids : [];
+    return [...this.ids, ...this.sending];
   }
 
   /** Hears how each batch ends (sent or undone); returns the unsubscribe. */
@@ -78,10 +103,13 @@ export class RoutineBatch {
   private send(): void {
     const ids = this.ids;
     this.ids = [];
-    void this.post(ids).then(
-      (outcome) => this.tell(outcome),
-      () => this.tell({ ok: false, message: "" }),
-    );
+    this.sending = [...this.sending, ...ids];
+    const over = (outcome: Exclude<BatchOutcome, { undone: true }>) => {
+      this.sending = this.sending.filter((id) => !ids.includes(id));
+      this.tell(outcome);
+      this.ended?.(outcome);
+    };
+    void this.post(ids).then(over, () => over({ ok: false, message: "" }));
   }
 
   private tell(outcome: BatchOutcome): void {

@@ -5,6 +5,7 @@ import { expect, type Page, type TestInfo } from "@playwright/test";
 
 import { addISTDays, todayIST } from "../../src/core/time";
 import {
+  chooseClient,
   chooseTaskType,
   closePeoplePicker,
   expectNoHorizontalScroll,
@@ -157,6 +158,7 @@ async function makeIt(page: Page, info: TestInfo): Promise<void> {
     const row = picker.locator(`[data-slot="picker-row"][data-member="${await crewMember()}"]`);
     await row.getByRole("checkbox").check();
     await closePeoplePicker(page);
+    await chooseClient(page, form);
     await press(info, form.getByRole("button", { name: "Create task" }));
     await onTask(page);
   });

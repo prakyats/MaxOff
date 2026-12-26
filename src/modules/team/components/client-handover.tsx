@@ -17,6 +17,9 @@ import {
 
 import type { ClientHandoverData } from "../actions/background";
 
+import { CouldNotLoad } from "./could-not-load";
+import { useKeptChoice } from "./kept-choices";
+
 export type HandoverMove = { clientId: string; adminId: string };
 
 function clientCount(count: number): string {
@@ -33,15 +36,21 @@ function clientCount(count: number): string {
 export function ClientHandover({
   member,
   onChange,
+  keep,
+  onRetry,
 }: {
   member: { id: string; fullName: string };
   onChange: (moves: HandoverMove[] | null) => void;
+  /** Keeps the choices under this name while the window is away (`kept-choices.ts`). */
+  keep?: string;
+  /** "Try again" reads the list again in place; without it the window is closed and opened. */
+  onRetry?: () => void;
 }) {
   const [data, setData] = useState<ClientHandoverData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [all, setAll] = useState("");
-  const [perClient, setPerClient] = useState(false);
-  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [all, setAll] = useKeptChoice(keep, "clients", "");
+  const [perClient, setPerClient] = useKeptChoice(keep, "clients-each", false);
+  const [picks, setPicks] = useKeptChoice<Record<string, string>>(keep, "clients-picks", {});
   const allId = useId();
 
   useEffect(() => {
@@ -65,7 +74,9 @@ export function ClientHandover({
       clientId: client.id,
       adminId: (perClient ? picks[client.id] : undefined) || all,
     }));
-    return chosen.every((move) => move.adminId !== "") ? chosen : null;
+    // A choice kept while the window was away counts only while that person can still take them.
+    const offered = new Set(data.admins.map((admin) => admin.id));
+    return chosen.every((move) => offered.has(move.adminId)) ? chosen : null;
   }, [data, perClient, picks, all]);
 
   // `moves` changes only when a pick does; the parent passes a state setter, so this runs once
@@ -75,7 +86,9 @@ export function ClientHandover({
   }, [moves, onChange]);
 
   if (failed) {
-    return (
+    return onRetry ? (
+      <CouldNotLoad what={`${member.fullName}'s clients`} onRetry={onRetry} />
+    ) : (
       <ErrorText>
         Couldn&apos;t load {member.fullName}&apos;s clients. Close and try again.
       </ErrorText>
@@ -104,6 +117,8 @@ export function ClientHandover({
     );
   }
 
+  // Somebody chosen before who can't take them any more reads as not chosen.
+  const shown = (id: string) => (data.admins.some((admin) => admin.id === id) ? id : "");
   const adminItems = data.admins.map((admin) => (
     <SelectItem key={admin.id} value={admin.id}>
       {admin.name}
@@ -116,7 +131,7 @@ export function ClientHandover({
         <Label htmlFor={allId}>
           Move {member.fullName}&apos;s {count} to
         </Label>
-        <Select value={all} onValueChange={setAll}>
+        <Select value={shown(all)} onValueChange={setAll}>
           <SelectTrigger id={allId} className="w-full">
             <SelectValue placeholder="Choose who runs them" />
           </SelectTrigger>
@@ -128,7 +143,7 @@ export function ClientHandover({
           type="button"
           variant="ghost"
           className="self-start"
-          onClick={() => setPerClient((open) => !open)}
+          onClick={() => setPerClient(!perClient)}
           aria-expanded={perClient}
         >
           {perClient ? "One choice for all" : "Choose per client"}
@@ -138,10 +153,15 @@ export function ClientHandover({
         <ul className="flex flex-col gap-2" data-slot="client-handover-list">
           {data.clients.map((client) => (
             <li key={client.id} className="flex flex-col gap-1.5">
-              <Label htmlFor={`${allId}-${client.id}`}>{client.name}</Label>
+              <Label htmlFor={`${allId}-${client.id}`}>
+                {client.name}
+                {client.state ? (
+                  <span className="text-muted-foreground font-normal"> · {client.state}</span>
+                ) : null}
+              </Label>
               <Select
-                value={picks[client.id] || all}
-                onValueChange={(next) => setPicks((current) => ({ ...current, [client.id]: next }))}
+                value={shown(picks[client.id] || all)}
+                onValueChange={(next) => setPicks({ ...picks, [client.id]: next })}
               >
                 <SelectTrigger id={`${allId}-${client.id}`} className="w-full">
                   <SelectValue placeholder="Choose who runs this client" />

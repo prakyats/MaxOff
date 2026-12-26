@@ -4,9 +4,42 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v5.0.0: When somebody leaves, and approvals that say how they ended (`leaving-list`)
+
+Version 5 by the Owner's word (26 Dec 2026: "Release the next version as version 5"). It is not the old roadmap phase "v5.0 Hand in work", which
+went out as v4.7.0.
+
+**Not released yet.** One migration, `20261226120000_leaving_list.sql`: it adds and replaces functions, and takes nothing away.
+
+- **When somebody leaves, their open tasks move with them** (the Owner's pictures of 26 December). Deactivate asked only for a new Admin for the
+  clients; it now also lists the open tasks, each with its deadline and client. Choose one person for all of them, or one by one. The red button
+  waits until every task has somebody. Clients, tasks and the sign-in all go in one step, or none of them.
+- **"Still waiting for you"** in the same window: days to approve, leave, extra work, claims, and asks to leave early. A line opens the place
+  where it is decided; what was typed and chosen is kept.
+- **It says what could go wrong:** the person hasn't tapped End day, hasn't started today, or is on leave today; the new person is already booked at a
+  shoot's time, or on leave then.
+- **A task whose lead has left says so:** "Farah has left. Choose who leads it." for the Owner and whoever can edit the task. Their name on an
+  open task has a quiet "left", for the Owner and the Admins, and "Remind" no longer names them.
+- **New in the guide:** "When somebody leaves", what to do before the last day, on it and after it.
+- **After a short outage a page is back as soon as MaxOff is.** The menu and Back brought the old "This page couldn't load" for up to
+  half a minute; now the page is asked for again.
+- **A new task asks for its client.** The field starts empty; pick a client, or "No client" on purpose. Create with it empty says so and
+  sends nothing. The Crew's suggestions stay as they are, and Edit never asks.
+- **Mark done says how many stages are left:** "2 stages not ticked". It stops nobody.
+- **An approval that failed is never silent.** Tap Approve and go on to another screen: if MaxOff refused it, or could not be reached, you are
+  told where you are, with what its line said. The count on the menu is put right too.
+- **"Approve all" on the on-time days counts to the last one.** With one answer lost and the others slow, the count stayed wrong.
+- **Days on their way are not offered twice.** Start it on Today and open Approvals within its 6 seconds: the lines wait there too, instead of
+  offering an Approve whose Undo did nothing. Once sent, the button waits until the list has been read again.
+
+**What the Crew will notice:** whoever takes over the tasks gets one alert for all of them, and taps Task Noted on each as always. Mark done
+says how many stages aren't ticked.
+
+**After the release, on its own:** nothing runs.
+
 ## v4.34.0: Paste a Google Drive link (`phase-v55`)
 
-**Not released yet.** Four migrations; they add tables and columns and replace functions, and take nothing away. It needs the
+**Live since 26 Dec 2026** (the Owner's walk: 19 of 19). Four migrations; they add tables and columns and replace functions, and take nothing away. It needs the
 studio's own Google app connected and Google's key saved (both done on 25 December): without them nobody is offered to paste, and
 everything else works as before.
 
@@ -58,7 +91,7 @@ moved or deleted. Revenue, attendance and leave are not touched.
 
 ## v4.33.0: Early taps count, and a name opens the person (`every-tap-at-once`)
 
-**Released before v4.34.0** (merged 26 Dec 2026). No migration, no new screen; the lists read nothing more.
+**Live since 26 Dec 2026.** No migration, no new screen; the lists read nothing more.
 The Owner's walk: `docs/handoff/every-tap-at-once-walk.md`.
 
 - **Tap the person's name at the top of a window on Approvals or Today, and their page opens** (the Owner): a waiting day, an extra-work note, an
@@ -84,7 +117,7 @@ The Owner's walk: `docs/handoff/every-tap-at-once-walk.md`.
 
 ## v4.32.0: Quick first moments (`quick-first-moments`)
 
-**Released before v4.34.0** (merged 26 Dec 2026). No migration, no new screen, no new words.
+**Live since 26 Dec 2026.** No migration, no new screen, no new words.
 
 - **A screen's own outline is the first thing you see when you open or reload it.** An empty "Loading" came first, for a third of a
   second. That is gone, on every screen.
