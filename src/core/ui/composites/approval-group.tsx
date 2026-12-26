@@ -10,8 +10,12 @@ import { type BulkOutcome, bulkSummary } from "@/core/errors/bulk";
 import type { Result } from "@/core/errors/result";
 import { cn } from "@/core/lib/utils";
 import { UNDO_MS } from "@/core/ui/delayed-sends";
-import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
+import {
+  NETWORK_ERROR_CREATE_MESSAGE,
+  NETWORK_ERROR_MESSAGE,
+} from "@/core/ui/action/network-error";
 import { markLive } from "@/core/ui/navigation/attributes";
+import { rereadByItself } from "@/core/ui/navigation/own-reread";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError } from "@/core/ui/toast";
 import { useDelayedSends } from "@/core/ui/use-delayed-sends";
@@ -206,10 +210,18 @@ export function ApprovalGroup<T>({
   const router = useRouter();
 
   // The latest callbacks, for sends that fire after a re-render or while unmounting.
-  const latest = useRef({ approve, onApproved, onHeld, onIntent, router });
+  const latest = useRef({ approve, onApproved, onHeld, onIntent, router, rows });
   useEffect(() => {
-    latest.current = { approve, onApproved, onHeld, onIntent, router };
+    latest.current = { approve, onApproved, onHeld, onIntent, router, rows };
   });
+  // Left with an approval on its way: its row can't say any more how that ended.
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
   const [intent] = useState(() => new RowIntent((rowId) => latest.current.onIntent?.(rowId)));
   useEffect(() => () => intent.leave(), [intent]);
   useEffect(() => latest.current.onHeld?.(heldHere), [heldHere]);
@@ -219,9 +231,26 @@ export function ApprovalGroup<T>({
     // Sent: Undo can no longer take it back, so its toast goes (a hidden page pauses the
     // toast's own timer, and it would otherwise offer an Undo that does nothing).
     toast.dismiss(toastId(rowId));
-    const failed = (message: string) => {
+    const failed = (message: string, noAnswer = false) => {
       setErrors((errors) => ({ ...errors, [rowId]: message }));
       setHeld((held) => without(held, rowId));
+      if (left.current) {
+        // All the row said: one person can have a day and a request waiting at once.
+        const row = latest.current.rows.find((each) => each.id === rowId);
+        const which = row && [row.title, row.subtitle].filter(Boolean).join(" · ");
+        // No row stands here to say it by itself once it has been read again: not that it wasn't approved.
+        const said = noAnswer ? NETWORK_ERROR_CREATE_MESSAGE : message;
+        if (which) toast.error(which, { description: said });
+        else toast.error(said);
+      }
+      // It may have been approved all the same, or decided by somebody else: what is on screen and the counts
+      // are read again, on whatever page the person is.
+      if (left.current || noAnswer) {
+        rereadByItself(() => latest.current.router.refresh(), {
+          overForms: true,
+          everywhere: true,
+        });
+      }
     };
     latest.current.approve?.(rowId).then(
       (result) => {
@@ -234,7 +263,7 @@ export function ApprovalGroup<T>({
         latest.current.router.refresh();
       },
       // The network, or a page that went away mid-request: never a silent approval.
-      () => failed(`${NETWORK_ERROR_MESSAGE} It was not approved.`),
+      () => failed(`${NETWORK_ERROR_MESSAGE} It was not approved.`, true),
     );
   });
 

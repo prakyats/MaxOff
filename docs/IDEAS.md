@@ -619,3 +619,12 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 ## Pasted Drive links and Uploads (24 Dec 2026)
 - **A page stays when its re-read after a tap fails (24 Dec 2026, a walk on an overloaded test copy).** The tap had gone through, one read of the page behind it got an error answer from the database, and "This page couldn't load" took the task's place, on every page alike. The files on their way went on. Keep what is on the screen, say that it couldn't be read again, and read it once more by itself.
 - **`task_page()` is slower for the Crew than for the Owner and the Admins (24 Dec 2026):** 36 ms against 3 ms on 9,390 local tasks, before and after the Uploads release. Look at what the Crew's row rules cost inside it.
+
+## Approvals, left by `approvals-say-so` (26 Dec 2026; all live, all older)
+- **26 Dec 2026, a task handed in again while Approvals stays open** stands there as "Approved", locked, until one leaves the screen.
+- **26 Dec 2026, several quick approvals on a phone:** only the newest Undo can be reached. How the others should look needs a picture and the Owner's yes.
+- **26 Dec 2026, Approve, then a page that loads in full:** it can be read before the approval is recorded, and stays old until the next change.
+
+## From the Owner's walk of v4.33.0 (26 Dec 2026; no fault)
+- **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
+- **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.

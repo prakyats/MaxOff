@@ -40,7 +40,7 @@ import { clearLateToast } from "./clear-late-toast";
 import type { CorrectTarget } from "./correct-day-dialog";
 import { CorrectDayDialogLazy } from "./correct-day-dialog-lazy";
 import { ReviewWeek } from "./review-week";
-import { RoutineApproveAll } from "./routine-days-row";
+import { daysInBatch, onBatchEnd, RoutineApproveAll } from "./routine-days-row";
 
 /** The route behind the delayed send (`app/api/approvals/approve`): it outlives the page. */
 const APPROVE_URL = "/api/approvals/approve";
@@ -89,8 +89,17 @@ export function PendingDaysGroup({
   const [contexts, setContexts] = useState<Readonly<Record<string, Result<ReviewContext>>>>({});
   const approveHandle = useRef<((id: string) => void) | null>(null);
   // The rows the on-time batch holds while its Undo runs, and those approved one at a time: a day is
-  // sent once, by whichever took it first.
-  const [batchHeld, setBatchHeld] = useState<ReadonlySet<string>>(() => new Set());
+  // sent once, by whichever took it first. A batch started on Today, or before this list was left, holds its
+  // days here too: offered again, an Undo of one of them said undone, and the batch had approved it.
+  const [batchHeld, setBatchHeld] = useState<ReadonlySet<string>>(() => new Set(daysInBatch()));
+  useEffect(
+    () =>
+      onBatchEnd((outcome) => {
+        // Approved: they stay faded until the list is read again and they are gone from it.
+        if ("undone" in outcome || !outcome.ok) setBatchHeld(new Set());
+      }),
+    [],
+  );
   const [rowHeld, setRowHeld] = useState<ReadonlySet<string>>(() => new Set());
   // The Lates cleared here, until the list is read again and says so itself.
   const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());
@@ -98,6 +107,9 @@ export function PendingDaysGroup({
   if (seen !== read) {
     setSeen(read);
     setCleared(new Set());
+    if (batchHeld.size > 0) {
+      setBatchHeld(new Set(read.map((day) => day.id).filter((id) => batchHeld.has(id))));
+    }
   }
   const days = read.map((day) => (cleared.has(day.id) ? withLateCleared(day) : day));
   const [clearErrors, setClearErrors] = useState<Readonly<Record<string, string>>>({});
@@ -231,6 +243,7 @@ export function PendingDaysGroup({
           preview ? undefined : (
             <RoutineApproveAll
               days={routine.filter((day) => !rowHeld.has(day.id))}
+              held={read.some((day) => batchHeld.has(day.id))}
               onHeld={setBatchHeld}
             />
           )

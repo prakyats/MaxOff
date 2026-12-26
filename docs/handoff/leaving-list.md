@@ -1,6 +1,6 @@
 # leaving-list: handoff (26 Dec 2026)
 
-Branch `leaving-list`, **v4.35.0**, on `phase-v55` d2481594 (v4.34.0), joined with `fresh-after-error` (97878326) on 26 Dec. **"When somebody leaves": the Owner's Deactivate window also moves the person's open tasks and says what still waits.** The Owner approved the pictures on 26 Dec 2026 ("Yes, build it so"); WORKFLOWS §1a holds the rules. One expand-only migration, `20261226120000_leaving_list.sql`. No new permission key, no new read on any page.
+Branch `leaving-list`, **v4.35.0**, on `phase-v55` d2481594 (v4.34.0), joined with `fresh-after-error` (97878326) and `approvals-say-so` (9f2e2e86) on 26 Dec. **"When somebody leaves": the Owner's Deactivate window also moves the person's open tasks and says what still waits.** The Owner approved the pictures on 26 Dec 2026 ("Yes, build it so"); WORKFLOWS §1a holds the rules. One expand-only migration, `20261226120000_leaving_list.sql`. No new permission key, no new read on any page.
 
 ## What it is
 - **The window** (`team/components/deactivate-member-dialog.tsx`): clients and freelancers as before (a client that isn't active says so), then open tasks (`leaving-list.tsx`: one choice for all, or per task), the checks that come to the Owner, what still waits with a › each, and today's day. Words and rules are pure in `team/domain/leaving.ts`.

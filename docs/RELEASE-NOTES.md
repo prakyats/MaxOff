@@ -4,7 +4,7 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## v4.35.0: When somebody leaves, and an error screen that doesn't stay (`leaving-list`)
+## v4.35.0: When somebody leaves, and approvals that say how they ended (`leaving-list`)
 
 **Not released yet.** Goes out after v4.34.0. One migration, `20261226120000_leaving_list.sql`: it adds and replaces functions, and takes nothing away.
 
@@ -20,6 +20,11 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 - **New in the guide:** "When somebody leaves", what to do before the last day, on it and after it.
 - **After a short outage a page is back as soon as MaxOff is.** The menu and Back brought the old "This page couldn't load" for up to
   half a minute; now the page is asked for again.
+- **An approval that failed is never silent.** Tap Approve and go on to another screen: if MaxOff refused it, or could not be reached, you are
+  told where you are, with what its line said. The count on the menu is put right too.
+- **"Approve all" on the on-time days counts to the last one.** With one answer lost and the others slow, the count stayed wrong.
+- **Days on their way are not offered twice.** Start it on Today and open Approvals within its 6 seconds: the lines wait there too, instead of
+  offering an Approve whose Undo did nothing. Once sent, the button waits until the list has been read again.
 
 **What the Crew will notice:** whoever takes over the tasks gets one alert for all of them, and taps Task Noted on each as always.
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { UsersRoundIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
@@ -18,19 +19,20 @@ import {
 } from "@/core/ui/composites/row-metrics";
 import { onLeaving, UNDO_MS } from "@/core/ui/delayed-sends";
 import { postKeepalive } from "@/core/ui/keepalive";
-import { useOwnReread } from "@/core/ui/navigation/own-reread";
+import { rereadByItself } from "@/core/ui/navigation/own-reread";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError } from "@/core/ui/toast";
 
 import { clockTime } from "../domain/history";
 import { routineDaysLabel, type PendingDay } from "../domain/review";
 import { clearLateToast } from "./clear-late-toast";
-import { RoutineBatch } from "./routine-batch";
+import { type BatchOutcome, RoutineBatch, sendEach } from "./routine-batch";
 
 /** The same delayed send as one row's Approve (it outlives the page). */
 const APPROVE_URL = "/api/approvals/approve";
 /** The batch's toast: one Undo for every day at once. */
 const TOAST = "routine-days";
+const NOT_EVERY_DAY = `${NETWORK_ERROR_MESSAGE} Not every day was approved.`;
 /** Nothing to subscribe to: `ready` only tells the server's HTML from the hydrated row. */
 const noChanges = () => () => {};
 
@@ -40,19 +42,31 @@ const noChanges = () => () => {};
  * lives here, at module scope, so the row unmounting (a refresh leaves fewer than two routine
  * days) neither cancels it nor sends it early. Leaving the page sends it at once.
  */
-const batch = new RoutineBatch(async (ids) => {
+const batch = new RoutineBatch((ids) => {
   toast.dismiss(TOAST);
-  const results = await Promise.all(
-    ids.map((id) => postKeepalive<null>(APPROVE_URL, { kind: "day", id })),
+  return sendEach(
+    ids,
+    (id) => postKeepalive<null>(APPROVE_URL, { kind: "day", id }),
+    (error) => {
+      const { title, description } = describeError(error);
+      return description ?? title;
+    },
   );
-  const failed = results.find((result) => !result.ok);
-  if (failed && !failed.ok) {
-    const { title, description } = describeError(failed.error);
-    return { ok: false, message: description ?? title };
-  }
-  return { ok: true };
 });
+/** Reads the open screen again, from whichever row started the last batch. */
+let refresh = () => {};
+// The answer comes 6 s and more after the tap, wherever the person is by then: a failure no row shows is told
+// there, and that page and the counts are read again (it may have had no answer).
+batch.ended = (outcome, said) => {
+  if (!outcome.ok && !said) toast.error(outcome.message || NOT_EVERY_DAY);
+  rereadByItself(refresh, { overForms: true, everywhere: true });
+};
 if (typeof window !== "undefined") onLeaving(() => batch.flush());
+
+/** The days the batch holds now (waiting out its Undo, or on their way), and how each batch ends. */
+export const daysInBatch = (): readonly string[] => batch.held();
+export const onBatchEnd = (listener: (outcome: BatchOutcome) => void): (() => void) =>
+  batch.subscribe(listener);
 
 /**
  * The Owner's Today, Needs you (v3.2, one truth spec §A): the routine attendance days (each person
@@ -70,8 +84,7 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
   const [sent, setSent] = useState<readonly string[]>(() => batch.held());
   const held = days.some((day) => sent.includes(day.id));
   const [error, setError] = useState<string | null>(null);
-  // The batch was sent a while after the tap: it may have had no answer.
-  const reread = useOwnReread({ overForms: true });
+  const router = useRouter();
   // False in the server's HTML, true once this chunk has hydrated: its buttons answer taps from
   // then (`data-ready`; a tap on the server's row before it reaches no handler, PROGRESS 6A (7)).
   const ready = useSyncExternalStore(
@@ -85,15 +98,14 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
       batch.subscribe((outcome) => {
         if ("undone" in outcome) {
           setSent([]);
-          return;
+          return false;
         }
-        if (!outcome.ok) {
-          setError(outcome.message || `${NETWORK_ERROR_MESSAGE} Not every day was approved.`);
-          setSent([]);
-        }
-        reread();
+        if (outcome.ok) return false;
+        setError(outcome.message || NOT_EVERY_DAY);
+        setSent([]);
+        return true;
       }),
-    [reread],
+    [],
   );
 
   if (days.length === 0) return null;
@@ -102,7 +114,7 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
   const confirmLabel = `Approve ${count} ${count === 1 ? "day" : "days"}`;
 
   function approveAll() {
-    if (!startBatch(days)) return false;
+    if (!startBatch(days, () => router.refresh())) return false;
     setError(null);
     setSent(batch.held());
     return true;
@@ -176,9 +188,10 @@ export function RoutineDaysRow({ days }: { days: readonly PendingDay[] }) {
  * Starts the batch for exactly the days the sheet listed (the snapshot, M1), with its one toast
  * and Undo. False when a batch is already waiting.
  */
-function startBatch(days: readonly PendingDay[]): boolean {
+function startBatch(days: readonly PendingDay[], reread: () => void): boolean {
   const listed = days.map((day) => day.id);
   if (!batch.start(listed)) return false;
+  refresh = reread;
   // Approved now: a Late cleared just before can't be put back under it.
   for (const id of listed) toast.dismiss(clearLateToast(id));
   const approved = `Approved ${listed.length} ${listed.length === 1 ? "day" : "days"}`;
@@ -231,31 +244,16 @@ function RoutineDaysList({ days }: { days: readonly PendingDay[] }) {
  */
 export function RoutineApproveAll({
   days,
+  held,
   onHeld,
 }: {
   days: readonly PendingDay[];
+  /** A batch's days are still in the list, waiting out the Undo or sent: the button waits with them. */
+  held: boolean;
   onHeld: (ids: ReadonlySet<string>) => void;
 }) {
   const [open, setOpen] = useState(false);
-  // A batch waiting out its Undo (also one started before a refresh): the button waits with it.
-  const [held, setHeld] = useState(() => batch.waiting());
-  const reread = useOwnReread({ overForms: true });
-  useEffect(
-    () =>
-      batch.subscribe((outcome) => {
-        setHeld(false);
-        if ("undone" in outcome) {
-          onHeld(new Set());
-          return;
-        }
-        if (!outcome.ok) {
-          toast.error(outcome.message || `${NETWORK_ERROR_MESSAGE} Not every day was approved.`);
-          onHeld(new Set());
-        }
-        reread();
-      }),
-    [reread, onHeld],
-  );
+  const router = useRouter();
   if (days.length < 2) return null;
   const count = days.length;
   return (
@@ -279,8 +277,7 @@ export function RoutineApproveAll({
         confirmLabel={`Approve ${count} days`}
         approve
         onConfirm={() => {
-          if (!startBatch(days)) return false;
-          setHeld(true);
+          if (!startBatch(days, () => router.refresh())) return false;
           onHeld(new Set(days.map((day) => day.id)));
           return true;
         }}
