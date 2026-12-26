@@ -170,6 +170,13 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       { id: member.id, name: displayName(member.fullName), avatarFileId: member.avatarFileId },
     ]),
   );
+  // Somebody who has left is on the task until it is given to another person: Remind and what is still
+  // waited for skip them, and the Owner and Admins read "left" behind the name while the task is open.
+  const gone = new Set(
+    directory.filter((member) => member.status === "deactivated").map((member) => member.id),
+  );
+  const open = task.state !== "completed" && task.state !== "cancelled";
+  const left: ReadonlySet<string> = open && viewer.role !== "staff" ? gone : new Set<string>();
   const name = (memberId: string | null) => (memberId ? (names[memberId] ?? "Someone") : "Someone");
   // First names in passing (the chat, its head, the small lines); two people who share one keep an
   // initial.
@@ -228,7 +235,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const ownerId = directory.find((member) => member.role === "owner")?.id ?? null;
   const remindAt = actions.remind ? remindAgainAt(data.activity, systemClock()) : null;
   // Whom Remind reaches (the others on the task), named on the button; unnamed, "everyone".
-  const others = othersOn(active, reader);
+  const others = othersOn(active, reader).filter((assignee) => !gone.has(assignee.memberId));
   const remindNames = others.map((assignee) => shortNames[assignee.memberId]);
   const remindTo = remindWho(
     remindNames.every((one) => one !== undefined) ? (remindNames as string[]) : [],
@@ -283,8 +290,14 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const ending = linkRead?.kind === "card" && everyoneSent(linkRead.card);
   // Where the task stands, only while nothing waits for the viewer (their button says the rest); the
   // hold line says it for a held one, and a finished one says nothing.
+  // The Crew aren't told who has left, so their line stays as it always read.
+  const here =
+    viewer.role === "staff"
+      ? data.assignees
+      : data.assignees.filter((assignee) => !gone.has(assignee.memberId));
+  const leadLeft = !left.has(task.primaryOwnerId) ? null : actions.manage.edit ? "choose" : "say";
   const standing =
-    next === null && hold === null ? standingLine(task, data.assignees, shortOrYou) : null;
+    next === null && hold === null ? standingLine(task, here, shortOrYou, leadLeft) : null;
   // v5.0 (owner 18 Dec 2026): the files are read with the page (their place awaits them too): the
   // reviewer ticks the latest version's files to redo, and files ticked in an earlier send-back whose
   // next version is now handed in move into "Earlier versions" after the response.
@@ -341,18 +354,19 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       redoChoices={redoChoices}
       waiting={next !== null && !isLocked(task.state) ? notNotedLine(others, shortName) : null}
       standsAfter={Object.fromEntries(
-        landed.map((after) => [after.step, standingLine(after.task, data.assignees, shortOrYou)]),
+        landed.map((after) => [after.step, standingLine(after.task, here, shortOrYou, leadLeft)]),
       )}
     />
   );
-  const remind = actions.remind ? (
-    <TaskRemind
-      taskId={task.id}
-      againAt={remindAt}
-      againLabel={remindAt ? remindAgainLabel(remindAt) : null}
-      who={remindTo}
-    />
-  ) : null;
+  const remind =
+    actions.remind && others.length > 0 ? (
+      <TaskRemind
+        taskId={task.id}
+        againAt={remindAt}
+        againLabel={remindAt ? remindAgainLabel(remindAt) : null}
+        who={remindTo}
+      />
+    ) : null;
 
   // By their first names, the reader as "You" at the start of a line and "you" inside one.
   const written =
@@ -433,6 +447,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     clientName: client?.name ?? null,
     definitions,
     ownerId,
+    left,
     faces,
   });
 
@@ -477,7 +492,11 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                     task={task}
                     assignees={data.assignees}
                     clientName={client?.name ?? null}
-                    setup={actions.manage.edit ? loadTaskFormSetup(viewer).catch(() => null) : null}
+                    setup={
+                      actions.manage.edit
+                        ? loadTaskFormSetup(viewer, undefined, active).catch(() => null)
+                        : null
+                    }
                     admins={admins}
                     manage={actions.manage}
                     changeApprover={actions.changeApprover}
@@ -1082,12 +1101,15 @@ function detailsPanel({
   definitions,
   ownerId,
   faces,
+  left,
 }: {
   data: TaskReads;
   task: LoadedTask;
   active: readonly TaskReads["assignees"][number][];
   people: PeopleIndex;
   faces: Record<string, AvatarPerson>;
+  /** Who has left, for whoever may read it. */
+  left: ReadonlySet<string>;
   viewerId: string;
   name: (memberId: string | null) => string;
   pair: Pair;
@@ -1136,9 +1158,18 @@ function detailsPanel({
                     <span className="min-w-0">
                       {name(assignee.memberId)}
                       {assignee.memberId === viewerId ? " (you)" : ""}
+                      {left.has(assignee.memberId) ? (
+                        <span
+                          className="text-muted-foreground font-normal"
+                          data-slot="task-person-left"
+                        >
+                          {" "}
+                          · left
+                        </span>
+                      ) : null}
                     </span>
                   </span>
-                  {noted ? null : (
+                  {noted || left.has(assignee.memberId) ? null : (
                     <StatusDot status="not_noted" tone="attention" label="Not noted" />
                   )}
                 </div>

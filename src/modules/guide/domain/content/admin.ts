@@ -468,7 +468,11 @@ export const ADMIN_GUIDE: Guide = {
             },
             {
               kind: "note",
-              text: "A freelancer’s coordinator notes the task and marks it done for them. On the task page, one line says where the task is while nothing waits for you, such as “Waiting for Sneha to note it” or “Rohan marks it done”; Details lists everyone once, with a dot on whoever has not noted it.",
+              text: "A freelancer’s coordinator notes the task and marks it done for them. On the task page, one line says where the task is while nothing waits for you, such as “Waiting for Sneha to note it” or “Rohan marks it done”; when the person who leads it has left, it says so (“Sneha has left. Choose who leads it.”): choose somebody in ⋯, Edit task, if the task is yours to edit; Details lists everyone once, with a dot on whoever has not noted it.",
+            },
+            {
+              kind: "text",
+              text: "When somebody leaves, the Owner hands their tasks on: you get one alert, such as “3 tasks were handed to you”, and tap Task Noted on each. Somebody who left and is still on an open task has “left” behind their name; take them off in Edit task.",
             },
           ],
           keywords: ["acknowledge", "task noted", "primary owner", "assignee"],

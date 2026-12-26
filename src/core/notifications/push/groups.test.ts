@@ -85,6 +85,7 @@ const KINDS = [
   "task_resumed",
   "task_submitted",
   "task_unassigned",
+  "tasks_handed_over",
   "upload_daily_limit",
   "upload_files_received",
   "upload_looks_finished",

@@ -30,6 +30,8 @@ export async function loadTaskFormSetup(
   viewer: CurrentMember,
   /** The team as the page has read it already (the Owner's Calendar), so it is read once. */
   team: Promise<readonly TeamMember[]> = readDirectory(),
+  /** Edit: who is on the task, so somebody who has left is still named. */
+  onTask: readonly { memberId: string }[] = [],
 ): Promise<TaskFormSetup> {
   const [types, directory, coordinators, clients, settings, definitions, templates, holidays] =
     await Promise.all([
@@ -76,6 +78,14 @@ export async function loadTaskFormSetup(
         };
       })
       .sort(byName),
+    leftNames: Object.fromEntries(
+      directory
+        .filter(
+          (member) =>
+            member.status === "deactivated" && onTask.some((one) => one.memberId === member.id),
+        )
+        .map((member) => [member.id, member.fullName]),
+    ),
     clients: clients
       .map((client) => ({ id: client.id, name: client.name, adminId: client.adminId }))
       .sort(byName),

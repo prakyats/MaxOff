@@ -149,6 +149,8 @@ export type TaskFormSetup = {
   types: TaskType[];
   /** Active Admins, Staff and freelancers, and the Owner (6b.2, owner 2026-10-07). */
   people: AssignablePerson[];
+  /** Who is on the task being edited and has left: named on their chip, never offered. */
+  leftNames?: Record<string, string>;
   /** The Owner: every client not closed; an Admin: their own (kickoff 4 decision 2). */
   clients: ClientOption[];
   /** The Owner's approver choices: every active Admin (kickoff 4 decision 3). */
@@ -872,7 +874,7 @@ function TaskForm({
       Boolean(errors[key]),
     );
 
-  const nameOf = (id: string) => people.get(id)?.name ?? "Someone";
+  const nameOf = (id: string) => people.get(id)?.name ?? loaded.leftNames?.[id] ?? "Someone";
   const chosenNames = draft.assigneeIds.map(nameOf);
   const primaryName = draft.primaryOwnerId ? nameOf(draft.primaryOwnerId) : null;
   const subtitle = type
@@ -1238,6 +1240,14 @@ function TaskForm({
                       className="border-control-border flex max-w-full min-w-0 items-center gap-1.5 rounded-full border py-0.5 pr-0.5 pl-3"
                     >
                       <span className="min-w-0 truncate text-sm font-medium">{name}</span>
+                      {loaded.leftNames?.[id] ? (
+                        <span
+                          className="text-muted-foreground shrink-0 text-xs"
+                          data-slot="task-assignee-left"
+                        >
+                          left
+                        </span>
+                      ) : null}
                       {draft.primaryOwnerId === id && draft.assigneeIds.length > 1 ? (
                         <span className="text-muted-foreground shrink-0 text-xs">
                           Primary owner
