@@ -60,7 +60,7 @@ export function TaskMenuDropdown({
         if (open) onOpen();
       }}
     >
-      <DropdownMenuTrigger asChild>
+      <DropdownMenuTrigger asChild type="button" data-hold-tap="task-menu">
         <TaskMenuTrigger />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48" title={title}>

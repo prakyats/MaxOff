@@ -8,22 +8,46 @@ import {
   resetRouterFetches,
   routerFetchesInFlight,
 } from "./screen-fetches";
-import { replaceViewAddress, resetViewAddress, viewAddressWaiting } from "./view-address";
+import {
+  dropViewAddress,
+  replaceViewAddress,
+  resetViewAddress,
+  takeViewAddress,
+  viewAddressWaiting,
+} from "./view-address";
 
 /** A page at `/tasks/t1` whose address writes are recorded. */
 function stubPage() {
   const writes: string[] = [];
-  const location = { pathname: "/tasks/t1" };
+  const location = { pathname: "/tasks/t1", search: "" };
+  const watchers = new Set<() => void>();
+  const move = { now: false };
+  /** The mark on the document comes or goes, and whoever watches it hears of it. */
+  const mark = (now: boolean) => {
+    move.now = now;
+    for (const tell of [...watchers]) tell();
+  };
+  vi.stubGlobal("document", { documentElement: { hasAttribute: () => move.now } });
+  vi.stubGlobal(
+    "MutationObserver",
+    class {
+      constructor(private readonly tell: () => void) {}
+      observe = () => void watchers.add(this.tell);
+      disconnect = () => void watchers.delete(this.tell);
+    },
+  );
   vi.stubGlobal("window", {
     location,
     history: {
       replaceState: (_state: unknown, _unused: string, href: string) => {
         writes.push(href);
-        location.pathname = new URL(href, "http://app.test").pathname;
+        const url = new URL(href, "http://app.test");
+        location.pathname = url.pathname;
+        location.search = url.search;
       },
     },
   });
-  return { writes, location };
+  return { writes, location, mark };
 }
 
 /** Lets the answer's body copy finish and the task after it run. */
@@ -94,6 +118,82 @@ describe("the view's address (ARCHITECTURE §14.2 d)", () => {
     end();
     expect(writes).toEqual([]);
     expect(viewAddressWaiting()).toBe(false);
+  });
+
+  it("waits for a move under way when the reads are over, and is dropped as that move lands", () => {
+    const { writes, location, mark } = stubPage();
+    const end = noteRouterFetchStarted();
+    replaceViewAddress("/tasks/t1?tab=activity");
+    mark(true);
+    end();
+    expect(writes).toEqual([]);
+    expect(viewAddressWaiting()).toBe(true);
+    location.pathname = "/tasks/t2";
+    mark(false);
+    expect(writes).toEqual([]);
+    expect(viewAddressWaiting()).toBe(false);
+  });
+
+  it("is dropped by a later move on the same screen: that one's address stands", () => {
+    const { writes, location, mark } = stubPage();
+    const end = noteRouterFetchStarted();
+    replaceViewAddress("/tasks/t1?tab=activity");
+    mark(true);
+    end();
+    location.search = "?tab=details";
+    mark(false);
+    expect(writes).toEqual([]);
+    expect(viewAddressWaiting()).toBe(false);
+
+    // Nor does a move after that one take it along.
+    const again = noteRouterFetchStarted();
+    replaceViewAddress("/tasks/t1?tab=activity");
+    location.search = "";
+    expect(takeViewAddress()).toBeNull();
+    again();
+    expect(writes).toEqual([]);
+  });
+
+  it("goes once with the move that adds an entry, and never to another screen's", () => {
+    const { writes, location } = stubPage();
+    const end = noteRouterFetchStarted();
+    expect(takeViewAddress()).toBeNull();
+    replaceViewAddress("/tasks/t1?tab=activity");
+    expect(takeViewAddress()).toBe("/tasks/t1?tab=activity");
+    expect(takeViewAddress()).toBeNull();
+    replaceViewAddress("/tasks/t1?tab=details");
+    location.pathname = "/tasks/t2";
+    expect(takeViewAddress()).toBeNull();
+    end();
+    expect(writes).toEqual([]);
+  });
+
+  it("is forgotten when the same screen's view goes through the router, and the next one waits", () => {
+    const { writes } = stubPage();
+    const end = noteRouterFetchStarted();
+    replaceViewAddress("/tasks/t1?tab=activity");
+    dropViewAddress();
+    expect(viewAddressWaiting()).toBe(false);
+    replaceViewAddress("/tasks/t1?tab=details");
+    end();
+    expect(writes).toEqual(["/tasks/t1?tab=details"]);
+  });
+
+  it("is written when the move it waited for stood down on the same screen", () => {
+    const { writes, mark } = stubPage();
+    const end = noteRouterFetchStarted();
+    replaceViewAddress("/tasks/t1?tab=activity");
+    mark(true);
+    end();
+    // Another move takes its place at once: still waiting.
+    mark(true);
+    expect(writes).toEqual([]);
+    // Another read is out as the move ends: that one is waited for too.
+    const again = noteRouterFetchStarted();
+    mark(false);
+    expect(writes).toEqual([]);
+    again();
+    expect(writes).toEqual(["/tasks/t1?tab=activity"]);
   });
 
   it("follows a fetch's own completion: the answer read to the end, a failure, or no body", async () => {

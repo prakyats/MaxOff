@@ -4555,3 +4555,253 @@ test.describe("v1.9 W9: a narrowed calendar view is outlined red", () => {
     });
   }
 });
+
+/** The router reads this page again, as a live update or a return to the app does. */
+const readAgain = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh(),
+  );
+
+/** Reads the calendar again; the server answers at once and the answer is held until released. */
+async function holdNextRead(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = 0;
+  let landed = 0;
+  await page.route("**/calendar?*", async (route) => {
+    const headers = route.request().headers();
+    if (headers["rsc"] !== "1" || headers["next-router-prefetch"]) return route.fallback();
+    asked += 1;
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+    landed += 1;
+  });
+  await readAgain(page);
+  await expect.poll(() => asked).toBe(1);
+  return { release: () => release(), landed: () => landed };
+}
+
+/** This month: a day, the same weekday a week later and a day further in that week; never today. */
+function quietWeeks(): { from: string; next: string; later: string } {
+  const first = `${todayIST().slice(0, 8)}01`;
+  const monday = addISTDays(first, (8 - istWeekday(first)) % 7);
+  for (const from of [monday, addISTDays(monday, 1)]) {
+    const days = { from, next: addISTDays(from, 7), later: addISTDays(from, 10) };
+    if (!Object.values(days).includes(todayIST())) return days;
+  }
+  throw new Error("no three days without today");
+}
+
+const weekRow = (page: Page, date: string) =>
+  page.locator(`[data-slot="calendar-week-row"][data-date="${date}"]`);
+
+/** The day stands, its address too, and both still do once the page has been read again. */
+async function opened(page: Page, read: { landed: () => number }, date: string) {
+  await expect(page).toHaveURL(new RegExp(`date=${date}$`));
+  await expect(page.locator("html[data-nav-pending]")).toHaveCount(0);
+  await expect(detail(page)).toHaveAttribute("data-date", date);
+  const landed = read.landed();
+  await readAgain(page);
+  await expect.poll(read.landed).toBeGreaterThan(landed);
+  await expect(page).toHaveURL(new RegExp(`date=${date}$`));
+  await expect(detail(page)).toHaveAttribute("data-date", date);
+}
+
+/**
+ * 26 Dec 2026: a day tapped while the page is being read again (a live update, a refresh on
+ * return) stays. The answer was asked for before the tap and carries the day chosen before; it
+ * threw the person back to that one, the address already saying the day they had tapped.
+ */
+test.describe("a day chosen while the page is read again", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  test("stays chosen when the older answer lands", async ({ page }, info) => {
+    const phone = isPhone(info);
+    // Three days of this month in a row, none of them today (today has no date in the address).
+    const start = Number(todayIST().slice(8)) > 14 ? 4 : 20;
+    const day = (step: number) =>
+      `${todayIST().slice(0, 8)}${String(start + step).padStart(2, "0")}`;
+    const choose = async (date: string) => {
+      if (phone) await dayBox(page, date).click();
+      else await page.keyboard.press("ArrowRight");
+    };
+    const stands = (date: string) => expect(detail(page)).toHaveAttribute("data-date", date);
+
+    await page.goto(`/calendar?${phone ? "" : "view=day&"}date=${day(0)}`);
+    await hydrated(page);
+    await calendarReady(page);
+    await choose(day(1));
+    await stands(day(1));
+    await expect(page).toHaveURL(new RegExp(`date=${day(1)}$`));
+
+    const read = await holdNextRead(page);
+    await choose(day(2));
+    await stands(day(2));
+
+    read.release();
+    await expect.poll(read.landed).toBe(1);
+    await expect(page).toHaveURL(new RegExp(`date=${day(2)}$`));
+    await stands(day(2));
+    // The router reads one at a time: once a second read is answered, the first is on the screen.
+    await readAgain(page);
+    await expect.poll(read.landed).toBe(2);
+    await stands(day(2));
+
+    // A link to another day of the month still opens it.
+    await page.evaluate(
+      (href) => {
+        (
+          window as unknown as { next: { router: { push: (href: string) => void } } }
+        ).next.router.push(href);
+      },
+      `/calendar?${phone ? "" : "view=day&"}date=${day(1)}`,
+    );
+    await stands(day(1));
+  });
+
+  /**
+   * The day's address waits for that read, and was written as it ended: with a task tapped
+   * meanwhile, between the task's answer and its screen, so the task opened and the person was
+   * back on the calendar within a tenth of a second.
+   */
+  test("a task tapped next stays open", async ({ page }, info) => {
+    const { later } = movedDays();
+    const before = addISTDays(later, -1);
+    const title = `${prefixOf(info)}tapped while read ${info.repeatEachIndex}`;
+    const id = await ownerCreatesDueOn(title, later);
+    const phone = isPhone(info);
+    await page.goto(`/calendar?${phone ? "" : "view=day&"}date=${before}`);
+    await hydrated(page);
+    await calendarReady(page);
+    await expect(detail(page)).toHaveAttribute("data-date", before);
+
+    const read = await holdNextRead(page);
+    if (phone) await dayBox(page, later).click();
+    else await page.keyboard.press("ArrowRight");
+    await expect(detail(page)).toHaveAttribute("data-date", later);
+    const answered = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `/tasks/${id}` &&
+        !response.request().headers()["next-router-prefetch"],
+    );
+    await dueOf(detail(page), id).click();
+    await (await answered).finished();
+
+    read.release();
+    await expect.poll(read.landed).toBeGreaterThan(0);
+    await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+    // The move is over once its screen stands: nothing is left waiting to take it back.
+    await expect(page.locator("html[data-nav-pending]")).toHaveCount(0);
+    await expect(page.locator("main h1")).toContainText(title);
+    await expect(page.locator('[data-slot="calendar-detail"]:visible')).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+
+    // Back finds the day the task was opened from, and so does a reload.
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`date=${later}$`));
+    await expect(detail(page)).toHaveAttribute("data-date", later);
+    await expect(dueOf(detail(page), id)).toBeVisible();
+    await page.reload();
+    await hydrated(page);
+    await expect(page).toHaveURL(new RegExp(`date=${later}$`));
+    await expect(detail(page)).toHaveAttribute("data-date", later);
+    await removeTasksTitled(title);
+  });
+
+  test("another month opened next stays, and its address", async ({ page }, info) => {
+    test.skip(!isPhone(info), "the phone's days beside its month arrows");
+    const start = Number(todayIST().slice(8)) > 14 ? 4 : 20;
+    const day = (step: number) =>
+      `${todayIST().slice(0, 8)}${String(start + step).padStart(2, "0")}`;
+    const month = addISTDays(`${todayIST().slice(0, 8)}28`, 7).slice(0, 7);
+    await page.goto(`/calendar?date=${day(0)}`);
+    await hydrated(page);
+    await calendarReady(page);
+
+    const read = await holdNextRead(page);
+    await dayBox(page, day(1)).click();
+    await expect(detail(page)).toHaveAttribute("data-date", day(1));
+    await page.getByRole("button", { name: "Next month" }).locator("visible=true").click();
+    read.release();
+    await expect(page).toHaveURL(new RegExp(`date=${month}`));
+    await expect(page.locator("html[data-nav-pending]")).toHaveCount(0);
+    const landed = read.landed();
+    await readAgain(page);
+    await expect.poll(read.landed).toBeGreaterThan(landed);
+    await expect(page).toHaveURL(new RegExp(`date=${month}`));
+    await expect(detail(page)).toHaveAttribute("data-date", new RegExp(`^${month}`));
+  });
+
+  test("a link to another day of the month opens that day", async ({ page }, info) => {
+    const phone = isPhone(info);
+    const { from, next, later } = quietWeeks();
+    const href = (date: string) => `/calendar?${phone ? "" : "view=day&"}date=${date}`;
+    await page.goto(href(from));
+    await hydrated(page);
+    await calendarReady(page);
+
+    const read = await holdNextRead(page);
+    const waiting = phone ? next : addISTDays(from, 1);
+    if (phone) await dayBox(page, waiting).click();
+    else await page.keyboard.press("ArrowRight");
+    await expect(detail(page)).toHaveAttribute("data-date", waiting);
+    await page.evaluate((to) => {
+      (
+        window as unknown as { next: { router: { push: (href: string) => void } } }
+      ).next.router.push(to);
+    }, href(later));
+    read.release();
+    await opened(page, read, later);
+  });
+
+  test("laptop Week: the next week, then a day's row, opens that day", async ({ page }, info) => {
+    test.skip(isPhone(info), "the laptop's Week");
+    const { from, next, later } = quietWeeks();
+    await page.goto(`/calendar?view=week&date=${from}`);
+    await hydrated(page);
+    await calendarReady(page);
+
+    const read = await holdNextRead(page);
+    await page.getByRole("button", { name: "Next week" }).click();
+    await expect(weekRow(page, next)).toBeVisible();
+    await weekRow(page, later).click();
+    read.release();
+    await opened(page, read, later);
+    await expect(page).toHaveURL(/view=day/);
+  });
+});
+
+test.describe("Crew: a day opened while the page is read again", () => {
+  test.use({ storageState: storageStateFor("staff") });
+
+  test("laptop Week: the next week, then a day's heading and Open day, opens that day", async ({
+    page,
+  }, info) => {
+    test.skip(isPhone(info), "the laptop's Week");
+    const { from, next, later } = quietWeeks();
+    await page.goto(`/calendar?view=week&date=${from}`);
+    await hydrated(page);
+    await calendarReady(page);
+
+    const read = await holdNextRead(page);
+    const heading = (date: string) =>
+      page.locator(`[data-slot="calendar-timeline-header"] [data-date="${date}"]`);
+    await page.getByRole("button", { name: "Next week" }).click();
+    await expect(heading(next)).toBeVisible();
+    await heading(later).click();
+    await expect(daySheet(page)).toHaveAttribute("data-date", later);
+    await page.locator('[data-slot="calendar-open-day"]').click();
+    read.release();
+    await expect(page).toHaveURL(new RegExp(`view=day&date=${later}$`));
+    await expect(page.locator("html[data-nav-pending]")).toHaveCount(0);
+    const landed = read.landed();
+    await readAgain(page);
+    await expect.poll(read.landed).toBeGreaterThan(landed);
+    await expect(page).toHaveURL(new RegExp(`view=day&date=${later}$`));
+    await expect(heading(next)).toHaveCount(0);
+    await expect(page.locator('[data-slot="calendar-pager-label"]')).toContainText(
+      formatIST(`${later}T12:00:00+05:30`, "d MMM"),
+    );
+  });
+});

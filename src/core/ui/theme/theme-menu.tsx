@@ -19,16 +19,19 @@ import { THEME_OPTIONS } from "./theme-options";
  */
 export function ThemeMenu({
   className,
+  name,
   defaultOpen = false,
 }: {
   className?: string;
+  /** The stand-in's own (`ThemeToggle`). */
+  name: string;
   defaultOpen?: boolean;
 }) {
   const { theme, setTheme } = useTheme();
 
   return (
     <DropdownMenu defaultOpen={defaultOpen}>
-      <DropdownMenuTrigger asChild>
+      <DropdownMenuTrigger asChild type="button" data-hold-tap={name}>
         <ThemeMenuTrigger className={className} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

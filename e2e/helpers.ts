@@ -897,8 +897,8 @@ export async function uploadsReady(page: Page): Promise<void> {
 }
 
 /**
- * Opens the task's ⋯ once it answers. It hydrates with the page, after the shell (`hydrated`), and keeps no tap
- * made before that: the menu then never opens (CI run 51740968992; the same on `main`).
+ * Opens the task's ⋯ once it answers. A tap made before that is kept (`pre-hydration.spec.ts` holds it to that), but
+ * for 2 s at most; these tests are about what comes after.
  */
 export async function openTaskActions(page: Page): Promise<void> {
   const actions = page.getByRole("button", { name: "Task actions" });

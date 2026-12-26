@@ -40,7 +40,7 @@ export function ShowMenu({
         window.setTimeout(() => whenOnPageEntry(() => undefined), 0);
       }}
     >
-      <DropdownMenuTrigger asChild>
+      <DropdownMenuTrigger asChild type="button" data-hold-tap="calendar-show">
         <ShowTrigger show={show} className={className} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-40" data-menu="calendar-show">

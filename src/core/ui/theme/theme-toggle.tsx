@@ -15,18 +15,26 @@ const loadThemeMenu = () => import("./theme-menu").then((module) => module.Theme
  * the More sheet and Me draw this, and the dropdown draws nothing until it is opened. Until it
  * arrives the same button stands in; a tap on it opens the menu as soon as the code is there.
  */
-export function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({
+  className,
+  at = "bar",
+}: {
+  className?: string;
+  /** Where it stands: Me has one beside the laptop's bar, and an early tap must find its own (`data-hold-tap`). */
+  at?: "bar" | "me";
+}) {
+  const name = `theme-menu:${at}`;
   const [wanted, setWanted] = useState(false);
   return (
     <AfterPage
       load={loadThemeMenu}
-      props={{ ...(className ? { className } : {}), defaultOpen: wanted }}
+      props={{ ...(className ? { className } : {}), name, defaultOpen: wanted }}
       fallback={
         <ThemeMenuTrigger
           className={className}
           // The press as Radix's trigger takes it (opens on pointerdown, its default prevented;
           // a click for the keyboard): `menuStandIn`.
-          {...menuStandIn("theme-menu", () => setWanted(true))}
+          {...menuStandIn(name, () => setWanted(true))}
         />
       }
     />

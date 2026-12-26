@@ -4,6 +4,32 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.33.0: Early taps count, and a name opens the person (`every-tap-at-once`)
+
+**Not released yet.** No migration, no new screen; the lists read nothing more. Ships on its own tag, after its full run, the speed
+gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
+
+- **Tap the person's name at the top of a window on Approvals or Today, and their page opens** (the Owner): a waiting day, an extra-work note, an
+  expense claim, a leave request. A small › behind the name says so. Back returns to the list, with the window closed.
+- **Approve keeps an early tap, and so does opening a request** (Today, Approvals and a person's Leave tab). On a slow phone they stand there for most of a
+  second before they work, and a tap in it did nothing. An Approve still waits its 6 seconds with Undo. If the
+  row says something else by the time the page works, is gone, or the app was put away, nothing is approved: it still waits. (A row
+  changed in the very same instant can still be approved, with its Undo.) Tapped once more as its panel opens, a request stays open.
+- **Of two quick taps in a page's first moment the last one counts.** On a person's tabs the first one opened, though the second was
+  marked. Approve and then the request's own line opens the request and approves nothing.
+- **A ⋯ tapped just as its menu's code arrives opens,** and the theme's two buttons on Me no longer take each other's tap.
+- **A click on the menu while a page is just changing counts.** For a blink of an eye the browser heard no click at all: on the side
+  menu, the phone's bar, a laptop's bell and photo it is now made again, once, as soon as the new page stands.
+- **The Calendar stays on the day you tapped.** If it was just being read again as you tapped another day, it could jump back to the
+  one before. The live app has done this for a long time.
+- **A task you tap no longer throws you back.** Pick a day (or a list's filter) while the page is being read again, then tap a task: it could
+  open and at once take you back. Back now also returns to the day or filter you had picked. This one is old too. (On a weak signal, tapping a
+  second time while you wait can still do it, on some lists.)
+
+**What the Crew will notice:** nothing to learn. A quick tap no longer gets lost.
+
+**After the release, on its own:** nothing runs.
+
 ## v4.32.0: Quick first moments (`quick-first-moments`)
 
 **Not released yet.** No migration, no new screen, no new words.

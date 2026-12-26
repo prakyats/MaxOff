@@ -190,8 +190,10 @@ test("the app's report on opening never holds a view's address: after it, and wh
 
 test("a list's filter chosen during a refresh changes the list at once; the address follows when it ends", async ({
   page,
-}) => {
-  await page.clock.install();
+}, info) => {
+  // A list with nothing in it has no filter: a task of its own.
+  const title = `View address ${info.project.name} filter ${info.repeatEachIndex}`;
+  await taskOpened(page, title);
   await page.goto("/tasks/all");
   await hydrated(page);
   const filter = page.locator('[data-filter="state"]:visible');
@@ -209,6 +211,55 @@ test("a list's filter chosen during a refresh changes the list at once; the addr
   await refresh.answered;
   await expect(page).toHaveURL(/\/tasks\/all\?state=all$/);
   await expect(filter).toHaveText(/Any state/);
+  await removeTasksTitled(title);
+});
+
+/**
+ * 26 Dec 2026: the filter's address waited for the refresh and was written as it ended, between the
+ * tapped task's answer and its screen: the task opened, and the person was back on the list.
+ */
+test("a list's filter chosen during a refresh, then a task: it stays open, and back finds the filter", async ({
+  page,
+}, info) => {
+  const title = `View address ${info.project.name} list ${info.repeatEachIndex}`;
+  await taskOpened(page, title);
+  await page.goto("/tasks/all");
+  await hydrated(page);
+  const filter = page.locator('[data-filter="state"]:visible');
+  await expect(filter).toBeVisible();
+  const refresh = await holdNextRefresh(page, "/tasks/all");
+  await returnToApp(page);
+  await refresh.held;
+
+  await filter.click();
+  await page.getByRole("option", { name: "Any state", exact: true }).click();
+  await expect(filter).toHaveText(/Any state/);
+  await expect(page.getByRole("option")).toHaveCount(0);
+  const row = page.locator('main a[href^="/tasks/"][href*="-"]:visible').first();
+  const path = new URL((await row.getAttribute("href"))!, page.url()).pathname;
+  const answered = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === path &&
+      !response.request().headers()["next-router-prefetch"],
+  );
+  await row.click();
+  await (await answered).finished();
+
+  refresh.release();
+  await refresh.answered;
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(page.locator("html[data-nav-pending]")).toHaveCount(0);
+  await expect(page.locator('[data-slot="task-tabs"]')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/tasks\/all\?state=all$/);
+  await expect(filter).toHaveText(/Any state/);
+  await page.reload();
+  await hydrated(page);
+  await expect(page).toHaveURL(/\/tasks\/all\?state=all$/);
+  await expect(filter).toHaveText(/Any state/);
+  await removeTasksTitled(title);
 });
 
 test.describe("as the Crew member", () => {

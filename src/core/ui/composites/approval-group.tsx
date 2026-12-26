@@ -11,10 +11,12 @@ import type { Result } from "@/core/errors/result";
 import { cn } from "@/core/lib/utils";
 import { UNDO_MS } from "@/core/ui/delayed-sends";
 import { NETWORK_ERROR_MESSAGE } from "@/core/ui/action/network-error";
+import { markLive } from "@/core/ui/navigation/attributes";
 import { Button } from "@/core/ui/primitives/button";
 import { describeError } from "@/core/ui/toast";
 import { useDelayedSends } from "@/core/ui/use-delayed-sends";
 
+import { approveHoldKey, reviewHoldKey } from "./approval-hold";
 import { ConfirmDialog } from "./confirm-dialog";
 import { type AvatarPerson, PersonAvatar } from "./person-avatar";
 import {
@@ -108,6 +110,9 @@ export { type ApprovalWaiting, CompactLine, WaitingWords } from "./compact-line"
  * - Approve all confirms with the count, sends **only the ids on screen when it asked** (one that
  *   arrives behind the question waits), has no Undo, and leaves every row that failed in place with its
  *   own message.
+ * - **A tap made before the group's chunk has come is kept** (v7.1, ARCHITECTURE §14.2 l): the row's line and
+ *   Review open the item; Approve approves it, once and with its Undo, and only if the row still says
+ *   what it said (`approval-hold.ts`). Approve all, and every other decision, is never kept.
  *
  * Rows stay where they are until the server's refreshed list arrives, so nothing reshuffles
  * under the thumb; the waiting count is announced politely.
@@ -466,15 +471,25 @@ export function ApprovalGroup<T>({
                     className="max-w-full flex-none! self-center"
                   />
                 ) : null}
-                <Button variant="secondary" onClick={() => onReview(row.id)} disabled={isHeld}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  data-hold-tap={reviewHoldKey(id, row.id)}
+                  ref={markLive}
+                  onClick={() => onReview(row.id)}
+                  disabled={isHeld}
+                >
                   Review
                 </Button>
                 {approve ? (
                   // PP-approvals-1: the one waiting row carries its solid Forest Approve; with two
                   // or more, "Approve all n" above is the solid one (one solid per layer).
                   <Button
+                    type="button"
                     variant={count === 1 && rows.length === 1 ? "approve" : "secondary"}
                     commits
+                    data-hold-tap={approveHoldKey(id, row)}
+                    ref={markLive}
                     onClick={() => approveOne(row)}
                     disabled={isHeld}
                   >
@@ -582,6 +597,8 @@ function CompactRow({
         type="button"
         onClick={onReview}
         disabled={held}
+        data-hold-tap={`open:${group}:${row.id}`}
+        ref={markLive}
         data-slot="approval-row-open"
         className={cn(
           "pressable-row focus-visible:ring-ring flex items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
@@ -606,8 +623,11 @@ function CompactRow({
         row.first
       ) : onApprove ? (
         <Button
+          type="button"
           variant="secondary"
           commits
+          data-hold-tap={approveHoldKey(group, row)}
+          ref={markLive}
           onClick={onApprove}
           disabled={held}
           data-slot="approval-approve"
@@ -617,7 +637,10 @@ function CompactRow({
         </Button>
       ) : review ? (
         <Button
+          type="button"
           variant="secondary"
+          data-hold-tap={reviewHoldKey(group, row.id)}
+          ref={markLive}
           onClick={onReview}
           disabled={held}
           className={APPROVAL_ROW_BUTTON}

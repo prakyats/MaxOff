@@ -1,16 +1,21 @@
-import { type Locator, type Page, type Route } from "@playwright/test";
+import { type Locator, type Page, type Route, type TestInfo } from "@playwright/test";
 
-import { systemClock } from "../src/core/time";
+import { addISTDays, systemClock, todayIST } from "../src/core/time";
 import { expect, test } from "./fixtures";
 import {
   expectSettled,
+  hideAndShow,
   hydrated,
   memberIdOf,
   pageHeader,
   pageLive,
+  removeClientFixture,
   removeTasksTitled,
   rpcAs,
   runInstalled,
+  serviceDelete,
+  serviceInsert,
+  serviceSelect,
   storageStateFor,
   taskTypeId,
   taskView,
@@ -496,6 +501,22 @@ const OPENERS: {
   { role: "staff", path: "/leave", mark: "theme-menu", dialog: '[role="menu"]', only: "laptop" },
 ];
 
+/** Opens `path` with the page's scripts held back; what it returns lets them through. */
+async function beforeHydration(page: Page, path: string) {
+  const held: Route[] = [];
+  let flow = false;
+  await page.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
+    if (flow) return route.fallback();
+    held.push(route);
+  });
+  await page.goto(path, { waitUntil: "commit" });
+  await expect(pageHeader(page)).toBeVisible();
+  return async () => {
+    flow = true;
+    for (const route of held.splice(0)) await route.fallback();
+  };
+}
+
 for (const role of ["staff", "admin", "owner"] as const) {
   test.describe(`a tap on a first screen's opener before its script is live is held, never lost (${role})`, () => {
     // main CI 46811816327 (2 Dec 2026): "Add note" tapped in the gap before its chunk hydrated
@@ -503,21 +524,6 @@ for (const role of ["staff", "admin", "owner"] as const) {
     // page header's actions (split-leave.spec:78). An opener that only shows a layer is marked
     // `data-hold-tap` with `type="button"`: the tap is held and replayed once, at every width.
     test.use({ storageState: storageStateFor(role), serviceWorkers: "block" });
-
-    async function beforeHydration(page: Page, path: string) {
-      const held: Route[] = [];
-      let flow = false;
-      await page.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
-        if (flow) return route.fallback();
-        held.push(route);
-      });
-      await page.goto(path, { waitUntil: "commit" });
-      await expect(pageHeader(page)).toBeVisible();
-      return async () => {
-        flow = true;
-        for (const route of held.splice(0)) await route.fallback();
-      };
-    }
 
     for (const { path, mark, dialog, only } of OPENERS.filter((opener) => opener.role === role)) {
       test(`"${mark}": tapped before hydration, its dialog still opens`, async ({ page }, info) => {
@@ -575,3 +581,377 @@ for (const role of ["staff", "admin", "owner"] as const) {
       });
   });
 }
+
+/**
+ * A page's ⋯ too (25 Dec 2026, CI 51740968992: "Decide it yourself" never there, the tap on ⋯ lost; the same on
+ * People): it hydrates with the page, after the shell. Its menu opens by a click a script makes, on a laptop
+ * as well, where a hand's press opens it as it goes down. (`quick-first-moments` keeps it, in the shared menu button.)
+ */
+test.describe("a tap on a page's ⋯ before its script is live is held, never lost", () => {
+  test.use({ storageState: storageStateFor("owner"), serviceWorkers: "block" });
+
+  type Made = { task: string; person: string; client: string; contact: string; project: string };
+  const MENUS: { of: string; path: (made: Made) => string; name: RegExp; line: string }[] = [
+    {
+      of: "a task's",
+      path: ({ task }) => `/tasks/${task}`,
+      name: /^Task actions$/,
+      line: "Edit task",
+    },
+    {
+      of: "a person's",
+      path: ({ person }) => `/people/${person}`,
+      name: /^Actions for /,
+      line: "Edit",
+    },
+    {
+      of: "a client's",
+      path: ({ client }) => `/clients/${client}`,
+      name: /^Actions for /,
+      line: "Edit details",
+    },
+    {
+      of: "a contact's",
+      path: ({ client, contact }) => `/clients/${client}/contacts/${contact}`,
+      name: /^Actions for /,
+      line: "Edit",
+    },
+    {
+      of: "a project's",
+      path: ({ client, project }) => `/clients/${client}/projects/${project}`,
+      name: /^Actions for /,
+      line: "Edit details",
+    },
+  ];
+
+  /** A task of the Crew member's, and a client with a contact and a project, all named `name`. */
+  async function make(name: string): Promise<Made> {
+    const person = await memberIdOf(USERS.staff.email);
+    const owner = [USERS.owner.email, USERS.owner.password] as const;
+    const task = await rpcAs<string>(...owner, "task_create", {
+      title: name,
+      description: null,
+      task_type_id: await taskTypeId("Normal"),
+      client_id: null,
+      priority: "medium",
+      due_at: new Date(systemClock().getTime() + 2 * 60 * 60 * 1000).toISOString(),
+      assignee_ids: [person],
+      primary_owner_id: person,
+      approving_admin_id: null,
+      stages: [],
+    });
+    const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+    const { id: client } = await serviceInsert<{ id: string }>("clients", {
+      org_id: org?.id,
+      name,
+      admin_id: await memberIdOf(USERS.admin.email),
+    });
+    await rpcAs(...owner, "client_activate", { client_id: client });
+    const { id: contact } = await serviceInsert<{ id: string }>("client_contacts", {
+      org_id: org?.id,
+      client_id: client,
+      name: "Early Contact",
+      is_primary: true,
+    });
+    const project = await rpcAs<string>(USERS.admin.email, USERS.admin.password, "project_create", {
+      client_id: client,
+      name: "Early film",
+      recurrence: "one_time",
+      stages: [],
+      items: ["Final cut"],
+      delivery_date: addISTDays(todayIST(), 10),
+    });
+    return { task, person, client, contact, project };
+  }
+
+  async function tapEarly(page: Page, button: Locator) {
+    await expect(button).toBeVisible();
+    await expect(button, "the tap lands before hydration").not.toHaveAttribute("data-live");
+    const box = await button.boundingBox();
+    if (!box) throw new Error("the ⋯ is not on screen");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
+
+  for (const { of, path, name, line } of MENUS)
+    test(`${of} ⋯: its menu opens, once`, async ({ page }, info) => {
+      const title = `First tap on ${of} ⋯ ${info.project.name}.`;
+      const clear = async () => {
+        await removeTasksTitled(title);
+        await removeClientFixture(title);
+      };
+      await clear();
+      const made = await make(title);
+      try {
+        const release = await beforeHydration(page, path(made));
+        const header = pageHeader(page);
+        await tapEarly(page, header.getByRole("button", { name }));
+        await release();
+        const wanted = page.getByRole("menuitem", { name: line, exact: true });
+        await expect(wanted, "the held tap opened it").toBeVisible();
+        // It stays open: the menu's own code, come after the page, neither closes it nor opens it again.
+        await page.waitForLoadState("networkidle");
+        await expect(wanted).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+      } finally {
+        await clear();
+      }
+    });
+
+  // The menu's code comes after the page and puts the real button in the stand-in's place. When it comes between
+  // two looks of the head script (50 ms apart), the tap has to find that one (25 Dec 2026: 8 of 80 were lost).
+  for (const { of, path, name, line } of MENUS.filter(({ of }) => /task|project/.test(of)))
+    test(`${of} ⋯: the real button has come before the tap is looked after`, async ({
+      page,
+    }, info) => {
+      const title = `Swapped ⋯ of ${of} ${info.project.name}.`;
+      const clear = async () => {
+        await removeTasksTitled(title);
+        await removeClientFixture(title);
+      };
+      await clear();
+      const made = await make(title);
+      await page.addInitScript(() => {
+        const [every, now] = [window.setInterval.bind(window), Date.now.bind(Date)];
+        // Radix gives its button an id; the stand-in has none.
+        const real = () =>
+          document.querySelector(
+            '[data-slot="page-header"] [aria-haspopup="menu"][id^="radix"]',
+          ) !== null;
+        window.setInterval = ((look: () => void, ms?: number) => {
+          if (ms !== 50) return every(look, ms);
+          const tapped = now();
+          return every(() => {
+            if (!real()) return;
+            // However long the code took: its 2 s are not what is asked here.
+            Date.now = () => tapped + 100;
+            look();
+            Date.now = now;
+          }, ms);
+        }) as typeof window.setInterval;
+      });
+      try {
+        const release = await beforeHydration(page, path(made));
+        await tapEarly(page, pageHeader(page).getByRole("button", { name }));
+        await release();
+        await expect(page.getByRole("menuitem", { name: line, exact: true })).toBeVisible();
+      } finally {
+        await clear();
+      }
+    });
+
+  test("a person's ⋯ in the list of People", async ({ page, isMobile }) => {
+    const release = await beforeHydration(page, "/people");
+    const name = isMobile ? "More for Local Staff" : "Actions for Local Staff";
+    await tapEarly(page, page.getByRole("button", { name }));
+    await release();
+    await expect(
+      isMobile
+        ? page.locator('[data-slot="detail-sheet"]').getByRole("button", { name: "Deactivate" })
+        : page.getByRole("menuitem", { name: "Deactivate" }),
+      "the held tap opened it",
+    ).toBeVisible();
+  });
+});
+
+/**
+ * v7.1: on a slow phone the approval rows stand there for most of a second before their script has
+ * come, and a tap in it did nothing. Opening an item is kept like any opener; Approve is the one commit whose
+ * early tap is kept: once, with its Undo, and only for the item as it was read (`approval-hold.ts`; a
+ * row that changed, was decided or is gone: `pre-hydration.test.ts`). The scripts are held until the
+ * taps have landed, so they always come first.
+ */
+test.describe("an approval row tapped before its script has come", () => {
+  test.use({ storageState: storageStateFor("owner"), serviceWorkers: "block" });
+
+  /** A leave request waiting for the Owner, on a day no other check uses; gone again afterwards. */
+  async function withWaitingLeave(info: TestInfo, check: (id: string) => Promise<void>) {
+    const day = addISTDays(todayIST(), 340 + ["desktop", "mobile"].indexOf(info.project.name));
+    const { id } = await serviceInsert<{ id: string }>("leave_requests", {
+      member_id: await memberIdOf(USERS.staff.email),
+      type: "leave",
+      start_date: day,
+      end_date: day,
+      state: "submitted",
+      source: "form",
+    });
+    try {
+      await check(id);
+    } finally {
+      await serviceDelete(`leave_requests?id=eq.${id}`);
+    }
+  }
+
+  async function openWithoutScripts(page: Page, path: string) {
+    const held: Route[] = [];
+    let flow = false;
+    await page.route(/\/_next\/static\/chunks\/.+\.js/, (route) => {
+      if (flow) return route.fallback();
+      held.push(route);
+      return undefined;
+    });
+    await page.goto(path, { waitUntil: "commit" });
+    await expect(pageHeader(page)).toBeVisible();
+    return async () => {
+      flow = true;
+      for (const route of held.splice(0)) await route.fallback();
+    };
+  }
+
+  async function tapEarly(page: Page, button: Locator) {
+    await expect(button).toBeVisible();
+    await button.scrollIntoViewIfNeeded();
+    await expect(button, "the tap lands before the script").not.toHaveAttribute("data-live");
+    const box = await button.boundingBox();
+    if (!box) throw new Error("the button is not on screen");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
+
+  /** Every approval that is really sent. */
+  function approvals(page: Page) {
+    const sent: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().endsWith("/api/approvals/approve")) sent.push(request.postData() ?? "");
+    });
+    return sent;
+  }
+  const undo = (page: Page) => page.getByRole("button", { name: "Undo" });
+
+  test("Approvals: two early taps on Approve are one approval, sent after its Undo", async ({
+    page,
+  }, info) => {
+    await withWaitingLeave(info, async (id) => {
+      const sent = approvals(page);
+      const release = await openWithoutScripts(page, "/approvals?all=leave");
+      const approve = page.locator(`[data-hold-tap^="approve:leave:${id}:"]:visible`);
+      await tapEarly(page, approve);
+      await tapEarly(page, approve);
+      await release();
+      await expect(undo(page)).toBeVisible();
+      const row = page.locator('[data-slot="approval-row"]').filter({ has: approve });
+      await expect(row).toHaveAttribute("data-state", "approved");
+      expect(sent, "nothing is sent while it can be undone").toEqual([]);
+
+      await hideAndShow(page);
+      await expect
+        .poll(
+          async () =>
+            (await serviceSelect<{ state: string }>(`leave_requests?id=eq.${id}&select=state`))[0]
+              ?.state,
+        )
+        .toBe("approved");
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toContain(id);
+    });
+  });
+
+  test("Approvals: an early Approve, and the app put away before it works, approves nothing", async ({
+    page,
+  }, info) => {
+    await withWaitingLeave(info, async (id) => {
+      const sent = approvals(page);
+      const release = await openWithoutScripts(page, "/approvals?all=leave");
+      const approve = page.locator(`[data-hold-tap^="approve:leave:${id}:"]:visible`);
+      await tapEarly(page, approve);
+      // Put away, and the page gets ready behind it: 6 s of Undo would pass where nobody sees them.
+      await page.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await release();
+      await expect(approve).toHaveAttribute("data-live");
+      // Longer than a tap is kept.
+      await page.waitForTimeout(2_100);
+      const row = page.locator('[data-slot="approval-row"]').filter({ has: approve });
+      await expect(row).toHaveAttribute("data-state", "waiting");
+      await expect(undo(page)).toHaveCount(0);
+      expect(sent).toEqual([]);
+    });
+  });
+
+  test("the bell, then Approve as the page starts to work: no line about a move that was let go", async ({
+    page,
+    isMobile,
+  }, info) => {
+    test.skip(!isMobile, "the phone's bell is the one whose early tap is kept");
+    await withWaitingLeave(info, async (id) => {
+      const release = await openWithoutScripts(page, "/approvals?all=leave");
+      const approve = page.locator(`[data-hold-tap^="approve:leave:${id}:"]:visible`);
+      await tapEarly(page, page.locator('[data-slot="header-bell"]:visible'));
+      // In the moment the app has taken the bell's move over, before its first look at it.
+      await approve.evaluate((button: HTMLElement) => {
+        new MutationObserver((_, watch) => {
+          if (!document.documentElement.hasAttribute("data-nav-ready")) return;
+          watch.disconnect();
+          button.click();
+        }).observe(document.documentElement, { attributes: true });
+      });
+      await release();
+      await expect(undo(page)).toBeVisible();
+      // "Still loading · Retry" came 8 s after the bell and stood there until the next move.
+      await page.waitForTimeout(9_000);
+      await expect(page.locator('[data-slot="nav-progress-status"]')).toHaveCount(0);
+      await expect(page).toHaveURL(/\/approvals/);
+    });
+  });
+
+  test("a request's line, tapped early and once more as its panel comes: the panel stays", async ({
+    page,
+  }, info) => {
+    await withWaitingLeave(info, async (id) => {
+      const release = await openWithoutScripts(page, "/approvals?all=leave");
+      const line = page.locator(`[data-hold-tap="open:leave:${id}"]:visible`);
+      await tapEarly(page, line);
+      const box = (await line.boundingBox())!;
+      await release();
+      const panel = page.locator('[data-slot="review-sheet"]:visible').first();
+      await expect(panel).toBeVisible();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(700);
+      await expect(panel).toBeVisible();
+      await expect(panel).toContainText("Dates");
+      // The next one is a tap of its own.
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+    });
+  });
+
+  test("Today: an early tap on Approve shows its Undo, which takes it back", async ({
+    page,
+  }, info) => {
+    await withWaitingLeave(info, async () => {
+      // Any row will do, so nothing may be sent.
+      await page.route("**/api/approvals/approve", (route) => route.abort());
+      const sent = approvals(page);
+      const release = await openWithoutScripts(page, "/today");
+      const rows = page.locator('[data-slot="today-approval-rows"] [data-slot="approval-row"]');
+      const approve = rows.locator('[data-hold-tap^="approve:"]:visible').first();
+      await tapEarly(page, approve);
+      const name = (await approve.getAttribute("data-hold-tap")) ?? "";
+      await release();
+      const row = rows.filter({ has: page.locator(`[data-hold-tap="${name}"]`) });
+      await expect(row).toHaveAttribute("data-state", "approved");
+      await undo(page).click();
+      await expect(row).toHaveAttribute("data-state", "waiting");
+      expect(sent).toEqual([]);
+    });
+  });
+
+  test("Approvals: early taps on Approve and then on its line open that request, and approve nothing", async ({
+    page,
+  }, info) => {
+    await withWaitingLeave(info, async (id) => {
+      const sent = approvals(page);
+      const release = await openWithoutScripts(page, "/approvals?all=leave");
+      await tapEarly(page, page.locator(`[data-hold-tap^="approve:leave:${id}:"]:visible`));
+      // The last tap is the one meant: a look at the request first.
+      await tapEarly(page, page.locator(`[data-hold-tap="open:leave:${id}"]:visible`));
+      await release();
+      const sheet = page.locator('[data-slot="review-sheet"]:visible, [role="dialog"]:visible');
+      await expect(sheet.first()).toContainText("Dates");
+      await expect(sheet.first().getByRole("button", { name: "Reject…" })).toBeVisible();
+      await expect(undo(page)).toHaveCount(0);
+      expect(sent).toEqual([]);
+    });
+  });
+});

@@ -252,6 +252,7 @@ export function PendingDaysGroup({
           setCorrect(null);
         }}
         title={review ? `${review.memberName}` : ""}
+        person={review ? { memberId: review.memberId } : undefined}
         description={review ? historyDate(review.workDate) : undefined}
         actions={
           review ? (

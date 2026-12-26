@@ -27,6 +27,9 @@ test.use({ storageState: storageStateFor("owner") });
 async function ready(page: Page) {
   await hydrated(page);
   await expect(page.locator("html")).toHaveAttribute("data-motion", "ready");
+  // The page's own coming in is over (why: `open` in soft-motion-interrupted.spec.ts).
+  await expect(page.locator('#main [aria-busy="true"]')).toHaveCount(0);
+  await animationsSettled(page);
 }
 
 /** Every movement lasts eight times as long, so a test can act in the middle of one. */

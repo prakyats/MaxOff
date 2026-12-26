@@ -23,6 +23,12 @@ import { MOTION, MOTION_EASE } from "./values";
 const ROUTE = '#main > [data-slot="route"]';
 /** The outline a tap drew over the screen it was made on (`TaskTapSkeleton`). */
 const TAP_OUTLINE = '#main > [data-slot="tap-skeleton"]';
+/**
+ * What says and does the same on every page: the side menu, the phone's bar, a laptop's bell and photo. (The phone's
+ * bell is part of each page's own title, another one after the change.)
+ */
+const BARS =
+  '[data-slot="sidebar"], [data-slot="bottom-nav"], [data-slot="top-bar-bell"], [data-slot="top-bar-me"]';
 const OUTLINE = '[data-slot="skeleton"], [data-slot^="loading"], [aria-busy="true"]';
 /** On `<html>` while the old page is being kept as a fading picture (`globals.css`). */
 const OLD_PAGE = "data-old-page";
@@ -613,6 +619,7 @@ function onPress(event: PointerEvent): void {
   const busy = moving.size > 0 || leaving.size > 0 || oldPage !== null;
   const closing = document.querySelector(CLOSING) !== null;
   pressedAt = { x: event.clientX, y: event.clientY };
+  if (!secondOfTwo(event)) missed = null;
   land(event.target instanceof Element ? event.target : null);
   settleWindow(event, closing);
   measureWindows();
@@ -829,6 +836,54 @@ function onDeaf(event: Event): void {
 const fallsThrough = (event: MouseEvent) =>
   secondOfTwo(event) && (went || document.querySelector(CLOSING) !== null);
 
+/**
+ * A click made while the browser takes its picture of the old page and the new one is put in its place. It hits
+ * nothing on the page then: it lands on `<html>` (4 of 52 on a laptop, 25 Dec 2026). The side menu, the
+ * phone's bar, a laptop's bell and photo stand through the change, so a tap on one of theirs is made again once the
+ * new page stands: once, only on what lay under the finger
+ * at the click and lies there still. Never on a page, which has changed; nor the second half of a double tap, a
+ * click with a key held, one whose press went down elsewhere, or one made before another press.
+ */
+let missed: object | null = null;
+
+function keepMissed(event: MouseEvent): void {
+  const page = oldPage;
+  if (page === null || stands || event.target !== document.documentElement) return;
+  if (event.detail !== 1 || event.button !== 0 || secondOfTwo(event)) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const { clientX: x, clientY: y } = event;
+  if (Math.hypot(x - pressedAt.x, y - pressedAt.y) > DOUBLE_PX) return;
+  // A window over the bars takes their taps.
+  if (document.querySelector(`${WINDOW}, [role="menu"], [role="listbox"]`) !== null) return;
+  const under = [...document.querySelectorAll<HTMLElement>("a[href], button")].filter((node) => {
+    const box = node.getBoundingClientRect();
+    return (
+      x >= box.left &&
+      x < box.right &&
+      y >= box.top &&
+      y < box.bottom &&
+      node.closest(BARS) !== null
+    );
+  });
+  if (under.length === 0) return;
+  const mine = (missed = {});
+  const again = () => {
+    // Another press has come since: that one counts.
+    if (mine !== missed) return;
+    missed = null;
+    const now = document.elementFromPoint(x, y)?.closest<HTMLElement>("a[href], button");
+    if (now && under.includes(now)) {
+      land();
+      now.click();
+    }
+  };
+  // Out of the change itself, once React has heard that it is over.
+  page.ready.then(
+    () => window.setTimeout(again, 0),
+    () => window.setTimeout(again, 0),
+  );
+}
+
 /** Every click, first of all: what was held back stays so, and what stood still for it goes on. */
 function onAnyClick(event: MouseEvent): void {
   if (event.detail > 0 && (deaf || fallsThrough(event))) {
@@ -837,6 +892,7 @@ function onAnyClick(event: MouseEvent): void {
     event.stopImmediatePropagation();
     return;
   }
+  keepMissed(event);
   // A key's click has no place a finger could come back to.
   if (event.detail > 0) {
     const label = event.target instanceof Element ? event.target.closest("label") : null;
