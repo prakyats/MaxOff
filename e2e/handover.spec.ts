@@ -562,6 +562,10 @@ test.describe("the leaving list", () => {
       await expect(chip).toContainText(person.name);
       await expect(chip.locator('[data-slot="task-assignee-left"]')).toHaveText("left");
 
+      // The Crew read the line they always read: hers was never noted, their own is noted and begun.
+      for (const fn of ["task_acknowledge", "task_start"]) {
+        await rpcAs(USERS.staff.email, USERS.staff.password, fn, { task_id: task });
+      }
       const theirs = await crew.newPage();
       await theirs.goto(`/tasks/${task}`);
       await hydrated(theirs);
@@ -569,6 +573,9 @@ test.describe("the leaving list", () => {
       const same = theirs.locator(`[data-slot="task-person"][data-member="${id}"]:visible`);
       await expect(same).toBeVisible();
       await expect(same).not.toContainText("left");
+      await expect(
+        theirs.getByText(/^Waiting for Test.* to note it$/).filter({ visible: true }),
+      ).toHaveCount(1);
     } finally {
       await crew.close();
       await fresh(info);

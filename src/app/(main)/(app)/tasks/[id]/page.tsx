@@ -290,7 +290,11 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const ending = linkRead?.kind === "card" && everyoneSent(linkRead.card);
   // Where the task stands, only while nothing waits for the viewer (their button says the rest); the
   // hold line says it for a held one, and a finished one says nothing.
-  const here = data.assignees.filter((assignee) => !gone.has(assignee.memberId));
+  // The Crew aren't told who has left, so their line stays as it always read.
+  const here =
+    viewer.role === "staff"
+      ? data.assignees
+      : data.assignees.filter((assignee) => !gone.has(assignee.memberId));
   const standing = next === null && hold === null ? standingLine(task, here, shortOrYou) : null;
   // v5.0 (owner 18 Dec 2026): the files are read with the page (their place awaits them too): the
   // reviewer ticks the latest version's files to redo, and files ticked in an earlier send-back whose

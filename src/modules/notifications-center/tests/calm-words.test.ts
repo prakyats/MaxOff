@@ -691,6 +691,13 @@ describe("an Admin's alerts, as their list says them", () => {
         "Reel, Poster, Teaser · by Owner.",
       ],
       [
+        "tasks_handed_over",
+        "Asha Rao now leads 2 tasks you're on",
+        "Reel, Poster · by Owner Person.",
+        "Asha now leads 2 tasks you're on",
+        "Reel, Poster · by Owner.",
+      ],
+      [
         "deliverables_undated_owner",
         "Asha Rao: 3 deliverables with no date for 2 working days",
         "Oldest: Teaser (Blue Kite), since 3 Dec.",

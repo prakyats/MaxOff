@@ -6,7 +6,8 @@
 --   2. member_leave(...): moves the clients, the freelancers and the open tasks and deactivates, in
 --      one transaction. Anything refused, or a list that changed meanwhile, moves nothing.
 --   3. app.leaving_busy(): who can't well take a shoot, the one rule behind what the window says and what
---      member_leave records (the rule of every other assignment: domain/warnings.ts, member_availability).
+--      member_leave records (bookings and approved leave as for every other assignment: domain/warnings.ts, member_availability;
+--      leave only asked for is not said here).
 --   4. report_people_v2: the median "First handed in" leaves out a hand-in older than the task's
 --      assignment to its owner (a task moved after it was handed in), so no time is negative. Re-created
 --      from 20261225201000 with that one condition added.
@@ -18,7 +19,7 @@
 -- signature and grants. member_deactivate stays as it is, for the build before this one.
 
 insert into public.notification_kinds (kind, actionable, always_email, description) values
-  ('tasks_handed_over', false, false, 'Tasks of somebody who left were handed to you (one row, however many)');
+  ('tasks_handed_over', false, false, 'Tasks of somebody who left were handed to you, or several you are on have a new lead (one row, however many)');
 
 -- 1. Who may check a task ---------------------------------------------------------------------------
 create function app.is_active_admin(p_member_id uuid)
@@ -166,7 +167,7 @@ begin
       where g.days > 0),
     'leave_ahead', (
       select coalesce(jsonb_agg(jsonb_build_object('from', greatest(g.starts, v_today + 1), 'to', g.ends) order by g.starts, g.ends), '[]'::jsonb)
-      from (select min(l.start_date) as starts, max(l.end_date) as ends from public.leave_requests l
+      from (select distinct min(l.start_date) as starts, max(l.end_date) as ends from public.leave_requests l
             where l.member_id = v_who.id and l.state = 'approved' and not l.requests_cancellation and l.end_date > v_today
             group by coalesce(l.pair_id, l.id)) g),
     'today', v_state,
@@ -203,6 +204,8 @@ declare
   v_busy jsonb;
   -- Per moved task, who it was handed to (nobody when somebody still here led it already).
   v_given jsonb := '[]'::jsonb;
+  -- Per moved task whose lead changed, who stays on it.
+  v_stay jsonb := '[]'::jsonb;
 begin
   select r.caller_id, r.org_id into v_caller, v_org from app.require_team_manager() r;
 
@@ -338,13 +341,12 @@ begin
           where b ->> 'task_id' = v_task.id::text and b ->> 'busy_id' = v_move.taker::text
           order by b ->> 'leave' is null, b ->> 'start_at' nulls first) w));
     end if;
-    -- Whoever stays on it reads that its lead changed, as from Edit task; the taker has their own alert.
+    -- Whoever stays on it hears that its lead changed; the taker has their own alert.
     if v_leads then
-      perform app.notify(array(select a.member_id from public.task_assignees a
-          where a.task_id = v_task.id and a.removed_at is null and a.member_id <> v_move.taker),
-        'task_changed', 'Task changed: ' || v_task.title, 'Changed: primary owner',
-        '/tasks/' || v_task.id, 'tasks', v_task.id,
-        jsonb_build_object('task_id', v_task.id, 'fields', jsonb_build_array('assignee_ids', 'primary_owner_id')));
+      select v_stay || coalesce(jsonb_agg(jsonb_build_object('task_id', v_task.id, 'member_id', a.member_id, 'lead', v_move.taker)), '[]'::jsonb)
+      into v_stay
+      from public.task_assignees a
+      where a.task_id = v_task.id and a.removed_at is null and a.member_id <> v_move.taker;
     end if;
     -- Handed in and waiting for the very Admin who now has it: straight to the Owner (4A, A-M2).
     perform app.task_skip_admin_step(v_task.id);
@@ -374,6 +376,28 @@ begin
       jsonb_build_object('task_ids', v_group.ids));
   end loop;
 
+  -- One alert for each of those who stay, too: one task reads as from Edit task, several are one row.
+  for v_group in
+    select (g ->> 'member_id')::uuid as stays, count(*) as n, count(distinct g ->> 'lead') as leads,
+           min(g ->> 'lead')::uuid as lead, string_agg(t.title, ', ' order by t.due_at, t.id) as names,
+           (array_agg(t.id))[1] as only_id, jsonb_agg(t.id order by t.due_at, t.id) as ids
+    from jsonb_array_elements(v_stay) g join public.tasks t on t.id = (g ->> 'task_id')::uuid
+    group by 1 order by 1
+  loop
+    if v_group.n = 1 then
+      perform app.notify(array[v_group.stays], 'task_changed', 'Task changed: ' || v_group.names, 'Changed: primary owner',
+        '/tasks/' || v_group.only_id, 'tasks', v_group.only_id,
+        jsonb_build_object('task_id', v_group.only_id, 'fields', jsonb_build_array('assignee_ids', 'primary_owner_id')));
+    else
+      perform app.notify(array[v_group.stays], 'tasks_handed_over',
+        case when v_group.leads = 1 then format('%s now leads %s tasks you''re on', app.member_name(v_group.lead), v_group.n)
+             else format('%s tasks you''re on have a new lead', v_group.n) end,
+        format('%s · by %s.', case when length(v_group.names) > 1500 then left(v_group.names, 1500) || '…' else v_group.names end,
+          app.member_name(v_caller)),
+        '/tasks', null, null, jsonb_build_object('task_ids', v_group.ids));
+    end if;
+  end loop;
+
   -- Last, today's own transition: its checks, the checks that come to the Owner, sessions, devices.
   perform public.member_deactivate(v_who.id, member_leave.reason);
   return jsonb_build_object('clients', jsonb_array_length(client_moves),
@@ -388,7 +412,7 @@ comment on function public.member_leave(uuid, text, jsonb, jsonb, jsonb) is
   'nothing. The three lists must name exactly what the person has at this moment, else CONFLICT. The taker '
   'takes the person''s place on a task and leads it when they did (or when its leader has left); their Task '
   'Noted starts fresh, everybody else''s stays; state, hold and deadline stay. One tasks_handed_over alert '
-  'per person. Clients and freelancers through client_hand_over and member_set_coordinator, then '
+  'per person, and one for whoever stays on tasks whose lead changed (task_changed for a single one). Clients and freelancers through client_hand_over and member_set_coordinator, then '
   'member_deactivate. Returns how many of each moved.';
 
 -- 4. A checker who has left ---------------------------------------------------------------------------

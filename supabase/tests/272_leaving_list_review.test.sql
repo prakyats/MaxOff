@@ -6,7 +6,7 @@
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(32);
 
 -- Fixtures as 41. Rolled back at the end.
 -- Fixtures as 40. Rolled back at the end.
@@ -265,6 +265,33 @@ select is((select string_agg(w.kind || ' ' || (w.details ->> 'leave'), ',') from
 select is((select string_agg(w.kind || ' ' || (w.details ->> 'leave'), ',') from public.task_warnings w where w.task_id = pg_temp.fx('after')), 'on_leave half_day', 'half a day too');
 
 -- A checker made Crew checks nothing either.
+-- Whoever stays on several of the leaver's tasks: one alert, however many. Two halves of one day asked for
+-- one by one are one day ahead.
+select pg_temp.as_system();
+set local session_replication_role = replica;
+update public.members set status = 'active', joined_at = now() - interval '30 days' where id = pg_temp.fx('coord');
+set local session_replication_role = origin;
+insert into public.leave_requests (member_id, type, half, start_date, end_date, state, source, decided_at, decided_by)
+select pg_temp.fx('coord'), 'half_day', h, app.today_ist() + 9, app.today_ist() + 9, 'approved', 'form', now(), pg_temp.fx('owner')
+from unnest(array['morning', 'afternoon']) h;
+select pg_temp.as_member('owner');
+select pg_temp.mk('m1', null, array['coord', 'admin4', 'admin3']);
+select pg_temp.mk('m2', null, array['coord', 'admin4', 'admin3']);
+select pg_temp.mk('m3', null, array['coord', 'admin3']);
+select is((select jsonb_array_length(public.member_leaving(pg_temp.fx('coord')) -> 'leave_ahead')), 1, 'two halves asked for one by one: one line');
+select public.member_leave(pg_temp.fx('coord'), null, '[]', '[]', pg_temp.mv('invited>staff1', 'm1>staff1', 'm2>staff1', 'm3>admin4'));
+select pg_temp.as_system();
+create function pg_temp.stays(k text) returns text language sql stable security definer as $$
+  select string_agg(n.kind || ' | ' || n.title || ' | ' || n.body || ' | ' || n.link, ' ;; ' order by n.title)
+  from public.notifications n where n.recipient_id = pg_temp.fx(k)
+    and (n.kind = 'task_changed' or n.title like '%lead%') and n.title !~ 'Task led';
+$$;
+select ok(pg_temp.stays('admin4') ~ '^tasks_handed_over \| staff1 now leads 2 tasks you''re on \| (Task m1, Task m2|Task m2, Task m1) · by owner\. \| /tasks$', 'one new lead for them all: by name, once');
+select ok(pg_temp.stays('admin3') ~ '^tasks_handed_over \| 3 tasks you''re on have a new lead \| Task m., Task m., Task m. · by owner\. \| /tasks$', 'different ones: how many, once');
+select ok(pg_temp.stays('admin2') ~ '^task_changed \| Task changed: Task invited \| Changed: primary owner \| /tasks/', 'one task: as from Edit task');
+select is((select count(*) from public.notifications n where n.recipient_id = pg_temp.fx('admin4') and n.kind = 'tasks_handed_over'), 2::bigint, 'what they are given themselves is an alert of its own');
+select pg_temp.as_member('owner');
+
 select pg_temp.mk('ended', 'admin4', array['staff1']);
 select pg_temp.mk('ended_old', 'admin4', array['staff1']);
 select public.task_cancel(pg_temp.fx('ended'), 'no');
