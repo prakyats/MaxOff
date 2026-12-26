@@ -18,7 +18,7 @@ import { cn } from "@/core/lib/utils";
 import { addISTDays, formatIST, istDayStart, type ISODate } from "@/core/time";
 import { ViewLink } from "@/core/ui/composites/view-link";
 import { markLive } from "@/core/ui/navigation/attributes";
-import { replaceViewAddress } from "@/core/ui/navigation/view-address";
+import { dropViewAddress, replaceViewAddress } from "@/core/ui/navigation/view-address";
 import {
   afterBackOut,
   closeOverlaysThen,
@@ -276,6 +276,7 @@ export function CalendarScreen({
       replaceViewAddress(href);
     } else {
       setChosen(null);
+      dropViewAddress();
       startTransition(() => router.replace(href, { scroll: false }));
     }
   }

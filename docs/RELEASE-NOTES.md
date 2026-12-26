@@ -20,6 +20,9 @@ gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
   menu, the phone's bar, a laptop's bell and photo it is now made again, once, as soon as the new page stands.
 - **The Calendar stays on the day you tapped.** If it was just being read again as you tapped another day, it could jump back to the
   one before. The live app has done this for a long time.
+- **A task you tap no longer throws you back.** Pick a day (or a list's filter) while the page is being read again, then tap a task: it could
+  open and at once take you back. Back now also returns to the day or filter you had picked. This one is old too. (On a weak signal, tapping a
+  second time while you wait can still do it, on some lists.)
 
 **What the Crew will notice:** nothing to learn. A quick tap no longer gets lost.
 
