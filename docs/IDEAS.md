@@ -615,3 +615,10 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 ## Pasted Drive links and Uploads (24 Dec 2026)
 - **A page stays when its re-read after a tap fails (24 Dec 2026, a walk on an overloaded test copy).** The tap had gone through, one read of the page behind it got an error answer from the database, and "This page couldn't load" took the task's place, on every page alike. The files on their way went on. Keep what is on the screen, say that it couldn't be read again, and read it once more by itself.
 - **`task_page()` is slower for the Crew than for the Owner and the Admins (24 Dec 2026):** 36 ms against 3 ms on 9,390 local tasks, before and after the Uploads release. Look at what the Crew's row rules cost inside it.
+- **From the Owner's walk of v4.34.0 (26 Dec 2026, 19 of 19 passed). None is a fault:**
+  - On a phone the "Copying … files" message lies over the Note field in Mark done and over the Uploads panel's title until it goes.
+  - The green Mark done looks ready while a link is still being copied; that it has to wait is said in its window ("Wait for it, or leave it out").
+  - On a laptop the link field had no focus when "Paste a Drive link" opened. The code asks for it (`autoFocus`, `paste-link.tsx`): find out what takes it, or whether only the walk's own browser did.
+  - A typed link needs "Look at it"; a pasted one is looked at by itself. Nothing says so beforehand.
+  - Settings, Google Drive: its line speaks of handed-in files and files from upload links, not of pasted links (`settings/headers.ts`).
+  - The Owner's guide "Paste a Drive link" doesn't say that a link can be left out (✕, then "Put back"); the Crew's and the Admins' do.
