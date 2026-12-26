@@ -18,6 +18,7 @@ import {
   storageStateFor,
   USERS,
   templatesTab,
+  phoneLooks,
 } from "./helpers";
 
 /**
@@ -247,6 +248,7 @@ test("a template of 6 deliverables × 3 groups from presets, reordered by drag, 
     await shown.getByRole("button", { name: "Back to editing" }).click();
     await expect(shown).toBeHidden();
   }
+  await phoneLooks(page);
   await edit.getByRole("button", { name: "Cancel" }).click();
   await expect(edit).toBeHidden();
 
@@ -329,6 +331,7 @@ test("a template from before groups opens with its stages on each item, and keep
   ]);
   // The default one shows no group heading: the defaults are one untitled group.
   await expect(entries.nth(1).locator('[data-slot="preview-group-label"]')).toHaveCount(0);
+  await phoneLooks(page);
   await preview.getByRole("button", { name: "Save template" }).click();
   await expect(preview).toBeHidden();
   await expect(dialog).toBeHidden();
@@ -845,6 +848,7 @@ test("deliverable templates: an Admin adds and archives their own, edits only th
     await dialog.getByRole("button", { name: "Preview and save" }).click();
     const layer = page.getByRole("dialog", { name: "Preview" });
     await expect(layer.locator('[data-slot="preview-stage"]')).toHaveText(["One", "Two"]);
+    await phoneLooks(page);
     await layer.getByRole("button", { name: "Add template" }).click();
   } else {
     await expect(
@@ -929,6 +933,7 @@ test("deliverable templates: an Admin adds and archives their own, edits only th
   await edit.getByLabel("Name", { exact: true }).fill(`${other} v2`);
   if (phone(ownerPage)) {
     await edit.getByRole("button", { name: "Preview and save" }).click();
+    await phoneLooks(ownerPage);
     await ownerPage
       .getByRole("dialog", { name: "Preview" })
       .getByRole("button", { name: "Save template" })

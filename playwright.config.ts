@@ -107,6 +107,8 @@ const DELIVERABLES_SPECS = /deliverables(-bulk|-list)?\.spec\.ts$/;
 const PROJECT_TEMPLATES_SPECS = /project-templates\.spec\.ts$/;
 const BACK_LINK_SPECS = /back-link\.spec\.ts$/;
 const INSTANT_SKELETON_SPECS = /instant-skeleton\.spec\.ts$/;
+/** A screen's own outline is the first thing there: a cold opening, and a tap never fetched ahead. */
+const FIRST_OUTLINE_SPECS = /first-outline\.spec\.ts$/;
 const PREFETCH_LIKELY_SPECS = /prefetch-likely\.spec\.ts$/;
 const GUIDE_SPECS = /guide\.spec\.ts$/;
 // v1.9 W8: On hold's sheets and chips, installed back at both phone widths.
@@ -340,6 +342,7 @@ export default defineConfig({
         FRESHNESS_SPECS,
         SHEET_KEYBOARD_SPECS,
         INSTANT_SKELETON_SPECS,
+        FIRST_OUTLINE_SPECS,
         PREFETCH_LIKELY_SPECS,
         GUIDE_SPECS,
         ON_HOLD_SPECS,

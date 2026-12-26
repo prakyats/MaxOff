@@ -1,10 +1,12 @@
 import { ChevronDownIcon } from "lucide-react";
 
-import { getCurrentMember } from "@/core/auth/server";
 import { cn } from "@/core/lib/utils";
+import { GhostWords } from "@/core/ui/composites/ghost-words";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { CARD_ROW_MIN_H, CARD_ROW_PADDING } from "@/core/ui/composites/row-metrics";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 import { guideFor } from "@/modules/guide";
 
 import { GUIDE_HEADER } from "./header";
@@ -12,21 +14,20 @@ import { GUIDE_HEADER } from "./header";
 /** Enough sections to fill the first screen; the rest of the guide is below it. */
 const SECTIONS_DRAWN = 3;
 
-/** Words drawn unseen, each line a bar: they wrap exactly as the page's own words do. */
-const UNSEEN =
-  "bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse";
-
 /**
  * Traces the guide: the role line, the 44px search box and its count line, then the reader's own
- * guide's first three sections, read for the role as `me/loading.tsx` reads it (content only: no
+ * guide's first three sections, for each role (content only: no
  * member data). Each section's heading and each closed topic row (the `cards` row geometry the
  * real rows share through `row-metrics`: a title over a one-line summary, and a chevron) is drawn
- * with its own words, unseen, so a title that wraps on a phone wraps here too and nothing below
+ * as long as its words, so a title that wraps on a phone wraps here too and nothing below
  * it moves when the page arrives.
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const sections = guideFor(member?.role ?? "staff").sections.slice(0, SECTIONS_DRAWN);
+export default function Loading() {
+  return <ByRole outline={GuideOutline} />;
+}
+
+function GuideOutline({ role }: { role: ShellRole }) {
+  const sections = guideFor(role).sections.slice(0, SECTIONS_DRAWN);
   return (
     <>
       <PageHeader
@@ -51,20 +52,21 @@ export default async function Loading() {
             <Skeleton className="h-3.5 w-40" />
           </div>
         </div>
-        {sections.map((section) => (
-          <div key={section.id} aria-hidden className="flex flex-col gap-2">
+        {sections.map((section, index) => (
+          // By place: a key goes along too, and this outline goes to every role.
+          <div key={index} aria-hidden className="flex flex-col gap-2">
             <p className="text-group px-1 font-medium">
-              <span className={UNSEEN}>{section.title}</span>
+              <GhostWords>{section.title}</GhostWords>
             </p>
             <ul className="border-border divide-border bg-card shadow-raised divide-y rounded-lg border">
-              {section.topics.map((topic) => (
+              {section.topics.map((topic, index) => (
                 // The row inside the item, as the page's button is: the divider is the item's,
                 // outside the row's 64px.
-                <li key={topic.id} data-slot="loading-row">
+                <li key={index} data-slot="loading-row">
                   <div className={cn("flex items-center gap-3", CARD_ROW_MIN_H, CARD_ROW_PADDING)}>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="text-name break-words">
-                        <span className={UNSEEN}>{topic.title}</span>
+                        <GhostWords>{topic.title}</GhostWords>
                       </span>
                       {/* The summary is one line (`truncate`): a bar in its 16px line box. */}
                       <span className="flex h-4 items-center">

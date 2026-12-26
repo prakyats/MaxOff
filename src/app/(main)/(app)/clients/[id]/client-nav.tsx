@@ -2,7 +2,6 @@
 
 import { usePathname } from "next/navigation";
 
-import { cn } from "@/core/lib/utils";
 import { ViewLink } from "@/core/ui/composites/view-link";
 
 /**
@@ -30,12 +29,7 @@ export function ClientTabs({ clientId }: { clientId: string }) {
           href={href}
           scroll={false}
           aria-current={pathname === href ? "page" : undefined}
-          className={cn(
-            "focus-visible:ring-ring rounded-segment flex min-h-11 min-w-0 items-center justify-center px-1 text-center text-sm font-medium break-words outline-none select-none focus-visible:ring-2",
-            pathname === href
-              ? "bg-segment text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground active:bg-background/60",
-          )}
+          className="focus-visible:ring-ring rounded-segment text-muted-foreground hover:text-foreground active:bg-background/60 marked:bg-segment marked:text-foreground marked:shadow-sm flex min-h-11 min-w-0 items-center justify-center px-1 text-center text-sm font-medium break-words outline-none select-none focus-visible:ring-2"
         >
           {label}
         </ViewLink>

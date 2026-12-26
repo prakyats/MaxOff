@@ -8,11 +8,11 @@ import { todayIST } from "@/core/time";
 import { getHoursToday, getOwnHours, getOwnToday, getTodayPeople } from "@/modules/attendance";
 import { TaskTapSkeletonLazy } from "@/modules/tasks/components/task-tap-skeleton-lazy";
 
-import { readDirectory, readOpenTasks } from "../tasks/reads";
+import { readDirectory, readOpenTasks } from "../../tasks/reads";
 
-import { AdminToday } from "./admin-today";
-import { OwnerToday } from "./owner-today";
-import { eventsHorizon, readEventTasks, readHolidays } from "./reads";
+import { AdminToday } from "../admin-today";
+import { OwnerToday } from "../owner-today";
+import { eventsHorizon, readEventTasks, readHolidays } from "../reads";
 
 export const metadata: Metadata = { title: "Today" };
 

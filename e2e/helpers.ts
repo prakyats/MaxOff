@@ -896,6 +896,25 @@ export async function uploadsReady(page: Page): Promise<void> {
     .toBe(true);
 }
 
+/**
+ * Opens the task's ⋯ once it answers. A tap made before that is kept (`pre-hydration.spec.ts` holds it to that), but
+ * for 2 s at most; these tests are about what comes after.
+ */
+export async function openTaskActions(page: Page): Promise<void> {
+  const actions = page.getByRole("button", { name: "Task actions" });
+  await answers(actions);
+  await actions.click();
+}
+
+/** The control works: React has taken over the piece of the page it stands in, which may come after the shell's. */
+export async function answers(control: Locator): Promise<void> {
+  await expect
+    .poll(() =>
+      control.evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps"))),
+    )
+    .toBe(true);
+}
+
 /** Asks for a new upload link on a task's open page and copies it: its path and its token. */
 export async function newUploadLink(page: Page): Promise<string> {
   const asked = page.locator('[data-slot="uploads-choice"]');
@@ -2116,6 +2135,10 @@ export async function openBilling(page: Page): Promise<Locator> {
  * (`soft-motion.ts`, 25 Dec 2026); a script is there in 100 ms. Only where two targets lie on one spot.
  */
 export const personLooks = (page: Page): Promise<void> => page.waitForTimeout(300);
+/** The same where the two lie on one spot on a phone only: a sheet's button under the line just tapped. */
+export async function phoneLooks(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1280) < 768) await personLooks(page);
+}
 
 /**
  * New project's steps (V5b PP-forms-7: 1 Basics, 2 Deliverables & stages, 3 Preview & create):

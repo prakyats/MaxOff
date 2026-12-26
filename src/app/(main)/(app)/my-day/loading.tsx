@@ -1,13 +1,14 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { TodayAttendanceStripSkeleton } from "@/modules/attendance";
 import { todayIST } from "@/core/time";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
+import { ViewerFirstName } from "@/core/ui/shell/viewer-role";
 import {
   dateLine,
   DashSectionHeadingSkeleton,
   DayColumns,
-  dayContext,
   PhoneDateLine,
   ThisWeekSkeleton,
 } from "@/modules/dashboards";
@@ -18,16 +19,26 @@ import { TaskRowsSkeleton } from "@/modules/tasks";
  * (`TodayAttendanceStripSkeleton`, ROADMAP 6.1), then the first exception section: its heading
  * and two `TaskRow`s (`TaskRowsSkeleton`) with their third line (who is with them, what to hand in),
  * the shape every section under the strip shares; the date line, and "This week" as the right column
- * from an 896 px content width (`DayColumns`, V5b major change 1). The `(app)` layout already read
- * the member for this request (`cache()`), so asking costs no query.
+ * from an 896 px content width (`DayColumns`, V5b major change 1).
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const strip = member !== null && can(member.role, "attendance.self");
+export default function Loading() {
+  return <ByRole outline={MyDayOutline} />;
+}
+
+function MyDayOutline({ role }: { role: ShellRole }) {
+  const strip = can(role, "attendance.self");
   const today = todayIST();
   return (
     <>
-      <PageHeader title="My Day" description={dayContext(today, member?.name)} />
+      <PageHeader
+        title="My Day"
+        description={
+          // `dayContext`, its name from the shell.
+          <>
+            {dateLine(today)} · Hello, <ViewerFirstName />
+          </>
+        }
+      />
       <PhoneDateLine line={dateLine(today)} />
       {strip ? <TodayAttendanceStripSkeleton /> : null}
       <DayColumns

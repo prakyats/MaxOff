@@ -1,3 +1,5 @@
+import { NAV_TARGET_ATTRIBUTE } from "@/core/ui/navigation/progress";
+
 import { comingIn } from "./blend";
 import { HELD_BACK, personsBack } from "./held-back";
 import { REDUCED_MOTION_QUERY } from "./nav-types";
@@ -21,6 +23,12 @@ import { MOTION, MOTION_EASE } from "./values";
 const ROUTE = '#main > [data-slot="route"]';
 /** The outline a tap drew over the screen it was made on (`TaskTapSkeleton`). */
 const TAP_OUTLINE = '#main > [data-slot="tap-skeleton"]';
+/**
+ * What says and does the same on every page: the side menu, the phone's bar, a laptop's bell and photo. (The phone's
+ * bell is part of each page's own title, another one after the change.)
+ */
+const BARS =
+  '[data-slot="sidebar"], [data-slot="bottom-nav"], [data-slot="top-bar-bell"], [data-slot="top-bar-me"]';
 const OUTLINE = '[data-slot="skeleton"], [data-slot^="loading"], [aria-busy="true"]';
 /** On `<html>` while the old page is being kept as a fading picture (`globals.css`). */
 const OLD_PAGE = "data-old-page";
@@ -41,6 +49,8 @@ const calm = () => less;
 const moving = new Set<Animation>();
 /** Of these, the ones of a window that changes its size (`grow`). */
 const growing = new Set<Animation>();
+/** And the ones of what goes to its new place in one step with what stands around it (`glide`). */
+const gliding = new Set<Animation>();
 const leaving = new Set<Element>();
 let oldPage: ViewTransition | null = null;
 /** The new page stands: from here on the picture may be taken away. Before it, React would hear of a failure. */
@@ -54,7 +64,7 @@ function move(
   frames: Keyframe[],
   duration: number,
   { pseudoElement, after }: { pseudoElement?: string; after?: () => void } = {},
-): void {
+): Animation {
   const animation = target.animate(frames, {
     duration,
     easing: MOTION_EASE,
@@ -65,9 +75,11 @@ function move(
   const over = () => {
     moving.delete(animation);
     growing.delete(animation);
+    gliding.delete(animation);
     after?.();
   };
   animation.finished.then(over, over);
+  return animation;
 }
 
 /** Pushed further than this, a thing comes in at its new place: it would only cross what is there. */
@@ -79,6 +91,18 @@ const fadeIn = (element: Element, duration: number = MOTION.base) =>
 /** What moves under a finger stands still there until it lifts: `let go` puts it in its place. */
 const held = new Set<Animation>();
 let lifting: number | undefined;
+
+/**
+ * It stands still where the press found it. `pause` alone waits for the thread that draws, which is a frame or
+ * more ahead: a window coming up went on by up to 40 px between a press and its lift, and a tick box pressed
+ * in it took no click (26 Dec 2026, "Not sure yet" in Add a deliverable).
+ */
+function standStill(animation: Animation): void {
+  const at = animation.currentTime;
+  animation.pause();
+  animation.currentTime = at;
+  held.add(animation);
+}
 
 /** The click has been made where the finger was: what stood still for it goes to its place. */
 function letGo(): void {
@@ -101,6 +125,8 @@ const carries = (animation: Animation, pressed: Element | null) =>
 /**
  * Every movement is over: the screen is what it was going to be. All but what the finger is on: moved
  * away from under it, its click would land beside it (25 Dec 2026, "Save" in Set dates, 3 of 10).
+ * Where that glides, all stands still with it: the lines around it, let go alone, went to their new places
+ * at once, and one's "Preview" lay over the button the finger was on (26 Dec 2026, "Add project template").
  */
 function land(pressed: Element | null = null, typing = false): void {
   letGo();
@@ -110,13 +136,12 @@ function land(pressed: Element | null = null, typing = false): void {
     oldPage?.skipTransition();
     oldPage = null;
   }
+  const still = [...gliding].some((one) => moving.has(one) && carries(one, pressed));
   for (const animation of [...moving]) {
     // Written into while it grows (New task's Title): the window goes on, only a key that does something ends it.
     if (typing && growing.has(animation)) continue;
-    if (carries(animation, pressed)) {
-      animation.pause();
-      held.add(animation);
-    } else animation.cancel();
+    if (still || carries(animation, pressed)) standStill(animation);
+    else animation.cancel();
     moving.delete(animation);
   }
   for (const element of [...leaving]) {
@@ -576,7 +601,7 @@ function glide(places: Place[], scrolled = 0): void {
       if (seen) fadeIn(step.element);
       continue;
     }
-    move(step.element, [{ transform: `translateY(${step.y}px)` }, {}], MOTION.base);
+    gliding.add(move(step.element, [{ transform: `translateY(${step.y}px)` }, {}], MOTION.base));
   }
 }
 
@@ -594,6 +619,7 @@ function onPress(event: PointerEvent): void {
   const busy = moving.size > 0 || leaving.size > 0 || oldPage !== null;
   const closing = document.querySelector(CLOSING) !== null;
   pressedAt = { x: event.clientX, y: event.clientY };
+  if (!secondOfTwo(event)) missed = null;
   land(event.target instanceof Element ? event.target : null);
   settleWindow(event, closing);
   measureWindows();
@@ -790,10 +816,8 @@ function settleWindow(event: PointerEvent, closing: boolean): void {
     event.target instanceof Element &&
     event.target.closest('[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]');
   for (const animation of coming) {
-    if (inside && !second) {
-      animation.pause();
-      held.add(animation);
-    } else animation.finish();
+    if (inside && !second) standStill(animation);
+    else animation.finish();
   }
   if (second) hold(event, true);
 }
@@ -812,6 +836,54 @@ function onDeaf(event: Event): void {
 const fallsThrough = (event: MouseEvent) =>
   secondOfTwo(event) && (went || document.querySelector(CLOSING) !== null);
 
+/**
+ * A click made while the browser takes its picture of the old page and the new one is put in its place. It hits
+ * nothing on the page then: it lands on `<html>` (4 of 52 on a laptop, 25 Dec 2026). The side menu, the
+ * phone's bar, a laptop's bell and photo stand through the change, so a tap on one of theirs is made again once the
+ * new page stands: once, only on what lay under the finger
+ * at the click and lies there still. Never on a page, which has changed; nor the second half of a double tap, a
+ * click with a key held, one whose press went down elsewhere, or one made before another press.
+ */
+let missed: object | null = null;
+
+function keepMissed(event: MouseEvent): void {
+  const page = oldPage;
+  if (page === null || stands || event.target !== document.documentElement) return;
+  if (event.detail !== 1 || event.button !== 0 || secondOfTwo(event)) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const { clientX: x, clientY: y } = event;
+  if (Math.hypot(x - pressedAt.x, y - pressedAt.y) > DOUBLE_PX) return;
+  // A window over the bars takes their taps.
+  if (document.querySelector(`${WINDOW}, [role="menu"], [role="listbox"]`) !== null) return;
+  const under = [...document.querySelectorAll<HTMLElement>("a[href], button")].filter((node) => {
+    const box = node.getBoundingClientRect();
+    return (
+      x >= box.left &&
+      x < box.right &&
+      y >= box.top &&
+      y < box.bottom &&
+      node.closest(BARS) !== null
+    );
+  });
+  if (under.length === 0) return;
+  const mine = (missed = {});
+  const again = () => {
+    // Another press has come since: that one counts.
+    if (mine !== missed) return;
+    missed = null;
+    const now = document.elementFromPoint(x, y)?.closest<HTMLElement>("a[href], button");
+    if (now && under.includes(now)) {
+      land();
+      now.click();
+    }
+  };
+  // Out of the change itself, once React has heard that it is over.
+  page.ready.then(
+    () => window.setTimeout(again, 0),
+    () => window.setTimeout(again, 0),
+  );
+}
+
 /** Every click, first of all: what was held back stays so, and what stood still for it goes on. */
 function onAnyClick(event: MouseEvent): void {
   if (event.detail > 0 && (deaf || fallsThrough(event))) {
@@ -820,6 +892,7 @@ function onAnyClick(event: MouseEvent): void {
     event.stopImmediatePropagation();
     return;
   }
+  keepMissed(event);
   // A key's click has no place a finger could come back to.
   if (event.detail > 0) {
     const label = event.target instanceof Element ? event.target.closest("label") : null;
@@ -1193,48 +1266,76 @@ const CHOSEN = ["aria-current", "aria-selected", "aria-pressed", "aria-checked"]
 const chosen = (tab: Element) =>
   CHOSEN.some((name) => tab.hasAttribute(name) && tab.getAttribute(name) !== "false");
 
+/** The tab whose plate went at its tap: when its page has come there is nothing left to glide. */
+let early: Element | null = null;
+
+/** A record's tab takes the mark at the tap (`marked:`), while its page is still on its way: so its plate goes then. */
+function handOver(to: Element): void {
+  if (!to.hasAttribute(NAV_TARGET_ATTRIBUTE)) {
+    // The tap went nowhere: the mark is back where it was.
+    if (early === to && !chosen(to)) early = null;
+    return;
+  }
+  const bar = to.parentElement;
+  if (!(to instanceof HTMLElement) || bar?.matches('nav[data-slot$="-tabs"]') !== true) return;
+  const from = [...bar.children].find(chosen);
+  if (from === undefined || from === to) return;
+  // With the frame, whose places have to be worked out anyway: never in the middle of the tap.
+  requestAnimationFrame(() => {
+    if (!to.hasAttribute(NAV_TARGET_ATTRIBUTE)) return;
+    if (slidePlate(from, to) && !chosen(to)) early = to;
+  });
+}
+
 function glidePlate(changed: Set<Element>): void {
   for (const to of changed) {
-    if (!(to instanceof HTMLElement) || !chosen(to) || !to.isConnected) continue;
+    if (!(to instanceof HTMLElement) || !chosen(to)) continue;
     const from = [...changed].find(
       (tab) => tab !== to && !chosen(tab) && tab.parentElement === to.parentElement,
     );
-    if (from === undefined || to.hasAttribute("data-plate")) continue;
-    const start = from.getBoundingClientRect();
-    const end = to.getBoundingClientRect();
-    if (end.width === 0 || start.width === 0 || Math.abs(start.top - end.top) > 2) continue;
-    to.setAttribute("data-plate", "read");
-    const style = getComputedStyle(to);
-    const own = getComputedStyle(to, "::before").content;
-    const plate = { fill: style.background, shadow: style.boxShadow };
-    // No plate of its own (the menu's line, a plain link), or its ::before is taken: as before.
-    if (/^rgba\(0, 0, 0, 0\) none/.test(plate.fill) || own !== "none") {
-      to.removeAttribute("data-plate");
-      continue;
-    }
-    to.style.setProperty("--plate", plate.fill);
-    to.style.setProperty("--plate-shadow", plate.shadow);
-    to.setAttribute("data-plate", "");
-    const animation = to.animate(
-      [
-        // Its real edges, not a stretch: its corners stay the tab's own all the way.
-        { left: `${start.left - end.left}px`, right: `${end.right - start.right}px` },
-        { left: "0px", right: "0px" },
-      ],
-      { duration: MOTION.base, easing: MOTION_EASE, pseudoElement: "::before" },
-    );
-    moving.add(animation);
-    const over = () => {
-      moving.delete(animation);
-      // Its own plate back while nothing on it may ease, or `pressable` would fade it in anew.
-      to.setAttribute("data-plate", "read");
-      void getComputedStyle(to).backgroundColor;
-      to.removeAttribute("data-plate");
-      to.style.removeProperty("--plate");
-      to.style.removeProperty("--plate-shadow");
-    };
-    animation.finished.then(over, over);
+    if (from === undefined) continue;
+    if (early !== to) slidePlate(from, to);
+    early = null;
   }
+}
+
+function slidePlate(from: Element, to: HTMLElement): boolean {
+  if (!to.isConnected || to.hasAttribute("data-plate")) return false;
+  const start = from.getBoundingClientRect();
+  const end = to.getBoundingClientRect();
+  if (end.width === 0 || start.width === 0 || Math.abs(start.top - end.top) > 2) return false;
+  to.setAttribute("data-plate", "read");
+  const style = getComputedStyle(to);
+  const own = getComputedStyle(to, "::before").content;
+  const plate = { fill: style.background, shadow: style.boxShadow };
+  // No plate of its own (the menu's line, a plain link), or its ::before is taken: as before.
+  if (/^rgba\(0, 0, 0, 0\) none/.test(plate.fill) || own !== "none") {
+    to.removeAttribute("data-plate");
+    return false;
+  }
+  to.style.setProperty("--plate", plate.fill);
+  to.style.setProperty("--plate-shadow", plate.shadow);
+  to.setAttribute("data-plate", "");
+  const animation = to.animate(
+    [
+      // Its real edges, not a stretch: its corners stay the tab's own all the way.
+      { left: `${start.left - end.left}px`, right: `${end.right - start.right}px` },
+      { left: "0px", right: "0px" },
+    ],
+    { duration: MOTION.base, easing: MOTION_EASE, pseudoElement: "::before" },
+  );
+  moving.add(animation);
+  const over = () => {
+    moving.delete(animation);
+    // Its own plate back while nothing on it may ease, or `pressable` would fade it in anew.
+    to.setAttribute("data-plate", "read");
+    void getComputedStyle(to).backgroundColor;
+    to.removeAttribute("data-plate");
+    to.style.removeProperty("--plate");
+    to.style.removeProperty("--plate-shadow");
+  };
+  animation.finished.then(over, over);
+  return true;
 }
 
 /* ── Watching ───────────────────────────────────────────────────────────────────────────────── */
@@ -1263,6 +1364,10 @@ function onChange(records: MutationRecord[]): void {
   const places = new Map<Node, Changed>();
   for (const record of records) {
     if (record.type === "attributes") {
+      if (record.attributeName === NAV_TARGET_ATTRIBUTE) {
+        handOver(record.target as Element);
+        continue;
+      }
       tabs.add(record.target as Element);
       continue;
     }
@@ -1359,7 +1464,7 @@ export function installSoftMotion(): void {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: CHOSEN,
+    attributeFilter: [...CHOSEN, NAV_TARGET_ATTRIBUTE],
   });
   window.addEventListener("pointerdown", onPress, { capture: true, passive: true });
   for (const type of ["pointerup", "mousedown", "mouseup", "touchend"] as const) {

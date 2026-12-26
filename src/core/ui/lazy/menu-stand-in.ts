@@ -1,5 +1,7 @@
 import type { MouseEvent, PointerEvent } from "react";
 
+import { markLive } from "@/core/ui/navigation/attributes";
+
 import { isOff, menuIsSheet, openOnLift } from "./press-on-lift";
 
 /**
@@ -28,5 +30,23 @@ export function menuStandInPress(open: () => void): {
       if (event.pointerType === "mouse" || !menuIsSheet()) open();
     },
     ...openOnLift(open),
+  };
+}
+
+/**
+ * All a stand-in button needs: how a press lands, what a screen reader hears, and the mark that keeps a tap made
+ * before the page works (`data-hold-tap`, ARCHITECTURE §14.2 l; the real trigger has its own). `name` is the
+ * button's own on its screen, and the real trigger's too (`<DropdownMenuTrigger data-hold-tap>`): the code may come
+ * between the tap and the look for its button (`tests/hold-tap.test.ts`).
+ */
+export function menuStandIn(name: string, open: () => void) {
+  return {
+    type: "button" as const,
+    "aria-haspopup": "menu" as const,
+    "aria-expanded": false,
+    "data-state": "closed",
+    "data-hold-tap": name,
+    ref: markLive,
+    ...menuStandInPress(open),
   };
 }

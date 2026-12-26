@@ -8,6 +8,7 @@ import { DrillLink } from "@/core/ui/composites/drill-link";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { type AvatarPerson } from "@/core/ui/composites/person-avatar";
 import { APPROVAL_ROW_MIN_H, ROW_BUTTON } from "@/core/ui/composites/row-metrics";
+import { WaitingLink } from "@/core/ui/composites/waiting-link";
 import { markLive } from "@/core/ui/navigation/attributes";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
@@ -53,6 +54,7 @@ export function MoreRow({
   onOpen,
   slot,
   tab = false,
+  waitForTab,
   className,
   children,
 }: {
@@ -61,8 +63,14 @@ export function MoreRow({
   className?: string;
   children: ReactNode;
 } & (
-  | { href: string; tab?: boolean; onOpen?: never }
-  | { onOpen: () => void; href?: never; tab?: never }
+  | {
+      href: string;
+      tab?: boolean;
+      /** Not fetched ahead before this tab is ("/tasks", on a home screen: `DrillLink`'s `waitForTab`). */
+      waitForTab?: string;
+      onOpen?: never;
+    }
+  | { onOpen: () => void; href?: never; tab?: never; waitForTab?: never }
 )) {
   const words = <span className="min-w-0 break-words">{children}</span>;
   if (onOpen) {
@@ -88,12 +96,16 @@ export function MoreRow({
   );
   return (
     <li data-slot={slot} className={className}>
-      {tab ? (
+      {tab && waitForTab ? (
+        <WaitingLink href={href} waitForTab={waitForTab} className={MORE_ROW}>
+          {content}
+        </WaitingLink>
+      ) : tab ? (
         <Link href={href} className={cn("pressable-row", MORE_ROW)}>
           {content}
         </Link>
       ) : (
-        <DrillLink href={href} className={MORE_ROW}>
+        <DrillLink href={href} className={MORE_ROW} {...(waitForTab ? { waitForTab } : {})}>
           {content}
         </DrillLink>
       )}

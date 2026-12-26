@@ -38,6 +38,7 @@ import {
   controlHits,
   watchReads,
   personLooks,
+  phoneLooks,
 } from "./helpers";
 import { istDate, wallClock } from "./run-state";
 import { nameShortener } from "../src/core/lib/short-name";
@@ -2100,6 +2101,7 @@ test("⋯ Complete (refused while items are left), Reopen, Cancel, and Reopen re
   await hydrated(page);
   await menu.click();
   await page.getByRole("menuitem", { name: "Complete project" }).click();
+  await phoneLooks(page);
   await complete.getByRole("button", { name: "Complete project" }).click();
   await expect(page.locator('[data-slot="project-read-only"]')).toContainText("Completed");
 

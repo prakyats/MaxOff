@@ -350,6 +350,7 @@ export async function AdminToday({
                   {requests > 0 ? (
                     <LinkRow
                       href="/tasks/requests"
+                      waitForTab={TASKS_TAB}
                       slot="today-requests"
                       icon={<InboxIcon className="size-4" aria-hidden />}
                       title={

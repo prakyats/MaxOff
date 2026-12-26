@@ -332,24 +332,43 @@
   }
   html[data-look="soft"][data-look]
     [data-slot="sidebar"]
-    :is([data-nav]:hover, [data-nav][aria-current="page"], [data-slot="sidebar-help"]:hover),
+    :is(
+      [data-nav]:hover,
+      [data-nav]:is([data-nav-target], [aria-current="page"]:not(nav:has([data-nav-target]) *)),
+      [data-slot="sidebar-help"]:hover
+    ),
   html[data-look="soft"][data-look]
     [data-slot="sidebar"]
-    :is([data-nav]:hover, [data-nav][aria-current="page"], [data-slot="sidebar-help"]:hover)
+    :is(
+      [data-nav]:hover,
+      [data-nav]:is([data-nav-target], [aria-current="page"]:not(nav:has([data-nav-target]) *)),
+      [data-slot="sidebar-help"]:hover
+    )
     svg {
     color: var(--foreground);
   }
-  html[data-look="soft"] [data-slot="sidebar"] [data-nav][aria-current="page"] svg {
+  html[data-look="soft"]
+    [data-slot="sidebar"]
+    [data-nav]:is([data-nav-target], [aria-current="page"]:not(nav:has([data-nav-target]) *))
+    svg {
     stroke-width: 2.1;
   }
-  html[data-look="soft"] [data-slot="sidebar"] [data-nav][aria-current="page"] {
+  html[data-look="soft"]
+    [data-slot="sidebar"]
+    [data-nav]:is([data-nav-target], [aria-current="page"]:not(nav:has([data-nav-target]) *)) {
     background: #ffffff;
   }
-  html[data-look="soft"].dark [data-slot="sidebar"] [data-nav][aria-current="page"] {
+  html[data-look="soft"].dark
+    [data-slot="sidebar"]
+    [data-nav]:is([data-nav-target], [aria-current="page"]:not(nav:has([data-nav-target]) *)) {
     background: linear-gradient(rgb(255 255 255 / 0.15), rgb(255 255 255 / 0.095));
   }
   /* With the keyboard on it the line shows its ring in place of its shadow. */
-  html[data-look="soft"] [data-slot="sidebar"] [data-nav][aria-current="page"]:not(:focus-visible) {
+  html[data-look="soft"]
+    [data-slot="sidebar"]
+    [data-nav]:is([data-nav-target], [aria-current="page"]:not(nav:has([data-nav-target]) *)):not(
+      :focus-visible
+    ) {
     box-shadow:
       0 0 0 1px rgb(28 22 44 / 0.06),
       0 1px 2px rgb(28 22 44 / 0.07),
@@ -357,7 +376,9 @@
   }
   html[data-look="soft"].dark
     [data-slot="sidebar"]
-    [data-nav][aria-current="page"]:not(:focus-visible) {
+    [data-nav]:is([data-nav-target], [aria-current="page"]:not(nav:has([data-nav-target]) *)):not(
+      :focus-visible
+    ) {
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.17),
       inset 0 0 0 1px rgb(255 255 255 / 0.045),

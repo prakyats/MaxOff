@@ -1,7 +1,8 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { todayIST } from "@/core/time";
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 import { CalendarSkeleton, monthGrid } from "@/modules/calendar";
 
 import { CALENDAR_HELP } from "./copy";
@@ -13,14 +14,14 @@ import { CALENDAR_HELP } from "./copy";
  * Client work switch where the screen has it. The rows are today's month's (the
  * calendar opens on it), so the grid has the page's height.
  */
-export default async function Loading() {
+export default function Loading() {
+  return <ByRole outline={CalendarOutline} />;
+}
+
+function CalendarOutline({ role }: { role: ShellRole }) {
   const opening = monthGrid(todayIST());
-  // The `(app)` layout already read the member (`cache()`), so asking costs no query. The switch
-  // is the Owner's and Admins' (`scopeFor`: whoever sees others' availability).
-  const member = await getCurrentMember();
-  const switcher =
-    member !== null &&
-    (can(member.role, "attendance.view_all") || can(member.role, "availability.view"));
+  // The switch is the Owner's and Admins' (`scopeFor`: whoever sees others' availability).
+  const switcher = can(role, "attendance.view_all") || can(role, "availability.view");
   return (
     <>
       <PageHeader title="Calendar" help={CALENDAR_HELP} />

@@ -1,10 +1,11 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { FactRowSkeleton, FactRowsSkeleton } from "@/core/ui/composites/fact-row";
 import { ListRows } from "@/core/ui/composites/list-row";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { WorkRowsSkeleton } from "@/core/ui/composites/work-row";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 
 import { PROJECT_ORIGINS } from "./back";
 
@@ -26,10 +27,13 @@ function Ring({ className }: { className: string }) {
  * reads it (the Owner's one line with its bar; an Admin's date, bar and Next); then the last list, Details
  * and, for the Owner alone, Billing before it (the page's own checks).
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const owner = member?.role === "owner";
-  const money = member !== null && can(member.role, "finance.view");
+export default function Loading() {
+  return <ByRole outline={ProjectOutline} roles={["owner", "admin"]} />;
+}
+
+function ProjectOutline({ role }: { role: ShellRole }) {
+  const owner = role === "owner";
+  const money = can(role, "finance.view");
   return (
     <div
       role="status"

@@ -1,3 +1,4 @@
+import { ghostText } from "@/core/lib/ghost-text";
 import { Fact, FactLine, FactLineSkeleton } from "@/core/ui/composites/fact-line";
 import {
   LANDING_CELLS,
@@ -102,8 +103,9 @@ export function TasksCard({
  * "6 completed late this month · employees, by primary owner". On a phone the second half always takes
  * a line of its own: whether it fitted beside the first hung on the figure, and the page moved.
  */
-function LateLine({ late }: { late: number }) {
-  const [count, who] = lateWords(late).split(" · ");
+function LateLine({ late, unseen = false }: { late: number; unseen?: boolean }) {
+  const words = lateWords(late);
+  const [count, who] = (unseen ? ghostText(words) : words).split(" · ");
   return (
     <>
       {count}
@@ -130,7 +132,7 @@ export function TasksCardSkeleton() {
         {/* The line's words unseen, so it wraps where the card's does. */}
         <p className="text-xs">
           <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
-            <LateLine late={0} />
+            <LateLine late={0} unseen />
           </span>
         </p>
         <FactLineSkeleton

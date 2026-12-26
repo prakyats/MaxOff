@@ -34,11 +34,12 @@ export function LandingCard({
 }: {
   /** The card's `data-slot` ("landing-work"); its title's id is `${slot}-title`. */
   slot: string;
-  title: string;
+  /** Words; an outline that must not name the card draws a bar. */
+  title: ReactNode;
   /** A muted line under the header, across the card ("12 working days left, including today"). */
   sub?: ReactNode;
   /** The page the card's glance opens, named in the header ("Client work"). */
-  link?: { href: string; label: string } | undefined;
+  link?: { href: string; label: ReactNode } | undefined;
   /**
    * v3.14 (the Admin's "Your clients" card, locked page 13): something in the header's end instead
    * of a link (the card's status chip). Ignored when `link` is given.
@@ -211,7 +212,7 @@ export function LandingCell({
   slot: string;
   figure: ReactNode;
   /** The cell's words ("On time", "Revision loops"). */
-  label: string;
+  label: ReactNode;
   /** More words on the same line, after " · " ("50 of 56 · 84% by now in Nov"). */
   second?: ReactNode;
   /** "warn": the figure in amber (something to look at). */

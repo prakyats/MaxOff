@@ -7,6 +7,7 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 
 import { onLeavingMenuEscape } from "@/core/ui/keyboard/layer";
 import { isOff, menuIsSheet, openOnLift, reachedFor } from "@/core/ui/lazy/press-on-lift";
+import { markLive } from "@/core/ui/navigation/attributes";
 import { useOverlayOpenState } from "@/core/ui/overlay/overlay-history";
 
 /** Opens or closes the menu a trigger stands in. */
@@ -53,8 +54,15 @@ function DropdownMenuPortal({
   return <DropdownMenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />;
 }
 
-/** Opens its menu: on a phone as the finger lifts (`openOnLift`), else as Radix does; greyed out, never. */
+/**
+ * Opens its menu: on a phone as the finger lifts (`openOnLift`), else as Radix does; greyed out, never.
+ *
+ * **A tap before the page works is kept** (`data-hold-tap`, §14.2 l; 24 Dec 2026: People's ⋯ did nothing in a
+ * page's first moment): every ⋯ only opens a menu, so the head script holds the tap and clicks once React has
+ * the button. That click is no press (`detail` 0), which Radix would not answer.
+ */
 function DropdownMenuTrigger({
+  ref,
   onPointerDown,
   onPointerUp,
   onClick,
@@ -63,10 +71,22 @@ function DropdownMenuTrigger({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
   const reached = reachedFor(React.useContext(MenuAhead));
-  const lift = openOnLift(React.useContext(ToggleMenu));
+  const toggle = React.useContext(ToggleMenu);
+  const lift = openOnLift(toggle);
+  const name = React.useId();
+  const live = React.useCallback(
+    (button: HTMLButtonElement | null) => {
+      markLive(button);
+      if (typeof ref === "function") return ref(button);
+      if (ref) ref.current = button;
+    },
+    [ref],
+  );
   return (
     <DropdownMenuPrimitive.Trigger
+      type="button"
       data-slot="dropdown-menu-trigger"
+      data-hold-tap={`menu:${name}`}
       {...props}
       onPointerEnter={(event) => {
         onPointerEnter?.(event);
@@ -76,6 +96,7 @@ function DropdownMenuTrigger({
         onFocus?.(event);
         reached.onFocus();
       }}
+      ref={live}
       onPointerDown={(event) => {
         onPointerDown?.(event);
         // Radix opens nothing on a press whose default is prevented.
@@ -88,6 +109,7 @@ function DropdownMenuTrigger({
       onClick={(event) => {
         onClick?.(event);
         if (menuIsSheet()) lift.onClick(event);
+        else if (event.detail === 0 && event.currentTarget.dataset.state !== "open") toggle();
       }}
     />
   );

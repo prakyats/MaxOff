@@ -1,10 +1,11 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { DayCalendarSkeleton } from "@/core/ui/composites/day-calendar";
 import { PersonMonthGlanceSkeleton } from "@/modules/attendance";
 
 import { PERSON_MONTH_GRID } from "./month-layout";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 
 /**
  * A person's month (3b.4; v3.12 the locked design) under the layout's header and tabs: the month
@@ -12,9 +13,12 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
  * "Approved, not paid" with its total and two claim rows (each as an approved one: the note and
  * its line, the amount, its Mark paid), and the link to their tasks, in the page's grid.
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const seesExpenses = member !== null && can(member.role, "expenses.decide");
+export default function Loading() {
+  return <ByRole outline={MonthOutline} roles={["owner", "admin"]} />;
+}
+
+function MonthOutline({ role }: { role: ShellRole }) {
+  const seesExpenses = can(role, "expenses.decide");
   return (
     <>
       <div

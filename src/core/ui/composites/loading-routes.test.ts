@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * (ARCHITECTURE §14.1, a Definition of Done item since task 1.5).
  *
  * This is the check, rather than a reviewer remembering: a new screen added without one would
- * silently fall back to the shell's neutral placeholder, and a screen that passes the wrong
+ * hold the whole page back until its data is there, and a screen that passes the wrong
  * shape is exactly the bug this rule exists to stop.
  */
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -45,19 +45,43 @@ function routesWithPages(dir: string, prefix = ""): string[] {
 
 const routes = routesWithPages(appDir).filter((route) => !NO_DATA.has(route));
 
+/** A route's `loading.tsx`; one with pages under it keeps its own in `(index)`, never around them. */
+function ownLoading(route: string): string {
+  const index = path.join(appDir, route, "(index)", "loading.tsx");
+  return existsSync(index) ? index : path.join(appDir, route, "loading.tsx");
+}
+
 /**
  * A route's loading screen as written: its `loading.tsx`, plus the module skeleton it draws when
  * it hands the drawing to one (`@/modules/<module>/components/<file>`, e.g. a task's page since
  * #143, whose skeleton a tap also draws), so every check below reads the real markup.
  */
 function loadingSource(route: string): string {
-  const own = readFileSync(path.join(appDir, route, "loading.tsx"), "utf8");
+  const own = readFileSync(ownLoading(route), "utf8");
   const drawn = [...own.matchAll(/from "@\/modules\/([\w-]+)\/components\/([\w-]+)"/g)].map(
     ([, module, file]) =>
       readFileSync(path.join(root, "src/modules", module!, "components", `${file}.tsx`), "utf8"),
   );
   return [own, ...drawn].join("\n");
 }
+
+/** The layouts inside the shell's own, as paths from `(app)`. */
+const frames = (readdirSync(appDir, { recursive: true }) as string[]).filter((file) =>
+  file.endsWith("/layout.tsx"),
+);
+
+describe("a frame inside the shell", () => {
+  it("finds them at all", () => {
+    expect(frames).toContain("people/[id]/layout.tsx");
+    expect(frames).toContain("clients/[id]/(tabs)/layout.tsx");
+  });
+
+  // Opened cold and then another of its tabs, gone or failing: `after-first.tsx`, `quick-tap.spec.ts`.
+  it.each(frames)("%s gives its pages a place of their own", (file) => {
+    const source = readFileSync(path.join(appDir, file), "utf8");
+    expect(source).toContain("<TabPages>{children}</TabPages>");
+  });
+});
 
 describe("loading.tsx coverage", () => {
   it("finds the app routes at all (guards against a silently empty sweep)", () => {
@@ -68,6 +92,50 @@ describe("loading.tsx coverage", () => {
 
   it.each(routes)("%s has its own loading.tsx", (route) => {
     expect(existsSync(path.join(appDir, route, "loading.tsx"))).toBe(true);
+  });
+
+  it("no loading screen stands around another page, nor around every page", () => {
+    // A loading screen around another page is what a cold opening shows first: React sends the outermost
+    // one with the first piece, and once it is painted waits 300 ms before it shows the page's own. So a
+    // page with others under it keeps its page and loading screen in a group: `(index)`, `(list)`.
+    const around = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        if (!entry.isDirectory()) return [];
+        const child = path.join(dir, entry.name);
+        const below = routesWithPages(child);
+        return [
+          ...(existsSync(path.join(child, "loading.tsx")) && below.length > 0
+            ? [`${path.relative(appDir, child)} is around ${below.join(", ")}`]
+            : []),
+          ...around(child),
+        ];
+      });
+    expect(existsSync(path.join(appDir, "loading.tsx")), "one around every page").toBe(false);
+    expect(around(appDir)).toEqual([]);
+  });
+
+  it.each(routes)("%s waits for nothing: no read, not even of who is signed in", (route) => {
+    // What differs by role is `ByRole`'s: the shell knows the role, so the outline stands with the tap.
+    const source = loadingSource(route);
+    expect(source).not.toMatch(/\basync\b|\bawait\b|\buse\(/);
+    expect(source).not.toMatch(/from "@\/core\/(auth\/server|db)/);
+  });
+
+  it("no layout inside the shell holds an outline back: it waits for its address alone", () => {
+    const layouts = readdirSync(appDir, { recursive: true, encoding: "utf8" })
+      .filter((file) => path.basename(file) === "layout.tsx" && file !== "layout.tsx")
+      .map((file) => ({ file, source: readFileSync(path.join(appDir, file), "utf8") }));
+    expect(layouts.length).toBeGreaterThanOrEqual(4);
+    for (const { file, source } of layouts) {
+      const body = /export default (?:async )?function[\s\S]*?\n}\n/.exec(source)?.[0] ?? "";
+      expect(body, file).toContain("children");
+      // A wait inside a promise it hands on is not a wait of its own.
+      const own = [...body.matchAll(/^ {2}(?:const [^=]+= )?await ([^;]+);/gm)].map(([, on]) => on);
+      expect(
+        own.filter((on) => on !== "params"),
+        file,
+      ).toEqual([]);
+    }
   });
 
   it.each(routes)("%s renders its title bar while loading", (route) => {
@@ -90,9 +158,9 @@ describe("loading.tsx coverage", () => {
   it("says the same line under Today's title while it loads (the date, no greeting: 22 Dec 2026)", () => {
     const header = (file: string) =>
       readFileSync(path.join(appDir, "today", file), "utf8").match(/<PageHeader [^>]*\/>/)?.[0];
-    expect(header("loading.tsx")).toBeTruthy();
-    expect(header("owner-today.tsx")).toBe(header("loading.tsx"));
-    expect(header("admin-today.tsx")).toBe(header("loading.tsx"));
+    expect(header("(index)/loading.tsx")).toBeTruthy();
+    expect(header("owner-today.tsx")).toBe(header("(index)/loading.tsx"));
+    expect(header("admin-today.tsx")).toBe(header("(index)/loading.tsx"));
   });
 
   it("gives each route the shape its real content has", () => {

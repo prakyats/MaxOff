@@ -9,6 +9,7 @@ import {
   ViewTransition,
 } from "react";
 
+import { AfterFirst, useLeftFirst } from "./after-first";
 import { takeDrill } from "./drill-top";
 import { NAV_BACK, NAV_FORWARD } from "./nav-types";
 import { routeKey } from "./route-key";
@@ -45,6 +46,9 @@ const SLIDE = { [NAV_FORWARD]: NAV_FORWARD, [NAV_BACK]: NAV_BACK, default: "none
  */
 export function RouteTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const screen = routeKey(pathname);
+  // Asked here, above the key: under it every screen would be a first one.
+  const left = useLeftFirst(screen);
   const slide = useSyncExternalStore(subscribeSlide, canSlide, () => false);
   const motion = slide ? SLIDE : "none";
   // The screen is there: a slide named at the tap (`nameSlide`) that started no view transition
@@ -73,8 +77,10 @@ export function RouteTransition({ children }: { children: ReactNode }) {
     if (takeDrill(pathname)) window.scrollTo(0, 0);
   }, [pathname]);
   return (
-    <ViewTransition key={routeKey(pathname)} enter={motion} exit={motion} default="none">
-      <div data-slot="route">{children}</div>
+    <ViewTransition key={screen} enter={motion} exit={motion} default="none">
+      <div data-slot="route">
+        <AfterFirst left={left}>{children}</AfterFirst>
+      </div>
     </ViewTransition>
   );
 }

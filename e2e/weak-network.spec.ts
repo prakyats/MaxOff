@@ -30,6 +30,7 @@ import {
   withoutLiveUpdates,
   RED_PNG,
   personLooks,
+  phoneLooks,
 } from "./helpers";
 
 /**
@@ -370,6 +371,7 @@ test.describe("a create whose reply is lost, as Crew", () => {
       await expect(failed).toBeVisible();
       await dialog.getByRole("button", { name: "Cancel" }).click();
       const discard = page.getByRole("alertdialog", { name: "Discard this claim?" });
+      await phoneLooks(page);
       await discard.getByRole("button", { name: "Keep editing" }).click();
 
       // The photo goes up now, and the claim's own answer is lost: that one may be saved.
@@ -468,6 +470,7 @@ test.describe("a create whose reply is lost, as Crew", () => {
       await dialog.getByRole("button", { name: "Cancel" }).click();
       const question = mayBeSaved(page);
       await expect(question).toContainText("MaxOff didn't answer. Send it again to be sure");
+      await phoneLooks(page);
       await question.getByRole("button", { name: "Keep editing" }).click();
       await expect(dialog.getByLabel("Amount (₹)")).toHaveValue("65");
       // Cancel lies right where Keep editing was.
@@ -630,6 +633,7 @@ test.describe("a create whose reply is lost, as the Owner", () => {
     for (const answer of ["Keep editing", "Close"]) {
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(mayBeSaved(page)).toBeVisible();
+      await phoneLooks(page);
       await mayBeSaved(page).getByRole("button", { name: answer }).click();
       await expect(mayBeSaved(page)).toHaveCount(0);
       // Cancel lies right where Keep editing was.

@@ -10,7 +10,7 @@ import { PageHeader } from "@/core/ui/composites/page-header";
 import { Badge } from "@/core/ui/primitives/badge";
 import { readSettingsOverview } from "@/modules/settings";
 
-import { LinesLost, linesFrom, SettingLine } from "./lines";
+import { LinesLost, linesFrom, SettingLine } from "../lines";
 import {
   GROUP_HEADING_CLASS,
   GROUP_LIST_CLASS,
@@ -22,7 +22,7 @@ import {
   SETTINGS_LIST_CLASS,
   settingsDescription,
   settingsGroupsFor,
-} from "./list";
+} from "../list";
 
 export const metadata: Metadata = { title: "Settings" };
 

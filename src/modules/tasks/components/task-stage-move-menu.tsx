@@ -23,7 +23,7 @@ export type StageMoveMenuProps = {
 export function StageMoveMenu({ name, disabled, reorder, index, defaultOpen }: StageMoveMenuProps) {
   return (
     <DropdownMenu defaultOpen={defaultOpen}>
-      <DropdownMenuTrigger asChild>
+      <DropdownMenuTrigger asChild type="button" data-hold-tap={`stage-menu:${index}`}>
         <StageMoveTrigger name={name} disabled={disabled} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48" title={name}>

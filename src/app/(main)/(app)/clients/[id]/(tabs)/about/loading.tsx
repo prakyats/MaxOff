@@ -1,8 +1,9 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { SectionCard, SectionHeadingSkeleton } from "@/core/ui/composites/page-section";
 import { WorkRowsSkeleton } from "@/core/ui/composites/work-row";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 
 import { ABOUT_COLUMNS_CLASS } from "../../shape";
 
@@ -34,9 +35,12 @@ function Labelled({ label, width }: { label: string; width: string }) {
  * "Add details" and, for the Owner alone, their notes; each section's
  * Edit beside its heading (the page's own checks).
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const ownNotes = member !== null && can(member.role, "clients.private_notes");
+export default function Loading() {
+  return <ByRole outline={AboutOutline} roles={["owner", "admin"]} />;
+}
+
+function AboutOutline({ role }: { role: ShellRole }) {
+  const ownNotes = can(role, "clients.private_notes");
   return (
     <div role="status" aria-busy="true" aria-label="Loading About" data-slot="loading-client-about">
       <div aria-hidden className={ABOUT_COLUMNS_CLASS}>

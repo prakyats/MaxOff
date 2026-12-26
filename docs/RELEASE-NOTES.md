@@ -55,6 +55,56 @@ moved or deleted. Revenue, attendance and leave are not touched.
   said before.
 - **Leave out** puts the copy in Drive's trash, until Mark done; "Put back" brings it back. **Request changes** can tick a pasted link as
   one line, and its folder moves to "Earlier versions" with the next version.
+## v4.33.0: Early taps count (`every-tap-at-once`)
+
+**Not released yet.** No migration, no new screen, no new words, no new read. Ships on its own tag, after its full run, the speed
+gate and the Owner's walk (`docs/handoff/every-tap-at-once-walk.md`).
+
+- **Approve keeps an early tap, and so does opening a request** (Today, Approvals and a person's Leave tab). On a slow phone they stand there for most of a
+  second before they work, and a tap in it did nothing. An Approve still waits its 6 seconds with Undo. If the
+  row says something else by the time the page works, is gone, or the app was put away, nothing is approved: it still waits. (A row
+  changed in the very same instant can still be approved, with its Undo.) Tapped once more as its panel opens, a request stays open.
+- **Of two quick taps in a page's first moment the last one counts.** On a person's tabs the first one opened, though the second was
+  marked. Approve and then the request's own line opens the request and approves nothing.
+- **A ⋯ tapped just as its menu's code arrives opens,** and the theme's two buttons on Me no longer take each other's tap.
+- **A click on the menu while a page is just changing counts.** For a blink of an eye the browser heard no click at all: on the side
+  menu, the phone's bar, a laptop's bell and photo it is now made again, once, as soon as the new page stands.
+
+**What the Crew will notice:** nothing to learn. A quick tap no longer gets lost.
+
+**After the release, on its own:** nothing runs.
+
+## v4.32.0: Quick first moments (`quick-first-moments`)
+
+**Not released yet.** No migration, no new screen, no new words.
+
+- **A screen's own outline is the first thing you see when you open or reload it.** An empty "Loading" came first, for a third of a
+  second. That is gone, on every screen.
+- **The line of the menu, or the tab, you tapped is marked at once,** also while its screen is still on its way. Tapped the wrong one? Tap the
+  one you are on, and you stay.
+- **A tap on a ⋯ in a page's first moment is kept.** On People, for example, it did nothing.
+- **The Owner:** after a first opening with many tasks of your own waiting, the first tap on Tasks no longer waits for its outline.
+
+**What the Crew will notice:** opening MaxOff shows the screen's own outline at once, without the empty "Loading".
+
+**After the release, on its own:** nothing new runs.
+
+## v4.31.1: A tap always reaches the button it was made on; a window no longer stops the page (`freeze-fix`)
+
+**Not released yet.** No migration, no new screen, no new words. Nothing looks or moves differently.
+
+- **A quick second tap could reach the next line's button.** Since v4.31.0, for the fifth of a second in which a list closes up or makes room: on a
+  phone a tap on a deliverable's "Next: Shoot" could tick the next deliverable, or mark that one done if all its stages were ticked (its message
+  with Undo stood there), one on a client could open the next client, and in Task types the ⋯ could be the next type's. With a mouse such a click was lost. Approvals and Today never did this.
+- **A button pressed in a window that is still coming in takes the press.** The window went on a little under the finger, and the lift was beside
+  the button: "Not sure yet" in Add a deliverable, for example, stayed unticked.
+- **On a phone-sized screen, a page could stop for good as a window came up from the foot:** no tap answered until MaxOff was
+  closed and opened again. Seen in tests only, about once in 300 openings on a busy machine, since v4.31.0; nobody has
+  reported it.
+
+**What the Crew will notice:** nothing. The Admins: ticking one deliverable right after another always ticks the one tapped.
+
+**After the release, on its own:** nothing new runs.
 
 ## v4.31.0: Smooth movement (`smooth-motion`)
 

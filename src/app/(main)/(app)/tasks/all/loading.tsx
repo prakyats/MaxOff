@@ -1,8 +1,9 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { LoadingState } from "@/core/ui/composites/loading-state";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 import { filterDefaultLabels } from "@/modules/tasks";
 
 import { ALL_TASKS_BACK } from "./header";
@@ -13,9 +14,12 @@ import { ALL_TASKS_BACK } from "./header";
  * for Staff), then cards on a phone and the table from `md` up (task, state, when, primary
  * owner, client, type).
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const team = member !== null && can(member.role, "tasks.create");
+export default function Loading() {
+  return <ByRole outline={AllTasksOutline} />;
+}
+
+function AllTasksOutline({ role }: { role: ShellRole }) {
+  const team = can(role, "tasks.create");
   const title = team ? "All tasks" : "All my tasks";
   return (
     <>

@@ -486,6 +486,7 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
                         href={`/tasks/all?person=${viewer.id}`}
                         slot="today-see-all-my-tasks"
                         tab
+                        waitForTab={TASKS_TAB}
                       >
                         +{mine.total - mine.rows.length} more of your own tasks
                       </MoreRow>

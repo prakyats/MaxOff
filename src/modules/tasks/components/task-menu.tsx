@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
 import { AfterPage } from "@/core/ui/lazy/after-page";
-import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
+import { menuStandIn } from "@/core/ui/lazy/menu-stand-in";
 import { reachedFor } from "@/core/ui/lazy/press-on-lift";
 import { tapPart } from "@/core/ui/lazy/tap-part";
 import { toastResult } from "@/core/ui/toast";
@@ -24,7 +24,7 @@ import { useTaskView } from "./task-view";
 /**
  * The dropdown itself (the Radix menu and its positioning) loads **after the page**
  * (ARCHITECTURE §19): until it arrives the same ⋯ button stands in, and a tap on it opens the menu
- * as soon as the code is there (`menuStandInPress`, the pattern of `ProjectMenu`).
+ * as soon as the code is there (`menuStandIn`, the pattern of `ProjectMenu`).
  */
 const loadDropdown = () => import("./task-menu-dropdown").then((module) => module.TaskMenuDropdown);
 
@@ -177,11 +177,8 @@ export function TaskMenu({
         }}
         fallback={
           <TaskMenuTrigger
-            aria-haspopup="menu"
-            aria-expanded={false}
-            data-state="closed"
             {...reachedFor(windowsAhead)}
-            {...menuStandInPress(() => {
+            {...menuStandIn("task-menu", () => {
               readyEdit();
               setWanted(true);
             })}

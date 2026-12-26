@@ -318,6 +318,7 @@ Owner decision, 11 Nov 2026 (the advisor on #89, 6786992841): the release after 
 - [ ] **From Ideas:** the refresh that empties the router's prefetches (left out, 22 Dec 2026: the IDEAS line stays), and ~~NavProgress finishing early~~ (`phase-v70b`: "Still loading" and Retry now come on every screen's outline).
 - [x] **Added on 22 Dec 2026** (the advisor; all `phase-v70b`): "Still loading" and Retry on a slow task page; Back keeps the place in a list; a second quick back is never lost; leave, claim and billing forms ask before Back loses what was typed.
 - [x] **Stay until ahead of time from the person's page** (owner 12 Nov 2026, #89 6815077432): built as v7.2 (24 Dec 2026, v4.24.0, not released yet).
+- [x] **Added on 23 Dec 2026** (v7.1's first half, v4.33.0; `every-tap-at-once`): a tap made before a page works is kept, and the last one counts. The other half, a re-read of the screen that never holds up a tap or Back, comes by itself later.
 
 **Admin productivity (owner 14 Nov 2026; every sample approved; plan `docs/handoff/v2.1-plan.md`; boards https://claude.ai/artifact/EgFYQUCuF6f6eEX8Ex9px3 and https://claude.ai/artifact/WMdFpTnpveWEm4JCVzfxRF; #89 6874042506, 6874350719, 6874389662, 6874423650):**
 - [x] **9. Calendar for Admins, Crew busy.** (Built in v6.0 "Admin calendar" on `phase-v60`: the data in unit A 581b206, the screens 90b0625, the people picker with unit 12; 25 Nov 2026. Not released yet.)

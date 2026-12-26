@@ -234,7 +234,7 @@ test("the browser's own second click of a tap on a tick's words is no second tap
   expect(await page.locator("#tick").isChecked()).toBe(true);
 });
 
-test("the second half of a double tap reaches no row of the page the first one opened", async ({
+test("the second half of a double tap reaches no row of the page the first one opened; a tap 0.4 s later does", async ({
   page,
 }) => {
   await ready(page, "/settings");
@@ -258,22 +258,28 @@ test("the second half of a double tap reaches no row of the page the first one o
     return at;
   });
   await expect(page).toHaveURL(/job-titles$/);
-  const reached = await page.evaluate((at) => {
-    const row = document.querySelector("#main")!;
-    let met = false;
-    row.addEventListener("click", () => (met = true), { once: true });
-    const click = new MouseEvent("click", {
-      bubbles: true,
-      cancelable: true,
-      detail: 2,
-      clientX: 102,
-      clientY: 301,
-    });
-    Object.defineProperty(click, "timeStamp", { value: at + 150 });
-    row.dispatchEvent(click);
-    return met;
-  }, first);
-  expect(reached).toBe(false);
+  const reached = (after: number) =>
+    page.evaluate((at) => {
+      const row = document.querySelector("#main")!;
+      let met = false;
+      const meet = () => (met = true);
+      row.addEventListener("click", meet);
+      const click = new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        detail: 2,
+        clientX: 102,
+        clientY: 301,
+      });
+      Object.defineProperty(click, "timeStamp", { value: at });
+      row.dispatchEvent(click);
+      row.removeEventListener("click", meet);
+      return met;
+    }, first + after);
+  // The same spot, a window still on its way out: only the time tells a double tap from a person's next tap.
+  await expect(page.locator('[data-slot="x-overlay"][data-state="closed"]')).toBeAttached();
+  expect(await reached(150), "0.15 s after the first").toBe(false);
+  expect(await reached(400), "0.4 s after the first").toBe(true);
 });
 
 test.describe("Crew", () => {
@@ -312,4 +318,98 @@ test.describe("Crew", () => {
     // Laid out once, at its last size.
     expect(await form.evaluate((open) => open.scrollWidth - open.clientWidth)).toBeLessThan(2);
   });
+});
+
+test("windows, their veil and menus move by place and opacity alone, a phone's sheet by its place", async ({
+  page,
+  isMobile,
+}) => {
+  // With a `blur(0)` moved beside it, over a veil's blur, Chrome could stop drawing the page for good (`motion.css`).
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    Object.assign(window, { __moved: seen });
+    addEventListener(
+      "animationstart",
+      ({ target }) => {
+        if (!(target instanceof Element) || target.closest("[data-state]") !== target) return;
+        const names = target
+          .getAnimations()
+          .filter((one) => one instanceof CSSAnimation)
+          .flatMap((one) => (one.effect as KeyframeEffect).getKeyframes())
+          .flatMap((frame) => Object.keys(frame))
+          .filter((name) => !["offset", "computedOffset", "easing", "composite"].includes(name));
+        const what = target.getAttribute("data-slot") ?? target.getAttribute("role");
+        const state = target.getAttribute("data-state");
+        seen.push(`${what} ${state}: ${[...new Set(names)].sort().join(", ")}`);
+      },
+      true,
+    );
+  });
+  const moved = async () =>
+    new Set(await page.evaluate(() => (window as unknown as { __moved: string[] }).__moved));
+
+  await ready(page, "/tasks");
+  await page.locator('[data-slot="new-task"]:visible').click();
+  const form = page.locator('[data-slot="task-form-dialog"]');
+  await expect(form).toBeVisible();
+  await animationsSettled(page);
+  await page.goBack();
+  await expect(form).toBeHidden();
+  const sheet = isMobile ? "transform" : "opacity, transform";
+  expect(await moved()).toEqual(
+    new Set([
+      "dialog-overlay open: opacity, transform",
+      `task-form-dialog open: ${sheet}`,
+      "dialog-overlay closed: opacity, transform",
+      `task-form-dialog closed: ${sheet}`,
+    ]),
+  );
+
+  // A row's ⋯ on a laptop, More on a phone.
+  await ready(page, "/people");
+  const opener = isMobile ? '[data-nav="more"]' : 'main [aria-haspopup="menu"]';
+  await page.locator(`${opener}:visible`).first().click();
+  await expect(page.locator('[role="menu"], [data-slot="more-sheet"]').first()).toBeVisible();
+  await animationsSettled(page);
+  const menu = [...(await moved())];
+  expect(menu.length).toBeGreaterThan(0);
+  expect(menu.filter((one) => one.includes("filter"))).toEqual([]);
+});
+
+test("a window pressed while it still comes in stands still under the finger until it lifts", async ({
+  page,
+}) => {
+  await ready(page, "/tasks");
+  const opener = page.locator('[data-slot="new-task"]:visible');
+  const tops = await opener.evaluate(async (button: HTMLElement) => {
+    const frame = () => new Promise<number>((seen) => requestAnimationFrame(seen));
+    button.click();
+    const form = () => document.querySelector<HTMLElement>('[data-slot="task-form-dialog"]');
+    const way = () =>
+      form()
+        ?.getAnimations()
+        .find((one) => one instanceof CSSAnimation);
+    while (Number(way()?.currentTime ?? 0) < 40) await frame();
+    // A finger comes between two frames, not in one: a pause that waits for the next has let it go on by then.
+    await new Promise((over) => setTimeout(over));
+    const top = () => form()!.getBoundingClientRect().top;
+    const field = form()!.querySelector("input, button")!;
+    const { left, top: y } = field.getBoundingClientRect();
+    const seen = [top()];
+    field.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        clientX: left + 4,
+        clientY: y + 4,
+        bubbles: true,
+        isPrimary: true,
+        button: 0,
+      }),
+    );
+    for (let frames = 0; frames < 4; frames += 1) {
+      seen.push(top());
+      await frame();
+    }
+    return seen;
+  });
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(0.1);
 });

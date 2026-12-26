@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { systemClock } from "@/core/time/clock";
+
 import { BACK_CASES, TAB_CASES, TAB_HOME, TAB_TOP_LEVEL, VIEW_CASES } from "./move-cases";
 import { markLive } from "./attributes";
 import { BACK_FROM_ATTRIBUTE } from "./attributes";
@@ -33,6 +35,7 @@ interface FakeAnchor {
   isConnected: boolean;
   getAttribute: (name: string) => string | null;
   setAttribute: (name: string, value: string) => void;
+  removeAttribute: (name: string) => void;
   hasAttribute: (name: string) => boolean;
   closest: (selector: string) => unknown;
   click: () => void;
@@ -63,7 +66,9 @@ function page({
   let underPointer: FakeAnchor | null = null;
   const htmlAttributes: Record<string, string> = {};
   const findable: FakeAnchor[] = [];
+  const anchors: FakeAnchor[] = [];
   const document = {
+    visibilityState: "visible",
     addEventListener: (type: string, fn: (event: object) => void, options: unknown) => {
       // The iOS `:active` listener is passive; the tap and press listeners run in the capture phase.
       if (type === "touchstart") return;
@@ -80,8 +85,15 @@ function page({
       removeAttribute: (name: string) => delete htmlAttributes[name],
       hasAttribute: (name: string) => name in htmlAttributes,
     },
-    querySelectorAll: (selector: string) =>
-      selector.startsWith(`[${NAV_TARGET_ATTRIBUTE}]`) ? [] : findable,
+    querySelectorAll: (selector: string) => {
+      if (selector.startsWith(`[${NAV_TARGET_ATTRIBUTE}]`)) {
+        return anchors.filter((anchor) => anchor.hasAttribute(NAV_TARGET_ATTRIBUTE));
+      }
+      const name = new RegExp(`^\\[${HOLD_TAP_ATTRIBUTE}="(.*)"\\]$`).exec(selector)?.[1];
+      return name === undefined
+        ? findable
+        : findable.filter((each) => each.getAttribute(HOLD_TAP_ATTRIBUTE) === name);
+    },
   };
   const history = { back: vi.fn(), go: vi.fn() };
   const location = {
@@ -129,6 +141,7 @@ function page({
       isConnected: true,
       getAttribute: (name) => attributes[name] ?? null,
       setAttribute: (name, value) => (attributes[name] = value),
+      removeAttribute: (name) => delete attributes[name],
       hasAttribute: (name) => name in attributes,
       closest: (selector) =>
         selector === `[${TAB_HOME_ATTRIBUTE}]` && link.bar
@@ -137,6 +150,7 @@ function page({
       // A replayed click is a real click: the script's listener hears it again.
       click: vi.fn(() => tap(anchor)),
     };
+    anchors.push(anchor);
     return anchor;
   };
 
@@ -208,6 +222,10 @@ function page({
     };
   };
 
+  /** A tap on anything that is neither marked nor a link: Reject, a field, the page itself. */
+  const tapElsewhere = () =>
+    listener!({ button: 0, defaultPrevented: false, target: { closest: () => null } });
+
   const move = () =>
     history.back.mock.calls.length || history.go.mock.calls.length
       ? "back"
@@ -248,7 +266,13 @@ function page({
     pressCancel,
     buttonFor,
     tapButton,
+    tapElsewhere,
     findable,
+    /** The app put away, or opened again. */
+    show: (visibilityState: "hidden" | "visible") => {
+      document.visibilityState = visibilityState;
+      pointer.visibilitychange?.({});
+    },
     /** The page's address (a test may change it, as a view switch does). */
     location,
     /** The full-load move made so far (none while a tap is held). */
@@ -402,6 +426,69 @@ describe("a tap before hydration is held for the app (owner 2026-10-01)", () => 
     expect(doc.wentBack()).toBe(-1);
   });
 
+  it("of taps on two links the last one counts, and is the one marked", () => {
+    const doc = page({ pathname: "/people/7", index: 1 });
+    const leave = doc.anchorFor({ ...VIEW, href: "/people/7/leave" }, false);
+    const attendance = doc.anchorFor({ ...VIEW, href: "/people/7/attendance" }, false);
+    doc.tap(leave);
+    vi.advanceTimersByTime(250);
+    doc.tap(attendance);
+    markLive(leave as unknown as HTMLElement);
+    markLive(attendance as unknown as HTMLElement);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS + 100);
+    expect(leave.click).not.toHaveBeenCalled();
+    expect(attendance.click).toHaveBeenCalledTimes(1);
+    expect(doc.move()).toBe("none");
+  });
+
+  it("a held tap is let go of when another link, live already, is tapped", () => {
+    const doc = page({ pathname: "/people/7", index: 1 });
+    const early = doc.anchorFor({ ...VIEW, href: "/people/7/leave" }, false);
+    const live = doc.anchorFor({ ...VIEW, href: "/people/7/attendance" }, true);
+    doc.tap(early);
+    doc.tap(live);
+    markLive(early as unknown as HTMLElement);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS + 100);
+    expect(early.click).not.toHaveBeenCalled();
+    expect(doc.prevented, "the live one is the app's own").toEqual([true, false]);
+    expect(doc.move()).toBe("none");
+  });
+
+  it("a tap on the page one is on lets go of a held one; a file or a place on the page doesn't", () => {
+    const held = (then: FakeLink) => {
+      const doc = page({ pathname: "/people/7", index: 1 });
+      const leave = doc.anchorFor({ ...VIEW, href: "/people/7/leave" }, false);
+      doc.tap(leave);
+      doc.tap(doc.anchorFor(then, true));
+      markLive(leave as unknown as HTMLElement);
+      vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS + 100);
+      return vi.mocked(leave.click).mock.calls.length;
+    };
+    expect(held({ ...VIEW, href: "/people/7" })).toBe(0);
+    expect(held({ href: "/api/files/1", attributes: {} })).toBe(1);
+    expect(held({ href: "/people/7#week", attributes: {} })).toBe(1);
+  });
+
+  it("a link, then a marked button: only the button, and the link's bar is down", () => {
+    for (const live of [false, true]) {
+      const doc = page({ pathname: "/approvals", index: 0 });
+      const bell = doc.anchorFor(BELL, false);
+      const approve = doc.buttonFor("approve:day:1", live);
+      doc.tap(bell);
+      expect(doc.progress()).toBe(true);
+      doc.tapButton(approve);
+      expect(doc.progress(), "no bar without a move behind it").toBe(false);
+      expect(bell.hasAttribute(NAV_TARGET_ATTRIBUTE)).toBe(false);
+      markLive(bell as unknown as HTMLElement);
+      markLive(approve as unknown as HTMLElement);
+      vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS + 100);
+      expect(bell.click).not.toHaveBeenCalled();
+      // A live one has been answered by the app itself.
+      expect(approve.click).toHaveBeenCalledTimes(live ? 0 : 1);
+      expect(doc.move()).toBe("none");
+    }
+  });
+
   it("holds the title bar's bell the same way, and its fallback is a push (issue #49)", () => {
     const held = page({ pathname: "/my-day", index: 0 });
     const bell = held.anchorFor(BELL, false);
@@ -494,6 +581,116 @@ describe("a tap on a marked button before hydration is held, never lost (v2.0 X3
     expect(shown.click).toHaveBeenCalledTimes(1);
     expect(hidden.click).not.toHaveBeenCalled();
     expect(tapped.click).not.toHaveBeenCalled();
+  });
+
+  // Approve in a list is kept too (v7.1): its name holds the item and what it said (`approval-hold.ts`).
+  it("a button that says something else by then keeps no tap: its item was changed or decided", () => {
+    const doc = page();
+    const approve = doc.buttonFor("approve:leave:7:k3f", false);
+    doc.tapButton(approve);
+    approve.setAttribute(HOLD_TAP_ATTRIBUTE, "approve:leave:7:9qz");
+    markLive(approve as unknown as HTMLElement);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS);
+    expect(approve.click).not.toHaveBeenCalled();
+  });
+
+  it("an item that is gone leaves its tap to nobody, whatever stands in its place", () => {
+    const doc = page();
+    const approve = doc.buttonFor("approve:leave:7:k3f", false);
+    doc.tapButton(approve);
+    approve.isConnected = false;
+    const next = doc.buttonFor("approve:leave:8:k3f", true);
+    doc.findable.push(next as never);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS);
+    expect(next.click).not.toHaveBeenCalled();
+    expect(approve.click).not.toHaveBeenCalled();
+  });
+
+  it("two taps while it waits are one", () => {
+    const doc = page();
+    const approve = doc.buttonFor("approve:leave:7:k3f", false);
+    doc.tapButton(approve);
+    vi.advanceTimersByTime(200);
+    expect(doc.tapButton(approve)).toEqual({ prevented: true, stopped: true });
+    markLive(approve as unknown as HTMLElement);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS);
+    expect(approve.click).toHaveBeenCalledTimes(1);
+  });
+
+  it("a later tap takes its place: Approve, then Review to look first, approves nothing", () => {
+    const doc = page();
+    const approve = doc.buttonFor("approve:leave:7:k3f", false);
+    const review = doc.buttonFor("review:leave:7", false);
+    doc.tapButton(approve);
+    vi.advanceTimersByTime(200);
+    expect(doc.tapButton(review)).toEqual({ prevented: true, stopped: true });
+    markLive(approve as unknown as HTMLElement);
+    markLive(review as unknown as HTMLElement);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS);
+    expect(approve.click).not.toHaveBeenCalled();
+    expect(review.click).toHaveBeenCalledTimes(1);
+  });
+
+  it("nor does one followed by a tap on anything else: Reject, or a field", () => {
+    const doc = page();
+    const approve = doc.buttonFor("approve:leave:7:k3f", false);
+    doc.tapButton(approve);
+    doc.tapElsewhere();
+    markLive(approve as unknown as HTMLElement);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS);
+    expect(approve.click).not.toHaveBeenCalled();
+  });
+
+  it("is never given back later than the wait: a phone that slept meanwhile approves nothing", () => {
+    const doc = page();
+    const approve = doc.buttonFor("approve:leave:7:k3f", false);
+    doc.tapButton(approve);
+    // Its timers stood still; the clock did not.
+    vi.setSystemTime(systemClock().getTime() + 60 * 60_000);
+    markLive(approve as unknown as HTMLElement);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS);
+    expect(approve.click).not.toHaveBeenCalled();
+  });
+
+  it("ends when the app is put away: its Undo would run out unseen", () => {
+    const doc = page();
+    const approve = doc.buttonFor("approve:leave:7:k3f", false);
+    doc.tapButton(approve);
+    doc.show("hidden");
+    markLive(approve as unknown as HTMLElement);
+    vi.advanceTimersByTime(100);
+    doc.show("visible");
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS);
+    expect(approve.click).not.toHaveBeenCalled();
+  });
+
+  it("any other opener is kept as it was: live just past the wait, or behind a hidden page", () => {
+    const doc = page();
+    const more = doc.buttonFor("more", false);
+    doc.tapButton(more);
+    // One long piece of work, from before the end of the wait to after it.
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS - 60);
+    markLive(more as unknown as HTMLElement);
+    vi.setSystemTime(systemClock().getTime() + 160);
+    vi.advanceTimersByTime(50);
+    expect(more.click).toHaveBeenCalledTimes(1);
+
+    const task = doc.buttonFor("new-task", false);
+    doc.tapButton(task);
+    doc.show("hidden");
+    markLive(task as unknown as HTMLElement);
+    vi.advanceTimersByTime(100);
+    expect(task.click).toHaveBeenCalledTimes(1);
+  });
+
+  it("an opener that never gets ready is let go once the wait is over", () => {
+    const doc = page();
+    const more = doc.buttonFor("more", false);
+    doc.tapButton(more);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS + 100);
+    markLive(more as unknown as HTMLElement);
+    vi.advanceTimersByTime(PRE_HYDRATION_WAIT_MS);
+    expect(more.click).not.toHaveBeenCalled();
   });
 
   it("never holds a submit button, or one in a form or a commit footer, marked or not", () => {
@@ -606,7 +803,7 @@ describe("a tap on a marked button before hydration is held, never lost (v2.0 X3
     expect(hidden.click).not.toHaveBeenCalled();
   });
 
-  it("ignores a second tap while one is held: one toggle, not two", () => {
+  it("a second tap on it while one is held is the same one: one toggle, not two", () => {
     const doc = page();
     const handle = doc.buttonFor("calendar-handle", false);
     doc.tapButton(handle);
@@ -644,6 +841,20 @@ describe("the navigation progress bar starts on the tap (§14.2 i)", () => {
     expect(
       tapAndWait({ href: "/people/2", attributes: {} }, { event: { metaKey: true } }),
     ).toMatchObject({ progress: false });
+  });
+
+  it("a tap on the page you are on takes the mark off the line tapped before", () => {
+    const doc = page({ pathname: "/today", index: 0 });
+    const [tasks, today] = [doc.anchorFor(tab("/tasks"), true), doc.anchorFor(tab("/today"), true)];
+    doc.tap(tasks);
+    expect(tasks.hasAttribute(NAV_TARGET_ATTRIBUTE)).toBe(true);
+    // A file, or a place on this page: whoever taps that is still on the way.
+    doc.tap(doc.anchorFor({ href: "/api/files/1", attributes: {} }, true));
+    doc.tap(doc.anchorFor({ href: "/today#week", attributes: {} }, true));
+    expect(tasks.hasAttribute(NAV_TARGET_ATTRIBUTE)).toBe(true);
+    doc.tap(today);
+    expect(tasks.hasAttribute(NAV_TARGET_ATTRIBUTE)).toBe(false);
+    expect(today.hasAttribute(NAV_TARGET_ATTRIBUTE)).toBe(false);
   });
 
   it("the shared rule: somewhere else on the same origin", () => {

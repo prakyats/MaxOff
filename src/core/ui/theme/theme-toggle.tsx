@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { AfterPage } from "@/core/ui/lazy/after-page";
-import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
+import { menuStandIn } from "@/core/ui/lazy/menu-stand-in";
 
 import { ThemeMenuTrigger } from "./theme-menu-trigger";
 
@@ -15,21 +15,26 @@ const loadThemeMenu = () => import("./theme-menu").then((module) => module.Theme
  * the More sheet and Me draw this, and the dropdown draws nothing until it is opened. Until it
  * arrives the same button stands in; a tap on it opens the menu as soon as the code is there.
  */
-export function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({
+  className,
+  at = "bar",
+}: {
+  className?: string;
+  /** Where it stands: Me has one beside the laptop's bar, and an early tap must find its own (`data-hold-tap`). */
+  at?: "bar" | "me";
+}) {
+  const name = `theme-menu:${at}`;
   const [wanted, setWanted] = useState(false);
   return (
     <AfterPage
       load={loadThemeMenu}
-      props={{ ...(className ? { className } : {}), defaultOpen: wanted }}
+      props={{ ...(className ? { className } : {}), name, defaultOpen: wanted }}
       fallback={
         <ThemeMenuTrigger
           className={className}
-          aria-haspopup="menu"
-          aria-expanded={false}
-          data-state="closed"
           // The press as Radix's trigger takes it (opens on pointerdown, its default prevented;
-          // a click for the keyboard): `menuStandInPress`.
-          {...menuStandInPress(() => setWanted(true))}
+          // a click for the keyboard): `menuStandIn`.
+          {...menuStandIn(name, () => setWanted(true))}
         />
       }
     />

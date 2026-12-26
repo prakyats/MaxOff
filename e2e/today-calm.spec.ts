@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 import {
@@ -60,6 +60,45 @@ import { dayHours, hhmm } from "./working-hours-day";
  */
 
 calmTeam();
+
+/**
+ * Whatever leads under Tasks is fetched ahead only after the bar's own Tasks (`tab-prefetch-gate.ts`): sent
+ * before it, "+2 more of your own tasks" changed the name the service worker keeps the Tasks outline under,
+ * and the first tap on Tasks after a cold opening waited for it (24 Dec 2026). The bar's fetch is held here.
+ */
+async function expectTasksFirst(first: Page): Promise<void> {
+  // A window of its own, with no service worker: that would answer the fetches before they can be held.
+  const context = await first
+    .context()
+    .browser()!
+    .newContext({
+      storageState: await first.context().storageState(),
+      viewport: first.viewportSize(),
+      baseURL: new URL(first.url()).origin,
+      serviceWorkers: "block",
+    });
+  const page = await context.newPage();
+  const sent: string[] = [];
+  const held: Route[] = [];
+  await page.route("**/tasks**", (route) => {
+    const headers = route.request().headers();
+    const ahead = headers["next-router-prefetch"] ?? headers["next-router-segment-prefetch"];
+    if (!ahead) return route.fallback();
+    const { pathname } = new URL(route.request().url());
+    sent.push(pathname);
+    if (pathname === "/tasks" && held.length === 0) held.push(route);
+    else return route.fallback();
+  });
+  await page.goto(first.url());
+  await expect.poll(() => sent.includes("/tasks"), "the bar's Tasks is asked for").toBe(true);
+  await page.locator('[data-slot="today-see-all-my-tasks"]').scrollIntoViewIfNeeded();
+  // Long enough for every row on the screen to have asked, had it not waited.
+  await page.waitForTimeout(1_000);
+  expect(sent.filter((path) => path.startsWith("/tasks/"))).toEqual([]);
+  for (const route of held) await route.fallback();
+  await expect.poll(() => sent.includes("/tasks/all"), "then it goes").toBe(true);
+  await context.close();
+}
 
 test.describe("the Owner", () => {
   test.use({ storageState: storageStateFor("owner") });
@@ -629,6 +668,7 @@ test.describe("the Owner", () => {
     // Both links are the card's last rows, the Owner's own tasks after the approvals.
     const own = page.locator('[data-slot="today-see-all-my-tasks"]');
     await expect(own).toHaveText("+2 more of your own tasks");
+    await expectTasksFirst(page);
     expect(
       await list.evaluate((el) =>
         [...el.children].slice(-2).map((child) => child.getAttribute("data-slot")),

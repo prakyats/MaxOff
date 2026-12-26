@@ -35,6 +35,7 @@ import {
   trackCommit,
   trackFetch,
   trackSettle,
+  staysHere,
 } from "./progress";
 import {
   BACK_FROM_ATTRIBUTE,
@@ -75,6 +76,8 @@ const SKELETON = 'main :is([data-slot="loading-state"], [data-slot="tap-skeleton
 const OUTLINE = 'main [data-slot="skeleton"]';
 /** The route's wrapper: another element once the router has drawn another screen in it. */
 const ROUTE = '#main > [data-slot="route"]';
+/** The router writes its entry a frame or more before the new screen stands (a view transition is made between). */
+const SCREEN_FOLLOWS_MS = 150;
 /** Anything that owns the screen while open: the status line waits until it has closed. */
 const OVERLAY = '[role="dialog"], [role="alertdialog"]';
 
@@ -232,7 +235,17 @@ export function NavProgress() {
     const freshness = pageFreshness(now());
     const places = new BackPlaces();
     let letGoOfPlace = () => {};
+    // The screen a back has just left: it stays on the glass until the next is there, and what was
+    // still coming for it (the app put away and opened again) may be drawn, address and all, first.
+    // That is neither the screen come back to nor a move away from it (`holdsPlace`).
+    let leftByBack: string | null = null;
+    let backTo: string | null = null;
+    const holdsPlace = (address: string) => address === backTo || address === leftByBack;
     let commits = 0;
+    /** How many there had been when the move began. */
+    let commitsBefore = 0;
+    /** When the router's entry for it was first seen, and 0 until then. */
+    let writtenAt = 0;
 
     const clear = () => {
       window.cancelAnimationFrame(frame);
@@ -285,18 +298,34 @@ export function NavProgress() {
       }, 500);
     };
 
+    // Whether the router has drawn the screen since the move began: another element, or, where that stays (a
+    // record's tabs, a task left before it was drawn), an entry of its own and a moment for the screen to follow.
+    const drawnSince = (t: number) => {
+      if (document.querySelector(ROUTE) !== left) return true;
+      if (commits === commitsBefore) return false;
+      writtenAt ||= t;
+      return t - writtenAt > SCREEN_FOLLOWS_MS;
+    };
+
     // One loop per navigation: arrival, standing down, and the slow line.
     const watch = () => {
       window.cancelAnimationFrame(frame);
       window.clearInterval(ticker);
       const check = () => {
-        if (!pending()) return;
+        // The head script has let go of the tap it began with (the bell, then Approve): so do the line and its clock.
+        if (!pending()) {
+          clear();
+          return;
+        }
         const t = now();
         const moved = here() !== from;
         if (moved && !movedAt) movedAt = t;
         const done = navigationDone({
           moved,
-          skeleton: document.querySelector(SKELETON) !== null,
+          // A Back has moved the address before the router has drawn anything: that is not the screen yet.
+          skeleton:
+            document.querySelector(SKELETON) !== null ||
+            (kind.current === "history" && !drawnSince(t)),
           track,
           unloading,
           sinceAnswered: settledAt ? t - settledAt : 0,
@@ -340,6 +369,8 @@ export function NavProgress() {
       // One from before the tap, or still out at a back, is for a screen nobody waits for now.
       if (asked && (how === "history" || asked.at < startedAt)) asked = null;
       left = document.querySelector(ROUTE);
+      commitsBefore = commits;
+      writtenAt = 0;
       movedAt = 0;
       settledAt = 0;
       if (to) destination.current = to;
@@ -359,9 +390,24 @@ export function NavProgress() {
 
     // Taps: the head script marks the document in the capture phase; pick it up after the
     // app's own handlers have run (bubble phase on window, the last to hear the click).
-    const onClick = () => {
+    const onClick = (event: MouseEvent) => {
       abandoned = null;
       if (!pending()) return;
+      const plain = event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey);
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      const elsewhere = destination.current !== null && addressOf(destination.current) !== here();
+      // The page one is on, tapped to stay there: the move is given up, and Retry with it. (The router has
+      // dropped it: this tap was a move of its own.)
+      if (
+        plain &&
+        elsewhere &&
+        link instanceof HTMLAnchorElement &&
+        staysHere(new URL(link.href), location)
+      ) {
+        asked = null;
+        clear();
+        return;
+      }
       const target = document.querySelector(`[${NAV_TARGET_ATTRIBUTE}]`);
       begin(target?.getAttribute(NAV_TARGET_ATTRIBUTE) ?? null, "tap");
     };
@@ -378,10 +424,13 @@ export function NavProgress() {
       begin(shown, "history", from);
       noteHistoryMove(shown);
       letGoOfPlace();
+      leftByBack = from;
+      backTo = shown;
       const place = places.take(shown);
       const drawnBefore = commits;
       // Not on the screen being left, which stays on the glass until the router draws the next.
-      if (place) letGoOfPlace = holdScroll(place, undefined, () => commits > drawnBefore);
+      const drawn = () => commits > drawnBefore && shown === backTo;
+      if (place) letGoOfPlace = holdScroll(place, undefined, drawn);
     };
     const onUnload = () => {
       unloading = true;
@@ -533,7 +582,7 @@ export function NavProgress() {
       const before = shown;
       realReplace.call(this, data, unused, url);
       showing(here());
-      if (shown !== before) letGoOfPlace();
+      if (shown !== before && !holdsPlace(shown)) letGoOfPlace();
       if (committing(data)) committed();
     };
     window.history.pushState = pushState;

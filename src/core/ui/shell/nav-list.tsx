@@ -11,7 +11,7 @@ import { activeNavKey, type NavItem } from "./nav";
 import { NAV_ICONS } from "./nav-icons";
 import { SIDEBAR_LABEL } from "./sidebar-classes";
 
-/** The sidebar's vertical navigation list, the active route highlighted (full and rail, `sidebar.tsx`). */
+/** The sidebar's vertical navigation list, the active route highlighted, the tapped one from the tap on (`marked:`; full and rail, `sidebar.tsx`). */
 export function NavList({
   items,
   badges = {},
@@ -46,8 +46,7 @@ export function NavList({
                   "pressable-row",
                   "text-sidebar-foreground/80 relative flex min-h-10 items-center gap-2.5 rounded-md px-3 text-sm transition-colors outline-none",
                   "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-sidebar-ring focus-visible:ring-2",
-                  active &&
-                    "bg-sidebar-accent text-sidebar-accent-foreground before:bg-foreground soft:font-semibold soft:before:hidden font-medium before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full",
+                  "marked:bg-sidebar-accent marked:text-sidebar-accent-foreground marked:before:bg-foreground soft:marked:font-semibold soft:marked:before:hidden marked:font-medium marked:before:absolute marked:before:inset-y-2 marked:before:left-0 marked:before:w-0.5 marked:before:rounded-full",
                 )}
               >
                 <Icon className="size-4 shrink-0" aria-hidden />

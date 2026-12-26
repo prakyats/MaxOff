@@ -17,6 +17,7 @@ import {
   serviceUpdate,
   storageStateFor,
   USERS,
+  phoneLooks,
 } from "./helpers";
 import { addISTDays, todayIST } from "../src/core/time";
 
@@ -335,6 +336,7 @@ test.describe("the Owner", () => {
     const used = page.getByRole("alertdialog", { name: `“${kept}” is in use` });
     await expect(used).toContainText("In use — it stays.");
     await expect(used.getByRole("button", { name: `Delete ${kept}` })).toHaveCount(0);
+    await phoneLooks(page);
     await used.getByRole("button", { name: "Close" }).click();
     await expect(used).toBeHidden();
     await expect(pageHeader(page)).toContainText(kept);
@@ -370,11 +372,13 @@ test.describe("the Owner", () => {
 
     await menu(page, name).click();
     await page.getByRole("menuitem", { name: "Activate" }).click();
+    await phoneLooks(page);
     await page.getByRole("button", { name: `Activate ${name}` }).click();
     await expect(banner(page)).toHaveCount(0);
 
     await menu(page, name).click();
     await page.getByRole("menuitem", { name: "Pause" }).click();
+    await phoneLooks(page);
     await page.getByRole("button", { name: `Pause ${name}` }).click();
     await expect(banner(page)).toContainText("Paused");
     // Paused stays editable (kickoff 3 decision 17).
@@ -439,6 +443,7 @@ test.describe("the Owner", () => {
     await menu(page, "Meera Rao").click();
     await page.getByRole("menuitem", { name: "Archive" }).click();
     const archive = page.getByRole("alertdialog", { name: "Archive Meera Rao?" });
+    await phoneLooks(page);
     await archive.getByRole("button", { name: "Archive Meera Rao" }).click();
     await expect(archive).toContainText("Choose the next primary contact.");
     await archive.getByRole("combobox").click();
