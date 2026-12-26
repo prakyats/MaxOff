@@ -45,12 +45,21 @@ export interface HistoryFreshness {
   drawnAt(path: string): number;
   /** When the router last emptied its caches. */
   emptiedAt(): number;
+  /** The person went from the screen at `path` to another address at `at`. */
+  left(path: string, at: number): void;
+  /**
+   * Whether what stands at `path` is from an earlier visit: it was last asked for before the person last
+   * left it. The router keeps a screen that ended in an error like any other (`(app)/error.tsx`).
+   */
+  fromEarlierVisit(path: string): boolean;
 }
 
 /** `firstDrawnAt`: when the page itself was loaded (its first screen came with the document). */
 export function historyFreshness(firstDrawnAt: number): HistoryFreshness {
   const fetches = new Map<string, number>();
+  const leavings = new Map<string, number>();
   let emptied = Number.NEGATIVE_INFINITY;
+  const drawnAt = (path: string) => fetches.get(path) ?? firstDrawnAt;
   return {
     fetched(path, at) {
       fetches.set(path, at);
@@ -60,8 +69,12 @@ export function historyFreshness(firstDrawnAt: number): HistoryFreshness {
     },
     // A screen this page never fetched under its exact address (the document's own, or one a
     // view control wrote with `replaceViewAddress()`) is as old as the page, or older.
-    drawnAt: (path) => fetches.get(path) ?? firstDrawnAt,
+    drawnAt,
     emptiedAt: () => emptied,
+    left(path, at) {
+      leavings.set(path, at);
+    },
+    fromEarlierVisit: (path) => drawnAt(path) < (leavings.get(path) ?? Number.NEGATIVE_INFINITY),
   };
 }
 
