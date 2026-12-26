@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 
 import {
   awayAndBack,
+  expectSettled,
   hideAndShow,
   holdScreenOnce,
   hydrated,
@@ -227,6 +228,8 @@ test.describe("installed: scroll is kept", () => {
     await page.goto("/today");
     await hydrated(page);
     await expect(tab(page, "/approvals")).toBeVisible();
+    // The whole page: what still comes in above moves the place one has scrolled to, and that is the one kept.
+    await expectSettled(page);
     await padShell(page, "bottom");
 
     await page.evaluate(() => window.scrollTo(0, 600));
