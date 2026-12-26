@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { ghostText } from "@/core/lib/ghost-text";
 import { cn } from "@/core/lib/utils";
 import { LandingCard, LandingRow, LandingRowSkeleton } from "@/core/ui/composites/landing-card";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
@@ -139,7 +140,7 @@ export function WorkCardSkeleton({ month }: { month: string }) {
       slot="landing-work"
       title={`${month} so far`}
       // The line's words unseen, so it wraps where the card's does.
-      sub={<Unseen>12 working days left, including today</Unseen>}
+      sub={<Unseen>{ghostText("12 working days left, including today")}</Unseen>}
       link={WORK_LINK}
       busy
       footer={
@@ -162,12 +163,12 @@ export function WorkCardSkeleton({ month }: { month: string }) {
       <Skeleton aria-hidden className="h-3 w-full rounded-full" />
       <div aria-hidden>
         <p className="mb-1 text-xs">
-          <Unseen>56% of working days gone · 48% done</Unseen>
+          <Unseen>{ghostText("56% of working days gone · 48% done")}</Unseen>
         </p>
         <Skeleton className="mb-1.5 h-1.5 w-full rounded-full" />
         <p className="text-sm">
           <Unseen>
-            <b className="font-semibold">00 not done</b> this month
+            <b className="font-semibold">{ghostText("00 not done")}</b> {ghostText("this month")}
           </Unseen>
         </p>
       </div>
@@ -175,7 +176,10 @@ export function WorkCardSkeleton({ month }: { month: string }) {
   );
 }
 
-/** Words drawn unseen in a skeleton, so a line wraps where the card's will. */
+/**
+ * Words drawn unseen in a skeleton, so a line wraps where the card's will. Never the words themselves
+ * (`ghostText`): the Owner's outline goes to every role (`ByRole`).
+ */
 function Unseen({ children }: { children: ReactNode }) {
   return (
     <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">

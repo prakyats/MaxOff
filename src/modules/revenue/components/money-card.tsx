@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { GhostWords } from "@/core/ui/composites/ghost-words";
 import { LandingCard } from "@/core/ui/composites/landing-card";
 
 import { MoneyFigures, MoneyFiguresSkeleton, MoneyLoading } from "./money-card-parts";
@@ -36,13 +37,16 @@ export function MoneyCard({
   );
 }
 
-/** The Money card on a loading screen: the masked boxes exactly, nothing to tap. */
+/**
+ * The Money card on a loading screen: the masked boxes exactly, nothing to tap, and every word a grey bar.
+ * The outline goes to everybody who opens Reports (`ByRole`), and only the Owner's names money.
+ */
 export function MoneyCardSkeleton({ month }: { month: string }) {
   return (
     <LandingCard
       slot="landing-money"
-      title="Money"
-      link={REVENUE_LINK}
+      title={<GhostWords>Money</GhostWords>}
+      link={{ href: "", label: <GhostWords>{REVENUE_LINK.label}</GhostWords> }}
       busy
       footer={<MoneyCloseRowSkeleton />}
     >

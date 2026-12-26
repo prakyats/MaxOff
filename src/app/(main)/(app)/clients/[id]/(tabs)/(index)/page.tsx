@@ -44,10 +44,10 @@ import {
 } from "@/modules/reports";
 import { ClientRevenueLine } from "@/modules/revenue";
 
-import { assertClientId, loadClient, loadPeople } from "../client";
-import { ClientMonthRow } from "../client-month";
-import { ClientSummarySection } from "../client-summary";
-import { WORK_COLUMNS_CLASS, WORK_ROWS_SHOWN } from "../shape";
+import { assertClientId, loadClient, loadPeople } from "../../client";
+import { ClientMonthRow } from "../../client-month";
+import { ClientSummarySection } from "../../client-summary";
+import { WORK_COLUMNS_CLASS, WORK_ROWS_SHOWN } from "../../shape";
 
 /**
  * **The page's order, in this one place** (owner 17 and 23 Dec 2026). The Owner reads the month's

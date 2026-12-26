@@ -68,8 +68,9 @@ export function FactLineSkeleton({
 }) {
   return (
     <p aria-hidden className={cn(LINE, className)}>
-      {words.map((text) => (
-        <span key={text} className="min-w-0">
+      {words.map((text, index) => (
+        // By place: a key goes along to the browser, and the words must not (`ByRole`).
+        <span key={index} className="min-w-0">
           <span className="bg-muted rounded-md box-decoration-clone text-transparent select-none motion-safe:animate-pulse">
             {ghostText(text)}
           </span>

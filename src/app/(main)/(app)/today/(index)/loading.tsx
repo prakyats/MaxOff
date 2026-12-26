@@ -1,9 +1,10 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { ApprovalRowsSkeleton } from "@/core/ui/composites/approval-group-skeleton";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { TodayAttendanceRowSkeleton, TodayAttendanceStripSkeleton } from "@/modules/attendance";
 import { todayIST } from "@/core/time";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 import {
   dateLine,
   DashSectionHeadingSkeleton,
@@ -15,8 +16,8 @@ import {
 import { TodayRevenueLineSkeleton } from "@/modules/revenue";
 import { TaskRowsSkeleton } from "@/modules/tasks";
 
-import { ClientWorkRowsSkeleton } from "./client-work-skeleton";
-import { TeamTodayPlace, TeamTodaySkeleton } from "./team-today";
+import { ClientWorkRowsSkeleton } from "../client-work-skeleton";
+import { TeamTodayPlace, TeamTodaySkeleton } from "../team-today";
 
 /**
  * Today as it renders (6.2, 6.3), traced per role (ARCHITECTURE §14.1; the calm rows since the
@@ -28,16 +29,18 @@ import { TeamTodayPlace, TeamTodaySkeleton } from "./team-today";
  * work (7.3) with two items. A Crew member who types the address is taken to My Day, whose shape this
  * is too (the strip and a section). **Two columns** (`DayColumns`, V5b major change 1): from an 896 px
  * content width Team today and "This week" are the right column; below that Team today follows Needs
- * you and This week sits under the rest, out of the first screen. The `(app)` layout already read the
- * member for this request (`cache()`), so asking costs no query.
+ * you and This week sits under the rest, out of the first screen.
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const owner = member !== null && can(member.role, "attendance.view_all");
-  const strip = member !== null && can(member.role, "attendance.self");
+export default function Loading() {
+  return <ByRole outline={TodayOutline} />;
+}
+
+function TodayOutline({ role }: { role: ShellRole }) {
+  const owner = can(role, "attendance.view_all");
+  const strip = can(role, "attendance.self");
   // v6.5 S1: the Team today card, for whoever reads the team's availability (the Owner and Admins).
-  const team = member !== null && can(member.role, "availability.view");
-  const revenue = member !== null && can(member.role, "finance.view");
+  const team = can(role, "availability.view");
+  const revenue = can(role, "finance.view");
   const today = todayIST();
   return (
     <>
@@ -73,7 +76,7 @@ export default async function Loading() {
               </TeamTodayPlace>
             ) : null}
             {owner ? (
-              <RowList label="Attendance and revenue" slot="loading-today-glance">
+              <RowList label="Loading" slot="loading-today-glance">
                 <TodayAttendanceRowSkeleton />
                 {revenue ? <TodayRevenueLineSkeleton today={today} /> : null}
               </RowList>

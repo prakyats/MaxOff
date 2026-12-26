@@ -902,12 +902,17 @@ export async function uploadsReady(page: Page): Promise<void> {
  */
 export async function openTaskActions(page: Page): Promise<void> {
   const actions = page.getByRole("button", { name: "Task actions" });
+  await answers(actions);
+  await actions.click();
+}
+
+/** The control works: React has taken over the piece of the page it stands in, which may come after the shell's. */
+export async function answers(control: Locator): Promise<void> {
   await expect
     .poll(() =>
-      actions.evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps"))),
+      control.evaluate((node) => Object.keys(node).some((key) => key.startsWith("__reactProps"))),
     )
     .toBe(true);
-  await actions.click();
 }
 
 /** Asks for a new upload link on a task's open page and copies it: its path and its token. */

@@ -7,6 +7,7 @@ import { expect, test } from "./fixtures";
 import {
   actionId,
   animationsSettled,
+  answers,
   approvalRowOf,
   expectSettled,
   holdReads,
@@ -338,12 +339,16 @@ test.describe("the pressed state", () => {
     const button = page
       .getByRole("button", { name: "Add person", exact: true })
       .filter({ visible: true });
+    // A press on a piece React has not taken over yet makes it do so there and then, all ~5,000 elements of it: 80 to
+    // 200 ms before the first frame (traced 26 Dec 2026, the same on v4.29.0). The screen arriving once more, not the look.
+    const row = page.locator("main a[href^='/people/']").filter({ visible: true }).first();
+    await answers(button);
+    await answers(row);
     const pressedButton = await pressedLook(page, button);
     expect(pressedButton.tint, "the neutral tint").toContain("gradient");
     expect(pressedButton.transform, "the 0.97 press").not.toBe("none");
     expect(pressedButton.elapsed).toBeLessThan(100);
 
-    const row = page.locator("main a[href^='/people/']").filter({ visible: true }).first();
     const pressedRow = await pressedLook(page, row);
     expect(pressedRow.tint, "a row is tinted").toContain("gradient");
     expect(pressedRow.transform, "a row does not shrink").toBe("none");
@@ -396,6 +401,106 @@ test.describe("navigation shows it is on its way", () => {
     await expect(html(page)).not.toHaveAttribute("data-nav-pending");
     await expect(tap).not.toHaveAttribute("data-nav-target");
   });
+
+  // The page left may stay a moment (the router waits for the tapped one's shape): the tapped line says at once where one is going.
+  test("the menu's tapped line is marked at the tap, the page left still there", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "the menu is the laptop's");
+    const slow = await holdScreen(page, "/tasks");
+    await page.goto("/today");
+    await hydrated(page);
+    const line = (key: string) => page.locator(`[data-slot="sidebar"] [data-nav="${key}"]`);
+    const look = (key: string) =>
+      line(key).evaluate((node) => {
+        const { backgroundColor, backgroundImage, fontWeight, boxShadow } = getComputedStyle(node);
+        return JSON.stringify({ backgroundColor, backgroundImage, fontWeight, boxShadow });
+      });
+    const [marked, plain] = [await look("today"), await look("tasks")];
+    expect(marked).not.toBe(plain);
+    await line("tasks").click();
+    // Away from the line, which has a look of its own under the mouse.
+    await page.mouse.move(700, 500);
+    await expect.poll(() => look("tasks"), { timeout: 500 }).toBe(marked);
+    await expect.poll(() => look("today")).toBe(plain);
+    await expect(pageHeader(page)).toContainText("Today");
+    await slow.release();
+    await expect(pageHeader(page).getByRole("heading", { name: "Tasks" })).toBeVisible();
+    await expect(html(page)).not.toHaveAttribute("data-nav-pending");
+    expect(await look("tasks")).toBe(marked);
+    expect(await look("today")).toBe(plain);
+  });
+
+  test("the page one is on, tapped to stay there: its own mark again, no bar, no Retry", async ({
+    page,
+    isMobile,
+  }) => {
+    const slow = await holdScreen(page, "/tasks");
+    await page.goto("/today");
+    await hydrated(page);
+    const bars = page.locator(`[data-slot="${isMobile ? "bottom-nav" : "sidebar"}"]`);
+    const line = (key: string) => bars.locator(`[data-nav="${key}"]`);
+    const weight = (key: string) =>
+      (isMobile ? line(key).locator('[data-slot="nav-label"]') : line(key)).evaluate(
+        (node) => getComputedStyle(node).fontWeight,
+      );
+    const marked = await weight("today");
+    await line("tasks").click();
+    await expect.poll(() => weight("tasks")).toBe(marked);
+    await line("today").click();
+    await expect.poll(() => weight("today")).toBe(marked);
+    expect(await weight("tasks")).not.toBe(marked);
+    await expect(html(page)).not.toHaveAttribute("data-nav-pending");
+    // Longer than the bar takes to say "Still loading" and to offer Retry.
+    await page.waitForTimeout(8_600);
+    await expect(page.locator('[data-slot="nav-progress-status"]')).toHaveCount(0);
+    await slow.release();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(pageHeader(page)).toContainText("Today");
+  });
+
+  for (const width of [375, 1280]) {
+    test(`a record's tapped tab is marked at the tap, its plate goes once (${width} px)`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile !== width < 768, "each on its own kind of device");
+      await page.setViewportSize({ width, height: 812 });
+      const path = `/people/${await memberIdOf(USERS.staff.email)}`;
+      const slow = await holdScreen(page, `${path}/leave`);
+      await page.goto(path);
+      await hydrated(page);
+      await expect(html(page)).toHaveAttribute("data-motion", "ready");
+      const tabs = page.locator('[data-slot="person-tabs"]');
+      const tab = (name: string) => tabs.getByRole("link", { name, exact: true });
+      const fill = (name: string) =>
+        tab(name).evaluate((node) => getComputedStyle(node).backgroundColor);
+      const [marked, plain] = [await fill("Profile"), await fill("Leave")];
+      expect(marked).not.toBe(plain);
+      await tabs.evaluate((bar) => {
+        const glides: string[] = [];
+        Object.assign(window, { __glides: glides });
+        new MutationObserver((records) => {
+          // One glide writes it twice, in one go.
+          for (const target of new Set(records.map((record) => record.target as Element)))
+            if (target.getAttribute("data-plate") === "") glides.push(target.textContent ?? "");
+        }).observe(bar, { subtree: true, attributes: true, attributeFilter: ["data-plate"] });
+      });
+      await tab("Leave").click();
+      if (!isMobile) await page.mouse.move(700, 700);
+      await expect.poll(() => fill("Leave"), { timeout: 1_000 }).toBe(marked);
+      expect(await fill("Profile")).toBe(plain);
+      await expect(tab("Leave")).toHaveAttribute("data-nav-target");
+      await slow.release();
+      await expect(tab("Leave")).toHaveAttribute("aria-current", "page");
+      await expect(html(page)).not.toHaveAttribute("data-nav-pending");
+      expect(await fill("Leave")).toBe(marked);
+      expect(
+        await page.evaluate(() => (window as unknown as { __glides: string[] }).__glides),
+      ).toEqual(["Leave"]);
+    });
+  }
 
   test("a sidebar link starts it too", async ({ page, isMobile }) => {
     test.skip(isMobile, "the sidebar is the desktop's");

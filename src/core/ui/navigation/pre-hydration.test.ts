@@ -33,6 +33,7 @@ interface FakeAnchor {
   isConnected: boolean;
   getAttribute: (name: string) => string | null;
   setAttribute: (name: string, value: string) => void;
+  removeAttribute: (name: string) => void;
   hasAttribute: (name: string) => boolean;
   closest: (selector: string) => unknown;
   click: () => void;
@@ -63,6 +64,7 @@ function page({
   let underPointer: FakeAnchor | null = null;
   const htmlAttributes: Record<string, string> = {};
   const findable: FakeAnchor[] = [];
+  const anchors: FakeAnchor[] = [];
   const document = {
     addEventListener: (type: string, fn: (event: object) => void, options: unknown) => {
       // The iOS `:active` listener is passive; the tap and press listeners run in the capture phase.
@@ -81,7 +83,9 @@ function page({
       hasAttribute: (name: string) => name in htmlAttributes,
     },
     querySelectorAll: (selector: string) =>
-      selector.startsWith(`[${NAV_TARGET_ATTRIBUTE}]`) ? [] : findable,
+      selector.startsWith(`[${NAV_TARGET_ATTRIBUTE}]`)
+        ? anchors.filter((anchor) => anchor.hasAttribute(NAV_TARGET_ATTRIBUTE))
+        : findable,
   };
   const history = { back: vi.fn(), go: vi.fn() };
   const location = {
@@ -129,6 +133,7 @@ function page({
       isConnected: true,
       getAttribute: (name) => attributes[name] ?? null,
       setAttribute: (name, value) => (attributes[name] = value),
+      removeAttribute: (name) => delete attributes[name],
       hasAttribute: (name) => name in attributes,
       closest: (selector) =>
         selector === `[${TAB_HOME_ATTRIBUTE}]` && link.bar
@@ -137,6 +142,7 @@ function page({
       // A replayed click is a real click: the script's listener hears it again.
       click: vi.fn(() => tap(anchor)),
     };
+    anchors.push(anchor);
     return anchor;
   };
 
@@ -644,6 +650,20 @@ describe("the navigation progress bar starts on the tap (§14.2 i)", () => {
     expect(
       tapAndWait({ href: "/people/2", attributes: {} }, { event: { metaKey: true } }),
     ).toMatchObject({ progress: false });
+  });
+
+  it("a tap on the page you are on takes the mark off the line tapped before", () => {
+    const doc = page({ pathname: "/today", index: 0 });
+    const [tasks, today] = [doc.anchorFor(tab("/tasks"), true), doc.anchorFor(tab("/today"), true)];
+    doc.tap(tasks);
+    expect(tasks.hasAttribute(NAV_TARGET_ATTRIBUTE)).toBe(true);
+    // A file, or a place on this page: whoever taps that is still on the way.
+    doc.tap(doc.anchorFor({ href: "/api/files/1", attributes: {} }, true));
+    doc.tap(doc.anchorFor({ href: "/today#week", attributes: {} }, true));
+    expect(tasks.hasAttribute(NAV_TARGET_ATTRIBUTE)).toBe(true);
+    doc.tap(today);
+    expect(tasks.hasAttribute(NAV_TARGET_ATTRIBUTE)).toBe(false);
+    expect(today.hasAttribute(NAV_TARGET_ATTRIBUTE)).toBe(false);
   });
 
   it("the shared rule: somewhere else on the same origin", () => {

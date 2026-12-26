@@ -4,6 +4,21 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v4.32.0: Quick first moments (`quick-first-moments`)
+
+**Not released yet.** No migration, no new screen, no new words.
+
+- **A screen's own outline is the first thing you see when you open or reload it.** An empty "Loading" came first, for a third of a
+  second. That is gone, on every screen.
+- **The line of the menu, or the tab, you tapped is marked at once,** also while its screen is still on its way. Tapped the wrong one? Tap the
+  one you are on, and you stay.
+- **A tap on a ⋯ in a page's first moment is kept.** On People, for example, it did nothing.
+- **The Owner:** after a first opening with many tasks of your own waiting, the first tap on Tasks no longer waits for its outline.
+
+**What the Crew will notice:** opening MaxOff shows the screen's own outline at once, without the empty "Loading".
+
+**After the release, on its own:** nothing new runs.
+
 ## v4.31.1: A tap always reaches the button it was made on; a window no longer stops the page (`freeze-fix`)
 
 **Not released yet.** No migration, no new screen, no new words. Nothing looks or moves differently.

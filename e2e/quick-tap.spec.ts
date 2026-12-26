@@ -413,6 +413,41 @@ test.describe("a page that has come is shown, whatever became of its loading scr
     }
   });
 
+  // Its frame stands already, and counts as the same screen: the tab's own page needs a place of its own.
+  test("a client opened from a link, gone by the time another of its tabs is tapped, says so", async ({
+    page,
+  }, info) => {
+    const name = `Quick tab gone ${info.project.name}`;
+    await removeClientFixture(name);
+    const client = await makeClient(name);
+    const tabPath = `${client}/about`;
+    const held: Route[] = [];
+    try {
+      await page.route(
+        (url) => url.pathname === tabPath,
+        async (route) => {
+          const headers = route.request().headers();
+          if (
+            headers["next-router-prefetch"] !== undefined &&
+            headers["next-router-segment-prefetch"] === undefined
+          )
+            held.push(route);
+          else await route.continue();
+        },
+      );
+      await page.goto(client);
+      await hydrated(page);
+      await expect(clientPage(page)).toBeVisible();
+      await expect.poll(() => held.length, "the tab's loading screen is asked for").not.toBe(0);
+      await removeClientFixture(name);
+      await page.locator(`#main a[href="${tabPath}"]:visible`).first().click();
+      await expect(page.locator('#main [data-slot="error-state"]')).toContainText("Page not found");
+    } finally {
+      for (const route of held) await route.continue().catch(() => undefined);
+      await removeClientFixture(name);
+    }
+  });
+
   test("a person who is not theirs to see any more says so", async ({ page }, info) => {
     const email = `quick-tap-${info.project.name}@maxoff.local`;
     const password = "quick-tap-local-password";

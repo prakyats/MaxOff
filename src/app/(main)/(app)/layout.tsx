@@ -25,6 +25,7 @@ import { AppShell } from "@/core/ui/shell/app-shell";
 import { RefreshOnReturn } from "@/core/ui/shell/refresh-on-return";
 import type { NavBadges } from "@/core/ui/shell/nav";
 import { countsOrNone } from "@/core/ui/shell/nav-counts";
+import { ViewerRole } from "@/core/ui/shell/viewer-role";
 import { SIDEBAR_COOKIE, sidebarStateFrom } from "@/core/ui/shell/sidebar-state";
 import { getOwnToday, promptDue } from "@/modules/attendance";
 import { StartDayPromptLazy } from "@/modules/attendance/components/start-day-prompt-lazy";
@@ -148,7 +149,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         ) : null}
         {/* A band above the bottom bar (5A decision 30), never at the top of a screen. */}
         {band ? <PushBanner publicKey={publicKey} reason={band} /> : null}
-        <RouteTransition>{children}</RouteTransition>
+        {/* The role each loading screen is drawn for, so none of them waits to learn it. */}
+        <ViewerRole role={viewer.role} name={viewer.name}>
+          <RouteTransition>{children}</RouteTransition>
+        </ViewerRole>
       </AppShell>
       {/* Here rather than in the root layout: sonner is only ever used by signed-in screens, and
           mounting it globally shipped it to /login (task 1.5). No tooltip provider: no screen

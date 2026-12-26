@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import type { FieldDefinition } from "@/core/custom-fields";
 import { AfterPage } from "@/core/ui/lazy/after-page";
-import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
+import { menuStandIn } from "@/core/ui/lazy/menu-stand-in";
 import { reachedFor } from "@/core/ui/lazy/press-on-lift";
 import { requestEdit } from "@/core/ui/edit/edit-requests";
 import { tapPart } from "@/core/ui/lazy/tap-part";
@@ -26,7 +26,7 @@ import { ProjectMenuTrigger } from "./project-menu-trigger";
 /**
  * The dropdown itself (the Radix menu) loads **after the page** (ARCHITECTURE §19): until it
  * arrives the same ⋯ button stands in, and a tap on it opens the menu as soon as the code is
- * there (`menuStandInPress`, the pattern of `ThemeToggle`).
+ * there (`menuStandIn`, the pattern of `ThemeToggle`).
  */
 const loadDropdown = () =>
   import("./project-menu-dropdown").then((module) => module.ProjectMenuDropdown);
@@ -162,11 +162,8 @@ export function ProjectMenu({
         fallback={
           <ProjectMenuTrigger
             name={project.name}
-            aria-haspopup="menu"
-            aria-expanded={false}
-            data-state="closed"
             {...reachedFor(windowsAhead)}
-            {...menuStandInPress(() => setWanted(true))}
+            {...menuStandIn("project-menu", () => setWanted(true))}
           />
         }
       />

@@ -19,7 +19,7 @@ import { OFFLINE_BANNER_ID, useOnline } from "@/core/ui/connection/online";
 import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
 import { AfterPage } from "@/core/ui/lazy/after-page";
-import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
+import { menuStandIn } from "@/core/ui/lazy/menu-stand-in";
 import { tapPart } from "@/core/ui/lazy/tap-part";
 import { moveItem } from "@/core/ui/reorder/reorder-math";
 import { DragHandle, ReorderItem, ReorderList } from "@/core/ui/reorder/reorder";
@@ -442,7 +442,7 @@ function ReadStage({ stage }: { stage: StageRow }) {
 /**
  * A stage's ⋯ menu (Move up, Move down) loads **after the page** (ARCHITECTURE §19; it freed the
  * task page's first load, the advisor's standing item of Dec 2026): until it arrives the same
- * button stands in, and a tap opens the menu as soon as its code is there (`menuStandInPress`).
+ * button stands in, and a tap opens the menu as soon as its code is there (`menuStandIn`).
  */
 const loadStageMove = () => import("./task-stage-move-menu").then((module) => module.StageMoveMenu);
 
@@ -456,10 +456,7 @@ function StageMove(props: { name: string; disabled: boolean; reorder: Reorder; i
         <StageMoveTrigger
           name={props.name}
           disabled={props.disabled}
-          aria-haspopup="menu"
-          aria-expanded={false}
-          data-state="closed"
-          {...menuStandInPress(() => setWanted(true))}
+          {...menuStandIn(`stage-menu:${props.index}`, () => setWanted(true))}
         />
       }
     />

@@ -1,10 +1,11 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { can } from "@/core/permissions";
 import { FactRowsSkeleton } from "@/core/ui/composites/fact-row";
 import { ListToolbarSkeleton } from "@/core/ui/composites/list-toolbar-skeleton";
 import { PageHeader } from "@/core/ui/composites/page-header";
 import { WorkRowsSkeleton } from "@/core/ui/composites/work-row";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 
 import { clientsHelp } from "./copy";
 
@@ -15,9 +16,12 @@ import { clientsHelp } from "./copy";
  * and the next date beside it; then All deliverables' own row. In the `(list)` group so it never wraps
  * a client's page (the 2.9 rule).
  */
-export default async function Loading() {
-  const member = await getCurrentMember();
-  const owner = member !== null && can(member.role, "clients.manage");
+export default function Loading() {
+  return <ByRole outline={ClientsOutline} roles={["owner", "admin"]} />;
+}
+
+function ClientsOutline({ role }: { role: ShellRole }) {
+  const owner = can(role, "clients.manage");
   return (
     <>
       <PageHeader

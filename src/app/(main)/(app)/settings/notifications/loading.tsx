@@ -1,8 +1,9 @@
-import { getCurrentMember } from "@/core/auth/server";
 import { ReachabilityListSkeleton } from "@/core/notifications/components/reachability-list";
 import { FoldCardSkeleton } from "@/core/ui/composites/fold-card";
 import { PageLoading } from "@/core/ui/composites/loading-state";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { ByRole } from "@/core/ui/shell/by-role";
+import type { ShellRole } from "@/core/ui/shell/viewer";
 
 import { FROM_TODAY } from "../../today/back";
 import { SETTINGS_HEADERS } from "../headers";
@@ -13,8 +14,12 @@ import { SETTINGS_HEADERS } from "../headers";
  * as its one closed line. The emails held back and the server warning stand between the two only when
  * there are any, so nothing above the first card depends on them.
  */
-export default async function Loading() {
-  const owner = (await getCurrentMember())?.role === "owner";
+export default function Loading() {
+  return <ByRole outline={ReachabilityOutline} roles={["owner", "admin"]} />;
+}
+
+function ReachabilityOutline({ role }: { role: ShellRole }) {
+  const owner = role === "owner";
   return (
     <PageLoading
       title="Notifications"

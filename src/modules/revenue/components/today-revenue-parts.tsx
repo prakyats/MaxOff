@@ -1,5 +1,6 @@
 import { cn } from "@/core/lib/utils";
 import { DrillLink } from "@/core/ui/composites/drill-link";
+import { GhostWords } from "@/core/ui/composites/ghost-words";
 import { Button } from "@/core/ui/primitives/button";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
 
@@ -105,8 +106,12 @@ export function TodayRevenueLineSkeleton({ today }: { today: string }) {
   return (
     <li aria-hidden data-slot="loading-today-revenue" className={TODAY_REVENUE_ROW}>
       <span className={WORDS}>
-        <span className="text-name">{line.label}</span>
-        <span className="text-muted-foreground tabular-nums">{line.amounts}</span>
+        <span className="text-name">
+          <GhostWords>{line.label}</GhostWords>
+        </span>
+        <span className="tabular-nums">
+          <GhostWords>{line.amounts}</GhostWords>
+        </span>
       </span>
       <Skeleton className="h-11 w-15 shrink-0 rounded-lg md:h-(--button-h)" />
     </li>

@@ -14,9 +14,9 @@ import { type CoordinatorSpell, listCoordinatorHistory, type TeamMember } from "
 import { ChangeCoordinatorButton } from "@/modules/team/components/coordinator-dialogs";
 import { MemberProfile } from "@/modules/team/components/member-profile";
 
-import { loadPerson, readPersonDirectory, showsHistory } from "./person";
-import { PersonFacts } from "./person-facts";
-import { PersonNeeds } from "./person-needs";
+import { loadPerson, readPersonDirectory, showsHistory } from "../person";
+import { PersonFacts } from "../person-facts";
+import { PersonNeeds } from "../person-needs";
 
 /**
  * The tab names the person ("Prishit Shetty · MaxOff") from `loadPerson`, the layout's own read.

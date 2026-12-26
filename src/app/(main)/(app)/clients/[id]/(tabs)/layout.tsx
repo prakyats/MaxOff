@@ -6,7 +6,9 @@ import { nameShortener } from "@/core/lib/short-name";
 import { checkThenRead } from "@/core/lib/start-early";
 import { StatusBadge } from "@/core/ui/composites/status-badge";
 import { PageHeader } from "@/core/ui/composites/page-header";
+import { TabPages } from "@/core/ui/motion/after-first";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
+import { RoleSwitch } from "@/core/ui/shell/viewer-role";
 import { CLIENT_STATE_LABELS, CLIENT_STATE_NOTES } from "@/modules/clients";
 import { ClientMenu } from "@/modules/clients/components/client-menu";
 import { RecordReadReceipt } from "@/modules/notifications-center";
@@ -37,8 +39,6 @@ export default async function ClientLayout({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  // The shell's own read of the viewer (`cache()`d): whether the header has its second line.
-  const owner = (await getCurrentMember())?.role === "owner";
   return (
     <>
       <Suspense fallback={null}>
@@ -64,15 +64,20 @@ export default async function ClientLayout({
         // The Owner's second line, at its own height while it streams in (X5+ M7: without it the
         // page below moved 13 px down). A span: the description is a <p>.
         description={
-          owner ? (
-            <Suspense
-              fallback={
-                <span className="bg-muted inline-block h-3.5 w-24 rounded-md align-middle motion-safe:animate-pulse" />
-              }
-            >
-              <ClientRunner id={id} />
-            </Suspense>
-          ) : undefined
+          <RoleSwitch
+            variants={{
+              owner: (
+                <Suspense
+                  fallback={
+                    <span className="bg-muted inline-block h-3.5 w-24 rounded-md align-middle motion-safe:animate-pulse" />
+                  }
+                >
+                  <ClientRunner id={id} />
+                </Suspense>
+              ),
+              admin: null,
+            }}
+          />
         }
         back={BACK}
         // History, then ⋯: the one detail-header anatomy (v1.8 consistency sweep); the old
@@ -90,21 +95,28 @@ export default async function ClientLayout({
       />
       {/* v3.15 O1 (owner, 10 Dec 2026): a phone's header has no description line, so the Owner's
           second line sits under the title bar. */}
-      {owner ? (
-        <p className="text-muted-foreground -mt-2 mb-2 flex h-5 items-center text-sm md:hidden">
-          <Suspense
-            fallback={<span className="bg-muted h-3.5 w-24 rounded-md motion-safe:animate-pulse" />}
-          >
-            <ClientRunner id={id} />
-          </Suspense>
-        </p>
-      ) : null}
+      <RoleSwitch
+        variants={{
+          owner: (
+            <p className="text-muted-foreground -mt-2 mb-2 flex h-5 items-center text-sm md:hidden">
+              <Suspense
+                fallback={
+                  <span className="bg-muted h-3.5 w-24 rounded-md motion-safe:animate-pulse" />
+                }
+              >
+                <ClientRunner id={id} />
+              </Suspense>
+            </p>
+          ),
+          admin: null,
+        }}
+      />
       <ClientTabs clientId={id} />
       {/* Under the tabs, so it never moves them when it streams in. */}
       <Suspense fallback={null}>
         <StateBanner id={id} />
       </Suspense>
-      {children}
+      <TabPages>{children}</TabPages>
     </>
   );
 }
@@ -122,6 +134,8 @@ async function ClientName({ id }: { id: string }) {
  * already reads (`cache()`d): no read of its own.
  */
 async function ClientRunner({ id }: { id: string }) {
+  // The Owner's alone: the shell's switch only draws it, this decides (`cache()`d, no read of its own).
+  if ((await getCurrentMember())?.role !== "owner") return null;
   const [{ client }, people] = await checkThenRead(loadClient(id), loadPeople());
   const name = client.adminId ? people.names[client.adminId] : undefined;
   const runner =

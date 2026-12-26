@@ -34,8 +34,8 @@ import {
 } from "@/modules/team";
 import { AvatarEditor } from "@/modules/team/components/avatar-editor";
 
-import { GUIDE_LINE, ME_DESCRIPTION } from "./copy";
-import { FreelancerRow, ProfileRow, ReloadRow, ThemeRow } from "./rows";
+import { GUIDE_LINE, ME_DESCRIPTION } from "../copy";
+import { FreelancerRow, ProfileRow, ReloadRow, ThemeRow } from "../rows";
 
 export const metadata: Metadata = { title: "Me" };
 

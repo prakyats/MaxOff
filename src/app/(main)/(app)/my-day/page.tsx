@@ -47,6 +47,9 @@ import { rowFlag, rowNote } from "./words";
 
 export const metadata: Metadata = { title: "My Day" };
 
+/** What opens a screen under Tasks is fetched ahead only after the bar's Tasks (`tab-prefetch-gate.ts`). */
+const TASKS_TAB = "/tasks";
+
 /**
  * Crew's home (6.1; Kickoff 6 decisions 1–3, 22; PRODUCT §4.7 "Crew: My Day"). Today's attendance
  * is one line on top (the strip, 2.3 polish; Start day / End day since 3b.1), then **the exception
@@ -159,7 +162,14 @@ export default async function MyDayPage() {
       />
       <DayColumns
         slot="my-day"
-        week={<ThisWeek blocks={week.blocks} hidden={week.hidden} slot="my-day-events" />}
+        week={
+          <ThisWeek
+            blocks={week.blocks}
+            hidden={week.hidden}
+            slot="my-day-events"
+            waitForTab={TASKS_TAB}
+          />
+        }
         besideOnly={week.blocks.length === 0}
         main={
           <>
@@ -189,6 +199,7 @@ export default async function MyDayPage() {
                             key={row.id}
                             id={row.id}
                             title={row.title}
+                            waitForTab={TASKS_TAB}
                             meta={rowMeta(
                               row,
                               { ...context, peopleSaid },
@@ -212,6 +223,7 @@ export default async function MyDayPage() {
             {held ? (
               <DrillLink
                 href="/tasks/all?state=on_hold"
+                waitForTab={TASKS_TAB}
                 data-slot="my-day-on-hold"
                 className="border-border bg-card focus-visible:ring-ring flex min-h-12 items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-sm font-medium outline-none focus-visible:ring-2"
               >

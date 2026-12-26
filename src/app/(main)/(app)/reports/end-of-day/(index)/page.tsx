@@ -24,11 +24,11 @@ import {
 } from "@/modules/reports";
 import { getSettings, listHolidays } from "@/modules/settings";
 
-import { END_OF_DAY_DESCRIPTION } from "./copy";
-import { EodCalendar } from "./eod-calendar";
-import { EodPace } from "./eod-pace";
-import { EodPager } from "./eod-pager";
-import { EOD_COLUMNS_CLASS, EOD_LIST_CLASS, EOD_ROW_CLASS } from "./list-row";
+import { END_OF_DAY_DESCRIPTION } from "../copy";
+import { EodCalendar } from "../eod-calendar";
+import { EodPace } from "../eod-pace";
+import { EodPager } from "../eod-pager";
+import { EOD_COLUMNS_CLASS, EOD_LIST_CLASS, EOD_ROW_CLASS } from "../list-row";
 
 export const metadata: Metadata = { title: "End of day" };
 

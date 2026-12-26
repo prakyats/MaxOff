@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { AfterPage } from "@/core/ui/lazy/after-page";
-import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
+import { menuStandIn } from "@/core/ui/lazy/menu-stand-in";
 
 import { ThemeMenuTrigger } from "./theme-menu-trigger";
 
@@ -24,12 +24,9 @@ export function ThemeToggle({ className }: { className?: string }) {
       fallback={
         <ThemeMenuTrigger
           className={className}
-          aria-haspopup="menu"
-          aria-expanded={false}
-          data-state="closed"
           // The press as Radix's trigger takes it (opens on pointerdown, its default prevented;
-          // a click for the keyboard): `menuStandInPress`.
-          {...menuStandInPress(() => setWanted(true))}
+          // a click for the keyboard): `menuStandIn`.
+          {...menuStandIn("theme-menu", () => setWanted(true))}
         />
       }
     />

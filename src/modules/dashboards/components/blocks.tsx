@@ -70,6 +70,7 @@ export function LinkRow({
   detail,
   trailing,
   tab = false,
+  waitForTab,
 }: {
   href: string;
   slot: string;
@@ -80,6 +81,8 @@ export function LinkRow({
   /** A marker before the chevron (a status dot). */
   trailing?: ReactNode;
   tab?: boolean;
+  /** A drill-down not fetched ahead before this tab is (`DrillLink`'s `waitForTab`). */
+  waitForTab?: string;
 }) {
   // At large text the marker drops under the title; with none, the › keeps its place beside it.
   const className = cn(trailing ? "flex-wrap" : undefined, ROW);
@@ -103,7 +106,7 @@ export function LinkRow({
           {content}
         </Link>
       ) : (
-        <DrillLink href={href} className={className}>
+        <DrillLink href={href} className={className} {...(waitForTab ? { waitForTab } : {})}>
           {content}
         </DrillLink>
       )}

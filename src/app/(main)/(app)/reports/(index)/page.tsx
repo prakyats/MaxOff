@@ -40,8 +40,8 @@ import {
   readMonthCloseLine,
 } from "@/modules/revenue";
 
-import { AdminReport } from "./admin-report";
-import { REPORTS_DESCRIPTION } from "./copy";
+import { AdminReport } from "../admin-report";
+import { REPORTS_DESCRIPTION } from "../copy";
 import {
   LANDING_GRID_CLASS,
   MORE_REPORTS,
@@ -50,7 +50,7 @@ import {
   REPORT_ROW_CLASS,
   REPORTS_LIST_CLASS,
   showsReport,
-} from "./list-row";
+} from "../list-row";
 
 export const metadata: Metadata = { title: "Reports" };
 

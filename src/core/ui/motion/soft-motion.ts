@@ -1,3 +1,5 @@
+import { NAV_TARGET_ATTRIBUTE } from "@/core/ui/navigation/progress";
+
 import { comingIn } from "./blend";
 import { HELD_BACK, personsBack } from "./held-back";
 import { REDUCED_MOTION_QUERY } from "./nav-types";
@@ -1208,48 +1210,76 @@ const CHOSEN = ["aria-current", "aria-selected", "aria-pressed", "aria-checked"]
 const chosen = (tab: Element) =>
   CHOSEN.some((name) => tab.hasAttribute(name) && tab.getAttribute(name) !== "false");
 
+/** The tab whose plate went at its tap: when its page has come there is nothing left to glide. */
+let early: Element | null = null;
+
+/** A record's tab takes the mark at the tap (`marked:`), while its page is still on its way: so its plate goes then. */
+function handOver(to: Element): void {
+  if (!to.hasAttribute(NAV_TARGET_ATTRIBUTE)) {
+    // The tap went nowhere: the mark is back where it was.
+    if (early === to && !chosen(to)) early = null;
+    return;
+  }
+  const bar = to.parentElement;
+  if (!(to instanceof HTMLElement) || bar?.matches('nav[data-slot$="-tabs"]') !== true) return;
+  const from = [...bar.children].find(chosen);
+  if (from === undefined || from === to) return;
+  // With the frame, whose places have to be worked out anyway: never in the middle of the tap.
+  requestAnimationFrame(() => {
+    if (!to.hasAttribute(NAV_TARGET_ATTRIBUTE)) return;
+    if (slidePlate(from, to) && !chosen(to)) early = to;
+  });
+}
+
 function glidePlate(changed: Set<Element>): void {
   for (const to of changed) {
-    if (!(to instanceof HTMLElement) || !chosen(to) || !to.isConnected) continue;
+    if (!(to instanceof HTMLElement) || !chosen(to)) continue;
     const from = [...changed].find(
       (tab) => tab !== to && !chosen(tab) && tab.parentElement === to.parentElement,
     );
-    if (from === undefined || to.hasAttribute("data-plate")) continue;
-    const start = from.getBoundingClientRect();
-    const end = to.getBoundingClientRect();
-    if (end.width === 0 || start.width === 0 || Math.abs(start.top - end.top) > 2) continue;
-    to.setAttribute("data-plate", "read");
-    const style = getComputedStyle(to);
-    const own = getComputedStyle(to, "::before").content;
-    const plate = { fill: style.background, shadow: style.boxShadow };
-    // No plate of its own (the menu's line, a plain link), or its ::before is taken: as before.
-    if (/^rgba\(0, 0, 0, 0\) none/.test(plate.fill) || own !== "none") {
-      to.removeAttribute("data-plate");
-      continue;
-    }
-    to.style.setProperty("--plate", plate.fill);
-    to.style.setProperty("--plate-shadow", plate.shadow);
-    to.setAttribute("data-plate", "");
-    const animation = to.animate(
-      [
-        // Its real edges, not a stretch: its corners stay the tab's own all the way.
-        { left: `${start.left - end.left}px`, right: `${end.right - start.right}px` },
-        { left: "0px", right: "0px" },
-      ],
-      { duration: MOTION.base, easing: MOTION_EASE, pseudoElement: "::before" },
-    );
-    moving.add(animation);
-    const over = () => {
-      moving.delete(animation);
-      // Its own plate back while nothing on it may ease, or `pressable` would fade it in anew.
-      to.setAttribute("data-plate", "read");
-      void getComputedStyle(to).backgroundColor;
-      to.removeAttribute("data-plate");
-      to.style.removeProperty("--plate");
-      to.style.removeProperty("--plate-shadow");
-    };
-    animation.finished.then(over, over);
+    if (from === undefined) continue;
+    if (early !== to) slidePlate(from, to);
+    early = null;
   }
+}
+
+function slidePlate(from: Element, to: HTMLElement): boolean {
+  if (!to.isConnected || to.hasAttribute("data-plate")) return false;
+  const start = from.getBoundingClientRect();
+  const end = to.getBoundingClientRect();
+  if (end.width === 0 || start.width === 0 || Math.abs(start.top - end.top) > 2) return false;
+  to.setAttribute("data-plate", "read");
+  const style = getComputedStyle(to);
+  const own = getComputedStyle(to, "::before").content;
+  const plate = { fill: style.background, shadow: style.boxShadow };
+  // No plate of its own (the menu's line, a plain link), or its ::before is taken: as before.
+  if (/^rgba\(0, 0, 0, 0\) none/.test(plate.fill) || own !== "none") {
+    to.removeAttribute("data-plate");
+    return false;
+  }
+  to.style.setProperty("--plate", plate.fill);
+  to.style.setProperty("--plate-shadow", plate.shadow);
+  to.setAttribute("data-plate", "");
+  const animation = to.animate(
+    [
+      // Its real edges, not a stretch: its corners stay the tab's own all the way.
+      { left: `${start.left - end.left}px`, right: `${end.right - start.right}px` },
+      { left: "0px", right: "0px" },
+    ],
+    { duration: MOTION.base, easing: MOTION_EASE, pseudoElement: "::before" },
+  );
+  moving.add(animation);
+  const over = () => {
+    moving.delete(animation);
+    // Its own plate back while nothing on it may ease, or `pressable` would fade it in anew.
+    to.setAttribute("data-plate", "read");
+    void getComputedStyle(to).backgroundColor;
+    to.removeAttribute("data-plate");
+    to.style.removeProperty("--plate");
+    to.style.removeProperty("--plate-shadow");
+  };
+  animation.finished.then(over, over);
+  return true;
 }
 
 /* ── Watching ───────────────────────────────────────────────────────────────────────────────── */
@@ -1278,6 +1308,10 @@ function onChange(records: MutationRecord[]): void {
   const places = new Map<Node, Changed>();
   for (const record of records) {
     if (record.type === "attributes") {
+      if (record.attributeName === NAV_TARGET_ATTRIBUTE) {
+        handOver(record.target as Element);
+        continue;
+      }
       tabs.add(record.target as Element);
       continue;
     }
@@ -1374,7 +1408,7 @@ export function installSoftMotion(): void {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: CHOSEN,
+    attributeFilter: [...CHOSEN, NAV_TARGET_ATTRIBUTE],
   });
   window.addEventListener("pointerdown", onPress, { capture: true, passive: true });
   for (const type of ["pointerup", "mousedown", "mouseup", "touchend"] as const) {

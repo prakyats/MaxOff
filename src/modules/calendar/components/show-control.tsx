@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { AfterPage } from "@/core/ui/lazy/after-page";
-import { menuStandInPress } from "@/core/ui/lazy/menu-stand-in";
+import { menuStandIn } from "@/core/ui/lazy/menu-stand-in";
 
 import type { CalendarShow } from "../domain/show";
 import { ShowTrigger } from "./show-trigger";
@@ -15,7 +15,7 @@ const loadShowMenu = () => import("./show-menu").then((module) => module.ShowMen
  * (option A); it replaced the All · Tasks · Client work segmented switch on both. The menu is
  * **loaded after the page** (ARCHITECTURE §19), the same way as the account and theme menus:
  * until its code arrives the same button stands in, and a press on it opens the menu as soon as
- * it is there (`menuStandInPress`).
+ * it is there (`menuStandIn`).
  */
 export function ShowControl({
   show,
@@ -36,10 +36,7 @@ export function ShowControl({
         <ShowTrigger
           show={show}
           className={className}
-          aria-haspopup="menu"
-          aria-expanded={false}
-          data-state="closed"
-          {...menuStandInPress(() => setWanted(true))}
+          {...menuStandIn("calendar-show", () => setWanted(true))}
         />
       }
     />
