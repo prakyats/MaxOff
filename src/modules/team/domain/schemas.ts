@@ -134,6 +134,11 @@ export const deactivateMemberSchema = z.object({
     .transform((value) => (value ? value : null)),
   handover,
   freelancers: freelancerMoves,
+  /** An active person's open tasks, each with who takes it; left out for an invite being revoked. */
+  tasks: z
+    .array(z.object({ taskId: z.uuid(), memberId: z.uuid() }))
+    .max(1000)
+    .optional(),
 });
 export type DeactivateMemberInput = z.input<typeof deactivateMemberSchema>;
 

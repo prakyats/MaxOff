@@ -684,6 +684,13 @@ describe("an Admin's alerts, as their list says them", () => {
         "Blue Kite, Studio 54 · handed to you by Owner.",
       ],
       [
+        "tasks_handed_over",
+        "3 tasks were handed to you",
+        "Reel, Poster, Teaser · by Owner Person.",
+        "3 tasks were handed to you",
+        "Reel, Poster, Teaser · by Owner.",
+      ],
+      [
         "deliverables_undated_owner",
         "Asha Rao: 3 deliverables with no date for 2 working days",
         "Oldest: Teaser (Blue Kite), since 3 Dec.",

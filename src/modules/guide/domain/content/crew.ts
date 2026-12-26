@@ -719,6 +719,10 @@ export const CREW_GUIDE: Guide = {
               kind: "note",
               text: "Noting is not finishing. Every assignee notes the task, but only the primary owner marks it done.",
             },
+            {
+              kind: "text",
+              text: "When somebody leaves, their tasks can come to you in one alert, such as “3 tasks were handed to you”. Open each one and tap Task Noted, also on a task you were on before.",
+            },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
           keywords: ["acknowledge", "seen", "accept", "start", "begin", "noted"],

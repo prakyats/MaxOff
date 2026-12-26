@@ -37,7 +37,7 @@ notification_kind  a lookup table, not an enum (5.1, expand-only across releases
                    task_changes_requested*, task_completed, task_cancelled, task_reopened,
                    task_comment (never email, 5A decision 15), task_request_created,
                    task_request_converted, task_request_declined, coordinator_assigned,
-                   coordinator_removed, coordinator_missing, client_admin_assigned,
+                   coordinator_removed, coordinator_missing, client_admin_assigned, tasks_handed_over,
                    client_admin_removed, attendance_decided*, absent_proposed, leave_requested,
                    leave_decided*, extra_work_submitted, extra_work_decided*, comp_leave_granted*,
                    comp_leave_revoked*, expense_submitted, expense_decided*, end_day_reminder;
@@ -211,6 +211,11 @@ public.member_accept_invite()   the caller's own row, invited → active with jo
                                 signature, same behaviour) it also inserts the new joiner's
                                 member_onboarding row (§9): their first-login walkthrough starts here
 public.member_deactivate(member_id, reason)
+public.member_leaving(member_id) → jsonb          -- leaving list (26 Dec 2026): what is open for a person;
+                                                 -- counts only, never an amount; team.manage
+public.member_leave(member_id, reason, client_moves, freelancer_moves, task_moves) → jsonb
+                                                 -- moves everything, then member_deactivate, all or
+                                                 -- nothing; CONFLICT unless the lists are exact
                                 team.manage. active | invited → deactivated (deactivated_at). Never the
                                 caller, never the Owner. Deletes the person's auth.refresh_tokens and
                                 auth.sessions rows in the same transaction, so a live session cannot

@@ -1118,6 +1118,40 @@ export const OWNER_GUIDE: Guide = {
           keywords: ["invite", "add person", "employee", "freelancer", "role"],
         },
         {
+          id: "owner-somebody-leaves",
+          title: "When somebody leaves",
+          summary: "Before the last day, on it, after it, and outside MaxOff.",
+          blocks: [
+            text(
+              "Before the last day: decide their waiting days, leave, extra work and claims while they can still answer you, and ask them to send their last claims, because nobody can send one for them later. Unused comp leave ends on its own last day. If a new Admin takes over, invite them first: only somebody who has joined can be chosen.",
+            ),
+            text(
+              "On the last day, wait until they have tapped End day. If the last day is a leave day, or they never tapped Start day, do it the next morning, so that day is still recorded.",
+            ),
+            steps(
+              "Open People and tap their name.",
+              "Tap ⋯, then Deactivate.",
+              "Choose who takes their clients and who takes their open tasks. One choice for all, or one by one with Choose per client and Choose per task. Tasks on hold and tasks already handed in are in the list too. A task somebody else is on stays with that person unless you change it.",
+              "Read what still waits for you. Each line opens the place where you decide it, and your choices are kept until you come back. None of it has to be done first.",
+              "Tap the red button. It works once every client and every task has somebody.",
+            ),
+            next(
+              "They are signed out on every device at once, and everything moves in the same moment. Each new person gets one alert, however many tasks they get, and taps Task Noted on each. Tasks the person was checking come to you, also a finished one you reopen later.",
+            ),
+            text(
+              "If something of theirs changed while the window was open, nothing moves. The window shows the new list, and you tap once more. If the person you choose is booked or on leave at a shoot's time, the window says so; you can still choose them.",
+            ),
+            text(
+              "After it: what still waits for you stays in Approvals and on their page. They get no more alerts, so tell them your answers yourself. Pay their approved claims from Reports, Month. Cancel approved leave after their last day on their Leave tab. An open task somebody who left is still on says “left” behind their name.",
+            ),
+            text(
+              "Outside MaxOff: Drive folders and upload links they saved still open, so stop the links on tasks that matter. Tell the clients who their new contact is. Change any shared passwords they knew.",
+            ),
+          ],
+          link: { href: "/people", label: "Open People" },
+          keywords: ["leaves", "quits", "deactivate", "last day", "hand over", "left", "resign"],
+        },
+        {
           id: "owner-person-page",
           title: "Use a person's page",
           summary: "What needs you about them, then Profile, Leave, Attendance and Month.",

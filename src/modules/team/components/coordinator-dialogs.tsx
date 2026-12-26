@@ -42,6 +42,7 @@ import { DEACTIVATE_REASON_MAX_LENGTH } from "../domain/limits";
 import type { TeamMember } from "../domain/members";
 
 import { InviteLinkPanel } from "./invite-link-panel";
+import { useKeptChoice } from "./kept-choices";
 
 /**
  * Who may coordinate, read when the dialog opens. The dialogs' reads are plain requests, never
@@ -446,15 +447,18 @@ export type FreelancerMove = { memberId: string; coordinatorId: string };
 export function FreelancerHandover({
   member,
   onChange,
+  keep,
 }: {
   member: { id: string; fullName: string };
   onChange: (moves: FreelancerMove[] | null) => void;
+  /** Keeps the choices under this name while the window is away (`kept-choices.ts`). */
+  keep?: string;
 }) {
   const [data, setData] = useState<FreelancerHandoverData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [all, setAll] = useState("");
-  const [each, setEach] = useState(false);
-  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [all, setAll] = useKeptChoice(keep, "freelancers", "");
+  const [each, setEach] = useKeptChoice(keep, "freelancers-each", false);
+  const [picks, setPicks] = useKeptChoice<Record<string, string>>(keep, "freelancers-picks", {});
   const allId = useId();
 
   useEffect(() => {
@@ -477,7 +481,8 @@ export function FreelancerHandover({
       memberId: freelancer.id,
       coordinatorId: (each ? picks[freelancer.id] : undefined) || all,
     }));
-    return chosen.every((move) => move.coordinatorId !== "") ? chosen : null;
+    const offered = new Set(data.coordinators.map((person) => person.id));
+    return chosen.every((move) => offered.has(move.coordinatorId)) ? chosen : null;
   }, [data, each, picks, all]);
 
   useEffect(() => {
@@ -528,7 +533,7 @@ export function FreelancerHandover({
           type="button"
           variant="ghost"
           className="self-start"
-          onClick={() => setEach((open) => !open)}
+          onClick={() => setEach(!each)}
           aria-expanded={each}
         >
           {each ? "One coordinator for all" : "Choose per freelancer"}
@@ -541,9 +546,7 @@ export function FreelancerHandover({
               <Label htmlFor={`${allId}-${freelancer.id}`}>{freelancer.name}</Label>
               <Select
                 value={picks[freelancer.id] || all}
-                onValueChange={(next) =>
-                  setPicks((current) => ({ ...current, [freelancer.id]: next }))
-                }
+                onValueChange={(next) => setPicks({ ...picks, [freelancer.id]: next })}
               >
                 <SelectTrigger id={`${allId}-${freelancer.id}`} className="w-full">
                   <SelectValue placeholder="Choose a coordinator" />

@@ -1,0 +1,40 @@
+# leaving-list: handoff (26 Dec 2026)
+
+Branch `leaving-list`, on `phase-v55` 165a1fe1 (v4.34.0). **"When somebody leaves": the Owner's Deactivate window also moves the person's open tasks and says what still waits.** The Owner approved the pictures on 26 Dec 2026 ("Yes, build it so"); WORKFLOWS §1a holds the rules. One expand-only migration, `20261226120000_leaving_list.sql`. No new permission key, no new read on any page.
+
+## What it is
+- **The window** (`team/components/deactivate-member-dialog.tsx`): clients and freelancers as before (a client that isn't active says so), then open tasks (`leaving-list.tsx`: one choice for all, or per task), the checks that come to the Owner, what still waits with a › each, and today's day. Words and rules are pure in `team/domain/leaving.ts`.
+- **One read as it opens:** `GET /api/team/leaving` → `member_leaving()`. Counts, never an amount.
+- **One tap, one transaction:** `member_leave()` moves clients, freelancers and tasks, then runs `member_deactivate()`. Refused, nothing has moved. A list that changed meanwhile is `CONFLICT`: the window reads again and keeps the choices.
+- **Choices** live in memory (`kept-choices.ts`) while a › line is opened; Cancel, ✕, back, a done deactivation or a reload forget them.
+- **The buttons stay in reach** only while this window is taller than the screen; otherwise its footer is the one it always had.
+- **"left"** behind a name on an open task (task page, Edit task), for the Owner and Admins. Remind and "Waiting for …" skip who has left, for everybody.
+- **Reopened tasks:** `task_reopen` and `task_submit_done` drop a checker who is no active Admin any more; the Owner is told.
+- **One alert** `tasks_handed_over` per new person: push, never email; its group is `tasks`.
+
+## What each role may do
+| | `member_leaving` | `member_leave` | reads "left" |
+|---|---|---|---|
+| Owner | yes | yes, never themselves | yes |
+| Admin | `FORBIDDEN`, their own row too | `FORBIDDEN` | yes, on tasks they see |
+| Crew | `FORBIDDEN`, their own row too | `FORBIDDEN` | no |
+| Freelancer | has no sign-in | has no sign-in | – |
+| Deactivated | `UNAUTHENTICATED` | `UNAUTHENTICATED` | – |
+| Signed out | no execute | no execute | – |
+
+pgTAP 270 (each role, each path of a move, all or nothing, the alert, the reopened task) and 271 (two windows at once, on two real connections).
+
+## Both functions re-created from their last definition
+`task_reopen` from `20260930050132`, `task_submit_done` from `20261225201000` (v5.5): each has one block added and no line removed or changed. **If `main` brings a newer definition of either, re-create it again from that one.** `member_deactivate`, `client_hand_over`, `member_set_coordinator` and `task_update_assignment` are untouched, so the build before this one works on the new database.
+
+## Compared with the approved pictures
+Same rows, words and places. Kept differences: "1 pm" no longer breaks between two lines, and the alert says the Owner's first name, as every alert does. With nothing open the window is the old one to the pixel, laptop and phone. Not in the pictures, from the Owner's answers: "hasn't started today" and "is on leave today"; a taker on leave at a shoot's time. While the window reads there is one more "Checking what … has open…" line for a moment.
+
+## Decided here
+- Somebody already on the task who takes it over notes it afresh; somebody who led it all along keeps their note.
+- A task whose leader had left before is led by whoever takes the leaver's place.
+- The tasks the person checks do not count their own.
+- The alert about clients that `client_hand_over` writes to the person leaving stays as it was.
+
+## Tests
+`e2e/handover.spec.ts` "the leaving list" (1280, 375 and 430), `team/tests/leaving.test.ts`. The walk: `leaving-list-items` (people for the Owner's own walk), `leaving-list` (the script's), `leaving-list-clear`. On staging they make freelancers "Walk …" only: no sign-in, no email.

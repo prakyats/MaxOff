@@ -130,6 +130,7 @@ const NAMED: Record<string, { title?: Place; body?: Place }> = {
   item_rejected: { body: [". ", ": "] },
   member_unreachable: { title: [""] },
   task_unassigned: { body: [""] },
+  tasks_handed_over: { body: [" · by "] },
 };
 
 /** The kinds whose words are more than a name made short. */
