@@ -644,6 +644,21 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
 
+## Tried and dropped: Back and the tabs without the grey outline (28 Dec 2026)
+- **Tried:** one more line in the Next patch, so that a re-read of MaxOff's own (a live update, a return) forgets no kept page; MaxOff noted what was kept as
+  old and read it again as somebody came to it. Back was there at once: 0 outlines of 16, `main` 16 of 16, 0.37 to 0.65 s.
+- **Why not:** pages stayed old with no read coming, and private pages stood behind Back after a 401 or another person's sign-in in a second tab. Next keeps
+  pages by segment, under its own key, from the time of the answer; MaxOff can only note addresses and requests, so its record drifts from what is really kept.
+- **What would have to be different:** Next itself says how old a kept page is, for example a refresh that keeps the others and marks them with a version of their
+  own, read as the page is shown; or it reads a restored page again by itself. Look at this on each Next upgrade. Whatever comes, signing out, a
+  401 and another person's session must empty it, and its tests need these ways: a save, then a view chosen by hand; the tab one is on; a client, then a project.
+- **Not worth keeping on its own:** the task menu's Cancel, Put on hold and Reopen windows loaded with the menu. With no signal, or after an update, their first
+  opening replaces the page with "MaxOff was updated". They stay with the page.
+- **Live today, found by the same reading, still to be confirmed on `main` by a test:** a live update while a view chosen by hand is open (Calendar on another day) leaves the
+  plain address dead for up to 30 s: a tap on Calendar in the bar does nothing.
+- **For every spec:** `waitForLoadState("networkidle")` returns at once after the first quiet moment of a document. After a move inside the app it waits for nothing;
+  wait for the answer itself (`requestOver` in `e2e/helpers.ts`), and count reads for a while after it.
+
 ## v5.0.1 (27 Dec 2026)
 The ten small repairs that stood here are built (`after-v500`, RELEASE-NOTES "v5.0.1").
 - On a freelancer's task page the green buttons keep "for ‹name›" (the owner, 27 Dec 2026: "Keep the name there"); only the window's button lost it.

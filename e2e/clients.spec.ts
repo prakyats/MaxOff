@@ -389,38 +389,43 @@ test.describe("the Owner", () => {
     }
   });
 
-  test("while a window's button works, it keeps its size, so the window never jumps", async ({
-    page,
-  }, info) => {
-    test.skip((page.viewportSize()?.width ?? 0) < 768, "a laptop's row of buttons");
-    for (const name of [
-      `Dr. Ambedka ${info.project.name}s`,
-      nameOf(info, "Harbour Dental and Orthodontic Care of Indiranagar"),
-    ]) {
-      const id = await seedClient(name, USERS.admin.email);
-      await activateAsOwner(id);
-      await openClient(page, id, name);
-      let answer: () => void = () => undefined;
-      const held = new Promise<void>((resolve) => (answer = resolve));
+  test.describe("a held answer", () => {
+    // A save sent through the service worker never meets the route.
+    test.use({ serviceWorkers: "block" });
+    test("while a window's button works, it keeps its size, so the window never jumps", async ({
+      page,
+    }, info) => {
+      test.skip((page.viewportSize()?.width ?? 0) < 768, "a laptop's row of buttons");
+      // One route, before the page is opened and to the end (must-know: CI's Chrome 153), with a switch inside.
+      let held: Promise<void> | null = null;
       await page.route("**/*", async (route) => {
-        if (route.request().method() === "POST" && route.request().headers()["next-action"])
-          await held;
+        if (held && route.request().method() === "POST") await held;
         await route.fallback();
       });
-      await menu(page, name).click();
-      await page.getByRole("menuitem", { name: "Close" }).click();
-      const close = page.getByRole("alertdialog", { name: `Close ${name}?` });
-      const commit = close.locator('[data-slot="button"][data-variant="primary"]');
-      await animationsSettled(page);
-      const rest = [await commit.boundingBox(), await close.boundingBox()];
-      await commit.click();
-      await expect(commit).toContainText("Closing");
-      await animationsSettled(page);
-      expect([await commit.boundingBox(), await close.boundingBox()], name).toEqual(rest);
-      answer();
-      await expect(close).toBeHidden();
-      await page.unroute("**/*");
-    }
+      for (const name of [
+        `Dr. Ambedka ${info.project.name}s`,
+        nameOf(info, "Harbour Dental and Orthodontic Care of Indiranagar"),
+      ]) {
+        const id = await seedClient(name, USERS.admin.email);
+        await activateAsOwner(id);
+        await openClient(page, id, name);
+        await menu(page, name).click();
+        await page.getByRole("menuitem", { name: "Close" }).click();
+        const close = page.getByRole("alertdialog", { name: `Close ${name}?` });
+        const commit = close.locator('[data-slot="button"][data-variant="primary"]');
+        await animationsSettled(page);
+        const rest = [await commit.boundingBox(), await close.boundingBox()];
+        let answer: () => void = () => undefined;
+        held = new Promise<void>((resolve) => (answer = resolve));
+        await commit.click();
+        await expect(commit).toContainText("Closing");
+        await animationsSettled(page);
+        expect([await commit.boundingBox(), await close.boundingBox()], name).toEqual(rest);
+        held = null;
+        answer();
+        await expect(close).toBeHidden();
+      }
+    });
   });
 
   test("assigns an Admin and moves the client through its life, each confirmed by name", async ({

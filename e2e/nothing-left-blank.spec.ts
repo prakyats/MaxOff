@@ -166,7 +166,8 @@ test.describe("a new task's client, as the Owner", () => {
 });
 
 test.describe("Mark done says how many stages are left", () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  // A tick sent through the service worker never meets the route.
+  test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" });
 
   const line = (page: Page) => page.locator('[data-slot="stages-not-ticked"]');
   async function openDone(page: Page): Promise<Locator> {
@@ -194,6 +195,12 @@ test.describe("Mark done says how many stages are left", () => {
   }, info) => {
     const prefix = `Blank stages ${info.project.name} `;
     await removeTasksTitled(prefix);
+    // One route, before the page is opened and to the end (must-know: CI's Chrome 153), with a switch inside.
+    let held: Promise<void> | null = null;
+    await page.route("**/tasks/*", async (route) => {
+      if (held && route.request().method() === "POST") await held;
+      await route.fallback();
+    });
     const taskId = await started(page, info, `${prefix}film`, ["Cut", "Colour", "Sound"]);
     let dialog = await openDone(page);
     await expect(line(page)).toHaveText("3 stages not ticked");
@@ -206,11 +213,7 @@ test.describe("Mark done says how many stages are left", () => {
 
     // The answer to the next tick is held: the window goes by what the list shows.
     let answer: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => (answer = resolve));
-    await page.route(`**/tasks/${taskId}`, async (route) => {
-      if (route.request().method() === "POST") await held;
-      await route.fallback();
-    });
+    held = new Promise<void>((resolve) => (answer = resolve));
     await page.getByRole("checkbox", { name: "Colour", exact: true }).click();
     dialog = await openDone(page);
     await expect(line(page)).toHaveText("1 stage not ticked");

@@ -211,7 +211,8 @@ test.describe("installed on a phone: the hand-over's back order (§14.2)", () =>
  * says what still waits, and moves everything with the deactivation or nothing.
  */
 test.describe("the leaving list", () => {
-  test.use({ storageState: storageStateFor("owner") });
+  // A save sent through the service worker never meets a route.
+  test.use({ storageState: storageStateFor("owner"), serviceWorkers: "block" });
 
   const OWNER = [USERS.owner.email, USERS.owner.password] as const;
   const taskName = (info: TestInfo, what: string) =>
@@ -411,17 +412,28 @@ test.describe("the leaving list", () => {
     await seedTask(info, "Reel", [id]);
     await seedWaitingDay(id);
     const label = `Move ${person.name}'s 1 open task to`;
+    const admin = await memberIdOf(USERS.admin.email);
+    // One route, before the page is opened and to the end (must-know: CI's Chrome 153), with a switch inside.
+    let answers: "whole" | "none" | "without the Admin" = "whole";
+    await page.route("**/api/team/leaving*", async (route) => {
+      if (answers === "whole") return route.fallback();
+      if (answers === "none") return route.abort();
+      const response = await route.fetch();
+      const body = (await response.json()) as { data: { people: { id: string }[] } };
+      body.data.people = body.data.people.filter((one) => one.id !== admin);
+      return route.fulfill({ response, json: body });
+    });
     try {
       await openPerson(page, id, person.name);
       const first = await openWindow(page, person.name);
       await choose(page, first.dialog.getByLabel(label), "Local Admin");
       await first.dialog.getByRole("link", { name: /Days to approve/ }).click();
       await expect(first.dialog).toBeHidden();
-      await page.route("**/api/team/leaving*", (route) => route.abort());
+      answers = "none";
       const { dialog, commit } = await openWindow(page, person.name);
       await expect(dialog).toContainText(`Couldn't load what ${person.name} has open.`);
       await expect(commit).toBeDisabled();
-      await page.unroute("**/api/team/leaving*");
+      answers = "whole";
       await dialog.getByRole("button", { name: "Try again" }).click();
       await expect(dialog.getByLabel(label)).toContainText("Local Admin");
       await expect(commit).toBeEnabled();
@@ -429,13 +441,7 @@ test.describe("the leaving list", () => {
       // Whoever was chosen has left meanwhile: the box says nobody is chosen.
       await dialog.getByRole("link", { name: /Days to approve/ }).click();
       await expect(dialog).toBeHidden();
-      const admin = await memberIdOf(USERS.admin.email);
-      await page.route("**/api/team/leaving*", async (route) => {
-        const response = await route.fetch();
-        const body = (await response.json()) as { data: { people: { id: string }[] } };
-        body.data.people = body.data.people.filter((one) => one.id !== admin);
-        await route.fulfill({ response, json: body });
-      });
+      answers = "without the Admin";
       const last = await openWindow(page, person.name);
       await expect(last.dialog.getByLabel(label)).toContainText("Choose who takes it");
       await expect(last.commit).toBeDisabled();
@@ -448,15 +454,18 @@ test.describe("the leaving list", () => {
     const person = personOf(info);
     const id = await fresh(info);
     await seedWaitingDay(id);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    let holds = false;
+    // Before the page is opened (must-know: CI's Chrome 153).
+    await page.route(`**/people/${id}`, async (route) => {
+      if (holds && route.request().method() === "POST") await held;
+      await route.continue();
+    });
     try {
       await openPerson(page, id, person.name);
       const { dialog, commit } = await openWindow(page, person.name);
-      let answer = () => {};
-      const held = new Promise<void>((resolve) => (answer = resolve));
-      await page.route(`**/people/${id}`, async (route) => {
-        if (route.request().method() === "POST") await held;
-        await route.continue();
-      });
+      holds = true;
       await commit.click();
       await expect(dialog.getByRole("button", { name: /Deactivating/ })).toBeVisible();
       // Marked as disabled, so only a forced press reaches it, as a finger would.
