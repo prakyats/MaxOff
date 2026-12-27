@@ -58,7 +58,7 @@ import {
   SelectValue,
 } from "@/core/ui/primitives/select";
 import { Skeleton } from "@/core/ui/primitives/skeleton";
-import { ReorderNameList } from "@/core/ui/reorder/name-list";
+import { AddNameButton, ReorderNameList } from "@/core/ui/reorder/name-list";
 import { Textarea } from "@/core/ui/primitives/textarea";
 import { describeError } from "@/core/ui/toast";
 import { isTextField } from "@/core/ui/viewport/keyboard-lift";
@@ -642,6 +642,9 @@ function TaskForm({
   useEffect(() => {
     if (!toWrong.current) return;
     toWrong.current = false;
+    // Its first refusal opened "More options" (`moreHasError`); whoever has closed it since would see nothing.
+    const more = form.current?.querySelector<HTMLDetailsElement>('[data-slot="task-more-options"]');
+    if (more?.querySelector('[aria-invalid="true"], [data-slot="field-error"]')) more.open = true;
     const wrong = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? null;
     // A message with no marked control of its own (a stage without a name): the message itself.
     if (!wrong)
@@ -787,6 +790,8 @@ function TaskForm({
     if (!loaded || !type) return;
     const found = validateDraft(draft, type, { creating, now: systemClock(), offered });
     if (Object.keys(found).length > 0 || savingWaits) {
+      // A Retry comes past `submit`: the deadline may have passed since.
+      toWrong.current = Object.keys(found).length > 0;
       setErrors(found);
       return;
     }
@@ -1567,15 +1572,9 @@ function TaskForm({
                   />
                   {errors.stages ? <ErrorText slot="field-error">{errors.stages}</ErrorText> : null}
                   {draft.stages.length < STAGES_MAX ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="h-11 self-start"
-                      onClick={() => update({ stages: [...draft.stages, ""] })}
-                    >
-                      <PlusIcon aria-hidden />
+                    <AddNameButton onAdd={() => update({ stages: [...draft.stages, ""] })}>
                       Add stage
-                    </Button>
+                    </AddNameButton>
                   ) : null}
                 </fieldset>
               ) : null}
@@ -1644,7 +1643,7 @@ function TaskForm({
       <DialogFooter className="md:bg-popover sticky bottom-[calc(-1rem-var(--app-safe-bottom))] z-10 md:bottom-[calc(-1*var(--dialog-p)-var(--app-safe-bottom))] md:-mx-(--dialog-p) md:-mb-(--dialog-p) md:items-center md:border-t md:px-(--dialog-p) md:py-3">
         {type ? (
           <p
-            className="text-muted-foreground min-w-0 truncate text-sm max-md:hidden md:mr-auto"
+            className="text-muted-foreground min-w-0 truncate text-sm max-md:hidden md:flex-1"
             data-slot="task-chosen"
           >
             {chosenOwnerLine(draft.assigneeIds.length, primaryName)}

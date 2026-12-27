@@ -1,6 +1,5 @@
 "use client";
 
-import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { ActionStatus } from "@/core/ui/action/action-status";
@@ -17,7 +16,7 @@ import {
   DialogTitle,
 } from "@/core/ui/primitives/dialog";
 import { Input } from "@/core/ui/primitives/input";
-import { ReorderNameList } from "@/core/ui/reorder/name-list";
+import { AddNameButton, ReorderNameList } from "@/core/ui/reorder/name-list";
 import { describeError, toastResult } from "@/core/ui/toast";
 
 import { createStagePreset, updateStagePreset } from "../actions/stage-presets";
@@ -103,16 +102,12 @@ export function PresetDialog({ preset, onClose }: { preset?: StagePreset; onClos
             />
             {errors.stages ? <ErrorText slot="field-error">{errors.stages[0]}</ErrorText> : null}
             {stages.length < PRESET_STAGES_MAX ? (
-              <Button
-                type="button"
-                variant="secondary"
-                className="h-11 self-start"
+              <AddNameButton
                 disabled={pending}
-                onClick={() => setStages((current) => [...current, ""])}
+                onAdd={() => setStages((current) => [...current, ""])}
               >
-                <PlusIcon aria-hidden />
                 Add stage
-              </Button>
+              </AddNameButton>
             ) : null}
           </fieldset>
           <ActionStatus action={action} />

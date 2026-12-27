@@ -4,6 +4,22 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v5.0.1: Small repairs from the Owner's walk (`after-v500`)
+
+Not released yet. No migration. The Owner's "Yes to all your picks" (27 Dec 2026).
+
+- **A long name no longer pushes a window's button out of its side.** On a laptop the words take a second line, as on a phone, and Cancel stays in
+  sight. In every window whose button carries a name. Short names look as before.
+- **Mark done for a freelancer:** the window's button says "Mark done". Its title still says for whom, and the button on the task's page keeps the name.
+- **Mark done on the Owner's own task** no longer speaks of a reviewer: nobody checks it.
+- **"Choose who takes it"** (or "runs it") in the Deactivate window when there is one task, or one client.
+- **Add stage puts the cursor in the new stage,** on a phone too, so the keyboard comes up: in New task, a task template and a stage preset.
+- **New task says what is wrong, always in sight:** also when Retry comes after the deadline has passed, and when More options was closed again over
+  a stage without a name.
+- **After a failed approval on a bad connection** the page is read again only once MaxOff's database answers, also when another re-read was already on
+  its way.
+- Not seen by anybody: two steadier tests, one walk, and CI's speed comparison no longer counts a read of its own readiness check.
+
 ## v5.0.0: When somebody leaves, and approvals that say how they ended (`leaving-list`)
 
 Version 5 by the Owner's word (26 Dec 2026: "Release the next version as version 5"). It is not the old roadmap phase "v5.0 Hand in work", which

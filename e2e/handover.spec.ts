@@ -135,7 +135,9 @@ test.describe("the Owner hands an Admin's clients over", () => {
     await page.getByRole("menuitem", { name: "Deactivate" }).click();
     const dialog = page.getByRole("dialog", { name: `Deactivate ${person.name}?` });
     const commit = dialog.getByRole("button", { name: `Deactivate ${person.name}` });
-    await expect(dialog.getByLabel(`Move ${person.name}'s 2 clients to`)).toBeVisible();
+    await expect(dialog.getByLabel(`Move ${person.name}'s 2 clients to`)).toContainText(
+      "Choose who runs them",
+    );
     await expect(commit).toBeDisabled();
     await dialog.getByLabel(`Move ${person.name}'s 2 clients to`).click();
     await page.getByRole("option", { name: "Local Admin", exact: true }).click();
@@ -189,6 +191,9 @@ test.describe("installed on a phone: the hand-over's back order (§14.2)", () =>
     await page.getByRole("button", { name: `Actions for ${person.name}` }).click();
     await page.getByRole("menuitem", { name: "Deactivate" }).click();
     const dialog = page.getByRole("dialog", { name: `Deactivate ${person.name}?` });
+    await expect(dialog.getByLabel(`Move ${person.name}'s 1 client to`)).toContainText(
+      "Choose who runs it",
+    );
     await dialog.getByLabel(`Move ${person.name}'s 1 client to`).click();
     await expect(sheet).toBeVisible();
     await expectBackStack(page, [
@@ -355,7 +360,7 @@ test.describe("the leaving list", () => {
       await expect(again.dialog).toBeHidden();
 
       const third = await openWindow(page, person.name);
-      await expect(third.dialog.getByLabel(label)).toContainText("Choose who takes them");
+      await expect(third.dialog.getByLabel(label)).toContainText("Choose who takes it");
       await expect(third.dialog.getByLabel("Reason (optional)")).toHaveValue("");
       await expect(third.commit).toBeDisabled();
     } finally {
@@ -432,7 +437,7 @@ test.describe("the leaving list", () => {
         await route.fulfill({ response, json: body });
       });
       const last = await openWindow(page, person.name);
-      await expect(last.dialog.getByLabel(label)).toContainText("Choose who takes them");
+      await expect(last.dialog.getByLabel(label)).toContainText("Choose who takes it");
       await expect(last.commit).toBeDisabled();
     } finally {
       await fresh(info);

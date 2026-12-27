@@ -237,6 +237,59 @@ describe("a re-read MaxOff starts by itself", () => {
       expect(refresh).toHaveBeenCalledTimes(1);
     });
 
+    it("nor by a plain question already under way when the failure comes", async () => {
+      let database = false;
+      let answerPlain: () => void = () => undefined;
+      const plain = new Promise<Response>((resolve) => {
+        answerPlain = () => resolve(Response.json({ id: "local" }));
+      });
+      let plainAsked = 0;
+      vi.stubGlobal("fetch", async (input: string) => {
+        if (input === "/api/notifications/unread")
+          return new Response(null, { status: database ? 200 : 503 });
+        plainAsked += 1;
+        return plainAsked === 1 ? plain : Response.json({ id: "local" });
+      });
+      const refresh = vi.fn();
+      rereadByItself(refresh);
+      await pass(100);
+      rereadByItself(refresh, { overForms: true, everywhere: true, afterFailure: true });
+      answerPlain();
+      await pass(NO_ANSWER_MS - 1_000);
+      expect([plainAsked, refresh.mock.calls.length]).toEqual([1, 0]);
+      database = true;
+      await pass(NO_ANSWER_MS * 2);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("nor by a question whose frame was asked for before the latest failure", async () => {
+      let database = true;
+      let answerFirst: () => void = () => undefined;
+      const first = new Promise<Response>((resolve) => {
+        answerFirst = () => resolve(Response.json({ id: "local" }));
+      });
+      let versions = 0;
+      vi.stubGlobal("fetch", async (input: string) => {
+        if (input === "/api/notifications/unread")
+          return new Response(null, { status: database ? 200 : 503 });
+        versions += 1;
+        return versions === 1 ? first : Response.json({ id: "local" });
+      });
+      const refresh = vi.fn();
+      const failed = { overForms: true, everywhere: true, afterFailure: true };
+      rereadByItself(refresh, failed);
+      await pass(100);
+      expect(versions).toBe(1);
+      database = false;
+      rereadByItself(refresh, failed);
+      answerFirst();
+      await pass(NO_ANSWER_MS - 1_000);
+      expect(refresh).not.toHaveBeenCalled();
+      database = true;
+      await pass(NO_ANSWER_MS * 2);
+      expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
     it("also when a page's own joins it", async () => {
       answers = false;
       const [frame, screen] = [vi.fn(), vi.fn()];

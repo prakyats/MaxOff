@@ -107,7 +107,11 @@ export function TaskHandover({
               onValueChange={(next) => setChoice({ ...choice, all: next })}
             >
               <SelectTrigger id={allId} className="w-full">
-                <SelectValue placeholder="Choose who takes them" />
+                <SelectValue
+                  placeholder={
+                    data.tasks.length === 1 ? "Choose who takes it" : "Choose who takes them"
+                  }
+                />
               </SelectTrigger>
               <SelectContent>
                 <People people={data.people} />

@@ -971,6 +971,7 @@ export const CREW_GUIDE: Guide = {
               steps: [
                 "Open the task from your list.",
                 'Tap the button with their name, such as "Noted for ‹their name›", "Start work for ‹their name›" or "Mark done for ‹their name›".',
+                'Mark done opens a window that says whose task it is. Its "Mark done" sends the work for them.',
                 'In the chat, use "Writing as" to choose yourself or the freelancer.',
               ],
             },

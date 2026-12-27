@@ -238,8 +238,6 @@ export function DeactivateMemberDialog({
           <Button
             type="button"
             variant="danger"
-            // A long name takes a second line, as on a phone; on one it pushed the button out of the window's side.
-            className="md:h-auto md:min-h-(--button-h) md:shrink md:py-1 md:whitespace-normal"
             onClick={confirm}
             disabled={
               tooLong || moves === null || freelancers === null || (leaves && tasks === null)

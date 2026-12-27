@@ -1,6 +1,7 @@
 "use client";
 
-import { MoreHorizontalIcon, Trash2Icon } from "lucide-react";
+import { MoreHorizontalIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { flushSync } from "react-dom";
 
 import { Button } from "@/core/ui/primitives/button";
 import {
@@ -21,7 +22,7 @@ import { useReorder } from "./use-reorder";
  * A plain list of names typed in a form (a task's or a task template's stages, a stage preset's;
  * ROADMAP 6b.18), each row a 44 px drag handle, the name and a ⋯ menu with Move up / Move down
  * (the keyboard and screen-reader way, WCAG 2.5.7) and Remove. The order lives in the form until
- * it is saved. Adding a row stays the caller's ("Add stage" under the list).
+ * it is saved. `AddNameButton` under the list adds a row.
  */
 export function ReorderNameList({
   names,
@@ -68,6 +69,7 @@ export function ReorderNameList({
         >
           <DragHandle reorder={reorder} index={index} />
           <Input
+            data-name-list-input=""
             name={`${namePrefix}-${index}`}
             aria-label={itemLabel(index)}
             value={name}
@@ -109,5 +111,40 @@ export function ReorderNameList({
         </ReorderItem>
       ))}
     </ReorderList>
+  );
+}
+
+/**
+ * "Add stage" under a `ReorderNameList`, in the same `<fieldset>`: the new row, with the cursor in it (ARCHITECTURE
+ * §14.3 rule 5; owner, 27 Dec 2026). The row is drawn and focused inside the tap itself: an iPhone opens its
+ * keyboard for nothing later.
+ */
+export function AddNameButton({
+  onAdd,
+  disabled = false,
+  children,
+}: {
+  /** Adds an empty name at the list's end. */
+  onAdd: () => void;
+  disabled?: boolean;
+  children: string;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      className="h-11 self-start"
+      disabled={disabled}
+      onClick={(event) => {
+        // Read before the row is drawn: the last one the list takes takes this button away.
+        const group = event.currentTarget.closest("fieldset");
+        flushSync(onAdd);
+        const inputs = group?.querySelectorAll<HTMLInputElement>("[data-name-list-input]") ?? [];
+        inputs[inputs.length - 1]?.focus();
+      }}
+    >
+      <PlusIcon aria-hidden />
+      {children}
+    </Button>
   );
 }

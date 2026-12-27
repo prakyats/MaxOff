@@ -618,6 +618,29 @@ test.describe("a create whose reply is lost, as the Owner", () => {
     }
   });
 
+  test("New task: a Retry after the deadline has passed says so, in sight, and sends nothing", async ({
+    page,
+  }, info) => {
+    const sent = await loseFirstReply(page, "task", { saved: false });
+    await page.goto("/tasks");
+    await hydrated(page);
+    await page.getByRole("button", { name: "New task" }).click();
+    const dialog = page.locator('[data-slot="task-form-dialog"]');
+    await chooseTaskType(page, dialog, "Normal");
+    await dialog.getByLabel("Title").fill(named(info, "task too late"));
+    await addTaskPeople(page, dialog, [`Test Task Staff (${info.project.name})`]);
+    await dialog.getByLabel("Deadline").fill(addISTDays(todayIST(), 2));
+    await chooseClient(page, dialog);
+    await dialog.getByRole("button", { name: "Create task" }).click();
+    await expect(dialog.locator('[data-slot="action-failed"]')).toBeVisible();
+    await page.clock.setFixedTime(istInstant(addISTDays(todayIST(), 4), "12:00"));
+    await retryAfterLostReply(dialog);
+    const deadline = dialog.locator('[aria-invalid="true"]').first();
+    await expect(deadline).toBeInViewport();
+    await expect.poll(() => shows(deadline)).toBe(true);
+    expect(sent(), "it was sent once").toBe(1);
+  });
+
   test("New task: closed after a lost answer, it says it may be saved, also after Keep editing", async ({
     page,
   }, info) => {

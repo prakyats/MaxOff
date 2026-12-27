@@ -636,6 +636,43 @@ test.describe("drag to reorder stages before saving (6b.18)", () => {
     await serviceRest(`stage_presets?name=eq.${encodeURIComponent(name)}`, { method: "DELETE" });
   });
 
+  test("Add stage puts the cursor in the new stage, in a template's form and a preset's", async ({
+    page,
+  }, info) => {
+    const template = `Add stage template (${info.project.name})`;
+    const preset = `Add stage preset (${info.project.name})`;
+    await ownerTemplate(template, ["Stage 1"]);
+    await ownerPreset(preset, ["Stage 1"]);
+    const adds = async (dialog: Locator) => {
+      // Opening the form is no reason to bring a phone's keyboard up; the tap on Add stage is.
+      await expect(dialog.getByLabel("Stage 1", { exact: true })).not.toBeFocused();
+      for (const stage of ["Stage 2", "Stage 3"]) {
+        await dialog.getByRole("button", { name: "Add stage" }).click();
+        await expect(dialog.getByLabel(stage, { exact: true })).toBeFocused();
+        await expect(dialog.getByLabel(stage, { exact: true })).toBeInViewport({ ratio: 1 });
+        await page.keyboard.type(stage);
+      }
+      await expect
+        .poll(() => stageValues(dialog.locator('[data-slot$="-stage"]')))
+        .toEqual(["Stage 1", "Stage 2", "Stage 3"]);
+    };
+    await page.goto("/settings/templates#tasks");
+    await hydrated(page);
+    await adds(await editTemplate(page, template));
+    await page.goto("/settings");
+    await page.goto("/settings/templates#presets");
+    await hydrated(page);
+    await rowAction(
+      page,
+      page.locator('[data-slot="stage-preset"]', { hasText: preset }),
+      preset,
+      "Edit",
+    );
+    await adds(page.getByRole("dialog", { name: `Edit ${preset}` }));
+    await removeTemplatesNamed(template);
+    await serviceRest(`stage_presets?name=eq.${encodeURIComponent(preset)}`, { method: "DELETE" });
+  });
+
   test("the New task form's stages reorder before the task is made", async ({ page }, info) => {
     test.skip(info.project.name !== "desktop", "the same list as the template's, on a laptop");
     await page.goto("/tasks");

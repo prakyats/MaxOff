@@ -3,6 +3,7 @@ import { type Page, type TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import {
+  animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
   hydrated,
@@ -351,6 +352,38 @@ test.describe("the Owner", () => {
     await expect(page).toHaveURL(/\/clients$/);
     expect(await serviceSelect(`clients?id=eq.${spareId}&select=id`)).toEqual([]);
     await removeClientFixture(kept);
+  });
+
+  test("a long name in a window's button takes a second line, and Cancel stays in sight; a short one stays as it was", async ({
+    page,
+  }, info) => {
+    const boxes = async (name: string) => {
+      const id = await seedClient(name, USERS.admin.email);
+      await activateAsOwner(id);
+      await openClient(page, id, name);
+      await menu(page, name).click();
+      await page.getByRole("menuitem", { name: "Close" }).click();
+      const close = page.getByRole("alertdialog", { name: `Close ${name}?` });
+      const commit = close.getByRole("button", { name: `Close ${name}` });
+      const cancel = close.getByRole("button", { name: "Cancel" });
+      await expect(commit).toBeInViewport({ ratio: 1 });
+      await expect(cancel).toBeInViewport({ ratio: 1 });
+      await animationsSettled(page);
+      expect(await close.evaluate((window_) => window_.scrollWidth - window_.clientWidth)).toBe(0);
+      const [red, out, around] = await Promise.all(
+        [commit, cancel, close].map(async (one) => (await one.boundingBox())!),
+      );
+      expect(red!.x).toBeGreaterThanOrEqual(around!.x);
+      expect(red!.x + red!.width).toBeLessThanOrEqual(around!.x + around!.width);
+      return { red: red!, out: out! };
+    };
+    const long = await boxes(nameOf(info, "Harbour Dental and Orthodontic Care of Koramangala"));
+    if ((page.viewportSize()?.width ?? 0) < 768) return;
+    expect(long.red.height).toBeGreaterThan(long.out.height);
+    const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+    expect(middle(long.red)).toBeCloseTo(middle(long.out), 0);
+    const short = await boxes(`Kite ${info.project.name}`);
+    expect(short.red.height).toBe(short.out.height);
   });
 
   test("assigns an Admin and moves the client through its life, each confirmed by name", async ({

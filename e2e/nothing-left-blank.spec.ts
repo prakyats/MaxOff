@@ -112,10 +112,19 @@ test.describe("a new task's client, as the Owner", () => {
     // A stage without a name has no marked field of its own: its message comes into sight.
     await openMoreOptions(dialog);
     await dialog.getByRole("button", { name: "Add stage" }).click();
+    // Whoever adds a stage wants to name it: the cursor is in it, on a phone too (owner, 27 Dec 2026).
+    await expect(dialog.getByLabel("Stage 1", { exact: true })).toBeFocused();
+    await expect(dialog.getByLabel("Stage 1", { exact: true })).toBeInViewport({ ratio: 1 });
     await openMoreOptions(dialog);
     await dialog.getByLabel("Title").scrollIntoViewIfNeeded();
     await create.click();
-    await expect(dialog.getByText("Name each stage, or remove it.")).toBeInViewport();
+    const unnamed = dialog.getByText("Name each stage, or remove it.");
+    await expect(unnamed).toBeInViewport();
+    // More options closed again: the next Create opens it, and says so again.
+    await dialog.locator('[data-slot="task-more-options"] > summary').click();
+    await expect(unnamed).toBeHidden();
+    await create.click();
+    await expect(unnamed).toBeInViewport();
     await dialog.getByRole("button", { name: "Actions for Stage 1" }).click();
     await page.getByRole("menuitem", { name: "Remove stage" }).click();
     // "Keep editing" keeps the choice too.

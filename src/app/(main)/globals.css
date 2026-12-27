@@ -142,6 +142,8 @@
   --radius-control: var(--control-radius);
   --radius-button: var(--button-radius);
   --radius-button-sm: var(--button-radius-sm);
+  /* A button that may take two lines: on one it looks the same, on two the corners stay calm. */
+  --radius-button-lines: min(var(--button-radius), calc(var(--button-h) / 2));
   --radius-field: var(--field-radius);
   --radius-menu: var(--menu-radius);
   --radius-tile: var(--tile-radius);
