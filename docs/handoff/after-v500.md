@@ -10,8 +10,10 @@ The list with its reasons: `docs/IDEAS.md`, "For v5.0.1". The branch `v501-sampl
 
 1. **Long names in a window's button.** `MODAL_FOOTER` (`src/core/ui/primitives/modal-surface.ts`): from `md` up, every button but the way out
    (`:not([data-dismiss])`) gets `h-auto min-h-(--button-h) shrink py-1 whitespace-normal`. Then take the same classes off the button in
-   `deactivate-member-dialog.tsx`: one place. Check: buttons that aren't direct children of the footer; the smallest button height; the two-line button is very
-   round on a laptop (say so in the walk). Test: a long name in two windows at 1280, the button inside the window and Cancel in sight; a short one unmoved.
+   `deactivate-member-dialog.tsx`: one place. Check: buttons that aren't direct children of the footer; the smallest button height. The same buttons get
+   `rounded-[calc(var(--button-h)/2)]` (one line looks as before, two get calm corners) and the footer `md:items-center` (Cancel in the middle). A button
+   keeps room for its waiting words: "Marking done for <name>…" makes Mark done 70 px high where Deactivate is 50. Shorter waiting words without the name
+   would even that out; the advisor knows. Test: a long name in two windows at 1280, the button inside the window and Cancel in sight; a short one unmoved.
 2. **Mark done when nobody checks.** `task-done-dialog.tsx`, by `completes`: with files no hint; without, "Paste a link to the work, such as a Drive folder."
    Test both, and that a task somebody checks keeps its words.
 3. **One of them.** `leaving-list.tsx` "Choose who takes it" for one task; `client-handover.tsx` "Choose who runs it" for one client. `handover.spec.ts` lines
