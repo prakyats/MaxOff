@@ -12,8 +12,10 @@ The list with its reasons: `docs/IDEAS.md`, "For v5.0.1". The branch `v501-sampl
    (`:not([data-dismiss])`) gets `h-auto min-h-(--button-h) shrink py-1 whitespace-normal`. Then take the same classes off the button in
    `deactivate-member-dialog.tsx`: one place. Check: buttons that aren't direct children of the footer; the smallest button height. The same buttons get
    `rounded-[calc(var(--button-h)/2)]` (one line looks as before, two get calm corners) and the footer `md:items-center` (Cancel in the middle). A button
-   keeps room for its waiting words: "Marking done for <name>…" makes Mark done 70 px high where Deactivate is 50. Shorter waiting words without the name
-   would even that out; the advisor knows. Test: a long name in two windows at 1280, the button inside the window and Cancel in sight; a short one unmoved.
+   keeps room for its waiting words: "Marking done for <name>…" makes Mark done 70 px high where Deactivate is 50. So the waiting words lose
+   the name ("Marking done…", "Closing…"), if the owner says yes. **Then a short name's button gets narrower too** (some 43 px for "Close Kite Toys"): it was that
+   wide only for its waiting words. The full list is below; ARCHITECTURE §14.1's words on the working label and `working-label.ts` ("Deactivating Ravi…",
+   owner 2026-09-28) change with it. Test: a long name in two windows at 1280, the button inside the window and Cancel in sight; a short one unmoved.
 2. **Mark done when nobody checks.** `task-done-dialog.tsx`, by `completes`: with files no hint; without, "Paste a link to the work, such as a Drive folder."
    Test both, and that a task somebody checks keeps its words.
 3. **One of them.** `leaving-list.tsx` "Choose who takes it" for one task; `client-handover.tsx` "Choose who runs it" for one client. `handover.spec.ts` lines
@@ -30,6 +32,24 @@ The list with its reasons: `docs/IDEAS.md`, "For v5.0.1". The branch `v501-sampl
 
 Then: guide text where words changed (`src/modules/guide`; pictures are paused), `pnpm inventory`, RELEASE-NOTES, PROGRESS row, walk script, `pnpm check`,
 the latest `main` merged. A push needs the advisor's "push approved" for the exact sha.
+
+## Waiting words that carry a name (for 1)
+
+Written out: `task-done-dialog.tsx` (Marking done for …); `task-next-step.tsx` 151 and 172 (Noting for …, Starting for …: buttons on the page, not in a window).
+`month-close-sheets.tsx` says the month, never a name: leave it.
+
+Made by `workingLabel` from the button's own words, in `ConfirmDialog` and `ReasonDialog`:
+
+- `client-action-dialogs.tsx`: Close, Pause, Activate, Reactivate …; Run … yourself; Make … the Admin
+- `contact-record.tsx`: Make … primary; Archive …
+- `task-next-step.tsx` 330: Remove … as approver
+- `holidays-panel.tsx`, `stage-groups-editor.tsx`, `deliverables-editor.tsx`: Remove …
+- `list-manager.tsx`, `field-definitions-manager.tsx`, `deliverable-template-manager.tsx`: Archive …
+- `uploads-questions.tsx`: Stop link, tell … has its own words already ("Stopping the link…"). So have the task types, the task and project templates, the stage
+  presets and the devices.
+
+`workingLabel` also makes "Approving 3 days…" and "Marking ₹… paid…", where the rest is a count and not a name: those stay. So pass `pendingLabel` in the
+windows above; don't cut every label down to its verb. `action.test.ts` holds its examples.
 
 ## What cost time
 
