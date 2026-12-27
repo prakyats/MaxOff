@@ -1,7 +1,13 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 import { addISTDays, todayIST } from "../../src/core/time";
-import { chooseTaskType, closePeoplePicker, hydrated, openPeoplePicker } from "../helpers";
+import {
+  chooseClient,
+  chooseTaskType,
+  closePeoplePicker,
+  hydrated,
+  openPeoplePicker,
+} from "../helpers";
 import { test } from "./as-role";
 import { MARK, NOTE, PLACE, SENDER, TO_APPROVE, TO_SEND_BACK, TO_START } from "./owner-uploads";
 import {
@@ -193,6 +199,7 @@ test.describe("as the Owner, on a laptop", () => {
         .getByRole("checkbox")
         .check();
       await closePeoplePicker(page);
+      await chooseClient(page, form);
       await press(info, form.getByRole("button", { name: "Create task" }));
       await onTask(page);
       await expect(status(page)).toHaveText("To do");

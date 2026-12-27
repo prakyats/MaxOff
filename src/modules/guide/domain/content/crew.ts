@@ -719,6 +719,10 @@ export const CREW_GUIDE: Guide = {
               kind: "note",
               text: "Noting is not finishing. Every assignee notes the task, but only the primary owner marks it done.",
             },
+            {
+              kind: "text",
+              text: "When somebody leaves, their tasks can come to you in one alert, such as “3 tasks were handed to you”. Open each one and tap Task Noted, also on a task you were on before.",
+            },
           ],
           link: { href: "/tasks", label: "Open Tasks" },
           keywords: ["acknowledge", "seen", "accept", "start", "begin", "noted"],
@@ -763,6 +767,7 @@ export const CREW_GUIDE: Guide = {
                   text: "Add a note (highlighted) if you like: anything the reviewer should know. On a task that takes no files, the note can carry a link to the work (a Drive folder, for example).",
                   shot: "staff/mark-done",
                 },
+                'If stages are left, the window says how many ("2 stages not ticked"). Tick them first if they are done; you can also send it as it is.',
                 'If the task is overdue, answer "Why is it late?". It is required.',
                 "Send it.",
               ],

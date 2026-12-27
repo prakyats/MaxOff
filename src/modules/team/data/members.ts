@@ -1,6 +1,9 @@
 import "server-only";
 
+import { z } from "zod";
+
 import { createServerSupabase } from "@/core/db/server";
+import { daysLabel } from "@/modules/leave";
 import { createServiceSupabase } from "@/core/db/service";
 import { captureMessage } from "@/core/observability/capture";
 import { AppError } from "@/core/errors";
@@ -14,6 +17,7 @@ import type {
   OwnFreelancer,
   TeamMember,
 } from "../domain/members";
+import type { LeavingData, Moved, TaskMove } from "../domain/leaving";
 
 /**
  * The team repository: every database and Auth-admin call of the module (CLAUDE.md rule 3).
@@ -384,6 +388,122 @@ export async function rpcDeactivate(memberId: string, reason: string | null): Pr
   });
   if (error) throw error;
   return data;
+}
+
+/** `member_leaving()`'s answer, checked as it arrives. */
+const leavingAnswer = z.object({
+  tasks: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      due_at: z.string(),
+      event_date: z.string().nullable(),
+      event_start_at: z.string().nullable(),
+      event_end_at: z.string().nullable(),
+      client_id: z.string().nullable(),
+      client: z.string().nullable(),
+      handed_in: z.boolean(),
+      held: z.boolean(),
+      leads: z.boolean(),
+      others: z.array(z.string()),
+    }),
+  ),
+  people: z.array(z.object({ id: z.string(), name: z.string(), owner: z.boolean() })),
+  busy: z.array(
+    z.object({
+      task_id: z.string(),
+      member_id: z.string(),
+      leave: z.string().nullable(),
+      start_at: z.string().nullable(),
+      end_at: z.string().nullable(),
+    }),
+  ),
+  checks: z.number(),
+  days: z.number(),
+  days_from: z.string().nullable(),
+  leave_requests: z.number(),
+  leaving_early: z.number(),
+  left_early: z.number(),
+  notes: z.number(),
+  claims: z.number(),
+  claims_to_pay: z.number(),
+  comp_leave: z.array(z.object({ days: z.number(), use_by: z.string() })),
+  leave_ahead: z.array(z.object({ from: z.string(), to: z.string() })),
+  today: z.enum(["started", "not_started", "leave"]).nullable(),
+  started_at: z.string().nullable(),
+});
+
+/** What is open for a person (`member_leaving`; the Owner only, counts and no amounts). */
+export async function rpcLeaving(memberId: string): Promise<LeavingData> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("member_leaving", { member_id: memberId });
+  if (error) throw error;
+  const answer = leavingAnswer.parse(data);
+  return {
+    tasks: answer.tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      dueAt: task.due_at,
+      event: task.event_date
+        ? { date: task.event_date, startAt: task.event_start_at, endAt: task.event_end_at }
+        : null,
+      clientId: task.client_id,
+      client: task.client,
+      handedIn: task.handed_in,
+      held: task.held,
+      leads: task.leads,
+      others: task.others,
+    })),
+    people: answer.people,
+    busy: answer.busy.map((one) => ({
+      taskId: one.task_id,
+      memberId: one.member_id,
+      leave: one.leave,
+      startAt: one.start_at,
+      endAt: one.end_at,
+    })),
+    checks: answer.checks,
+    days: answer.days,
+    daysFrom: answer.days_from,
+    leaveRequests: answer.leave_requests,
+    leavingEarly: answer.leaving_early,
+    leftEarly: answer.left_early,
+    notes: answer.notes,
+    claims: answer.claims,
+    claimsToPay: answer.claims_to_pay,
+    compLeave: answer.comp_leave.map((one) => ({ days: daysLabel(one.days), useBy: one.use_by })),
+    leaveAhead: answer.leave_ahead,
+    today: answer.today,
+    startedAt: answer.started_at,
+  };
+}
+
+/** Moves everything and deactivates, in one transaction (`member_leave`). */
+export async function rpcLeave(
+  memberId: string,
+  reason: string | null,
+  moves: {
+    clients: readonly { clientId: string; adminId: string }[];
+    freelancers: readonly { memberId: string; coordinatorId: string }[];
+    tasks: readonly TaskMove[];
+  },
+): Promise<Moved> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("member_leave", {
+    member_id: memberId,
+    ...(reason ? { reason } : {}),
+    client_moves: moves.clients.map((move) => ({
+      client_id: move.clientId,
+      admin_id: move.adminId,
+    })),
+    freelancer_moves: moves.freelancers.map((move) => ({
+      member_id: move.memberId,
+      coordinator_id: move.coordinatorId,
+    })),
+    task_moves: moves.tasks.map((move) => ({ task_id: move.taskId, member_id: move.memberId })),
+  });
+  if (error) throw error;
+  return z.object({ clients: z.number(), freelancers: z.number(), tasks: z.number() }).parse(data);
 }
 
 export async function rpcResetTwoStep(memberId: string): Promise<void> {

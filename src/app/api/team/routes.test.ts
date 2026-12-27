@@ -5,6 +5,7 @@ const reads = vi.hoisted(() => ({
   readClientHandover: vi.fn(),
   readCoordinatorChoices: vi.fn(),
   readFreelancerHandover: vi.fn(),
+  readLeaving: vi.fn(),
   readOpenTaskCount: vi.fn(),
 }));
 
@@ -19,6 +20,7 @@ vi.mock("@/modules/team", () => ({
   readClientHandover: reads.readClientHandover,
   readCoordinatorChoices: reads.readCoordinatorChoices,
   readFreelancerHandover: reads.readFreelancerHandover,
+  readLeaving: reads.readLeaving,
   readOpenTaskCount: reads.readOpenTaskCount,
 }));
 
@@ -27,6 +29,7 @@ import { AppError } from "@/core/errors";
 import { GET as clientHandover } from "./client-handover/route";
 import { GET as coordinatorChoices } from "./coordinator-choices/route";
 import { GET as freelancerHandover } from "./freelancer-handover/route";
+import { GET as leaving } from "./leaving/route";
 import { GET as openTaskCount } from "./open-task-count/route";
 
 const ORIGIN = "https://app.example";
@@ -35,6 +38,7 @@ const ROUTES = [
   { path: "client-handover", get: clientHandover, read: reads.readClientHandover },
   { path: "coordinator-choices", get: coordinatorChoices, read: reads.readCoordinatorChoices },
   { path: "freelancer-handover", get: freelancerHandover, read: reads.readFreelancerHandover },
+  { path: "leaving", get: leaving, read: reads.readLeaving },
   { path: "open-task-count", get: openTaskCount, read: reads.readOpenTaskCount },
 ];
 

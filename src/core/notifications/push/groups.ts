@@ -25,6 +25,7 @@ export type NotifyGroup = (typeof NOTIFY_GROUPS)[number];
 const GROUP_OF_KIND: Readonly<Record<string, NotifyGroup>> = {
   // A task's own life, for the people on it.
   task_assigned: "tasks",
+  tasks_handed_over: "tasks",
   task_unassigned: "tasks",
   task_changed: "tasks",
   task_comment: "tasks",

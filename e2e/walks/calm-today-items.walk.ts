@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { todayIST } from "../../src/core/time";
 import {
+  chooseClient,
   chooseTaskType,
   expectSettled,
   hydrated,
@@ -102,6 +103,7 @@ test("the Owner's task due today for the test Crew member", async ({ page }) => 
     const form = await newTask(page, type!.name, HANDED_IN, [await firstOf(api, "staff")]);
     await form.getByLabel("Deadline").fill(todayIST());
     await form.getByLabel("Time (IST)").fill("18:00");
+    await chooseClient(page, form);
     await create(form);
   }
   expect((await api<WalkTask[]>(taskPath(HANDED_IN))).length, "the task is there").toBe(1);

@@ -9,6 +9,7 @@ import {
   draftEventWindow,
   draftFromTask,
   chosenType,
+  clientMissing,
   draftOnDate,
   emptyDraft,
   eventDeadline,
@@ -111,6 +112,19 @@ describe("the task dialog's draft (4.3)", () => {
     // An edit may move the deadline anywhere (kickoff 4 decision 4).
     expect(validateDraft(past, NORMAL, { creating: false, now: NOW }).dueDate).toBeUndefined();
     expect(validateDraft(filled(), NORMAL, { creating: true, now: NOW })).toEqual({});
+  });
+
+  it("asks a new task for a client, or No client on purpose", () => {
+    const making = { creating: true, now: NOW, offered: ["sharma", "kite"] };
+    const asks = { clientId: "Choose a client, or No client." };
+    expect(validateDraft(filled(), NORMAL, making)).toEqual(asks);
+    expect(validateDraft({ ...filled(), clientId: "kite" }, NORMAL, making)).toEqual({});
+    expect(validateDraft({ ...filled(), noClient: true }, NORMAL, making)).toEqual({});
+    // A suggestion's client that closed since isn't on offer: asked again.
+    expect(validateDraft({ ...filled(), clientId: "closed" }, NORMAL, making)).toEqual(asks);
+    // An Admin who runs no client, and an edit, are never asked.
+    expect(clientMissing(filled(), { creating: true, offered: [] })).toBe(false);
+    expect(clientMissing(filled(), { creating: false, offered: ["kite"] })).toBe(false);
   });
 
   it("says to check the year beside the date it is about (v7.5)", () => {

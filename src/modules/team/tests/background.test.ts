@@ -2,14 +2,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Clients from "@/modules/clients";
 
-const { assertPermission, listMembers, listCurrentCoordinators, listClientsRunBy, countOpen } =
-  vi.hoisted(() => ({
-    assertPermission: vi.fn(),
-    listMembers: vi.fn(),
-    listCurrentCoordinators: vi.fn(),
-    listClientsRunBy: vi.fn(),
-    countOpen: vi.fn(),
-  }));
+const {
+  assertPermission,
+  listMembers,
+  listCurrentCoordinators,
+  listClientsRunBy,
+  countOpen,
+  rpcLeaving,
+} = vi.hoisted(() => ({
+  assertPermission: vi.fn(),
+  listMembers: vi.fn(),
+  listCurrentCoordinators: vi.fn(),
+  listClientsRunBy: vi.fn(),
+  countOpen: vi.fn(),
+  rpcLeaving: vi.fn(),
+}));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/core/permissions/server", () => ({ assertPermission }));
@@ -18,17 +25,19 @@ vi.mock("@/modules/clients", async () => {
   const actual = await vi.importActual<typeof Clients>("@/modules/clients");
   return {
     listClientsRunBy,
+    CLIENT_STATE_LABELS: actual.CLIENT_STATE_LABELS,
     clientAssignees: actual.clientAssignees,
     assigneeLabel: actual.assigneeLabel,
   };
 });
 vi.mock("@/modules/tasks", () => ({ countOpenAssignments: countOpen }));
-vi.mock("../data/members", () => ({ listMembers, listCurrentCoordinators }));
+vi.mock("../data/members", () => ({ listMembers, listCurrentCoordinators, rpcLeaving }));
 
 import {
   readClientHandover,
   readCoordinatorChoices,
   readFreelancerHandover,
+  readLeaving,
   readOpenTaskCount,
 } from "../actions/background";
 
@@ -59,13 +68,19 @@ describe("team background reads", () => {
       member(ID.free, "Kiran", "staff", "freelancer"),
     ]);
     listCurrentCoordinators.mockResolvedValue({ [ID.free]: ID.staff });
-    listClientsRunBy.mockResolvedValue([{ id: "c1", name: "Studio" }]);
+    listClientsRunBy.mockResolvedValue([
+      { id: "c1", name: "Studio", state: "active" },
+      { id: "c2", name: "Kite", state: "paused" },
+    ]);
     countOpen.mockResolvedValue(3);
   });
 
   it("the client handover: the Admin's clients, the Owner, then every other active Admin", async () => {
     expect(await readClientHandover({ memberId: ID.admin })).toEqual({
-      clients: [{ id: "c1", name: "Studio" }],
+      clients: [
+        { id: "c1", name: "Studio", state: null },
+        { id: "c2", name: "Kite", state: "Paused" },
+      ],
       admins: [
         { id: ID.owner, name: "Prishit (Owner)" },
         { id: ID.other, name: "Asha" },
@@ -96,6 +111,13 @@ describe("team background reads", () => {
     });
   });
 
+  it("what somebody who leaves has open: one read, for the Owner", async () => {
+    rpcLeaving.mockResolvedValue({ tasks: [] });
+    expect(await readLeaving({ memberId: ID.staff })).toEqual({ tasks: [] });
+    expect(assertPermission).toHaveBeenCalledWith("team.manage");
+    expect(rpcLeaving).toHaveBeenCalledWith(ID.staff);
+  });
+
   it("the open task count", async () => {
     expect(await readOpenTaskCount({ memberId: ID.free })).toEqual({ openTasks: 3 });
     expect(countOpen).toHaveBeenCalledWith(ID.free);
@@ -106,6 +128,7 @@ describe("team background reads", () => {
       readClientHandover,
       readCoordinatorChoices,
       readFreelancerHandover,
+      readLeaving,
       readOpenTaskCount,
     ]) {
       await expect(read({ memberId: "x" })).rejects.toMatchObject({ name: "ZodError" });

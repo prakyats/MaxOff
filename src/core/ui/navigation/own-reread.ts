@@ -4,10 +4,14 @@ import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 
 import { signedOutShown } from "@/core/ui/connection/app-updated";
+import { frameCanBeRead } from "@/core/ui/connection/frame";
 import { anySendWaiting } from "@/core/ui/delayed-sends";
 import { anyEditDirty } from "@/core/ui/edit/edit-guard";
 import { openFormHoldsWords } from "@/core/ui/edit/typed-words";
 import { rereadPage, tellIfUpdated } from "@/core/upload/sending";
+import { systemClock } from "@/core/time/clock";
+
+import { pageFreshness } from "./history-freshness";
 
 /**
  * **The one way MaxOff reads the open screen again by itself** (the owner's walk, 24 Dec 2026): on a return, a
@@ -22,13 +26,22 @@ import { rereadPage, tellIfUpdated } from "@/core/upload/sending";
  * `maxoff/own-reread` (lint) refuses a bare `router.refresh()` in an effect, a timer or a listener. One that
  * follows a person's own saved change stays `router.refresh()`: MaxOff has just answered.
  */
-type Owed = { refresh: () => void; page: string; overForms: boolean; everywhere: boolean };
+type Owed = {
+  refresh: () => void;
+  page: string;
+  overForms: boolean;
+  everywhere: boolean;
+  afterFailure: boolean;
+  since: number;
+};
 
 type Options = {
   /** Also under an open form with typed words, and while the page is hidden: what others change. */
   overForms?: boolean;
   /** It is for the frame around the pages (the bell, the badges), which a move doesn't draw again: a move holds it for a moment, and it is made on the page the person lands on. */
   everywhere?: boolean;
+  /** It follows something that failed, maybe with the whole database: the frame is asked for first (`frameCanBeRead`), and a bad answer is no answer. */
+  afterFailure?: boolean;
 };
 
 let owed: Owed | null = null;
@@ -61,6 +74,8 @@ export function rereadByItself(refresh: () => void, options: Options = {}): void
     page: location.pathname,
     overForms: (options.overForms || owed?.overForms) ?? false,
     everywhere: (options.everywhere || owed?.everywhere) ?? false,
+    afterFailure: (options.afterFailure || owed?.afterFailure) ?? false,
+    since: systemClock().getTime(),
   };
   wait = 0;
   looked = false;
@@ -87,6 +102,9 @@ function soon(): void {
   void pay();
 }
 
+const readSince = ({ since }: Owed) =>
+  pageFreshness(since).drawnAt(location.pathname + location.search) > since;
+
 function heldBack({ overForms }: Owed): boolean {
   return (
     anySendWaiting() ||
@@ -105,6 +123,8 @@ async function pay(): Promise<void> {
     if (!owed.everywhere) return settle();
     owed.page = location.pathname;
   }
+  // Read since, by whatever else: nothing is owed for the page itself.
+  if (!owed.everywhere && readSince(owed)) return settle();
   // Coming back, or `online`, calls it then. What others change comes in behind another window too, so it
   // stands under "New" on the return.
   if (!navigator.onLine || (document.visibilityState !== "visible" && !owed.overForms)) return;
@@ -120,7 +140,7 @@ async function pay(): Promise<void> {
   const { page } = owed;
   const mine = round;
   let held = false;
-  const answer = await rereadPage(() => {
+  const read = () => {
     if (!owed) return;
     // Looked at once more: the answer took its time.
     held = heldBack(owed);
@@ -129,7 +149,9 @@ async function pay(): Promise<void> {
     const { refresh } = owed;
     settle();
     refresh();
-  });
+  };
+  const answer =
+    owed.afterFailure && !(await frameCanBeRead()) ? "no-answer" : await rereadPage(read);
   if (mine === round) asks -= 1;
   // Paid by another; or one from before the last return gave up, which says nothing about now.
   if (!owed || (mine !== round && answer === "no-answer")) return;

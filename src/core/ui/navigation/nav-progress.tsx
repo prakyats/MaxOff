@@ -203,6 +203,7 @@ export function NavProgress() {
     // address (an overlay closing) is told apart.
     let shown = here();
     const showing = (address: string) => {
+      if (address !== shown) freshness.left(shown, now());
       shown = address;
       noteShownAddress(address);
     };

@@ -72,6 +72,8 @@ select ok(not has_schema_privilege('anon', 'app', 'usage'), 'anon may not use ap
 -- functions call (they run as the owner and need no grant). The API role must NOT hold them.
 create temporary table app_internal (name text primary key);
 insert into app_internal values
+  -- Leaving list: who may still check a task.
+  ('is_active_admin'), ('leaving_busy'),
   ('attendance_event'), ('attendance_apply_leave'), ('attendance_release_leave'),
   ('leave_covering'), ('leave_overlaps'),
   -- 2.2
@@ -302,7 +304,7 @@ select is(
   0::bigint,
   'the internal helpers: service_role only, never the API role');
 select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace
-             and p.proname in (select name from app_internal)), 269::bigint,
+             and p.proname in (select name from app_internal)), 271::bigint,
   'the internal helper list matches what exists');
 select cmp_ok((select count(*) from pg_proc where pronamespace = 'app'::regnamespace), '>=', 4::bigint,
   'the grant check saw the app functions');

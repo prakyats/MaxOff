@@ -459,11 +459,13 @@ export async function listClientActivity(
 }
 
 /** The clients a member runs, any state, by name: what moves before a demotion (phase 3 review). */
-export async function listClientsRunBy(adminId: string): Promise<{ id: string; name: string }[]> {
+export async function listClientsRunBy(
+  adminId: string,
+): Promise<{ id: string; name: string; state: ClientState }[]> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("clients")
-    .select("id, name")
+    .select("id, name, state")
     .eq("admin_id", adminId)
     .order("name", { ascending: true });
   if (error) throw error;

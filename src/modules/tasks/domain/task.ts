@@ -172,14 +172,20 @@ export function joinNames(names: readonly string[]): string {
  * Where a task stands while nothing waits for the viewer, in as few words as it takes (the final
  * task page, owner 22 Dec 2026): "Rohan marks it done", "Waiting for Sneha to note it", "Back with
  * Rohan". The state is the chip's own word, so it isn't said again, and a finished task says
- * nothing. `nameOf` answers "you" for the viewer.
+ * nothing. `nameOf` answers "you" for the viewer. When whoever leads it has left nobody can mark it done, so that
+ * is what the Owner and Admins read (the leaving list, 26 Dec 2026).
  */
 export function standingLine(
   task: Pick<Task, "state" | "approvingAdminId" | "primaryOwnerId">,
   assignees: readonly TaskAssignee[],
   nameOf: (id: string) => string,
+  /** Whoever leads it has left, for a reader who may know it; `choose`: they can give it a new lead. */
+  leadLeft: "choose" | "say" | null = null,
 ): string | null {
   const primary = nameOf(task.primaryOwnerId);
+  if (leadLeft && WORK_STATES.includes(task.state)) {
+    return `${capitalise(primary)} has left.${leadLeft === "choose" ? " Choose who leads it." : ""}`;
+  }
   switch (task.state) {
     case "todo":
     case "in_progress": {

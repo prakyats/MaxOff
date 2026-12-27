@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { addISTDays, todayIST } from "../../src/core/time";
 import {
   answerStartPrompt,
+  chooseClient,
   chooseTaskType,
   closePeoplePicker,
   hideAndShow,
@@ -113,6 +114,7 @@ test("a new thing whose answer is lost: Retry finds the first one, and there is 
   await closePeoplePicker(page);
   await dialog.getByLabel("Deadline").fill(addISTDays(todayIST(), 21));
   const sent = await loseTheNextAnswer(page);
+  await chooseClient(page, dialog);
   await press(dialog.getByRole("button", { name: "Create task" }), project);
   await mayBeSaved(dialog, project);
   // This form is drawn anew after "Keep editing", with its words and its key: its own button sends it again.

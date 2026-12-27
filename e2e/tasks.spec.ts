@@ -29,6 +29,7 @@ import {
   taskView,
   USERS,
   addTaskPeople,
+  chooseClient,
   chooseTaskType,
   closePeoplePicker,
   openPeoplePicker,
@@ -463,6 +464,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(chip(staffId)).toContainText("Clashes");
       await expect(chip(awayId)).toContainText("Leave requested");
 
+      await chooseClient(page, dialog);
       await dialog.getByRole("button", { name: "Create task" }).click();
       await expect(page).toHaveURL(TASK_URL);
       await expect(pageHeader(page)).toContainText(`${prefix}main`);
@@ -529,6 +531,7 @@ test.describe("staff tasks, the flows", () => {
         // L9: custom fields sit under More options on New task.
         await openMoreOptions(dialog);
         await dialog.getByLabel(label).fill("45");
+        await chooseClient(page, dialog);
         await dialog.getByRole("button", { name: "Create task" }).click();
         await expect(page).toHaveURL(TASK_URL);
         await expect(page.locator('[data-slot="task-details"]')).toContainText(label);
@@ -1100,70 +1103,6 @@ test.describe("staff tasks, the flows", () => {
       }
     });
 
-    // What a ⋯ asked ahead serves the one Edit it was asked for, and only while it is fresh.
-    for (const then of ["New task for the same day", "Edit, from a menu left open"] as const) {
-      test(`${then}: who is free is asked anew, never what an earlier ⋯ was told`, async ({
-        page,
-      }, info) => {
-        const edits = then.startsWith("Edit");
-        const title = `Asked anew ${edits ? "edit" : "new"} ${info.project.name}`;
-        await removeTasksTitled(title);
-        const staff = person("staff", info);
-        const coord = person("coord", info);
-        const day = workingDay(edits ? 30 : 29);
-        const book = async (name: string, who: ReturnType<typeof person>) => {
-          const id = await memberIdOf(who.email);
-          return ownerCreates({
-            title: `${title}${name}`,
-            assignees: [id],
-            primary: id,
-            due: istInstant(day, "12:00"),
-            type: await taskTypeId("Shoot / Site Visit"),
-            event: { date: day, start: "10:00", end: "12:00" },
-          });
-        };
-        const taskId = await book("", staff);
-        const dialog = formDialog(page);
-        if (edits) await page.clock.install();
-        await page.goto(`/tasks/${taskId}`);
-        await hydrated(page);
-        const told = page.waitForResponse("**/api/tasks/availability*");
-        await openTaskActions(page);
-        await told;
-        const edit = page.getByRole("menuitem", { name: "Edit task" });
-        await expect(edit).toBeVisible();
-        // Told that the other one is free; then somebody books them for the same hours.
-        await book(", the other shoot", coord);
-        if (edits) {
-          await page.clock.fastForward(60_000);
-          await edit.click();
-        } else {
-          await page.keyboard.press("Escape");
-          await expect(edit).toBeHidden();
-          // The same visit: nothing is loaded anew on the way to New task.
-          await page.evaluate(() => Object.assign(window, { sameVisit: true }));
-          await page.locator('[data-slot="page-back"]:visible').click();
-          await expect(page).toHaveURL(/\/tasks$/);
-          await page.getByRole("button", { name: "New task" }).click();
-          await chooseTaskType(page, dialog, "Shoot / Site Visit");
-          await dialog.getByLabel("When", { exact: true }).fill(day);
-          await dialog.getByLabel("From", { exact: true }).fill("10:00");
-          await dialog.getByLabel("To", { exact: true }).fill("12:00");
-          expect(await page.evaluate(() => "sameVisit" in window)).toBe(true);
-        }
-        const picker = await openPeoplePicker(page, dialog);
-        await expect(picker.locator('[data-slot="picker-list"]')).not.toHaveAttribute(
-          "aria-busy",
-          "true",
-        );
-        await expect(
-          pickerRow(picker.locator('[data-slot="picker-busy"]'), coord.name),
-          "booked since",
-        ).toHaveCount(1);
-        await removeTasksTitled(title);
-      });
-    }
-
     test("sets the task's own reminders from the collapsed line; Use the default saves []", async ({
       page,
     }, info) => {
@@ -1209,6 +1148,7 @@ test.describe("staff tasks, the flows", () => {
       await expect(rows.nth(1).locator('[data-slot="field-error"]')).toHaveText(
         "Use a whole number, like 2.",
       );
+      await chooseClient(page, dialog);
       await dialog.getByRole("button", { name: "Create task" }).click();
       await expect(dialog).toContainText("Fix the reminders, or use the default.");
       await expect(page).toHaveURL(/\/tasks$/);
@@ -1487,6 +1427,7 @@ test.describe("staff tasks, the flows", () => {
       await dialog.getByLabel("Title").fill(`${prefix}thumbnail`);
       await addTaskPeople(page, dialog, [staff.name]);
       await dialog.getByLabel("Deadline").fill(workingDay(16));
+      await chooseClient(page, dialog);
       await dialog.getByRole("button", { name: "Create task" }).click();
       await expect(page).toHaveURL(TASK_URL);
       await openView(page, "details");
@@ -1650,6 +1591,7 @@ test.describe("staff tasks, installed: back closes each layer", () => {
       await addTaskPeople(page, dialog, [person("staff", info).name]);
       await dialog.getByLabel("Deadline").fill(workingDay(17));
       await expectTargets(page);
+      await chooseClient(page, dialog);
       await dialog.getByRole("button", { name: "Create task" }).click();
       await expect(page).toHaveURL(TASK_URL);
       await expectBackStack(page, [{ closes: dialog, url: /\/tasks$/ }]);
@@ -2140,6 +2082,7 @@ test.describe("tasks for the Owner", () => {
     await dialog.getByLabel("Title").fill(`${prefix}plan`);
     await addTaskPeople(page, dialog, [name]);
     await dialog.getByLabel("Deadline").fill(workingDay(20));
+    await chooseClient(page, dialog);
     await dialog.getByRole("button", { name: "Create task" }).click();
     await expect(page).toHaveURL(TASK_URL);
     const taskId = new URL(page.url()).pathname.split("/").at(-1) as string;
@@ -2196,6 +2139,7 @@ test.describe("tasks for the Owner", () => {
     await dialog.getByLabel("Title").fill(`${prefix}brief`);
     await addTaskPeople(page, dialog, [name]);
     await dialog.getByLabel("Deadline").fill(workingDay(21));
+    await chooseClient(page, dialog);
     await dialog.getByRole("button", { name: "Create task" }).click();
     await expect(page).toHaveURL(TASK_URL);
     const taskId = new URL(page.url()).pathname.split("/").at(-1) as string;

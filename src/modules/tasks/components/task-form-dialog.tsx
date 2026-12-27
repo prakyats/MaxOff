@@ -61,6 +61,7 @@ import { Skeleton } from "@/core/ui/primitives/skeleton";
 import { ReorderNameList } from "@/core/ui/reorder/name-list";
 import { Textarea } from "@/core/ui/primitives/textarea";
 import { describeError } from "@/core/ui/toast";
+import { isTextField } from "@/core/ui/viewport/keyboard-lift";
 import { showInLayer } from "@/core/ui/viewport/show-in-layer";
 import { useIsDesktop } from "@/core/ui/viewport/use-desktop";
 import { toast } from "sonner";
@@ -71,6 +72,7 @@ import {
   addAssignee,
   assignmentChange,
   chosenType,
+  clientMissing,
   deadlineError,
   type DraftErrors,
   draftChanges,
@@ -149,6 +151,8 @@ export type TaskFormSetup = {
   types: TaskType[];
   /** Active Admins, Staff and freelancers, and the Owner (6b.2, owner 2026-10-07). */
   people: AssignablePerson[];
+  /** Who is on the task being edited and has left: named on their chip, never offered. */
+  leftNames?: Record<string, string>;
   /** The Owner: every client not closed; an Admin: their own (kickoff 4 decision 2). */
   clients: ClientOption[];
   /** The Owner's approver choices: every active Admin (kickoff 4 decision 3). */
@@ -255,6 +259,7 @@ export function TaskFormDialog({
         ...emptyDraft(),
         title: mode.request.title,
         description: mode.request.details ?? "",
+        // Suggested without one, it starts empty: the Crew's field stands on "No client" by itself.
         clientId: mode.request.clientId ?? "",
         approverId: mode.request.approverId ?? "",
       };
@@ -630,6 +635,22 @@ function TaskForm({
     [pickerPeople],
   );
 
+  // A refused Create or Save brings the first field that is wrong into sight, with the focus on it; on touch
+  // never on one that is typed in, which would throw the keyboard up (§14.3 rule 5).
+  const form = useRef<HTMLFormElement>(null);
+  const toWrong = useRef(false);
+  useEffect(() => {
+    if (!toWrong.current) return;
+    toWrong.current = false;
+    const wrong = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? null;
+    // A message with no marked control of its own (a stage without a name): the message itself.
+    if (!wrong)
+      return showInLayer(form.current?.querySelector('[data-slot="field-error"]') ?? null);
+    if (onLaptop() || !isTextField(wrong)) wrong.focus({ preventScroll: true });
+    // Its label and its message with it.
+    wrong.parentElement?.scrollIntoView({ block: "center" });
+  }, [errors]);
+
   const titleInput = useRef<HTMLInputElement>(null);
   /** Set by the choice of the first type, read as the list of types closes. */
   const toTitle = useRef(false);
@@ -673,6 +694,8 @@ function TaskForm({
   const types = loaded.types.filter((option) => !option.archived || option.id === draft.taskTypeId);
   // A suggestion's client may have closed since (a label is Active or Paused, decision 22).
   const clientOffered = draft.clientId === "" || clients.some((c) => c.id === draft.clientId);
+  const offered = clients.map((client) => client.id);
+  const noClientYet = clientMissing(draft, { creating, offered });
   const templates = creating ? loaded.templates : [];
   const definitions = loaded.definitions.filter(
     (definition) => definition.taskTypeId === null || definition.taskTypeId === type?.id,
@@ -725,13 +748,13 @@ function TaskForm({
 
   function pickClient(value: string) {
     const clientId = value === NO_CLIENT ? "" : value;
-    const patch: Partial<TaskDraft> = { clientId };
+    const patch: Partial<TaskDraft> = { clientId, noClient: clientId === "" };
     // Kickoff 4 decision 3: a label pre-selects that client's Admin for the Owner.
     if (loaded?.isOwner && creating) {
       const admin = clients.find((client) => client.id === clientId)?.adminId ?? null;
       if (admin && loaded.admins.some((option) => option.id === admin)) patch.approverId = admin;
     }
-    update(patch);
+    update(patch, ["clientId"]);
   }
 
   function togglePerson(memberId: string, on: boolean) {
@@ -752,7 +775,8 @@ function TaskForm({
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!loaded) return;
-    const found = validateDraft(draft, type, { creating, now: systemClock() });
+    const found = validateDraft(draft, type, { creating, now: systemClock(), offered });
+    toWrong.current = Object.keys(found).length > 0;
     setErrors(found);
     setCustomErrors({});
     if (!type || Object.keys(found).length > 0 || savingWaits) return;
@@ -761,7 +785,7 @@ function TaskForm({
 
   async function send() {
     if (!loaded || !type) return;
-    const found = validateDraft(draft, type, { creating, now: systemClock() });
+    const found = validateDraft(draft, type, { creating, now: systemClock(), offered });
     if (Object.keys(found).length > 0 || savingWaits) {
       setErrors(found);
       return;
@@ -847,6 +871,7 @@ function TaskForm({
         if (target && messages[0]) mapped[target] = messages[0];
       }
     }
+    toWrong.current = Object.keys(mapped).length + Object.keys(custom).length > 0;
     setErrors(mapped);
     setCustomErrors(custom);
     if (Object.keys(mapped).length === 0 && Object.keys(custom).length === 0) setFormError(error);
@@ -872,7 +897,7 @@ function TaskForm({
       Boolean(errors[key]),
     );
 
-  const nameOf = (id: string) => people.get(id)?.name ?? "Someone";
+  const nameOf = (id: string) => people.get(id)?.name ?? loaded.leftNames?.[id] ?? "Someone";
   const chosenNames = draft.assigneeIds.map(nameOf);
   const primaryName = draft.primaryOwnerId ? nameOf(draft.primaryOwnerId) : null;
   const subtitle = type
@@ -1010,16 +1035,16 @@ function TaskForm({
     <FormField
       label="Client (label)"
       hint={`${ROLE_LABELS.staff} see only the client's name and brand basics.`}
+      error={errors.clientId}
       className="min-w-0"
     >
       {(control) => (
-        <Select value={(clientOffered && draft.clientId) || NO_CLIENT} onValueChange={pickClient}>
-          <SelectTrigger
-            id={control.id}
-            className="w-full"
-            aria-describedby={control["aria-describedby"]}
-          >
-            <SelectValue />
+        <Select
+          value={(clientOffered && draft.clientId) || (noClientYet ? "" : NO_CLIENT)}
+          onValueChange={pickClient}
+        >
+          <SelectTrigger {...control} className="w-full" data-field="task-client">
+            <SelectValue placeholder="Choose a client" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={NO_CLIENT}>No client</SelectItem>
@@ -1036,6 +1061,7 @@ function TaskForm({
 
   return (
     <form
+      ref={form}
       onSubmit={submit}
       noValidate
       className="flex min-w-0 flex-col gap-4"
@@ -1238,6 +1264,14 @@ function TaskForm({
                       className="border-control-border flex max-w-full min-w-0 items-center gap-1.5 rounded-full border py-0.5 pr-0.5 pl-3"
                     >
                       <span className="min-w-0 truncate text-sm font-medium">{name}</span>
+                      {loaded.leftNames?.[id] ? (
+                        <span
+                          className="text-muted-foreground shrink-0 text-xs"
+                          data-slot="task-assignee-left"
+                        >
+                          left
+                        </span>
+                      ) : null}
                       {draft.primaryOwnerId === id && draft.assigneeIds.length > 1 ? (
                         <span className="text-muted-foreground shrink-0 text-xs">
                           Primary owner

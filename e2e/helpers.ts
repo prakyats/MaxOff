@@ -2024,6 +2024,16 @@ export async function chooseTaskType(page: Page, form: Locator, name: string): P
   await expect(form.getByLabel("Title")).toBeEnabled();
 }
 
+/** A new task's client, or "No client" picked on purpose: Create asks for one (owner, 26 Dec 2026). */
+export async function chooseClient(page: Page, form: Locator, name = "No client"): Promise<void> {
+  const trigger = form.getByLabel("Client (label)");
+  await trigger.click();
+  await page.getByRole("option", { name, exact: true }).click();
+  await expect(trigger).toHaveText(name);
+  // On a phone the list's row lies where Create is: at once it would be the second half of a double tap.
+  await phoneLooks(page);
+}
+
 /**
  * "Who's on it?" (v6.0): the people picker, as the screen has it. On a phone "Add a person" opens
  * the sheet over the form; from `md` up the list is the dialog's right-hand column and the tap

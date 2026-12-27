@@ -8589,6 +8589,16 @@ export type Database = {
         Returns: string;
       };
       member_invite_refresh: { Args: { member_id: string }; Returns: string };
+      member_leave: {
+        Args: {
+          client_moves?: Json;
+          freelancer_moves?: Json;
+          member_id: string;
+          reason?: string;
+          task_moves?: Json;
+        };
+        Returns: Json;
+      };
       member_leave_page: {
         Args: { p_limit: number; p_member: string; p_offset: number };
         Returns: {
@@ -8613,6 +8623,7 @@ export type Database = {
           type: Database["public"]["Enums"]["leave_type"];
         }[];
       };
+      member_leaving: { Args: { member_id: string }; Returns: Json };
       member_next_booking: {
         Args: { after_date: string; days?: number };
         Returns: {

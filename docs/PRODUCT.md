@@ -205,7 +205,7 @@ Each client has one central page, visible to the Owner and the client's Admin.
 ### 4.6 Staff tasks
 Daily work allotted to people. **Only the Owner and Admins create tasks.**
 
-- **Fields:** title, description, **task type**, optional **client label**, priority (Low / Medium / High / Urgent), **deadline (exact date and time, IST)**, assignees with one **primary owner**, reminder schedule, optional stages or checklist, custom fields, comments and files.
+- **Fields:** title, description, **task type**, **client label** (a new task asks for a client or "No client" on purpose since 26 Dec 2026, WORKFLOWS §3.1; optional in the Crew's suggestion), priority (Low / Medium / High / Urgent), **deadline (exact date and time, IST)**, assignees with one **primary owner**, reminder schedule, optional stages or checklist, custom fields, comments and files.
 - **Task types** (editable list): Normal, Shoot / Site Visit, Meeting, Posting, Review / Approval, Other, Custom.
   - Event-type tasks (Shoot, Site Visit, Meeting, Posting) also have an event date, an optional time, a location and a purpose, and appear on the calendar.
   - A type can have its own custom fields and default reminders.

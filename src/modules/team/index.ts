@@ -42,5 +42,6 @@ export {
   readClientHandover,
   readCoordinatorChoices,
   readFreelancerHandover,
+  readLeaving,
   readOpenTaskCount,
 } from "./actions/background";

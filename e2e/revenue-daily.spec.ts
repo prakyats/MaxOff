@@ -574,8 +574,9 @@ test.describe("the Revenue page, v2.5", () => {
         "₹30,000 on hold",
       );
       const lines = page.getByRole("dialog", { name });
+      // By its name, at the left: "2 marked billed" comes up over a laptop row's middle.
       const openLines = async () => {
-        await card.click();
+        await card.getByText(name, { exact: true }).click();
         await expect(lines).toBeVisible();
       };
       const closeLines = async () => {

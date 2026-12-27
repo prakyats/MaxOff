@@ -9,6 +9,7 @@ import {
   addTaskPeople,
   answerStartPrompt,
   asksForScreen,
+  chooseClient,
   chooseTaskType,
   createFromNewProject,
   holdReads,
@@ -600,6 +601,7 @@ test.describe("a create whose reply is lost, as the Owner", () => {
       await dialog.getByLabel("Title").fill(`${prefix}reel`);
       await addTaskPeople(page, dialog, [`Test Task Staff (${info.project.name})`]);
       await dialog.getByLabel("Deadline").fill(addISTDays(todayIST(), 30));
+      await chooseClient(page, dialog);
       await dialog.getByRole("button", { name: "Create task" }).click();
       await retryAfterLostReply(dialog);
 
@@ -628,6 +630,7 @@ test.describe("a create whose reply is lost, as the Owner", () => {
     await dialog.getByLabel("Title").fill(named(info, "task never sent"));
     await addTaskPeople(page, dialog, [`Test Task Staff (${info.project.name})`]);
     await dialog.getByLabel("Deadline").fill(addISTDays(todayIST(), 30));
+    await chooseClient(page, dialog);
     await dialog.getByRole("button", { name: "Create task" }).click();
     await expect(dialog.locator('[data-slot="action-failed"]')).toBeVisible();
     for (const answer of ["Keep editing", "Close"]) {

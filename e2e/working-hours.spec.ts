@@ -935,10 +935,14 @@ test("Stay until for a day ahead, from the person's page: set, moved, taken back
   await expectFits(owner, sheet, info);
 
   // A day off has no end time to move: said in the sheet, which stays open.
-  const sunday = Array.from({ length: 7 }, (_, index) => addISTDays(todayIST(), index + 1)).find(
-    (date) => new Date(`${date}T00:00:00Z`).getUTCDay() === 0,
+  // Whichever it is now: the seed's is Sunday, and on a Sunday the global setup moves it (`calendar.ts`).
+  const [settings] = await serviceSelect<{ weekly_off_days: number[] }>(
+    "org_settings?select=weekly_off_days&limit=1",
+  );
+  const dayOff = Array.from({ length: 7 }, (_, index) => addISTDays(todayIST(), index + 1)).find(
+    (date) => settings!.weekly_off_days.includes(new Date(`${date}T00:00:00Z`).getUTCDay()),
   )!;
-  await sheet.getByLabel("Day").fill(sunday);
+  await sheet.getByLabel("Day").fill(dayOff);
   await sheet.getByLabel("Stay until").fill(hhmm(until));
   await sheet.getByRole("button", { name: `Set ${wall(until)}` }).click();
   await expect(sheet.locator('[data-slot="form-alert"]')).toHaveText(

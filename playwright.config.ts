@@ -70,6 +70,7 @@ const PRE_HYDRATION_SPECS = /(pre-hydration|stable-back|held-press|quick-tap)\.s
 const EDIT_PATTERN_SPECS = /edit-pattern\.spec\.ts$/;
 const CUSTOM_FIELDS_SPECS = /custom-fields\.spec\.ts$/;
 const STORAGE_SPECS = /storage\.spec\.ts$/;
+const HANDOVER_SPECS = /handover\.spec\.ts$/;
 const CLIENTS_SPECS = /clients\.spec\.ts$/;
 // v3.0.1: the Owner as a client's assignee (pickers, 44 px targets at 375 and 430 px).
 const OWNER_ASSIGNEE_SPECS = /owner-assignee\.spec\.ts$/;
@@ -94,6 +95,7 @@ const TASK_PAGE_SPECS = /task-page\.spec\.ts$/;
 const PUSH_SPECS = /push\.spec\.ts$/;
 const NOTIFICATIONS_SPECS = /notifications\.spec\.ts$/;
 const STICKY_ACTIONS_SPECS = /sticky-actions\.spec\.ts$/;
+const APPROVALS_SAY_SO_SPECS = /approvals-say-so\.spec\.ts$/;
 const NAME_OPENS_PERSON_SPECS = /name-opens-person\.spec\.ts$/;
 const VIEW_ADDRESS_SPECS = /view-address\.spec\.ts$/;
 const REACHABILITY_SPECS = /reachability\.spec\.ts$/;
@@ -291,6 +293,7 @@ export default defineConfig({
       // And the Owner's Revenue page (v2.1, 9.2): its figures, controls and the Admin kept away.
       // And the Owner's close screen (v3.5 U4): close, correct, its sheets and back at both widths.
       // And v2.5's billing rows, sheets, Revenue additions and Today line, installed at both widths.
+      // And the leaving list in the Deactivate window (26 Dec 2026): its long sheet at both widths.
       // And the laptop sidebar's rail (20 Dec 2026): its cookie leaves the phone's bar unchanged.
       name: "mobile-lg",
       dependencies: ["setup"],
@@ -308,6 +311,7 @@ export default defineConfig({
         EDIT_PATTERN_SPECS,
         CUSTOM_FIELDS_SPECS,
         STORAGE_SPECS,
+        HANDOVER_SPECS,
         CLIENTS_SPECS,
         OWNER_ASSIGNEE_SPECS,
         SELECT_SPECS,
@@ -329,6 +333,7 @@ export default defineConfig({
         PUSH_SPECS,
         NOTIFICATIONS_SPECS,
         STICKY_ACTIONS_SPECS,
+        APPROVALS_SAY_SO_SPECS,
         NAME_OPENS_PERSON_SPECS,
         VIEW_ADDRESS_SPECS,
         REACHABILITY_SPECS,

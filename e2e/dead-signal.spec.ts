@@ -5,6 +5,7 @@ import { addISTDays, todayIST } from "../src/core/time";
 import {
   addTaskPeople,
   answerStartPrompt,
+  chooseClient,
   chooseTaskType,
   hideAndShow,
   pageLive,
@@ -254,6 +255,7 @@ test.describe("after a lost answer, a phone shows the line with its Retry, and t
           await addTaskPeople(page, form, [`Test Task Staff (${info.project.name})`]);
           await form.getByLabel("Deadline").fill(addISTDays(todayIST(), 6));
           await DEAD["a dead signal"].lose(context);
+          await chooseClient(page, form);
           await form.getByRole("button", { name: "Create task" }).click();
           const retry = form.getByRole("button", { name: "Retry" });
           await expect(retry).toBeVisible();

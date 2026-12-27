@@ -1,10 +1,16 @@
 import "server-only";
 
 import { assertPermission } from "@/core/permissions/server";
-import { assigneeLabel, clientAssignees, listClientsRunBy } from "@/modules/clients";
+import {
+  assigneeLabel,
+  CLIENT_STATE_LABELS,
+  clientAssignees,
+  listClientsRunBy,
+} from "@/modules/clients";
 import { countOpenAssignments } from "@/modules/tasks";
 
 import * as repo from "../data/members";
+import type { LeavingData } from "../domain/leaving";
 import { coordinatorOptions } from "../domain/members";
 import { memberIdSchema } from "../domain/schemas";
 
@@ -17,7 +23,8 @@ import { memberIdSchema } from "../domain/schemas";
  */
 
 export type ClientHandoverData = {
-  clients: { id: string; name: string }[];
+  /** `state`: said behind the name when the client isn't active ("Paused"). */
+  clients: { id: string; name: string; state: string | null }[];
   /**
    * Who may take the clients: the Owner first, "‹Name› (Owner)" (v3.0.1), then every other active
    * Admin by name. `name` is the label the picker shows.
@@ -37,7 +44,14 @@ export async function readClientHandover(input: unknown): Promise<ClientHandover
     id: assignee.id,
     name: assigneeLabel(assignee),
   }));
-  return { clients, admins };
+  return {
+    clients: clients.map(({ id, name, state }) => ({
+      id,
+      name,
+      state: state === "active" ? null : CLIENT_STATE_LABELS[state],
+    })),
+    admins,
+  };
 }
 
 export type CoordinatorChoices = {
@@ -93,6 +107,13 @@ export async function readFreelancerHandover(input: unknown): Promise<Freelancer
     .map(([freelancer]) => ({ id: freelancer, name: names.get(freelancer)?.fullName ?? "" }))
     .sort((a, b) => a.name.localeCompare(b.name));
   return { freelancers, coordinators: coordinatorOptions(members, [memberId]) };
+}
+
+/** What is open for a person, read when the Owner opens their deactivation: `GET /api/team/leaving`. */
+export async function readLeaving(input: unknown): Promise<LeavingData> {
+  const { memberId } = memberIdSchema.parse(input);
+  await assertPermission("team.manage");
+  return repo.rpcLeaving(memberId);
 }
 
 /**

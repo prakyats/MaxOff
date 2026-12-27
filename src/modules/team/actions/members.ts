@@ -43,6 +43,7 @@ import {
   type UpdateOwnProfileInput,
   updateOwnProfileSchema,
 } from "../domain/schemas";
+import type { Moved } from "../domain/leaving";
 import * as repo from "../data/members";
 
 /**
@@ -234,27 +235,30 @@ export const changeMemberEmail = action(
   },
 );
 
-/** The reason a freelancer's move carries when their coordinator leaves (Owner and Admins read it). */
-const MOVED_REASON = "Their coordinator was deactivated";
-
 /**
- * Deactivate an active member, or revoke a pending invite: the same transition (WORKFLOWS §1a).
- * An Admin's clients move first (phase 3 review), and so do a coordinator's freelancers (ADR-0013
- * §2: `member_deactivate()` refuses while an active freelancer points at them): each move is a
- * `member_set_coordinator`, then the deactivation. Two steps, as the client hand-over: if the
- * second fails, the freelancers have already moved, which the rule allows.
+ * Deactivate an active member, or revoke a pending invite (WORKFLOWS §1a). A person who leaves hands
+ * over first (their clients, their freelancers, their open tasks), all in one transaction with the
+ * deactivation (`member_leave`): refused, nothing has moved and the same tap can be made again.
+ * Revoking an invite hands nothing over: a freelancer invited as an employee keeps their open tasks,
+ * as before (docs/IDEAS.md, 26 Dec 2026).
  */
 export const deactivateMember = action(
-  async (input: DeactivateMemberInput): Promise<Result<null>> => {
+  async (input: DeactivateMemberInput): Promise<Result<Moved>> => {
     const data = deactivateMemberSchema.parse(input);
     await assertPermission("team.manage");
-    await handOver(data.memberId, data.handover);
-    for (const move of data.freelancers ?? []) {
-      await repo.rpcSetCoordinator(move.memberId, move.coordinatorId, MOVED_REASON);
+    let moved: Moved = { clients: 0, freelancers: 0, tasks: 0 };
+    if (data.tasks) {
+      if (data.handover?.length) await assertPermission("clients.manage");
+      moved = await repo.rpcLeave(data.memberId, data.reason, {
+        clients: data.handover ?? [],
+        freelancers: data.freelancers ?? [],
+        tasks: data.tasks,
+      });
+    } else {
+      await repo.rpcDeactivate(data.memberId, data.reason);
     }
-    await repo.rpcDeactivate(data.memberId, data.reason);
     revalidateScreens();
-    return ok(null);
+    return ok(moved);
   },
 );
 

@@ -232,6 +232,20 @@ describe("the task at a glance", () => {
     expect(standingLine(task({ state: "changes_requested" }), TEAM, nameOf)).toBe("Back with Asha");
   });
 
+  it("says that whoever leads it has left, and what to do for who can", () => {
+    expect(standingLine(task(), TEAM, nameOf, "choose")).toBe(
+      "Asha has left. Choose who leads it.",
+    );
+    expect(standingLine(task({ state: "changes_requested" }), noted, nameOf, "say")).toBe(
+      "Asha has left.",
+    );
+    // Handed in: the reviewers have it.
+    expect(standingLine(task({ state: "admin_approved" }), TEAM, nameOf, "choose")).toBe(
+      "Waiting for the Owner's approval",
+    );
+    expect(standingLine(task({ state: "completed" }), noted, nameOf, "choose")).toBeNull();
+  });
+
   it("speaks to the viewer who marks it done, and says nothing of a finished task", () => {
     expect(standingLine(task({ primaryOwnerId: "meera" }), noted, nameOf)).toBe("You mark it done");
     expect(standingLine(task({ state: "completed" }), noted, nameOf)).toBeNull();

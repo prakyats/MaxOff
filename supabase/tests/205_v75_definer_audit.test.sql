@@ -68,7 +68,7 @@ insert into api_public values
   ('items_add_stage_groups'), ('items_rename'), ('items_set_planned_date'), ('items_shift_planned_dates'),
   ('leave_decide'), ('leave_owner_cancel'), ('leave_owner_edit'), ('leave_request_change'), ('leave_submit'),
   ('leave_submit_comp'), ('leave_withdraw'), ('list_item_move'), ('member_accept_invite'),
-  ('member_add_freelancer'), ('member_availability'), ('member_change_email'), ('member_deactivate'),
+  ('member_add_freelancer'), ('member_availability'), ('member_change_email'), ('member_deactivate'), ('member_leave'), ('member_leaving'),
   ('member_invite'), ('member_invite_employee'), ('member_invite_refresh'), ('member_reactivate'),
   ('member_self_status'), ('member_set_coordinator'), ('month_summary'), ('month_summary_hours'),
   ('notifications_mark_all_read'), ('notifications_mark_read'), ('onboarding_finish'),

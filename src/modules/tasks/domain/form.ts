@@ -33,8 +33,10 @@ export type TaskDraft = {
   description: string;
   /** "" = no type chosen yet: the form asks for the type first (v6.0). */
   taskTypeId: string;
-  /** "" = no client label. */
+  /** "" = no client label, or none chosen yet (`noClient`). */
   clientId: string;
+  /** "No client" picked on purpose: a new task asks for a client or this (owner, 26 Dec 2026). */
+  noClient: boolean;
   priority: Priority;
   dueDate: string;
   dueTime: string;
@@ -72,6 +74,7 @@ export function emptyDraft(): TaskDraft {
     description: "",
     taskTypeId: "",
     clientId: "",
+    noClient: false,
     // Kickoff 4 decision 4: priority defaults to Medium, the time to 6:00 pm IST.
     priority: "medium",
     dueDate: "",
@@ -142,6 +145,7 @@ export function draftFromTask(task: Task, assignees: readonly TaskAssignee[]): T
     description: task.description ?? "",
     taskTypeId: task.taskTypeId,
     clientId: task.clientId ?? "",
+    noClient: task.clientId === null,
     priority: task.priority,
     dueDate: toISTDate(task.dueAt),
     dueTime: toISTTime(task.dueAt),
@@ -262,6 +266,7 @@ export type DraftErrors = Partial<
   Record<
     | "title"
     | "taskTypeId"
+    | "clientId"
     | "assigneeIds"
     | "dueDate"
     | "dueTime"
@@ -278,14 +283,27 @@ export type DraftErrors = Partial<
 >;
 
 /**
- * The form's own checks, before anything is sent (the functions check again): a title, someone
- * to do it, a deadline in the future when creating (kickoff 4 decision 4; an edit may move it
+ * A task being made still waits for its client, or for "No client" on purpose. `offered` are the
+ * clients to choose from; with none (an Admin who runs no client) nothing is asked, nor in Edit.
+ * The form's rule alone: the server takes a task without a client, as it always did.
+ */
+export function clientMissing(
+  draft: TaskDraft,
+  options: { creating: boolean; offered: readonly string[] },
+): boolean {
+  if (!options.creating || options.offered.length === 0 || draft.noClient) return false;
+  return !options.offered.includes(draft.clientId);
+}
+
+/**
+ * The form's own checks, before anything is sent (the functions check again): a title, a client
+ * or "No client" on a new task, someone to do it, a deadline in the future when creating (kickoff 4 decision 4; an edit may move it
  * anywhere), an event's date and a sane window.
  */
 export function validateDraft(
   draft: TaskDraft,
   type: TaskType | null,
-  options: { creating: boolean; now: Date },
+  options: { creating: boolean; now: Date; offered?: readonly string[] },
 ): DraftErrors {
   const errors: DraftErrors = {};
   const title = draft.title.trim();
@@ -295,6 +313,9 @@ export function validateDraft(
     errors.description = `Keep the description under ${DESCRIPTION_MAX} characters.`;
   }
   if (!type) errors.taskTypeId = "Choose a task type.";
+  if (clientMissing(draft, { creating: options.creating, offered: options.offered ?? [] })) {
+    errors.clientId = "Choose a client, or No client.";
+  }
   if (draft.assigneeIds.length === 0) errors.assigneeIds = "Assign at least one person.";
 
   // An event's deadline follows the event (v6.0): with no event date yet, the date is what is

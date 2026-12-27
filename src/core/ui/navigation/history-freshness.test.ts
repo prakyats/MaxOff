@@ -49,6 +49,24 @@ describe("the page's record", () => {
     expect(record.emptiedAt()).toBe(4_000);
   });
 
+  it("tells what stands from an earlier visit from what this visit asked for", () => {
+    const record = historyFreshness(500);
+    expect(record.fromEarlierVisit("/today"), "never left").toBe(false);
+    record.fetched("/today", 1_000);
+    expect(record.fromEarlierVisit("/today"), "asked for, still there").toBe(false);
+    record.left("/today", 5_000);
+    expect(record.fromEarlierVisit("/today"), "come back to, nothing asked").toBe(true);
+    record.fetched("/today", 6_000);
+    expect(record.fromEarlierVisit("/today"), "asked for on this visit").toBe(false);
+  });
+
+  it("counts the screen that came with the document as an earlier visit's once left", () => {
+    const record = historyFreshness(500);
+    record.left("/today", 5_000);
+    expect(record.fromEarlierVisit("/today")).toBe(true);
+    expect(record.fromEarlierVisit("/tasks")).toBe(false);
+  });
+
   it("tells each listener of a back or forward until it stops listening", () => {
     const heard: string[] = [];
     const stop = onHistoryMove((path) => heard.push(path));
