@@ -9,7 +9,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 Version 5 by the Owner's word (26 Dec 2026: "Release the next version as version 5"). It is not the old roadmap phase "v5.0 Hand in work", which
 went out as v4.7.0.
 
-**Not released yet.** One migration, `20261226120000_leaving_list.sql`: it adds and replaces functions, and takes nothing away.
+**Live since 27 Dec 2026** (the Owner's walk: 11 of 15 steps, the other four by the scripted walk, with their yes). One migration, `20261226120000_leaving_list.sql`: it adds and replaces functions, and takes nothing away.
 
 - **When somebody leaves, their open tasks move with them** (the Owner's pictures of 26 December). Deactivate asked only for a new Admin for the
   clients; it now also lists the open tasks, each with its deadline and client. Choose one person for all of them, or one by one. The red button

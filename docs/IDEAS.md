@@ -225,6 +225,7 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
+- **(Fixed 27 Dec 2026, after v5.0.0.)** **`drive-copy.spec.ts:805` [push-cron] "several links at once share the places": the small file copied as number 41, limit 40 (run 52115476965, shard 12; the repeat was green).** The story counted places, and the place is a matter of timing: 0 or 1 in 48 of 60 local runs, 14 to 22 in 12. The pretend Google now holds the big link's copies until the small ones are made (`first/:names`), so the order says what the story means; red when the copier takes one link at a time.
 - **(Fixed 27 Dec 2026, in v5.0.0.)** **`working-hours.spec.ts:900` [1280, 375, 430] "Stay until for a day ahead": no "That's a day off." (run 52111340578, shards 13 and 14).** Red every Sunday, on `main` a4973189 too: the story took Sunday for the day off, and on a Sunday the global setup moves it to Monday. It reads the settings now.
 - **`calendar.spec.ts:4619` [desktop] "a day chosen while the page is read again stays chosen when the older answer lands": 7 reads where 2 were expected** (26 Dec 2026, local, once, in a run of many specs together, on `nothing-left-blank`). Alone, three at once, 15 of 15. Other tests' live updates may read the page again; not explained.
 - **(Fixed 26 Dec 2026, in v5.0.0's join.)** **`tasks.spec.ts:1043` [desktop] "New task for the same day: who is free is asked anew": the other person not under Busy then (local, once).** The two tests of that block stood in the file twice, word for word, since `ffc4bb71a`: the same titles, people and day. Run at the same time, one deletes the other's booking. Three at once: 27 of 80 red. One copy went; everything is still tested once.
@@ -640,14 +641,24 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
 
-## Left by the readings of v5.0.0 (26 and 27 Dec 2026)
-- **26 Dec 2026, New task, Retry after a lost connection:** a field refused by then doesn't come into sight (`send()` doesn't set `toWrong`).
-- **26 Dec 2026, New task, a stage without a name** stays hidden when More options was closed after the first refusal; the second Create says nothing new.
-- **26 Dec 2026, `own-reread.ts`:** a plain question already under way pays a re-read that joined it after a failure, without asking for the frame first (three things at once, rare).
-- **26 Dec 2026, `approvals-say-so.spec.ts`, "only the answer is lost"** compares the Approvals count, which the three widths share on one local database. CI has one worker a shard and isn't affected.
-- **27 Dec 2026, for v5.0.1: on a laptop a long name in a window's button pushes it out of the window's side,** and the fields lose their margin (live too). It
+## For v5.0.1 (27 Dec 2026; a list, nothing built)
+**Seen by people** (the first three with the owner's pictures first):
+- **27 Dec 2026, on a laptop a long name in a window's button pushes it out of the window's side,** and the fields lose their margin (live too). It
   starts at about 34 letters in all on the button ("Deactivate Test Handover (desktop)"). Mended in the Deactivate window. The cure for all at once:
   `MODAL_FOOTER` (`modal-surface.ts`) lets the words wrap on a phone only. The windows with a name in the button: Mark done for a freelancer; Remove … as
   approver; a client's Close, Pause, Reactivate and the like; a contact's Archive and Make … primary; Remove a holiday, a device, a stage group or a
   deliverable; Archive a task type, a template (task, project, deliverable), a stage preset, a list's entry, a custom field; Stop link, tell ….
+- **27 Dec 2026, Mark done says "Anything the reviewer should know." also when nobody checks the task** (the Owner's own; found in the Owner's walk). The other
+  hint, on a type that takes no files, names "the reviewer" too. Both in `task-done-dialog.tsx`, where `completes` is known.
+- **27 Dec 2026, the leaving list says "Choose who takes them" for one task** (the Owner's walk). "Choose who takes it" (`leaving-list.tsx`). The same for one client: "Choose who runs them"
+  (`client-handover.tsx`), live for longer.
+- **27 Dec 2026, Add stage leaves the cursor on the button, not in the new stage** (the Owner's walk). New task, the task template and the stage preset have
+  the same list (`ReorderNameList`). On a phone the keyboard would come up with it: the person asked for a field to type in, but §14.3 has to say so.
+- **26 Dec 2026, New task, Retry after a lost connection:** a field refused by then doesn't come into sight (`send()` doesn't set `toWrong`).
+- **26 Dec 2026, New task, a stage without a name** stays hidden when More options was closed after the first refusal; the second Create says nothing new.
+
+**Not seen by anybody:**
+- **26 Dec 2026, `own-reread.ts`:** a plain question already under way pays a re-read that joined it after a failure, without asking for the frame first (three things at once, rare).
+- **26 Dec 2026, `approvals-say-so.spec.ts`, "only the answer is lost"** compares the Approvals count, which the three widths share on one local database. CI has one worker a shard and isn't affected.
 - **27 Dec 2026, CI's speed A/B counts one `jobs_stopped` too many on the head:** the readiness check of `/api/health` reads once more after its answer (v4.34.0), and the read logs are emptied before that read lands. One line in `ci.yml` (wait a moment before emptying them), with the owner's word.
+- **27 Dec 2026, the walk `calm-approvals-items`, as staff,** looks for the upload button v4.34.0 replaced ("one handed in with two files").

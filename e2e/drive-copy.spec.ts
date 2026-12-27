@@ -37,7 +37,7 @@ const prefixOf = (info: TestInfo) => `DC ${info.project.name} `;
 
 const fakeGoogle = async (path: string): Promise<unknown> =>
   (await fetch(`${FAKE_GOOGLE_URL}/__fake/${path}`)).json();
-const steer = (what: string, arg: Record<string, unknown>) =>
+const steer = (what: string, arg: Record<string, unknown> | string[]) =>
   fakeGoogle(`${what}/${encodeURIComponent(JSON.stringify(arg))}`);
 
 type InDrive = {
@@ -814,10 +814,11 @@ test("several links at once share the places: a small one is in while a big one 
     await paste(second, await theirs("two.mov")),
   ];
   for (const id of ids) await tap("start", id);
+  // The big link's copies wait for the small files. Did the small ones wait for the big link, neither would move:
+  // the pretend Google gives up after ten seconds, and the big link's come first.
+  await steer("first", ["v1 - one.mov", "v1 - two.mov"]);
   const report = await minute(request);
   expect(report).toMatchObject({ copied: 62, held: 0 });
   const { copied } = await google();
-  // Not after the sixty: while they are being copied.
-  expect(copied.findIndex((name) => name.endsWith("one.mov"))).toBeLessThan(40);
-  expect(copied.findIndex((name) => name.endsWith("two.mov"))).toBeLessThan(40);
+  expect(copied.slice(0, 2).sort()).toEqual(["v1 - one.mov", "v1 - two.mov"]);
 });
