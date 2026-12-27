@@ -394,8 +394,8 @@ test.describe("the Owner", () => {
   }, info) => {
     test.skip((page.viewportSize()?.width ?? 0) < 768, "a laptop's row of buttons");
     for (const name of [
-      `Dr. Ambedkar ${info.project.name}s`,
-      nameOf(info, "Harbour Dental and Orthodontic Care of Koramangala"),
+      `Dr. Ambedka ${info.project.name}s`,
+      nameOf(info, "Harbour Dental and Orthodontic Care of Indiranagar"),
     ]) {
       const id = await seedClient(name, USERS.admin.email);
       await activateAsOwner(id);

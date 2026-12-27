@@ -225,9 +225,9 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
-- **`tasks.spec.ts:1620` [mobile] "the reminders line": the form 1,294 px high after the reminders closed, 1,412 before** (27 Dec 2026, local, once, three tests at
-  once; green in the run before and 8 times of 8 after). Likely a neighbour's template: "Start from" is there only while one exists, and `task-requests.spec.ts` made and removed one
-  just then. Not proven. CI has one worker a shard.
+- **`tasks.spec.ts:1620` [mobile] "the reminders line" and `:818` [desktop] "their day's check never moves the form": the form gets shorter while it is open** (28 Dec 2026,
+  local, three tests at once: 1,294 px for 1,412, twice). The tests', not the app's: with a task template there the form has "Start from" and is 1,412 px high, without one 1,294, and
+  `task-requests.spec.ts` or `task-settings.spec.ts` had just removed theirs. CI runs one at a time.
 - **(Fixed 27 Dec 2026, after v5.0.0.)** **`drive-copy.spec.ts:805` [push-cron] "several links at once share the places": the small file copied as number 41, limit 40 (run 52115476965, shard 12; the repeat was green).** The story counted places, and the place is a matter of timing: 0 or 1 in 48 of 60 local runs, 14 to 22 in 12. The pretend Google now holds the big link's copies until the small ones are made (`first/:names`), so the order says what the story means; red when the copier takes one link at a time.
 - **(Fixed 27 Dec 2026, in v5.0.0.)** **`working-hours.spec.ts:900` [1280, 375, 430] "Stay until for a day ahead": no "That's a day off." (run 52111340578, shards 13 and 14).** Red every Sunday, on `main` a4973189 too: the story took Sunday for the day off, and on a Sunday the global setup moves it to Monday. It reads the settings now.
 - **`calendar.spec.ts:4619` [desktop] "a day chosen while the page is read again stays chosen when the older answer lands": 7 reads where 2 were expected** (26 Dec 2026, local, once, in a run of many specs together, on `nothing-left-blank`). Alone, three at once, 15 of 15. Other tests' live updates may read the page again; not explained.

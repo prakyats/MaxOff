@@ -6,16 +6,16 @@ done'" for the window's button, "Keep the name there" for the task page's button
 ## Checked
 
 - The whole check: 5,599 unit tests, 11,631 database tests, build, budgets.
-- The specs of every screen it touches at 1280, 375 and 430: 632 green, and `back-gesture.spec.ts:1267` red at both phone widths, as always from 23:00 to
-  midnight, India (IDEAS). One red that isn't explained for certain, once, in an earlier run: `tasks.spec.ts:1620` at 375 (IDEAS "Flaky on main").
+- The specs of every screen it touches at 1280, 375 and 430: 863 green (28 Dec, 00:25). Two red, the tests' own: neighbours sharing one database (`tasks.spec.ts:818`,
+  `:1620`; IDEAS "Flaky on main").
 - **Every window with a footer, live beside new** at 1280, by measuring, 15 name lengths: every row that fitted before is the same to a tenth of a pixel. Only
-  the button that commits breaks its words (`commit-lines`, globals.css).
+  the button that commits breaks its words (`commit-lines`, globals.css). While they work, all 385 measured keep their size.
 - Nothing lost: `pnpm inventory` found nothing gone. Words inside closed windows aren't in it, so `removed-with-approval.txt` needed no line; the owner's words stand in RELEASE-NOTES
   and in the code.
 - Beside the approved pictures: the same but for two. Mark done for a freelancer has "Mark done" on one line (the owner's later words). Close client's
   two-line button is 50 px high, not 70: the hidden waiting words no longer count for the height.
-- Two readers after the first build, three findings, all mended, each with a test that is red without its mend: Your photo's three buttons, the hidden waiting
-  words, and Add stage behind the pinned buttons with the keyboard up.
+- Three readings after the first build, six findings, all mended and each measured or tested: Your photo's three buttons, the hidden waiting words, Add stage behind the
+  pinned buttons; then a long description that jumped when tapped, the line being typed behind those buttons, and a window that changed its height while it worked.
 
 ## Not checked
 
