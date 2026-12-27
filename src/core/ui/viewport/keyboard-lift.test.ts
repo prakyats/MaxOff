@@ -61,7 +61,12 @@ describe("isTextField", () => {
 class FakeStyle {
   bottom = "";
   maxHeight = "";
+  scrollPaddingBottom = "";
+  setProperty(name: string, value: string) {
+    if (name === "scroll-padding-bottom") this.scrollPaddingBottom = value;
+  }
   removeProperty(name: string) {
+    if (name === "scroll-padding-bottom") this.scrollPaddingBottom = "";
     if (name === "bottom") this.bottom = "";
     if (name === "max-height") this.maxHeight = "";
   }
@@ -72,10 +77,8 @@ function fakeLayer() {
   const attributes = new Map<string, string>();
   const field = { tagName: "INPUT", type: "text", scrollIntoView: vi.fn() };
   const layer = {
-    scrollTop: 0,
     foot: null as unknown,
     querySelector: () => layer.foot,
-    getBoundingClientRect: () => ({ top: 8, bottom: 480 }),
     style: new FakeStyle(),
     addEventListener: (type: string, listener: (event: unknown) => void) =>
       listeners.set(type, listener),
@@ -156,19 +159,23 @@ describe("followKeyboard", () => {
   });
 
   it.each([
-    ["sticky", 280 - 200 + 12],
-    ["static", 0],
-  ])("brings it above the layer's own buttons only where they are pinned (%s)", (position, by) => {
-    const { layer, field } = fakeLayer();
-    layer.foot = { contains: () => false, getBoundingClientRect: () => ({ top: 200 }) };
-    Object.assign(field, { getBoundingClientRect: () => ({ top: 236, bottom: 280 }) });
-    vi.stubGlobal("getComputedStyle", () => ({ maxHeight: "680px", position }));
-    const stop = followKeyboard(layer as unknown as HTMLElement, { phoneOnly: false });
-    active = field;
-    typeAway(480);
-    expect(layer.scrollTop).toBe(by);
-    stop();
-  });
+    ["sticky", "142px"],
+    ["static", ""],
+  ])(
+    "keeps the room of the layer's own buttons only where they are pinned (%s)",
+    (position, room) => {
+      const { layer, field } = fakeLayer();
+      layer.foot = { offsetHeight: 130 };
+      vi.stubGlobal("getComputedStyle", () => ({ maxHeight: "680px", position }));
+      const stop = followKeyboard(layer as unknown as HTMLElement, { phoneOnly: false });
+      active = field;
+      typeAway(480);
+      expect(layer.style.scrollPaddingBottom).toBe(room);
+      typeAway(800);
+      expect(layer.style.scrollPaddingBottom).toBe("");
+      stop();
+    },
+  );
 
   it("leaves a dialog alone from md up, where it is centred, not a bottom sheet", () => {
     desktop = true;

@@ -759,12 +759,13 @@
 /*
  * A window's footer on a laptop: the words of the button that commits take a second line when they don't fit, where a
  * long name pushed it out of the window's side (owner, 27 Dec 2026). A row whose words fit looks as it always did: its
- * corner is half its height, and the hidden waiting words ("Closing Kite Toys…", `Button`) keep their width only. The way
- * out and the quiet buttons never break.
+ * corner is half its height, and the hidden waiting words ("Closing Kite Toys…", `Button`) keep their width only. While it
+ * works they lie over the button as it was at rest, on one line that ends with … where there is no room, so the window
+ * never jumps. The way out and the quiet buttons never break, nor one that says `data-one-line` (a per cent must be read).
  */
 @utility commit-lines {
   @media (min-width: 48rem) {
-    & > [data-slot="button"]:not([data-dismiss], [data-variant="secondary"]) {
+    & > [data-slot="button"]:not([data-dismiss], [data-variant="secondary"], [data-one-line]) {
       height: auto;
       min-height: var(--button-h);
       flex-shrink: 1;
@@ -774,7 +775,21 @@
 
       & [data-pending-label]::after {
         height: 0;
-        overflow: clip; /* `hidden` would lose their least width too, and "Save photo" would break. */
+        overflow: clip; /* `hidden` would lose their least width too, and a button of one word would break. */
+      }
+      & [data-pending-label] {
+        position: relative;
+      }
+      & [data-slot="button-pending"] {
+        position: absolute;
+        /* A hair more than the words need, so a rounded width never cuts them. */
+        inset: 0 -2px;
+        justify-content: center;
+      }
+      & [data-slot="button-pending-words"] {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
     }
   }

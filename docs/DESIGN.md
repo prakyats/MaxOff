@@ -184,7 +184,9 @@ a Dark/Light toggle).
   pushing the button out of the window's side: `commit-lines` (globals.css, in `MODAL_FOOTER`) does it for every window. Only
   the button that commits breaks its words, never the way out or a quiet button beside it. On two lines the corners stay calm
   (`rounded-button-lines`, half of one line's height) and the way out stands in the middle. A row whose words fit looks as it
-  always did: the hidden waiting words ("Closing …") keep their width, but never make the button taller.
+  always did: the hidden waiting words ("Closing …") keep their width, but never make the button taller. While it works,
+  the waiting words lie over the button as it was, on one line that ends with … where there is no room, so the window never
+  jumps. A button whose words must be read whole says `data-one-line` (an upload's per cent).
 - A destructive confirmation's dismiss says what it keeps: `ConfirmDialog` and `ReasonDialog`
   default to "Keep it" when `destructive` ("Close" when there is nothing to commit).
 - The row ⋯ bottom sheet on a phone uses 44 px rows in More's list-item style (12 px in, a 12 px

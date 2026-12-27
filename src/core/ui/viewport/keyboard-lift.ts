@@ -3,7 +3,6 @@
 import { type Ref, type RefCallback, useCallback } from "react";
 
 import { isKeyboardOpen, keyboardState, type VisualViewportLike } from "./keyboard";
-import { scrollToShow } from "./show-in-layer";
 
 /**
  * **A bottom sheet follows the on-screen keyboard** (owner's phone walk of phase 7, 2026-10-09:
@@ -75,16 +74,18 @@ export function isTextField(element: Element | null): element is HTMLElement {
   return element.tagName === "INPUT" && !NOT_TYPED.has((element as HTMLInputElement).type);
 }
 
+/** Room between a field, or the line being typed, and the buttons pinned below it. */
+const PINNED_GAP = 12;
+
 /**
- * Buttons pinned to the layer's foot (New task, a task template) cover what scrolls under them, and "into view" doesn't
- * know it: a stage added low in the sheet lay behind Create task. The layer scrolls on until the field stands above them.
+ * The room the buttons pinned to a layer's foot take (New task, a task template), or null when it has none pinned. They
+ * cover what scrolls under them, and "into view" doesn't know it: a stage added low in the sheet, and the line being typed
+ * in a long description, lay behind Create task.
  */
-function clearPinnedFooter(layer: HTMLElement, field: HTMLElement): void {
+function pinnedRoom(layer: HTMLElement): string | null {
   const foot = layer.querySelector<HTMLElement>('[data-slot="dialog-footer"]');
-  if (!foot || foot.contains(field) || getComputedStyle(foot).position !== "sticky") return;
-  const view = { top: layer.getBoundingClientRect().top, bottom: foot.getBoundingClientRect().top };
-  const { top, bottom } = field.getBoundingClientRect();
-  if (bottom > view.bottom) layer.scrollTop += scrollToShow({ top, bottom }, view);
+  if (!foot || getComputedStyle(foot).position !== "sticky") return null;
+  return `${foot.offsetHeight + PINNED_GAP}px`;
 }
 
 /**
@@ -104,10 +105,7 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
     if (!lifted || !isTextField(field) || !layer.contains(field)) return;
     cancelAnimationFrame(frame);
     // After the frame that moved the layer, so the field is measured where it now is.
-    frame = requestAnimationFrame(() => {
-      field.scrollIntoView({ block: "nearest" });
-      clearPinnedFooter(layer, field);
-    });
+    frame = requestAnimationFrame(() => field.scrollIntoView({ block: "nearest" }));
   };
 
   const drop = () => {
@@ -116,6 +114,7 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
     own = undefined;
     layer.style.removeProperty("bottom");
     layer.style.removeProperty("max-height");
+    layer.style.removeProperty("scroll-padding-bottom");
     layer.removeAttribute("data-keyboard");
   };
 
@@ -140,6 +139,9 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
     lifted = true;
     layer.style.bottom = bottom;
     layer.style.maxHeight = maxHeight;
+    // The browser's own scrolling, to a field and to the line being typed, then stops above them.
+    const room = pinnedRoom(layer);
+    if (room) layer.style.setProperty("scroll-padding-bottom", room);
     layer.setAttribute("data-keyboard", "open");
     reveal(document.activeElement);
   };
