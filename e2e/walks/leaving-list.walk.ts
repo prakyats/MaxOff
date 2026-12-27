@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page, test, type TestInfo } from "@playwright/test";
 
 import { animationsSettled, hydrated, openTaskActions, scrollByHand, taskView } from "../helpers";
-import { asMember } from "./as-member";
-import { makeGone, makePeople, settlePeople } from "./leaving-list-people";
+import { type Api, asMember } from "./as-member";
+import { makeGone, makePeople, settlePeople, type WalkPeople } from "./leaving-list-people";
 import { HOME } from "./role";
 
 /**
@@ -42,14 +42,25 @@ async function choose(page: Page, info: TestInfo, control: Locator, name: string
   await animationsSettled(page);
 }
 
-test("their tasks move with them, in one tap", async ({ page }, info) => {
-  await page.goto(HOME);
-  await hydrated(page);
-  const api = await asMember(page);
-  const mark = info.project.name.startsWith("phone") ? "script-phone" : "script-laptop";
-  const made = await makePeople(api, mark);
-  const taker = `Walk Taker ${mark}`;
-  try {
+/** Made and settled outside the walked steps' own time: on staging each call takes most of a second. */
+test.describe("a person with three open tasks leaves", () => {
+  test.describe.configure({ mode: "serial" });
+  const markOf = (info: TestInfo) =>
+    info.project.name.startsWith("phone") ? "script-phone" : "script-laptop";
+  let api: Api;
+  let made: WalkPeople;
+
+  test("the practice people are there", async ({ page }, info) => {
+    await page.goto(HOME);
+    await hydrated(page);
+    api = await asMember(page);
+    made = await makePeople(api, markOf(info));
+    expect(made.tasks).toHaveLength(3);
+  });
+
+  test("their tasks move with them, in one tap", async ({ page }, info) => {
+    const mark = markOf(info);
+    const taker = `Walk Taker ${mark}`;
     const { window_, red } = await openWindow(page, info, made.leaver);
     await expect(red).toBeDisabled();
     await expect(window_).toContainText(`${taker} is on “Walk ${mark} · Plan” too`);
@@ -66,9 +77,11 @@ test("their tasks move with them, in one tap", async ({ page }, info) => {
     );
     expect(now.map((task) => task.primary_owner_id)).toEqual(Array(3).fill(made.taker));
     walked(info, "3 tasks moved, the red button on the screen throughout");
-  } finally {
-    await settlePeople(api, mark);
-  }
+  });
+
+  test.afterAll(async ({}, info) => {
+    if (api) await settlePeople(api, markOf(info));
+  });
 });
 
 test("a task whose lead has left says so, and so does Edit task", async ({ page }, info) => {
