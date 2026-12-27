@@ -181,9 +181,10 @@ a Dark/Light toggle).
   (`MODAL_FOOTER`, `modal-surface.ts`); from `md` it is the dialog's outline button. A new dialog
   marks its way out `data-dismiss=""`.
 - **A long name in a window's button takes a second line, on a laptop as on a phone** (owner, 27 Dec 2026), instead of
-  pushing the button out of the window's side: `MODAL_FOOTER` does it for every window. On two lines the corners stay calm
-  (`rounded-button-lines`, half of one line's height) and the way out stands in the middle of the taller button. On one
-  line nothing differs.
+  pushing the button out of the window's side: `commit-lines` (globals.css, in `MODAL_FOOTER`) does it for every window. Only
+  the button that commits breaks its words, never the way out or a quiet button beside it. On two lines the corners stay calm
+  (`rounded-button-lines`, half of one line's height) and the way out stands in the middle. A row whose words fit looks as it
+  always did: the hidden waiting words ("Closing …") keep their width, but never make the button taller.
 - A destructive confirmation's dismiss says what it keeps: `ConfirmDialog` and `ReasonDialog`
   default to "Keep it" when `destructive` ("Close" when there is nothing to commit).
 - The row ⋯ bottom sheet on a phone uses 44 px rows in More's list-item style (12 px in, a 12 px

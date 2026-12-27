@@ -3,6 +3,7 @@
 import { type Ref, type RefCallback, useCallback } from "react";
 
 import { isKeyboardOpen, keyboardState, type VisualViewportLike } from "./keyboard";
+import { scrollToShow } from "./show-in-layer";
 
 /**
  * **A bottom sheet follows the on-screen keyboard** (owner's phone walk of phase 7, 2026-10-09:
@@ -75,6 +76,18 @@ export function isTextField(element: Element | null): element is HTMLElement {
 }
 
 /**
+ * Buttons pinned to the layer's foot (New task, a task template) cover what scrolls under them, and "into view" doesn't
+ * know it: a stage added low in the sheet lay behind Create task. The layer scrolls on until the field stands above them.
+ */
+function clearPinnedFooter(layer: HTMLElement, field: HTMLElement): void {
+  const foot = layer.querySelector<HTMLElement>('[data-slot="dialog-footer"]');
+  if (!foot || foot.contains(field) || getComputedStyle(foot).position !== "sticky") return;
+  const view = { top: layer.getBoundingClientRect().top, bottom: foot.getBoundingClientRect().top };
+  const { top, bottom } = field.getBoundingClientRect();
+  if (bottom > view.bottom) layer.scrollTop += scrollToShow({ top, bottom }, view);
+}
+
+/**
  * Makes `layer` follow the keyboard until the returned function is called. `phoneOnly`: the layer
  * is a bottom sheet only below `md` (a dialog), so from `md` up it is left alone.
  */
@@ -91,7 +104,10 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
     if (!lifted || !isTextField(field) || !layer.contains(field)) return;
     cancelAnimationFrame(frame);
     // After the frame that moved the layer, so the field is measured where it now is.
-    frame = requestAnimationFrame(() => field.scrollIntoView({ block: "nearest" }));
+    frame = requestAnimationFrame(() => {
+      field.scrollIntoView({ block: "nearest" });
+      clearPinnedFooter(layer, field);
+    });
   };
 
   const drop = () => {

@@ -756,6 +756,30 @@
   background-size: 100% 1lh;
   background-repeat: no-repeat round;
 }
+/*
+ * A window's footer on a laptop: the words of the button that commits take a second line when they don't fit, where a
+ * long name pushed it out of the window's side (owner, 27 Dec 2026). A row whose words fit looks as it always did: its
+ * corner is half its height, and the hidden waiting words ("Closing Kite Toys…", `Button`) keep their width only. The way
+ * out and the quiet buttons never break.
+ */
+@utility commit-lines {
+  @media (min-width: 48rem) {
+    & > [data-slot="button"]:not([data-dismiss], [data-variant="secondary"]) {
+      height: auto;
+      min-height: var(--button-h);
+      flex-shrink: 1;
+      padding-block: 0.25rem;
+      border-radius: var(--radius-button-lines);
+      white-space: normal;
+
+      & [data-pending-label]::after {
+        height: 0;
+        overflow: clip; /* `hidden` would lose their least width too, and "Save photo" would break. */
+      }
+    }
+  }
+}
+
 @utility pressable-row {
   transition-property: background-image, background-color;
   transition-duration: 120ms;

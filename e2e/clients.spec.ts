@@ -382,8 +382,11 @@ test.describe("the Owner", () => {
     expect(long.red.height).toBeGreaterThan(long.out.height);
     const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
     expect(middle(long.red)).toBeCloseTo(middle(long.out), 0);
-    const short = await boxes(`Kite ${info.project.name}`);
-    expect(short.red.height).toBe(short.out.height);
+    // The second one fits where its hidden waiting words ("Closing …") don't.
+    for (const name of [`Kite ${info.project.name}`, `Dr. Ambedkar ${info.project.name}s`]) {
+      const { red, out } = await boxes(name);
+      expect(red.height, name).toBe(out.height);
+    }
   });
 
   test("assigns an Admin and moves the client through its life, each confirmed by name", async ({

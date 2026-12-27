@@ -44,9 +44,8 @@ export const MODAL_FOOTER = [
   "md:m-0 md:flex-row md:items-center md:justify-end md:border-0 md:bg-transparent md:p-0 md:*:w-auto",
   // Large text on a phone: a button whose words no longer fit on a line takes two (v5.5).
   "max-md:[&>[data-slot=button]]:h-auto max-md:[&>[data-slot=button]]:min-h-11 max-md:[&>[data-slot=button]]:py-1 max-md:[&>[data-slot=button]]:whitespace-normal",
-  // The same on a laptop, where a long name in the button pushed it out of the window's side (27 Dec 2026). On one
-  // line it looks as ever: the corner is half its height, so two lines get calm corners. The way out stays on one.
-  "md:[&>[data-slot=button]:not([data-dismiss])]:h-auto md:[&>[data-slot=button]:not([data-dismiss])]:min-h-(--button-h) md:[&>[data-slot=button]:not([data-dismiss])]:shrink md:[&>[data-slot=button]:not([data-dismiss])]:py-1 md:[&>[data-slot=button]:not([data-dismiss])]:whitespace-normal md:[&>[data-slot=button]:not([data-dismiss])]:rounded-button-lines",
+  // The same on a laptop, for the button that commits: only there does a name stand (`commit-lines`, globals.css).
+  "commit-lines",
 ].join(" ");
 
 /** The grab handle at the top of the sheet. Visual only on phones; the close button still closes. */

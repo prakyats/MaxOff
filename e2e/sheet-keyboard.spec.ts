@@ -1,5 +1,16 @@
+import type { Locator, Page } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
-import { expectBackStack, expectSheetAboveKeyboard, hydrated, storageStateFor } from "./helpers";
+import {
+  animationsSettled,
+  chooseTaskType,
+  expectBackStack,
+  expectSheetAboveKeyboard,
+  hydrated,
+  openKeyboard,
+  openMoreOptions,
+  storageStateFor,
+} from "./helpers";
 
 /**
  * Bottom sheets follow the on-screen keyboard (ARCHITECTURE §14.1, owner's phone walk of phase 7,
@@ -37,4 +48,54 @@ test("Add expense: what it was for stays above the keyboard", async ({ page }) =
   await expectSheetAboveKeyboard(page, dialog, dialog.getByLabel("What was it for?"));
   await expectSheetAboveKeyboard(page, dialog, dialog.getByLabel("Amount (₹)"));
   await expectBackStack(page, [{ closes: dialog, url: /\/leave\/expenses$/ }]);
+});
+
+test.describe("Add stage low in a sheet, its buttons pinned at the foot", () => {
+  test.use({ storageState: storageStateFor("owner") });
+
+  /** The keyboard comes up after the tap that asked for it: the new stage stands above the pinned buttons. */
+  async function addsInSight(page: Page, sheet: Locator) {
+    const add = sheet.getByRole("button", { name: "Add stage" });
+    const foot = sheet.locator('[data-slot="dialog-footer"]');
+    for (const stage of [1, 2, 3]) {
+      // Just above the pinned buttons, so the new row lands low in the sheet.
+      await add.evaluate((button) => {
+        const layer = button.closest<HTMLElement>('[role="dialog"]')!;
+        const pinned = layer.querySelector('[data-slot="dialog-footer"]')!.getBoundingClientRect();
+        layer.scrollTop += button.getBoundingClientRect().bottom - pinned.top + 4;
+      });
+      await add.click();
+      if (stage === 1) await openKeyboard(page, 320);
+      const field = sheet.getByLabel(`Stage ${stage}`, { exact: true });
+      await expect(field).toBeFocused();
+      await animationsSettled(page);
+      await expect
+        .poll(async () => {
+          const [at, pinned] = await Promise.all([field.boundingBox(), foot.boundingBox()]);
+          return at!.y + at!.height <= pinned!.y;
+        }, `Stage ${stage} above the buttons`)
+        .toBe(true);
+      await expect(field).toBeInViewport({ ratio: 1 });
+      await page.keyboard.type("Cut");
+    }
+  }
+
+  test("New task", async ({ page }) => {
+    await page.goto("/tasks");
+    await hydrated(page);
+    await page.getByRole("button", { name: "New task" }).click();
+    const sheet = page.locator('[data-slot="task-form-dialog"]');
+    await chooseTaskType(page, sheet, "Normal");
+    await openMoreOptions(sheet);
+    await addsInSight(page, sheet);
+  });
+
+  test("a task template", async ({ page }) => {
+    await page.goto("/settings/templates#tasks");
+    await hydrated(page);
+    await page.locator('[data-slot="add-template"]:visible').click();
+    const sheet = page.getByRole("dialog", { name: "Add a template" });
+    await expect(sheet).toBeVisible();
+    await addsInSight(page, sheet);
+  });
 });

@@ -72,6 +72,10 @@ function fakeLayer() {
   const attributes = new Map<string, string>();
   const field = { tagName: "INPUT", type: "text", scrollIntoView: vi.fn() };
   const layer = {
+    scrollTop: 0,
+    foot: null as unknown,
+    querySelector: () => layer.foot,
+    getBoundingClientRect: () => ({ top: 8, bottom: 480 }),
     style: new FakeStyle(),
     addEventListener: (type: string, listener: (event: unknown) => void) =>
       listeners.set(type, listener),
@@ -148,6 +152,21 @@ describe("followKeyboard", () => {
     field.scrollIntoView.mockClear();
     listeners.get("focusin")?.({ target: field });
     expect(field.scrollIntoView).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it.each([
+    ["sticky", 280 - 200 + 12],
+    ["static", 0],
+  ])("brings it above the layer's own buttons only where they are pinned (%s)", (position, by) => {
+    const { layer, field } = fakeLayer();
+    layer.foot = { contains: () => false, getBoundingClientRect: () => ({ top: 200 }) };
+    Object.assign(field, { getBoundingClientRect: () => ({ top: 236, bottom: 280 }) });
+    vi.stubGlobal("getComputedStyle", () => ({ maxHeight: "680px", position }));
+    const stop = followKeyboard(layer as unknown as HTMLElement, { phoneOnly: false });
+    active = field;
+    typeAway(480);
+    expect(layer.scrollTop).toBe(by);
     stop();
   });
 
