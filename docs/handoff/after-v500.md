@@ -1,35 +1,28 @@
 # Handoff: `after-v500` (v5.0.1)
 
-**State, 27 Dec 2026:** v5.0.0 is live (`4a33edc3`). This branch sits on it, **local only, never pushed**, with two things done: the "Live since" lines, and
-`e2e/drive-copy.spec.ts:805` steered through `first/:names` in `e2e/fake-google.ts` (it was red once by timing; red again with `AT_ONCE = 1`, so it still
-catches the fault). Nothing of v5.0.1 itself is built. **No code before the owner's answers to the pictures**, which the advisor asks for.
+**State, 27 Dec 2026, night:** v5.0.1 is built on v5.0.0 (`4a33edc3`), **local only, never pushed**. The owner: "Yes to all your picks" (22:01), "it can be just 'mark
+done'" for the window's button, "Keep the name there" for the task page's buttons. No migration, no new read. What it does: RELEASE-NOTES "v5.0.1".
 
-The list with its reasons: `docs/IDEAS.md`, "For v5.0.1". The branch `v501-sample` holds the pictures' code: right in idea, not finished, never merged.
+## Checked
 
-## To build, once answered
+- The whole check: 5,597 unit tests, 11,631 database tests, build, budgets.
+- The specs of every screen it touches at 1280, 375 and 430 (some 800 runs). One red that isn't explained for certain, once: `tasks.spec.ts:1620` at 375, in
+  IDEAS "Flaky on main"; 8 of 8 green after.
+- Nothing lost: `pnpm inventory` found nothing gone. Words inside closed windows aren't in it, so `removed-with-approval.txt` needed no line; the owner's words stand in RELEASE-NOTES
+  and in the code.
+- Beside the approved pictures: the same but for one, Mark done for a freelancer, whose button is now "Mark done" (the owner's later words) and so on one line.
+- Two readings of `own-reread.ts`; both its new tests are red on v5.0.0's code.
 
-1. **Long names in a window's button.** `MODAL_FOOTER` (`src/core/ui/primitives/modal-surface.ts`): from `md` up, every button but the way out
-   (`:not([data-dismiss])`) gets `h-auto min-h-(--button-h) shrink py-1 whitespace-normal`. Then take the same classes off the button in
-   `deactivate-member-dialog.tsx`: one place. Check: buttons that aren't direct children of the footer; the smallest button height. The same buttons get
-   `rounded-[calc(var(--button-h)/2)]` (one line looks as before, two get calm corners) and the footer `md:items-center` (Cancel in the middle). **The waiting words keep the name** (the owner's
-   decision of 28 Sep 2026; the advisor left it so on 27 Dec): a button keeps room for them, so Mark done and Close are 70 px high where Deactivate is 50, and a short name's
-   button stays as it is to the pixel. Test: a long name in two windows at 1280, the button inside the window and Cancel in sight; a short one unmoved.
-2. **Mark done when nobody checks.** `task-done-dialog.tsx`, by `completes`: with files no hint; without, "Paste a link to the work, such as a Drive folder."
-   Test both, and that a task somebody checks keeps its words.
-3. **One of them.** `leaving-list.tsx` "Choose who takes it" for one task; `client-handover.tsx` "Choose who runs it" for one client. `handover.spec.ts` lines
-   358 and 435 expect "Choose who takes them": look at how many tasks each has.
-4. **Add stage puts the cursor in the new stage.** The sample does it in `task-form-dialog.tsx` only, by `requestAnimationFrame`. Build it once in the shared
-   list (`src/core/ui/reorder/name-list.tsx`), for New task, `template-dialog.tsx` and `stage-preset-dialog.tsx`; only a tap on Add stage does it, never opening a
-   window or choosing a preset. ARCHITECTURE §14.3 gets its sentence. On iOS the keyboard comes only when the focus happens inside the tap itself, so a
-   frame later may be too late: prefer a synchronous focus (`flushSync`), and put it on the owner's phone walk. A local browser can't show it.
-5. **New task, Retry after a lost connection:** `send()` doesn't set `toWrong` (`task-form-dialog.tsx`, where the other two places do).
-6. **A stage without a name** stays hidden when More options was closed after the first refusal: open it again on each refusal.
-7. **`own-reread.ts`** (not seen by anybody, needs a reader), 8. the shared count in `approvals-say-so.spec.ts`, 10. the walk `calm-approvals-items` as staff
-   looks for the old upload button.
-9. **One line in `ci.yml`** (a moment's wait before the read logs are emptied): **only with the owner's own words for it.**
+## Not checked
 
-Then: guide text where words changed (`src/modules/guide`; pictures are paused), `pnpm inventory`, RELEASE-NOTES, PROGRESS row, walk script, `pnpm check`,
-the latest `main` merged. A push needs the advisor's "push approved" for the exact sha.
+- **The iPhone's keyboard on Add stage:** only a real phone shows it (walk step 6).
+- The walk on the preview, by the builder first: after the push.
+- The mended staging walk `calm-approvals-items` (as staff): it needs staging.
+- `ci.yml`'s pause: the first CI run shows it.
+
+## Next
+
+The advisor's "push approved" for the sha, the pull request, the full CI, the walk (`docs/handoff/v501-owner-walk-script.md`, 8 steps).
 
 ## What cost time
 
