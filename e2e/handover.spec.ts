@@ -244,6 +244,8 @@ test.describe("the leaving list", () => {
   async function choose(page: Page, control: Locator, name: string) {
     await control.click();
     await page.getByRole("option", { name, exact: true }).click();
+    // What is tapped next can lie where the name lay: at once it would be the second half of a double tap.
+    await personLooks(page);
   }
 
   const leader = async (id: string) =>
@@ -304,6 +306,22 @@ test.describe("the leaving list", () => {
       );
       expect(both).toEqual([{ recipient_id: staff, title: "2 tasks were handed to you" }]);
     } finally {
+      await fresh(info);
+    }
+  });
+
+  test("a long name stays inside the window, the red button too", async ({ page }, info) => {
+    const id = await fresh(info);
+    const long = `Venkatanarasimha Krishnamurthy Iyer (${info.project.name})`;
+    await serviceUpdate(`members?id=eq.${id}`, { full_name: long });
+    try {
+      await seedTask(info, "Reel", [id]);
+      await openPerson(page, id, long);
+      const { dialog, commit } = await openWindow(page, long);
+      await expect(commit).toBeInViewport({ ratio: 1 });
+      expect(await dialog.evaluate((window_) => window_.scrollWidth - window_.clientWidth)).toBe(0);
+    } finally {
+      await serviceUpdate(`members?id=eq.${id}`, { full_name: personOf(info).name });
       await fresh(info);
     }
   });

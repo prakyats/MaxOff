@@ -638,3 +638,15 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 ## From the Owner's walk of v4.33.0 (26 Dec 2026; no fault)
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
+
+## Left by the readings of v5.0.0 (26 and 27 Dec 2026)
+- **26 Dec 2026, New task, Retry after a lost connection:** a field refused by then doesn't come into sight (`send()` doesn't set `toWrong`).
+- **26 Dec 2026, New task, a stage without a name** stays hidden when More options was closed after the first refusal; the second Create says nothing new.
+- **26 Dec 2026, `own-reread.ts`:** a plain question already under way pays a re-read that joined it after a failure, without asking for the frame first (three things at once, rare).
+- **26 Dec 2026, `approvals-say-so.spec.ts`, "only the answer is lost"** compares the Approvals count, which the three widths share on one local database. CI has one worker a shard and isn't affected.
+- **27 Dec 2026, for v5.0.1: on a laptop a long name in a window's button pushes it out of the window's side,** and the fields lose their margin (live too). It
+  starts at about 34 letters in all on the button ("Deactivate Test Handover (desktop)"). Mended in the Deactivate window. The cure for all at once:
+  `MODAL_FOOTER` (`modal-surface.ts`) lets the words wrap on a phone only. The windows with a name in the button: Mark done for a freelancer; Remove … as
+  approver; a client's Close, Pause, Reactivate and the like; a contact's Archive and Make … primary; Remove a holiday, a device, a stage group or a
+  deliverable; Archive a task type, a template (task, project, deliverable), a stage preset, a list's entry, a custom field; Stop link, tell ….
+- **27 Dec 2026, CI's speed A/B counts one `jobs_stopped` too many on the head:** the readiness check of `/api/health` reads once more after its answer (v4.34.0), and the read logs are emptied before that read lands. One line in `ci.yml` (wait a moment before emptying them), with the owner's word.

@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test, type TestInfo } from "@playwrigh
 
 import { animationsSettled, hydrated, openTaskActions, scrollByHand, taskView } from "../helpers";
 import { asMember } from "./as-member";
-import { makePeople, settlePeople } from "./leaving-list-people";
+import { makeGone, makePeople, settlePeople } from "./leaving-list-people";
 import { HOME } from "./role";
 
 /**
@@ -42,9 +42,7 @@ async function choose(page: Page, info: TestInfo, control: Locator, name: string
   await animationsSettled(page);
 }
 
-test("their tasks move with them; a task they are still on says they left", async ({
-  page,
-}, info) => {
+test("their tasks move with them, in one tap", async ({ page }, info) => {
   await page.goto(HOME);
   await hydrated(page);
   const api = await asMember(page);
@@ -68,22 +66,31 @@ test("their tasks move with them; a task they are still on says they left", asyn
     );
     expect(now.map((task) => task.primary_owner_id)).toEqual(Array(3).fill(made.taker));
     walked(info, "3 tasks moved, the red button on the screen throughout");
+  } finally {
+    await settlePeople(api, mark);
+  }
+});
 
+test("a task whose lead has left says so, and so does Edit task", async ({ page }, info) => {
+  await page.goto(HOME);
+  await hydrated(page);
+  const api = await asMember(page);
+  const mark = info.project.name.startsWith("phone") ? "script-phone" : "script-laptop";
+  const gone = `Walk Gone ${mark}`;
+  try {
     // Today's own call moves nothing: the task keeps somebody who has left.
-    await api("rpc/member_deactivate", { member_id: made.taker });
-    await page.goto(`/tasks/${made.tasks[0]}`);
+    const task = await makeGone(api, mark);
+    await page.goto(`/tasks/${task}`);
     await hydrated(page);
     await press(page, info, taskView(page, "details"));
-    await expect(page.locator('[data-slot="task-person"]:visible')).toContainText(
-      `${taker} · left`,
-    );
+    await expect(page.locator('[data-slot="task-person"]:visible')).toContainText(`${gone} · left`);
     // They led it: the task's own line says so.
     await expect(
-      page.getByText(`${taker} has left. Choose who leads it.`).filter({ visible: true }),
+      page.getByText(`${gone} has left. Choose who leads it.`).filter({ visible: true }),
     ).toHaveCount(1);
     await openTaskActions(page);
     await press(page, info, page.getByRole("menuitem", { name: "Edit task" }));
-    await expect(page.locator('[data-slot="task-assignee"]')).toContainText(taker);
+    await expect(page.locator('[data-slot="task-assignee"]')).toContainText(gone);
     walked(info, "left: on the task and in Edit task");
   } finally {
     await settlePeople(api, mark);
