@@ -40,7 +40,7 @@ The two versions before read the page once more in the app; the last stands on t
 - The whole check on `bf8bbe5e8`: green (5,610 unit, 11,631 pgTAP, build, budgets). `/tasks/[id]` on CI's build: 854,950 of 855,040. Only texts have changed since.
 - The specs near it, one worker, 375, 430 and 1280: 1,087 passed, none red (335 skipped, for another width).
 - 300 random sequences of taps in the trial app (8001 to 8300), the final form: 298 finished, 2 stopped by a page load (the harness, not judged). No empty page, no grey page, reads 1.4 on average, 6 at most.
-  Three page loads in full. Three dead taps (8062, 8156, 8218). Ten times each, final form / first change alone: 5 / 4, 9 / 10, 10 / 8, so not from the second change. 8156 and 8218 are on v5.0.1 too; 8062 was not tried there.
+  Three page loads in full. Three dead taps (8062, 8156, 8218). Ten times each, final form / first change alone: 5 / 4, 9 / 10, 10 / 8, so not from the second change. All three are on v5.0.1 too (8062 found there by the advisor, 1 of 3).
 
 ## To know
 
