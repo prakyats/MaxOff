@@ -62,11 +62,7 @@ class FakeStyle {
   bottom = "";
   maxHeight = "";
   scrollPaddingBottom = "";
-  setProperty(name: string, value: string) {
-    if (name === "scroll-padding-bottom") this.scrollPaddingBottom = value;
-  }
   removeProperty(name: string) {
-    if (name === "scroll-padding-bottom") this.scrollPaddingBottom = "";
     if (name === "bottom") this.bottom = "";
     if (name === "max-height") this.maxHeight = "";
   }
@@ -164,15 +160,23 @@ describe("followKeyboard", () => {
   ])(
     "keeps the room of the layer's own buttons only where they are pinned (%s)",
     (position, room) => {
-      const { layer, field } = fakeLayer();
+      const { layer, field, listeners } = fakeLayer();
       layer.foot = { offsetHeight: 130 };
       vi.stubGlobal("getComputedStyle", () => ({ maxHeight: "680px", position }));
-      const stop = followKeyboard(layer as unknown as HTMLElement, { phoneOnly: false });
+      desktop = true;
+      const stop = followKeyboard(layer as unknown as HTMLElement, { phoneOnly: true });
+      expect(layer.style.scrollPaddingBottom, "a laptop, no keyboard on the screen").toBe(room);
+      desktop = false;
       active = field;
       typeAway(480);
       expect(layer.style.scrollPaddingBottom).toBe(room);
       typeAway(800);
-      expect(layer.style.scrollPaddingBottom).toBe("");
+      expect(layer.style.scrollPaddingBottom).toBe(room);
+      // Buttons that came or grew since: read again as a field takes the cursor.
+      layer.foot = { offsetHeight: 188 };
+      listeners.get("focusin")?.({ target: field });
+      expect(layer.style.scrollPaddingBottom).toBe(room && "200px");
+      expect(field.scrollIntoView, "the browser's own scrolling does it").toHaveBeenCalledTimes(1);
       stop();
     },
   );
