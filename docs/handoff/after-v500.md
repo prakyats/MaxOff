@@ -5,7 +5,7 @@ task stood half behind the pinned buttons where no keyboard is on the screen (12
 the buttons has the cursor, the layer now keeps their room out of its scrolling and brings the field out (`keyboard-lift.ts`), and Add stage stays in sight under the new stage (`name-list.tsx`).
 `e2e/pinned-foot.spec.ts`: red before at 1280, 500 and 375. The task template window had it too; a stage preset's buttons are not pinned.
 **The first form of it (`65cc9a16`, `7d1510f4`) kept the room always, and was wrong:** the pinned buttons lie in it, so Tab to one, or bringing it into sight, took the form to its end.
-`task-settings.spec.ts:91` found it (green 4 of 4 on `23109d76`). The task page has 45 bytes left of its first-load budget.
+`task-settings.spec.ts:91` found it (green 4 of 4 on `23109d76`). The task page went 21 bytes over its first-load budget on CI's build (run 52280526176); `window.` is gone before the browser's own names in `nav-progress.tsx` and `overlay-history.ts`, no change in behaviour, and 371 bytes are free there.
 Looked at and not found: New task closing by itself just after the More sheet (192 tries at 375 and 500: four ways to close it, six delays, processor x1 and x6, with and without a live update).
 
 **State before, 27 Dec 2026, night:** v5.0.1 is built on v5.0.0 (`4a33edc3`), **local only, never pushed**. The owner: "Yes to all your picks" (22:01), "it can be just 'mark

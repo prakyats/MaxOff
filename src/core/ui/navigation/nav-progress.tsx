@@ -91,8 +91,8 @@ type Kind = "tap" | "router" | "history" | "landed";
 /** Whether the app runs installed: a tab move then replaces (§14.2 c). */
 function standalone(): boolean {
   return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (window.navigator as { standalone?: boolean }).standalone === true
+    matchMedia("(display-mode: standalone)").matches ||
+    (navigator as { standalone?: boolean }).standalone === true
   );
 }
 
@@ -250,8 +250,8 @@ export function NavProgress() {
     let writtenAt = 0;
 
     const clear = () => {
-      window.cancelAnimationFrame(frame);
-      window.clearInterval(ticker);
+      cancelAnimationFrame(frame);
+      clearInterval(ticker);
       for (const link of document.querySelectorAll(`[${NAV_TARGET_ATTRIBUTE}]`)) {
         link.removeAttribute(NAV_TARGET_ATTRIBUTE);
       }
@@ -266,11 +266,11 @@ export function NavProgress() {
       const move = leaving;
       clear();
       html.setAttribute(NAV_DONE_ATTRIBUTE, "");
-      window.clearTimeout(doneTimer);
+      clearTimeout(doneTimer);
       doneTimer = window.setTimeout(() => html.removeAttribute(NAV_DONE_ATTRIBUTE), DONE_MS);
       if (!move) return;
       const detail: NavArrival = { ...move, asked: lastAsked, askedAt: lastAskedAt };
-      window.dispatchEvent(new CustomEvent(NAV_ARRIVED_EVENT, { detail }));
+      dispatchEvent(new CustomEvent(NAV_ARRIVED_EVENT, { detail }));
     };
 
     // The slow line's turn, by the time since the tap.
@@ -295,7 +295,7 @@ export function NavProgress() {
           sayHowLong();
           return;
         }
-        window.clearInterval(ticker);
+        clearInterval(ticker);
         setStage(null);
       }, 500);
     };
@@ -311,8 +311,8 @@ export function NavProgress() {
 
     // One loop per navigation: arrival, standing down, and the slow line.
     const watch = () => {
-      window.cancelAnimationFrame(frame);
-      window.clearInterval(ticker);
+      cancelAnimationFrame(frame);
+      clearInterval(ticker);
       const check = () => {
         // The head script has let go of the tap it began with (the bell, then Approve): so do the line and its clock.
         if (!pending()) {
@@ -343,15 +343,15 @@ export function NavProgress() {
           clear();
           return;
         }
-        frame = window.requestAnimationFrame(check);
+        frame = requestAnimationFrame(check);
       };
-      frame = window.requestAnimationFrame(check);
+      frame = requestAnimationFrame(check);
       ticker = window.setInterval(sayHowLong, 500);
     };
 
     // A navigation begins (a tap marked the document already, or the router started one).
     const begin = (to: string | null, how: Kind, origin: string = here()) => {
-      window.clearTimeout(doneTimer);
+      clearTimeout(doneTimer);
       html.removeAttribute(NAV_DONE_ATTRIBUTE);
       if (!pending()) html.setAttribute(NAV_PENDING_ATTRIBUTE, String(now()));
       startedAt = Number(html.getAttribute(NAV_PENDING_ATTRIBUTE)) || now();
@@ -436,7 +436,7 @@ export function NavProgress() {
     };
     const onUnload = () => {
       unloading = true;
-      window.clearTimeout(unloadTimer);
+      clearTimeout(unloadTimer);
       unloadTimer = window.setTimeout(() => {
         unloading = false;
       }, UNLOAD_GRACE_MS);
@@ -535,8 +535,8 @@ export function NavProgress() {
     // The router's commits: Next writes its own entry (`__NA`) on each one; the app's own writes
     // say so (`history-writes.ts`). An action's answer is only done once committed
     // (`endOnCompletion`).
-    const realPush = window.history.pushState;
-    const realReplace = window.history.replaceState;
+    const realPush = history.pushState;
+    const realReplace = history.replaceState;
     const committing = (data: unknown) =>
       !writingOwnHistory() && typeof data === "object" && data !== null && "__NA" in data;
     const committed = () => {
@@ -566,7 +566,7 @@ export function NavProgress() {
       }
       // Read before the push, and only for one that may leave the screen (a layer's entry names no
       // address): the router pushes just before it draws the next screen, shorter as a rule.
-      const y = url ? window.scrollY : 0;
+      const y = url ? scrollY : 0;
       // A view chosen here whose address still waited belongs to this entry (`view-address.ts`):
       // written past the router, which is on its way to the next one. The next may be the router's
       // or the one a task's row makes for its outline (`task-tap-skeleton.tsx`).
@@ -595,27 +595,27 @@ export function NavProgress() {
       if (shown !== before && !holdsPlace(shown)) letGoOfPlace();
       if (committing(data)) committed();
     };
-    window.history.pushState = pushState;
-    window.history.replaceState = replaceState;
+    history.pushState = pushState;
+    history.replaceState = replaceState;
 
-    window.addEventListener("click", onClick);
-    window.addEventListener("popstate", onPopState);
-    window.addEventListener("beforeunload", onUnload);
+    addEventListener("click", onClick);
+    addEventListener("popstate", onPopState);
+    addEventListener("beforeunload", onUnload);
     html.setAttribute(NAV_READY_ATTRIBUTE, "");
     return () => {
       listening = false;
       letGoOfPlace();
       html.removeAttribute(NAV_READY_ATTRIBUTE);
       if (window.fetch === patched) window.fetch = realFetch;
-      if (window.history.pushState === pushState) window.history.pushState = realPush;
-      if (window.history.replaceState === replaceState) window.history.replaceState = realReplace;
-      window.removeEventListener("click", onClick);
-      window.removeEventListener("popstate", onPopState);
-      window.removeEventListener("beforeunload", onUnload);
-      window.cancelAnimationFrame(frame);
-      window.clearInterval(ticker);
-      window.clearTimeout(doneTimer);
-      window.clearTimeout(unloadTimer);
+      if (history.pushState === pushState) history.pushState = realPush;
+      if (history.replaceState === replaceState) history.replaceState = realReplace;
+      removeEventListener("click", onClick);
+      removeEventListener("popstate", onPopState);
+      removeEventListener("beforeunload", onUnload);
+      cancelAnimationFrame(frame);
+      clearInterval(ticker);
+      clearTimeout(doneTimer);
+      clearTimeout(unloadTimer);
     };
   }, []);
 
@@ -626,7 +626,7 @@ export function NavProgress() {
     // landed: repeating it would go one level further (or nowhere), so the screen there is asked
     // for again (at 25 s, loaded in full) instead.
     if (kind.current === "history" || kind.current === "landed") {
-      if (stage === "stuck") window.location.reload();
+      if (stage === "stuck") location.reload();
       else void rereadPage(() => router.refresh(), "moving");
       return;
     }
@@ -634,9 +634,9 @@ export function NavProgress() {
     // tap made (`fullLoadMove`, the app's own rules), so the back stack stays as it would be.
     if (stage === "stuck" && to) {
       const move = fullLoadMove(link, to);
-      if (typeof move === "object") window.history.go(-move.back);
-      else if (move === "replace") window.location.replace(to);
-      else window.location.assign(to);
+      if (typeof move === "object") history.go(-move.back);
+      else if (move === "replace") location.replace(to);
+      else location.assign(to);
       return;
     }
     // The same move again: the tapped link knows whether it pushes, replaces or goes back.
