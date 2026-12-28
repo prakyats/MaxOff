@@ -187,6 +187,7 @@ export function CalendarScreen({
   const address = useSearchParams().get("date");
   const [selected, setSelected] = useState<ISODate>(() => openingDay(query, address, today));
   const [shownDate, setShownDate] = useState<ISODate>(query.date);
+  const [seenAddress, setSeenAddress] = useState(address);
   const [sheetDate, setSheetDate] = useState<ISODate | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // The address when the filters opened: the close writes the page's entry only if it changed.
@@ -218,6 +219,14 @@ export function CalendarScreen({
         ? unwritten.date
         : openingDay(query, address, today),
     );
+  }
+  // An address that changed without a new day from the server: a link to the day it gave last, such as Calendar in
+  // the bar with another day chosen by hand since. The day is the address's. (The one written for a tapped day is
+  // that day's own, and says nothing new.)
+  if (seenAddress !== address) {
+    setSeenAddress(address);
+    if (shownDate === query.date && unwritten === null)
+      setSelected(openingDay(query, address, today));
   }
   // All · Tasks · Client work (SCOPE §6): the Owner's and Admins'; a view control, so it is state,
   // never the address or history (§14.2), and this device remembers it.

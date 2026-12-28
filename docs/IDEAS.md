@@ -225,6 +225,11 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
+- **`deliverables-list.spec.ts:736` "twelve long-named stages × 2": `nextBox` is null** (28 Dec 2026, local, one worker, at 1280 and 375: 8 of 20 on v5.0.1's code `23109d76`, 3 of 10 on `plain-address`). The button has its
+  title, and has no box a moment later: its size is asked for once, straight after `hydrated()`. Not looked into; waiting for the box would do. Not seen on CI.
+- **`view-scroll.spec.ts:165` [desktop] "a notification refreshes the screen in place": "the live refresh went out", 0** (28 Dec 2026, local, two tests at once, in 2 rounds of 5 on
+  `plain-address` and in 2 of 5 on `after-v500` before it). The message never came: the page had joined Realtime some 0.4 s before the row was written, and no `postgres_changes` reached
+  its socket (recorded). The test could wait for the first message to arrive before it counts. Not seen on CI.
 - **(watch) New task closed by itself, seen once** (28 Dec 2026, the owner's walk of v5.0.1, Chrome at 500 wide, just after the More sheet; not reproduced in 192 tries).
 - **(later; not flaky, found beside it) New task on a laptop is as tall as its whole list of people when there are very many** (28 Dec 2026, local, 279 left by tests: the window scrolls 6,500 px, most of it empty). Not
   looked into; the owner's few people don't show it.
@@ -657,8 +662,14 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
   401 and another person's session must empty it, and its tests need these ways: a save, then a view chosen by hand; the tab one is on; a client, then a project.
 - **Not worth keeping on its own:** the task menu's Cancel, Put on hold and Reopen windows loaded with the menu. With no signal, or after an update, their first
   opening replaces the page with "MaxOff was updated". They stay with the page.
-- **Live today, found by the same reading, still to be confirmed on `main` by a test:** a live update while a view chosen by hand is open (Calendar on another day) leaves the
-  plain address dead for up to 30 s: a tap on Calendar in the bar does nothing.
+- **(Fixed 28 Dec 2026, for v5.0.2, `plain-address`.)** **Live, found by the same reading, confirmed on v5.0.1's code:** a live update or a return while a view chosen by hand was open
+  (another day in Calendar, a filter, a task's Details, a day of somebody's attendance) left the plain address dead for 30 s, or grey for good.
+- **(Fixed 28 Dec 2026, for v5.0.2, `plain-address`; the owner: "Yes to both".)** **Calendar kept the tapped day when a link asked for the day the server gave last:** Calendar from the bar, another day tapped, Calendar in the
+  bar again: the address was plain, the tapped day stayed. The same with a link to a day already opened from a link.
+- **Calendar in the bar and a day tapped before it has come, live too** (28 Dec 2026, at 375, v5.0.1 and v5.0.2 alike). The bar's tap wins and today stands, unless the answer had begun: then today
+  shows for a moment and the tapped day stands. One rule for both would be better (the last tap).
+- **Two dead taps left, live too** (28 Dec 2026, the trial app of `plain-address`, 2 of 300 random sequences, the same two on v5.0.1): a refused save on its way, another view chosen, then the plain
+  link (seed 8156); a view, two windows and a save, then the plain link with a slow save after it (seed 8218). Nothing is asked and the view stays; a second tap was not tried.
 - **For every spec:** `waitForLoadState("networkidle")` returns at once after the first quiet moment of a document. After a move inside the app it waits for nothing;
   wait for the answer itself (`requestOver` in `e2e/helpers.ts`), and count reads for a while after it.
 
