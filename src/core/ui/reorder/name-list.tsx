@@ -136,11 +136,24 @@ export function AddNameButton({
       className="h-11 self-start"
       disabled={disabled}
       onClick={(event) => {
+        const button = event.currentTarget;
         // Read before the row is drawn: the last one the list takes takes this button away.
-        const group = event.currentTarget.closest("fieldset");
+        const group = button.closest("fieldset");
         flushSync(onAdd);
         const inputs = group?.querySelectorAll<HTMLInputElement>("[data-name-list-input]") ?? [];
-        inputs[inputs.length - 1]?.focus();
+        const field = inputs[inputs.length - 1];
+        if (!field) return;
+        if (button.isConnected) {
+          // In sight with this button under it, for the next one; a keyboard that comes up after the tap keeps to it.
+          // Only until the cursor leaves: a tap into a field that is in sight moves nothing.
+          const below =
+            button.getBoundingClientRect().bottom - field.getBoundingClientRect().bottom;
+          field.style.scrollMarginBottom = `${Math.ceil(below) + 1}px`;
+          field.addEventListener("blur", () => (field.style.scrollMarginBottom = ""), {
+            once: true,
+          });
+        }
+        field.focus();
       }}
     >
       <PlusIcon aria-hidden />

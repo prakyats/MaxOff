@@ -62,11 +62,7 @@ class FakeStyle {
   bottom = "";
   maxHeight = "";
   scrollPaddingBottom = "";
-  setProperty(name: string, value: string) {
-    if (name === "scroll-padding-bottom") this.scrollPaddingBottom = value;
-  }
   removeProperty(name: string) {
-    if (name === "scroll-padding-bottom") this.scrollPaddingBottom = "";
     if (name === "bottom") this.bottom = "";
     if (name === "max-height") this.maxHeight = "";
   }
@@ -75,9 +71,16 @@ class FakeStyle {
 function fakeLayer() {
   const listeners = new Map<string, (event: unknown) => void>();
   const attributes = new Map<string, string>();
-  const field = { tagName: "INPUT", type: "text", scrollIntoView: vi.fn() };
+  const field = {
+    tagName: "INPUT",
+    type: "text",
+    scrollIntoView: vi.fn(),
+    offsetHeight: 44,
+    style: { scrollMarginBottom: "" },
+  };
   const layer = {
     foot: null as unknown,
+    clientHeight: 600,
     querySelector: () => layer.foot,
     style: new FakeStyle(),
     addEventListener: (type: string, listener: (event: unknown) => void) =>
@@ -164,18 +167,40 @@ describe("followKeyboard", () => {
   ])(
     "keeps the room of the layer's own buttons only where they are pinned (%s)",
     (position, room) => {
-      const { layer, field } = fakeLayer();
+      const { layer, field, listeners } = fakeLayer();
       layer.foot = { offsetHeight: 130 };
       vi.stubGlobal("getComputedStyle", () => ({ maxHeight: "680px", position }));
-      const stop = followKeyboard(layer as unknown as HTMLElement, { phoneOnly: false });
+      desktop = true;
+      const stop = followKeyboard(layer as unknown as HTMLElement, { phoneOnly: true });
+      expect(layer.style.scrollPaddingBottom, "a laptop, no keyboard on the screen").toBe(room);
+      desktop = false;
       active = field;
       typeAway(480);
       expect(layer.style.scrollPaddingBottom).toBe(room);
       typeAway(800);
-      expect(layer.style.scrollPaddingBottom).toBe("");
+      expect(layer.style.scrollPaddingBottom).toBe(room);
+      // Buttons that came or grew since: read again as a field takes the cursor.
+      layer.foot = { offsetHeight: 188 };
+      listeners.get("focusin")?.({ target: field });
+      expect(layer.style.scrollPaddingBottom).toBe(room && "200px");
       stop();
     },
   );
+
+  it("brings what stands under a field along only where both fit", () => {
+    const { layer, field, listeners } = fakeLayer();
+    const stop = followKeyboard(layer as unknown as HTMLElement, { phoneOnly: false });
+    field.style.scrollMarginBottom = "53px";
+    listeners.get("focusin")?.({ target: field });
+    expect(field.style.scrollMarginBottom).toBe("53px");
+    // The keyboard comes up and leaves too little.
+    layer.clientHeight = 90;
+    active = field;
+    typeAway(480);
+    expect(field.style.scrollMarginBottom, "the field alone").toBe("");
+    expect(field.scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+    stop();
+  });
 
   it("leaves a dialog alone from md up, where it is centred, not a bottom sheet", () => {
     desktop = true;

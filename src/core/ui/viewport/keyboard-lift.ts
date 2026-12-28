@@ -78,14 +78,25 @@ export function isTextField(element: Element | null): element is HTMLElement {
 const PINNED_GAP = 12;
 
 /**
- * The room the buttons pinned to a layer's foot take (New task, a task template), or null when it has none pinned. They
- * cover what scrolls under them, and "into view" doesn't know it: a stage added low in the sheet, and the line being typed
- * in a long description, lay behind Create task.
+ * Keeps the room the buttons pinned to a layer's foot take (New task, a task template) out of its scrolling. They cover
+ * what scrolls under them, and "into view" doesn't know it: a stage added low in the window, and the line being typed in a
+ * long description, lay behind Create task. With no keyboard on the screen as well (the owner's walk, 28 Dec 2026).
+ *
+ * `field` can ask for what stands under it to come into sight with it (Add stage: `scroll-margin-bottom`). Where the
+ * layer has no room for both, the field alone.
  */
-function pinnedRoom(layer: HTMLElement): string | null {
+function keepPinnedRoom(layer: HTMLElement, field?: HTMLElement): void {
   const foot = layer.querySelector<HTMLElement>('[data-slot="dialog-footer"]');
-  if (!foot || getComputedStyle(foot).position !== "sticky") return null;
-  return `${foot.offsetHeight + PINNED_GAP}px`;
+  const room =
+    foot && getComputedStyle(foot).position === "sticky" ? foot.offsetHeight + PINNED_GAP : 0;
+  layer.style.scrollPaddingBottom = room ? `${room}px` : "";
+  if (
+    field &&
+    field.offsetHeight + parseFloat(field.style.scrollMarginBottom) > layer.clientHeight - room
+  ) {
+    field.style.scrollMarginBottom = "";
+    field.scrollIntoView({ block: "nearest" });
+  }
 }
 
 /**
@@ -105,7 +116,10 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
     if (!lifted || !isTextField(field) || !layer.contains(field)) return;
     cancelAnimationFrame(frame);
     // After the frame that moved the layer, so the field is measured where it now is.
-    frame = requestAnimationFrame(() => field.scrollIntoView({ block: "nearest" }));
+    frame = requestAnimationFrame(() => {
+      keepPinnedRoom(layer, field);
+      field.scrollIntoView({ block: "nearest" });
+    });
   };
 
   const drop = () => {
@@ -114,7 +128,6 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
     own = undefined;
     layer.style.removeProperty("bottom");
     layer.style.removeProperty("max-height");
-    layer.style.removeProperty("scroll-padding-bottom");
     layer.removeAttribute("data-keyboard");
   };
 
@@ -128,6 +141,8 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
   };
 
   const place = () => {
+    // The browser's own scrolling, to a field and to the line being typed, then stops above them.
+    keepPinnedRoom(layer);
     if (phoneOnly && window.matchMedia(DESKTOP).matches) return drop();
     // Measured without the cap first, so a closed keyboard never reads the layer's style.
     if (!keyboardLift(window.innerHeight, viewport, null)) return drop();
@@ -139,9 +154,6 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
     lifted = true;
     layer.style.bottom = bottom;
     layer.style.maxHeight = maxHeight;
-    // The browser's own scrolling, to a field and to the line being typed, then stops above them.
-    const room = pinnedRoom(layer);
-    if (room) layer.style.setProperty("scroll-padding-bottom", room);
     layer.setAttribute("data-keyboard", "open");
     reveal(document.activeElement);
   };
@@ -151,7 +163,12 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
     place();
   };
 
-  const onFocus = (event: FocusEvent) => reveal(event.target as Element | null);
+  const onFocus = (event: FocusEvent) => {
+    const field = event.target as HTMLElement;
+    // The browser has scrolled to the field already.
+    keepPinnedRoom(layer, field);
+    reveal(field);
+  };
 
   viewport.addEventListener("resize", place);
   viewport.addEventListener("scroll", place);
