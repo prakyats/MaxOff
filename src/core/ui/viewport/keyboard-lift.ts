@@ -78,25 +78,13 @@ export function isTextField(element: Element | null): element is HTMLElement {
 const PINNED_GAP = 12;
 
 /**
- * Keeps the room the buttons pinned to a layer's foot take (New task, a task template) out of its scrolling. They cover
- * what scrolls under them, and "into view" doesn't know it: a stage added low in the window, and the line being typed in a
- * long description, lay behind Create task. With no keyboard on the screen as well (the owner's walk, 28 Dec 2026).
- *
- * `field` can ask for what stands under it to come into sight with it (Add stage: `scroll-margin-bottom`). Where the
- * layer has no room for both, the field alone.
+ * The buttons pinned to a layer's foot (New task, a task template), or null when it has none pinned. They cover what
+ * scrolls under them, and "into view" doesn't know it: a stage added low in the window, and the line being typed in a long
+ * description, lay behind Create task. So the layer keeps their room out of its scrolling.
  */
-function keepPinnedRoom(layer: HTMLElement, field?: HTMLElement): void {
+function pinnedFoot(layer: HTMLElement): HTMLElement | null {
   const foot = layer.querySelector<HTMLElement>('[data-slot="dialog-footer"]');
-  const room =
-    foot && getComputedStyle(foot).position === "sticky" ? foot.offsetHeight + PINNED_GAP : 0;
-  layer.style.scrollPaddingBottom = room ? `${room}px` : "";
-  if (
-    field &&
-    field.offsetHeight + parseFloat(field.style.scrollMarginBottom) > layer.clientHeight - room
-  ) {
-    field.style.scrollMarginBottom = "";
-    field.scrollIntoView({ block: "nearest" });
-  }
+  return foot && getComputedStyle(foot).position === "sticky" ? foot : null;
 }
 
 /**
@@ -106,6 +94,7 @@ function keepPinnedRoom(layer: HTMLElement, field?: HTMLElement): void {
 export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: boolean }) {
   const viewport = window.visualViewport;
   if (!viewport) return () => {};
+  const { style } = layer;
   let lifted = false;
   let frame = 0;
   // The layer's own cap (its `max-h-[85dvh]`), read without the lift's once per lift: `dvh`
@@ -116,44 +105,46 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
     if (!lifted || !isTextField(field) || !layer.contains(field)) return;
     cancelAnimationFrame(frame);
     // After the frame that moved the layer, so the field is measured where it now is.
-    frame = requestAnimationFrame(() => {
-      keepPinnedRoom(layer, field);
-      field.scrollIntoView({ block: "nearest" });
-    });
+    frame = requestAnimationFrame(() => field.scrollIntoView({ block: "nearest" }));
+  };
+
+  /** The room of the buttons, 0 where none are pinned. */
+  const keepRoom = (foot: HTMLElement | null) => {
+    const room = foot ? foot.offsetHeight + PINNED_GAP : 0;
+    style.scrollPaddingBottom = room ? `${room}px` : "";
+    return room;
   };
 
   const drop = () => {
     if (!lifted) return;
     lifted = false;
     own = undefined;
-    layer.style.removeProperty("bottom");
-    layer.style.removeProperty("max-height");
+    style.bottom = style.maxHeight = style.scrollPaddingBottom = "";
     layer.removeAttribute("data-keyboard");
   };
 
   const ownCap = () => {
     if (own === undefined) {
-      layer.style.removeProperty("max-height");
-      const css = Number.parseFloat(getComputedStyle(layer).maxHeight);
+      style.maxHeight = "";
+      const css = parseFloat(getComputedStyle(layer).maxHeight);
       own = Number.isFinite(css) ? css : null;
     }
     return own;
   };
 
   const place = () => {
-    // The browser's own scrolling, to a field and to the line being typed, then stops above them.
-    keepPinnedRoom(layer);
-    if (phoneOnly && window.matchMedia(DESKTOP).matches) return drop();
+    if (phoneOnly && matchMedia(DESKTOP).matches) return drop();
     // Measured without the cap first, so a closed keyboard never reads the layer's style.
-    if (!keyboardLift(window.innerHeight, viewport, null)) return drop();
-    const lift = keyboardLift(window.innerHeight, viewport, ownCap());
+    if (!keyboardLift(innerHeight, viewport, null)) return drop();
+    const lift = keyboardLift(innerHeight, viewport, ownCap());
     if (!lift) return drop();
     const bottom = `${lift.bottom}px`;
     const maxHeight = `${lift.maxHeight}px`;
-    if (lifted && layer.style.bottom === bottom && layer.style.maxHeight === maxHeight) return;
+    if (lifted && style.bottom === bottom && style.maxHeight === maxHeight) return;
     lifted = true;
-    layer.style.bottom = bottom;
-    layer.style.maxHeight = maxHeight;
+    style.bottom = bottom;
+    style.maxHeight = maxHeight;
+    keepRoom(pinnedFoot(layer));
     layer.setAttribute("data-keyboard", "open");
     reveal(document.activeElement);
   };
@@ -163,23 +154,45 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
     place();
   };
 
+  // With no keyboard on the screen too (a laptop; the owner's walk, 28 Dec 2026), but only while the cursor is above the
+  // buttons: they lie in that room themselves, and Tab to one took the whole form to its end. Not for a tap on a button
+  // half behind them either: it would leave from under the finger.
   const onFocus = (event: FocusEvent) => {
     const field = event.target as HTMLElement;
-    // The browser has scrolled to the field already.
-    keepPinnedRoom(layer, field);
+    const foot = pinnedFoot(layer);
+    if (
+      foot &&
+      !style.scrollPaddingBottom &&
+      field.matches(":focus-visible") &&
+      !foot.contains(field)
+    ) {
+      const room = keepRoom(foot);
+      const at = field.getBoundingClientRect();
+      const view = layer.getBoundingClientRect();
+      // Up from behind them, with what it asks to have under it (Add stage: `scroll-margin-bottom`), but never past its
+      // own top; one that can't stand whole stays.
+      const under = parseFloat(field.style.scrollMarginBottom) || 0;
+      const by = Math.min(at.bottom + under + room - view.bottom, at.top - view.top);
+      if (by > 0 && at.height + room < view.height) layer.scrollTop += by;
+    }
     reveal(field);
   };
+  // (Another window coming to the front takes the focus, not the cursor's place: nothing moves on the way back.)
+  const onBlur = (event: FocusEvent) => {
+    if (!lifted && document.activeElement !== event.target) style.scrollPaddingBottom = "";
+  };
 
-  viewport.addEventListener("resize", place);
-  viewport.addEventListener("scroll", place);
-  window.addEventListener("resize", onResize);
-  layer.addEventListener("focusin", onFocus);
+  // One signal ends them all.
+  const listening = new AbortController();
+  const { signal } = listening;
+  viewport.addEventListener("resize", place, { signal });
+  viewport.addEventListener("scroll", place, { signal });
+  addEventListener("resize", onResize, { signal });
+  layer.addEventListener("focusin", onFocus, { signal });
+  layer.addEventListener("focusout", onBlur, { signal });
   place();
   return () => {
-    viewport.removeEventListener("resize", place);
-    viewport.removeEventListener("scroll", place);
-    window.removeEventListener("resize", onResize);
-    layer.removeEventListener("focusin", onFocus);
+    listening.abort();
     cancelAnimationFrame(frame);
     drop();
   };
