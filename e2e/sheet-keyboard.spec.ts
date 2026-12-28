@@ -57,23 +57,29 @@ test.describe("Add stage low in a sheet, its buttons pinned at the foot", () => 
   async function addsInSight(page: Page, sheet: Locator) {
     const add = sheet.getByRole("button", { name: "Add stage" });
     const foot = sheet.locator('[data-slot="dialog-footer"]');
+    await animationsSettled(page);
+    // Just above the pinned buttons, so the first row lands low in the sheet; after it, nothing is scrolled.
+    await add.evaluate((button) => {
+      const layer = button.closest<HTMLElement>('[role="dialog"]')!;
+      const pinned = layer.querySelector('[data-slot="dialog-footer"]')!.getBoundingClientRect();
+      layer.scrollTop += button.getBoundingClientRect().bottom - pinned.top + 4;
+    });
     for (const stage of [1, 2, 3]) {
-      // Just above the pinned buttons, so the new row lands low in the sheet.
-      await add.evaluate((button) => {
-        const layer = button.closest<HTMLElement>('[role="dialog"]')!;
-        const pinned = layer.querySelector('[data-slot="dialog-footer"]')!.getBoundingClientRect();
-        layer.scrollTop += button.getBoundingClientRect().bottom - pinned.top + 4;
-      });
-      await add.click();
+      const tapped = (await add.boundingBox())!;
+      await page.mouse.click(tapped.x + tapped.width / 2, tapped.y + 8);
       if (stage === 1) await openKeyboard(page, 320);
       const field = sheet.getByLabel(`Stage ${stage}`, { exact: true });
       await expect(field).toBeFocused();
       await animationsSettled(page);
       await expect
         .poll(async () => {
-          const [at, pinned] = await Promise.all([field.boundingBox(), foot.boundingBox()]);
-          return at!.y + at!.height <= pinned!.y;
-        }, `Stage ${stage} above the buttons`)
+          const [at, below, pinned] = await Promise.all([
+            field.boundingBox(),
+            add.boundingBox(),
+            foot.boundingBox(),
+          ]);
+          return at!.y + at!.height <= pinned!.y && below!.y + below!.height <= pinned!.y;
+        }, `Stage ${stage} and Add stage above the buttons`)
         .toBe(true);
       await expect(field).toBeInViewport({ ratio: 1 });
       await page.keyboard.type("Cut");

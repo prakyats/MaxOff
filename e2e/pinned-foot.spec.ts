@@ -28,7 +28,7 @@ const sizesOf = (name: string) => (name === "desktop" ? SIZES.desktop : [null]);
 const footOf = (layer: Locator) => layer.locator('[data-slot="dialog-footer"]');
 const scrolled = (layer: Locator) => layer.evaluate((el) => el.scrollTop);
 
-/** The whole field above the buttons, with the room between them, or in the window where none are pinned. */
+/** The whole field (or "Add stage") above the buttons, with the room between, or in the window where none are pinned. */
 async function standsClear(layer: Locator, field: Locator, pinned: boolean) {
   await expect
     .poll(async () => {
@@ -83,6 +83,84 @@ for (const at of [0, 1]) {
 
     test("New task: a stage added low in it stands above the buttons", async ({ page }) => {
       await addsTwice(page, await newTask(page), 1, true);
+    });
+
+    test("New task: stage after stage with no scrolling, the field and Add stage in sight; a tap into one moves nothing", async ({
+      page,
+    }) => {
+      const layer = await newTask(page);
+      const add = layer.getByRole("button", { name: "Add stage" });
+      // Its lower part just under the buttons, so the first stage lands low.
+      await add.evaluate((button) => {
+        const box = button.closest<HTMLElement>('[role="dialog"]')!;
+        const foot = box.querySelector('[data-slot="dialog-footer"]')!.getBoundingClientRect();
+        box.scrollTop += button.getBoundingClientRect().bottom - foot.top - 4;
+      });
+      for (const stage of [1, 2, 3, 4]) {
+        // A tap where the button stands, nothing scrolled for it.
+        const at = (await add.boundingBox())!;
+        await page.mouse.click(at.x + at.width / 2, at.y + 8);
+        const field = layer.getByLabel(`Stage ${stage}`, { exact: true });
+        await expect(field).toBeFocused();
+        await animationsSettled(page);
+        await standsClear(layer, field, true);
+        await standsClear(layer, add, true);
+        await page.keyboard.type("Cut");
+      }
+      // Down so far that the last field is whole and the button under it is not: tapped, all stays.
+      const last = layer.getByLabel("Stage 4", { exact: true });
+      await layer.getByLabel("Stage 3", { exact: true }).focus();
+      await last.evaluate((input) => {
+        const box = input.closest<HTMLElement>('[role="dialog"]')!;
+        const foot = box.querySelector('[data-slot="dialog-footer"]')!.getBoundingClientRect();
+        box.scrollTop += input.getBoundingClientRect().bottom - foot.top + 14;
+      });
+      const before = await scrolled(layer);
+      const at = (await last.boundingBox())!;
+      await page.mouse.click(at.x + 40, at.y + at.height / 2);
+      await expect(last).toBeFocused();
+      expect(await scrolled(layer)).toBe(before);
+    });
+
+    test("New task: the last stage the list takes, its button gone: the field stands above the buttons", async ({
+      page,
+    }) => {
+      const layer = await newTask(page);
+      const add = layer.getByRole("button", { name: "Add stage" });
+      let stage = 0;
+      while (await add.isVisible()) {
+        stage += 1;
+        await add.click();
+        await expect(layer.getByLabel(`Stage ${stage}`, { exact: true })).toBeFocused();
+      }
+      await animationsSettled(page);
+      await standsClear(layer, layer.getByLabel(`Stage ${stage}`, { exact: true }), true);
+    });
+
+    test("New task: too low a window for both: the field is the one in sight", async ({ page }) => {
+      const layer = await newTask(page);
+      const add = layer.getByRole("button", { name: "Add stage" });
+      await add.evaluate((button: HTMLElement) => button.click());
+      const foot = (await footOf(layer).boundingBox())!;
+      const whole = (await layer.boundingBox())!;
+      // What is left above the buttons takes a field and its room, not the button as well.
+      await layer.evaluate(
+        (box, height) => (box.style.maxHeight = `${height}px`),
+        whole.y + whole.height - foot.y + 80,
+      );
+      await add.evaluate((button: HTMLElement) => button.click());
+      const field = layer.getByLabel("Stage 2", { exact: true });
+      await expect(field).toBeFocused();
+      await expect
+        .poll(async () => {
+          const [at, view, pinned] = await Promise.all([
+            field.boundingBox(),
+            layer.boundingBox(),
+            footOf(layer).boundingBox(),
+          ]);
+          return at!.y >= view!.y - 1 && at!.y + at!.height <= pinned!.y;
+        })
+        .toBe(true);
     });
 
     test("New task: Tab into a field behind the buttons brings it out whole", async ({ page }) => {

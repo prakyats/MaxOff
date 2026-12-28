@@ -225,6 +225,7 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
+- **(watch) New task closed by itself, seen once** (28 Dec 2026, the owner's walk of v5.0.1, Chrome at 500 wide, just after the More sheet; not reproduced in 192 tries).
 - **(later; not flaky, found beside it) New task on a laptop is as tall as its whole list of people when there are very many** (28 Dec 2026, local, 279 left by tests: the window scrolls 6,500 px, most of it empty). Not
   looked into; the owner's few people don't show it.
 - **`tasks.spec.ts:1620` [mobile] "the reminders line" and `:818` [desktop] "their day's check never moves the form": the form gets shorter while it is open** (28 Dec 2026,

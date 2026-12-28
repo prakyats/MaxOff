@@ -81,11 +81,22 @@ const PINNED_GAP = 12;
  * Keeps the room the buttons pinned to a layer's foot take (New task, a task template) out of its scrolling. They cover
  * what scrolls under them, and "into view" doesn't know it: a stage added low in the window, and the line being typed in a
  * long description, lay behind Create task. With no keyboard on the screen as well (the owner's walk, 28 Dec 2026).
+ *
+ * `field` can ask for what stands under it to come into sight with it (Add stage: `scroll-margin-bottom`). Where the
+ * layer has no room for both, the field alone.
  */
-function keepPinnedRoom(layer: HTMLElement): void {
+function keepPinnedRoom(layer: HTMLElement, field?: HTMLElement): void {
   const foot = layer.querySelector<HTMLElement>('[data-slot="dialog-footer"]');
-  const pinned = foot && getComputedStyle(foot).position === "sticky";
-  layer.style.scrollPaddingBottom = pinned ? `${foot.offsetHeight + PINNED_GAP}px` : "";
+  const room =
+    foot && getComputedStyle(foot).position === "sticky" ? foot.offsetHeight + PINNED_GAP : 0;
+  layer.style.scrollPaddingBottom = room ? `${room}px` : "";
+  if (
+    field &&
+    field.offsetHeight + parseFloat(field.style.scrollMarginBottom) > layer.clientHeight - room
+  ) {
+    field.style.scrollMarginBottom = "";
+    field.scrollIntoView({ block: "nearest" });
+  }
 }
 
 /**
@@ -105,7 +116,10 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
     if (!lifted || !isTextField(field) || !layer.contains(field)) return;
     cancelAnimationFrame(frame);
     // After the frame that moved the layer, so the field is measured where it now is.
-    frame = requestAnimationFrame(() => field.scrollIntoView({ block: "nearest" }));
+    frame = requestAnimationFrame(() => {
+      keepPinnedRoom(layer, field);
+      field.scrollIntoView({ block: "nearest" });
+    });
   };
 
   const drop = () => {
@@ -150,9 +164,10 @@ export function followKeyboard(layer: HTMLElement, { phoneOnly }: { phoneOnly: b
   };
 
   const onFocus = (event: FocusEvent) => {
-    // The buttons can have come, or grown, since: this runs before the browser scrolls to the field.
-    keepPinnedRoom(layer);
-    reveal(event.target as Element | null);
+    const field = event.target as HTMLElement;
+    // The browser has scrolled to the field already.
+    keepPinnedRoom(layer, field);
+    reveal(field);
   };
 
   viewport.addEventListener("resize", place);

@@ -14,7 +14,8 @@ Not released yet. No migration. The Owner's "Yes to all your picks" (27 Dec 2026
 - **Mark done on the Owner's own task** no longer speaks of a reviewer: nobody checks it.
 - **"Choose who takes it"** (or "runs it") in the Deactivate window when there is one task, or one client.
 - **Add stage puts the cursor in the new stage,** on a phone too, so the keyboard comes up: in New task, a task template and a stage preset. A field that takes the cursor never
-  stands behind a window's pinned buttons, on a laptop as on a phone.
+  stands behind a window's pinned buttons, on a laptop as on a phone, and Add stage stays in sight under the new
+  stage, so one stage follows the other with no scrolling.
 - **New task says what is wrong, always in sight:** also when Retry comes after the deadline has passed, and when More options was closed again over
   a stage without a name.
 - **After a failed approval on a bad connection** the page is read again only once MaxOff's database answers, also when another re-read was already on

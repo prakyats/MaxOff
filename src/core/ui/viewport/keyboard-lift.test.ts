@@ -71,9 +71,16 @@ class FakeStyle {
 function fakeLayer() {
   const listeners = new Map<string, (event: unknown) => void>();
   const attributes = new Map<string, string>();
-  const field = { tagName: "INPUT", type: "text", scrollIntoView: vi.fn() };
+  const field = {
+    tagName: "INPUT",
+    type: "text",
+    scrollIntoView: vi.fn(),
+    offsetHeight: 44,
+    style: { scrollMarginBottom: "" },
+  };
   const layer = {
     foot: null as unknown,
+    clientHeight: 600,
     querySelector: () => layer.foot,
     style: new FakeStyle(),
     addEventListener: (type: string, listener: (event: unknown) => void) =>
@@ -176,10 +183,24 @@ describe("followKeyboard", () => {
       layer.foot = { offsetHeight: 188 };
       listeners.get("focusin")?.({ target: field });
       expect(layer.style.scrollPaddingBottom).toBe(room && "200px");
-      expect(field.scrollIntoView, "the browser's own scrolling does it").toHaveBeenCalledTimes(1);
       stop();
     },
   );
+
+  it("brings what stands under a field along only where both fit", () => {
+    const { layer, field, listeners } = fakeLayer();
+    const stop = followKeyboard(layer as unknown as HTMLElement, { phoneOnly: false });
+    field.style.scrollMarginBottom = "53px";
+    listeners.get("focusin")?.({ target: field });
+    expect(field.style.scrollMarginBottom).toBe("53px");
+    // The keyboard comes up and leaves too little.
+    layer.clientHeight = 90;
+    active = field;
+    typeAway(480);
+    expect(field.style.scrollMarginBottom, "the field alone").toBe("");
+    expect(field.scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+    stop();
+  });
 
   it("leaves a dialog alone from md up, where it is centred, not a bottom sheet", () => {
     desktop = true;
