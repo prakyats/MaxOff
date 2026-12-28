@@ -25,7 +25,9 @@ Two small changes in the patch of Next, in both builds:
 - the upload page's token (`upload-client.ts`): no, it writes the entry's own state back.
 - the outline a task's row makes (`task-tap-skeleton.tsx`): a push, unchanged.
 
-**Calendar's own** (`calendar-screen.tsx`): an address that changes without a new day from the server gives its day, unless a tapped day's address is still to be written.
+**Calendar's own** (`calendar-screen.tsx`): **a press on a link to Calendar** (the bar, the sidebar; not a view control's) gives the link's day: when its address lands, or at once if it is the address already here.
+A day chosen by hand since that press wins. Nothing else that changes the address moves the day. The first form (`adaebb08`) took every change of address for a link: a day tapped during a read, New task opened
+and closed with Back, threw the person back to the day before. Found by the advisor's readers (maxoff_data `wip/train/42-v502-final-read`). Given up knowingly: Back between two visits to Calendar in a browser tab (IDEAS).
 
 The two versions before read the page once more in the app; the last stands on the local branch `plain-address-debt` (`0f7e729e`).
 
@@ -35,7 +37,11 @@ The two versions before read the page once more in the app; the last stands on t
   another day (also 1280). On v5.0.1: Calendar in the bar after an update or a return, Back after a save or an update (All tasks also 1280), another day or today again during a read, two updates that overlap, the answer in two
   parts at both moments, the laptop's arrow. With the looser form: a save on its way, Details and Calendar meanwhile, both orders.
 - Controls, right before as well: "a task tapped during the read", "a slow phone, Calendar and Details 60 ms later", "Calendar opened on a day, Calendar in the bar, another day tapped".
-- Calendar's own rule: "another day tapped, no update" red without it at 1280 and 375. "Today tapped again while an update is read" is right on every frame with it.
+- Calendar's own rule: "another day tapped, no update" red without any at 1280 and 375. "Today tapped again while an update is read" is right on every frame with it.
+- **Only a link moves the day** (`calendar-screen.tsx` after `adaebb08`; 375, and 1280 where it applies). Red on `adaebb08`: a live update and a return with New task and Back; All, Tasks (also the laptop's Day); a day opened in the full month,
+  then a filter and Done; the same day, then Calendar in the bar (with a filter on as well); Calendar while the next month is read; Calendar, a day right after it, the answer in two parts; another day opened in the full month during a read.
+  Right before as well: the laptop's sidebar and D, the installed bar. Tried once and not kept: Crew's week, Open day after a read (3 of 3).
+@@
 - `calendar.spec.ts:4619` as on main: exactly one read.
 - The whole check on `bf8bbe5e8`: green (5,610 unit, 11,631 pgTAP, build, budgets). `/tasks/[id]` on CI's build: 854,950 of 855,040. Only texts have changed since.
 - The specs near it, one worker, 375, 430 and 1280: 1,087 passed, none red (335 skipped, for another width).

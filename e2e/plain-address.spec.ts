@@ -43,6 +43,21 @@ const follow = (page: Page, href: string) =>
     href,
   );
 
+/** A link pressed: an anchor of the test's own, which the router follows as it does `Link`'s. */
+const pressed = (page: Page, href: string) =>
+  page.evaluate((to) => {
+    type Next = { next: { router: { push: (href: string) => void } } };
+    const anchor = document.createElement("a");
+    anchor.href = to;
+    anchor.addEventListener("click", (event) => {
+      event.preventDefault();
+      (window as unknown as Next).next.router.push(to);
+    });
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+  }, href);
+
 /** What Realtime has sent each page so far. */
 const heard = new WeakMap<Page, { rows: number }>();
 
@@ -562,7 +577,11 @@ test.describe("another view during a read, or after a window", () => {
         const at = [
           ...document.querySelectorAll<HTMLElement>('[data-slot="calendar-detail"]'),
         ].find((detail) => detail.checkVisibility());
-        const date = at?.dataset.date ?? "none";
+        // The full month has no day under it: its ring.
+        const ring = [
+          ...document.querySelectorAll<HTMLElement>('[data-slot="calendar-day"][data-selected]'),
+        ].find((box) => box.checkVisibility());
+        const date = at?.dataset.date ?? ring?.dataset.date ?? "none";
         if (seen.days.at(-1) !== date) seen.days.push(date);
         const top = Math.round(window.scrollY);
         if (seen.tops.at(-1) !== top) seen.tops.push(top);
@@ -704,7 +723,7 @@ test.describe("another view during a read, or after a window", () => {
     const reads = screenReads(page);
     await opened(page, reads);
     const seen = await watched(page);
-    await follow(page, href(page, day(0)));
+    await pressed(page, href(page, day(0)));
     await expect(page).toHaveURL(new RegExp(`date=${day(0)}$`));
     await expect(shown(page)).toHaveAttribute("data-date", day(0));
     expect((await seen()).days).toEqual([day(1), day(0)]);
@@ -742,6 +761,230 @@ test.describe("another view during a read, or after a window", () => {
     await page.waitForTimeout(3_500);
     expect((await seen()).days).toEqual([day(1), today]);
     await expect(page).toHaveURL(/\/calendar$/);
+  });
+
+  // A day chosen by hand stays when the address changes under it: only a link to Calendar moves it. (The first form of
+  // Calendar's rule took every change of address for a link, 28 Dec 2026.)
+  const count = (reads: string[]) => reads.filter((path) => path.startsWith("/calendar")).length;
+  const handle = (page: Page) => page.locator('button[data-slot="calendar-handle"]');
+  const sheet = (page: Page) => page.locator('[data-slot="calendar-day-body"]:visible').first();
+  /** From the opening size to the full month, or from there to the week. */
+  const resized = async (page: Page) => {
+    await handle(page).click();
+    await page.waitForTimeout(500);
+  };
+  /** A day opened in the full month and closed with Back. */
+  async function openedAndClosed(page: Page, date: string) {
+    await next(page, date);
+    await expect(sheet(page)).toBeVisible();
+    await page.goBack();
+    await expect(sheet(page)).toBeHidden();
+    await page.waitForTimeout(400);
+  }
+
+  for (const how of ["a live update", "a return"] as const) {
+    test(`${how} is read, today tapped, New task opened, the read ends, Back: today stays`, async ({
+      page,
+    }) => {
+      test.skip(!isPhone(page), "a phone's month");
+      const reads = screenReads(page);
+      const calendar = await readsHeld(page);
+      await page.clock.install();
+      await opened(page, reads);
+      const form = page.locator('[data-slot="task-form-dialog"]');
+      const newTask = page.locator('[data-slot="new-task-on-day"]:visible').first();
+      const seen = await watched(page);
+      const before = count(reads);
+      const letGo = calendar.hold("/calendar");
+      await READS[how](page);
+      await expect.poll(() => count(reads)).toBe(before + 1);
+      await next(page, today);
+      await newTask.click();
+      await expect(form).toBeVisible();
+      calendar.pass();
+      letGo();
+      // The day's address is written on the form's own entry; Back once the answer is drawn (IDEAS, 28 Dec 2026).
+      await expect(page).toHaveURL(/\/calendar$/);
+      await page.waitForTimeout(700);
+      await page.goBack();
+      await expect(form).toBeHidden();
+      await page.waitForTimeout(1_500);
+      expect((await seen()).days).toEqual([day(1), today]);
+    });
+  }
+
+  test("an update is read, another day tapped, All opened, the read ends, Tasks: the day stays", async ({
+    page,
+  }) => {
+    const reads = screenReads(page);
+    const calendar = await readsHeld(page);
+    await opened(page, reads);
+    const seen = await watched(page);
+    const before = count(reads);
+    const letGo = calendar.hold("/calendar");
+    await liveUpdate();
+    await expect.poll(() => count(reads)).toBe(before + 1);
+    await next(page, day(2));
+    await page.locator('[data-slot="calendar-show-menu"]:visible').click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    calendar.pass();
+    letGo();
+    await expect(page).toHaveURL(new RegExp(`date=${day(2)}$`));
+    await menu.getByRole("menuitemradio", { name: "Tasks", exact: true }).click();
+    await expect(menu).toHaveCount(0);
+    await page.waitForTimeout(1_500);
+    expect((await seen()).days).toEqual([day(1), day(2)]);
+  });
+
+  test("a day opened in the full month, a filter chosen, Done: that day on every frame", async ({
+    page,
+  }) => {
+    test.skip(!isPhone(page), "a phone's full month");
+    await openedFrom(page, "/calendar", screenReads(page));
+    await resized(page);
+    await openedAndClosed(page, day(1));
+    await resized(page);
+    await expect(shown(page)).toHaveAttribute("data-date", day(1));
+    const seen = await watched(page);
+    await page.locator('[data-slot="calendar-filters-button"]:visible').click();
+    const filters = page.locator('[data-calendar="filters-sheet"]');
+    await filters.locator('[data-field="calendar-filter-status"]').click();
+    await page.getByRole("option", { name: "Open", exact: true }).click();
+    await expect(page).toHaveURL(/status=open/);
+    // As a finger: a tap in the very moment the list closes is not taken (IDEAS, 28 Dec 2026).
+    await page.waitForTimeout(400);
+    await filters.locator('[data-slot="calendar-filters-done"]').click();
+    await expect(filters).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`date=${day(1)}&status=open$`));
+    await page.waitForTimeout(1_000);
+    expect((await seen()).days).toEqual([day(1)]);
+  });
+
+  for (const [what, from] of [
+    ["no filter", "/calendar"],
+    ["a filter on", "/calendar?status=open"],
+  ] as const) {
+    test(`a day opened in the full month and closed, ${what}: Calendar in the bar rings today`, async ({
+      page,
+    }) => {
+      test.skip(!isPhone(page), "a phone's full month");
+      await page.goto(from);
+      await hydrated(page);
+      await resized(page);
+      await openedAndClosed(page, day(1));
+      const seen = await watched(page);
+      await link(page, "/calendar").click();
+      await expect(page).toHaveURL(/\/calendar$/);
+      await expect.poll(async () => (await seen()).days).toEqual([day(1), today]);
+      await resized(page);
+      await expect(shown(page)).toHaveAttribute("data-date", today);
+    });
+  }
+
+  test("Calendar in the bar while the next month is read, and while a tapped day waits: today", async ({
+    page,
+  }) => {
+    test.skip(!isPhone(page), "a phone's month");
+    const reads = screenReads(page);
+    const calendar = await readsHeld(page);
+    await openedFrom(page, "/calendar", reads);
+    let letGo = calendar.hold("/calendar");
+    await page.locator('[data-slot="calendar-next"]:visible').click();
+    await expect(shown(page)).not.toHaveAttribute("data-date", today);
+    await link(page, "/calendar").click();
+    await expect(shown(page)).toHaveAttribute("data-date", today);
+    calendar.pass();
+    letGo();
+    await page.waitForTimeout(1_500);
+    await expect(shown(page)).toHaveAttribute("data-date", today);
+    await expect(page).toHaveURL(/\/calendar$/);
+
+    const before = count(reads);
+    letGo = calendar.hold("/calendar");
+    await liveUpdate();
+    await expect.poll(() => count(reads)).toBe(before + 1);
+    await next(page, day(1));
+    await expect(shown(page)).toHaveAttribute("data-date", day(1));
+    await link(page, "/calendar").click();
+    calendar.pass();
+    letGo();
+    await page.waitForTimeout(1_500);
+    await expect(shown(page)).toHaveAttribute("data-date", today);
+    await expect(page).toHaveURL(/\/calendar$/);
+  });
+
+  test("Calendar in the bar, a day right after it, the answer in two parts: that day stays", async ({
+    page,
+  }) => {
+    test.skip(!isPhone(page), "a phone's month");
+    const reads = screenReads(page);
+    const parts = await inTwoParts(page);
+    const calendar = await readsHeld(page);
+    await openedFrom(page, "/calendar", reads);
+    await next(page, day(1));
+    await expect(page).toHaveURL(new RegExp(`date=${day(1)}$`));
+    const seen = await watched(page);
+    const before = count(reads);
+    const letGo = calendar.hold("/calendar");
+    await liveUpdate();
+    await expect.poll(() => count(reads)).toBe(before + 1);
+    await parts.hold("/calendar");
+    await link(page, "/calendar").click();
+    await page.waitForTimeout(200);
+    await next(page, day(2));
+    calendar.pass();
+    letGo();
+    await parts.began();
+    await page.waitForTimeout(500);
+    await parts.rest();
+    await page.waitForTimeout(1_500);
+    expect((await seen()).days).toEqual([day(1), day(2)]);
+  });
+
+  test("a day tapped during a read, another opened in the full month: the ring stays on that one", async ({
+    page,
+  }) => {
+    test.skip(!isPhone(page), "a phone's full month");
+    const reads = screenReads(page);
+    const calendar = await readsHeld(page);
+    await openedFrom(page, "/calendar", reads);
+    const before = count(reads);
+    const letGo = calendar.hold("/calendar");
+    await liveUpdate();
+    await expect.poll(() => count(reads)).toBe(before + 1);
+    await next(page, day(1));
+    await resized(page);
+    const seen = await watched(page);
+    await next(page, day(2));
+    await expect(sheet(page)).toBeVisible();
+    calendar.pass();
+    letGo();
+    await expect(page).toHaveURL(new RegExp(`date=${day(1)}$`));
+    await page.goBack();
+    await expect(sheet(page)).toBeHidden();
+    await page.waitForTimeout(1_000);
+    expect((await seen()).days).toEqual([day(1), day(2)]);
+  });
+
+  test("a laptop's Day on another day, Calendar in the sidebar, D: today", async ({ page }) => {
+    test.skip(isPhone(page), "a laptop's sidebar and keys");
+    await opened(page, screenReads(page));
+    await link(page, "/calendar").click();
+    await expect(page).toHaveURL(/\/calendar$/);
+    await expect(page.locator('[data-slot="calendar-month"]:visible')).toHaveCount(1);
+    await page.keyboard.press("d");
+    await expect(page).toHaveURL(/view=day/);
+    await expect(shown(page)).toHaveAttribute("data-date", today);
+  });
+
+  test("installed: Calendar in the bar with another day chosen: today", async ({ page }) => {
+    test.skip(!isPhone(page), "the installed app is a phone");
+    await runInstalled(page);
+    await opened(page, screenReads(page));
+    await link(page, "/calendar").click();
+    await expect(page).toHaveURL(/\/calendar$/);
+    await expect(shown(page)).toHaveAttribute("data-date", today);
   });
 });
 
