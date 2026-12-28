@@ -185,6 +185,24 @@ for (const at of [0, 1]) {
       await standsClear(layer, field, true);
     });
 
+    test("New task: the pinned buttons themselves move nothing, tapped into sight or reached by Tab", async ({
+      page,
+    }) => {
+      const layer = await newTask(page);
+      const cancel = footOf(layer).getByRole("button", { name: "Cancel" });
+      await layer.getByLabel("Title").focus();
+      await layer.evaluate((box) => (box.scrollTop = 40));
+      expect(await scrolled(layer)).toBe(40);
+      await cancel.focus();
+      expect(await scrolled(layer), "the cursor on it").toBe(40);
+      await cancel.scrollIntoViewIfNeeded();
+      expect(await scrolled(layer), "brought into sight").toBe(40);
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      await expect(cancel).toBeFocused();
+      expect(await scrolled(layer), "by Tab and back").toBe(40);
+    });
+
     test("New task: a field in sight is focused where it stands", async ({ page }) => {
       const layer = await newTask(page);
       const field = layer.getByLabel("Description");

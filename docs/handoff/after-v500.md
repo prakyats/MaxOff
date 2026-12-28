@@ -1,9 +1,11 @@
 # Handoff: `after-v500` (v5.0.1)
 
 **State, 28 Dec 2026, 15:00:** pull request #287 stood at `23109d76`, its full CI green. The owner's walk found one fault in step 6, mended here on top, **not pushed yet**: a stage added low in New
-task stood half behind the pinned buttons where no keyboard is on the screen (1280 and 500 wide). The layer now keeps their room out of its scrolling always, not only while a keyboard lifts it
-(`keyboard-lift.ts`). `e2e/pinned-foot.spec.ts`: red before at 1280, 500 and 375 (7 of its first 15 tests), green now. The task template window had it too; a stage preset's buttons are not pinned.
-The advisor, on that mend: Add stage must stay in sight as well (`name-list.tsx`: the new field carries the button's height as scroll margin until the cursor leaves it). Four stages in a row walked at 1280, 500 and 375.
+task stood half behind the pinned buttons where no keyboard is on the screen (1280 and 500 wide). While a field above
+the buttons has the cursor, the layer now keeps their room out of its scrolling and brings the field out (`keyboard-lift.ts`), and Add stage stays in sight under the new stage (`name-list.tsx`).
+`e2e/pinned-foot.spec.ts`: red before at 1280, 500 and 375. The task template window had it too; a stage preset's buttons are not pinned.
+**The first form of it (`65cc9a16`, `7d1510f4`) kept the room always, and was wrong:** the pinned buttons lie in it, so Tab to one, or bringing it into sight, took the form to its end.
+`task-settings.spec.ts:91` found it (green 4 of 4 on `23109d76`). The task page has 45 bytes left of its first-load budget.
 Looked at and not found: New task closing by itself just after the More sheet (192 tries at 375 and 500: four ways to close it, six delays, processor x1 and x6, with and without a live update).
 
 **State before, 27 Dec 2026, night:** v5.0.1 is built on v5.0.0 (`4a33edc3`), **local only, never pushed**. The owner: "Yes to all your picks" (22:01), "it can be just 'mark
