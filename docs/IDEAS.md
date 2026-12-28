@@ -671,7 +671,7 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **Calendar in the bar and a day tapped before it has come, live too** (28 Dec 2026, at 375, v5.0.1 and v5.0.2 alike). The bar's tap wins and today stands, unless the answer had begun: then today
   shows for a moment and the tapped day stands. One rule for both would be better (the last tap).
 - **Calendar: an update's own answer can still move the day back, live too** (28 Dec 2026, at 375, v5.0.1 and v5.0.2 alike). A day tapped, an update read under it, and before it ends: another day, then a day opened in the
-  full month (the ring goes to the day before, 8 of 8 on both), or New task opened and closed with Back before the answer is drawn (processor x8: 16 of 16 on both; at normal speed 2 of 16 seen). The rule "a new day from the
+  full month (the ring goes to the day before, 8 of 8 on both), or New task opened and closed with Back before the answer is drawn (processor x8: 16 of 16 on both; at normal speed, taking turns, 8 of 80 on v5.0.2 and 7 of 80 with v5.0.1's screen). The rule "a new day from the
   server brings its own day" takes an update's answer for a move. Option: only a move of the calendar's own, or a link, brings the server's day.
 - **Calendar's Filters: Done tapped in the very moment a choice's list closes leaves the sheet open** (28 Dec 2026, found by a test, at 375, with and without v5.0.2's rule for Calendar; not tried on v5.0.1). 80 ms later it
   closes (10 of 10), so no finger reaches it; a second tap was not tried.
