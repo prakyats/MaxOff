@@ -85,7 +85,9 @@ async function begin(page: Page) {
 }
 /** A tab, tapped: its page stands, without its outline. */
 async function tab(page: Page, info: TestInfo, href: string): Promise<void> {
-  await press(info, link(page, href));
+  // The bar's or the sidebar's own: a page's back control has the same address and goes where one came from.
+  const nav = page.locator(`a[data-nav][href="${href}"]`).filter({ visible: true });
+  await press(info, (await nav.count()) > 0 ? nav.first() : link(page, href));
   await expect(page).toHaveURL(new RegExp(`${href}$`));
   await expect(page.locator("html[data-nav-pending]")).toHaveCount(0);
   await expect(outline(page)).toHaveCount(0);
@@ -215,6 +217,8 @@ test("4: quick days, and a day during a return: the last one, the page in its pl
 }, info) => {
   const app = await begin(page);
   await calendar(page, info);
+  // Long whatever the day holds, so there is a place to keep.
+  await page.addStyleTag({ content: "main { padding-bottom: 1500px !important }" });
   for (const during of [false, true]) {
     if (during) {
       app.slow(1_200);
