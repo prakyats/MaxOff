@@ -12,6 +12,8 @@ Not released yet. No migration, nothing new on a screen. Two small changes in th
   then something changed (a live update), or they came back to MaxOff after half a minute, or saved something on another page and went Back. The same page, opened again
   from its plain link soon after, stayed grey until the next update, and a tap on Calendar did nothing for up to half a minute. Now it opens.
 - **Calendar in the bar goes back to today** when another day was tapped. Until now the tapped day stayed.
+- After an update, a tap on Calendar works again at once. So a day tapped while Calendar is still loading gives way to it, and today stands. Before, that tap on Calendar did
+  nothing and the day stayed.
 - After Back to such a page, the pages seen since the last update are read once more: their outline shows for a moment, and Forward to one of them starts at its top.
 
 ## v5.0.1: Small repairs from the Owner's walk (`after-v500`)
