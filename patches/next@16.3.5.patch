@@ -1,7 +1,7 @@
 MaxOff patch of next@16.3.5 (v1.9, owner option (b) of 3 Nov 2026; widened by owner options A and A2
 of 1 Dec 2026, v3.1.1; issue #89 in prakyats/MaxOff; by "a missing prefetch is not an empty page",
-22 Dec 2026; and by "a page that has come is not held back by its prefetch", 23 Dec 2026: ADR-0018's
-two amendments).
+22 Dec 2026; by "a page that has come is not held back by its prefetch", 23 Dec 2026; and by "an empty page
+is never handed out again", 28 Dec 2026: ADR-0018's three amendments).
 pnpm applies everything from the first "diff --git" line down; this header is for people.
 
 WHAT IT CHANGES (the same three edits in dist/client and dist/esm/client):
@@ -82,10 +82,38 @@ dist/client and dist/esm/client:
   Left: when the page comes before its loading screen and nothing else on the way to it is there yet, the
   nearest loading screen above it can show for a moment. Without this line nothing was shown at all.
 
+AN EMPTY PAGE IS NEVER HANDED OUT AGAIN (owner, 28 Dec 2026: "Yes to both"), the same in dist/client and dist/esm/client:
+  router-reducer/ppr-navigations  finishNavigationTask, the soft retry (`case 1`) only, one line before the
+                                  retry goes out: invalidateBfCache(), as a refresh itself does. An answer
+                                  whose tree doesn't match leaves the page it was asked for without content
+                                  (abortPendingCacheNode), and that empty page stays in the router's memory for
+                                  30 s under the address it was filed under. Now nothing kept so far is
+                                  handed out, so the next tap or Back asks the server.
+  Why: after a view control's hand-written address the page is still filed under the one before, and any
+  read of it mismatches once (a live update, a return, a Back after a save elsewhere). A tap on the plain
+  address then did nothing, or, from another page, showed the loading screen for good with no request
+  (e2e/plain-address.spec.ts). From the answer's first byte on, whether a commit follows or not.
+  Not for a redirect (`case 3`: its retry uses what is kept) and not for the hard retry (`case 2`: a full page
+  load, nothing is kept). No fetch of its own; the other pages kept are read again on their next visit, as after a refresh.
+
+AN ADDRESS WRITTEN BY HAND KEEPS THE PAGE ON THE SCREEN (owner, 28 Dec 2026: "Yes, add the second"), the same in
+dist/client and dist/esm/client:
+  app-router                      the wrapper of history.replaceState says which address stood in the bar before the write
+                                  (`mxFrom`, path and query). pushState and popstate say nothing, and what is written to
+                                  the entry is upstream's.
+  reducers/restore-reducer        while the router itself stands on that address, the restore takes the router's own tree,
+                                  as upstream does for an entry without one. Otherwise the entry's, as upstream.
+  Why: the entry's page key can be older than the router's (a chosen view read again; a window closed over one). The
+  restore then went back to that key. With the section above it no longer met the empty page there but asked the
+  server for it, mismatched and tried again: the page jumped to its top, a tapped day was thrown back on a slow phone,
+  three to five reads went out for one, and with no signal the page was loaded in full (e2e/plain-address.spec.ts).
+  Why the condition: a link tapped, then a view tapped before the new page is on the screen. The router already stands on
+  the new page, the bar still on the old one; its own tree would stay under the old page's address for good.
+
 REMOVE IT when upstream fixes the issue below. On every Next upgrade: pnpm refuses to install while
 this names a version that is not installed, so drop the entry in pnpm-workspace.yaml, upgrade,
-and run `pnpm exec playwright test e2e/view-scroll.spec.ts e2e/quick-tap.spec.ts` (desktop, mobile,
-mobile-lg) with a fresh build: green without the patch = fixed upstream, delete this file; red = re-make it
+and run `pnpm exec playwright test e2e/view-scroll.spec.ts e2e/quick-tap.spec.ts e2e/plain-address.spec.ts --workers=1`
+(desktop, mobile, mobile-lg) with a fresh build: green without the patch = fixed upstream, delete this file; red = re-make it
 with `pnpm patch next@<version>` (check server-patch-reducer.js still hard-codes Default).
 
 READY-TO-FILE UPSTREAM ISSUE (github.com/vercel/next.js/issues/new, "Bug report"):
@@ -136,9 +164,49 @@ READY-TO-FILE UPSTREAM ISSUE (github.com/vercel/next.js/issues/new, "Bug report"
     boundary, so the transition cannot commit.
     Suggested fix: as here: one head that the prefetch or the response settles, whichever is first. Check
     on every upgrade with e2e/quick-tap.spec.ts.
+  Fifth issue to file: "After history.replaceState and router.refresh(), a link to the old address does nothing, or
+    shows loading.tsx for good" (16.3.5).
+    Repro: `/a` with a loading.tsx; on it `history.replaceState(null, "", "/a?v=1")`, then router.refresh(), then
+    within 30 s <Link href="/a"> (nothing happens), or by way of another page (the loading screen stays, no request).
+    Cause: the refresh writes its pending page to the BFCache under `/a`'s key; its answer is `/a?v=1`, so
+    abortPendingCacheNode settles that entry with null, and the entry stays valid.
+    Suggested fix: as here (both 28 Dec sections), or drop that one entry. Check on every upgrade with e2e/plain-address.spec.ts.
 
+diff --git a/dist/client/components/app-router.js b/dist/client/components/app-router.js
+index e6a26a1bddf9a5a86a9afd178f2382f80d881280..4919f9d7a57fe3dbdbe50d7c7647666d9db354e0 100644
+--- a/dist/client/components/app-router.js
++++ b/dist/client/components/app-router.js
+@@ -234,14 +234,17 @@ function Head({ headCacheNode }) {
+         const originalPushState = window.history.pushState.bind(window.history);
+         const originalReplaceState = window.history.replaceState.bind(window.history);
+         // Ensure the canonical URL in the Next.js Router is updated when the URL is changed so that `usePathname` and `useSearchParams` hold the pushed values.
+-        const applyUrlFromHistoryPushReplace = (url)=>{
++        // MaxOff patch (see patches/next@16.3.5.patch's header): an address written by hand says which one stood
++        // before it (`mxFrom`); the restore then keeps the page on the screen (restore-reducer.js).
++        const applyUrlFromHistoryPushReplace = (url, own)=>{
+             const href = window.location.href;
+             const appHistoryState = window.history.state?.__PRIVATE_NEXTJS_INTERNALS_TREE;
+             (0, _react.startTransition)(()=>{
+                 (0, _useactionqueue.dispatchAppRouterAction)({
+                     type: _routerreducertypes.ACTION_RESTORE,
+                     url: new URL(url ?? href, href),
+-                    historyState: appHistoryState
++                    historyState: appHistoryState,
++                    mxFrom: own && location.pathname + location.search
+                 });
+             });
+         };
+@@ -273,7 +276,7 @@ function Head({ headCacheNode }) {
+             }
+             data = copyNextJsInternalHistoryState(data);
+             if (url) {
+-                applyUrlFromHistoryPushReplace(url);
++                applyUrlFromHistoryPushReplace(url, true);
+             }
+             return originalReplaceState(data, _unused, url);
+         };
 diff --git a/dist/client/components/router-reducer/ppr-navigations.js b/dist/client/components/router-reducer/ppr-navigations.js
-index 4d7571b5e7ee3e644659ec919652314f710554c1..99c5e89dc204c252c76d685c966829e2100fda90 100644
+index 4d7571b5e7ee3e644659ec919652314f710554c1..0a346738ad2f40e6d7f1030f14d1d2c947d07693 100644
 --- a/dist/client/components/router-reducer/ppr-navigations.js
 +++ b/dist/client/components/router-reducer/ppr-navigations.js
 @@ -7,6 +7,7 @@ Object.defineProperty(exports, "__esModule", {
@@ -236,16 +304,19 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..99c5e89dc204c252c76d685c966829e2
              }
          case 1:
              {
-@@ -970,7 +1004,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -970,7 +1004,10 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // happen in a row, fall back to a hard retry.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
 -                dispatchRetryDueToTreeMismatch(isHardRetry, primaryRequestResult.url, nextUrl, primaryRequestResult.seed, task.route, routeCacheEntry, navigateType, 3);
++                // MaxOff patch (see patches/next@16.3.5.patch's header): this answer left an empty page kept under the
++                // address it was filed under; none kept so far is handed out again.
++                (0, _bfcache.invalidateBfCache)();
 +                dispatchRetryDueToTreeMismatch(isHardRetry, primaryRequestResult.url, nextUrl, primaryRequestResult.seed, task.route, routeCacheEntry, navigateType, 3, scrollBehavior);
                  return;
              }
          case 3:
-@@ -981,7 +1015,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -981,7 +1018,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // (HistoryTraversal) instead of re-fetching it. See issue #95195.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
@@ -254,7 +325,7 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..99c5e89dc204c252c76d685c966829e2
                  return;
              }
          case 2:
-@@ -1053,7 +1087,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
+@@ -1053,7 +1090,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
  // tree's dynamic data (used for genuine tree mismatches). `HistoryTraversal`
  // reuses the data already in the tree (used when only the URL needs
  // correcting after a redirect).
@@ -264,7 +335,7 @@ index 4d7571b5e7ee3e644659ec919652314f710554c1..99c5e89dc204c252c76d685c966829e2
      // If the navigation used a route prediction, mark it as having a dynamic
      // rewrite since it resulted in a mismatch.
      if (routeCacheEntry !== null) {
-@@ -1102,7 +1137,8 @@ retryFreshnessPolicy) {
+@@ -1102,7 +1140,8 @@ retryFreshnessPolicy) {
          seed,
          mpa: isHardRetry,
          navigateType: retryNavigateType,
@@ -291,10 +362,30 @@ index 2205117619ccc7842cb6cfddb1796328b33fc0ac..3099f754536618735431429694ddcce6
  function refreshDynamicData(state, freshnessPolicy, signal) {
      // During a refresh, invalidate the BFCache, which may contain dynamic data.
 diff --git a/dist/client/components/router-reducer/reducers/restore-reducer.js b/dist/client/components/router-reducer/reducers/restore-reducer.js
-index fef284b4a0fdf045a9e84518fe5b4034e4dd8477..a8028423a759f2030cefc8f67ab4908d799233ab 100644
+index fef284b4a0fdf045a9e84518fe5b4034e4dd8477..1321262abd2c46a8ee3340e608da692a680fdd59 100644
 --- a/dist/client/components/router-reducer/reducers/restore-reducer.js
 +++ b/dist/client/components/router-reducer/reducers/restore-reducer.js
-@@ -63,6 +63,8 @@ function restoreReducer(state, action) {
+@@ -22,7 +22,10 @@ function restoreReducer(state, action) {
+     // In this case, we'll continue to use the existing tree so the router doesn't get into an invalid state.
+     let treeToRestore;
+     let renderedSearch;
+-    const historyState = action.historyState;
++    // MaxOff patch (see patches/next@16.3.5.patch's header): an address written by hand keeps the page the router
++    // stands on, while that is the one in the address bar; the entry's own tree can be an older one.
++    const currentUrl = new URL(state.canonicalUrl, location.origin);
++    const historyState = currentUrl.pathname + currentUrl.search === action.mxFrom ? undefined : action.historyState;
+     if (historyState) {
+         treeToRestore = historyState.tree;
+         renderedSearch = historyState.renderedSearch;
+@@ -30,7 +33,6 @@ function restoreReducer(state, action) {
+         treeToRestore = state.tree;
+         renderedSearch = state.renderedSearch;
+     }
+-    const currentUrl = new URL(state.canonicalUrl, location.origin);
+     const restoredUrl = action.url;
+     const restoredNextUrl = (0, _computechangedpath.extractPathFromFlightRouterState)(treeToRestore) ?? restoredUrl.pathname;
+     const now = Date.now();
+@@ -63,6 +65,8 @@ function restoreReducer(state, action) {
      // returning the panel to "awaiting" — without ending the testing session.
      // No-op when the testing API is disabled or no lock is held.
      (0, _pprnavigations.resetNavigationLockToPending)();
@@ -346,10 +437,52 @@ index c10676759cfdfaeb8987d7d9c9da9d24bae04439..b6a9f8c35e8b6d3dfbe8c8a36998ae03
      };
      // We special case navigations to the exact same URL as the current location.
      // It's a common UI pattern for apps to refresh when you click a link to the
+diff --git a/dist/esm/client/components/app-router.js b/dist/esm/client/components/app-router.js
+index b5620bd0fe05d0719f3dde45e7889ab8d7888bcc..1a9c0818b165cb7a9ece41311786e5b57aebae5f 100644
+--- a/dist/esm/client/components/app-router.js
++++ b/dist/esm/client/components/app-router.js
+@@ -222,14 +222,17 @@ function Head({ headCacheNode }) {
+         const originalPushState = window.history.pushState.bind(window.history);
+         const originalReplaceState = window.history.replaceState.bind(window.history);
+         // Ensure the canonical URL in the Next.js Router is updated when the URL is changed so that `usePathname` and `useSearchParams` hold the pushed values.
+-        const applyUrlFromHistoryPushReplace = (url)=>{
++        // MaxOff patch (see patches/next@16.3.5.patch's header): an address written by hand says which one stood
++        // before it (`mxFrom`); the restore then keeps the page on the screen (restore-reducer.js).
++        const applyUrlFromHistoryPushReplace = (url, own)=>{
+             const href = window.location.href;
+             const appHistoryState = window.history.state?.__PRIVATE_NEXTJS_INTERNALS_TREE;
+             startTransition(()=>{
+                 dispatchAppRouterAction({
+                     type: ACTION_RESTORE,
+                     url: new URL(url ?? href, href),
+-                    historyState: appHistoryState
++                    historyState: appHistoryState,
++                    mxFrom: own && location.pathname + location.search
+                 });
+             });
+         };
+@@ -261,7 +264,7 @@ function Head({ headCacheNode }) {
+             }
+             data = copyNextJsInternalHistoryState(data);
+             if (url) {
+-                applyUrlFromHistoryPushReplace(url);
++                applyUrlFromHistoryPushReplace(url, true);
+             }
+             return originalReplaceState(data, _unused, url);
+         };
 diff --git a/dist/esm/client/components/router-reducer/ppr-navigations.js b/dist/esm/client/components/router-reducer/ppr-navigations.js
-index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..f0aa5c1f9a809bc62e1af9ae0e61fc70ae9d41b9 100644
+index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..9c0070b5a7f33cc11d3174f813b131948121e530 100644
 --- a/dist/esm/client/components/router-reducer/ppr-navigations.js
 +++ b/dist/esm/client/components/router-reducer/ppr-navigations.js
+@@ -14,7 +14,7 @@ import { discoverKnownRoute } from '../segment-cache/optimistic-routes';
+ import { NEXT_NAV_DEPLOYMENT_ID_HEADER } from '../../../lib/constants';
+ import { urlSearchParamsToParsedUrlQuery } from '../../route-params';
+ import { getRenderedSearchFromVaryPath } from '../segment-cache/vary-path';
+-import { readFromBFCache, readFromBFCacheDuringRegularNavigation, writeToBFCache, writeHeadToBFCache, updateBFCacheEntryStaleAt, computeDynamicStaleAt } from '../segment-cache/bfcache';
++import { invalidateBfCache, readFromBFCache, readFromBFCacheDuringRegularNavigation, writeToBFCache, writeHeadToBFCache, updateBFCacheEntryStaleAt, computeDynamicStaleAt } from '../segment-cache/bfcache';
+ export var FreshnessPolicy = /*#__PURE__*/ function(FreshnessPolicy) {
+     FreshnessPolicy[FreshnessPolicy["Default"] = 0] = "Default";
+     FreshnessPolicy[FreshnessPolicy["Hydration"] = 1] = "Hydration";
 @@ -640,7 +640,10 @@ restrictToShell) {
                      // an in-progress request. Since it's extremely likely to arrive
                      // before the dynamic data response, we might as well use it.
@@ -427,16 +560,19 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..f0aa5c1f9a809bc62e1af9ae0e61fc70
              }
          case 1:
              {
-@@ -968,7 +998,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -968,7 +998,10 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // happen in a row, fall back to a hard retry.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
 -                dispatchRetryDueToTreeMismatch(isHardRetry, primaryRequestResult.url, nextUrl, primaryRequestResult.seed, task.route, routeCacheEntry, navigateType, 3);
++                // MaxOff patch (see patches/next@16.3.5.patch's header): this answer left an empty page kept under the
++                // address it was filed under; none kept so far is handed out again.
++                invalidateBfCache();
 +                dispatchRetryDueToTreeMismatch(isHardRetry, primaryRequestResult.url, nextUrl, primaryRequestResult.seed, task.route, routeCacheEntry, navigateType, 3, scrollBehavior);
                  return;
              }
          case 3:
-@@ -979,7 +1009,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
+@@ -979,7 +1012,7 @@ async function finishNavigationTask(task, nextUrl, primaryRequestPromise, refres
                  // (HistoryTraversal) instead of re-fetching it. See issue #95195.
                  const isHardRetry = false;
                  const primaryRequestResult = await primaryRequestPromise;
@@ -445,7 +581,7 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..f0aa5c1f9a809bc62e1af9ae0e61fc70
                  return;
              }
          case 2:
-@@ -1051,7 +1081,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
+@@ -1051,7 +1084,8 @@ originalNavigateType, // Freshness policy for the retry navigation. `RefreshAll`
  // tree's dynamic data (used for genuine tree mismatches). `HistoryTraversal`
  // reuses the data already in the tree (used when only the URL needs
  // correcting after a redirect).
@@ -455,7 +591,7 @@ index 52a7ef34198049dbacbd2d5784daa0dc3ddbc9d7..f0aa5c1f9a809bc62e1af9ae0e61fc70
      // If the navigation used a route prediction, mark it as having a dynamic
      // rewrite since it resulted in a mismatch.
      if (routeCacheEntry !== null) {
-@@ -1100,7 +1131,8 @@ retryFreshnessPolicy) {
+@@ -1100,7 +1134,8 @@ retryFreshnessPolicy) {
          seed,
          mpa: isHardRetry,
          navigateType: retryNavigateType,
@@ -491,7 +627,7 @@ index 13172b6be5a91646fb31c790970a9d660d5ce1c3..012c214dab8b122629aecd75699b9f44
  export function refreshDynamicData(state, freshnessPolicy, signal) {
      // During a refresh, invalidate the BFCache, which may contain dynamic data.
 diff --git a/dist/esm/client/components/router-reducer/reducers/restore-reducer.js b/dist/esm/client/components/router-reducer/reducers/restore-reducer.js
-index 8fec4cf2ccfedd78c97965464854ae9d57440216..d4bc36b36104b47cf6f6d8c1b7853b0ccfb5c787 100644
+index 8fec4cf2ccfedd78c97965464854ae9d57440216..26f603e0fc770f11b3004eb86e21106d35eb167f 100644
 --- a/dist/esm/client/components/router-reducer/reducers/restore-reducer.js
 +++ b/dist/esm/client/components/router-reducer/reducers/restore-reducer.js
 @@ -1,5 +1,5 @@
@@ -501,7 +637,27 @@ index 8fec4cf2ccfedd78c97965464854ae9d57440216..d4bc36b36104b47cf6f6d8c1b7853b0c
  import { completeHardNavigation, completeTraverseNavigation, convertServerPatchToFullTree } from '../../segment-cache/navigation';
  import { segmentCacheMap } from '../../segment-cache/cache';
  import { UnknownDynamicStaleTime } from '../../segment-cache/bfcache';
-@@ -53,6 +53,8 @@ export function restoreReducer(state, action) {
+@@ -12,7 +12,10 @@ export function restoreReducer(state, action) {
+     // In this case, we'll continue to use the existing tree so the router doesn't get into an invalid state.
+     let treeToRestore;
+     let renderedSearch;
+-    const historyState = action.historyState;
++    // MaxOff patch (see patches/next@16.3.5.patch's header): an address written by hand keeps the page the router
++    // stands on, while that is the one in the address bar; the entry's own tree can be an older one.
++    const currentUrl = new URL(state.canonicalUrl, location.origin);
++    const historyState = currentUrl.pathname + currentUrl.search === action.mxFrom ? undefined : action.historyState;
+     if (historyState) {
+         treeToRestore = historyState.tree;
+         renderedSearch = historyState.renderedSearch;
+@@ -20,7 +23,6 @@ export function restoreReducer(state, action) {
+         treeToRestore = state.tree;
+         renderedSearch = state.renderedSearch;
+     }
+-    const currentUrl = new URL(state.canonicalUrl, location.origin);
+     const restoredUrl = action.url;
+     const restoredNextUrl = extractPathFromFlightRouterState(treeToRestore) ?? restoredUrl.pathname;
+     const now = Date.now();
+@@ -53,6 +55,8 @@ export function restoreReducer(state, action) {
      // returning the panel to "awaiting" — without ending the testing session.
      // No-op when the testing API is disabled or no lock is held.
      resetNavigationLockToPending();
