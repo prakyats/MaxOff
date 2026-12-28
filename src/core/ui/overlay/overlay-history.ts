@@ -185,7 +185,7 @@ let committedOn: number | null = null;
 const DISMISS_SELECTOR = "[data-dismiss]";
 
 function historyState(): Record<string, unknown> {
-  return (window.history.state ?? {}) as Record<string, unknown>;
+  return (history.state ?? {}) as Record<string, unknown>;
 }
 
 /**
@@ -198,7 +198,7 @@ function entriesHere(): number {
 }
 
 function address(): string {
-  return `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  return `${location.pathname}${location.search}${location.hash}`;
 }
 
 /**
@@ -215,7 +215,7 @@ function navigating(): boolean {
 /** The app's own step back off a spent entry. Never two in flight. */
 function stepBack(): void {
   step = { at: performance.now(), callers: false, layer: null };
-  window.history.back();
+  history.back();
 }
 
 /**
@@ -224,7 +224,7 @@ function stepBack(): void {
  */
 function stepBackForCaller(): void {
   step = { at: performance.now(), callers: true, layer: open[open.length - 1] ?? null };
-  window.history.go(-Math.max(1, pushedCount - Math.max(0, open.length - 1)));
+  history.go(-Math.max(1, pushedCount - Math.max(0, open.length - 1)));
 }
 
 /** A step back this old never lands (its page was put away and brought back): nothing waits for it. */
@@ -273,7 +273,7 @@ function reconcile(): void {
     pushedCount += 1;
     const entry = { ...historyState(), [MARKER]: ++nextId };
     depths.set(nextId, pushedCount);
-    ownHistoryWrite(() => window.history.pushState(entry, ""));
+    ownHistoryWrite(() => history.pushState(entry, ""));
     schedule();
     return;
   }
@@ -518,7 +518,7 @@ function onPopState(event: PopStateEvent): void {
  * which is Next's to do.
  */
 function onlyALayer(asked: StepBack | null): boolean {
-  if (shownAddress() !== `${window.location.pathname}${window.location.search}`) return false;
+  if (shownAddress() !== `${location.pathname}${location.search}`) return false;
   return asked !== null || (open.length > 0 && !navigating());
 }
 
@@ -581,7 +581,7 @@ function guardMarker(): void {
     unused: string,
     url?: string | URL | null,
   ) {
-    if (stripping || !leavesPage(url, window.location.href)) {
+    if (stripping || !leavesPage(url, location.href)) {
       return inner.call(this, stripping ? data : keepMarker(this.state, data), unused, url);
     }
     // Kept, the marker made the new page's own entry count as a layer's: back from a form there went two
@@ -602,13 +602,13 @@ function startListening(): void {
   // Before Next hears it (`keepFromNext`), and before the page's own listeners: through the head script,
   // which listens first; by itself on a page without that script.
   if (FIRST_ON_BACK in window) Object.assign(window, { [FIRST_ON_BACK]: onPopState });
-  else window.addEventListener("popstate", onPopState);
+  else addEventListener("popstate", onPopState);
   // Capture on window: heard before any handler in the app (React's own listeners included).
   for (const type of ["pointerdown", "pointerup", "click", "keydown"]) {
-    window.addEventListener(type, onInput, true);
+    addEventListener(type, onInput, true);
   }
-  window.addEventListener("click", onDismissClick, true);
-  window.addEventListener("click", onLinkTap, true);
+  addEventListener("click", onDismissClick, true);
+  addEventListener("click", onLinkTap, true);
 }
 
 /** Runs `fn` once no step back of ours is on its way; its listener runs after `onPopState`. */
@@ -633,8 +633,8 @@ function onLinkTap(event: MouseEvent): void {
 
 function onEveryPopState(callback: () => void): () => void {
   const listener = () => callback();
-  window.addEventListener("popstate", listener);
-  return () => window.removeEventListener("popstate", listener);
+  addEventListener("popstate", listener);
+  return () => removeEventListener("popstate", listener);
 }
 
 /** The browser side of `closeOverlaysThen`, injectable so the logic is unit-tested. */
@@ -694,8 +694,8 @@ const closeThen = createCloseOverlaysThen({
   back: stepBackForCaller,
   onNextPopState: (callback) => {
     const listener = () => callback();
-    window.addEventListener("popstate", listener, { once: true });
-    return () => window.removeEventListener("popstate", listener);
+    addEventListener("popstate", listener, { once: true });
+    return () => removeEventListener("popstate", listener);
   },
 });
 
@@ -791,7 +791,7 @@ const pageEntryThen = createWhenOnPageEntry({
   backPending: () => landing() !== null,
   back: stepBack,
   onPopState: onEveryPopState,
-  pathname: () => (typeof window === "undefined" ? "" : window.location.pathname),
+  pathname: () => (typeof window === "undefined" ? "" : location.pathname),
 });
 
 /** The browser side of `afterBackOut`, injectable so the logic is unit-tested. */
@@ -850,7 +850,7 @@ export function useOverlayHistory(isOpen: boolean, onClose: () => void): { isTop
       // The one replace that means to drop the marker: the guard must let it through.
       stripping = true;
       try {
-        ownHistoryWrite(() => window.history.replaceState(cleaned, ""));
+        ownHistoryWrite(() => history.replaceState(cleaned, ""));
       } finally {
         stripping = false;
       }
