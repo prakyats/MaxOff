@@ -176,11 +176,15 @@ export const submitNoteSchema = z.object({
 });
 export type SubmitNoteInput = z.input<typeof submitNoteSchema>;
 
-/** The Owner's decision on a note (decision 12): grant ½ or 1 day, or none; a day off worked. */
+/**
+ * The Owner's decision on a note (decision 12): grant ½ or 1 day with its last day (v5.1.0; the database allows
+ * this month's and next month's), or none; a day off worked.
+ */
 export const decideNoteSchema = z.object({
   noteId: z.uuid(),
   decision: z.enum(NOTE_DECISIONS, { error: "Choose what the note earns." }),
   markDayWorked: z.boolean().default(false),
+  useBy: isoDate.optional(),
   note: z
     .string()
     .trim()

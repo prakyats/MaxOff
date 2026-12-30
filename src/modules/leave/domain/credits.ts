@@ -23,14 +23,14 @@ export type CompCredit = {
 
 export type CompCreditStatus = "available" | "reserved" | "used" | "expired" | "revoked";
 
-/** The free days on one credit today: nothing once revoked or past its month. */
+/** The free days on one credit today: nothing once revoked or past its last day. */
 export function creditFree(credit: CompCredit, today: string): number {
   if (credit.revokedAt || credit.expiresOn < today) return 0;
   return credit.days - credit.usedDays - credit.reservedDays;
 }
 
 /**
- * revoked → used (all of it taken) → expired (its month ended; whatever was left is lost) →
+ * revoked → used (all of it taken) → expired (its last day has passed; whatever was left is lost) →
  * reserved (a request waits on the rest) → available.
  */
 export function creditStatus(credit: CompCredit, today: string): CompCreditStatus {
@@ -78,10 +78,16 @@ export function expiryLabel(expiresOn: string): string {
 
 /**
  * The balance beside its own name: "1 day · use by 30 Oct", or "None" (the Owner's attendance Review panel,
- * B4; a member's Attendance and Extra work, and the Owner's page of a person, 23 Dec 2026).
+ * B4; a member's Attendance and Extra work, and the Owner's page of a person, 23 Dec 2026). With two last days
+ * each is said, the first to end first: "1 day by 31 Dec, 1 day by 31 Jan" (v5.1.0).
  */
 export function compBalanceWords(balance: CompBalance): string {
   if (balance.availableDays <= 0 || !balance.useBy) return "None";
+  if (balance.parts && balance.parts.length > 1) {
+    return balance.parts
+      .map((part) => `${daysLabel(part.days)} by ${formatIST(istDayStart(part.useBy), "d MMM")}`)
+      .join(", ");
+  }
   return `${daysLabel(balance.availableDays)} · ${expiryLabel(balance.useBy)}`;
 }
 
@@ -91,9 +97,15 @@ export type CompDate = { date: string; availableDays: number };
 /**
  * The balance the leave form and the cards show (`comp_leave_balance()`). The leave form also
  * gets `dates` (`comp_leave_dates()`, 3b review): the working days it may offer, so a weekly day
- * off or a holiday is never on the list.
+ * off or a holiday is never on the list. `useBy` is the latest last day; `parts` is there only when the days have
+ * different ones.
  */
-export type CompBalance = { availableDays: number; useBy: string | null; dates?: CompDate[] };
+export type CompBalance = {
+  availableDays: number;
+  useBy: string | null;
+  dates?: CompDate[];
+  parts?: { days: number; useBy: string }[];
+};
 
 /** The dates a full (1 day), a half comp day or a split day (½ comp + ½ leave) can be taken on. */
 export function compDatesFor(dates: readonly CompDate[], kind: CompLeaveKind): string[] {
@@ -112,7 +124,7 @@ export function compDateLabel(date: string): string {
  */
 export function compLeaveLine(balance: CompBalance): string | null {
   if (balance.availableDays <= 0 || !balance.useBy) return null;
-  return `Comp leave: ${daysLabel(balance.availableDays)} · ${expiryLabel(balance.useBy)}`;
+  return `Comp leave: ${compBalanceWords(balance)}`;
 }
 
 /** One credit as a row: "1 day · granted 12 Sep · Available (use by 30 Sep)". */

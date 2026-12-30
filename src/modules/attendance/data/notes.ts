@@ -135,6 +135,7 @@ export async function rpcDecideNote(input: {
   decision: NoteDecision;
   markDayWorked: boolean;
   note: string | null;
+  useBy?: string | undefined;
 }): Promise<string | null> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.rpc("extra_work_note_decide", {
@@ -144,6 +145,8 @@ export async function rpcDecideNote(input: {
     ...(input.decision === "grant_full" ? { days: 1 } : {}),
     mark_day_worked: input.markDayWorked,
     ...(input.note ? { note: input.note } : {}),
+    // Only comp leave that is granted has a last day.
+    ...(input.useBy && input.decision !== "no_comp_leave" ? { use_by: input.useBy } : {}),
   });
   if (error) throw error;
   return data;
