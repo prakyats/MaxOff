@@ -19,7 +19,9 @@ import { HOME, justLooking } from "./role";
  */
 const TASKS = Number(process.env.TAPS ?? 10);
 const SIGN_INS = Number(process.env.SIGN_INS ?? 5);
-/** On one's own machine only: the action's answer held back, or the page's next reading refused once. */
+/**
+ * On one's own machine only: the action's answer held back (`slow`), or a live update being read as the button is tapped, slow (`read`) or
+ * refused once (`refused`). */
 const TROUBLE = process.env.TROUBLE ?? "";
 const WAIT_MS = 30_000;
 const CREW = { email: "walk-meera@maxoff.invalid", name: "Walk Meera" };
@@ -267,11 +269,13 @@ test("taps and sign-ins, this branch and main in turns", async ({ page, browser 
         for (const [name, next] of [
           [`Noted for ${FREELANCER}`, `Start work for ${FREELANCER}`],
           [`Start work for ${FREELANCER}`, `Mark done for ${FREELANCER}`],
-        ] as const)
+        ] as const) {
+          await readUnderway(room, owner, task);
           if (!(await tapped(room, name, next, `${side} ${turn} ${name.split(" ")[0]}`))) {
             missed.push(`${side} ${turn}`);
             break;
           }
+        }
       }
     for (const room of rooms.values()) await room.close();
   } finally {
@@ -281,6 +285,7 @@ test("taps and sign-ins, this branch and main in turns", async ({ page, browser 
 });
 
 /** What is made slow or refused on purpose, on one's own machine. */
+let armed = false;
 async function trouble(page: Page): Promise<void> {
   if (!TROUBLE) return;
   await page.route("**/tasks/*", async (route) => {
@@ -290,11 +295,20 @@ async function trouble(page: Page): Promise<void> {
       await new Promise((done) => setTimeout(done, 3_000));
       return route.fulfill({ response: answer });
     }
-    if (TROUBLE === "refused" && headers["rsc"] === "1" && !headers["next-router-prefetch"])
-      return refused.has(route.request().url().split("?")[0]!)
-        ? route.fallback()
-        : (refused.add(route.request().url().split("?")[0]!), route.abort("connectionreset"));
+    if (!armed || headers["rsc"] !== "1" || headers["next-router-prefetch"] !== undefined)
+      return route.fallback();
+    armed = false;
+    if (TROUBLE === "refused") return route.abort("connectionreset");
+    await new Promise((done) => setTimeout(done, 2_000));
     return route.fallback();
   });
 }
-const refused = new Set<string>();
+/** A notice for the Crew member, so the page is being read again as the button is tapped. */
+async function readUnderway(page: Page, owner: Api, task: string): Promise<void> {
+  if (TROUBLE !== "read" && TROUBLE !== "refused") return;
+  armed = true;
+  await owner("task_comments", { task_id: task, body: "Walk: is it noted?" });
+  for (let tries = 0; armed && tries < 100; tries += 1) await page.waitForTimeout(50);
+  if (armed) say("[trouble] no reading came");
+  armed = false;
+}
