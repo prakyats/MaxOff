@@ -5,7 +5,6 @@ import { type Browser, type Page } from "@playwright/test";
 import { stagingClients } from "../../scripts/lib/staging-signin.mjs";
 import { addISTDays, todayIST } from "../../src/core/time";
 import { hydrated } from "../helpers";
-import { enterPassword } from "../two-step-screens";
 import { type Api, asMember } from "./as-member";
 import { justLooking } from "./role";
 
@@ -92,6 +91,25 @@ export async function settle(owner: Api, id: string): Promise<void> {
     await owner("rpc/comp_leave_revoke", { credit_id: credit, reason: WHY });
 }
 
+/** Through the sign-in form. From CI to the preview it can take longer than a step's five seconds: said, never hidden. */
+async function signedIn(page: Page, password: string): Promise<void> {
+  await page.goto("/login");
+  await hydrated(page);
+  await page.getByLabel("Email").fill(PERSON.email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  const from = performance.now();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  try {
+    await page.waitForURL(/\/my-day$/, { timeout: 30_000 });
+  } catch {
+    const said = await page.getByRole("alert").allInnerTexts();
+    throw new Error(`no sign-in after 30 s; the form says: ${said.join(" | ") || "nothing"}`);
+  }
+  process.stdout.write(
+    `walk [sign-in] ${((performance.now() - from) / 1000).toFixed(1)} s to My Day\n`,
+  );
+}
+
 /** The person with nothing of an earlier walk, and a browser of their own, signed in the app's own way. */
 export async function practice(ownerPage: Page, browser: Browser) {
   const owner = await asMember(ownerPage);
@@ -109,8 +127,7 @@ export async function practice(ownerPage: Page, browser: Browser) {
     isMobile: (size?.width ?? 1280) < 768,
   });
   const page = await context.newPage();
-  await enterPassword(page, PERSON.email, password);
-  await page.waitForURL(/\/my-day$/);
+  await signedIn(page, password);
   await hydrated(page);
   await justLooking(page);
   return { owner, id, page, api: await asMember(page), close: () => context.close() };
