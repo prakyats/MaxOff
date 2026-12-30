@@ -396,6 +396,7 @@ export const OWNER_GUIDE: Guide = {
             steps(
               "Open Approvals and tap the note's line (“Overtime 2 h · Sun 11”) to read it.",
               'Tap "Decide…", then choose "Grant 1 day of comp leave", "Grant ½ day of comp leave" or "No comp leave".',
+              'For a grant, choose its last day under "Use by": the end of this month, or the end of next month for a day they will take then.',
               'Tap "Grant comp leave", or "Mark reviewed" if you chose none.',
             ),
             next(

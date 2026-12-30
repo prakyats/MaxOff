@@ -8041,6 +8041,7 @@ export type Database = {
           mark_day_worked?: boolean;
           note?: string;
           note_id: string;
+          use_by?: string;
         };
         Returns: string;
       };

@@ -499,6 +499,53 @@ test("days with two last days: each is said, to the Owner and to the person; the
   await expect(form.locator('[data-slot="leave-balance"]')).toHaveText(`Comp leave: ${words}`);
 });
 
+test("an extra work note's grant until the end of next month: the choice stands with a grant only", async ({
+  page,
+}, info) => {
+  const email = person(info);
+  const memberId = await memberIdOf(email);
+  await resetAttendanceAndLeave(memberId);
+  await rpcAs(email, PASSWORD, "extra_work_note_submit", {
+    kind: "overtime",
+    work_date: todayIST(),
+    note: "Late colour pass",
+  });
+  const [thisEnd, nextEnd] = lastDays();
+  await signInOwner(page);
+  await openApprovals(page);
+  const row = approvalRowOf(page, "extra-work", memberId);
+  await (await openReview(row)).getByRole("button", { name: "Decide…" }).click();
+  const decide = page.locator('[data-slot="decide-note-dialog"]');
+  await expect(decide).toContainText("will see the outcome on their note.");
+  await expect(decide).not.toContainText("expires");
+  const useBy = decide.locator('[data-slot="use-by"]');
+  await expect(useBy).toHaveCount(0);
+  await decide.getByRole("radio", { name: "Grant 1 day of comp leave" }).check();
+  await expect(decide.locator('[data-slot="use-by-option"]')).toHaveText([
+    short(thisEnd),
+    short(nextEnd),
+  ]);
+  await expect(useBy.getByRole("radio", { name: short(thisEnd) })).toBeChecked();
+  await useBy.getByRole("radio", { name: short(nextEnd) }).check();
+  await decide.getByRole("radio", { name: "No comp leave" }).check();
+  await expect(useBy).toHaveCount(0);
+  // Back to a grant: the day chosen before still stands.
+  await decide.getByRole("radio", { name: "Grant ½ day of comp leave" }).check();
+  await expect(useBy.getByRole("radio", { name: short(nextEnd) })).toBeChecked();
+  await expectNoHorizontalScroll(page);
+  await decide.getByRole("button", { name: "Grant comp leave" }).click();
+  await expect(decide).toBeHidden();
+  await expect(row).toHaveCount(0);
+
+  await page.context().clearCookies();
+  await signIn(page, email, PASSWORD);
+  await page.goto("/leave/extra-work");
+  await expect(page.locator('[data-slot="comp-balance"]')).toHaveText(
+    `½ day · use by ${short(nextEnd)}`,
+  );
+  await expect(await openPanel(noteRows(page).first())).toContainText(`use by ${short(nextEnd)}`);
+});
+
 test("a prompt left open while the day starts elsewhere closes on its own Start day", async ({
   page,
 }, info) => {

@@ -12,10 +12,11 @@
 - **The database:**
   - `comp_leave_grant` has a fifth, optional `use_by`: one of those two days, else `VALIDATION`; without it this month's end. The same request key with another day: `CONFLICT`.
   - `comp_leave_balance` has a third column, `parts`: the free days of each last day. `own_comp_leave()` hands the row on, so no read was added.
-  - Both are dropped and created in the one migration: never two of one name for PostgREST. **The released app goes on working with both** (four names; two columns).
+  - All three are dropped and created in the one migration: never two of one name for PostgREST. **The released app goes on working with them** (four names; five; two columns).
   - `leave_submit_comp` and `app.comp_credit_draw` (the split day, the Owner's correction and edit) draw the credit that **ends first**, then the oldest.
 - **The words** (`domain/credits.ts`): with two last days "1 day by 31 Dec, 1 day by 31 Jan" on every place that says the balance; with one exactly as before.
-- **Not changed:** comp leave granted from an extra work note (Approvals, Decide) still ends with the month; the owner is being asked. The choice is ready for that window.
+- **Extra work's Decide window** (Approvals, and Today's list) has the same choice once a grant is chosen, not with No comp leave (owner, 30 Dec, on both pictures: "Yes, build both"). `extra_work_note_decide` has a sixth,
+  optional `use_by`; both functions check it in one place, `app.comp_last_day`.
 
 ## Stays right with a last day in the next month (looked at)
 
@@ -24,9 +25,9 @@ Revoke, the leaving list (it groups by last day), the dates the leave form offer
 
 ## Checked
 
-- pgTAP 280 (63): each role, both days, every day from 40 before to 100 after on six dates (year end, 31 January, leap February), midnight on 31 December, the request key, the balance, the four ways a credit is drawn, Revoke,
+- pgTAP 280 (83): each role, both days, every day from 40 before to 100 after on six dates (year end, 31 January, leap February), midnight on 31 December, the request key, the balance, the four ways a credit is drawn, Revoke,
   the leaving list. It sets its own day, so it holds on any day.
-- `e2e/extra-work.spec.ts` at 375, 430 and 1280: the whole way (granted for next month, asked for, approved), two last days on every screen, the window by keyboard.
+- `e2e/extra-work.spec.ts` at 375, 430 and 1280: the whole way (granted for next month, asked for, approved), two last days on every screen, the window by keyboard, and Decide with a day of next month.
   An older step there failed at 375 on a month's last days, on `main` too by reading (the short date list lies on the button; `phoneLooks` now).
 
 ## Next

@@ -853,8 +853,8 @@ extra_work_notes     id, member_id, work_date (IST, today or up to 7 days back),
                      -- rows, all for attendance.view_all; no API writes (functions only). Audited.
 comp_leave_credits   id, member_id, days numeric(2,1) (0.5 | 1.0), used_days numeric(2,1), reserved_days numeric(2,1),
                      granted_by, granted_at, granted_on date (IST), expires_on date (its last
-                     day: the end of the IST month of granted_on or, for a standalone one the Owner chose it
-                     for, of the next month; v5.1.0), note null (the Owner's, shown to the member),
+                     day: the end of the IST month of granted_on or, where the Owner chose it, of the
+                     next month; v5.1.0), note null (the Owner's, shown to the member),
                      note_id null -> extra_work_notes, revoked_at null, revoked_by null, revoke_reason null,
                      request_key uuid null (3b review: the grant dialog's key; unique per
                      (member_id, request_key) where not null), created_at, updated_at
@@ -1190,10 +1190,11 @@ public.extra_work_note_submit(kind, work_date, note, duration_minutes default nu
                                 day or earlier) is VALIDATION. One note per member, date and kind
                                 (CONFLICT, a concurrent duplicate included). Audit 'submitted'.
                                 Returns the id. Notifies the Owner
-public.extra_work_note_decide(note_id, decision, days default null, mark_day_worked default false, note default null)
+public.extra_work_note_decide(note_id, decision, days default null, mark_day_worked default false, note default null, use_by default null)
                                 attendance.decide, submitted only (INVALID_STATE). decision grant
                                 (days 0.5 | 1.0 required, VALIDATION) creates a comp_leave_credits
-                                row (granted_on = today IST, expires_on = its month's last day,
+                                row (granted_on = today IST, expires_on = use_by as
+                                comp_leave_grant takes it, v5.1.0; VALIDATION with no_comp_leave,
                                 note_id = this note, the Owner's optional note) or no_comp_leave
                                 ("Reviewed by the Owner", no credit). mark_day_worked is for a
                                 day_off note only (VALIDATION otherwise): under the member's leave:
@@ -1262,6 +1263,10 @@ app.holiday_release_comp()      AFTER INSERT / UPDATE OF date on holidays (3b re
 app.end_day_late_allowed(at, cutoff), app.end_day_cutoff(org)
                                 3b review: whether an IST instant is before the End day cutoff, and
                                 the org's cutoff (internal)
+app.comp_last_day(p_use_by) returns date
+                                internal (v5.1.0): the last day of a credit being granted, for
+                                comp_leave_grant and extra_work_note_decide: this IST month's last
+                                day (also for null) or the next one's, else VALIDATION
 app.comp_credit_draw(p_member, p_request_id, p_on, p_days) returns numeric
                                 internal (3c review; service_role only; the caller holds the
                                 member's leave: lock). Reserves p_days of the member's unrevoked

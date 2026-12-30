@@ -1,12 +1,13 @@
 -- v5.1.0 "Use by" (migration 20261230150000_comp_leave_use_by): the Owner grants comp leave with a chosen last day, this
 -- month's or the next one's. Roles, both dates, every other date, none given (the released app's call with its four
 -- names), the same request key, the turn of the month and of the year, the balance's parts, the credit that ends first
--- used first (the form, the split day, the Owner's correction and edit), the dates on offer, Revoke, the leaving list.
+-- used first (the form, the split day, the Owner's correction and edit), the dates on offer, Revoke, the leaving list;
+-- and the same last day for an extra work note's grant.
 -- The day is this file's own (`test.today`), so it holds on any day.
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(63);
+select plan(83);
 
 -- Fixtures as 29: keep the organization, replace the people. Rolled back at the end.
 delete from public.attendance_events;
@@ -284,6 +285,56 @@ select results_eq(format('select available_days, use_by, parts from public.comp_
 select lives_ok(format('select public.comp_leave_revoke(%L, ''A mistake'')', (select id from public.comp_leave_credits where member_id = pg_temp.fx('other') and expires_on = '2027-01-31')),
   'December''s grant is taken back in January');
 select is((select available_days from public.comp_leave_balance(pg_temp.fx('other'))), 0::numeric, 'nothing is left');
+
+-- An extra work note's grant takes the same last day --------------------------------------------------------------
+select pg_temp.as_system();
+select pg_temp.on_day('2026-12-30');
+delete from public.comp_leave_credit_uses;
+delete from public.comp_leave_credits;
+delete from public.notifications;
+select is((select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'extra_work_note_decide'), 1::bigint, 'one extra_work_note_decide');
+select ok(not has_function_privilege('anon', 'public.extra_work_note_decide(uuid, text, numeric, boolean, text, date)', 'execute')
+      and has_function_privilege('authenticated', 'public.extra_work_note_decide(uuid, text, numeric, boolean, text, date)', 'execute')
+      and not has_function_privilege('authenticated', 'app.comp_last_day(date)', 'execute'), 'for people signed in; the shared check is internal');
+insert into public.extra_work_notes (id, member_id, work_date, kind, note, state)
+select ('00000000-0000-4000-8000-0000000280d' || n)::uuid, pg_temp.fx('other'), date '2026-12-20' + n, 'overtime', 'Late colour pass', 'submitted'
+from generate_series(1, 5) n;
+create function pg_temp.decide(n int, how text, by_date date) returns text language sql as $$
+  select format('select public.extra_work_note_decide(note_id => %L, decision => %L, days => %L, mark_day_worked => false, use_by => %L)',
+    '00000000-0000-4000-8000-0000000280d' || n, how, case when how = 'grant' then 1.0 end, by_date);
+$$;
+grant execute on function pg_temp.decide(int, text, date) to authenticated;
+create function pg_temp.note_is(n int) returns text language sql stable security definer as $$
+  select w.state::text || coalesce(' until ' || c.expires_on, '') from public.extra_work_notes w left join public.comp_leave_credits c on c.note_id = w.id
+  where w.id = ('00000000-0000-4000-8000-0000000280d' || n)::uuid;
+$$;
+grant execute on function pg_temp.note_is(int) to authenticated;
+select pg_temp.as_member('staff');
+select is(pg_temp.err(pg_temp.decide(1, 'grant', '2027-01-31')) like 'FORBIDDEN%', true, 'Crew cannot decide with a last day');
+select pg_temp.as_member('admin');
+select is(pg_temp.err(pg_temp.decide(1, 'grant', '2027-01-31')) like 'FORBIDDEN%', true, 'nor an Admin');
+select pg_temp.as_member('owner');
+select lives_ok(pg_temp.decide(1, 'grant', '2027-01-31'), 'the Owner grants a note''s day until the end of next month');
+select is(pg_temp.note_is(1), 'reviewed until 2027-01-31', 'it ends there');
+select lives_ok(pg_temp.decide(2, 'grant', '2026-12-31'), 'and another until the end of this one');
+select is(pg_temp.note_is(2), 'reviewed until 2026-12-31', 'it ends there');
+select lives_ok($$ select public.extra_work_note_decide(note_id => '00000000-0000-4000-8000-0000000280d3', decision => 'grant', days => 0.5, mark_day_worked => false, note => 'Thanks') $$,
+  'the released app''s call, with its five names');
+select is(pg_temp.note_is(3), 'reviewed until 2026-12-31', 'without a date it is this month''s last day');
+select is(pg_temp.err(pg_temp.decide(4, 'grant', '2027-02-28')), 'VALIDATION: Comp leave can be used by 31 Dec or 31 Jan. Reload and choose again.', 'any other date is refused');
+select is(pg_temp.err(pg_temp.decide(4, 'no_comp_leave', '2027-01-31')), 'VALIDATION: A last day is only for comp leave that is granted.', 'and a last day without a grant');
+select is(pg_temp.err(pg_temp.decide(1, 'grant', '2026-12-31')), 'INVALID_STATE: This note has already been reviewed.', 'a decided note stays as it was decided');
+select is(pg_temp.note_is(1), 'reviewed until 2027-01-31', 'its day too');
+select pg_temp.on_day('2027-01-01');
+select is(pg_temp.err(pg_temp.decide(4, 'grant', '2026-12-31')), 'VALIDATION: The month has turned: 31 Dec is over. Reload and choose again.', 'sent after midnight: refused, never moved');
+select is(pg_temp.note_is(4), 'submitted', 'and the note still waits');
+select lives_ok(pg_temp.decide(4, 'grant', '2027-01-31'), '31 Jan sent after midnight grants 31 Jan');
+select lives_ok(pg_temp.decide(5, 'no_comp_leave', null), 'no comp leave, as ever');
+select is(pg_temp.note_is(5), 'reviewed', 'no credit');
+select pg_temp.as_system();
+select results_eq($$ select title from public.notifications where recipient_id = pg_temp.fx('other') and kind = 'extra_work_decided' order by title $$,
+  $$ values ('Comp leave granted: 1 day · use by 31 Dec'), ('Comp leave granted: 1 day · use by 31 Jan'), ('Comp leave granted: 1 day · use by 31 Jan'),
+            ('Comp leave granted: ½ day · use by 31 Dec'), ('Your extra work note was reviewed') $$, 'the person is told each chosen day');
 
 select * from finish();
 rollback;

@@ -10,6 +10,7 @@ import { useAction } from "@/core/ui/action/use-action";
 import { ApprovalGroup, type ApprovalWaiting } from "@/core/ui/composites/approval-group";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { ReviewFacts, ReviewSheet } from "@/core/ui/composites/review-sheet";
+import { compLastDays, UseByChoice } from "@/core/ui/composites/use-by-choice";
 import { Button } from "@/core/ui/primitives/button";
 import { Checkbox } from "@/core/ui/primitives/checkbox";
 import {
@@ -127,6 +128,7 @@ export function PendingNotesGroup({
       </ReviewSheet>
       <DecideNoteDialog
         note={deciding}
+        today={today}
         onOpenChange={(open) => (open ? null : setDecideId(null))}
         onDecided={() => setReviewId(null)}
       />
@@ -134,13 +136,16 @@ export function PendingNotesGroup({
   );
 }
 
-/** Grant ½ or 1 day, or no comp leave; a day off may also be counted as worked. Nothing is automatic. */
+/** Grant ½ or 1 day until a chosen last day (v5.1.0), or no comp leave; a day off may also be counted as worked. Nothing is automatic. */
 function DecideNoteDialog({
   note,
+  today,
   onOpenChange,
   onDecided,
 }: {
   note: PendingNote | null;
+  /** The IST date. */
+  today: string;
   onOpenChange: (open: boolean) => void;
   onDecided: () => void;
 }) {
@@ -148,6 +153,16 @@ function DecideNoteDialog({
   const id = useId();
   const [decision, setDecision] = useState<NoteDecision | null>(null);
   const [markWorked, setMarkWorked] = useState(false);
+  // As the window opened with them, also where the page under it is read again after midnight.
+  const [dates, setDates] = useState(() => compLastDays(today));
+  const [useBy, setUseBy] = useState(dates[0]);
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  if (openedFor !== (note?.id ?? null)) {
+    setOpenedFor(note?.id ?? null);
+    const now = compLastDays(today);
+    setDates(now);
+    setUseBy(now[0]);
+  }
   const [ownerNote, setOwnerNote] = useState("");
   const [error, setError] = useState<ResultError | null>(null);
   // The note on screen, read when it runs (a Retry sends what is shown now), and a failure
@@ -159,6 +174,7 @@ function DecideNoteDialog({
         noteId: note.id,
         decision: (decision ?? "") as NoteDecision,
         markDayWorked: note.kind === "day_off" && markWorked,
+        useBy: decision === "no_comp_leave" ? undefined : useBy,
         note: ownerNote,
       });
       if (
@@ -210,8 +226,8 @@ function DecideNoteDialog({
                 : "Decide"}
             </DialogTitle>
             <DialogDescription>
-              {note ? `${historyDate(note.workDate)}. ` : ""}A credit expires at the end of this
-              month. {note?.memberName ?? "They"} will see the outcome on their note.
+              {note ? `${historyDate(note.workDate)}. ` : ""}
+              {note?.memberName ?? "They"} will see the outcome on their note.
             </DialogDescription>
           </DialogHeader>
           {error && !error.fieldErrors ? (
@@ -244,6 +260,16 @@ function DecideNoteDialog({
             ))}
             {decisionError ? <ErrorText alert={false}>{decisionError}</ErrorText> : null}
           </fieldset>
+          {decision && decision !== "no_comp_leave" ? (
+            <UseByChoice
+              dates={dates}
+              value={useBy}
+              onChange={(next) => {
+                setUseBy(next);
+                setError(null);
+              }}
+            />
+          ) : null}
           {note?.kind === "day_off" ? (
             <div className="flex items-start gap-3">
               <Checkbox
