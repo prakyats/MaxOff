@@ -225,6 +225,8 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
+- **(Fixed 30 Dec 2026, in v5.1.0.)** **`split-leave.spec.ts:82` [375, 430] and `extra-work.spec.ts:122` [375], red on a month's last days** (run 52779720606, shard 12; on `main` 4a33edc3 1 of 6). The list of dates is so short then that the
+  chosen date lies on the button under it, and a script's second tap comes within the quarter second that counts as a double tap. Both wait as a person looks (`phoneLooks`).
 - **(Fixed 27 Dec 2026, in v5.0.0.)** **`working-hours.spec.ts:900` [1280, 375, 430] "Stay until for a day ahead": no "That's a day off." (run 52111340578, shards 13 and 14).** Red every Sunday, on `main` a4973189 too: the story took Sunday for the day off, and on a Sunday the global setup moves it to Monday. It reads the settings now.
 - **`calendar.spec.ts:4619` [desktop] "a day chosen while the page is read again stays chosen when the older answer lands": 7 reads where 2 were expected** (26 Dec 2026, local, once, in a run of many specs together, on `nothing-left-blank`). Alone, three at once, 15 of 15. Other tests' live updates may read the page again; not explained.
 - **(Fixed 26 Dec 2026, in v5.0.0's join.)** **`tasks.spec.ts:1043` [desktop] "New task for the same day: who is free is asked anew": the other person not under Busy then (local, once).** The two tests of that block stood in the file twice, word for word, since `ffc4bb71a`: the same titles, people and day. Run at the same time, one deletes the other's booking. Three at once: 27 of 80 red. One copy went; everything is still tested once.
@@ -650,4 +652,4 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
   `MODAL_FOOTER` (`modal-surface.ts`) lets the words wrap on a phone only. The windows with a name in the button: Mark done for a freelancer; Remove … as
   approver; a client's Close, Pause, Reactivate and the like; a contact's Archive and Make … primary; Remove a holiday, a device, a stage group or a
   deliverable; Archive a task type, a template (task, project, deliverable), a stage preset, a list's entry, a custom field; Stop link, tell ….
-- **27 Dec 2026, CI's speed A/B counts one `jobs_stopped` too many on the head:** the readiness check of `/api/health` reads once more after its answer (v4.34.0), and the read logs are emptied before that read lands. One line in `ci.yml` (wait a moment before emptying them), with the owner's word.
+- **27 Dec 2026, CI's speed A/B counts one `jobs_stopped` too many on the head:** the readiness check of `/api/health` reads once more after its answer (v4.34.0), and the read logs are emptied before that read lands. One line in `ci.yml` (wait a moment before emptying them), with the owner's word. (Done, 30 Dec 2026: the owner's "Yes, fix that line". The same line stands in v5.0.1 and in v5.1.0; run 52779720606 was red for it.)

@@ -13,6 +13,25 @@ import type { CompBalance, CompCredit, CompDate } from "../domain/credits";
  * every write is a transition function.
  */
 
+type BalanceRow = {
+  available_days: number | string;
+  use_by: string | null;
+  /** The free days of each last day, the first to end first (v5.1.0). */
+  parts?: unknown;
+};
+
+function balanceOf(row: BalanceRow | null | undefined): CompBalance {
+  const parts = (row?.parts ?? []) as { days: number | string; use_by: string }[];
+  return {
+    availableDays: Number(row?.available_days ?? 0),
+    useBy: row?.use_by ?? null,
+    // With one last day the sum says it all.
+    ...(parts.length > 1
+      ? { parts: parts.map((part) => ({ days: Number(part.days), useBy: part.use_by })) }
+      : {}),
+  };
+}
+
 /**
  * The free days and the use-by date, for the caller or (the Owner) for a member. Once per request
  * and member (`cache()`, v2.0 X3): /leave's layout and its page both ask, and each asking sent its
@@ -25,8 +44,7 @@ export const getCompBalance = cache(async (memberId?: string): Promise<CompBalan
     memberId ? { member_id: memberId } : {},
   );
   if (error) throw error;
-  const row = data[0];
-  return { availableDays: Number(row?.available_days ?? 0), useBy: row?.use_by ?? null };
+  return balanceOf(data[0]);
 });
 
 /**
@@ -62,17 +80,14 @@ export const readOwnCompLeave = cache(
       return { balance, dates };
     }
     const own = data as {
-      balance: { available_days: number | string; use_by: string | null } | null;
+      balance: BalanceRow | null;
       balance_refused: string | null;
       dates: { work_date: string; available_days: number | string }[] | null;
       dates_refused: string | null;
     };
     if (own.balance_refused) throw new Error(own.balance_refused);
     return {
-      balance: {
-        availableDays: Number(own.balance?.available_days ?? 0),
-        useBy: own.balance?.use_by ?? null,
-      },
+      balance: balanceOf(own.balance),
       dates: own.dates?.map((row) => ({
         date: row.work_date,
         availableDays: Number(row.available_days),
@@ -110,18 +125,20 @@ export async function listCredits(memberId: string): Promise<CompCredit[]> {
 }
 
 /** A standalone grant; the same `requestKey` returns the first grant's credit (3b review). */
-export async function rpcGrant(
-  memberId: string,
-  days: number,
-  note: string | null,
-  requestKey: string,
-): Promise<string> {
+export async function rpcGrant(grant: {
+  memberId: string;
+  days: number;
+  note: string | null;
+  useBy?: string | undefined;
+  requestKey: string;
+}): Promise<string> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.rpc("comp_leave_grant", {
-    member_id: memberId,
-    days,
-    request_key: requestKey,
-    ...(note ? { note } : {}),
+    member_id: grant.memberId,
+    days: grant.days,
+    request_key: grant.requestKey,
+    ...(grant.useBy ? { use_by: grant.useBy } : {}),
+    ...(grant.note ? { note: grant.note } : {}),
   });
   if (error) throw error;
   return data;

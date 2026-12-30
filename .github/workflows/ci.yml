@@ -667,7 +667,9 @@ jobs:
             done
             [ "$ok" = 1 ] || { echo "::error::127.0.0.1:$port did not answer $path."; tail -40 "$RUNNER_TEMP"/ab/server-*.log; exit 1; }
           done
-          # Only the probe's reads are compared: the readiness checks above are forgotten.
+          # Only the probe's reads are compared: the readiness checks above are forgotten, with what
+          # /api/health still reads after its answer.
+          sleep 5
           : > "$RUNNER_TEMP/ab/reads-base.log"
           : > "$RUNNER_TEMP/ab/reads-head.log"
       # As this role: the Owner, a measure Admin (with clients) and a measure Crew member, signed in
