@@ -189,10 +189,16 @@ async function signIn(browser: Browser, base: string, password: string, label: s
 async function tapped(page: Page, name: string, next: string, label: string): Promise<boolean> {
   const step = page.locator('[data-slot="task-next-step"]');
   const button = step.getByRole("button", { name });
-  await scrollByHand(page, button);
-  const alive = await button.evaluate((one) =>
-    Object.keys(one).some((key) => key.startsWith("__reactProps")),
-  );
+  // A page read that is refused loads the whole page anew: then this one is gone in the middle of the look.
+  const look = async () => {
+    await scrollByHand(page, button);
+    return button.evaluate((one) => Object.keys(one).some((key) => key.startsWith("__reactProps")));
+  };
+  const alive = await look().catch(async () => {
+    say(`[load] ${label}: the page was loaded anew before the tap`);
+    await page.waitForLoadState();
+    return look();
+  });
   const seen = watch(page);
   const tap = performance.now();
   await button.click();
