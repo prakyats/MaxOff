@@ -30,6 +30,8 @@ Revoke, the leaving list (it groups by last day), the dates the leave form offer
 - `e2e/extra-work.spec.ts` at 375, 430 and 1280: the whole way (granted for next month, asked for, approved), two last days on every screen, the window by keyboard, and Decide with a day of next month.
   An older step there failed at 375 on a month's last days, on `main` too by reading (the short date list lies on the button; `phoneLooks` now).
 
+- `pnpm inventory`: nothing gone; the guide's changed sentences only. Left out as not of this branch: a line on an Admin's Today that comes with the date, and a key missing on this machine.
+
 ## Next
 
 The advisor's look, "push approved", the pull request, the builder's walk (`e2e/walks/v510.walk.ts`, branch `comp-use-by-walk`), the owner's walk.
