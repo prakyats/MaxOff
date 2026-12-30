@@ -94,7 +94,6 @@ export async function settle(owner: Api, id: string): Promise<void> {
 /** Through the sign-in form. From CI to the preview it can take longer than a step's five seconds: said, never hidden. */
 async function signedIn(page: Page, password: string): Promise<void> {
   await page.goto("/login");
-  await hydrated(page);
   await page.getByLabel("Email").fill(PERSON.email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   const from = performance.now();
