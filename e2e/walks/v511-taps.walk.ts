@@ -7,6 +7,7 @@ import { addISTDays, istInstant, todayIST } from "../../src/core/time";
 import { hydrated, scrollByHand } from "../helpers";
 import { type Api, asMember } from "./as-member";
 import { HOME, justLooking } from "./role";
+import { CREW, FREELANCER, is, type Row, settle, TITLE } from "./v511-taps";
 
 /**
  * Where the time goes between a tap and what it brings (31 Dec 2026): on v5.1.1's preview the Crew's button after "Noted
@@ -18,20 +19,15 @@ import { HOME, justLooking } from "./role";
  * freelancer's tasks; both are switched off and every task is cancelled at the end, passed or failed. Times and paths only.
  */
 const TASKS = Number(process.env.TAPS ?? 10);
-const SIGN_INS = Number(process.env.SIGN_INS ?? 5);
+const SIGN_INS = Number(process.env.SIGN_INS ?? 2);
 /**
  * On one's own machine only: the action's answer held back (`slow`), or a live update being read as the button is tapped, slow (`read`) or
  * refused once (`refused`). */
 const TROUBLE = process.env.TROUBLE ?? "";
 const WAIT_MS = 30_000;
-const CREW = { email: "walk-meera@maxoff.invalid", name: "Walk Meera" };
-const FREELANCER = "Walk Taps";
-const TITLE = "Walk taps";
 const say = (line: string) => process.stdout.write(`walk ${line}\n`);
 const ms = (from: number, to: number) => `${Math.round(to - from)}`;
 
-type Row = { id: string; status: string };
-const is = (column: string, value: string) => `${column}=eq.${encodeURIComponent(value)}`;
 const clients = () =>
   stagingClients({
     supabaseUrl: process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -85,20 +81,6 @@ async function freelancer(owner: Api, crew: string): Promise<string> {
     await owner("rpc/member_set_coordinator", { member_id: there.id, coordinator_id: crew });
   if (there.status !== "active") await owner("rpc/member_reactivate", { member_id: there.id });
   return there.id;
-}
-
-/** Everything of this walk's is settled; a second time finds nothing. */
-async function settle(owner: Api): Promise<void> {
-  for (const { id } of await owner<Row[]>(
-    `tasks?title=like.${encodeURIComponent(`${TITLE} *`)}&state=not.in.(completed,cancelled)&select=id`,
-  ))
-    await owner("rpc/task_cancel", { task_id: id, reason: "The walk is over" });
-  // The freelancer first: somebody who looks after one can't be switched off.
-  for (const by of [is("full_name", FREELANCER), is("email", CREW.email)]) {
-    const [one] = await owner<Row[]>(`members?${by}&select=id,status`);
-    if (one?.status === "active")
-      await owner("rpc/member_deactivate", { member_id: one.id, reason: "The walk is over" });
-  }
 }
 
 type Seen = { what: string; at: number; answered: number; over: number; status: string };
@@ -161,7 +143,10 @@ async function signIn(browser: Browser, base: string, password: string, label: s
     viewport: { width: 1280, height: 900 },
     storageState: { cookies: [], origins: [] },
   });
+  // Nothing waits without end: the clean-up needs its time.
+  context.setDefaultTimeout(WAIT_MS);
   const page = await context.newPage();
+  keep(page);
   await page.goto("/login");
   await page.getByLabel("Email").fill(CREW.email);
   await page.getByLabel("Password", { exact: true }).fill(password);
@@ -185,6 +170,54 @@ async function signIn(browser: Browser, base: string, password: string, label: s
   return { page, close: () => context.close() };
 }
 
+/** The page's requests that have no answer yet, and how often the page was loaded: kept from its first moment. */
+const rooms = new WeakMap<Page, { open: Map<Request, number>; loads: number }>();
+function keep(page: Page): void {
+  const kept = { open: new Map<Request, number>(), loads: 0 };
+  rooms.set(page, kept);
+  // Not what the app asks for ahead of a tap.
+  page.on("request", (request) => {
+    if (request.headers()["next-router-prefetch"] === undefined)
+      kept.open.set(request, performance.now());
+  });
+  page.on("requestfinished", (request) => kept.open.delete(request));
+  page.on("requestfailed", (request) => kept.open.delete(request));
+  page.on("load", () => (kept.loads += 1));
+}
+const loads = (page: Page) => rooms.get(page)?.loads ?? 0;
+const stillOut = (page: Page) =>
+  [...(rooms.get(page)?.open ?? [])]
+    .map(([request, at]) => {
+      const path = new URL(request.url()).pathname.replace(/[0-9a-f-]{36}/g, ":id");
+      const kind = request.headers()["next-action"] ? "action" : request.resourceType();
+      return `${kind} ${path.slice(0, 40)} for ${Math.round((performance.now() - at) / 1000)} s`;
+    })
+    .join(" · ") || "none";
+
+/** What stands on the screen: its address and its parts, never a word of it. */
+async function screen(page: Page): Promise<string> {
+  const path = new URL(page.url()).pathname.replace(/[0-9a-f-]{36}/g, ":id");
+  return `at ${path}, ${await parts(page)}, requests still open: ${stillOut(page)}`;
+}
+const parts = (page: Page) =>
+  page
+    .evaluate(() => {
+      const shown = (query: string) =>
+        [...document.querySelectorAll(query)].filter((one) => one.checkVisibility()).length;
+      const step = document.querySelector('[data-slot="task-next-step"]');
+      return [
+        `outlines ${shown('[data-slot="skeleton"]')}`,
+        `next step ${step ? (step.checkVisibility() ? "shown" : "hidden") : "none"}`,
+        `its buttons ${shown('[data-slot="task-next-step"] button')}`,
+        `busy ${shown('[data-slot="task-next-step"] [aria-busy="true"], [data-slot="task-next-step"] button[disabled]')}`,
+        `windows ${shown('[role="dialog"], [role="alertdialog"]')}`,
+        `failed ${shown('[data-slot="action-failed"], [data-slot="error-state"]')}`,
+        `page alive ${document.documentElement.hasAttribute("data-nav-ready")}`,
+        `moving ${document.documentElement.hasAttribute("data-nav-pending")}`,
+      ].join(", ");
+    })
+    .catch(() => "the page is between two loads");
+
 /** One button of the task's next step: tapped as the first walk did, until the one after it stands. */
 async function tapped(page: Page, name: string, next: string, label: string): Promise<boolean> {
   const step = page.locator('[data-slot="task-next-step"]');
@@ -194,14 +227,28 @@ async function tapped(page: Page, name: string, next: string, label: string): Pr
     await scrollByHand(page, button);
     return button.evaluate((one) => Object.keys(one).some((key) => key.startsWith("__reactProps")));
   };
-  const alive = await look().catch(async () => {
-    say(`[load] ${label}: the page was loaded anew before the tap`);
-    await page.waitForLoadState();
-    return look();
-  });
+  let alive: boolean | null = null;
+  const loaded = loads(page);
+  const until = performance.now() + WAIT_MS;
+  while (alive === null) {
+    try {
+      alive = await look();
+    } catch (error) {
+      // Whatever it was, in its own first words: the log is public, and they name no person.
+      say(`[look] ${label}: ${String(error).split("\n")[0]!.slice(0, 120)}; ${await screen(page)}`);
+      if (performance.now() > until) return false;
+      await page.waitForTimeout(1_000);
+    }
+  }
+  if (loads(page) > loaded) say(`[load] ${label}: the page was loaded anew before the tap`);
   const seen = watch(page);
   const tap = performance.now();
-  await button.click();
+  try {
+    await button.click({ timeout: WAIT_MS });
+  } catch {
+    say(`[tap] ${label}: NOT TAPPED after ${WAIT_MS} ms; ${await screen(page)}`);
+    return false;
+  }
   const there = await step
     .getByRole("button", { name: next })
     .waitFor({ timeout: WAIT_MS })
@@ -214,6 +261,7 @@ async function tapped(page: Page, name: string, next: string, label: string): Pr
     : there === null
       ? `NEXT NOT after ${WAIT_MS}`
       : `next ${ms(tap, there)}`;
+  if (there === null) say(`[screen] ${label}: ${await screen(page)}`);
   say(`[tap] ${label}: ${what} ms, alive ${alive}: ${told(seen, tap)}`);
   return there !== null;
 }
@@ -249,16 +297,22 @@ test("taps and sign-ins, this branch and main in turns", async ({ page, browser 
     const [type] = await owner<Row[]>(
       "task_types?name=eq.Normal&archived_at=is.null&select=id&limit=1",
     );
-    const rooms = new Map<string, Awaited<ReturnType<typeof signIn>>>();
+    const signedIn = new Map<string, Awaited<ReturnType<typeof signIn>>>();
     for (let turn = 1; turn <= SIGN_INS; turn += 1)
       for (const [side, base] of sides) {
-        await rooms.get(side)?.close();
-        rooms.set(side, await signIn(browser, base, password, `${side} ${turn}`));
+        await signedIn.get(side)?.close();
+        signedIn.set(side, await signIn(browser, base, password, `${side} ${turn}`));
       }
-    for (const { page: room } of rooms.values()) await trouble(room);
-    for (let turn = 1; turn <= TASKS; turn += 1)
-      // Who goes first changes with each turn.
-      for (const [side] of turn % 2 ? sides : [...sides].reverse()) {
+    for (const { page: room } of signedIn.values()) await trouble(room);
+    const enough = performance.now() + 10 * 60_000;
+    for (let turn = 1; turn <= TASKS; turn += 1) {
+      // Always time left to take everything back.
+      if (performance.now() > enough) {
+        say(`[stop] after ${turn - 1} of ${TASKS} tasks: the time is up`);
+        break;
+      }
+      // Main first in every turn: it was main's page that stood still (run 52825541656).
+      for (const [side] of [...sides].reverse()) {
         const task = await owner<string>("rpc/task_create", {
           title: `${TITLE} ${side} ${turn}`,
           description: null,
@@ -269,7 +323,7 @@ test("taps and sign-ins, this branch and main in turns", async ({ page, browser 
           assignee_ids: [who],
           primary_owner_id: who,
         });
-        const room = rooms.get(side)!.page;
+        const room = signedIn.get(side)!.page;
         await room.goto(`/tasks/${task}`);
         await hydrated(room);
         for (const [name, next] of [
@@ -283,7 +337,8 @@ test("taps and sign-ins, this branch and main in turns", async ({ page, browser 
           }
         }
       }
-    for (const room of rooms.values()) await room.close();
+    }
+    for (const room of signedIn.values()) await room.close();
   } finally {
     await settle(owner);
   }
