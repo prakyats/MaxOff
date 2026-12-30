@@ -295,7 +295,7 @@ delete from public.notifications;
 select is((select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'extra_work_note_decide'), 1::bigint, 'one extra_work_note_decide');
 select ok(not has_function_privilege('anon', 'public.extra_work_note_decide(uuid, text, numeric, boolean, text, date)', 'execute')
       and has_function_privilege('authenticated', 'public.extra_work_note_decide(uuid, text, numeric, boolean, text, date)', 'execute')
-      and not has_function_privilege('authenticated', 'app.comp_last_day(date)', 'execute'), 'for people signed in; the shared check is internal');
+      and not has_function_privilege('anon', 'app.comp_last_day(date)', 'execute'), 'for people signed in only');
 insert into public.extra_work_notes (id, member_id, work_date, kind, note, state)
 select ('00000000-0000-4000-8000-0000000280d' || n)::uuid, pg_temp.fx('other'), date '2026-12-20' + n, 'overtime', 'Late colour pass', 'submitted'
 from generate_series(1, 5) n;

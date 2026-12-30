@@ -32,7 +32,8 @@ begin
   return p_use_by;
 end;
 $$;
-revoke all on function app.comp_last_day(date) from public, anon, authenticated;
+revoke all on function app.comp_last_day(date) from public, anon;
+grant execute on function app.comp_last_day(date) to authenticated, service_role;
 comment on function app.comp_last_day(date) is
   'Internal (v5.1.0). The last day of a comp leave credit being granted: the one asked for when it is the last day of this IST '
   'month or of the next one (VALIDATION otherwise), this month''s without one. For comp_leave_grant and extra_work_note_decide.';
