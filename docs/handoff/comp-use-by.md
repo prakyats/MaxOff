@@ -1,6 +1,6 @@
 # Handoff: `comp-use-by` (v5.1.0, comp leave with a chosen last day)
 
-**State, 30 Dec 2026:** built on `main` (`4a33edc3`, v5.0.0). One migration, `20261230150000_comp_leave_use_by`, expand-only. The owner approved the picture ("design approved., build it",
+**Live since 30 Dec 2026, 22:47 IST** (#293, main `7dbecb6e`); the builder's and the owner's walks passed. Built on `main` (`4a33edc3`, v5.0.0). One migration, `20261230150000_comp_leave_use_by`, expand-only. The owner approved the picture ("design approved., build it",
 30 Dec; maxoff_data `samples/2026-12-30-use-by/`). Wanted live on 31 Dec or 1 Jan.
 
 **Why:** comp leave always ended with the month it was granted in, so the Owner could not give a day in December for 1 January.
@@ -39,4 +39,4 @@ Revoke, the leaving list (it groups by last day), the dates the leave form offer
 
 ## Next
 
-The advisor's look, "push approved", the pull request, the builder's walk (`e2e/walks/v510.walk.ts`, branch `comp-use-by-walk`), the owner's walk.
+Nothing. The owner's three notes from the walk stand in IDEAS.

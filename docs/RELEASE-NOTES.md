@@ -24,7 +24,7 @@ Not released yet. No migration. The Owner's "Yes to all your picks" (27 Dec 2026
 
 ## v5.1.0: Comp leave with a chosen last day (`comp-use-by`)
 
-Not released yet. One migration (`20261230150000_comp_leave_use_by`), expand-only. The owner approved the picture on 30 Dec 2026.
+**Live since 30 Dec 2026, 22:47 IST** (the Owner's walk passed on every step). One migration (`20261230150000_comp_leave_use_by`), expand-only. The owner approved the picture the same day.
 
 - **Use by.** When the Owner grants comp leave, on the person's Leave tab or for an extra work note, they choose its last day: the end of this month (chosen first, as it always was) or the end of next month. So a day
   granted in December can be taken on 1 January. The person's message says the chosen day, and their leave form offers dates up to it.
