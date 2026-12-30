@@ -29,6 +29,29 @@ describe("readOwnCompLeave (v2.0 X3: the balance and the dates in one read)", ()
     });
   });
 
+  it("keeps each last day only where there are two (v5.1.0)", async () => {
+    const answer = (parts: { days: number | string; use_by: string }[]) => ({
+      balance: { available_days: 2, use_by: "2027-01-31", parts },
+      balance_refused: null,
+      dates: [],
+      dates_refused: null,
+    });
+    fake.answer = answer([
+      { days: 1, use_by: "2026-12-31" },
+      { days: "1.0", use_by: "2027-01-31" },
+    ]);
+    expect((await readOwnCompLeave()).balance).toEqual({
+      availableDays: 2,
+      useBy: "2027-01-31",
+      parts: [
+        { days: 1, useBy: "2026-12-31" },
+        { days: 1, useBy: "2027-01-31" },
+      ],
+    });
+    fake.answer = answer([{ days: 2, use_by: "2027-01-31" }]);
+    expect((await readOwnCompLeave()).balance).toEqual({ availableDays: 2, useBy: "2027-01-31" });
+  });
+
   it("refused dates: undefined, as the layout took a failed listCompDates", async () => {
     fake.answer = {
       balance: { available_days: 0, use_by: null },

@@ -16,6 +16,7 @@ export {
   istDayRange,
   istDayStart,
   istInstant,
+  istMonthEnd,
   isYearAway,
   systemClock,
   toISTDate,

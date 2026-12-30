@@ -62,7 +62,7 @@ export function CompLeaveOwnerLine({
           ) : (
             <span className={cn(COMP_LINE_ROW, "flex-1")}>{line}</span>
           )}
-          <GrantCompLeaveButton memberId={member.id} name={member.name} />
+          <GrantCompLeaveButton memberId={member.id} name={member.name} today={today} />
         </li>
       </ul>
       <ReviewSheet open={open} onOpenChange={setOpen} title="Comp leave">

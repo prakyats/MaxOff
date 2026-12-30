@@ -442,7 +442,7 @@ export const OWNER_GUIDE: Guide = {
               "Open People, tap the person, then the Leave tab.",
               'What waits for you is first, under "Needs you": tap "Approve", or tap the request to read it and "Reject…". It is the same as in Approvals.',
               {
-                text: 'To give comp leave, tap "Grant" (highlighted) on the "Comp leave" line and choose "How much".',
+                text: 'To give comp leave, tap "Grant" (highlighted) on the "Comp leave" line and choose "How much". Under "Use by", choose its last day: the end of this month, or the end of next month for a day they will take then.',
                 shot: "owner/person-leave",
               },
               'Tap the "Comp leave" line to see each day you granted and what became of it. To take back one nobody has used, tap "Revoke".',

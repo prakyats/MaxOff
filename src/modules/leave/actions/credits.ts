@@ -16,7 +16,7 @@ import {
 /**
  * The Owner's comp leave grants and revokes (PRODUCT §4.3a, 3b.2; ARCHITECTURE §4.2): zod →
  * `assertPermission()` → the transition function → revalidate → `Result`. The rules (½ or 1
- * day, the month-end expiry, an unused credit only) live in the functions.
+ * day, this month's or next month's last day, an unused credit only) live in the functions.
  */
 
 function revalidateCredits(): void {
@@ -29,7 +29,7 @@ export const grantCompLeave = action(
   async (input: GrantCompLeaveInput): Promise<Result<{ creditId: string }>> => {
     const data = grantCompLeaveSchema.parse(input);
     await assertPermission("attendance.decide");
-    const creditId = await repo.rpcGrant(data.memberId, data.days, data.note, data.requestKey);
+    const creditId = await repo.rpcGrant(data);
     revalidateCredits();
     dispatchPushSoon();
     return ok({ creditId });

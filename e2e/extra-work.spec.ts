@@ -16,6 +16,7 @@ import {
   openApprovals,
   openPanel,
   openReview,
+  phoneLooks,
   resetAttendanceAndLeave,
   rpcAs,
   runInstalled,
@@ -164,6 +165,8 @@ test("the member reads the grant and requests the comp leave day", async ({ page
     0,
   );
   await page.getByRole("option", { name: compDateLabel(date) }).click();
+  // On a month's last days the list is short, and the date lies on the button at 375 px.
+  await phoneLooks(page);
   await form.getByRole("button", { name: "Request leave" }).click();
   await expect(form).toBeHidden();
   await expect(page).toHaveURL(/\/leave$/);
@@ -340,6 +343,160 @@ test("a long answer on a note wraps: the page is never wider than the screen", a
   await page.getByRole("button", { name: "Add note" }).click();
   await expect(page.locator('[data-slot="extra-work-note-dialog"]')).toBeVisible();
   await expectNoHorizontalScroll(page);
+});
+
+/** This month's last day and the next one's, as the grant window offers them (v5.1.0). */
+const lastDays = (): [string, string] => {
+  const end = monthEnd(todayIST());
+  return [end, monthEnd(addISTDays(end, 1))];
+};
+const short = (date: string) => formatIST(istDayStart(date), "d MMM");
+
+test("the Owner grants a day until the end of next month, the person takes it there, the Owner approves", async ({
+  page,
+}, info) => {
+  const email = person(info);
+  const memberId = await memberIdOf(email);
+  await resetAttendanceAndLeave(memberId);
+  const [thisEnd, nextEnd] = lastDays();
+
+  await signInOwner(page);
+  await page.goto(`/people/${memberId}/leave`);
+  await hydrated(page);
+  const card = page.locator('[data-slot="comp-leave-card"]');
+  await card.getByRole("button", { name: "Grant comp leave" }).click();
+  const grant = page.locator('[data-slot="grant-comp-leave-dialog"]');
+  await expect(grant).toContainText("It can be used through a leave request you approve.");
+  // Side by side, this month's chosen first: nothing changes for who does not tap.
+  const options = grant.locator('[data-slot="use-by-option"]');
+  await expect(options).toHaveText([short(thisEnd), short(nextEnd)]);
+  await expect(options.nth(0).getByRole("radio")).toBeChecked();
+  await animationsSettled(page);
+  const boxes = await Promise.all([0, 1].map((n) => options.nth(n).boundingBox()));
+  expect(boxes[0]!.y).toBe(boxes[1]!.y);
+  for (const box of boxes) expect(box!.height).toBeGreaterThanOrEqual(44);
+  await expectNoHorizontalScroll(page);
+  await grant.getByRole("radio", { name: "1 day" }).check();
+  await options.nth(1).click();
+  await expect(options.nth(1).getByRole("radio")).toBeChecked();
+  await grant.getByRole("button", { name: "Grant 1 day" }).click();
+  await expect(grant).toBeHidden();
+  await expect(card.locator('[data-slot="comp-balance"]')).toHaveText(
+    `1 day · use by ${short(nextEnd)}`,
+  );
+  // Opened again it starts from this month's end.
+  await card.getByRole("button", { name: "Grant comp leave" }).click();
+  await expect(options.nth(0).getByRole("radio")).toBeChecked();
+  await grant.getByRole("button", { name: "Cancel" }).click();
+  await expect(grant).toBeHidden();
+  const [told] = await serviceSelect<{ title: string }>(
+    `notifications?recipient_id=eq.${memberId}&kind=eq.comp_leave_granted&select=title&order=created_at.desc&limit=1`,
+  );
+  expect(told?.title).toBe(`Comp leave granted: 1 day · use by ${short(nextEnd)}`);
+
+  // The person asks for the first working day of next month: the first date the list has there.
+  await page.context().clearCookies();
+  await signIn(page, email, PASSWORD);
+  await page.goto("/leave");
+  await page.getByRole("button", { name: "Request leave" }).click();
+  const form = page.getByRole("dialog", { name: "Request leave" });
+  await form.getByLabel("Kind of leave").click();
+  await page.getByRole("option", { name: "Comp leave (1 day)" }).click();
+  await form.getByLabel("Date").click();
+  const offered = await page.getByRole("option").allTextContents();
+  const days = Array.from({ length: 31 }, (_, n) => addISTDays(thisEnd, n + 1));
+  const taken = days.find((day) => offered.includes(compDateLabel(day)))!;
+  expect(taken, "a day of next month is offered").toBeTruthy();
+  await page.getByRole("option", { name: compDateLabel(taken), exact: true }).click();
+  await phoneLooks(page);
+  await form.getByRole("button", { name: "Request leave" }).click();
+  await expect(form).toBeHidden();
+
+  await signInOwner(page);
+  await openApprovals(page);
+  const row = approvalRowOf(page, "leave", memberId);
+  await expect(row).toContainText("Comp leave · ");
+  const sheet = await openReview(row);
+  await sheet.getByRole("button", { name: /^Approve/ }).click();
+  await expect
+    .poll(
+      async () =>
+        (
+          await serviceSelect<{ state: string }>(
+            `leave_requests?member_id=eq.${memberId}&start_date=eq.${taken}&select=state`,
+          )
+        )[0]?.state,
+      { timeout: 15_000 },
+    )
+    .toBe("approved");
+  const [credit] = await serviceSelect<{ used_days: number; expires_on: string }>(
+    `comp_leave_credits?member_id=eq.${memberId}&select=used_days,expires_on`,
+  );
+  expect(credit).toMatchObject({ expires_on: nextEnd });
+  expect(Number(credit!.used_days)).toBe(1);
+});
+
+test("days with two last days: each is said, to the Owner and to the person; the window by keyboard", async ({
+  page,
+}, info) => {
+  const email = person(info);
+  const memberId = await memberIdOf(email);
+  await resetAttendanceAndLeave(memberId);
+  const [thisEnd, nextEnd] = lastDays();
+  await rpcAs(USERS.owner.email, USERS.owner.password, "comp_leave_grant", {
+    member_id: memberId,
+    days: 1,
+  });
+
+  await signInOwner(page);
+  await page.goto(`/people/${memberId}/leave`);
+  await hydrated(page);
+  const balance = page.locator('[data-slot="comp-leave-card"] [data-slot="comp-balance"]');
+  await expect(balance).toHaveText(`1 day · use by ${short(thisEnd)}`);
+  // The whole window without a pointer: how much, the last day with the arrow, then Ctrl+Enter in the note.
+  await page.getByRole("button", { name: "Grant comp leave" }).focus();
+  await page.keyboard.press("Enter");
+  const grant = page.locator('[data-slot="grant-comp-leave-dialog"]');
+  await expect(grant).toBeVisible();
+  await animationsSettled(page);
+  const oneDay = grant.getByRole("radio", { name: "1 day" });
+  for (let tabs = 0; tabs < 5; tabs += 1) {
+    if (await oneDay.evaluate((input) => input === document.activeElement)) break;
+    await page.keyboard.press("Tab");
+  }
+  await expect(oneDay).toBeFocused();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(grant.getByRole("radio", { name: short(thisEnd) })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(grant.getByRole("radio", { name: short(nextEnd) })).toBeChecked();
+  await expect(oneDay).toBeChecked();
+  // The note is next, and says "Ctrl+Enter to grant".
+  await page.keyboard.press("Tab");
+  await expect(grant.getByRole("textbox")).toBeFocused();
+  await page.keyboard.press("Control+Enter");
+  await expect(grant).toBeHidden();
+
+  const words = `1 day by ${short(thisEnd)}, 1 day by ${short(nextEnd)}`;
+  await expect(balance).toHaveText(words);
+  await expectNoHorizontalScroll(page);
+  await page.goto(`/people/${memberId}`);
+  await expect(page.locator('[data-slot="person-leave"]')).toContainText(words);
+  await expectNoHorizontalScroll(page);
+
+  await page.context().clearCookies();
+  await signIn(page, email, PASSWORD);
+  await page.goto("/leave/extra-work");
+  await expect(page.locator('[data-slot="comp-balance"]')).toHaveText(words);
+  await expectNoHorizontalScroll(page);
+  await page.goto("/leave");
+  await expect(page.locator('[data-slot="comp-leave-balance"]')).toContainText(words);
+  await expectNoHorizontalScroll(page);
+  await page.getByRole("button", { name: "Request leave" }).click();
+  const form = page.getByRole("dialog", { name: "Request leave" });
+  await form.getByLabel("Kind of leave").click();
+  await page.getByRole("option", { name: "Comp leave (1 day)" }).click();
+  await expect(form.locator('[data-slot="leave-balance"]')).toHaveText(`Comp leave: ${words}`);
 });
 
 test("a prompt left open while the day starts elsewhere closes on its own Start day", async ({
