@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addISTDays,
+  istMonthEnd,
   formatIST,
   isISODate,
   isISTTime,
@@ -77,6 +78,17 @@ describe("istDayStart and istDayRange", () => {
   it("rejects malformed dates", () => {
     expect(() => istDayStart("2026-9-2")).toThrow(RangeError);
   });
+});
+
+describe("istMonthEnd", () => {
+  it.each([
+    ["2026-12-01", "2026-12-31"],
+    ["2026-12-31", "2026-12-31"],
+    ["2027-01-31", "2027-01-31"],
+    ["2027-02-01", "2027-02-28"],
+    ["2028-02-29", "2028-02-29"],
+    ["2027-04-30", "2027-04-30"],
+  ])("%s ends on %s", (date, end) => expect(istMonthEnd(date)).toBe(end));
 });
 
 describe("addISTDays", () => {

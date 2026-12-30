@@ -266,11 +266,15 @@ export type OwnerEditLeaveInput = z.input<typeof ownerEditLeaveSchema>;
 /** ½ or 1 day: the only grants there are (PRODUCT §4.3a). */
 export const COMP_DAYS = [0.5, 1] as const;
 
-/** A standalone grant (decision 14): to whom, how much, an optional note the member sees. */
+/**
+ * A standalone grant (decision 14): to whom, how much, its last day (v5.1.0; the database allows this month's
+ * and next month's, and takes this month's without one), an optional note the member sees.
+ */
 export const grantCompLeaveSchema = z.object({
   memberId: z.uuid(),
   days: z.union([z.literal(0.5), z.literal(1)], { error: "Grant half a day or one day." }),
   note: reason,
+  useBy: isoDate("Choose the last day.").optional(),
   /** One per opened dialog: a double tap or a retry is the same grant (3b review). */
   requestKey: z.uuid(),
 });

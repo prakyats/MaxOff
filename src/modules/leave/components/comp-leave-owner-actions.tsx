@@ -10,6 +10,7 @@ import { useAction } from "@/core/ui/action/use-action";
 import { ErrorText } from "@/core/ui/composites/error-text";
 import { ReasonDialog } from "@/core/ui/composites/reason-dialog";
 import { APPROVAL_ROW_BUTTON } from "@/core/ui/composites/row-metrics";
+import { UseByChoice, compLastDays } from "@/core/ui/composites/use-by-choice";
 import { Button } from "@/core/ui/primitives/button";
 import {
   Dialog,
@@ -30,15 +31,27 @@ import { LEAVE_REASON_MAX_LENGTH } from "../domain/limits";
 
 /**
  * The Owner grants comp leave to a person at any time, independent of any note (PRODUCT §4.3a,
- * decision 14): ½ or 1 day, with an optional note the person sees. The credit expires at the end
- * of this month. "Grant" stands on the comp leave line, which says what is granted, outlined: it opens the
+ * decision 14): ½ or 1 day, until the end of this month or of the next one (v5.1.0), with an optional note the
+ * person sees. "Grant" stands on the comp leave line, which says what is granted, outlined: it opens the
  * dialog, whose commit is the layer's one solid button.
  */
-export function GrantCompLeaveButton({ memberId, name }: { memberId: string; name: string }) {
+export function GrantCompLeaveButton({
+  memberId,
+  name,
+  today,
+}: {
+  memberId: string;
+  name: string;
+  /** The IST date. */
+  today: string;
+}) {
   const router = useRouter();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState<0.5 | 1 | null>(null);
+  // As the window opened with them, also where the page under it is read again after midnight.
+  const [dates, setDates] = useState(() => compLastDays(today));
+  const [useBy, setUseBy] = useState(dates[0]);
   const [note, setNote] = useState("");
   const [error, setError] = useState<ResultError | null>(null);
   // A double tap must not grant twice (3b review): `useAction` stops a second submit before React
@@ -51,6 +64,7 @@ export function GrantCompLeaveButton({ memberId, name }: { memberId: string; nam
         memberId,
         days: days as 0.5 | 1,
         note,
+        useBy,
         requestKey: requestKey.current,
       });
       if (toastResult(result, { success: `Comp leave granted to ${displayName(name)}` })) {
@@ -78,6 +92,9 @@ export function GrantCompLeaveButton({ memberId, name }: { memberId: string; nam
       reset();
     } else {
       requestKey.current = crypto.randomUUID();
+      const now = compLastDays(today);
+      setDates(now);
+      setUseBy(now[0]);
     }
     setOpen(next);
   }
@@ -106,7 +123,7 @@ export function GrantCompLeaveButton({ memberId, name }: { memberId: string; nam
             <DialogHeader>
               <DialogTitle>Grant {displayName(name)} comp leave</DialogTitle>
               <DialogDescription>
-                It can be used until the end of this month, through a leave request you approve.
+                It can be used through a leave request you approve.
               </DialogDescription>
             </DialogHeader>
             {error && !error.fieldErrors ? (
@@ -139,6 +156,14 @@ export function GrantCompLeaveButton({ memberId, name }: { memberId: string; nam
               ))}
               {daysError ? <ErrorText alert={false}>{daysError}</ErrorText> : null}
             </fieldset>
+            <UseByChoice
+              dates={dates}
+              value={useBy}
+              onChange={(next) => {
+                setUseBy(next);
+                setError(null);
+              }}
+            />
             <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-note`}>A note for {displayName(name)} (optional)</Label>
               <Textarea

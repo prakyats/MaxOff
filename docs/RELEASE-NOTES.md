@@ -4,7 +4,7 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
-## v5.0.1: Small repairs from the Owner's walk (`after-v500`)
+## v5.1.1: Small repairs from the Owner's walk (`after-v500`)
 
 Not released yet. No migration. The Owner's "Yes to all your picks" (27 Dec 2026).
 
@@ -20,7 +20,17 @@ Not released yet. No migration. The Owner's "Yes to all your picks" (27 Dec 2026
   a stage without a name.
 - **After a failed approval on a bad connection** the page is read again only once MaxOff's database answers, also when another re-read was already on
   its way.
-- Not seen by anybody: two steadier tests, one walk, and CI's speed comparison no longer counts a read of its own readiness check.
+- Not seen by anybody: two steadier tests and one walk. (CI's speed comparison no longer counts a read of its own readiness check: that line went out with v5.1.0.)
+
+## v5.1.0: Comp leave with a chosen last day (`comp-use-by`)
+
+**Live since 30 Dec 2026, 22:47 IST** (the Owner's walk passed on every step). One migration (`20261230150000_comp_leave_use_by`), expand-only. The owner approved the picture the same day.
+
+- **Use by.** When the Owner grants comp leave, on the person's Leave tab or for an extra work note, they choose its last day: the end of this month (chosen first, as it always was) or the end of next month. So a day
+  granted in December can be taken on 1 January. The person's message says the chosen day, and their leave form offers dates up to it.
+- **Two last days are said each.** Somebody with days that end on different dates reads "1 day by 31 Dec, 1 day by 31 Jan", everywhere the balance is said. With one last day
+  nothing looks different.
+- **The day that ends first is used first**, then the one granted first. Until now it was always the one granted first.
 
 ## v5.0.0: When somebody leaves, and approvals that say how they ended (`leaving-list`)
 

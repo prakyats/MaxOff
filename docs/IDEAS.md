@@ -225,7 +225,11 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
-- **(watch) New task closed by itself, seen once** (28 Dec 2026, the owner's walk of v5.0.1, Chrome at 500 wide, just after the More sheet; not reproduced in 192 tries).
+- **`handin.spec.ts:922` [working-hours] "one row and one ✕ from the pick to Drive", line 952: the file already known** (run 52786883533, shard 13, 30 Dec 2026; the repeat was green, with the owner's yes). By reading: the story slows MaxOff's answer by
+  2 s (`slow/2000`) and looks at the row before it comes; on a slow machine the steps before took longer. The cure: hold that answer until the test lets it go.
+- **(Fixed 30 Dec 2026, in v5.1.0.)** **`split-leave.spec.ts:82` [375, 430] and `extra-work.spec.ts:122` [375], red on a month's last days** (run 52779720606, shard 12; on `main` 4a33edc3 1 of 6). The list of dates is so short then that the
+  chosen date lies on the button under it, and a script's second tap comes within the quarter second that counts as a double tap. Both wait as a person looks (`phoneLooks`).
+- **(watch) New task closed by itself, seen once** (28 Dec 2026, the owner's walk of v5.1.1, Chrome at 500 wide, just after the More sheet; not reproduced in 192 tries).
 - **(later; not flaky, found beside it) New task on a laptop is as tall as its whole list of people when there are very many** (28 Dec 2026, local, 279 left by tests: the window scrolls 6,500 px, most of it empty). Not
   looked into; the owner's few people don't show it.
 - **`tasks.spec.ts:1620` [mobile] "the reminders line" and `:818` [desktop] "their day's check never moves the form": the form gets shorter while it is open** (28 Dec 2026,
@@ -647,6 +651,11 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
 
+## From the owner's walk of v5.1.0 (30 Dec 2026)
+- **Decide on an extra work note: the three choices move by about 95 px** when "Use by" and the note come and go, so a quick second click could land on another choice.
+- **After a grant the confirmation shows about a second before the line under it changes.**
+- **"A note for Walk Meera" in Grant, "A note for them" in Decide:** one wording for both.
+
 ## Tried and dropped: Back and the tabs without the grey outline (28 Dec 2026)
 - **Tried:** one more line in the Next patch, so that a re-read of MaxOff's own (a live update, a return) forgets no kept page; MaxOff noted what was kept as
   old and read it again as somebody came to it. Back was there at once: 0 outlines of 16, `main` 16 of 16, 0.37 to 0.65 s.
@@ -662,6 +671,6 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **For every spec:** `waitForLoadState("networkidle")` returns at once after the first quiet moment of a document. After a move inside the app it waits for nothing;
   wait for the answer itself (`requestOver` in `e2e/helpers.ts`), and count reads for a while after it.
 
-## v5.0.1 (27 Dec 2026)
-The ten small repairs that stood here are built (`after-v500`, RELEASE-NOTES "v5.0.1").
+## v5.1.1 (27 Dec 2026)
+The ten small repairs that stood here are built (`after-v500`, RELEASE-NOTES "v5.1.1").
 - On a freelancer's task page the green buttons keep "for ‹name›" (the owner, 27 Dec 2026: "Keep the name there"); only the window's button lost it.

@@ -9,6 +9,7 @@ import {
   openApprovals,
   openPanel,
   openReview,
+  phoneLooks,
   resetAttendanceAndLeave,
   rpcAs,
   runInstalled,
@@ -88,6 +89,8 @@ test("the member asks for a full day: ½ comp + ½ leave, in one go", async ({ p
   await expect(form.getByRole("group", { name: "Comp half" })).toBeVisible();
   await form.getByLabel("Date").click();
   await page.getByRole("option").first().click();
+  // On a month's last days the list is short, and the date lies on the button on a phone.
+  await phoneLooks(page);
   await form.getByRole("button", { name: "Request full day" }).click();
   await expect(form.locator('[data-slot="field-error"]').first()).toBeVisible();
   await form.getByLabel("Comp in the morning").check();

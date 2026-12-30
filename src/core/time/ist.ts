@@ -87,6 +87,12 @@ export function addISTDays(date: ISODate, days: number): ISODate {
   return new Date(calendarDate(date).getTime() + days * DAY_MS).toISOString().slice(0, 10);
 }
 
+/** The last day of a date's month: "2028-02-10" → "2028-02-29" (`app.ist_month_end`). */
+export function istMonthEnd(date: ISODate): ISODate {
+  const nextMonth = addISTDays(`${date.slice(0, 7)}-28`, 4);
+  return addISTDays(`${nextMonth.slice(0, 7)}-01`, -1);
+}
+
 /** A wall-clock time in IST, `HH:mm` on the 24-hour clock (what `<input type="time">` gives). */
 export type ISTTime = string;
 

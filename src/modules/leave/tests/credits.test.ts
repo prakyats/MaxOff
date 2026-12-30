@@ -218,4 +218,21 @@ describe("compBalanceWords (beside the words Comp leave)", () => {
     );
     expect(compBalanceWords({ availableDays: 0, useBy: null })).toBe("None");
   });
+
+  it("says each last day where there are two, the first to end first (v5.1.0)", () => {
+    const two = {
+      availableDays: 2.5,
+      useBy: "2027-01-31",
+      parts: [
+        { days: 1.5, useBy: "2026-12-31" },
+        { days: 1, useBy: "2027-01-31" },
+      ],
+    };
+    expect(compBalanceWords(two)).toBe("1½ days by 31 Dec, 1 day by 31 Jan");
+    expect(compLeaveLine(two)).toBe("Comp leave: 1½ days by 31 Dec, 1 day by 31 Jan");
+    // One last day: the words as ever, whether it is given as a part or not.
+    expect(compBalanceWords({ ...two, parts: [{ days: 2.5, useBy: "2027-01-31" }] })).toBe(
+      "2½ days · use by 31 Jan",
+    );
+  });
 });
