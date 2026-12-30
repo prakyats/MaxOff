@@ -656,6 +656,12 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
 
+## A tap takes five trips to the database (31 Dec 2026, measured)
+- **"Noted for …", "Start work for …" and "Sign in" each take about five trips one after the other** (v5.1.1, a fixed delay on every database call: +100 ms 0.86 s, +200 ms 1.36 s from the tap to the next button; without it 0.26 s). From CI in America
+  to the test copy's database in Mumbai that is the usual 2 s; at 30 ms a trip it would be about 0.4 s. Option: two or three trips fewer.
+- **The test copy, the same night, v5.1.1 and v5.1.0 in turns** (`e2e/walks/v511-taps.walk.ts`, runs 52825541656 and 52830689580): no tap lost; single answers of 5 to 19 s on both. An answer that waits over 10 s for the database ends on the page's error card
+  with "Try again" (`core/db/timeout.ts`), three times in all: v5.1.1 once, v5.1.0 twice. Not judged: whether live has such moments (App speed, Sentry).
+
 ## From the owner's walk of v5.1.0 (30 Dec 2026)
 - **Decide on an extra work note: the three choices move by about 95 px** when "Use by" and the note come and go, so a quick second click could land on another choice.
 - **After a grant the confirmation shows about a second before the line under it changes.**
