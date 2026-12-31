@@ -1,5 +1,7 @@
 # Handoff: `after-v500` (v5.1.1)
 
+**State, 31 Dec 2026:** **live since 18:59 IST** as v5.1.1 (#287, main `c6ee61db`); the owner's walk passed, its practice data is settled.
+
 **State, 30 Dec 2026, night:** v5.1.0 (comp leave's last day) went first, so this release is now **v5.1.1**; until 30 Dec it was called v5.0.1 (pull request #287, its walk files, maxoff_data). `main` `7dbecb6e` is merged in, not pushed.
 Only texts met: IDEAS, PROGRESS, RELEASE-NOTES. The wait in `ci.yml` came to `main` with v5.1.0 and stands there once. The plain-address work becomes v5.1.2.
 

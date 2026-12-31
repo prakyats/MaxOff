@@ -18,7 +18,7 @@ Not released yet. No migration, nothing new on a screen. Two small changes in th
 
 ## v5.1.1: Small repairs from the Owner's walk (`after-v500`)
 
-Not released yet. No migration. The Owner's "Yes to all your picks" (27 Dec 2026).
+**Live since 31 Dec 2026, 18:59 IST** (the Owner's walk passed, the keyboard on the phone as well). No migration. The Owner's "Yes to all your picks" (27 Dec 2026).
 
 - **A long name no longer pushes a window's button out of its side.** On a laptop the words take a second line, as on a phone, and Cancel stays in
   sight. In every window whose button carries a name. Short names look as before.
