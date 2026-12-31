@@ -5,7 +5,7 @@ import { clockTime } from "./history";
 import { type EarlyLeaveRequest, minutesWords } from "./hours";
 import { offlineTryReason } from "./offline-tries";
 import { displayName } from "@/core/lib/display-name";
-import { formatShortDay, formatTime } from "@/core/time";
+import { formatIST, formatShortDay, formatTime, istDayStart } from "@/core/time";
 
 /**
  * The Owner's side of attendance (task 2.4, WORKFLOWS §1 "Settled in 2.4"): the days waiting in
@@ -305,15 +305,22 @@ export const saysAsked = (
   day: Pick<PendingDay, "asked" | "decided" | "submittedChoice">,
 ): boolean => Boolean(day.asked) && (day.decided === true || day.submittedChoice !== null);
 
+const LATE_ASKED = "Late, leaving early";
 /** "Leaving early", "Late, leaving early": the day's one fact once it is over (owner, 31 Dec 2026). */
 function askedLabel(day: Pick<PendingDay, "lateMinutes">): string {
-  return day.lateMinutes ? "Late, leaving early" : "Leaving early";
+  return day.lateMinutes ? LATE_ASKED : "Leaving early";
 }
 
 /** An Approvals row's one fact: "Absent (proposed) · Fri 18", "31 min late · Sat 19", "Present · Today". */
 export function pendingShort(day: PendingDay, today: string): string {
   const when = day.workDate === today ? "Today" : formatShortDay(day.workDate, today);
-  return `${pendingWhat(day)} · ${when}`;
+  const what = pendingWhat(day);
+  // The longest of them, on a day of another month ("Tue 29 Dec"), would take a second row on a phone; it is one row
+  // (owner, 31 Dec 2026), so there it goes without its weekday, which is in the opened day.
+  if (what === LATE_ASKED && day.workDate.slice(0, 7) !== today.slice(0, 7)) {
+    return `${what} · ${formatIST(istDayStart(day.workDate), "d MMM")}`;
+  }
+  return `${what} · ${when}`;
 }
 
 /**

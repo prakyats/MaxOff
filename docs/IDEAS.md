@@ -659,6 +659,9 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
 
+## Two rows on a month's first days (1 Jan 2027)
+- **"Absent (proposed) · Thu 31 Dec" takes two rows at 375 px** (196 px of text, 180 px of room), live too: an earlier day carries its month when that is another one. "Late, leaving early" drops the weekday there since v5.1.3; this one was left as it is.
+
 ## From the owner's walk of v5.1.1 (31 Dec 2026, in Chrome)
 - **Deactivate's window: the two-line title and "Move … open tasks to" have very tight lines.**
 - **New task, a single stage: an empty gap left of its field**, where the drag handle stands once there are two.

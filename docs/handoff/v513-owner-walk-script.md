@@ -4,7 +4,7 @@ On the preview, never on the live app. Each step: do this → you should see thi
 
 **Laptop, as Owner**
 
-1. **Open Approvals.** → No heading "Left early, not answered". In Attendance, one line for each earlier day: "Leaving early · Wed 30", "Late, leaving early · Wed 30", with Approve.
+1. **Open Approvals.** → No heading "Left early, not answered". In Attendance, one line for each earlier day: "Leaving early · Wed 30", "Late, leaving early · Wed 30", with Approve. On the first days of a month an earlier day carries its month: "Leaving early · Wed 30 Dec", "Late, leaving early · 30 Dec".
 2. **Tap one of those lines.** → When they started, when they asked to leave, the end the day gets once approved (or when they left), and why. Close it.
 3. **Approve on one line, then Undo. Approve again.** → One tap for the day and the ask; the line goes.
 4. **Open Today.** → The same lines in "Needs you", with the same words; the number is the same as on Approvals.
