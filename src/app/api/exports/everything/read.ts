@@ -12,6 +12,7 @@ import {
   getMonthSummary,
   listEarlyLeaveRequests,
   listPendingDays,
+  splitAsks,
   listPendingNotes,
   monthOf as attendanceMonthOf,
 } from "@/modules/attendance";
@@ -73,7 +74,7 @@ export async function readEverything(input: unknown): Promise<EverythingExport> 
   const before = previousPeriod(period);
 
   // Wave 1: today, the export's own state, and what waits on attendance and leave.
-  const [eod, state, days, earlyLeaves, notes, leave] = await Promise.all([
+  const [eod, state, days, asks, notes, leave] = await Promise.all([
     previewEodReport(today),
     getExportState(),
     listPendingDays(),
@@ -107,14 +108,15 @@ export async function readEverything(input: unknown): Promise<EverythingExport> 
   const nameOf = (id: string | null) => (id ? (names.get(id) ?? "Someone") : "MaxOff");
   const tomorrow = addISTDays(today, 1);
 
+  const attendance = splitAsks(days, asks);
   const waiting: WaitingItem[] = [
-    ...days.map((day) => ({
+    ...attendance.days.map((day) => ({
       kind: "day" as const,
       who: day.memberName,
-      what: `${formatIST(istDayStart(day.workDate), "EEE d MMM")}${day.proposedBySystem ? " · absence proposed" : ""}`,
-      since: day.submittedAt ?? day.updatedAt,
+      what: `${formatIST(istDayStart(day.workDate), "EEE d MMM")}${day.proposedBySystem ? " · absence proposed" : ""}${day.asked ? ` · leaving early: ${day.asked.reason}` : ""}`,
+      since: (day.decided ? day.asked?.at : null) ?? day.submittedAt ?? day.updatedAt,
     })),
-    ...earlyLeaves.map((request) => ({
+    ...attendance.waiting.map((request) => ({
       kind: "early_leave" as const,
       who: request.memberName,
       what: request.reason,

@@ -7935,6 +7935,12 @@ export type Database = {
         };
         Returns: string;
       };
+      early_leave_over: {
+        Args: {
+          request: Database["public"]["Tables"]["early_leave_requests"]["Row"];
+        };
+        Returns: boolean;
+      };
       email_claim: {
         Args: { p_limit?: number; p_now?: string };
         Returns: {

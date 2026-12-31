@@ -4,6 +4,8 @@
 -- else). Each role (allowed and denied), anon refused, and each state: waiting and left_unanswered
 -- count; approved, stay, corrected and lapsed do not; deciding one takes it out. Fixed dates far in
 -- the past, so the file never ages. Neutral names only.
+-- v5.1.3 (31 Dec 2026): one whose day is over and still waits for the Owner is that day's own line, counted
+-- there. The clock stands at 4:00 pm on the waiting one's day; 281 has the rule itself.
 begin;
 -- The jobs answer and expire early leaves too: none may do it between two counts.
 \ir lib/lock-job-tables.psql
@@ -92,13 +94,16 @@ select set_config('request.jwt.claims', json_build_object('role', 'anon')::text,
 select throws_ok($$ select * from public.session_bundle() $$, '42501', null, 'anon is refused');
 select pg_temp.as_system();
 
--- The Owner: waiting and left_unanswered count, the four others do not ---------------------------------
+-- The Owner: the waiting one counts, and the left-unanswered one once its day is decided ----------------
+select set_config('app.test_now', '2025-03-03 16:00+05:30', true);
 select pg_temp.as_member('owner');
-select is(pg_temp.early(), (select n from fx_base) + 2,
-  'Owner: the waiting and the left-unanswered requests count; approved, stay, corrected and lapsed do not');
-select is(pg_temp.early(),
-  (select count(*)::integer from public.early_leave_requests where state in ('waiting', 'left_unanswered')),
-  'Owner: the count is the API''s count of the two waiting states');
+select is(pg_temp.early(), (select n from fx_base) + 1,
+  'Owner: the waiting request counts; the left-unanswered one is its waiting day''s; approved, stay, corrected and lapsed never');
+select pg_temp.as_system();
+update public.attendance_days set state = 'approved', final_status = 'present', decided_by = pg_temp.fx('owner'), decided_at = now()
+where id = (select e.day_id from public.early_leave_requests e join fx_req r on r.id = e.id where r.state = 'left_unanswered');
+select pg_temp.as_member('owner');
+select is(pg_temp.early(), (select n from fx_base) + 2, 'Owner: with its day decided the left-unanswered one counts by itself');
 select is((select pending_days from public.session_bundle()),
   (select count(*)::integer from public.attendance_days where state = 'pending_review'),
   'Owner: the other counts are unchanged (pending days)');
@@ -129,6 +134,7 @@ where id = (select id from fx_req where state = 'left_unanswered');
 select pg_temp.as_member('owner');
 select is(pg_temp.early(), (select n from fx_base), 'Owner: a corrected (decided) one leaves it too');
 select pg_temp.as_system();
+select set_config('app.test_now', '2025-03-06 16:00+05:30', true);
 update public.early_leave_requests set state = 'waiting', decided_by = null, decided_at = null
 where id = (select id from fx_req where state = 'stay');
 select pg_temp.as_member('owner');

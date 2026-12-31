@@ -23,6 +23,7 @@ import {
   mayHaveRoutineDays,
   routineSelection,
   setHoursMembers,
+  splitAsks,
   type PendingDay,
 } from "@/modules/attendance";
 import { EarlyLeaveGroup } from "@/modules/attendance/components/early-leave-group";
@@ -101,7 +102,7 @@ export default async function ApprovalsPage() {
     whenWaiting(counts, (bundle) => bundle.pending.notes, listPendingNotes),
     whenWaiting(counts, (bundle) => bundle.pending.claims, listPendingClaims),
     directoryRead,
-    // v1.9 W4: early-leave requests (waiting, and left without an answer); RLS: the Owner's.
+    // v1.9 W4: the asks to leave early that no waiting day carries (`splitAsks`); RLS: the Owner's.
     whenWaiting(counts, (bundle) => bundle.pending.earlyLeaves, listEarlyLeaveRequests),
   ]);
   startEarly(lists, steps);
@@ -154,9 +155,11 @@ export default async function ApprovalsPage() {
     unread: unread[item.row.id] ?? 0,
   }));
   const claims = decidesExpenses ? pendingClaims : [];
+  // An ask to leave early is on top while its day lasts; over, it is on that day's line (owner, 31 Dec 2026).
+  const attendance = splitAsks(days, earlyLeave);
   const own = {
-    early: decidesAttendance ? earlyLeave : [],
-    days: decidesAttendance ? days : [],
+    early: decidesAttendance ? attendance.waiting : [],
+    days: decidesAttendance ? attendance.days : [],
     requests: decidesAttendance ? requests : [],
     notes: decidesAttendance ? notes : [],
   };
@@ -226,6 +229,8 @@ export default async function ApprovalsPage() {
                   waiting={waiting.days}
                   names={short}
                   routine={routine}
+                  // The alert's link: the asks still waiting have it, above, when there are any.
+                  landing={own.early.length > 0 ? undefined : own.days.find((day) => day.asked)?.id}
                 />
                 <PendingLeaveGroup
                   requests={own.requests}

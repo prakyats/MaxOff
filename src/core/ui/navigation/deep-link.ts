@@ -33,10 +33,11 @@ export const APPROVALS_IN_FULL = "/approvals?all=all";
 
 /**
  * Where a notification's own link opens: Approvals in full, at its tasks when the reminder says so
- * (`/approvals#tasks`), and every other link as it is. Leaving early (`#early-leave`) never folds.
+ * (`/approvals#tasks`) or at an ask to leave early (`#early-leave`: on top while it waits, on its day's line
+ * in Attendance once that day is over), and every other link as it is.
  */
 export function landingOf(path: string): string {
-  return path.replace(/^\/approvals(?=$|#tasks$)/, APPROVALS_IN_FULL);
+  return path.replace(/^\/approvals(?=$|#(?:tasks|early-leave)$)/, APPROVALS_IN_FULL);
 }
 
 /** Pages whose parent is not one segment up (5B decision 3). */

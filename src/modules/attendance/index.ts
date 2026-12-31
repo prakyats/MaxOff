@@ -12,13 +12,7 @@ export { TodayAttendanceStripSkeleton } from "./components/today-attendance-stri
 export { dayLabel, promptDue } from "./domain/today";
 export { getOwnToday, listDays, listLateStarts } from "./data/attendance";
 /** Working hours (v1.9 W4): the reads behind the strip, Approvals, Today, the board and the month. */
-export {
-  getEarlyLeaveWait,
-  getHoursToday,
-  getMonthHours,
-  getOwnHours,
-  listEarlyLeaveRequests,
-} from "./data/hours";
+export { getEarlyLeaveWait, getHoursToday, getMonthHours, getOwnHours } from "./data/hours";
 export {
   canSetStayUntil,
   earlyLeavePreviewDetail,
@@ -44,6 +38,7 @@ export {
   countPendingDays,
   getTodayPeople,
   getUnendedYesterday,
+  listEarlyLeaveRequests,
   listPendingDays,
 } from "./data/review";
 /** The member's own month (23 Dec 2026): its loading outline; the list is a client component. */
@@ -69,9 +64,12 @@ export {
   todayPersonFromRow,
   type TodayPerson,
   type TodaySummary,
+  splitAsks,
+  type UnansweredAsk,
 } from "./domain/review";
 /** The single approval, for the Approvals delayed send (`app/api/approvals/approve`). */
 export { approveDay } from "./actions/review";
+export { decideEarlyLeave } from "./actions/hours";
 /** The month summary (3b.4): one person's IST month or the team's, for the Owner. */
 export { getMonthSummary } from "./data/summary";
 /** A closed month's team, from the rows it saved (owner 22 Dec 2026). */

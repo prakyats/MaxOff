@@ -7,16 +7,8 @@ import type { Database } from "@/core/db/database.types";
 import { createServerSupabase } from "@/core/db/server";
 
 import { boardPart } from "./board";
-import { displayName } from "@/core/lib/display-name";
 
-import type {
-  EarlyLeaveRequest,
-  EarlyLeaveState,
-  Half,
-  HoursToday,
-  MonthHours,
-  OwnHours,
-} from "../domain/hours";
+import type { EarlyLeaveState, Half, HoursToday, MonthHours, OwnHours } from "../domain/hours";
 import { toMonthHours } from "../domain/summary-rows";
 
 /**
@@ -192,43 +184,6 @@ export const getHoursToday = cache(async (): Promise<HoursToday[]> => {
       : [],
   );
 });
-
-const EARLY_COLUMNS =
-  "id, member_id, day_id, state, reason, requested_at, left_at, member:members!early_leave_requests_member_id_fkey(full_name, avatar_file_id), day:attendance_days!day_id(work_date)";
-
-/**
- * The early-leave requests the Owner decides (Approvals): waiting, and "Left early, not answered",
- * oldest first. RLS: the Owner reads them through `attendance.view_all` (a member reads only their
- * own, and never sees this group).
- */
-export async function listEarlyLeaveRequests(): Promise<EarlyLeaveRequest[]> {
-  const supabase = await createServerSupabase();
-  const { data, error } = await supabase
-    .from("early_leave_requests")
-    .select(EARLY_COLUMNS)
-    .in("state", ["waiting", "left_unanswered"])
-    .order("requested_at", { ascending: true })
-    .limit(200);
-  if (error) throw error;
-  return data.flatMap((row) =>
-    row.state === "waiting" || row.state === "left_unanswered"
-      ? [
-          {
-            id: row.id,
-            memberId: row.member_id,
-            memberName: displayName(row.member?.full_name),
-            memberAvatarFileId: row.member?.avatar_file_id ?? null,
-            workDate: row.day?.work_date ?? "",
-            state: row.state,
-            reason: row.reason,
-            requestedAt: row.requested_at,
-            leftAt: row.left_at,
-            dayId: row.day_id,
-          },
-        ]
-      : [],
-  );
-}
 
 /** The month counts per person (`month_summary_hours`), the Owner only, by member id. */
 export async function getMonthHours(

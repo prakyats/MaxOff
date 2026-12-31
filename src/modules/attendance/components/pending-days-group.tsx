@@ -61,6 +61,10 @@ const PREFETCHED = 6;
  * **A Late first tried in time with no network** (v7.2, owner 23 Dec 2026) says "no network" beside the
  * name and carries **Clear Late** in Approve's place; "Approve as late" and Correct… are in the panel.
  * Cleared, the day is on time and still waits for Approve; Undo puts the Late back.
+ *
+ * **A day somebody asked to leave early on, once it is over** (v5.1.3, owner 31 Dec 2026) says so in its one
+ * line, "Leaving early · Wed 30", and Approve or Correct… settles the day and the ask together. The day may
+ * have been approved before they asked (`decided`): the same line, and Approve answers the ask alone.
  */
 export function PendingDaysGroup({
   days: read,
@@ -69,6 +73,7 @@ export function PendingDaysGroup({
   waiting,
   names,
   routine = [],
+  landing,
 }: {
   days: PendingDay[];
   today: string;
@@ -77,6 +82,8 @@ export function PendingDaysGroup({
    * "Approve 5 on time…" covers exactly these (owner 19 Dec 2026). None: no such button.
    */
   routine?: readonly PendingDay[];
+  /** The day the alert "asked to leave early" lands on (`#early-leave`), once its ask is part of a day. */
+  landing?: string | undefined;
   /** The Owner's Today: the same rows for its one list, no heading (owner 2026-10-09). */
   preview?: boolean;
   /** Each day's waiting words, worked out on the server. */
@@ -229,14 +236,24 @@ export function PendingDaysGroup({
           },
           subtitle: preview ? pendingDetail(day, today) : pendingShort(day, today),
           // Why, in their words, beside Approve, as on a request to leave early (put back 23 Dec 2026).
-          note: !preview && day.note ? `“${day.note}”` : undefined,
+          // Not under one left early: that is one line (owner, 31 Dec 2026), and the panel has the note.
+          note: !preview && day.note && !day.asked ? `“${day.note}”` : undefined,
           marker: canClearLate(day) ? <NoNetworkMark /> : undefined,
           first: canClearLate(day) ? clearButton(day, "row") : undefined,
           firstError: canClearLate(day) ? clearErrors[day.id] || undefined : undefined,
           approvedLabel: approvedLabel(day),
+          anchor: day.id === landing ? "early-leave" : undefined,
           waiting: waiting[day.id],
         }))}
-        approve={(dayId) => postKeepalive<null>(APPROVE_URL, { kind: "day", id: dayId })}
+        approve={(dayId) => {
+          const day = days.find((one) => one.id === dayId);
+          return postKeepalive<unknown>(
+            APPROVE_URL,
+            day?.decided && day.asked
+              ? { kind: "early", id: day.asked.requestId }
+              : { kind: "day", id: dayId },
+          );
+        }}
         // No plain Approve all here: only the on-time days go together, as on Today (owner 19 Dec
         // 2026); a proposed absence, a late start or a half day is decided on its own row.
         headerAction={
@@ -277,7 +294,7 @@ export function PendingDaysGroup({
                     dayId: review.id,
                     memberName: review.memberName,
                     workDate: review.workDate,
-                    current: pendingOutcome(review),
+                    current: review.decided ? review.finalStatus : pendingOutcome(review),
                     leaveType: null,
                     // Many members on one screen: the balance is not read here, so comp leave
                     // stays choosable and the database's refusal shows in the dialog (3c review).
