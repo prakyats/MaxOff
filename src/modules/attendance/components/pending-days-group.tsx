@@ -28,11 +28,12 @@ import {
   canClearLate,
   dayIdOf,
   pendingDetail,
-  pendingLabel,
   pendingOutcome,
   pendingShort,
   pendingTimes,
+  pendingWas,
   type PendingDay,
+  saysAsked,
   withLateCleared,
 } from "../domain/review";
 
@@ -151,6 +152,12 @@ export function PendingDaysGroup({
     // `prefetch` only reads refs and sets state; the rows on screen are the dependency.
   }, [preview, firstIds]);
 
+  // Which lines were an ask's, for a send that leaves when the list, read again, may not have the line any more.
+  const askLines = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    for (const day of read) if (saysAsked(day)) askLines.current.add(day.id);
+  }, [read]);
+
   const nameOf = (day: PendingDay) => names[day.memberId] ?? displayName(day.memberName);
 
   /** Cleared: the row says Present at once, with Undo; "Approve n on time" follows the re-read. */
@@ -250,10 +257,7 @@ export function PendingDaysGroup({
         }))}
         // An ask is settled only from the line that says it, with its day; any other line is the day alone.
         approve={(id) =>
-          postKeepalive<null>(APPROVE_URL, {
-            kind: days.find((day) => day.id === id)?.asked ? "early" : "day",
-            id,
-          })
+          postKeepalive<null>(APPROVE_URL, { kind: askLines.current.has(id) ? "early" : "day", id })
         }
         // No plain Approve all here: only the on-time days go together, as on Today (owner 19 Dec
         // 2026); a proposed absence, a late start or a half day is decided on its own row.
@@ -293,7 +297,7 @@ export function PendingDaysGroup({
                 onClick={() =>
                   setCorrect({
                     dayId: dayIdOf(review),
-                    askId: review.asked ? review.id : undefined,
+                    askId: saysAsked(review) ? review.id : undefined,
                     memberName: review.memberName,
                     workDate: review.workDate,
                     current: review.decided ? review.finalStatus : pendingOutcome(review),
@@ -327,12 +331,7 @@ export function PendingDaysGroup({
         {review ? (
           <ReviewFacts
             facts={[
-              {
-                label: review.submittedChoice
-                  ? `${displayName(review.memberName)} chose`
-                  : "Proposed",
-                value: pendingLabel(review),
-              },
+              pendingWas(review),
               ...(review.note ? [{ label: "Their note", value: review.note }] : []),
               ...pendingTimes(review),
               ...(review.onApprovedLeave

@@ -22,7 +22,7 @@ export type SessionBundle = {
     requests: number | null;
     notes: number | null;
     claims: number | null;
-    /** Asks to leave early nobody answered that no waiting day carries (v5.1.3; the Owner's; 0 otherwise). */
+    /** Asks to leave early nobody answered (the Owner's; 0 otherwise); `days` leaves out a day whose line is one. */
     earlyLeaves: number;
   };
 };

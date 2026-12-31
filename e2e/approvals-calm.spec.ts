@@ -696,6 +696,16 @@ const dayRow = async (dayId: string) =>
       `attendance_days?id=eq.${dayId}&select=state,ended_at`,
     )
   )[0]!;
+/** The ask on one day answered, the others' left. */
+async function clearApprovalsOf(dayId: string): Promise<void> {
+  const [ask] = await serviceSelect<{ id: string }>(
+    `early_leave_requests?day_id=eq.${dayId}&state=eq.waiting&select=id`,
+  );
+  await rpcAs(owner.email, owner.password, "early_leave_settle", {
+    request_id: ask!.id,
+    decision: "approve",
+  });
+}
 const same = (one: string | null, other: string) =>
   one !== null && new Date(one).getTime() === new Date(other).getTime();
 
@@ -873,4 +883,68 @@ test("leaving early: the alert's link lands on the day's line, and Stay is refus
   await line.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByText("Approved Chitra")).toBeVisible();
   await expect.poll(() => askOf(own!.id), { timeout: 15_000 }).toBe("approved");
+});
+
+test("leaving early: approved on Today, its line gone from the list before the send, is settled all the same", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  await askedOn("bhavin", 11, { left: true });
+  // Half-day leave approved, started after lunch: nobody chose anything that day, and it is no absence.
+  const half = await askedOn("anika", 12, { approved: true });
+  await serviceUpdate(`attendance_days?id=eq.${half}`, {
+    submitted_choice: null,
+    proposed_by_system: true,
+    final_status: "half_day",
+  });
+  // An absence MaxOff proposed on a day with an ask: its word stays, and its Approve is the day alone.
+  const absent = await askedOn("chitra", 14);
+  await serviceUpdate(`attendance_days?id=eq.${absent}`, {
+    submitted_choice: null,
+    submitted_at: null,
+    proposed_by_system: true,
+    final_status: "absent",
+  });
+  await openApprovals(page, info);
+  const proposed = approvalRowOf(page, "attendance", ids.chitra);
+  const when = formatShortDay(addISTDays(today, -14), today);
+  expect(await words(proposed)).toBe(`Chitra · Absent (proposed) · ${when}`);
+  await proposed.getByRole("button", { name: "Approve" }).click();
+  await expect.poll(async () => (await dayRow(absent)).state, { timeout: 15_000 }).toBe("approved");
+  expect(await askOf(absent)).toBe("waiting");
+  await expect.poll(() => words(proposed)).toBe(`Chitra · Leaving early · ${when}`);
+  await rpcAs(owner.email, owner.password, "attendance_decide", {
+    day_id: absent,
+    decision: "correct",
+    status: "present",
+    reason: "She was in",
+  });
+  await clearApprovalsOf(absent);
+
+  const line = await askedOn("chitra", 10);
+  await openToday(page, info);
+  await approvalRow(page, "Anika").locator('[data-slot="approval-row-open"]').click();
+  const sheet = reviewSheet(page);
+  await expect(sheet).toContainText(/The day was\s*Half day/);
+  await expect(sheet).not.toContainText("proposed");
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+
+  // Bhavin's goes out first, and the list is read again: by then Chitra has a second day, one row for both.
+  await approvalRow(page, "Bhavin").getByRole("button", { name: "Approve" }).click();
+  await page.waitForTimeout(2_500);
+  await approvalRow(page, "Chitra").getByRole("button", { name: "Approve" }).click();
+  await serviceInsert("attendance_days", {
+    member_id: ids.chitra,
+    work_date: addISTDays(today, -9),
+    state: "pending_review",
+    submitted_choice: "present",
+    submitted_at: at(-9, "09:50"),
+    started_at: at(-9, "09:50"),
+  });
+  await expect(approvalRow(page, "Chitra")).toContainText("2 days to review");
+  expect(await askOf(line), "still in its Undo").toBe("waiting");
+  await expect.poll(() => askOf(line), { timeout: 15_000 }).toBe("approved");
+  expect((await dayRow(line)).state).toBe("approved");
+  await clearApprovals();
 });

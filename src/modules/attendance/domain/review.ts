@@ -199,7 +199,14 @@ export function pendingLate(
 export function pendingTimes(
   day: Pick<
     PendingDay,
-    "startedAt" | "lateMinutes" | "lateReason" | "phoneTry" | "clearedMinutes" | "asked"
+    | "startedAt"
+    | "lateMinutes"
+    | "lateReason"
+    | "phoneTry"
+    | "clearedMinutes"
+    | "asked"
+    | "decided"
+    | "submittedChoice"
   >,
 ): { label: string; value: string }[] {
   const start = pendingStart(day);
@@ -228,16 +235,22 @@ export function pendingTimes(
  * The ask to leave early in the opened day (owner, 31 Dec 2026): when they asked, then the end they tapped, or
  * the one the day gets with Approve, and why in their words.
  */
-export function pendingAsked(day: Pick<PendingDay, "asked">): { label: string; value: string }[] {
+export function pendingAsked(
+  day: Pick<PendingDay, "asked" | "decided" | "submittedChoice">,
+): { label: string; value: string }[] {
   if (!day.asked) return [];
   const { at, reason, leftAt, endedAt } = day.asked;
+  const end = leftAt
+    ? [{ label: "Left, not answered", value: clockTime(leftAt) }]
+    : endedAt
+      ? [{ label: "Ended", value: clockTime(endedAt) }]
+      : // Approving a proposed absence is the day alone, and gives it no end.
+        saysAsked(day)
+        ? [{ label: "End, once approved", value: clockTime(at) }]
+        : [];
   return [
     { label: "Asked to leave", value: clockTime(at) },
-    leftAt
-      ? { label: "Left, not answered", value: clockTime(leftAt) }
-      : endedAt
-        ? { label: "Ended", value: clockTime(endedAt) }
-        : { label: "End, once approved", value: clockTime(at) },
+    ...end,
     { label: "Reason", value: `“${reason}”` },
   ];
 }
@@ -247,6 +260,19 @@ export function pendingOutcome(
   day: Pick<PendingDay, "submittedChoice" | "finalStatus">,
 ): DayStatus {
   return day.submittedChoice ?? day.finalStatus ?? "absent";
+}
+
+/** What the opened day says first: what they chose or MaxOff proposed; on a day decided before, what it is. */
+export function pendingWas(day: PendingDay): { label: string; value: string } {
+  // Open again, with nothing chosen or proposed yet: a leave taken back after they started.
+  if (day.decided && !day.finalStatus) return { label: "The day", value: "Not decided yet" };
+  if (day.decided && day.finalStatus) {
+    return { label: "The day was", value: STATUS_LABELS[day.finalStatus] };
+  }
+  return {
+    label: day.submittedChoice ? `${displayName(day.memberName)} chose` : "Proposed",
+    value: pendingLabel(day),
+  };
 }
 
 /** "Present", "Absent (proposed)", "Present on a leave day". */
@@ -264,11 +290,20 @@ export function pendingLabel(day: PendingDay): string {
  * MaxOff marked that absence itself, and it does not count until it is approved.
  */
 function pendingWhat(day: PendingDay): string {
-  if (day.asked) return askedLabel(day);
+  if (saysAsked(day)) return askedLabel(day);
   if (day.submittedChoice !== "present" || day.onApprovedLeave) return pendingLabel(day);
   if (day.lateMinutes) return `${minutesWords(day.lateMinutes)} late`;
   return day.isDayOff ? "Day off worked" : STATUS_LABELS.present;
 }
+
+/**
+ * Whether the line says so, and so is the ask's: its Approve and Correct… settle that too. An absence MaxOff proposed
+ * (their half day was cancelled, say) keeps "Absent (proposed)" (owner, 9 Oct and 23 Dec 2026) and is the day alone:
+ * the opened day says that they asked, and once the day is decided the ask has its own line.
+ */
+export const saysAsked = (
+  day: Pick<PendingDay, "asked" | "decided" | "submittedChoice">,
+): boolean => Boolean(day.asked) && (day.decided === true || day.submittedChoice !== null);
 
 /** "Leaving early", "Late, leaving early": the day's one fact once it is over (owner, 31 Dec 2026). */
 function askedLabel(day: Pick<PendingDay, "lateMinutes">): string {
@@ -291,7 +326,7 @@ export function pendingShort(day: PendingDay, today: string): string {
  */
 export function pendingDetail(day: PendingDay, today: string): string {
   // A day somebody asked to leave early on says the same as on Approvals, in one line.
-  if (day.asked) return pendingShort(day, today);
+  if (saysAsked(day)) return pendingShort(day, today);
   const started = day.startedAt ? `started ${formatTime(day.startedAt)}` : null;
   const when =
     day.workDate === today
@@ -306,24 +341,22 @@ export function approvedLabel(day: PendingDay): string {
   return `Approved ${displayName(day.memberName)}'s ${STATUS_LABELS[pendingOutcome(day)].toLowerCase()}`;
 }
 
-/**
- * An ask to leave early nobody answered: one somebody is waiting on, or one whose day is over and was itself
- * decided before (approved in the morning, asked at five), as that day's line.
- */
+/** An ask to leave early nobody answered: one somebody is waiting on, or one whose day is over, as that day's line. */
 export type UnansweredAsk = { waiting: EarlyLeaveRequest } | { day: PendingDay };
 
-/** The asks beside the waiting days: who is waiting now, and every day with a line, oldest first. */
+/**
+ * The asks beside the waiting days: who is waiting now, and every day with a line, oldest first. A waiting day whose
+ * ask is over is one line, the ask's; so is a day decided before, and one the list of days didn't bring.
+ */
 export function splitAsks(
   days: readonly PendingDay[],
   asks: readonly UnansweredAsk[],
 ): { waiting: EarlyLeaveRequest[]; days: PendingDay[] } {
-  const here = new Set(days.map(dayIdOf));
+  const over = asks.flatMap((ask) => ("day" in ask ? [ask.day] : []));
+  const asked = new Set(over.map(dayIdOf));
   return {
     waiting: asks.flatMap((ask) => ("waiting" in ask ? [ask.waiting] : [])),
-    days: sortPending([
-      ...days,
-      ...asks.flatMap((ask) => ("day" in ask && !here.has(dayIdOf(ask.day)) ? [ask.day] : [])),
-    ]),
+    days: sortPending([...days.filter((day) => !asked.has(day.id)), ...over]),
   };
 }
 
@@ -573,7 +606,7 @@ export type PendingDayRow =
 
 /** What the folded row says the days are, in the words of `pendingLabel`. */
 function personDaysLabel(days: readonly PendingDay[]): string {
-  const label = (day: PendingDay) => (day.asked ? askedLabel(day) : pendingLabel(day));
+  const label = (day: PendingDay) => (saysAsked(day) ? askedLabel(day) : pendingLabel(day));
   const labels = new Set(days.map(label));
   const count = `${days.length} days`;
   if (labels.size > 1) return `${count} to review`;
