@@ -22,4 +22,14 @@ An ask to leave early waits only until that person's day ends; then it is a fact
 - Asked, worked on and ended after midnight: the opened day says "Ended 1:10 am", and that end stays.
 - With somebody still waiting, the link lands on that group; the days follow right under it.
 
+## Checked (31 Dec, local)
+
+- pgTAP 281 (74 checks): every path and role; 121, 126, 205 follow. An independent reader went over it twice; no must-fix left.
+- `approvals-calm`, `working-hours`, `today-calm` at 1280, 375 and 430: 138 passed. `dashboards`, `owner-review`, `today-routine`, `approvals-say-so`, `name-opens-person`, `pre-hydration`, `guide`, `notifications`, `month-close` at the three widths: 387 passed. None red.
+- Nothing lost: what went with the heading "Left early, not answered" stands in `removed-with-approval.txt` with the owner's words.
+
+## To know
+
+- On Today and Approvals such a line stands among the other days, the oldest first. With many older days waiting it can be behind "+n more" or "Show all", where "Left early, not answered" always stood in front.
+
 ## Walk: `v513-owner-walk-script.md`.
