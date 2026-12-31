@@ -225,6 +225,8 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
+- **(Fixed 1 Jan 2027, in v5.1.3.)** **`client-overview.spec.ts:230` [desktop, mobile], line 255: "0 of 3 done" expected, "0 of 2 done" found, on the 1st to 3rd of a month** (run 52971942815, 1 Jan 2027, shards 1 and 5; 4 of 4 runs). A deliverable planned three days back is last month's then, and the line counts by the planned date. The app is right; the expected number follows the date now.
+- **(Fixed 1 Jan 2027, in v5.1.3.)** **`183_v314_admin_reports.test.sql`, test 10: the median of 2 hours is empty between 00:00 and 01:00 IST on the 1st** (1 Jan 2027, 3 of 4 runs; green at 01:17). The approval stood an hour back, in last month. It is approved now, done two hours before (red again at 01:41 with the approval two hours back).
 - **`deliverables-list.spec.ts:736` "twelve long-named stages × 2": `nextBox` is null** (28 Dec 2026, local, one worker, at 1280 and 375: 8 of 20 on v5.1.1's code `23109d76`, 3 of 10 on `plain-address`). The button has its
   title, and has no box a moment later: its size is asked for once, straight after `hydrated()`. Not looked into; waiting for the box would do. Not seen on CI.
 - **`view-scroll.spec.ts:165` [desktop] "a notification refreshes the screen in place": "the live refresh went out", 0** (28 Dec 2026, local, two tests at once, in 2 rounds of 5 on
@@ -656,6 +658,9 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 ## From the Owner's walk of v4.33.0 (26 Dec 2026; no fault)
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
+
+## Two rows on a month's first days (1 Jan 2027)
+- **"Absent (proposed) · Thu 31 Dec" takes two rows at 375 px** (196 px of text, 180 px of room), live too: an earlier day carries its month when that is another one. "Late, leaving early" drops the weekday there since v5.1.3; this one was left as it is.
 
 ## From the owner's walk of v5.1.1 (31 Dec 2026, in Chrome)
 - **Deactivate's window: the two-line title and "Move … open tasks to" have very tight lines.**

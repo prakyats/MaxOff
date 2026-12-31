@@ -821,6 +821,16 @@ describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 202
     }
   });
 
+  it("on a day of another month, the longest line goes without its weekday: one row on a phone", () => {
+    const late = { ...DAY, lateMinutes: 31 };
+    for (const line of [pendingShort, pendingDetail]) {
+      expect(line(late, "2026-12-31")).toBe("Late, leaving early · Wed 30");
+      expect(line(late, "2027-01-01")).toBe("Late, leaving early · 30 Dec");
+      expect(line(DAY, "2027-01-01")).toBe("Leaving early · Wed 30 Dec");
+    }
+    expect(pendingShort({ ...late, asked: null }, "2027-01-01")).toBe("31 min late · Wed 30 Dec");
+  });
+
   it("opens to when they asked, the end it gets or has, and why", () => {
     const facts = (patch: Partial<PendingDay>) =>
       pendingTimes({ ...DAY, ...patch }).map(({ label, value }) => `${label}: ${value}`);

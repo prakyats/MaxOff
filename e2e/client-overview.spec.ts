@@ -252,7 +252,9 @@ test.describe("the client's Admin", () => {
       await expect(slot(page, "contact-row")).toContainText("Manager");
       await expect(slot(page, "call-contact")).toHaveAttribute("href", "tel:9845012345");
       await expect(slot(page, "client-asked")).toContainText("Four reels a month, the menu first.");
-      await expect(slot(page, "client-month-row")).toContainText("0 of 3 done");
+      // By their planned dates: "Late reel", three days back, is last month's on the 1st to the 3rd.
+      const lastMonths = addISTDays(today, -3).slice(0, 7) !== today.slice(0, 7);
+      await expect(slot(page, "client-month-row")).toContainText(`0 of ${lastMonths ? 2 : 3} done`);
       await expect(slot(page, "client-tasks")).toContainText("None open");
       // An Admin runs it: no line says who, and nothing here is money (invariant 2), nor in the
       // page's HTML and payload.

@@ -686,6 +686,13 @@ async function askedOn(
   });
   return day.id;
 }
+/** How many rows of text a line's fact takes. */
+const rowsIn = (row: Locator) =>
+  row.locator('[data-slot="approval-detail"]').evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+  });
 const askOf = async (dayId: string) =>
   (
     await serviceSelect<{ state: string }>(`early_leave_requests?day_id=eq.${dayId}&select=state`)
@@ -717,6 +724,9 @@ test("leaving early, once the day is over: the day's one line, and one Approve f
   const gone = await askedOn("bhavin", 2, { left: true });
   const before = await askedOn("chitra", 3, { approved: true });
   const day = (ago: number) => formatShortDay(addISTDays(today, -ago), today);
+  // The longest line has no weekday on a day of another month: it stays one row on any date.
+  const lateDay = (ago: number) =>
+    addISTDays(today, -ago).slice(0, 7) === today.slice(0, 7) ? day(ago) : day(ago).slice(4);
 
   // Today: the same lines, each counted once.
   await openToday(page, info);
@@ -725,7 +735,7 @@ test("leaving early, once the day is over: the day's one line, and one Approve f
   for (const [name, fact] of [
     ["Chitra", `Leaving early · ${day(3)}`],
     ["Bhavin", `Leaving early · ${day(2)}`],
-    ["Anika", `Late, leaving early · ${day(1)}`],
+    ["Anika", `Late, leaving early · ${lateDay(1)}`],
   ] as const) {
     const row = approvalRow(page, name);
     await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(fact);
@@ -741,13 +751,8 @@ test("leaving early, once the day is over: the day's one line, and one Approve f
   await expect(page.getByRole("button", { name: "Stay" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /on time…/ })).toHaveCount(0);
   const late = approvalRowOf(page, "attendance", ids.anika);
-  expect(await words(late)).toBe(`Anika · Late, leaving early · ${day(1)}`);
-  const lines = await late.locator('[data-slot="approval-detail"]').evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
-  });
-  expect(lines, "one line").toBe(1);
+  expect(await words(late)).toBe(`Anika · Late, leaving early · ${lateDay(1)}`);
+  expect(await rowsIn(late), "one row").toBe(1);
   await expect(late.locator('[data-slot="approval-note"]')).toHaveCount(0);
   await expectNoHorizontalScroll(page);
 
@@ -946,5 +951,21 @@ test("leaving early: approved on Today, its line gone from the list before the s
   expect(await askOf(line), "still in its Undo").toBe("waiting");
   await expect.poll(() => askOf(line), { timeout: 15_000 }).toBe("approved");
   expect((await dayRow(line)).state).toBe("approved");
+  await clearApprovals();
+});
+
+test("leaving early: a day of another month is one row as well, on any date", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  await askedOn("anika", 35, { late: true });
+  await askedOn("bhavin", 35);
+  await openApprovals(page, info);
+  const day = formatShortDay(addISTDays(today, -35), today);
+  const late = approvalRowOf(page, "attendance", ids.anika);
+  const plain = approvalRowOf(page, "attendance", ids.bhavin);
+  expect(await words(late)).toBe(`Anika · Late, leaving early · ${day.slice(4)}`);
+  expect(await words(plain)).toBe(`Bhavin · Leaving early · ${day}`);
+  expect([await rowsIn(late), await rowsIn(plain)]).toEqual([1, 1]);
   await clearApprovals();
 });
