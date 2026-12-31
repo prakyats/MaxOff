@@ -1225,10 +1225,12 @@ export const GUIDE_SHOT_LIST: readonly GuideShot[] = [
     id: "owner/left-early-unanswered",
     path: "/approvals",
     highlight: (page) =>
-      page.locator('[data-slot="approval-group"][data-group="early-leave-unanswered"]'),
+      page.locator('[data-slot="approval-row"][data-group="attendance"]', {
+        hasText: "eaving early",
+      }),
     crop: main,
     badge: 4,
-    alt: "Approvals with the Left early, not answered group highlighted, its row with Approve.",
+    alt: "Approvals with a day somebody asked to leave early on highlighted, its one line with Approve.",
   },
   {
     id: "owner/stay-until-sheet",

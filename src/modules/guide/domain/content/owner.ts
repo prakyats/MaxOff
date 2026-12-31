@@ -196,7 +196,7 @@ export const OWNER_GUIDE: Guide = {
               "Tap anywhere else on a line to see everything about it, with the same Approve; on the routine days, the same sheet as Approve all… opens. A tap on a line never approves anything; only a button does.",
             ),
             next(
-              "After Approve, a 6-second Undo appears, for one line or for the routine days together. Leaving early has none: the person is told at once.",
+              "After Approve, a 6-second Undo appears, for one line or for the routine days together. A request still waiting under Leaving early has none: the person is told at once.",
             ),
           ],
           link: { href: "/approvals", label: "Open Approvals" },
@@ -319,11 +319,13 @@ export const OWNER_GUIDE: Guide = {
               },
               'Tap "Approve": their day ends at the time they asked. Or tap "Stay": they carry on until their end time and are reminded then.',
               {
-                text: 'With no answer after 30 minutes they may end their day. It then waits under "Left early, not answered" (highlighted; "Kiran · Ended 4:05 pm"): tap "Approve" to let it stand, or "Correct…" to set what the day was, with a reason they will read. The correction sits beside the original.',
+                text: 'Once their day is over nobody waits for a Stay any more: the request moves down to "Attendance", on that day\'s own line (highlighted; "Kiran · Leaving early · Wed 30", or "Late, leaving early"). The same when they left after 30 minutes without an answer. "Approve" settles the day and the request together: with no end recorded, the day ends at the time they asked. Tap the line to see when they asked, when they left and why; "Correct…" there sets what the day was, with a reason they will read, beside the original.',
                 shot: "owner/left-early-unanswered",
               },
             ),
-            next("They are told your answer at once."),
+            next(
+              "They are told your answer at once. On a day's line you have a 6-second Undo first, and they get one message for both.",
+            ),
             note(
               'A late start notifies nobody: Today\'s Attendance line says "1 late", and the end-of-day report names who and why.',
             ),
@@ -990,7 +992,7 @@ export const OWNER_GUIDE: Guide = {
               "Or tap the line to see everything about it. Its panel has the green Approve and the other choices for that kind of item. Back returns you to the same place.",
             ),
             next(
-              "A toast appears with Undo. You have 6 seconds to take it back. If an approval could not go through and you are on another screen by then, MaxOff tells you there which one it was. Expenses, extra work and leaving early are decided at once, without one.",
+              "A toast appears with Undo. You have 6 seconds to take it back. If an approval could not go through and you are on another screen by then, MaxOff tells you there which one it was. Expenses, extra work and a request waiting under Leaving early are decided at once, without one.",
             ),
             note(
               'Opened, attendance shows the person\'s week and comp leave, with "Correct…"; leave and expenses have "Reject…"; a task lists the files handed in by name, a pasted Drive link as one line with its number of files (tap one to open it in Drive; files sent through an upload link are on the task itself), with "Open the task" and "Request changes…". For attendance, leave and tasks, Approve closes the panel with the same 6-second Undo.',
