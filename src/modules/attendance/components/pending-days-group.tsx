@@ -182,7 +182,7 @@ export function PendingDaysGroup({
   async function putBack(day: PendingDay) {
     // The tap takes the message away, and a new one of the same name within its fade would go with it.
     const faded = new Promise((resolve) => setTimeout(resolve, TOAST_FADE_MS));
-    const result = await answered(() => clearLate({ dayId: day.id, undo: true }));
+    const result = await answered(() => clearLate({ dayId: dayIdOf(day), undo: true }));
     toastResult(result, { success: `${nameOf(day)} is late again` });
     if (result.ok) {
       setCleared((current) => new Set([...current].filter((id) => id !== day.id)));
@@ -204,7 +204,7 @@ export function PendingDaysGroup({
 
   const clearButton = (day: PendingDay, place: "row" | "panel") => (
     <ClearLateButton
-      dayId={day.id}
+      dayId={dayIdOf(day)}
       place={place}
       className={place === "row" ? APPROVAL_ROW_BUTTON : undefined}
       onCleared={(row) => lateCleared(day, row)}
@@ -248,14 +248,13 @@ export function PendingDaysGroup({
           anchor: day.id === landing ? "early-leave" : undefined,
           waiting: waiting[day.id],
         }))}
-        approve={(id) => {
-          // An ask is settled only from the line that says it, with its day; any other line is the day alone.
-          const ask = days.find((day) => day.id === id)?.asked;
-          return postKeepalive<null>(
-            APPROVE_URL,
-            ask ? { kind: "early", id: ask.requestId } : { kind: "day", id },
-          );
-        }}
+        // An ask is settled only from the line that says it, with its day; any other line is the day alone.
+        approve={(id) =>
+          postKeepalive<null>(APPROVE_URL, {
+            kind: days.find((day) => day.id === id)?.asked ? "early" : "day",
+            id,
+          })
+        }
         // No plain Approve all here: only the on-time days go together, as on Today (owner 19 Dec
         // 2026); a proposed absence, a late start or a half day is decided on its own row.
         headerAction={
@@ -294,7 +293,7 @@ export function PendingDaysGroup({
                 onClick={() =>
                   setCorrect({
                     dayId: dayIdOf(review),
-                    askId: review.asked?.requestId,
+                    askId: review.asked ? review.id : undefined,
                     memberName: review.memberName,
                     workDate: review.workDate,
                     current: review.decided ? review.finalStatus : pendingOutcome(review),

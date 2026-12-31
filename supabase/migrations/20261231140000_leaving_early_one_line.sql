@@ -160,7 +160,6 @@ declare
   v_req public.early_leave_requests;
   v_day public.attendance_days;
   v_reason text := app.clean_reason(reason);
-  v_told uuid[];
 begin
   select r.caller_id, r.org_id into v_caller, v_org from app.attendance_require_decider() r;
   if decision is null or decision not in ('approve', 'correct') then
@@ -184,16 +183,9 @@ begin
 
   if decision = 'approve' then
     if v_day.state = 'pending_review' then
-      v_told := array(select n.id from public.notifications n
-                      where n.entity = 'attendance_days' and n.entity_id = v_day.id);
       perform public.attendance_decide(v_day.id, 'approve');
-      -- They hear it once, and the ask's own message says more. The day's, written a moment ago in this very
-      -- transaction, was never anybody's to read: it goes, with its push that was never sent.
-      delete from public.notifications n
-      where n.entity = 'attendance_days' and n.entity_id = v_day.id and n.kind = 'attendance_decided'
-        and n.id <> all (v_told);
     end if;
-    -- The ask alone, as ever: the day's end when none is recorded, its event, the audit and the message.
+    -- The ask, as ever: the day's end when none is recorded, its event, the audit and its own message.
     return public.early_leave_decide(v_req.id, 'approve');
   end if;
 
@@ -212,7 +204,7 @@ $$;
 comment on function public.early_leave_settle(uuid, text, public.day_status, text, text, text) is
   'v5.1.3, attendance.decide: an ask to leave early nobody answered, once its day is over, from the line that shows it. '
   'approve: the day too if it waits, ended when they asked if no end is recorded; correct: the day beside its original. '
-  'One transaction, one audit row each, one message. Refused while the day lasts, and once answered.';
+  'One transaction, one audit row and one message each. Refused while the day lasts, and once answered.';
 revoke all on function public.early_leave_settle(uuid, text, public.day_status, text, text, text) from public, anon;
 grant execute on function public.early_leave_settle(uuid, text, public.day_status, text, text, text) to authenticated, service_role;
 

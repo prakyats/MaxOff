@@ -14,7 +14,10 @@ import { formatShortDay, formatTime } from "@/core/time";
 
 /** A day waiting for the Owner (`pending_review`), as the Attendance group shows it. */
 export type PendingDay = {
-  /** The line's own: the day's id, or the ask's on a day decided before (`decided`). */
+  /**
+   * The line's own: the day's id, or the ask's once an ask to leave early is on it (`dayIdOf`): an approval of the
+   * plain day that is still on its way when the line changes never settles an ask it didn't show.
+   */
   id: string;
   memberId: string;
   memberName: string;
@@ -42,10 +45,9 @@ export type PendingDay = {
   /** v5.1.3: they asked to leave early, nobody answered, and that day is over: part of the day now. */
   asked?: AskedToLeave | null;
   /**
-   * v5.1.3: the day itself was decided before; only the ask waits, and Approve answers that alone. The line has
-   * the ask's id: the same day may have been approved on this very screen, a line of its own then.
+   * v5.1.3: the day itself was decided before; only the ask waits, and Approve answers that alone.
    */
-  decided?: { dayId: string };
+  decided?: boolean;
   submittedAt: string | null;
   /**
    * The row's last change: for the 23:59 job's proposed absence (no `submittedAt`), when the job
@@ -56,7 +58,8 @@ export type PendingDay = {
 
 /** An ask to leave early on the day it was for, once that day is over (owner, 31 Dec 2026). */
 export type AskedToLeave = {
-  requestId: string;
+  /** The attendance day it is on. */
+  dayId: string;
   at: string;
   reason: string;
   /** They left without an answer: the real tap. */
@@ -82,8 +85,8 @@ export function canClearLate(
 }
 
 /** The attendance day behind a line. */
-export const dayIdOf = (day: Pick<PendingDay, "id" | "decided">): string =>
-  day.decided?.dayId ?? day.id;
+export const dayIdOf = (day: Pick<PendingDay, "id" | "asked">): string =>
+  day.asked?.dayId ?? day.id;
 
 /** Since when a line waits for the Owner: the day's own sending, or the ask on a day decided before. */
 export function pendingSince(
@@ -314,7 +317,7 @@ export function splitAsks(
   days: readonly PendingDay[],
   asks: readonly UnansweredAsk[],
 ): { waiting: EarlyLeaveRequest[]; days: PendingDay[] } {
-  const here = new Set(days.map((day) => day.id));
+  const here = new Set(days.map(dayIdOf));
   return {
     waiting: asks.flatMap((ask) => ("waiting" in ask ? [ask.waiting] : [])),
     days: sortPending([

@@ -324,7 +324,7 @@ export const OWNER_GUIDE: Guide = {
               },
             ),
             next(
-              "They are told your answer at once. On a day's line you have a 6-second Undo first, and they get one message for both.",
+              "They are told your answer at once. On a day's line you have a 6-second Undo first, and they are told when their day ended.",
             ),
             note(
               'A late start notifies nobody: Today\'s Attendance line says "1 late", and the end-of-day report names who and why.',

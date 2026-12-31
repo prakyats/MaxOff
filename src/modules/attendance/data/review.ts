@@ -73,9 +73,10 @@ type DayRow = Pick<
 };
 
 function toPendingDay(row: DayRow, ask?: AskRow): PendingDay {
+  const over = ask?.early_leave_over ? ask : null;
   const submitted = row.events.filter((event) => event.action === "submitted").at(-1);
   return {
-    id: row.id,
+    id: over?.id ?? row.id,
     memberId: row.member_id,
     memberName: displayName(row.member?.full_name),
     memberAvatarFileId: row.member?.avatar_file_id ?? null,
@@ -98,12 +99,12 @@ function toPendingDay(row: DayRow, ask?: AskRow): PendingDay {
         }
       : null,
     note: submitted?.reason ?? null,
-    asked: ask?.early_leave_over
+    asked: over
       ? {
-          requestId: ask.id,
-          at: ask.requested_at,
-          reason: ask.reason,
-          leftAt: ask.left_at,
+          dayId: row.id,
+          at: over.requested_at,
+          reason: over.reason,
+          leftAt: over.left_at,
           endedAt: row.ended_at,
         }
       : null,
@@ -166,9 +167,7 @@ export async function listEarlyLeaveRequests(): Promise<UnansweredAsk[]> {
         },
       ];
     }
-    return row.day.state === "pending_review"
-      ? []
-      : [{ day: { ...day, id: row.id, decided: { dayId: day.id } } }];
+    return row.day.state === "pending_review" ? [] : [{ day: { ...day, decided: true } }];
   });
 }
 

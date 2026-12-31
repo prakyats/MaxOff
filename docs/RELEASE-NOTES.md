@@ -9,7 +9,7 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 Not released yet. One migration (`20261231140000_leaving_early_one_line`), expand-only. The owner, 31 Dec 2026: "build it, but ensure that you change the wording so that it consumes less space and it is clear."
 
 - **Once somebody's day is over, their ask to leave early is one line of that day** in Attendance: "Leaving early · Wed 30", or "Late, leaving early · Wed 30". On Approvals and on Today.
-- **One Approve settles the day and the ask.** With no end recorded, the day ends at the time they asked. Correct… settles both too. The person gets one message.
+- **One Approve settles the day and the ask.** With no end recorded, the day ends at the time they asked. Correct… settles both too. The person is told that their early leave was approved, and when their day ended.
 - When they asked, when they left and why are in the opened day.
 - A day approved before they asked keeps the line until the ask is answered.
 - While their day lasts nothing changes: "Leaving early" on top, with Stay and Approve. Stay is refused once the day is over.

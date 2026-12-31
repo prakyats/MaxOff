@@ -776,7 +776,7 @@ describe("v7.2: a Late their phone tried to avoid with no network", () => {
 describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 2026)", () => {
   const iso = (time: string) => `2026-12-30T${time}:00+05:30`;
   const DAY: PendingDay = {
-    id: "d-1",
+    id: "r-1",
     memberId: "m-1",
     memberName: "Kabir Shah",
     workDate: "2026-12-30",
@@ -790,7 +790,7 @@ describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 202
     submittedAt: iso("09:48"),
     updatedAt: iso("09:48"),
     asked: {
-      requestId: "r-1",
+      dayId: "d-1",
       at: iso("17:29"),
       reason: "Tasks finished",
       leftAt: null,
@@ -866,10 +866,16 @@ describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 202
   });
 
   it("splits what nobody answered: who waits now, and the days with their asks", () => {
-    const before = { ...DAY, id: "r-0", workDate: "2026-12-28", decided: { dayId: "d-0" } };
+    const before = {
+      ...DAY,
+      id: "r-0",
+      workDate: "2026-12-28",
+      decided: true,
+      asked: { ...DAY.asked!, dayId: "d-0" },
+    };
     const split = splitAsks(
       [DAY],
-      [{ waiting }, { day: before }, { day: { ...DAY, id: "r-1", decided: { dayId: DAY.id } } }],
+      [{ waiting }, { day: before }, { day: { ...DAY, decided: true } }],
     );
     expect(split.waiting).toEqual([waiting]);
     // The oldest first; a day that waits itself is there once, as itself.
@@ -878,11 +884,11 @@ describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 202
   });
 
   it("on a day decided before, waits since the ask, and has no Clear Late: that comes before the decision", () => {
-    const decided = { ...DAY, id: "r-1", decided: { dayId: "d-1" } };
+    const decided = { ...DAY, decided: true };
     expect(pendingSince(DAY)).toBe(iso("09:48"));
     expect(pendingSince(decided)).toBe(iso("17:29"));
     expect(dayIdOf(DAY)).toBe("d-1");
-    expect(dayIdOf(decided)).toBe("d-1");
+    expect(dayIdOf({ ...DAY, id: "d-9", asked: null })).toBe("d-9");
     const late = {
       lateMinutes: 22,
       phoneTry: { triedAt: iso("09:50"), clockOffSeconds: 0, inTime: true },
@@ -893,9 +899,7 @@ describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 202
 
   it("says in the Undo what was approved", () => {
     expect(approvedLabel(DAY)).toBe("Approved Kabir Shah's present");
-    expect(approvedLabel({ ...DAY, id: "r-1", decided: { dayId: "d-1" } })).toBe(
-      "Approved Kabir Shah's early leave",
-    );
+    expect(approvedLabel({ ...DAY, decided: true })).toBe("Approved Kabir Shah's early leave");
   });
 });
 

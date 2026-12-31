@@ -3,7 +3,7 @@
 -- (Stay until included, never the end kept with the ask), or once they left without an answer. From then on its
 -- line is settled by early_leave_settle(): the ask, and its day if that still waits. attendance_decide() never
 -- touches an ask, whenever its send arrives. Stay is refused; an end that is there is never touched; the person
--- hears it once; each is counted once. Every path, each role refused. Fixed dates in March 2025, at the times
+-- hears the day and the ask once each; each line is counted once. Every path, each role refused. Fixed dates in March 2025, at the times
 -- app.now()'s test clock says. Neutral names only.
 begin;
 \ir lib/lock-job-tables.psql
@@ -181,7 +181,8 @@ select is(public.early_leave_settle(pg_temp.fx('a3'), 'approve'), 'approved', 't
 select pg_temp.as_system();
 select is(pg_temp.day(3), '(approved,present,"03 16:00",f)', 'the day is approved, and ended when they asked');
 select is(pg_temp.ask(3), 'approved by the Owner', 'and the ask is approved with it');
-select is(pg_temp.told(3), 'early_leave_decided: Your early leave was approved / Your day ended at 4 pm.', 'they hear it once');
+select ok(pg_temp.told(3) like 'attendance_decided: % approved as Present | early_leave_decided: Your early leave was approved / Your day ended at 4 pm.',
+  'they hear both, once each: the day, and when it ended');
 select is(pg_temp.kept(3), 'approved / 1 end', 'each written down once');
 select pg_temp.as_member('owner');
 select throws_ok(format($$ select public.early_leave_decide(%L, 'approve') $$, pg_temp.fx('a3')), 'P0001', 'INVALID_STATE',
@@ -190,7 +191,7 @@ select throws_ok(format($$ select public.early_leave_settle(%L, 'approve') $$, p
   'nor can the line be settled twice');
 select pg_temp.as_system();
 select is((select count(*) from public.notification_deliveries d join public.notifications n on n.id = d.notification_id
-           where n.recipient_id = pg_temp.fx('staff') and n.entity_id in (pg_temp.fx('d3'), pg_temp.fx('a3'))), 1::bigint, 'one push');
+           where n.recipient_id = pg_temp.fx('staff') and n.entity_id in (pg_temp.fx('d3'), pg_temp.fx('a3'))), 2::bigint, 'a push each');
 
 -- 7. Approve the line: left without an answer, and ended after midnight ----------------------------------
 select pg_temp.as_member('owner');
@@ -198,7 +199,7 @@ select is(public.early_leave_settle(pg_temp.fx('a5'), 'approve'), 'approved', 'a
 select pg_temp.as_system();
 select is(pg_temp.day(5), '(approved,present,"05 16:40",f)', 'keeps the end they tapped');
 select is(pg_temp.ask(5), 'approved by the Owner', 'its ask is approved');
-select is(pg_temp.told(5), 'early_leave_decided: Your early leave was approved / You left at 4:40 pm.', 'one message, with when they left');
+select ok(pg_temp.told(5) like '% | early_leave_decided: Your early leave was approved / You left at 4:40 pm.', 'with when they left');
 select is(pg_temp.kept(5), 'approved / 0 end', 'and no end is written down again');
 select pg_temp.made(6, '2025-03-07 01:10');
 select pg_temp.at('2025-03-07 11:00');
@@ -206,7 +207,7 @@ select pg_temp.as_member('owner');
 select public.early_leave_settle(pg_temp.fx('a6'), 'approve');
 select pg_temp.as_system();
 select is(pg_temp.day(6) || ' ' || pg_temp.ask(6), '(approved,present,"07 01:10",f) approved by the Owner', 'asked, worked on past midnight and ended: that end stays');
-select is(pg_temp.told(6), 'early_leave_decided: Your early leave was approved / Your day ended at 1:10 am.', 'and the message says it');
+select ok(pg_temp.told(6) like '% | early_leave_decided: Your early leave was approved / Your day ended at 1:10 am.', 'and the message says it');
 
 -- 8. Correct the line ----------------------------------------------------------------------------------
 select pg_temp.made(7);
