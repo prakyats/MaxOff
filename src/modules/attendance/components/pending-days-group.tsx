@@ -33,6 +33,7 @@ import {
   pendingTimes,
   pendingWas,
   type PendingDay,
+  saysAsked,
   withLateCleared,
 } from "../domain/review";
 
@@ -154,7 +155,7 @@ export function PendingDaysGroup({
   // Which lines were an ask's, for a send that leaves when the list, read again, may not have the line any more.
   const askLines = useRef<Set<string>>(new Set());
   useEffect(() => {
-    for (const day of read) if (day.asked) askLines.current.add(day.id);
+    for (const day of read) if (saysAsked(day)) askLines.current.add(day.id);
   }, [read]);
 
   const nameOf = (day: PendingDay) => names[day.memberId] ?? displayName(day.memberName);
@@ -296,7 +297,7 @@ export function PendingDaysGroup({
                 onClick={() =>
                   setCorrect({
                     dayId: dayIdOf(review),
-                    askId: review.asked ? review.id : undefined,
+                    askId: saysAsked(review) ? review.id : undefined,
                     memberName: review.memberName,
                     workDate: review.workDate,
                     current: review.decided ? review.finalStatus : pendingOutcome(review),

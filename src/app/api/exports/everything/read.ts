@@ -115,7 +115,7 @@ export async function readEverything(input: unknown): Promise<EverythingExport> 
     ...attendance.days.map((day) => ({
       kind: "day" as const,
       who: day.memberName,
-      what: `${formatIST(istDayStart(day.workDate), "EEE d MMM")}${day.decided ? ` · ${pendingWas(day).value.toLowerCase()}` : day.proposedBySystem ? " · absence proposed" : ""}${day.asked ? ` · leaving early: ${day.asked.reason}` : ""}`,
+      what: `${formatIST(istDayStart(day.workDate), "EEE d MMM")}${day.decided && day.finalStatus ? ` · ${pendingWas(day).value.toLowerCase()}` : day.proposedBySystem ? " · absence proposed" : ""}${day.asked ? ` · leaving early: ${day.asked.reason}` : ""}`,
       since: pendingSince(day),
     })),
     ...attendance.waiting.map((request) => ({

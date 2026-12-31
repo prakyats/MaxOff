@@ -199,7 +199,14 @@ export function pendingLate(
 export function pendingTimes(
   day: Pick<
     PendingDay,
-    "startedAt" | "lateMinutes" | "lateReason" | "phoneTry" | "clearedMinutes" | "asked"
+    | "startedAt"
+    | "lateMinutes"
+    | "lateReason"
+    | "phoneTry"
+    | "clearedMinutes"
+    | "asked"
+    | "decided"
+    | "submittedChoice"
   >,
 ): { label: string; value: string }[] {
   const start = pendingStart(day);
@@ -228,16 +235,22 @@ export function pendingTimes(
  * The ask to leave early in the opened day (owner, 31 Dec 2026): when they asked, then the end they tapped, or
  * the one the day gets with Approve, and why in their words.
  */
-export function pendingAsked(day: Pick<PendingDay, "asked">): { label: string; value: string }[] {
+export function pendingAsked(
+  day: Pick<PendingDay, "asked" | "decided" | "submittedChoice">,
+): { label: string; value: string }[] {
   if (!day.asked) return [];
   const { at, reason, leftAt, endedAt } = day.asked;
+  const end = leftAt
+    ? [{ label: "Left, not answered", value: clockTime(leftAt) }]
+    : endedAt
+      ? [{ label: "Ended", value: clockTime(endedAt) }]
+      : // Approving a proposed absence is the day alone, and gives it no end.
+        saysAsked(day)
+        ? [{ label: "End, once approved", value: clockTime(at) }]
+        : [];
   return [
     { label: "Asked to leave", value: clockTime(at) },
-    leftAt
-      ? { label: "Left, not answered", value: clockTime(leftAt) }
-      : endedAt
-        ? { label: "Ended", value: clockTime(endedAt) }
-        : { label: "End, once approved", value: clockTime(at) },
+    ...end,
     { label: "Reason", value: `“${reason}”` },
   ];
 }
@@ -251,8 +264,10 @@ export function pendingOutcome(
 
 /** What the opened day says first: what they chose or MaxOff proposed; on a day decided before, what it is. */
 export function pendingWas(day: PendingDay): { label: string; value: string } {
-  if (day.decided) {
-    return { label: "The day was", value: STATUS_LABELS[day.finalStatus ?? pendingOutcome(day)] };
+  // Open again, with nothing chosen or proposed yet: a leave taken back after they started.
+  if (day.decided && !day.finalStatus) return { label: "The day", value: "Not decided yet" };
+  if (day.decided && day.finalStatus) {
+    return { label: "The day was", value: STATUS_LABELS[day.finalStatus] };
   }
   return {
     label: day.submittedChoice ? `${displayName(day.memberName)} chose` : "Proposed",
@@ -282,11 +297,13 @@ function pendingWhat(day: PendingDay): string {
 }
 
 /**
- * Whether the line says so. An absence MaxOff proposed (their half day was cancelled, say) keeps "Absent (proposed)"
- * (owner, 9 Oct and 23 Dec 2026): that is what Approve would make of it; the ask is in the opened day.
+ * Whether the line says so, and so is the ask's: its Approve and Correct… settle that too. An absence MaxOff proposed
+ * (their half day was cancelled, say) keeps "Absent (proposed)" (owner, 9 Oct and 23 Dec 2026) and is the day alone:
+ * the opened day says that they asked, and once the day is decided the ask has its own line.
  */
-const saysAsked = (day: Pick<PendingDay, "asked" | "decided" | "submittedChoice">): boolean =>
-  Boolean(day.asked) && (day.decided === true || day.submittedChoice !== null);
+export const saysAsked = (
+  day: Pick<PendingDay, "asked" | "decided" | "submittedChoice">,
+): boolean => Boolean(day.asked) && (day.decided === true || day.submittedChoice !== null);
 
 /** "Leaving early", "Late, leaving early": the day's one fact once it is over (owner, 31 Dec 2026). */
 function askedLabel(day: Pick<PendingDay, "lateMinutes">): string {

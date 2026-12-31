@@ -696,6 +696,16 @@ const dayRow = async (dayId: string) =>
       `attendance_days?id=eq.${dayId}&select=state,ended_at`,
     )
   )[0]!;
+/** The ask on one day answered, the others' left. */
+async function clearApprovalsOf(dayId: string): Promise<void> {
+  const [ask] = await serviceSelect<{ id: string }>(
+    `early_leave_requests?day_id=eq.${dayId}&state=eq.waiting&select=id`,
+  );
+  await rpcAs(owner.email, owner.password, "early_leave_settle", {
+    request_id: ask!.id,
+    decision: "approve",
+  });
+}
 const same = (one: string | null, other: string) =>
   one !== null && new Date(one).getTime() === new Date(other).getTime();
 
@@ -887,6 +897,30 @@ test("leaving early: approved on Today, its line gone from the list before the s
     proposed_by_system: true,
     final_status: "half_day",
   });
+  // An absence MaxOff proposed on a day with an ask: its word stays, and its Approve is the day alone.
+  const absent = await askedOn("chitra", 14);
+  await serviceUpdate(`attendance_days?id=eq.${absent}`, {
+    submitted_choice: null,
+    submitted_at: null,
+    proposed_by_system: true,
+    final_status: "absent",
+  });
+  await openApprovals(page, info);
+  const proposed = approvalRowOf(page, "attendance", ids.chitra);
+  const when = formatShortDay(addISTDays(today, -14), today);
+  expect(await words(proposed)).toBe(`Chitra · Absent (proposed) · ${when}`);
+  await proposed.getByRole("button", { name: "Approve" }).click();
+  await expect.poll(async () => (await dayRow(absent)).state, { timeout: 15_000 }).toBe("approved");
+  expect(await askOf(absent)).toBe("waiting");
+  await expect.poll(() => words(proposed)).toBe(`Chitra · Leaving early · ${when}`);
+  await rpcAs(owner.email, owner.password, "attendance_decide", {
+    day_id: absent,
+    decision: "correct",
+    status: "present",
+    reason: "She was in",
+  });
+  await clearApprovalsOf(absent);
+
   const line = await askedOn("chitra", 10);
   await openToday(page, info);
   await approvalRow(page, "Anika").locator('[data-slot="approval-row-open"]').click();

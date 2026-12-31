@@ -13,6 +13,7 @@ import type { DayStatus } from "../domain/choices";
 import { type ContextDay, weekAround } from "../domain/review-context";
 import {
   type PendingDay,
+  saysAsked,
   sortPending,
   type TodayDetailRow,
   todayPersonFromRow,
@@ -75,7 +76,7 @@ type DayRow = Pick<
 function toPendingDay(row: DayRow, over: AskRow | null = null): PendingDay {
   const submitted = row.events.filter((event) => event.action === "submitted").at(-1);
   return {
-    id: over?.id ?? row.id,
+    id: row.id,
     memberId: row.member_id,
     memberName: displayName(row.member?.full_name),
     memberAvatarFileId: row.member?.avatar_file_id ?? null,
@@ -145,9 +146,10 @@ export async function listEarlyLeaveRequests(): Promise<UnansweredAsk[]> {
   const rows = data as unknown as (AskRow & { day: (DayRow & { state: string }) | null })[];
   return rows.flatMap((row): UnansweredAsk[] => {
     if (!row.day) return [];
-    const day = toPendingDay(row.day, row.early_leave_over ? row : null);
+    const read = toPendingDay(row.day, row.early_leave_over ? row : null);
+    const day = row.day.state === "pending_review" ? read : { ...read, decided: true };
     if (row.early_leave_over) {
-      return [{ day: row.day.state === "pending_review" ? day : { ...day, decided: true } }];
+      return [{ day: saysAsked(day) ? { ...day, id: row.id } : day }];
     }
     return [
       {

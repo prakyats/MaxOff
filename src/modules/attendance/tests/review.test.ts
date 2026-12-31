@@ -19,6 +19,7 @@ import {
   dayIdOf,
   pendingSince,
   pendingWas,
+  saysAsked,
   splitAsks,
   isRoutineDay,
   mayHaveRoutineDays,
@@ -895,7 +896,13 @@ describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 202
     };
     expect(pendingShort(absent, "2026-12-31")).toBe("Absent (proposed) · Wed 30");
     expect(pendingDetail(absent, "2026-12-31")).toBe("Absent (proposed) · Wed 30, started 2:05 pm");
-    expect(pendingTimes(absent).map(({ label }) => label)).toContain("Asked to leave");
+    // Approving it is the day alone: the ask is said in the opened day, without the end it would give.
+    expect(saysAsked(absent)).toBe(false);
+    expect(pendingTimes(absent).map(({ label }) => label)).toEqual([
+      "Started",
+      "Asked to leave",
+      "Reason",
+    ]);
     const [row] = pendingDayRows([absent, { ...absent, id: "r-9" }]);
     expect(row?.kind === "person" && row.person.label).toBe("2 days proposed absent");
   });
@@ -911,6 +918,11 @@ describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 202
     };
     expect(pendingWas(half)).toEqual({ label: "The day was", value: "Half day" });
     expect(pendingShort(half, "2026-12-31")).toBe("Leaving early · Wed 30");
+    // That leave taken back the same day: nothing decided, and never "Absent".
+    expect(pendingWas({ ...half, proposedBySystem: false, finalStatus: null })).toEqual({
+      label: "The day",
+      value: "Not decided yet",
+    });
     expect(pendingWas(DAY)).toEqual({ label: "Kabir Shah chose", value: "Present" });
   });
 
