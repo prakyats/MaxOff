@@ -58,3 +58,4 @@ The two versions before read the page once more in the app; the last stands on t
 ## Next
 
 The advisor's "push approved" for the sha, the owner's walk.
+Walk: `v512-owner-walk-script.md`.
