@@ -195,7 +195,7 @@ again). On every Next upgrade it runs with the rest; the patch's header has the 
 **Decided by the owner**, 28 Dec 2026, through the advisor. Asked "The router line: may I add it to repair the grey
 page?" (with Calendar's question, IDEAS), the owner answered: "Yes to both". The line alone could make a page jump to
 its top and throw a quickly tapped day back, so the owner was asked "May I add the second small change to the page
-router for v5.0.2?", and answered: "Yes, add the second".
+router for v5.0.2?", and answered: "Yes, add the second". (v5.0.2 then; it goes out as v5.1.2.)
 
 **What people saw.** Choose another day in Calendar on a phone, a filter in a list, or Details on a task. Something
 changes (a live update), or one comes back to MaxOff after half a minute. Then a tap on Calendar in the bar does

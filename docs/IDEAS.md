@@ -225,12 +225,16 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
-- **`deliverables-list.spec.ts:736` "twelve long-named stages × 2": `nextBox` is null** (28 Dec 2026, local, one worker, at 1280 and 375: 8 of 20 on v5.0.1's code `23109d76`, 3 of 10 on `plain-address`). The button has its
+- **`deliverables-list.spec.ts:736` "twelve long-named stages × 2": `nextBox` is null** (28 Dec 2026, local, one worker, at 1280 and 375: 8 of 20 on v5.1.1's code `23109d76`, 3 of 10 on `plain-address`). The button has its
   title, and has no box a moment later: its size is asked for once, straight after `hydrated()`. Not looked into; waiting for the box would do. Not seen on CI.
 - **`view-scroll.spec.ts:165` [desktop] "a notification refreshes the screen in place": "the live refresh went out", 0** (28 Dec 2026, local, two tests at once, in 2 rounds of 5 on
   `plain-address` and in 2 of 5 on `after-v500` before it). The message never came: the page had joined Realtime some 0.4 s before the row was written, and no `postgres_changes` reached
   its socket (recorded). The test could wait for the first message to arrive before it counts. Not seen on CI.
-- **(watch) New task closed by itself, seen once** (28 Dec 2026, the owner's walk of v5.0.1, Chrome at 500 wide, just after the More sheet; not reproduced in 192 tries).
+- **`handin.spec.ts:922` [working-hours] "one row and one ✕ from the pick to Drive", line 952: the file already known** (run 52786883533, shard 13, 30 Dec 2026; the repeat was green, with the owner's yes). By reading: the story slows MaxOff's answer by
+  2 s (`slow/2000`) and looks at the row before it comes; on a slow machine the steps before took longer. The cure: hold that answer until the test lets it go.
+- **(Fixed 30 Dec 2026, in v5.1.0.)** **`split-leave.spec.ts:82` [375, 430] and `extra-work.spec.ts:122` [375], red on a month's last days** (run 52779720606, shard 12; on `main` 4a33edc3 1 of 6). The list of dates is so short then that the
+  chosen date lies on the button under it, and a script's second tap comes within the quarter second that counts as a double tap. Both wait as a person looks (`phoneLooks`).
+- **(watch) New task closed by itself, seen once** (28 Dec 2026, the owner's walk of v5.1.1, Chrome at 500 wide, just after the More sheet; not reproduced in 192 tries).
 - **(later; not flaky, found beside it) New task on a laptop is as tall as its whole list of people when there are very many** (28 Dec 2026, local, 279 left by tests: the window scrolls 6,500 px, most of it empty). Not
   looked into; the owner's few people don't show it.
 - **`tasks.spec.ts:1620` [mobile] "the reminders line" and `:818` [desktop] "their day's check never moves the form": the form gets shorter while it is open** (28 Dec 2026,
@@ -621,7 +625,7 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **26 Dec 2026, an early Approve on a row changed in the very moment the page takes over is still approved** (the review of v4.33.0; with its Undo, under the new words; a change and its re-read within 2 s of the tap, so very rare, and the same as a tap just before a re-read today). React draws the row as it was sent first, so its name still fits. **Exact cure:** `ApprovalGroup` remembers the words a given-back Approve was for, and takes the waiting send back if the row's words change before it goes. Two looks running, or marking Approve live from a transition, were tried and are worse.
 - **26 Dec 2026, a second tap while a tapped page is awaited can still take the person back** (the review of v4.33.0's waiting address; older than v4.30.0, there one tap was enough). A list being read again, a filter tapped, then a row, then the row again or nothing at all, on a list whose task outline isn't loaded, the read lasting 0.6 s beyond that tap: `begin("tap")` starts the tracking anew, the bar stands down after `IDLE_CANCEL_MS` though the router is still on its way, and the filter's address is written over the move. The reader's form, built and run: in `begin()` (`nav-progress.tsx`), before `leaving` is set anew, `const answered = how === "tap" && leaving !== null && !leaving.history && (to === null || new URL(to, location.href).href === leaving.to) && track.fetched && track.inFlight.length === 0 && track.elsewhere && !track.committed && !track.failed;` then `if (!answered) track = trackBegin(track, origin)`. Not the wider form (keep the track for any repeated tap): after a Back and a tap the bar never ended. With it: `tap-feedback.spec` and `back-gesture.spec`, and a new check that the bar ends after a Back followed by a tap during the read.
 - **26 Dec 2026, a filter whose address is written while a sheet is open is lost when Back closes the sheet** (the same review; old). It is written on the sheet's own step; a dismissal carries it down (`carriedAddress`), the person's own Back doesn't.
-- **26 Dec 2026, Calendar tapped in the bar while on another day doesn't go back to today** (the same review; old, by `router.replace("/calendar")`, the bar itself not tapped). The server's day is today both times, so nothing resets the chosen one. (Fixed for v5.0.2, 28 Dec 2026.)
+- **26 Dec 2026, Calendar tapped in the bar while on another day doesn't go back to today** (the same review; old, by `router.replace("/calendar")`, the bar itself not tapped). The server's day is today both times, so nothing resets the chosen one. (Fixed for v5.1.2, 28 Dec 2026.)
 - **26 Dec 2026, a step or a filter tapped while the same screen's own view link is still loading shows, but never reaches the address** (the second reading of v4.33.0's waiting address; before it this was worse). Calendar, Week: tap Day, then the right arrow before Day stands: the 15th on screen, the 8th in the address, and Back from a task shows the 8th. Possible cure, not built: `replaceViewAddress` takes a function that puts only its own parameter onto the address as it stands at the write; not back to comparing the path alone. Also old and very rare: midnight at a month's end with a day tapped during that read.
 - **26 Dec 2026, a settings line's quiet ⋯ on a laptop is only a mark (the Owner's walk of v4.31.1, Settings, Templates):** with the mouse on the line its own icons take the mark's place, and Delete is the one that comes under it, so a click meant for ⋯ asks "Delete template?". It asks first; nothing is lost. Since the calm Settings (23 Dec), not the movement's. Another order of the icons, or room between the mark and Delete, would do.
 - **(Fixed 26 Dec 2026, `fresh-after-error`.)** **26 Dec 2026, an error screen stayed behind the menu for 30 s, and behind Back for good, though MaxOff was fine again** (v4.31.1 to v4.33.0; found from the Owner's walk of v4.32.0). Every tab of the Owner's: 7 of 7 before, 0 of 7 since. Left as it is: when the frame around the page fails as well ("Something went wrong", no menu), only Try again or a reload helps, as before.
@@ -652,6 +656,21 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
 
+## From the owner's walk of v5.1.1 (31 Dec 2026, in Chrome)
+- **Deactivate's window: the two-line title and "Move … open tasks to" have very tight lines.**
+- **New task, a single stage: an empty gap left of its field**, where the drag handle stands once there are two.
+
+## A tap takes five trips to the database (31 Dec 2026, measured)
+- **"Noted for …", "Start work for …" and "Sign in" each take about five trips one after the other** (v5.1.1, a fixed delay on every database call: +100 ms 0.86 s, +200 ms 1.36 s from the tap to the next button; without it 0.26 s). From CI in America
+  to the test copy's database in Mumbai that is the usual 2 s; at 30 ms a trip it would be about 0.4 s. Option: two or three trips fewer.
+- **The test copy, the same night, v5.1.1 and v5.1.0 in turns** (`e2e/walks/v511-taps.walk.ts`, runs 52825541656 and 52830689580): no tap lost; single answers of 5 to 19 s on both. An answer that waits over 10 s for the database ends on the page's error card
+  with "Try again" (`core/db/timeout.ts`), three times in all: v5.1.1 once, v5.1.0 twice. Not judged: whether live has such moments (App speed, Sentry).
+
+## From the owner's walk of v5.1.0 (30 Dec 2026)
+- **Decide on an extra work note: the three choices move by about 95 px** when "Use by" and the note come and go, so a quick second click could land on another choice.
+- **After a grant the confirmation shows about a second before the line under it changes.**
+- **"A note for Walk Meera" in Grant, "A note for them" in Decide:** one wording for both.
+
 ## Tried and dropped: Back and the tabs without the grey outline (28 Dec 2026)
 - **Tried:** one more line in the Next patch, so that a re-read of MaxOff's own (a live update, a return) forgets no kept page; MaxOff noted what was kept as
   old and read it again as somebody came to it. Back was there at once: 0 outlines of 16, `main` 16 of 16, 0.37 to 0.65 s.
@@ -662,24 +681,24 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
   401 and another person's session must empty it, and its tests need these ways: a save, then a view chosen by hand; the tab one is on; a client, then a project.
 - **Not worth keeping on its own:** the task menu's Cancel, Put on hold and Reopen windows loaded with the menu. With no signal, or after an update, their first
   opening replaces the page with "MaxOff was updated". They stay with the page.
-- **(Fixed 28 Dec 2026, for v5.0.2, `plain-address`.)** **Live, found by the same reading, confirmed on v5.0.1's code:** a live update or a return while a view chosen by hand was open
+- **(Fixed 28 Dec 2026, for v5.1.2, `plain-address`.)** **Live, found by the same reading, confirmed on v5.1.1's code:** a live update or a return while a view chosen by hand was open
   (another day in Calendar, a filter, a task's Details, a day of somebody's attendance) left the plain address dead for 30 s, or grey for good.
-- **(Fixed 28 Dec 2026, for v5.0.2, `plain-address`; the owner: "Yes to both".)** **Calendar kept the tapped day when a link asked for the day the server gave last:** Calendar from the bar, another day tapped, Calendar in the
+- **(Fixed 28 Dec 2026, for v5.1.2, `plain-address`; the owner: "Yes to both".)** **Calendar kept the tapped day when a link asked for the day the server gave last:** Calendar from the bar, another day tapped, Calendar in the
   bar again: the address was plain, the tapped day stayed. The same with a link to a day already opened from a link. Only a press on such a link moves the day.
 - **Back between two visits to Calendar in a browser tab** (28 Dec 2026, live too; not in the installed app, where the bar adds no entry): the address says the 22nd, the day shown
   is the one tapped last. Known and left: an address that changes for any other reason than a link must not move the day (`plain-address`).
-- **Calendar in the bar and a day tapped before it has come, live too** (28 Dec 2026, at 375, v5.0.1 and v5.0.2 alike). The bar's tap wins and today stands, unless the answer had begun: then today
+- **Calendar in the bar and a day tapped before it has come, live too** (28 Dec 2026, at 375, v5.1.1 and v5.1.2 alike). The bar's tap wins and today stands, unless the answer had begun: then today
   shows for a moment and the tapped day stands. One rule for both would be better (the last tap).
-- **Calendar: an update's own answer can still move the day back, live too** (28 Dec 2026, at 375, v5.0.1 and v5.0.2 alike). A day tapped, an update read under it, and before it ends: another day, then a day opened in the
-  full month (the ring goes to the day before, 8 of 8 on both), or New task opened and closed with Back before the answer is drawn (processor x8: 16 of 16 on both; at normal speed, taking turns, 8 of 80 on v5.0.2 and 7 of 80 with v5.0.1's screen). The rule "a new day from the
+- **Calendar: an update's own answer can still move the day back, live too** (28 Dec 2026, at 375, v5.1.1 and v5.1.2 alike). A day tapped, an update read under it, and before it ends: another day, then a day opened in the
+  full month (the ring goes to the day before, 8 of 8 on both), or New task opened and closed with Back before the answer is drawn (processor x8: 16 of 16 on both; at normal speed, taking turns, 8 of 80 on v5.1.2 and 7 of 80 with v5.1.1's screen). The rule "a new day from the
   server brings its own day" takes an update's answer for a move. Option: only a move of the calendar's own, or a link, brings the server's day.
-- **Calendar's Filters: Done tapped in the very moment a choice's list closes leaves the sheet open** (28 Dec 2026, found by a test, at 375, with and without v5.0.2's rule for Calendar; not tried on v5.0.1). 80 ms later it
+- **Calendar's Filters: Done tapped in the very moment a choice's list closes leaves the sheet open** (28 Dec 2026, found by a test, at 375, with and without v5.1.2's rule for Calendar; not tried on v5.1.1). 80 ms later it
   closes (10 of 10), so no finger reaches it; a second tap was not tried.
-- **Two dead taps left, live too** (28 Dec 2026, the trial app of `plain-address`, 2 of 300 random sequences, the same two on v5.0.1): a refused save on its way, another view chosen, then the plain
+- **Two dead taps left, live too** (28 Dec 2026, the trial app of `plain-address`, 2 of 300 random sequences, the same two on v5.1.1): a refused save on its way, another view chosen, then the plain
   link (seed 8156); a view, two windows and a save, then the plain link with a slow save after it (seed 8218). Nothing is asked and the view stays; a second tap was not tried.
 - **For every spec:** `waitForLoadState("networkidle")` returns at once after the first quiet moment of a document. After a move inside the app it waits for nothing;
   wait for the answer itself (`requestOver` in `e2e/helpers.ts`), and count reads for a while after it.
 
-## v5.0.1 (27 Dec 2026)
-The ten small repairs that stood here are built (`after-v500`, RELEASE-NOTES "v5.0.1").
+## v5.1.1 (27 Dec 2026)
+The ten small repairs that stood here are built (`after-v500`, RELEASE-NOTES "v5.1.1").
 - On a freelancer's task page the green buttons keep "for ‹name›" (the owner, 27 Dec 2026: "Keep the name there"); only the window's button lost it.

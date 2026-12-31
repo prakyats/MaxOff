@@ -1,4 +1,4 @@
-# MaxOff v5.0.1: the Owner's walk (about 8 minutes)
+# MaxOff v5.1.1: the Owner's walk (about 8 minutes)
 
 On the preview, never on the live app. Laptop first, then the **installed app on your iPhone** for steps 6 to 8. Each step: do this → you should see this.
 

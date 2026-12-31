@@ -7495,6 +7495,7 @@ export type Database = {
         Args: { member_id?: string };
         Returns: {
           available_days: number;
+          parts: Json;
           use_by: string;
         }[];
       };
@@ -7511,6 +7512,7 @@ export type Database = {
           member_id: string;
           note?: string;
           request_key?: string;
+          use_by?: string;
         };
         Returns: string;
       };
@@ -8039,6 +8041,7 @@ export type Database = {
           mark_day_worked?: boolean;
           note?: string;
           note_id: string;
+          use_by?: string;
         };
         Returns: string;
       };
