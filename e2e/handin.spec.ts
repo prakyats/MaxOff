@@ -907,7 +907,8 @@ test.describe("adding files (fake Google)", () => {
     release();
     await expect.poll(() => finished, { message: "the upload finished while away" }).toBe(true);
     expect(received).toBe(size);
-    expect(await closingAsks()).toBe(false);
+    // `finished` is set as the answer leaves: the page has it a moment later, and until then it still asks.
+    await expect.poll(closingAsks, { message: "closing no longer asks" }).toBe(false);
 
     // Back on the task (history back, still a client navigation): the card finds the running engine
     // again and shows the file.
