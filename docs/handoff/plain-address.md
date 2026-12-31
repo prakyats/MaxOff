@@ -44,6 +44,7 @@ The two versions before read the page once more in the app; the last stands on t
 - On `d3a47b1b` (Calendar's rule as it is now): the whole check green (5,610 unit, 11,631 pgTAP, build, budgets); CI's build: `/calendar` 718,815 of 729,088, `/tasks/[id]` 854,950 of 855,040;
   `plain-address`, `calendar` and `view-address` at 375, 430 and 1280: 255 passed, none red. The lines below are from before that rule.
 - **With v5.1.1's `main` in it** (`4130382b`, 31 Dec): the whole check green (5,625 unit, 11,714 pgTAP, build, budgets); CI's build: `/calendar` 718,917 of 729,088, `/tasks/[id]` 854,950 of 855,040.
+  `plain-address`, `view-address`, `pinned-foot`, `calendar` and `extra-work` at 375, 430 and 1280, one worker: 332 passed, none red (130 skipped, for another width).
 - `calendar.spec.ts:4619` as on main: exactly one read.
 - The whole check on `bf8bbe5e8`: green (5,610 unit, 11,631 pgTAP, build, budgets). `/tasks/[id]` on CI's build: 854,950 of 855,040. Only texts have changed since.
 - The specs near it, one worker, 375, 430 and 1280: 1,087 passed, none red (335 skipped, for another width).
