@@ -656,6 +656,10 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
 
+## From the owner's walk of v5.1.1 (31 Dec 2026, in Chrome)
+- **Deactivate's window: the two-line title and "Move … open tasks to" have very tight lines.**
+- **New task, a single stage: an empty gap left of its field**, where the drag handle stands once there are two.
+
 ## A tap takes five trips to the database (31 Dec 2026, measured)
 - **"Noted for …", "Start work for …" and "Sign in" each take about five trips one after the other** (v5.1.1, a fixed delay on every database call: +100 ms 0.86 s, +200 ms 1.36 s from the tap to the next button; without it 0.26 s). From CI in America
   to the test copy's database in Mumbai that is the usual 2 s; at 30 ms a trip it would be about 0.4 s. Option: two or three trips fewer.
