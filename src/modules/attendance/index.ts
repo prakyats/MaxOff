@@ -65,6 +65,7 @@ export {
   type TodayPerson,
   type TodaySummary,
   pendingSince,
+  pendingWas,
   splitAsks,
   type UnansweredAsk,
 } from "./domain/review";

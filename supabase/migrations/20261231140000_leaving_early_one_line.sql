@@ -220,7 +220,13 @@ AS $function$
          tc.to_decide,
          (select count(*) from public.notifications n where n.read_at is null)::integer,
          case when (select app.has_permission('attendance.decide')) then
-           (select count(*) from public.attendance_days d where d.state = 'pending_review')::integer
+           -- v5.1.3: a waiting day with an ask whose day is over is one line, counted with the asks. This way round,
+           -- because the app reads the asks only when their count says there is one.
+           (select count(*) from public.attendance_days d
+            where d.state = 'pending_review'
+              and not exists (select 1 from public.early_leave_requests e
+                              where e.day_id = d.id and e.state in ('waiting', 'left_unanswered')
+                                and app.early_leave_over(e.id)))::integer
          end,
          case when (select app.has_permission('attendance.decide')) then
            -- v2.0.1: a waiting split day (two halves sharing a pair_id) is one request.
@@ -235,11 +241,8 @@ AS $function$
            (select count(*) from public.expense_claims c where c.state = 'submitted')::integer
          end,
          case when (select app.has_permission('attendance.decide')) then
-           -- v5.1.3: one whose day is over and still waits is that day's own line: counted once, there.
            (select count(*) from public.early_leave_requests e
-            join public.attendance_days a on a.id = e.day_id
-            where e.state in ('waiting', 'left_unanswered')
-              and not (a.state = 'pending_review' and app.early_leave_over(e.id)))::integer
+            where e.state in ('waiting', 'left_unanswered'))::integer
          else 0
          end
   from (values (1)) as one (x)

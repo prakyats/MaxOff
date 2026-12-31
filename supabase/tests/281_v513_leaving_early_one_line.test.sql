@@ -142,13 +142,13 @@ select pg_temp.as_system();
 
 -- 4. Counted once -------------------------------------------------------------------------------------
 select pg_temp.as_member('owner');
-select is(pg_temp.badge(), '2 + 0', 'two waiting days with an ask that is over are two');
+select is(pg_temp.badge(), '0 + 2', 'two waiting days with an ask that is over are two, counted with the asks');
 select pg_temp.as_system();
 select is((select row(w ->> 'attendance', w ->> 'early_leave')::text from app.decisions_waiting(pg_temp.fx('org')) w), '(2,0)',
   'the same in the one count of what waits');
 select pg_temp.at('2025-03-03 17:00');
 select pg_temp.as_member('owner');
-select is(pg_temp.badge(), '2 + 1', 'one that still waits counts beside its day: two decisions');
+select is(pg_temp.badge(), '1 + 2', 'one that still waits counts beside its day: two decisions');
 select pg_temp.as_member('admin');
 select is((select row(pending_days, pending_early_leaves)::text from public.session_bundle()), '(,0)', 'an Admin: nothing');
 select pg_temp.as_system();

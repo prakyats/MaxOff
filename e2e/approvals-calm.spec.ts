@@ -874,3 +874,43 @@ test("leaving early: the alert's link lands on the day's line, and Stay is refus
   await expect(page.getByText("Approved Chitra")).toBeVisible();
   await expect.poll(() => askOf(own!.id), { timeout: 15_000 }).toBe("approved");
 });
+
+test("leaving early: approved on Today, its line gone from the list before the send, is settled all the same", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  await askedOn("bhavin", 11, { left: true });
+  // Half-day leave approved, started after lunch: nobody chose anything that day, and it is no absence.
+  const half = await askedOn("anika", 12, { approved: true });
+  await serviceUpdate(`attendance_days?id=eq.${half}`, {
+    submitted_choice: null,
+    proposed_by_system: true,
+    final_status: "half_day",
+  });
+  const line = await askedOn("chitra", 10);
+  await openToday(page, info);
+  await approvalRow(page, "Anika").locator('[data-slot="approval-row-open"]').click();
+  const sheet = reviewSheet(page);
+  await expect(sheet).toContainText(/The day was\s*Half day/);
+  await expect(sheet).not.toContainText("proposed");
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+
+  // Bhavin's goes out first, and the list is read again: by then Chitra has a second day, one row for both.
+  await approvalRow(page, "Bhavin").getByRole("button", { name: "Approve" }).click();
+  await page.waitForTimeout(2_500);
+  await approvalRow(page, "Chitra").getByRole("button", { name: "Approve" }).click();
+  await serviceInsert("attendance_days", {
+    member_id: ids.chitra,
+    work_date: addISTDays(today, -9),
+    state: "pending_review",
+    submitted_choice: "present",
+    submitted_at: at(-9, "09:50"),
+    started_at: at(-9, "09:50"),
+  });
+  await expect(approvalRow(page, "Chitra")).toContainText("2 days to review");
+  expect(await askOf(line), "still in its Undo").toBe("waiting");
+  await expect.poll(() => askOf(line), { timeout: 15_000 }).toBe("approved");
+  expect((await dayRow(line)).state).toBe("approved");
+  await clearApprovals();
+});

@@ -38,7 +38,6 @@ const DAY_COLUMNS =
  * person's end time as it is now, so it is that day's own line. The generated types don't know computed columns.
  */
 const ASK_COLUMNS = "id, reason, requested_at, left_at, early_leave_over" as const;
-const ASK_STATES = ["waiting", "left_unanswered"];
 type AskRow = {
   id: string;
   reason: string;
@@ -72,8 +71,8 @@ type DayRow = Pick<
   events: { id: number; action: string; reason: string | null }[];
 };
 
-function toPendingDay(row: DayRow, ask?: AskRow): PendingDay {
-  const over = ask?.early_leave_over ? ask : null;
+/** A day's line; `over`: the ask to leave early that is on it, once the day is over. */
+function toPendingDay(row: DayRow, over: AskRow | null = null): PendingDay {
   const submitted = row.events.filter((event) => event.action === "submitted").at(-1);
   return {
     id: over?.id ?? row.id,
@@ -113,61 +112,56 @@ function toPendingDay(row: DayRow, ask?: AskRow): PendingDay {
   };
 }
 
-/**
- * Every day waiting for the Owner, oldest first (PRODUCT "Approvals"), each with an ask to leave early that
- * is part of it by now (v5.1.3): the same one read.
- */
+/** Every day waiting for the Owner, oldest first (PRODUCT "Approvals"); `splitAsks` adds the asks to leave early. */
 export async function listPendingDays(): Promise<PendingDay[]> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("attendance_days")
-    .select(`${DAY_COLUMNS}, asks:early_leave_requests!day_id(${ASK_COLUMNS})`)
+    .select(DAY_COLUMNS)
     .eq("state", "pending_review")
-    .in("asks.state", ASK_STATES)
     .order("work_date", { ascending: true })
     .order("id", { referencedTable: "attendance_events", ascending: true })
     .limit(PENDING_LIMIT);
   if (error) throw error;
-  const rows = data as unknown as (DayRow & { asks: AskRow[] })[];
-  return sortPending(rows.map((row) => toPendingDay(row, row.asks[0])));
+  return sortPending(data.map((row) => toPendingDay(row)));
 }
 
 /**
- * The asks to leave early that nobody answered, oldest first, for the Owner's Approvals and Today: those still
- * waiting, and those whose day is over but was approved before they asked, so no waiting day carries them
- * (`splitAsks`; one whose day still waits comes with it, `listPendingDays`). RLS: the Owner reads them through
- * `attendance.view_all` (a member reads only their own, and never sees this list).
+ * The asks to leave early that nobody answered, oldest first, for the Owner's Approvals and Today: who is waiting
+ * now, and each one whose day is over, with that day as its line (v5.1.3), whether the day itself still waits or was
+ * decided before they asked. RLS: the Owner reads them through `attendance.view_all` (a member reads only their own,
+ * and never sees this list).
  */
 export async function listEarlyLeaveRequests(): Promise<UnansweredAsk[]> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("early_leave_requests")
     .select(`${ASK_COLUMNS}, day:attendance_days!day_id(state, ${DAY_COLUMNS})`)
-    .in("state", ASK_STATES)
+    .in("state", ["waiting", "left_unanswered"])
     .order("requested_at", { ascending: true })
     .order("id", { referencedTable: "day.attendance_events", ascending: true })
-    .limit(200);
+    .limit(PENDING_LIMIT);
   if (error) throw error;
   const rows = data as unknown as (AskRow & { day: (DayRow & { state: string }) | null })[];
   return rows.flatMap((row): UnansweredAsk[] => {
     if (!row.day) return [];
-    const day = toPendingDay(row.day, row);
-    if (!row.early_leave_over) {
-      return [
-        {
-          waiting: {
-            id: row.id,
-            memberId: day.memberId,
-            memberName: day.memberName,
-            memberAvatarFileId: day.memberAvatarFileId ?? null,
-            workDate: day.workDate,
-            reason: row.reason,
-            requestedAt: row.requested_at,
-          },
-        },
-      ];
+    const day = toPendingDay(row.day, row.early_leave_over ? row : null);
+    if (row.early_leave_over) {
+      return [{ day: row.day.state === "pending_review" ? day : { ...day, decided: true } }];
     }
-    return row.day.state === "pending_review" ? [] : [{ day: { ...day, decided: true } }];
+    return [
+      {
+        waiting: {
+          id: row.id,
+          memberId: day.memberId,
+          memberName: day.memberName,
+          memberAvatarFileId: day.memberAvatarFileId ?? null,
+          workDate: day.workDate,
+          reason: row.reason,
+          requestedAt: row.requested_at,
+        },
+      },
+    ];
   });
 }
 

@@ -18,6 +18,7 @@ import {
   sortPending,
   dayIdOf,
   pendingSince,
+  pendingWas,
   splitAsks,
   isRoutineDay,
   mayHaveRoutineDays,
@@ -865,7 +866,9 @@ describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 202
     expect(row([plain, { ...plain, id: "d-3" }])).toBe("2 days present");
   });
 
-  it("splits what nobody answered: who waits now, and the days with their asks", () => {
+  it("splits what nobody answered: who waits now, and a line a day with its ask", () => {
+    const plain = { ...DAY, id: "d-1", asked: null };
+    const other = { ...plain, id: "d-2", workDate: "2026-12-29" };
     const before = {
       ...DAY,
       id: "r-0",
@@ -873,14 +876,42 @@ describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 202
       decided: true,
       asked: { ...DAY.asked!, dayId: "d-0" },
     };
-    const split = splitAsks(
-      [DAY],
-      [{ waiting }, { day: before }, { day: { ...DAY, decided: true } }],
-    );
+    const split = splitAsks([other, plain], [{ waiting }, { day: before }, { day: DAY }]);
     expect(split.waiting).toEqual([waiting]);
-    // The oldest first; a day that waits itself is there once, as itself.
-    expect(split.days).toEqual([before, DAY]);
-    expect(split.days[1]?.decided).toBeUndefined();
+    // The oldest first; a waiting day with an ask on it is the ask's line, once, however the day was read.
+    expect(split.days).toEqual([before, other, DAY]);
+    // One the list of days didn't bring has its line all the same.
+    expect(splitAsks([], [{ day: DAY }]).days).toEqual([DAY]);
+    expect(splitAsks([plain], []).days).toEqual([plain]);
+  });
+
+  it("keeps Absent (proposed) on an absence MaxOff proposed", () => {
+    const absent: PendingDay = {
+      ...DAY,
+      submittedChoice: null,
+      finalStatus: "absent",
+      proposedBySystem: true,
+      startedAt: iso("14:05"),
+    };
+    expect(pendingShort(absent, "2026-12-31")).toBe("Absent (proposed) · Wed 30");
+    expect(pendingDetail(absent, "2026-12-31")).toBe("Absent (proposed) · Wed 30, started 2:05 pm");
+    expect(pendingTimes(absent).map(({ label }) => label)).toContain("Asked to leave");
+    const [row] = pendingDayRows([absent, { ...absent, id: "r-9" }]);
+    expect(row?.kind === "person" && row.person.label).toBe("2 days proposed absent");
+  });
+
+  it("says what a day was that was decided before: never what was proposed or chosen", () => {
+    // Half-day leave approved, started after lunch: nobody chose anything, and nothing is proposed.
+    const half: PendingDay = {
+      ...DAY,
+      submittedChoice: null,
+      proposedBySystem: true,
+      finalStatus: "half_day",
+      decided: true,
+    };
+    expect(pendingWas(half)).toEqual({ label: "The day was", value: "Half day" });
+    expect(pendingShort(half, "2026-12-31")).toBe("Leaving early · Wed 30");
+    expect(pendingWas(DAY)).toEqual({ label: "Kabir Shah chose", value: "Present" });
   });
 
   it("on a day decided before, waits since the ask, and has no Clear Late: that comes before the decision", () => {

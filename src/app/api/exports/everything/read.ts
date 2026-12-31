@@ -13,6 +13,7 @@ import {
   listEarlyLeaveRequests,
   listPendingDays,
   pendingSince,
+  pendingWas,
   splitAsks,
   listPendingNotes,
   monthOf as attendanceMonthOf,
@@ -114,7 +115,7 @@ export async function readEverything(input: unknown): Promise<EverythingExport> 
     ...attendance.days.map((day) => ({
       kind: "day" as const,
       who: day.memberName,
-      what: `${formatIST(istDayStart(day.workDate), "EEE d MMM")}${day.proposedBySystem ? " · absence proposed" : ""}${day.asked ? ` · leaving early: ${day.asked.reason}` : ""}`,
+      what: `${formatIST(istDayStart(day.workDate), "EEE d MMM")}${day.decided ? ` · ${pendingWas(day).value.toLowerCase()}` : day.proposedBySystem ? " · absence proposed" : ""}${day.asked ? ` · leaving early: ${day.asked.reason}` : ""}`,
       since: pendingSince(day),
     })),
     ...attendance.waiting.map((request) => ({
