@@ -14,6 +14,7 @@ import { formatShortDay, formatTime } from "@/core/time";
 
 /** A day waiting for the Owner (`pending_review`), as the Attendance group shows it. */
 export type PendingDay = {
+  /** The line's own: the day's id, or the ask's on a day decided before (`decided`). */
   id: string;
   memberId: string;
   memberName: string;
@@ -40,8 +41,11 @@ export type PendingDay = {
   note: string | null;
   /** v5.1.3: they asked to leave early, nobody answered, and that day is over: part of the day now. */
   asked?: AskedToLeave | null;
-  /** v5.1.3: the day itself was decided before; only the ask waits, and Approve answers that alone. */
-  decided?: boolean;
+  /**
+   * v5.1.3: the day itself was decided before; only the ask waits, and Approve answers that alone. The line has
+   * the ask's id: the same day may have been approved on this very screen, a line of its own then.
+   */
+  decided?: { dayId: string };
   submittedAt: string | null;
   /**
    * The row's last change: for the 23:59 job's proposed absence (no `submittedAt`), when the job
@@ -71,8 +75,21 @@ export type PhoneTry = {
 };
 
 /** The Owner may clear this Late (`attendance_clear_late`): the one decision that comes before Approve. */
-export function canClearLate(day: Pick<PendingDay, "lateMinutes" | "phoneTry">): boolean {
-  return Boolean(day.lateMinutes && day.phoneTry?.inTime);
+export function canClearLate(
+  day: Pick<PendingDay, "lateMinutes" | "phoneTry" | "decided">,
+): boolean {
+  return Boolean(day.lateMinutes && day.phoneTry?.inTime && !day.decided);
+}
+
+/** The attendance day behind a line. */
+export const dayIdOf = (day: Pick<PendingDay, "id" | "decided">): string =>
+  day.decided?.dayId ?? day.id;
+
+/** Since when a line waits for the Owner: the day's own sending, or the ask on a day decided before. */
+export function pendingSince(
+  day: Pick<PendingDay, "submittedAt" | "updatedAt" | "asked" | "decided">,
+): string {
+  return (day.decided ? day.asked?.at : null) ?? day.submittedAt ?? day.updatedAt;
 }
 
 /** The day as it stands once its Late is cleared, for the row until the list is read again. */
@@ -302,7 +319,7 @@ export function splitAsks(
     waiting: asks.flatMap((ask) => ("waiting" in ask ? [ask.waiting] : [])),
     days: sortPending([
       ...days,
-      ...asks.flatMap((ask) => ("day" in ask && !here.has(ask.day.id) ? [ask.day] : [])),
+      ...asks.flatMap((ask) => ("day" in ask && !here.has(dayIdOf(ask.day)) ? [ask.day] : [])),
     ]),
   };
 }

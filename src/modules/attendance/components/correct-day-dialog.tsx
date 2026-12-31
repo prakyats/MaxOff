@@ -46,6 +46,8 @@ import { displayName } from "@/core/lib/display-name";
 
 export type CorrectTarget = {
   dayId: string;
+  /** v5.1.3: corrected from the line of an ask to leave early, which is settled with the day. */
+  askId?: string | undefined;
   memberName: string;
   workDate: string;
   /** What the day is now (or was chosen), to start the select from; a split day starts as one. */
@@ -85,7 +87,7 @@ const COMP_HALF_OPTIONS: readonly { value: Half; label: string }[] = [
  * v2.0.1 (WORKFLOWS §2 "Settled in v2.0.1"): **Half day** asks which half was off and offers
  * **Use ½ comp leave** for it; **Full day: ½ comp + ½ leave** asks which half is comp (the other
  * is ordinary leave). Both draw ½ credit; `correctDaySchema` maps them to `attendance_decide`'s
- * `half` / `comp_half`. An ask to leave early on a day that is over is settled with it (v5.1.3).
+ * `half` / `comp_half`. From the line of an ask to leave early (`askId`) it settles that too.
  */
 export function CorrectDayDialog({
   target,
@@ -141,6 +143,7 @@ function CorrectForm({
       // An empty choice goes to the schema, which answers with the field's own message.
       const result = await correctDay({
         dayId: target.dayId,
+        askId: target.askId ?? null,
         status: status as CorrectChoice,
         half: status === "half_day" || status === SPLIT_DAY ? half : null,
         comp: status === "half_day" && halfComp && !halfComps.disabled,

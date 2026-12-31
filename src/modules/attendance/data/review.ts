@@ -166,7 +166,9 @@ export async function listEarlyLeaveRequests(): Promise<UnansweredAsk[]> {
         },
       ];
     }
-    return row.day.state === "pending_review" ? [] : [{ day: { ...day, decided: true } }];
+    return row.day.state === "pending_review"
+      ? []
+      : [{ day: { ...day, id: row.id, decided: { dayId: day.id } } }];
   });
 }
 
@@ -242,6 +244,32 @@ export async function rpcCorrectDay(
       reason,
       ...(halves.half ? { half: halves.half } : {}),
       ...(halves.compHalf ? { comp_half: halves.compHalf } : {}),
+    });
+    if (error) throw error;
+  });
+}
+
+/**
+ * An ask to leave early on a day that is over, settled from its line (`early_leave_settle()`): approved, or
+ * corrected to what the day was. Its day goes with it when that still waits.
+ */
+export async function rpcSettleEarlyLeave(
+  requestId: string,
+  correct?: {
+    status: DayStatus;
+    reason: string;
+    half: "morning" | "afternoon" | null;
+    compHalf: "morning" | "afternoon" | null;
+  },
+): Promise<void> {
+  const supabase = await createServerSupabase();
+  await withDeadlockRetry(async () => {
+    const { error } = await supabase.rpc("early_leave_settle", {
+      request_id: requestId,
+      decision: correct ? "correct" : "approve",
+      ...(correct ? { status: correct.status, reason: correct.reason } : {}),
+      ...(correct?.half ? { half: correct.half } : {}),
+      ...(correct?.compHalf ? { comp_half: correct.compHalf } : {}),
     });
     if (error) throw error;
   });

@@ -91,7 +91,8 @@ const WAITING_KINDS: readonly {
     short: "Leaving early",
     label: "Leaving early",
     meaning: "Requests to leave early that were never answered.",
-    href: () => "/approvals",
+    // On their days' lines in Attendance (v5.1.3), which folds.
+    href: () => "/approvals?all=attendance",
   },
   {
     key: "extraWork",

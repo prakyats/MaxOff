@@ -2,16 +2,15 @@
 -- the day is already done for stay and approve?"; WORKFLOWS §1 "Once the day is over").
 --
 -- An ask to leave early waits for an answer only until that person's day ends. From then on it is a fact of
--- that day, on the day's one line in Attendance, and one decision settles both.
+-- that day, on one line in Attendance that says "Leaving early", and one decision there settles both. It is
+-- only ever settled from a place that shows it: attendance_decide() is as it was and never touches an ask.
 --
 --   app.early_leave_over(request)          whether its day is over: an earlier IST date, or today at or past the
 --                                          person's end time as it is now (a shoot, Stay until), or they left
 --                                          without an answer
 --   public.early_leave_over(row)           the same as a computed column, for the lists
---   app.early_leave_settle(...)            the one writer of approved and corrected, with the day's end, its
---                                          event and the message
---   attendance_decide()                    settles the day's ask with the day, once that day is over
---   early_leave_decide()                   Stay is refused once the day is over; Correct goes through the day
+--   public.early_leave_settle(...)         the line's Approve and Correct…: the ask, and its day if that waits
+--   early_leave_decide()                   Stay is refused once the day is over; the message says what is so then
 --   session_bundle(), decisions_waiting()  a waiting day with such an ask is one
 --
 -- Expand-only: no table, column or row is touched, and every function keeps its name, arguments and result, so
@@ -56,61 +55,13 @@ comment on function public.early_leave_over(public.early_leave_requests) is
 revoke all on function public.early_leave_over(public.early_leave_requests) from public, anon;
 grant execute on function public.early_leave_over(public.early_leave_requests) to authenticated, service_role;
 
--- Internal: the caller holds the member's leave: lock and the day's row, and has checked who decides.
-create function app.early_leave_settle(p_request uuid, p_state text, p_caller uuid, p_reason text)
-returns void
+create or replace function public.early_leave_decide(
+  request_id uuid, decision text, status public.day_status default null, reason text default null)
+returns text
 language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  v_req public.early_leave_requests;
-  v_day public.attendance_days;
-  v_role public.member_role;
-  v_over boolean;
-begin
-  select e.* into v_req from public.early_leave_requests e where e.id = p_request for update;
-  select d.* into v_day from public.attendance_days d where d.id = v_req.day_id for update;
-  v_over := app.early_leave_over(v_req.id);
-
-  -- Approved: a day with no end recorded ends at the time they asked. An end that is there is never touched.
-  if p_state = 'approved' and v_req.state = 'waiting' and v_day.ended_at is null then
-    perform set_config('app.audit_override', jsonb_build_object(
-      'action', 'ended', 'meta', jsonb_build_object('early_leave_request_id', v_req.id))::text, true);
-    update public.attendance_days set ended_at = v_req.requested_at, end_not_recorded = false where id = v_day.id;
-    perform app.attendance_event(v_day.id, 'ended', null, null, 'Left early, approved', p_caller);
-    v_day.ended_at := v_req.requested_at;
-  end if;
-
-  perform set_config('app.audit_override', jsonb_build_object('action', p_state)::text, true);
-  update public.early_leave_requests
-  set state = p_state, decided_by = p_caller, decided_at = app.now(), decision_reason = p_reason
-  where id = v_req.id;
-
-  -- WORKFLOWS §9: the person, never email (a correction is attendance_decide's own message).
-  if p_state = 'approved' then
-    select m.role into v_role from public.members m where m.id = v_req.member_id;
-    perform app.notify(array[v_req.member_id], 'early_leave_decided',
-      case when v_over then 'Your early leave was approved' else 'You can leave: early leave approved' end,
-      case when v_req.state = 'left_unanswered' then format('You left at %s.', app.ist_time(v_req.left_at))
-           else format('Your day ended at %s.', app.ist_time(v_day.ended_at)) end,
-      case when v_role = 'admin' then '/today' else '/my-day' end,
-      'early_leave_requests', v_req.id, jsonb_build_object('request_id', v_req.id, 'decision', p_state), p_caller);
-  end if;
-end;
-$$;
-comment on function app.early_leave_settle(uuid, text, uuid, text) is
-  'v5.1.3, internal: an ask to leave early approved or corrected: the day''s end when none is recorded, its event, the '
-  'audit and the person''s message. The caller holds the member''s leave: lock and has checked attendance.decide.';
-revoke all on function app.early_leave_settle(uuid, text, uuid, text) from public, anon, authenticated;
-grant execute on function app.early_leave_settle(uuid, text, uuid, text) to service_role;
-
-CREATE OR REPLACE FUNCTION public.early_leave_decide(request_id uuid, decision text, status day_status DEFAULT NULL::day_status, reason text DEFAULT NULL::text)
- RETURNS text
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
 declare
   v_caller uuid;
   v_org uuid;
@@ -120,6 +71,9 @@ declare
   v_role public.member_role;
   v_reason text := app.clean_reason(reason);
   v_hours record;
+  v_title text;
+  v_body text;
+  v_state text;
 begin
   select r.caller_id, r.org_id into v_caller, v_org from app.attendance_require_decider() r;
   if decision is null or decision not in ('approve', 'stay', 'correct') then
@@ -136,24 +90,39 @@ begin
   select d.* into v_day from public.attendance_days d where d.id = v_req.day_id for update;
   select m.role into v_role from public.members m where m.id = v_member;
 
-  if decision = 'approve' and v_req.state in ('waiting', 'left_unanswered') then
+  if decision = 'approve' and v_req.state = 'waiting' then
     -- Approve ends the day at the time they asked: the real tap, whenever the Owner answers.
-    perform app.early_leave_settle(v_req.id, 'approved', v_caller, v_reason);
-    return 'approved';
+    if v_day.ended_at is null then
+      perform set_config('app.audit_override', jsonb_build_object(
+        'action', 'ended', 'meta', jsonb_build_object('early_leave_request_id', v_req.id))::text, true);
+      update public.attendance_days set ended_at = v_req.requested_at, end_not_recorded = false where id = v_day.id;
+      perform app.attendance_event(v_day.id, 'ended', null, null, 'Left early, approved', v_caller);
+    end if;
+    v_state := 'approved';
+    -- v5.1.3: nobody can leave any more once the day is over. An end recorded since is the one it says.
+    v_title := case when app.early_leave_over(v_req.id) then 'Your early leave was approved'
+                    else 'You can leave: early leave approved' end;
+    v_body := format('Your day ended at %s.', app.ist_time(coalesce(v_day.ended_at, v_req.requested_at)));
+  elsif decision = 'approve' and v_req.state = 'left_unanswered' then
+    v_state := 'approved';
+    v_title := 'Your early leave was approved';
+    v_body := format('You left at %s.', app.ist_time(v_req.left_at));
   elsif decision = 'stay' and v_req.state = 'waiting' then
     -- v5.1.3: nobody can stay on a day that is over (a page left open).
     if app.early_leave_over(v_req.id) then
       perform app.fail('INVALID_STATE', 'Their day is already over. Approve it or correct the day.');
     end if;
     select h.* into v_hours from app.attendance_hours(v_member, v_day.work_date) h;
-  elsif decision = 'correct' and v_req.state in ('waiting', 'left_unanswered') and app.early_leave_over(v_req.id) then
+    v_state := 'stay';
+    v_title := format('Please stay until %s', app.ist_time(v_hours.end_at));
+    v_body := coalesce(v_reason, 'You''ll be reminded at your end time.');
+  elsif decision = 'correct' and v_req.state = 'left_unanswered' then
     if status is null or v_reason is null then
       perform app.fail('VALIDATION', 'Choose what the day should be and give a reason.');
     end if;
-    -- A correction beside the original (invariant 7): the day's start and end stay as tapped. It
-    -- settles the ask as well.
+    -- A correction beside the original (invariant 7): the day's start and end stay as tapped.
     perform public.attendance_decide(v_day.id, 'correct', status, v_reason);
-    return 'corrected';
+    v_state := 'corrected';
   else
     perform app.fail('INVALID_STATE', case v_req.state
       when 'waiting' then 'Approve or ask them to stay.'
@@ -161,321 +130,91 @@ begin
       else 'This request has already been answered.' end);
   end if;
 
-  perform set_config('app.audit_override', jsonb_build_object('action', 'stay')::text, true);
+  perform set_config('app.audit_override', jsonb_build_object('action', v_state)::text, true);
   update public.early_leave_requests
-  set state = 'stay', decided_by = v_caller, decided_at = app.now(), decision_reason = v_reason
+  set state = v_state, decided_by = v_caller, decided_at = app.now(), decision_reason = v_reason
   where id = v_req.id;
 
-  -- WORKFLOWS §9: the person, never email.
-  perform app.notify(array[v_member], 'early_leave_decided',
-    format('Please stay until %s', app.ist_time(v_hours.end_at)),
-    coalesce(v_reason, 'You''ll be reminded at your end time.'),
-    case when v_role = 'admin' then '/today' else '/my-day' end,
-    'early_leave_requests', v_req.id, jsonb_build_object('request_id', v_req.id, 'decision', 'stay'), v_caller);
-  return 'stay';
+  -- WORKFLOWS §9: the person, never email (a correction is attendance_decide's own row).
+  if v_title is not null then
+    perform app.notify(array[v_member], 'early_leave_decided', v_title, v_body,
+      case when v_role = 'admin' then '/today' else '/my-day' end,
+      'early_leave_requests', v_req.id, jsonb_build_object('request_id', v_req.id, 'decision', v_state), v_caller);
+  end if;
+  return v_state;
 end;
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION public.attendance_decide(day_id uuid, decision text, status day_status DEFAULT NULL::day_status, reason text DEFAULT NULL::text, half text DEFAULT NULL::text, comp_half text DEFAULT NULL::text)
- RETURNS attendance_state
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create function public.early_leave_settle(
+  request_id uuid, decision text, status public.day_status default null, reason text default null,
+  half text default null, comp_half text default null)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
 declare
   v_caller uuid;
   v_org uuid;
-  v_reason text := app.clean_reason(reason);
   v_member uuid;
+  v_req public.early_leave_requests;
   v_day public.attendance_days;
-  v_req public.leave_requests;
-  v_to public.day_status;
-  v_link uuid;
-  v_worked boolean := false;
-  v_state public.attendance_state;
-  v_second uuid;
-  v_split boolean := false;
-  v_matches boolean;
-  v_pair uuid;
-  v_other uuid;
-  v_old public.leave_requests;
-  v_ask uuid;
+  v_reason text := app.clean_reason(reason);
+  v_told uuid[];
 begin
   select r.caller_id, r.org_id into v_caller, v_org from app.attendance_require_decider() r;
-
   if decision is null or decision not in ('approve', 'correct') then
     perform app.fail('VALIDATION', 'The decision is approve or correct.');
   end if;
-
-  -- 2.4: whose day it is (no lock), then that person's leave: lock, then the rows.
-  select d.member_id into v_member
-  from public.attendance_days d
-  join public.members m on m.id = d.member_id and m.org_id = v_org
-  where d.id = day_id;
+  select e.member_id into v_member from public.early_leave_requests e
+  where e.id = early_leave_settle.request_id and e.org_id = v_org;
   if v_member is null then
-    perform app.fail('NOT_FOUND', 'This attendance day does not exist.');
+    perform app.fail('NOT_FOUND', 'That request doesn''t exist.');
   end if;
+  -- The leave: lock first, like every writer of a member's days (DATA-MODEL §3).
   perform pg_advisory_xact_lock(hashtext('leave:' || v_member::text));
-
-  select d.* into v_day from public.attendance_days d where d.id = day_id for update;
-
-  if v_day.leave_request_id is not null then
-    select r.* into v_req from public.leave_requests r where r.id = v_day.leave_request_id for update;
+  select e.* into v_req from public.early_leave_requests e where e.id = early_leave_settle.request_id for update;
+  select d.* into v_day from public.attendance_days d where d.id = v_req.day_id for update;
+  if v_req.state not in ('waiting', 'left_unanswered') then
+    perform app.fail('INVALID_STATE', 'This request has already been answered.');
   end if;
-
-  -- v5.1.3: an ask to leave early whose day is over is part of that day, and one decision settles both.
-  -- Read before the day changes (a correction can move its end time); one that still waits stays as it is.
-  select e.id into v_ask from public.early_leave_requests e
-  where e.day_id = v_day.id and e.state in ('waiting', 'left_unanswered') and app.early_leave_over(e.id)
-  order by e.requested_at limit 1;
+  if not app.early_leave_over(v_req.id) then
+    perform app.fail('INVALID_STATE', 'Their day isn''t over yet. Approve it or ask them to stay.');
+  end if;
 
   if decision = 'approve' then
-    if v_day.state <> 'pending_review' then
-      perform app.fail('INVALID_STATE', 'Only a day awaiting review can be approved.');
+    if v_day.state = 'pending_review' then
+      v_told := array(select n.id from public.notifications n
+                      where n.entity = 'attendance_days' and n.entity_id = v_day.id);
+      perform public.attendance_decide(v_day.id, 'approve');
+      -- They hear it once, and the ask's own message says more. The day's, written a moment ago in this very
+      -- transaction, was never anybody's to read: it goes, with its push that was never sent.
+      delete from public.notifications n
+      where n.entity = 'attendance_days' and n.entity_id = v_day.id and n.kind = 'attendance_decided'
+        and n.id <> all (v_told);
     end if;
-    v_to := coalesce(v_day.submitted_choice::text::public.day_status, v_day.final_status);
-    if v_to is null then
-      perform app.fail('INVALID_STATE', 'This day has nothing to approve.');
-    end if;
-    v_link := v_day.leave_request_id;
-    v_worked := coalesce(
-      v_day.submitted_choice = 'present' and v_req.id is not null and v_req.state = 'approved'
-      and v_day.work_date between v_req.start_date and v_req.end_date, false);
-    if v_req.id is not null and v_req.state = 'submitted' then
-      -- The gate's leave request is decided with the day (WORKFLOWS §2).
-      perform set_config('app.audit_override', jsonb_build_object(
-        'action', 'approved', 'meta', jsonb_build_object('via', 'attendance', 'reason', v_reason))::text, true);
-      update public.leave_requests
-      set state = 'approved', decided_by = v_caller, decided_at = now(), decision_reason = v_reason
-      where id = v_req.id;
-    end if;
-    v_state := 'approved';
-    perform set_config('app.audit_override', jsonb_build_object(
-      'action', 'approved',
-      'meta', jsonb_build_object('status', v_to, 'reason', v_reason, 'worked_on_leave', v_worked))::text, true);
-    update public.attendance_days
-    set state = 'approved', final_status = v_to, decided_by = v_caller, decided_at = now(),
-        decision_reason = v_reason, worked_on_leave = v_worked, leave_request_id = v_link
-    where id = v_day.id;
-    perform app.attendance_event(v_day.id, 'approved', v_day.final_status, v_to, v_reason, v_caller);
-  else
-    if status is null then
-      perform app.fail('VALIDATION', 'Choose the status the day should have.');
-    end if;
-    if v_reason is null then
-      perform app.fail('REASON_REQUIRED', 'A correction needs a reason.');
-    end if;
-    v_to := status;
-    v_link := v_day.leave_request_id;
-    v_second := v_day.second_leave_request_id;
-    -- v2.0.1: which half is off (a half day), and which half is comp: with Half day it must be the
-    -- same half (a ½ comp day); with Leave it makes a split day (½ comp + ½ leave).
-    if half is not null and half not in ('morning', 'afternoon') then
-      perform app.fail('VALIDATION', 'Choose Morning or Afternoon.');
-    end if;
-    if comp_half is not null and comp_half not in ('morning', 'afternoon') then
-      perform app.fail('VALIDATION', 'Choose which half is comp leave: Morning or Afternoon.');
-    end if;
-    if half is not null and v_to <> 'half_day' then
-      perform app.fail('VALIDATION', 'Morning or Afternoon is only for a half day.');
-    end if;
-    if comp_half is not null and v_to not in ('half_day', 'leave') then
-      perform app.fail('VALIDATION', 'A comp half is for a half day or a split day.');
-    end if;
-    if comp_half is not null and v_to = 'half_day' and comp_half is distinct from half then
-      perform app.fail('VALIDATION', 'A ½ comp day is comp leave in the half that is off.');
-    end if;
-    v_split := comp_half is not null and v_to = 'leave';
-
-    if v_req.id is not null and v_req.state = 'submitted' then
-      -- v2.0.1: a split day is never the gate's request approved as it stands.
-      if v_req.type::text = v_to::text and not v_split then
-        perform set_config('app.audit_override', jsonb_build_object(
-          'action', 'approved', 'meta', jsonb_build_object('via', 'attendance', 'reason', v_reason))::text, true);
-        update public.leave_requests
-        set state = 'approved', decided_by = v_caller, decided_at = now(), decision_reason = v_reason
-        where id = v_req.id;
-        v_req.state := 'approved';
-      else
-        perform set_config('app.audit_override', jsonb_build_object(
-          'action', 'rejected', 'meta', jsonb_build_object('via', 'attendance', 'reason', v_reason))::text, true);
-        update public.leave_requests
-        set state = 'rejected', decided_by = v_caller, decided_at = now(), decision_reason = v_reason
-        where id = v_req.id;
-        v_req.state := 'rejected';
-        v_link := null;
-      end if;
-    end if;
-
-    -- The linked approved request already says what the Owner chose (for a half day: the same
-    -- half, and comp or not), so nothing new is made.
-    v_matches := v_req.id is not null and v_req.state = 'approved' and v_req.type::text = v_to::text
-                 and v_day.work_date between v_req.start_date and v_req.end_date
-                 and not v_split
-                 -- A split day never "matches": its halves are replaced by what the Owner chose.
-                 and v_day.second_leave_request_id is null
-                 and (v_to <> 'half_day'
-                      or ((half is null or v_req.half is not distinct from half)
-                          and (comp_half is null) = (v_req.credit_days is null)));
-    if v_split
-       or (v_to in ('half_day', 'leave', 'comp_leave') and not v_matches
-           and (v_to = 'half_day' or v_day.second_leave_request_id is not null)) then
-      -- v2.0.1: the Owner's halves replace the day's own: an approved request linked to this day
-      -- and covering only this date is superseded and its comp credit goes back, so correcting a
-      -- day twice never books the date or the credit twice. Leave over several days stays.
-      for v_old in
-        select r.* from public.leave_requests r
-        where r.id in (v_day.leave_request_id, v_day.second_leave_request_id)
-          and r.state = 'approved' and r.start_date = v_day.work_date and r.end_date = v_day.work_date
-        for update
-      loop
-        perform set_config('app.audit_override', jsonb_build_object(
-          'action', 'superseded', 'meta', jsonb_build_object('by_owner', true, 'via', 'correction',
-                                                             'reason', v_reason))::text, true);
-        update public.leave_requests set state = 'superseded' where id = v_old.id;
-        perform app.comp_credit_settle(v_old.id, 'released');
-      end loop;
-    end if;
-    if v_split then
-      -- v2.0.1: a split day, ½ comp + ½ leave: two approved half days, born together (pair_id),
-      -- the comp half drawing ½ credit valid on that date and using it at once.
-      if v_day.is_day_off then
-        perform app.fail('VALIDATION', 'That date is a day off. Comp leave is for a working day.');
-      end if;
-      v_pair := gen_random_uuid();
-      perform set_config('app.audit_override', jsonb_build_object(
-        'action', 'approved',
-        'meta', jsonb_build_object('via', 'correction', 'reason', v_reason, 'comp', true, 'credit_days', 0.5,
-                                   'pair_id', v_pair))::text, true);
-      insert into public.leave_requests (
-        member_id, type, start_date, end_date, reason, state, source, decided_by, decided_at, decision_reason,
-        credit_days, half, pair_id)
-      values (
-        v_day.member_id, 'half_day', v_day.work_date, v_day.work_date, v_reason,
-        'approved', 'owner', v_caller, now(), v_reason, 0.5, comp_half, v_pair)
-      returning id into v_link;
-      if app.comp_credit_draw(v_day.member_id, v_link, v_day.work_date, 0.5) > 0 then
-        perform app.fail('VALIDATION', 'Comp leave needs an earned credit valid on that date. Grant one first from their Leave tab.');
-      end if;
-      perform app.comp_credit_settle(v_link, 'used');
-      perform set_config('app.audit_override', jsonb_build_object(
-        'action', 'approved', 'meta', jsonb_build_object('via', 'correction', 'reason', v_reason, 'pair_id', v_pair))::text, true);
-      insert into public.leave_requests (
-        member_id, type, start_date, end_date, reason, state, source, decided_by, decided_at, decision_reason,
-        half, pair_id)
-      values (
-        v_day.member_id, 'half_day', v_day.work_date, v_day.work_date, v_reason,
-        'approved', 'owner', v_caller, now(), v_reason,
-        case comp_half when 'morning' then 'afternoon' else 'morning' end, v_pair)
-      returning id into v_other;
-      -- The morning's request is the day's first link, the afternoon's the second.
-      if comp_half = 'morning' then
-        v_second := v_other;
-      else
-        v_second := v_link;
-        v_link := v_other;
-      end if;
-    elsif v_to = 'half_day' and not v_matches then
-      -- v2.0.1: the half (and a ½ comp) is part of the Owner's choice.
-      if comp_half is not null and v_day.is_day_off then
-        perform app.fail('VALIDATION', 'That date is a day off. Comp leave is for a working day.');
-      end if;
-      perform set_config('app.audit_override', jsonb_build_object(
-        'action', 'approved',
-        'meta', jsonb_build_object('via', 'correction', 'reason', v_reason)
-                || case when comp_half is not null then jsonb_build_object('comp', true, 'credit_days', 0.5)
-                        else '{}'::jsonb end)::text, true);
-      insert into public.leave_requests (
-        member_id, type, start_date, end_date, reason, state, source, decided_by, decided_at, decision_reason,
-        credit_days, half)
-      values (
-        v_day.member_id, 'half_day', v_day.work_date, v_day.work_date, v_reason,
-        'approved', 'owner', v_caller, now(), v_reason,
-        case when comp_half is not null then 0.5 end, half)
-      returning id into v_link;
-      if comp_half is not null then
-        if app.comp_credit_draw(v_day.member_id, v_link, v_day.work_date, 0.5) > 0 then
-          perform app.fail('VALIDATION', 'Comp leave needs an earned credit valid on that date. Grant one first from their Leave tab.');
-        end if;
-        perform app.comp_credit_settle(v_link, 'used');
-      end if;
-      v_second := null;
-    elsif v_to in ('leave', 'half_day', 'comp_leave') and not v_matches then
-      -- A leave status with no approved request of that type behind it gets one, born approved,
-      -- so the calendar and availability stay right (WORKFLOWS §1).
-      if v_to = 'comp_leave' then
-        -- 3c review: the Owner's comp leave uses one of the member's credits, like everyone's
-        -- (kickoff 3b decision 16): a full day, drawn oldest first over the credits valid on that
-        -- date and used at once; none, or a day off, refuses the whole correction.
-        if v_day.is_day_off then
-          perform app.fail('VALIDATION', 'That date is a day off. Comp leave is for a working day.');
-        end if;
-        perform set_config('app.audit_override', jsonb_build_object(
-          'action', 'approved',
-          'meta', jsonb_build_object('via', 'correction', 'reason', v_reason, 'comp', true, 'credit_days', 1.0))::text, true);
-        insert into public.leave_requests (
-          member_id, type, start_date, end_date, reason, state, source, decided_by, decided_at, decision_reason, credit_days)
-        values (
-          v_day.member_id, 'comp_leave', v_day.work_date, v_day.work_date, v_reason,
-          'approved', 'owner', v_caller, now(), v_reason, 1.0)
-        returning id into v_link;
-        if app.comp_credit_draw(v_day.member_id, v_link, v_day.work_date, 1.0) > 0 then
-          perform app.fail('VALIDATION', 'Comp leave needs an earned credit valid on that date. Grant one first from their Leave tab.');
-        end if;
-        perform app.comp_credit_settle(v_link, 'used');
-      else
-        perform set_config('app.audit_override', jsonb_build_object(
-          'action', 'approved', 'meta', jsonb_build_object('via', 'correction', 'reason', v_reason))::text, true);
-        insert into public.leave_requests (
-          member_id, type, start_date, end_date, reason, state, source, decided_by, decided_at, decision_reason)
-        values (
-          v_day.member_id, v_to::text::public.leave_type, v_day.work_date, v_day.work_date, v_reason,
-          'approved', 'owner', v_caller, now(), v_reason)
-        returning id into v_link;
-      end if;
-      v_second := null;
-    end if;
-    if v_link is distinct from v_day.leave_request_id and not v_split then
-      v_second := null;
-    end if;
-
-    v_state := 'corrected';
-    perform set_config('app.audit_override', jsonb_build_object(
-      'action', 'corrected',
-      'meta', jsonb_build_object('status', v_to, 'reason', v_reason, 'from_status', v_day.final_status))::text, true);
-    update public.attendance_days
-    set state = 'corrected', final_status = v_to, decided_by = v_caller, decided_at = now(),
-        decision_reason = v_reason, proposed_by_system = false,
-        -- Present on a date covered by the linked approved leave counts as a day worked, exactly
-        -- like an approved "I'm working today" (owner decision 2026-09-26); the leave stays.
-        worked_on_leave = (v_to = 'present' and v_req.id is not null and v_req.state = 'approved'
-                           and v_day.work_date between v_req.start_date and v_req.end_date),
-        leave_request_id = v_link, second_leave_request_id = v_second
-    where id = v_day.id;
-    perform app.attendance_event(v_day.id, 'corrected', v_day.final_status, v_to, v_reason, v_caller);
+    -- The ask alone, as ever: the day's end when none is recorded, its event, the audit and the message.
+    return public.early_leave_decide(v_req.id, 'approve');
   end if;
 
-  if v_ask is not null then
-    perform app.early_leave_settle(v_ask, v_state::text, v_caller, v_reason);
-    -- They hear it once: the day approved with its early leave is that one message.
-    if v_state = 'approved' then
-      return v_state;
-    end if;
+  if status is null or v_reason is null then
+    perform app.fail('VALIDATION', 'Choose what the day should be and give a reason.');
   end if;
-
-  -- WORKFLOWS §9 "Attendance decided / corrected": the member (5.1).
-  perform app.notify(array[v_day.member_id], 'attendance_decided',
-    format('%s: %s %s', app.notify_date(v_day.work_date),
-      case v_state when 'approved' then 'approved as' else 'corrected to' end,
-      case when v_split then 'Full day: ½ comp + ½ leave'
-           when v_to = 'present' then 'Present' when v_to = 'leave' then 'Leave'
-           when v_to = 'half_day' then 'Half day' || coalesce(' (' || half || ' off)', '')
-           when v_to = 'comp_leave' then 'Comp leave' else 'Absent' end),
-    v_reason, '/leave/attendance', 'attendance_days', v_day.id,
-    jsonb_build_object('day_id', v_day.id, 'work_date', v_day.work_date, 'status', v_to));
-  return v_state;
+  -- A correction beside the original (invariant 7), with its own message: start and end stay as tapped.
+  perform public.attendance_decide(v_day.id, 'correct', status, v_reason, half, comp_half);
+  perform set_config('app.audit_override', jsonb_build_object('action', 'corrected')::text, true);
+  update public.early_leave_requests
+  set state = 'corrected', decided_by = v_caller, decided_at = app.now(), decision_reason = v_reason
+  where id = v_req.id;
+  return 'corrected';
 end;
-$function$;
+$$;
+comment on function public.early_leave_settle(uuid, text, public.day_status, text, text, text) is
+  'v5.1.3, attendance.decide: an ask to leave early nobody answered, once its day is over, from the line that shows it. '
+  'approve: the day too if it waits, ended when they asked if no end is recorded; correct: the day beside its original. '
+  'One transaction, one audit row each, one message. Refused while the day lasts, and once answered.';
+revoke all on function public.early_leave_settle(uuid, text, public.day_status, text, text, text) from public, anon;
+grant execute on function public.early_leave_settle(uuid, text, public.day_status, text, text, text) to authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.session_bundle()
  RETURNS TABLE(not_noted integer, changes_requested integer, badge integer, to_decide integer, unread integer, pending_days integer, pending_requests integer, pending_notes integer, pending_claims integer, pending_early_leaves integer)

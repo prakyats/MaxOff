@@ -23,6 +23,7 @@ import {
   mayHaveRoutineDays,
   routineSelection,
   setHoursMembers,
+  pendingSince,
   splitAsks,
   type PendingDay,
 } from "@/modules/attendance";
@@ -167,7 +168,7 @@ export default async function ApprovalsPage() {
   const now = systemClock();
   const waited = (since: string | null): Waiting | null => (since ? waitingFor(since, now) : null);
   const waiting = {
-    days: waitingMap(own.days, (day) => waited(day.submittedAt ?? day.updatedAt)),
+    days: waitingMap(own.days, (day) => waited(pendingSince(day))),
     requests: waitingMap(own.requests, (request) => waited(request.createdAt)),
     notes: waitingMap(own.notes, (note) => waited(note.createdAt)),
     claims: waitingMap(claims, (claim) => waited(claim.createdAt)),

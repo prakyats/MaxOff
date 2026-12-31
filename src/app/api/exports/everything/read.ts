@@ -12,6 +12,7 @@ import {
   getMonthSummary,
   listEarlyLeaveRequests,
   listPendingDays,
+  pendingSince,
   splitAsks,
   listPendingNotes,
   monthOf as attendanceMonthOf,
@@ -114,7 +115,7 @@ export async function readEverything(input: unknown): Promise<EverythingExport> 
       kind: "day" as const,
       who: day.memberName,
       what: `${formatIST(istDayStart(day.workDate), "EEE d MMM")}${day.proposedBySystem ? " · absence proposed" : ""}${day.asked ? ` · leaving early: ${day.asked.reason}` : ""}`,
-      since: (day.decided ? day.asked?.at : null) ?? day.submittedAt ?? day.updatedAt,
+      since: pendingSince(day),
     })),
     ...attendance.waiting.map((request) => ({
       kind: "early_leave" as const,

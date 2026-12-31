@@ -189,8 +189,8 @@ export function waitingRows(data: LeavingData, memberId: string, today: ISODate)
   const counted: [string, number, string][] = [
     ["Days to approve", data.days, `${person}/attendance${month}`],
     ["Leave requests", data.leaveRequests, `${person}/leave`],
-    ["Leaving early", data.leavingEarly, "/approvals"],
-    ["Left early, not answered", data.leftEarly, "/approvals"],
+    ["Leaving early", data.leavingEarly, "/approvals?all=attendance"],
+    ["Left early, not answered", data.leftEarly, "/approvals?all=attendance"],
     ["Extra work notes", data.notes, IN_FULL],
     ["Claims to approve", data.claims, IN_FULL],
     ["Claims to pay", data.claimsToPay, `${person}/month`],

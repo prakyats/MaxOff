@@ -847,13 +847,29 @@ test("leaving early: the alert's link lands on the day's line, and Stay is refus
   await openApprovals(page, info);
   const waiting = approvalRowOf(page, "early-leave", ids.chitra);
   await expect(waiting.getByRole("button", { name: "Stay" })).toBeEnabled();
+  // Her day approved meanwhile: the ask still waits, by itself.
+  const line = approvalRowOf(page, "attendance", ids.chitra);
+  await line.getByRole("button", { name: "Approve" }).click();
+  await expect
+    .poll(async () => (await dayRow(own!.id)).state, { timeout: 15_000 })
+    .toBe("approved");
+  expect(await askOf(own!.id)).toBe("waiting");
+  await expect(line).toHaveCount(0);
   await set(Math.max(hours.start + 1, minutes));
   await waiting.getByRole("button", { name: "Stay" }).click();
   await expect(page.getByText("Their day is already over.").first()).toBeVisible();
-  // The list reads itself again: the ask is on her day's line now.
+  // The list reads itself again: the ask is on her day's line now, although her day was approved on this very
+  // page: a line that waits, not the one that was approved.
   await expect(group(page, "early-leave")).toHaveCount(0);
-  await expect(
-    approvalRowOf(page, "attendance", ids.chitra).locator('[data-slot="approval-detail"]'),
-  ).toHaveText("Leaving early · Today");
-  await clearApprovals();
+  await expect(line.locator('[data-slot="approval-detail"]')).toHaveText("Leaving early · Today");
+  await expect(line).toHaveAttribute("data-state", "waiting");
+  await expect(group(page, "attendance").locator("h2")).toHaveText("Attendance · 1 waiting");
+  const sheet = await openReview(line);
+  await expect(sheet).toContainText("“Family function tonight”");
+  await expect(sheet).toContainText("This week");
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await line.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("Approved Chitra")).toBeVisible();
+  await expect.poll(() => askOf(own!.id), { timeout: 15_000 }).toBe("approved");
 });

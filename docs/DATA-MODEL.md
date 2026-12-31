@@ -791,10 +791,10 @@ early_leave_requests id, org_id, member_id → members, day_id → attendance_da
                      -- 'waiting'); check decided_by set exactly for approved, stay and corrected;
                      -- left_unanswered needs left_at. RLS: SELECT own rows, or attendance.view_all in the
                      -- org (the Owner); no API INSERT / UPDATE / DELETE (attendance_ask_leave_early(),
-                     -- early_leave_decide(), attendance_end_day(), and since v5.1.3 attendance_decide()
+                     -- early_leave_decide(), attendance_end_day(), and since v5.1.3 early_leave_settle()
                      -- write it). Audited (audit_row_change). Computed column early_leave_over (v5.1.3,
                      -- app.early_leave_over): its day is over and nobody answered, so it is that day's own
-                     -- line; approved and corrected are written by app.early_leave_settle() alone.
+                     -- line, settled by early_leave_settle(); attendance_decide() never touches it.
 attendance_events    id bigint identity, attendance_day_id, action ('submitted'|'proposed_absent'|'derived_from_leave'|
                      'approved'|'corrected'|'overtime_flagged'|'started'|'ended'|'late_cleared'|
                      'late_clear_undone' (v7.2: the Owner's Clear Late and its Undo)), from_status, to_status, reason,

@@ -64,12 +64,12 @@ export {
   todayPersonFromRow,
   type TodayPerson,
   type TodaySummary,
+  pendingSince,
   splitAsks,
   type UnansweredAsk,
 } from "./domain/review";
 /** The single approval, for the Approvals delayed send (`app/api/approvals/approve`). */
-export { approveDay } from "./actions/review";
-export { decideEarlyLeave } from "./actions/hours";
+export { approveDay, approveEarlyLeave } from "./actions/review";
 /** The month summary (3b.4): one person's IST month or the team's, for the Owner. */
 export { getMonthSummary } from "./data/summary";
 /** A closed month's team, from the rows it saved (owner 22 Dec 2026). */

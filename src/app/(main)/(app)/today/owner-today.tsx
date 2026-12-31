@@ -17,6 +17,7 @@ import {
   lateToday,
   routineSelection,
   setHoursMembers,
+  pendingSince,
   splitAsks,
   pendingDayRows,
   routineDaysLabel,
@@ -263,11 +264,11 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
   // How long each has waited for the Owner (shown only from a day: `CompactLine`).
   const waited = (since: string | null): Waiting | null => (since ? waitingFor(since, now) : null);
   const waiting = {
-    days: waitingMap(shown.days, (day) => waited(day.submittedAt ?? day.updatedAt)),
+    days: waitingMap(shown.days, (day) => waited(pendingSince(day))),
     folded: Object.fromEntries(
       folded.map((person) => {
         const oldest = person.days[0]!;
-        return [person.memberId, waited(oldest.submittedAt ?? oldest.updatedAt)];
+        return [person.memberId, waited(pendingSince(oldest))];
       }),
     ),
     early: waitingMap(shown.early, (request) => waited(request.requestedAt)),

@@ -7941,6 +7941,17 @@ export type Database = {
         };
         Returns: boolean;
       };
+      early_leave_settle: {
+        Args: {
+          comp_half?: string;
+          decision: string;
+          half?: string;
+          reason?: string;
+          request_id: string;
+          status?: Database["public"]["Enums"]["day_status"];
+        };
+        Returns: string;
+      };
       email_claim: {
         Args: { p_limit?: number; p_now?: string };
         Returns: {

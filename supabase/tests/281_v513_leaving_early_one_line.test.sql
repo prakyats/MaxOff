@@ -1,14 +1,14 @@
 -- v5.1.3 "Leaving early on one line" (owner, 31 Dec 2026; migration leaving_early_one_line; WORKFLOWS §1 "Once the
 -- day is over"). An ask to leave early is over on a later IST date, at or past the person's end time as it is now
--- (Stay until included, never the end kept with the ask), or once they left without an answer. From then on:
--- one decision on the day settles both, whoever's page it comes from; a day decided before keeps its ask, which is
--- answered alone; an ask that still waits is left alone; Stay is refused; an end that is there is never touched; the
--- person hears it once; each is counted once. Every path, each role refused. Fixed dates in March 2025, at the
--- times app.now()'s test clock says. Neutral names only.
+-- (Stay until included, never the end kept with the ask), or once they left without an answer. From then on its
+-- line is settled by early_leave_settle(): the ask, and its day if that still waits. attendance_decide() never
+-- touches an ask, whenever its send arrives. Stay is refused; an end that is there is never touched; the person
+-- hears it once; each is counted once. Every path, each role refused. Fixed dates in March 2025, at the times
+-- app.now()'s test clock says. Neutral names only.
 begin;
 \ir lib/lock-job-tables.psql
 create extension if not exists pgtap with schema extensions;
-select plan(63);
+select plan(74);
 
 create temporary table fx (key text primary key, id uuid not null);
 insert into fx values
@@ -96,8 +96,8 @@ update public.org_settings set working_hours_on = true, work_start_time = '10:00
 -- 1. Who may call what --------------------------------------------------------------------------------
 select ok(not has_function_privilege('anon', 'app.early_leave_over(uuid)', 'execute'), 'anon may not ask whether a day is over');
 select ok(not has_function_privilege('anon', 'public.early_leave_over(public.early_leave_requests)', 'execute'), 'nor through the API');
-select ok(not has_function_privilege('authenticated', 'app.early_leave_settle(uuid, text, uuid, text)', 'execute'),
-  'nobody settles an ask but through the two decisions');
+select ok(not has_function_privilege('anon', 'public.early_leave_settle(uuid, text, public.day_status, text, text, text)', 'execute'),
+  'nor settle one');
 select is((select prosecdef from pg_proc where oid = 'public.early_leave_over(public.early_leave_requests)'::regprocedure), false,
   'the column reads as the caller');
 
@@ -158,34 +158,43 @@ select is((select row(w ->> 'attendance', w ->> 'early_leave')::text from app.de
 -- 5. Each role refused --------------------------------------------------------------------------------
 select pg_temp.at('2025-03-06 11:00');
 select pg_temp.as_member('admin');
-select throws_ok(format($$ select public.attendance_decide(%L, 'approve') $$, pg_temp.fx('d3')), 'P0001', 'FORBIDDEN',
-  'an Admin cannot approve the day with its ask');
+select throws_ok(format($$ select public.early_leave_settle(%L, 'approve') $$, pg_temp.fx('a3')), 'P0001', 'FORBIDDEN',
+  'an Admin cannot settle the line');
 select throws_ok(format($$ select public.early_leave_decide(%L, 'approve') $$, pg_temp.fx('a3')), 'P0001', 'FORBIDDEN',
   'nor the ask alone');
 select pg_temp.as_member('staff');
-select throws_ok(format($$ select public.attendance_decide(%L, 'approve') $$, pg_temp.fx('d3')), 'P0001', 'FORBIDDEN',
-  'the person cannot approve their own');
+select throws_ok(format($$ select public.early_leave_settle(%L, 'correct', 'present', 'I was there') $$, pg_temp.fx('a3')), 'P0001', 'FORBIDDEN',
+  'the person cannot settle their own');
 select throws_ok(format($$ select public.early_leave_decide(%L, 'approve') $$, pg_temp.fx('a3')), 'P0001', 'FORBIDDEN',
   'nor the ask alone');
 select pg_temp.as_system();
 select is(pg_temp.ask(3), 'waiting', 'nothing moved');
-
--- 6. Approve the day: never ended ---------------------------------------------------------------------
 select pg_temp.as_member('owner');
-select is(public.attendance_decide(pg_temp.fx('d3'), 'approve'), 'approved'::public.attendance_state, 'the Owner approves the day');
+select throws_ok(format($$ select public.early_leave_settle(%L, 'stay') $$, pg_temp.fx('a3')), 'P0001', 'VALIDATION', 'approve or correct, nothing else');
+select throws_ok(format($$ select public.early_leave_settle(%L, 'correct', 'half_day') $$, pg_temp.fx('a3')), 'P0001', 'VALIDATION', 'a correction needs a reason');
+select throws_ok($$ select public.early_leave_settle('00000000-0000-4000-8000-0000000281ff', 'approve') $$, 'P0001', 'NOT_FOUND', 'an unknown one is not found');
 select pg_temp.as_system();
-select is(pg_temp.day(3), '(approved,present,"03 16:00",f)', 'it is approved, and ended when they asked');
+
+-- 6. Approve the line: never ended ---------------------------------------------------------------------
+select pg_temp.as_member('owner');
+select is(public.early_leave_settle(pg_temp.fx('a3'), 'approve'), 'approved', 'the Owner approves the line');
+select pg_temp.as_system();
+select is(pg_temp.day(3), '(approved,present,"03 16:00",f)', 'the day is approved, and ended when they asked');
 select is(pg_temp.ask(3), 'approved by the Owner', 'and the ask is approved with it');
 select is(pg_temp.told(3), 'early_leave_decided: Your early leave was approved / Your day ended at 4 pm.', 'they hear it once');
 select is(pg_temp.kept(3), 'approved / 1 end', 'each written down once');
 select pg_temp.as_member('owner');
 select throws_ok(format($$ select public.early_leave_decide(%L, 'approve') $$, pg_temp.fx('a3')), 'P0001', 'INVALID_STATE',
   'an old page cannot answer it again');
+select throws_ok(format($$ select public.early_leave_settle(%L, 'approve') $$, pg_temp.fx('a3')), 'P0001', 'INVALID_STATE',
+  'nor can the line be settled twice');
 select pg_temp.as_system();
+select is((select count(*) from public.notification_deliveries d join public.notifications n on n.id = d.notification_id
+           where n.recipient_id = pg_temp.fx('staff') and n.entity_id in (pg_temp.fx('d3'), pg_temp.fx('a3'))), 1::bigint, 'one push');
 
--- 7. Approve the day: left without an answer, and ended after midnight ----------------------------------
+-- 7. Approve the line: left without an answer, and ended after midnight ----------------------------------
 select pg_temp.as_member('owner');
-select is(public.attendance_decide(pg_temp.fx('d5'), 'approve'), 'approved'::public.attendance_state, 'a day they left without an answer');
+select is(public.early_leave_settle(pg_temp.fx('a5'), 'approve'), 'approved', 'a day they left without an answer');
 select pg_temp.as_system();
 select is(pg_temp.day(5), '(approved,present,"05 16:40",f)', 'keeps the end they tapped');
 select is(pg_temp.ask(5), 'approved by the Owner', 'its ask is approved');
@@ -194,29 +203,29 @@ select is(pg_temp.kept(5), 'approved / 0 end', 'and no end is written down again
 select pg_temp.made(6, '2025-03-07 01:10');
 select pg_temp.at('2025-03-07 11:00');
 select pg_temp.as_member('owner');
-select public.attendance_decide(pg_temp.fx('d6'), 'approve');
+select public.early_leave_settle(pg_temp.fx('a6'), 'approve');
 select pg_temp.as_system();
 select is(pg_temp.day(6) || ' ' || pg_temp.ask(6), '(approved,present,"07 01:10",f) approved by the Owner', 'asked, worked on past midnight and ended: that end stays');
 select is(pg_temp.told(6), 'early_leave_decided: Your early leave was approved / Your day ended at 1:10 am.', 'and the message says it');
 
--- 8. Correct the day ----------------------------------------------------------------------------------
+-- 8. Correct the line ----------------------------------------------------------------------------------
 select pg_temp.made(7);
 select pg_temp.at('2025-03-08 11:00');
 select pg_temp.as_member('owner');
-select is(public.attendance_decide(pg_temp.fx('d7'), 'correct', 'half_day', 'Left at four'), 'corrected'::public.attendance_state,
-  'the Owner corrects a day with an ask');
+select is(public.early_leave_settle(pg_temp.fx('a7'), 'correct', 'half_day', 'Left at four', 'afternoon'), 'corrected',
+  'the Owner corrects it, with the half that was off');
 select pg_temp.as_system();
 select is(pg_temp.day(7), '(corrected,half_day,,t)', 'start and end stay as tapped: no end is made up');
 select is(pg_temp.ask(7), 'corrected by the Owner', 'the ask is settled as corrected');
 select is(pg_temp.kept(7), 'corrected / 0 end', 'once');
-select ok(pg_temp.told(7) like 'attendance_decided: % corrected to Half day / Left at four', 'they hear the correction, and nothing else');
--- The released app's Correct… on "Left early, not answered" (early_leave_decide), and on one that still says waiting.
+select ok(pg_temp.told(7) like 'attendance_decided: % corrected to Half day (afternoon off) / Left at four', 'they hear the correction, and nothing else');
+-- The released app's Correct… on "Left early, not answered" (early_leave_decide), and the line's on one never answered.
 select pg_temp.made(10, '2025-03-10 16:40', '2025-03-10 16:40', 'left_unanswered');
 select pg_temp.made(11);
 select pg_temp.at('2025-03-12 11:00');
 select pg_temp.as_member('owner');
 select is(public.early_leave_decide(pg_temp.fx('a10'), 'correct', 'half_day', 'Half'), 'corrected', 'the ask corrected from an old page');
-select is(public.early_leave_decide(pg_temp.fx('a11'), 'correct', 'absent', 'Left at noon'), 'corrected', 'also one never answered');
+select is(public.early_leave_settle(pg_temp.fx('a11'), 'correct', 'absent', 'Left at noon'), 'corrected', 'also one never answered');
 select pg_temp.as_system();
 select is(pg_temp.kept(10) || ', ' || pg_temp.kept(11), 'corrected / 0 end, corrected / 0 end', 'written down once each');
 select ok(pg_temp.told(10) like 'attendance_decided: %' and pg_temp.told(10) not like '%|%', 'one message');
@@ -233,6 +242,8 @@ select pg_temp.as_member('owner');
 select is(pg_temp.badge(), '0 + 1', 'it counts by itself');
 select throws_ok(format($$ select public.early_leave_decide(%L, 'correct', 'half_day', 'x') $$, pg_temp.fx('a13')), 'P0001', 'INVALID_STATE',
   'Correct is not offered while it waits');
+select throws_ok(format($$ select public.early_leave_settle(%L, 'approve') $$, pg_temp.fx('a13')), 'P0001', 'INVALID_STATE',
+  'and there is no line to settle yet');
 
 -- 10. The day approved before, the ask never answered: still there, and answered alone ------------------
 select pg_temp.at('2025-03-13 18:00');
@@ -245,7 +256,7 @@ select throws_ok(format($$ select public.early_leave_decide(%L, 'stay') $$, pg_t
   'Stay is refused once the day is over');
 select throws_ok(format($$ select public.attendance_decide(%L, 'approve') $$, pg_temp.fx('d13')), 'P0001', 'INVALID_STATE',
   'the day itself is decided');
-select is(public.early_leave_decide(pg_temp.fx('a13'), 'approve'), 'approved', 'Approve answers the ask alone');
+select is(public.early_leave_settle(pg_temp.fx('a13'), 'approve'), 'approved', 'Approve answers the ask alone');
 select is(pg_temp.badge(), '0 + 0', 'and nothing waits');
 select pg_temp.as_system();
 select is(pg_temp.day(13), '(approved,present,"13 16:00",f)', 'the day ends when they asked, its decision as it was');
@@ -256,11 +267,28 @@ select pg_temp.at('2025-03-14 17:00');
 select pg_temp.as_member('owner');
 select public.attendance_decide(pg_temp.fx('d14'), 'approve');
 select pg_temp.at('2025-03-15 11:00');
-select public.attendance_decide(pg_temp.fx('d14'), 'correct', 'half_day', 'Left at four');
+select public.early_leave_settle(pg_temp.fx('a14'), 'correct', 'half_day', 'Left at four');
 select pg_temp.as_system();
-select is(pg_temp.ask(14), 'corrected by the Owner', 'or the day is corrected, and the ask with it');
+select is(pg_temp.ask(14), 'corrected by the Owner', 'or the day is corrected from it, and the ask with it');
 
--- 11. An old page's Approve on the ask of a day that still waits -----------------------------------------
+-- 11. The day decided once it is over, from a place that doesn't show the ask: the ask stays ---------------
+select pg_temp.made(18);
+select pg_temp.made(19);
+select pg_temp.at('2025-03-20 11:00');
+select pg_temp.as_member('owner');
+select public.attendance_decide(pg_temp.fx('d18'), 'approve');
+select public.attendance_decide(pg_temp.fx('d19'), 'correct', 'half_day', 'Half the day');
+select pg_temp.as_system();
+select is(pg_temp.day(18) || ' ' || pg_temp.ask(18), '(approved,present,,t) waiting', 'approved: no end is made up, and the ask still waits');
+select is(pg_temp.day(19) || ' ' || pg_temp.ask(19), '(corrected,half_day,,t) waiting', 'corrected: the same');
+select ok(pg_temp.told(18) like 'attendance_decided: %' and pg_temp.told(18) not like '%|%', 'they hear the day alone');
+select pg_temp.as_member('owner');
+select is(pg_temp.badge(), '0 + 2', 'each has its line');
+select public.early_leave_settle(pg_temp.fx('a19'), 'approve');
+select pg_temp.as_system();
+select is(pg_temp.day(19) || ' ' || pg_temp.ask(19), '(corrected,half_day,"19 16:00",f) approved by the Owner', 'approved on a corrected day: the correction stands, the end is when they asked');
+
+-- 12. An old page's Approve on the ask of a day that still waits -----------------------------------------
 select pg_temp.made(17);
 select pg_temp.at('2025-03-18 11:00');
 select pg_temp.as_member('owner');

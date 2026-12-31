@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { fail } from "@/core/errors";
 import { sameOrigin } from "@/core/http/origin";
-import { approveDay, decideEarlyLeave } from "@/modules/attendance";
+import { approveDay, approveEarlyLeave } from "@/modules/attendance";
 import { approveLeave } from "@/modules/leave";
 import { approveTask } from "@/modules/tasks";
 
@@ -30,8 +30,8 @@ export async function POST(request: Request): Promise<Response> {
     kind === "day"
       ? await approveDay({ dayId: id })
       : kind === "early"
-        ? // An ask to leave early on a day decided before: the ask alone.
-          await decideEarlyLeave({ requestId: id, decision: "approve" })
+        ? // The line of a day somebody asked to leave early on: the ask, with its day if that waits.
+          await approveEarlyLeave({ requestId: id })
         : kind === "leave"
           ? await approveLeave({ requestId: id })
           : await approveTask({ taskId: id });

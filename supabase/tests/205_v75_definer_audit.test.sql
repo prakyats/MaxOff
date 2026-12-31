@@ -60,7 +60,7 @@ insert into api_public values
   ('client_contact_set_primary'), ('client_create'), ('client_hand_over'), ('client_pause'),
   ('client_reactivate'), ('comp_leave_balance'), ('comp_leave_dates'), ('comp_leave_grant'),
   ('comp_leave_revoke'), ('cycle_carry_decide'), ('cycle_keep_extras'), ('cycle_start_next'),
-  ('dashboard_not_noted'), ('dashboard_unreachable'), ('early_leave_decide'), ('emails_held_today'),
+  ('dashboard_not_noted'), ('dashboard_unreachable'), ('early_leave_decide'), ('early_leave_settle'), ('emails_held_today'),
   ('eod_report_preview'), ('expense_claim_decide'), ('expense_claim_mark_paid'), ('expense_claim_submit'),
   ('expense_claim_withdraw'), ('extra_work_note_decide'), ('extra_work_note_submit'), ('file_fail'),
   ('holiday_delete'), ('item_add'), ('item_add_grouped'), ('item_add_revision_round'), ('item_approve'),

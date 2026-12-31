@@ -26,6 +26,7 @@ import { reviewWeek, type ReviewContext } from "../domain/review-context";
 import {
   approvedLabel,
   canClearLate,
+  dayIdOf,
   pendingDetail,
   pendingLabel,
   pendingOutcome,
@@ -122,7 +123,7 @@ export function PendingDaysGroup({
   const [clearErrors, setClearErrors] = useState<Readonly<Record<string, string>>>({});
   const router = useRouter();
   const review = days.find((day) => day.id === reviewId) ?? null;
-  const context = review ? contexts[review.id] : undefined;
+  const context = review ? contexts[dayIdOf(review)] : undefined;
 
   // PP-approvals-2: the panel's context (the week, comp leave) is read before the panel opens:
   // for the first rows once Approvals is idle, and for any row the moment it is about to be
@@ -136,10 +137,7 @@ export function PendingDaysGroup({
       setContexts((current) => ({ ...current, [dayId]: result }));
     });
   }
-  const firstIds = days
-    .slice(0, PREFETCHED)
-    .map((day) => day.id)
-    .join(",");
+  const firstIds = days.slice(0, PREFETCHED).map(dayIdOf).join(",");
   useEffect(() => {
     if (preview || firstIds === "") return;
     const ids = firstIds.split(",");
@@ -214,10 +212,15 @@ export function PendingDaysGroup({
     />
   );
 
-  function openReview(dayId: string) {
-    setReviewId(dayId);
-    if (contexts[dayId]?.ok) return;
-    prefetch(dayId);
+  /** The day behind a line is what the panel's context is about. */
+  function prefetchLine(id: string) {
+    const line = days.find((day) => day.id === id);
+    if (line) prefetch(dayIdOf(line));
+  }
+
+  function openReview(id: string) {
+    setReviewId(id);
+    prefetchLine(id);
   }
 
   return (
@@ -245,13 +248,12 @@ export function PendingDaysGroup({
           anchor: day.id === landing ? "early-leave" : undefined,
           waiting: waiting[day.id],
         }))}
-        approve={(dayId) => {
-          const day = days.find((one) => one.id === dayId);
-          return postKeepalive<unknown>(
+        approve={(id) => {
+          // An ask is settled only from the line that says it, with its day; any other line is the day alone.
+          const ask = days.find((day) => day.id === id)?.asked;
+          return postKeepalive<null>(
             APPROVE_URL,
-            day?.decided && day.asked
-              ? { kind: "early", id: day.asked.requestId }
-              : { kind: "day", id: dayId },
+            ask ? { kind: "early", id: ask.requestId } : { kind: "day", id },
           );
         }}
         // No plain Approve all here: only the on-time days go together, as on Today (owner 19 Dec
@@ -271,7 +273,7 @@ export function PendingDaysGroup({
         // Today's rows say the state and day first, with no kind before them (v3.4).
         layout={preview ? "rows" : "list"}
         approveHandle={approveHandle}
-        onIntent={prefetch}
+        onIntent={prefetchLine}
       />
       <ReviewSheet
         open={review !== null}
@@ -291,7 +293,8 @@ export function PendingDaysGroup({
                 variant="secondary"
                 onClick={() =>
                   setCorrect({
-                    dayId: review.id,
+                    dayId: dayIdOf(review),
+                    askId: review.asked?.requestId,
                     memberName: review.memberName,
                     workDate: review.workDate,
                     current: review.decided ? review.finalStatus : pendingOutcome(review),

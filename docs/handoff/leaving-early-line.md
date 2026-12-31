@@ -9,8 +9,9 @@ An ask to leave early waits only until that person's day ends; then it is a fact
 ## How it is built
 
 - `app.early_leave_over(id)`: the one rule, by the end time as it is now. `public.early_leave_over(row)` is the same as a computed column, read with the lists: no read is added. The generated types don't know computed columns, so the two lists name their rows themselves (`data/review.ts`).
-- `app.early_leave_settle()`: the one writer of `approved` and `corrected`, called by `attendance_decide()` and `early_leave_decide()`. Whether the ask is over is read before a correction changes the day.
-- `listPendingDays()` brings the ask with its day (`asked`). `listEarlyLeaveRequests()` brings the others: those still waiting, and those whose day was decided before (`decided`: the same line, its Approve is `kind: "early"` on `/api/approvals/approve`). `splitAsks()` puts them where they belong, for Approvals, Today and the export.
+- **An ask is only settled from a place that shows it** (the advisor, 31 Dec). `attendance_decide()` is as on `main` and never touches one. The line's Approve and Correct… call `early_leave_settle()`: refused while the day lasts, and once answered. A day approved without it leaves the ask with its own line.
+- One message: `attendance_decide()` writes the day's own, and `early_leave_settle()` takes that row back in the same transaction, before anybody could read it, and leaves the ask's ("Your early leave was approved"). The other way was a line in `attendance_decide()`, which was to stay as it is.
+- `listPendingDays()` brings the ask with its day (`asked`). `listEarlyLeaveRequests()` brings the others: those still waiting, and those whose day was decided before (`decided`: the same line, with the ask's id, because the day may have been approved on the same open page). Approve on either is `kind: "early"` on `/api/approvals/approve`. `splitAsks()` puts them where they belong, for Approvals, Today and the export.
 - The badge, Today's count and the morning message leave out an ask its waiting day carries. Approvals reads the list of asks only when that count is above zero, which still holds: a carried ask comes with its day.
 - The alert's link `/approvals#early-leave` opens every group in full. With nobody waiting, the first day's line with an ask has that id.
 

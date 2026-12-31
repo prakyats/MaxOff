@@ -16,6 +16,8 @@ import {
   withLateCleared,
   pendingOutcome,
   sortPending,
+  dayIdOf,
+  pendingSince,
   splitAsks,
   isRoutineDay,
   mayHaveRoutineDays,
@@ -477,11 +479,18 @@ describe("correctDaySchema: a correction always asks for a reason", () => {
   it("accepts a status and a reason", () => {
     expect(correctDaySchema.parse({ dayId: id, status: "absent", reason: " Not in " })).toEqual({
       dayId: id,
+      askId: null,
       status: "absent",
       half: null,
       compHalf: null,
       reason: "Not in",
     });
+    // v5.1.3: from the line of an ask to leave early, which goes with the day.
+    const askId = "00000000-0000-4000-8000-000000000002";
+    for (const status of ["present", "half_day", "split"])
+      expect(
+        correctDaySchema.parse({ dayId: id, askId, status, half: "morning", reason: "Was off" }),
+      ).toMatchObject({ dayId: id, askId });
   });
   it("maps a half day, a ½ comp day and a split day onto attendance_decide's arguments (v2.0.1)", () => {
     const parse = (input: Record<string, unknown>) =>
@@ -857,10 +866,10 @@ describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 202
   });
 
   it("splits what nobody answered: who waits now, and the days with their asks", () => {
-    const before = { ...DAY, id: "d-0", workDate: "2026-12-28", decided: true };
+    const before = { ...DAY, id: "r-0", workDate: "2026-12-28", decided: { dayId: "d-0" } };
     const split = splitAsks(
       [DAY],
-      [{ waiting }, { day: before }, { day: { ...DAY, decided: true } }],
+      [{ waiting }, { day: before }, { day: { ...DAY, id: "r-1", decided: { dayId: DAY.id } } }],
     );
     expect(split.waiting).toEqual([waiting]);
     // The oldest first; a day that waits itself is there once, as itself.
@@ -868,9 +877,25 @@ describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 202
     expect(split.days[1]?.decided).toBeUndefined();
   });
 
+  it("on a day decided before, waits since the ask, and has no Clear Late: that comes before the decision", () => {
+    const decided = { ...DAY, id: "r-1", decided: { dayId: "d-1" } };
+    expect(pendingSince(DAY)).toBe(iso("09:48"));
+    expect(pendingSince(decided)).toBe(iso("17:29"));
+    expect(dayIdOf(DAY)).toBe("d-1");
+    expect(dayIdOf(decided)).toBe("d-1");
+    const late = {
+      lateMinutes: 22,
+      phoneTry: { triedAt: iso("09:50"), clockOffSeconds: 0, inTime: true },
+    };
+    expect(canClearLate({ ...DAY, ...late })).toBe(true);
+    expect(canClearLate({ ...decided, ...late })).toBe(false);
+  });
+
   it("says in the Undo what was approved", () => {
     expect(approvedLabel(DAY)).toBe("Approved Kabir Shah's present");
-    expect(approvedLabel({ ...DAY, decided: true })).toBe("Approved Kabir Shah's early leave");
+    expect(approvedLabel({ ...DAY, id: "r-1", decided: { dayId: "d-1" } })).toBe(
+      "Approved Kabir Shah's early leave",
+    );
   });
 });
 
