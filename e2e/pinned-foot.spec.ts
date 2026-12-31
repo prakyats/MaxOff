@@ -11,7 +11,7 @@ import {
 
 /**
  * A window's buttons pinned at its foot cover what scrolls under them, with no keyboard on the screen too: a laptop, or
- * a phone with a keyboard of its own (the owner's walk of v5.0.1, 28 Dec 2026: the stage just added stood half behind
+ * a phone with a keyboard of its own (the owner's walk of v5.1.1, 28 Dec 2026: the stage just added stood half behind
  * them). `sheet-keyboard.spec` has the same with the on-screen keyboard.
  */
 test.use({ storageState: storageStateFor("owner") });

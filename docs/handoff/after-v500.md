@@ -1,4 +1,7 @@
-# Handoff: `after-v500` (v5.0.1)
+# Handoff: `after-v500` (v5.1.1)
+
+**State, 30 Dec 2026, night:** v5.1.0 (comp leave's last day) went first, so this release is now **v5.1.1**; until 30 Dec it was called v5.0.1 (pull request #287, its walk files, maxoff_data). `main` `7dbecb6e` is merged in, not pushed.
+Only texts met: IDEAS, PROGRESS, RELEASE-NOTES. The wait in `ci.yml` came to `main` with v5.1.0 and stands there once. The plain-address work becomes v5.1.2.
 
 **State, 28 Dec 2026, 15:00:** pull request #287 stood at `23109d76`, its full CI green. The owner's walk found one fault in step 6, mended here on top, **not pushed yet**: a stage added low in New
 task stood half behind the pinned buttons where no keyboard is on the screen (1280 and 500 wide). While a field above
@@ -8,8 +11,8 @@ the buttons has the cursor, the layer now keeps their room out of its scrolling 
 `task-settings.spec.ts:91` found it (green 4 of 4 on `23109d76`). The task page went 21 bytes over its first-load budget on CI's build (run 52280526176); `window.` is gone before the browser's own names in `nav-progress.tsx` and `overlay-history.ts`, no change in behaviour, and 371 bytes are free there.
 Looked at and not found: New task closing by itself just after the More sheet (192 tries at 375 and 500: four ways to close it, six delays, processor x1 and x6, with and without a live update).
 
-**State before, 27 Dec 2026, night:** v5.0.1 is built on v5.0.0 (`4a33edc3`), **local only, never pushed**. The owner: "Yes to all your picks" (22:01), "it can be just 'mark
-done'" for the window's button, "Keep the name there" for the task page's buttons. No migration, no new read. What it does: RELEASE-NOTES "v5.0.1".
+**State before, 27 Dec 2026, night:** v5.1.1 is built on v5.0.0 (`4a33edc3`), **local only, never pushed**. The owner: "Yes to all your picks" (22:01), "it can be just 'mark
+done'" for the window's button, "Keep the name there" for the task page's buttons. No migration, no new read. What it does: RELEASE-NOTES "v5.1.1".
 
 ## Checked
 
@@ -34,7 +37,7 @@ done'" for the window's button, "Keep the name there" for the task page's button
 
 ## Next
 
-The advisor's "push approved" for the sha, the pull request, the full CI, the walk (`docs/handoff/v501-owner-walk-script.md`, 8 steps).
+The advisor's "push approved" for the sha, the pull request, the full CI, the walk (`docs/handoff/v511-owner-walk-script.md`, 8 steps).
 
 ## What cost time
 

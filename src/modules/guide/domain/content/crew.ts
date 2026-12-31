@@ -457,7 +457,7 @@ export const CREW_GUIDE: Guide = {
           blocks: [
             {
               kind: "text",
-              text: 'When the Owner has granted you comp leave, "Request leave" also offers "Comp leave (1 day)", "Comp leave, half day (½)" and "Full day: ½ comp + ½ leave". The hint tells you how much you have and the date to use it by.',
+              text: 'When the Owner has granted you comp leave, "Request leave" also offers "Comp leave (1 day)", "Comp leave, half day (½)" and "Full day: ½ comp + ½ leave". The hint tells you how much you have and the date to use it by. When your days end on different dates, it says each: "1 day by 31 Dec, 1 day by 31 Jan". The day that ends first is used first.',
             },
             {
               kind: "steps",

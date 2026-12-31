@@ -802,7 +802,9 @@ select ok(pg_temp.row_of(pg_temp.live() -> 'team', 'id', 'back') is not null
   'though the live month now lists the one who came back, and the client under the Owner');
 -- Comp leave earned in the month and used after it: true of today, not of the month.
 select pg_temp.as_owner_inside('owner');
-update public.comp_leave_credits set used_days = 1 where member_id = pg_temp.fx('staff');
+-- Since v5.1.0 its last day may be the next month's: granted in December, used in January, December closed.
+update public.comp_leave_credits set used_days = 1, expires_on = app.ist_month_end(app.ist_month_end(granted_on) + 1)
+where member_id = pg_temp.fx('staff');
 select pg_temp.as_member('owner');
 select is((select x.credits_used from public.month_summary_v2(pg_temp.mo('m1')) x where x.id = pg_temp.fx('staff')), 1::numeric,
   'the day''s comp leave earned in the month has been used since');

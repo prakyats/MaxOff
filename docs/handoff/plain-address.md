@@ -1,6 +1,6 @@
-# Handoff: `plain-address` (v5.0.2)
+# Handoff: `plain-address` (v5.1.2)
 
-**State, 28 Dec 2026:** built on `after-v500` (`23109d76`, v5.0.1, pull request #287), with v5.0.1 (`36b93a18`) merged in, **local only, never pushed**. No migration. Seen by people: Calendar in the bar goes back to today.
+**State, 31 Dec 2026:** v5.1.1's `main` (`c6ee61db`) merged in; not pushed yet. Built 28 Dec 2026 on `after-v500`. Until 30 Dec this release was called v5.0.2, and v5.1.1 was v5.0.1 (maxoff_data, the walk file `v502`). No migration. Seen by people: Calendar in the bar goes back to today.
 The owner said yes to both changes in Next and to Calendar's (28 Dec, through the advisor: "Yes to both"; "Yes, add the second").
 
 ## The fault (live since the views change without the server)
@@ -34,7 +34,7 @@ The two versions before read the page once more in the app; the last stands on t
 ## Checked
 
 - Red first, 375 unless said. On the first change alone: scrolled down, another day during an update's read or after a window (also 1280); two days tapped, processor x1 and x6 (also 1280); a window, an update, no signal,
-  another day (also 1280). On v5.0.1: Calendar in the bar after an update or a return, Back after a save or an update (All tasks also 1280), another day or today again during a read, two updates that overlap, the answer in two
+  another day (also 1280). On v5.1.1: Calendar in the bar after an update or a return, Back after a save or an update (All tasks also 1280), another day or today again during a read, two updates that overlap, the answer in two
   parts at both moments, the laptop's arrow. With the looser form: a save on its way, Details and Calendar meanwhile, both orders.
 - Controls, right before as well: "a task tapped during the read", "a slow phone, Calendar and Details 60 ms later", "Calendar opened on a day, Calendar in the bar, another day tapped".
 - Calendar's own rule: "another day tapped, no update" red without any at 1280 and 375. "Today tapped again while an update is read" is right on every frame with it.
@@ -47,14 +47,14 @@ The two versions before read the page once more in the app; the last stands on t
 - The whole check on `bf8bbe5e8`: green (5,610 unit, 11,631 pgTAP, build, budgets). `/tasks/[id]` on CI's build: 854,950 of 855,040. Only texts have changed since.
 - The specs near it, one worker, 375, 430 and 1280: 1,087 passed, none red (335 skipped, for another width).
 - 300 random sequences of taps in the trial app (8001 to 8300), the final form: 298 finished, 2 stopped by a page load (the harness, not judged). No empty page, no grey page, reads 1.4 on average, 6 at most.
-  Three page loads in full. Three dead taps (8062, 8156, 8218). Ten times each, final form / first change alone: 5 / 4, 9 / 10, 10 / 8, so not from the second change. All three are on v5.0.1 too (8062 found there by the advisor, 1 of 3).
+  Three page loads in full. Three dead taps (8062, 8156, 8218). Ten times each, final form / first change alone: 5 / 4, 9 / 10, 10 / 8, so not from the second change. All three are on v5.1.1 too (8062 found there by the advisor, 1 of 3).
 
 ## To know
 
 - **Count reads with one worker** (`--workers=1`, as on CI): every test here signs in as the same Owner, and another worker's news re-reads the page.
 - After a save and Back to a chosen view, the page just left shows its outline once more, and Forward to it can lose its place. Accepted (ADR-0018).
-- `deliverables-list.spec.ts:736` is red now and then locally, on v5.0.1 as well (IDEAS).
+- `deliverables-list.spec.ts:736` is red now and then locally, on v5.1.1 as well (IDEAS).
 
 ## Next
 
-v5.0.1 out first, `main` merged, the advisor's "push approved" for the sha, the owner's walk.
+The advisor's "push approved" for the sha, the owner's walk.
