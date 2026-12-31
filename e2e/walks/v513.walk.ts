@@ -52,7 +52,8 @@ test("1 to 6: the lines, the opened day, Approve, Correct…, Today, and somebod
   const ids = await make(owner);
   const line = (who: Who) => approvalRowOf(page, "attendance", ids[who]);
   const says = {
-    kabir: `Late, leaving early · ${day("kabir")}`,
+    // On a day of another month the longest line has no weekday.
+    kabir: `Late, leaving early · ${dayOf("kabir").slice(0, 7) === todayIST().slice(0, 7) ? day("kabir") : day("kabir").slice(4)}`,
     farah: `Leaving early · ${day("farah")}`,
     dev: `Leaving early · ${day("dev")}`,
   };
@@ -66,9 +67,9 @@ test("1 to 6: the lines, the opened day, Approve, Correct…, Today, and somebod
   );
   const count = await page.locator('[data-slot="today-approvals"] h2').innerText();
   const seen = Object.values(says).filter((words) => today.includes(words));
-  expect(today.filter((words) => /leaving early · [A-Z][a-z]{2} \d/i.test(words)).sort()).toEqual(
-    [...seen].sort(),
-  );
+  expect(
+    today.filter((words) => /leaving early · (?:[A-Z][a-z]{2} )?\d/i.test(words)).sort(),
+  ).toEqual([...seen].sort());
   await expect(page.getByText("Left early", { exact: true })).toHaveCount(0);
   walked(
     info,
