@@ -52,6 +52,8 @@ let askedAt = 0;
 let round = 0;
 let wait = 0;
 let looked = false;
+/** Failures told so far (`afterFailure`): a question asked before the latest one says nothing about it. */
+let failures = 0;
 
 /** How soon it looks again while something holds it back: no request, only a look. A move just ending holds it for a moment only, so the first look comes sooner. */
 export const HELD_BACK_MS = 2_000;
@@ -77,6 +79,7 @@ export function rereadByItself(refresh: () => void, options: Options = {}): void
     afterFailure: (options.afterFailure || owed?.afterFailure) ?? false,
     since: systemClock().getTime(),
   };
+  if (options.afterFailure) failures += 1;
   wait = 0;
   looked = false;
   void pay();
@@ -140,8 +143,13 @@ async function pay(): Promise<void> {
   const { page } = owed;
   const mine = round;
   let held = false;
+  const known = failures;
+  let unframed = false;
   const read = () => {
     if (!owed) return;
+    // One that follows a failure joined this question on its way: the frame hasn't been asked for since.
+    unframed = failures !== known;
+    if (unframed) return;
     // Looked at once more: the answer took its time.
     held = heldBack(owed);
     if (held) return;
@@ -155,6 +163,7 @@ async function pay(): Promise<void> {
   if (mine === round) asks -= 1;
   // Paid by another; or one from before the last return gave up, which says nothing about now.
   if (!owed || (mine !== round && answer === "no-answer")) return;
+  if (unframed) return pay();
   if (held) return lookAgain();
   // Another page meanwhile, with a re-read of its own.
   if (owed.page !== page) return pay();

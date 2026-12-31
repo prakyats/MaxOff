@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 import { wallClock } from "./run-state";
 
 import {
+  animationsSettled,
   expectBackStack,
   hydrated,
   memberIdOf,
@@ -242,6 +243,12 @@ test.describe("A member's photo", () => {
     await otherStaff.close();
 
     await page.getByRole("button", { name: "Change photo" }).click();
+    if (!isMobile) {
+      // Three buttons on one line, as wide as the window: none of them breaks its words (27 Dec 2026).
+      await animationsSettled(page);
+      for (const name of ["Remove photo", "Cancel", "Save photo"])
+        expect((await sheet(page).getByRole("button", { name }).boundingBox())!.height).toBe(36);
+    }
     await sheet(page).getByRole("button", { name: "Remove photo" }).click();
     await page
       .getByRole("alertdialog", { name: "Remove photo?" })

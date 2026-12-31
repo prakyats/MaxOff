@@ -153,9 +153,13 @@ export function DoneDialog({
           <FormField
             label="Note (optional)"
             hint={
-              handin
-                ? "Anything the reviewer should know."
-                : "Paste a link to the work, such as a Drive folder: the reviewer can open it."
+              completes
+                ? handin
+                  ? undefined
+                  : "Paste a link to the work, such as a Drive folder."
+                : handin
+                  ? "Anything the reviewer should know."
+                  : "Paste a link to the work, such as a Drive folder: the reviewer can open it."
             }
             error={errors.note}
           >
@@ -202,13 +206,9 @@ export function DoneDialog({
             >
               Cancel
             </Button>
-            <Button
-              variant="approve"
-              type="submit"
-              pending={pending}
-              pendingLabel={forName ? `Marking done for ${forName}…` : "Marking done…"}
-            >
-              {forName ? `Mark done for ${forName}` : "Mark done"}
+            {/* Whose it is stands in the title (owner, 27 Dec 2026: "it can be just 'mark done'"). */}
+            <Button variant="approve" type="submit" pending={pending} pendingLabel="Marking done…">
+              Mark done
             </Button>
           </DialogFooter>
         </form>

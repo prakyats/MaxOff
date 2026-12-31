@@ -62,6 +62,9 @@ Distilled on 30 Nov 2026 from the archived PROGRESS ("Things the next session mu
 
 ## Budgets and bundle
 - First-load JS is per route in `bundle-budget.json` (`pnpm budget`); never raise it. `/today` and `/my-day` were 670 KB at 6.0: new code there is a server component or loads after the page (`AfterPage`, or `next/dynamic` with server rendering in its own `<Suspense>`, e.g. `today/approvals-preview.tsx`, `today/client-work-lazy.tsx`).
+- **The budget counts on CI's build, which is bigger than the one in your working copy** (28 Dec 2026: 66 bytes on every route, the task page red in CI with 45 bytes free locally). `.env.local` goes into a local build and is not in
+  CI's. To see CI's number before a push: a clean `git worktree` of the commit (no `.env.local`), `pnpm install --frozen-lockfile`, then `CI=true NEXT_PUBLIC_APP_URL=http://localhost:3000 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:24321
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-placeholder pnpm build:worker` and `pnpm budget`. It prints one decimal: for the bytes, print `raw` in `scripts/bundle-budget.mjs` for a moment.
 - A loading screen imports no `"use client"` file for its skeleton. A module run only for side effects goes into `package.json` `sideEffects`.
 - Client components are imported one file at a time from `app/` (ADR-0011 amendment, `tests/module-components.test.ts`).
 

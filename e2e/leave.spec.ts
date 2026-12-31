@@ -118,6 +118,27 @@ async function requestId(info: TestInfo, filter: string): Promise<string> {
   return rows[0]!.id;
 }
 
+test("the question before a request is dropped: its red button is as high as Keep editing", async ({
+  page,
+}, info) => {
+  test.skip(isPhone(info), "a laptop's row of buttons");
+  await signIn(page, person(info), PASSWORD);
+  await openLeave(page);
+  await page.getByRole("button", { name: "Request leave" }).click();
+  await fillLeave(page.getByRole("dialog"), { first: inDays(10), reason: "Half a thought" });
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Discard this leave request?" });
+  await expect(ask).toBeVisible();
+  await animationsSettled(page);
+  // Its words fit; its hidden waiting words ("Discarding leave request…") don't.
+  const [red, keep] = await Promise.all(
+    ["Discard leave request", "Keep editing"].map((name) =>
+      ask.getByRole("button", { name }).boundingBox(),
+    ),
+  );
+  expect(red!.height).toBe(keep!.height);
+});
+
 test("request a range and a half day, the refusals, and withdraw", async ({ page }, info) => {
   await signIn(page, person(info), PASSWORD);
   await openLeave(page);

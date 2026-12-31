@@ -3,6 +3,7 @@ import { type Page, type TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
 import {
+  animationsSettled,
   expectBackStack,
   expectNoHorizontalScroll,
   hydrated,
@@ -351,6 +352,80 @@ test.describe("the Owner", () => {
     await expect(page).toHaveURL(/\/clients$/);
     expect(await serviceSelect(`clients?id=eq.${spareId}&select=id`)).toEqual([]);
     await removeClientFixture(kept);
+  });
+
+  test("a long name in a window's button takes a second line, and Cancel stays in sight; a short one stays as it was", async ({
+    page,
+  }, info) => {
+    const boxes = async (name: string) => {
+      const id = await seedClient(name, USERS.admin.email);
+      await activateAsOwner(id);
+      await openClient(page, id, name);
+      await menu(page, name).click();
+      await page.getByRole("menuitem", { name: "Close" }).click();
+      const close = page.getByRole("alertdialog", { name: `Close ${name}?` });
+      const commit = close.getByRole("button", { name: `Close ${name}` });
+      const cancel = close.getByRole("button", { name: "Cancel" });
+      await expect(commit).toBeInViewport({ ratio: 1 });
+      await expect(cancel).toBeInViewport({ ratio: 1 });
+      await animationsSettled(page);
+      expect(await close.evaluate((window_) => window_.scrollWidth - window_.clientWidth)).toBe(0);
+      const [red, out, around] = await Promise.all(
+        [commit, cancel, close].map(async (one) => (await one.boundingBox())!),
+      );
+      expect(red!.x).toBeGreaterThanOrEqual(around!.x);
+      expect(red!.x + red!.width).toBeLessThanOrEqual(around!.x + around!.width);
+      return { red: red!, out: out! };
+    };
+    const long = await boxes(nameOf(info, "Harbour Dental and Orthodontic Care of Koramangala"));
+    if ((page.viewportSize()?.width ?? 0) < 768) return;
+    expect(long.red.height).toBeGreaterThan(long.out.height);
+    const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+    expect(middle(long.red)).toBeCloseTo(middle(long.out), 0);
+    // The second one fits where its hidden waiting words ("Closing …") don't.
+    for (const name of [`Kite ${info.project.name}`, `Dr. Ambedkar ${info.project.name}s`]) {
+      const { red, out } = await boxes(name);
+      expect(red.height, name).toBe(out.height);
+    }
+  });
+
+  test.describe("a held answer", () => {
+    // A save sent through the service worker never meets the route.
+    test.use({ serviceWorkers: "block" });
+    test("while a window's button works, it keeps its size, so the window never jumps", async ({
+      page,
+    }, info) => {
+      test.skip((page.viewportSize()?.width ?? 0) < 768, "a laptop's row of buttons");
+      // One route, before the page is opened and to the end (must-know: CI's Chrome 153), with a switch inside.
+      let held: Promise<void> | null = null;
+      await page.route("**/*", async (route) => {
+        if (held && route.request().method() === "POST") await held;
+        await route.fallback();
+      });
+      for (const name of [
+        `Dr. Ambedka ${info.project.name}s`,
+        nameOf(info, "Harbour Dental and Orthodontic Care of Indiranagar"),
+      ]) {
+        const id = await seedClient(name, USERS.admin.email);
+        await activateAsOwner(id);
+        await openClient(page, id, name);
+        await menu(page, name).click();
+        await page.getByRole("menuitem", { name: "Close" }).click();
+        const close = page.getByRole("alertdialog", { name: `Close ${name}?` });
+        const commit = close.locator('[data-slot="button"][data-variant="primary"]');
+        await animationsSettled(page);
+        const rest = [await commit.boundingBox(), await close.boundingBox()];
+        let answer: () => void = () => undefined;
+        held = new Promise<void>((resolve) => (answer = resolve));
+        await commit.click();
+        await expect(commit).toContainText("Closing");
+        await animationsSettled(page);
+        expect([await commit.boundingBox(), await close.boundingBox()], name).toEqual(rest);
+        held = null;
+        answer();
+        await expect(close).toBeHidden();
+      }
+    });
   });
 
   test("assigns an Admin and moves the client through its life, each confirmed by name", async ({

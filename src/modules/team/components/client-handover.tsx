@@ -133,7 +133,11 @@ export function ClientHandover({
         </Label>
         <Select value={shown(all)} onValueChange={setAll}>
           <SelectTrigger id={allId} className="w-full">
-            <SelectValue placeholder="Choose who runs them" />
+            <SelectValue
+              placeholder={
+                data.clients.length === 1 ? "Choose who runs it" : "Choose who runs them"
+              }
+            />
           </SelectTrigger>
           <SelectContent>{adminItems}</SelectContent>
         </Select>

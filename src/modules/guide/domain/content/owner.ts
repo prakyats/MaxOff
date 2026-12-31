@@ -606,6 +606,7 @@ export const OWNER_GUIDE: Guide = {
             ),
             steps(
               'In the task form, tap "Add stage" under "Stages (optional)".',
+              "Type its name: the cursor is already in the new stage.",
               "Drag a stage to reorder it, or use Move up and Move down.",
               'Tap "Remove stage" to take one out.',
             ),

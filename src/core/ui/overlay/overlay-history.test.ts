@@ -159,9 +159,10 @@ describe("overlay-history wiring", () => {
     // One that never lands (its page put away and brought back) is waited for 5 s, never for ever.
     expect(body("landing")).toContain("performance.now() - step.at < STEP_LOST_MS");
     // Every move goes through the two places that note what it is for.
-    expect(hook.match(/window\.history\.(back|go)\(/g)).toHaveLength(2);
-    expect(body("stepBack")).toContain("window.history.back()");
-    expect(body("stepBackForCaller")).toContain("window.history.go(");
+    const code = hook.replace(/^\s*\/?\*.*$|\/\/.*$/gm, "");
+    expect(code.match(/\bhistory\.(back|go)\(/g)).toHaveLength(2);
+    expect(body("stepBack")).toContain("history.back()");
+    expect(body("stepBackForCaller")).toContain("history.go(");
   });
 
   it("closeOverlaysThen leaves nothing over the page, and nothing moves beside its caller (v7.0)", () => {
@@ -176,7 +177,7 @@ describe("overlay-history wiring", () => {
     // A link tapped in between: `held-tap.test.ts`. Only for a closed layer's step: a second tap on
     // the link that is closing its own sheet is never a second move.
     expect(hook).toContain("landing: () => landing()?.callers === false,");
-    expect(body("startListening")).toContain('window.addEventListener("click", onLinkTap, true);');
+    expect(body("startListening")).toContain('addEventListener("click", onLinkTap, true);');
     // A form's own way out right after a list closed inside it: two steps are never under way.
     expect(body("closeOverlaysThen")).toMatch(
       /if \(landing\(\)\?\.callers === false\) \{[\s\S]*onceLanded\(\(\) => void closeThen\(fn\)\);/,
@@ -259,9 +260,7 @@ describe("overlay-history wiring", () => {
   it("a way out is a [data-dismiss] control, never one inside a link, heard before the app", () => {
     expect(body("onDismissClick")).toContain("closest(DISMISS_SELECTOR)");
     expect(body("onDismissClick")).toContain('control.closest("a[href]")');
-    expect(body("startListening")).toContain(
-      'window.addEventListener("click", onDismissClick, true);',
-    );
+    expect(body("startListening")).toContain('addEventListener("click", onDismissClick, true);');
     for (const file of ["dialog", "sheet"]) {
       const primitive = readFileSync(new URL(`../primitives/${file}.tsx`, import.meta.url), "utf8");
       // The ✕ and the exported Close are ways out; the backdrop is noted as one.

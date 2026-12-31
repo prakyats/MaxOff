@@ -11,6 +11,7 @@ import {
   expectPageOnTop,
   hydrated,
   memberIdOf,
+  noFilesType,
   openMoreOptions,
   openTaskActions,
   pageHeader,
@@ -1259,10 +1260,13 @@ test.describe("staff tasks, the flows", () => {
         .getByRole("button", { name: `Mark done for ${asha.name}` })
         .click();
       const done = page.locator('[data-slot="task-done-dialog"]');
+      // The title says for whom; the button doesn't say it again (owner, 27 Dec 2026).
+      await expect(done.getByRole("heading")).toHaveText(`Mark done for ${asha.name}`);
+      await expect(done).toContainText("Anything the reviewer should know.");
       await done
         .getByLabel("Note (optional)")
         .fill("Final cut: https://drive.google.com/drive/folders/abc123 please check.");
-      await done.getByRole("button", { name: `Mark done for ${asha.name}` }).click();
+      await done.getByRole("button", { name: "Mark done", exact: true }).click();
       await expect(done).toBeHidden();
       await expect(card).toContainText("Waiting for check");
 
@@ -2101,6 +2105,8 @@ test.describe("tasks for the Owner", () => {
     await step(page).getByRole("button", { name: "Mark done" }).click();
     const done = page.locator('[data-slot="task-done-dialog"]');
     await expect(done).toContainText("this completes the task");
+    // Nobody checks it, so no reviewer is named.
+    await expect(done).not.toContainText("reviewer");
     await done.getByRole("button", { name: "Mark done" }).click();
     await expect(done).toBeHidden();
     await expect(summary(page)).toContainText("Completed");
@@ -2117,6 +2123,35 @@ test.describe("tasks for the Owner", () => {
     await expect(history.filter({ hasText: "marked it done: the task is complete" })).toHaveCount(
       1,
     );
+  });
+
+  test("the Owner's own task that takes no files: the note asks for a link, and names no reviewer", async ({
+    page,
+  }, info) => {
+    const prefix = `OwnerLink ${info.project.name} `;
+    await removeTasksTitled(prefix);
+    const owner = [USERS.owner.email, USERS.owner.password] as const;
+    const id = await memberIdOf(USERS.owner.email);
+    const taskId = await rpcAs<string>(...owner, "task_create", {
+      title: `${prefix}call`,
+      description: null,
+      task_type_id: await noFilesType(),
+      client_id: null,
+      priority: "medium",
+      due_at: istInstant(workingDay(20), "18:00"),
+      assignee_ids: [id],
+      primary_owner_id: id,
+      approving_admin_id: null,
+    });
+    await rpcAs(...owner, "task_acknowledge", { task_id: taskId });
+    await rpcAs(...owner, "task_start", { task_id: taskId });
+    await signIn(page, ...owner);
+    await page.goto(`/tasks/${taskId}`);
+    await step(page).getByRole("button", { name: "Mark done" }).click();
+    const done = page.locator('[data-slot="task-done-dialog"]');
+    await expect(done).toContainText("Paste a link to the work, such as a Drive folder.");
+    await expect(done).not.toContainText("reviewer");
+    await removeTasksTitled(prefix);
   });
 
   test("an Admin assigns the Owner; the task routes to the Admin and the Owner reads it", async ({

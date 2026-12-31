@@ -142,6 +142,8 @@
   --radius-control: var(--control-radius);
   --radius-button: var(--button-radius);
   --radius-button-sm: var(--button-radius-sm);
+  /* A button that may take two lines: on one it looks the same, on two the corners stay calm. */
+  --radius-button-lines: min(var(--button-radius), calc(var(--button-h) / 2));
   --radius-field: var(--field-radius);
   --radius-menu: var(--menu-radius);
   --radius-tile: var(--tile-radius);
@@ -754,6 +756,45 @@
   background-size: 100% 1lh;
   background-repeat: no-repeat round;
 }
+/*
+ * A window's footer on a laptop: the words of the button that commits take a second line when they don't fit, where a
+ * long name pushed it out of the window's side (owner, 27 Dec 2026). A row whose words fit looks as it always did: its
+ * corner is half its height, and the hidden waiting words ("Closing Kite Toys…", `Button`) keep their width only. While it
+ * works they lie over the button as it was at rest, on one line that ends with … where there is no room, so the window
+ * never jumps. The way out and the quiet buttons never break, nor one that says `data-one-line` (a per cent must be read).
+ */
+@utility commit-lines {
+  @media (min-width: 48rem) {
+    & > [data-slot="button"]:not([data-dismiss], [data-variant="secondary"], [data-one-line]) {
+      height: auto;
+      min-height: var(--button-h);
+      flex-shrink: 1;
+      padding-block: 0.25rem;
+      border-radius: var(--radius-button-lines);
+      white-space: normal;
+
+      & [data-pending-label]::after {
+        height: 0;
+        overflow: clip; /* `hidden` would lose their least width too, and a button of one word would break. */
+      }
+      & [data-pending-label] {
+        position: relative;
+      }
+      & [data-slot="button-pending"] {
+        position: absolute;
+        /* A hair more than the words need, so a rounded width never cuts them. */
+        inset: 0 -2px;
+        justify-content: center;
+      }
+      & [data-slot="button-pending-words"] {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+  }
+}
+
 @utility pressable-row {
   transition-property: background-image, background-color;
   transition-duration: 120ms;

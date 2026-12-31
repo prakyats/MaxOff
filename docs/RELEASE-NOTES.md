@@ -4,9 +4,27 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v5.1.1: Small repairs from the Owner's walk (`after-v500`)
+
+Not released yet. No migration. The Owner's "Yes to all your picks" (27 Dec 2026).
+
+- **A long name no longer pushes a window's button out of its side.** On a laptop the words take a second line, as on a phone, and Cancel stays in
+  sight. In every window whose button carries a name. Short names look as before.
+- **Mark done for a freelancer:** the window's button says "Mark done". Its title still says for whom, and the button on the task's page keeps the name.
+- **Mark done on the Owner's own task** no longer speaks of a reviewer: nobody checks it.
+- **"Choose who takes it"** (or "runs it") in the Deactivate window when there is one task, or one client.
+- **Add stage puts the cursor in the new stage,** on a phone too, so the keyboard comes up: in New task, a task template and a stage preset. A field that takes the cursor never
+  stands behind a window's pinned buttons, on a laptop as on a phone, and Add stage stays in sight under the new
+  stage, so one stage follows the other with no scrolling.
+- **New task says what is wrong, always in sight:** also when Retry comes after the deadline has passed, and when More options was closed again over
+  a stage without a name.
+- **After a failed approval on a bad connection** the page is read again only once MaxOff's database answers, also when another re-read was already on
+  its way.
+- Not seen by anybody: two steadier tests and one walk. (CI's speed comparison no longer counts a read of its own readiness check: that line went out with v5.1.0.)
+
 ## v5.1.0: Comp leave with a chosen last day (`comp-use-by`)
 
-Not released yet. One migration (`20261230150000_comp_leave_use_by`), expand-only. The owner approved the picture on 30 Dec 2026.
+**Live since 30 Dec 2026, 22:47 IST** (the Owner's walk passed on every step). One migration (`20261230150000_comp_leave_use_by`), expand-only. The owner approved the picture the same day.
 
 - **Use by.** When the Owner grants comp leave, on the person's Leave tab or for an extra work note, they choose its last day: the end of this month (chosen first, as it always was) or the end of next month. So a day
   granted in December can be taken on 1 January. The person's message says the chosen day, and their leave form offers dates up to it.
@@ -19,7 +37,7 @@ Not released yet. One migration (`20261230150000_comp_leave_use_by`), expand-onl
 Version 5 by the Owner's word (26 Dec 2026: "Release the next version as version 5"). It is not the old roadmap phase "v5.0 Hand in work", which
 went out as v4.7.0.
 
-**Not released yet.** One migration, `20261226120000_leaving_list.sql`: it adds and replaces functions, and takes nothing away.
+**Live since 27 Dec 2026** (the Owner's walk: 11 of 15 steps, the other four by the scripted walk, with their yes). One migration, `20261226120000_leaving_list.sql`: it adds and replaces functions, and takes nothing away.
 
 - **When somebody leaves, their open tasks move with them** (the Owner's pictures of 26 December). Deactivate asked only for a new Admin for the
   clients; it now also lists the open tasks, each with its deadline and client. Choose one person for all of them, or one by one. The red button

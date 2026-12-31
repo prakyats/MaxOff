@@ -227,6 +227,7 @@ export function ImageUploadSheet({
               <Button
                 type="button"
                 variant="primary"
+                data-one-line=""
                 onClick={save}
                 disabled={!file}
                 pending={pending}

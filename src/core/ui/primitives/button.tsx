@@ -102,7 +102,7 @@ function Button({
         {pending ? (
           <span data-slot="button-pending" className="inline-flex items-center gap-1.5">
             <Loader2Icon className="animate-spin motion-reduce:animate-none" aria-hidden />
-            {pendingLabel ?? children}
+            <span data-slot="button-pending-words">{pendingLabel ?? children}</span>
           </span>
         ) : null}
       </span>

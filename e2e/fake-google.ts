@@ -31,7 +31,8 @@
  * `rate/:bytesPerSecond` (one shared line for every chunk PUT, to measure speed; 0 turns it off),
  * `forget-session/:name` (Google loses every open session of a file of that name, as it does after
  * a week; review 3, B6), `fail/:n` (the next n chunk PUTs answer 503), `copy-fault/:json` (v5.5: the next `times`
- * copies are refused with `status`, `reason` and `message`, or with `drop` made and never answered), `used/:bytes`
+ * copies are refused with `status`, `reason` and `message`, or with `drop` made and never answered), `first/:names`
+ * (every other copy waits for these, ten seconds at most), `used/:bytes`
  * (how full the Drive is), `damage/:name` (the next file of that name arrives with another checksum), `lag/{id, looks,
  * shows}` (a stranger's next lists of a folder that was just opened show only its first items), `reset`.
  *
@@ -117,6 +118,12 @@ type Lag = { id: string; looks: number; shows: number; everyone?: boolean; behin
 let lag: Lag | null = null;
 /** Copies made, in order, by name; ids handed out so far. */
 let copied: string[] = [];
+/** `first/:json`: every other copy waits until these are made, at most ten seconds from the first that waits. */
+let first: { names: string[]; until: number } | null = null;
+const theirTurn = () =>
+  first === null ||
+  first.names.every((name) => copied.includes(name)) ||
+  performance.now() > first.until;
 let idsGiven = 0;
 let usedBytes = 1_000_000_000_000;
 const LONG_AGO = "2026-12-01T04:00:00.000Z";
@@ -295,6 +302,7 @@ const server = createServer(async (req, res) => {
     copyFault = null;
     lag = null;
     copied = [];
+    first = null;
     usedBytes = 1_000_000_000_000;
     cancelled = [];
     cancelledIds = new Set();
@@ -333,7 +341,7 @@ const server = createServer(async (req, res) => {
     });
   }
   const control =
-    /^\/__fake\/(add|change|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|damage|copy|copy-fault|lag|used|fail|patch-fail)\/(.+)$/.exec(
+    /^\/__fake\/(add|change|remove|trash|daily-limit|drop|slow|rate|forget-session|forget-finished|status-incomplete|damage|copy|copy-fault|first|lag|used|fail|patch-fail)\/(.+)$/.exec(
       path,
     );
   if (control) {
@@ -348,6 +356,8 @@ const server = createServer(async (req, res) => {
       files.set(change.id, { ...files.get(change.id)!, ...change });
     }
     if (what === "copy-fault") copyFault = JSON.parse(decodeURIComponent(arg!)) as CopyFault;
+    if (what === "first")
+      first = { names: JSON.parse(decodeURIComponent(arg!)) as string[], until: Infinity };
     if (what === "lag") lag = JSON.parse(decodeURIComponent(arg!)) as Lag;
     if (what === "used") usedBytes = Number(arg);
     if (what === "remove") removed.add(arg!);
@@ -546,6 +556,10 @@ const server = createServer(async (req, res) => {
       trashed: false,
       marker: meta.appProperties ?? {},
     };
+    if (first && !first.names.includes(made.name)) {
+      if (first.until === Infinity) first.until = performance.now() + 10_000;
+      while (!theirTurn()) await new Promise((resolve) => setTimeout(resolve, 20));
+    }
     files.set(made.id, made);
     copied.push(made.name);
     // The line drops once the work is done: the app never hears that it was.

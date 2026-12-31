@@ -180,6 +180,13 @@ a Dark/Light toggle).
   form's Cancel) is a quiet muted text button under the commit, keeping its 44 px target
   (`MODAL_FOOTER`, `modal-surface.ts`); from `md` it is the dialog's outline button. A new dialog
   marks its way out `data-dismiss=""`.
+- **A long name in a window's button takes a second line, on a laptop as on a phone** (owner, 27 Dec 2026), instead of
+  pushing the button out of the window's side: `commit-lines` (globals.css, in `MODAL_FOOTER`) does it for every window. Only
+  the button that commits breaks its words, never the way out or a quiet button beside it. On two lines the corners stay calm
+  (`rounded-button-lines`, half of one line's height) and the way out stands in the middle. A row whose words fit looks as it
+  always did: the hidden waiting words ("Closing …") keep their width, but never make the button taller. While it works,
+  the waiting words lie over the button as it was, on one line that ends with … where there is no room, so the window never
+  jumps. A button whose words must be read whole says `data-one-line` (an upload's per cent).
 - A destructive confirmation's dismiss says what it keeps: `ConfirmDialog` and `ReasonDialog`
   default to "Keep it" when `destructive` ("Close" when there is nothing to commit).
 - The row ⋯ bottom sheet on a phone uses 44 px rows in More's list-item style (12 px in, a 12 px
@@ -457,6 +464,7 @@ Approve / Mark done / Grant → `approve`, a red "Cancel …" never dismissed by
 | `radius-control` | `rounded-control` (= `rounded-sm`, `rounded-md`) | 6 px | buttons, inputs, selects, small chips' squares, menu items |
 | `radius-card` | `rounded-card` (= `rounded-lg`, `rounded`) | 10 px | cards, list groups, banners |
 | `radius-segment` | `rounded-segment` | the bar's corner less the gap (6 px in 10, gap 4; Soft: 20 in 24) | every button in a switch, so it turns round one centre with the bar behind it (owner, 25 Dec 2026). A bar with another corner or gap says so in `--segment-bar`, `--segment-gap` |
+| `radius-button-lines` | `rounded-button-lines` | half of one line's height, never more than a button's own corner | a button that may take two lines (`MODAL_FOOTER`) |
 | `radius-sheet` | `rounded-sheet` (= `rounded-xl`) | 14 px (the sample's sheet) | dialogs, sheets, large panels |
 | full | `rounded-full` | round | chips, pills, dots, avatars |
 

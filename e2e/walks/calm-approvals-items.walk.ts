@@ -28,6 +28,7 @@ import {
   WORKED_ON,
 } from "./calm-approvals-items";
 import { justLooking } from "./role";
+import { addFiles } from "./uploads-steps";
 
 /**
  * What the Owner's walk of the calm Approvals needs on staging
@@ -144,7 +145,7 @@ test.describe("as the test Crew member", () => {
     expect(isIn(await taskOf(api, TO_CHECK))).toBe(true);
   });
 
-  test("one handed in with two files, by the page's own Uploads", async ({ page }) => {
+  test("one handed in with two files, by the page's own Uploads", async ({ page }, info) => {
     test.setTimeout(4 * DRIVE_MS);
     const api = await open(page, "/tasks");
     const task = await taskOf(api, WITH_FILES);
@@ -154,23 +155,13 @@ test.describe("as the test Crew member", () => {
       await api("rpc/task_start", { task_id: task.id });
     }
     await open(page, `/tasks/${task.id}`);
-    const card = page.locator('[data-slot="handin-card"]');
-    await expect(
-      card.locator('[data-slot="handin-add"]'),
+    expect(
+      await addFiles(page, info, "staff", [...FILES]),
       "staging's Drive is connected, so files can be added",
-    ).toBeVisible();
-    const buffer = await page.screenshot({ type: "jpeg", quality: 60 });
-    await card
-      .locator('[data-slot="handin-file-input"]')
-      .setInputFiles(FILES.map((name) => ({ name, mimeType: "image/jpeg", buffer })));
-    for (const name of FILES) {
-      await expect(
-        card.locator('[data-slot="handin-file"]:visible', { hasText: name }),
-      ).toContainText("In Drive", { timeout: DRIVE_MS });
-    }
+    ).toBe(true);
     await page.getByRole("button", { name: "Mark done" }).first().click();
     const done = page.getByRole("dialog", { name: "Mark done" });
-    await expect(done.locator('[data-slot="handin-done-line"]')).toContainText("2 files");
+    await expect(done).toBeVisible();
     await done.getByLabel("Note (optional)").fill(NOTE);
     await done.getByRole("button", { name: "Mark done", exact: true }).click();
     await expect.poll(async () => isIn(await taskOf(api, WITH_FILES))).toBe(true);

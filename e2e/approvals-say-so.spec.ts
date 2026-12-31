@@ -9,6 +9,7 @@ import {
   memberIdOf,
   ownSession,
   removeFixturePerson,
+  rpcAs,
   serviceInsert,
   serviceSelect,
   storageStateFor,
@@ -67,13 +68,11 @@ async function approveAndLeave(page: Page, info: TestInfo) {
   await withoutLiveUpdates(page);
   await page.goto("/approvals?all=leave");
   await hydrated(page);
-  const before = await waiting(page);
   const row = (await rowOf(page, info)).filter({ visible: true });
   await row.getByRole("button", { name: "Approve" }).click();
   await expect(row).toHaveAttribute("data-state", "approved");
   await link(page, "/tasks").click();
   await expect(page).toHaveURL(/\/tasks$/);
-  return before;
 }
 
 test("Approve, then another screen, and the request never arrives: it is said there, with what its row said", async ({
@@ -109,9 +108,36 @@ test("Approve, then another screen, and only the answer is lost: the count and t
     await route.fetch();
     await route.abort("connectionreset");
   });
-  const before = await approveAndLeave(page, info);
+  // What waits for the Owner, as the database counts it. Somebody else's comes and goes meanwhile (the other
+  // widths, on one local database), so the page's number is held against the count around the read that brought it.
+  const count = async () => {
+    const [row] = await rpcAs<Record<string, number | null>[]>(
+      USERS.owner.email,
+      USERS.owner.password,
+      "session_bundle",
+      {},
+    );
+    return Object.entries(row!)
+      .filter(([kind]) => kind === "to_decide" || kind.startsWith("pending_"))
+      .reduce((sum, [, waits]) => sum + (waits ?? 0), 0);
+  };
+  let around: number[] = [];
+  await page.route(/\/tasks\?_rsc=/, async (route) => {
+    const before = await count();
+    const saved = (await stateOf(id)) === "approved";
+    const response = await route.fetch();
+    if (saved) around = [before, await count()];
+    await route.fulfill({ response });
+  });
+  await approveAndLeave(page, info);
   await expect.poll(() => stateOf(id)).toBe("approved");
-  await expect.poll(() => waiting(page)).toBe(before - 1);
+  await expect.poll(() => around.length, "the page is read again once it is saved").toBe(2);
+  await expect
+    .poll(async () => {
+      const shown = await waiting(page);
+      return shown >= Math.min(...around) && shown <= Math.max(...around);
+    })
+    .toBe(true);
   await page.goBack();
   await expect(page).toHaveURL(/\/approvals/);
   await expect(page.locator('[data-slot="approval-group"]').first()).toBeVisible();

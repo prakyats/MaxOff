@@ -1,6 +1,5 @@
 "use client";
 
-import { PlusIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import type { FieldDefinition } from "@/core/custom-fields";
@@ -36,7 +35,7 @@ import {
   SelectValue,
 } from "@/core/ui/primitives/select";
 import { Textarea } from "@/core/ui/primitives/textarea";
-import { ReorderNameList } from "@/core/ui/reorder/name-list";
+import { AddNameButton, ReorderNameList } from "@/core/ui/reorder/name-list";
 import { describeError, toastResult } from "@/core/ui/toast";
 
 import { saveTemplate } from "../actions/templates";
@@ -298,15 +297,12 @@ export function TemplateDialog({
                 <ErrorText slot="field-error">{fieldErrors["template.stages"]}</ErrorText>
               ) : null}
               {stages.length < STAGES_MAX ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="h-11 self-start"
-                  onClick={() => setStages((current) => [...current, ""])}
+                <AddNameButton
+                  disabled={pending}
+                  onAdd={() => setStages((current) => [...current, ""])}
                 >
-                  <PlusIcon aria-hidden />
                   Add stage
-                </Button>
+                </AddNameButton>
               ) : null}
             </fieldset>
             {fields.length > 0 ? (
