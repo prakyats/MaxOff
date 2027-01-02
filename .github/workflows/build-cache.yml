@@ -49,7 +49,7 @@ jobs:
     # No token for the job: Turbopack writes the build's whole environment, values too, into the cache
     # that the last step saves, and `pnpm install` runs others' scripts. Only the two questions get it.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Asked twice: a pull request may have been opened while the packages were installed.
       - name: Is a pull request being tested?
         id: first
@@ -58,16 +58,16 @@ jobs:
         run: scripts/pull-request-tests-running.sh
       # The shards' own path and key (ci.yml), so they find it. Exactly this code's is there already:
       # nothing to do.
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: cache
         if: steps.first.outputs.free == 'true'
         with:
           path: .next/cache
           key: nextjs-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'next.config.*') }}
           lookup-only: true
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: steps.first.outputs.free == 'true' && steps.cache.outputs.cache-hit != 'true'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.first.outputs.free == 'true' && steps.cache.outputs.cache-hit != 'true'
         with:
           node-version: 24
@@ -82,7 +82,7 @@ jobs:
         run: scripts/pull-request-tests-running.sh
       - run: NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:24331 pnpm build
         if: steps.again.outputs.free == 'true'
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         if: steps.again.outputs.free == 'true'
         with:
           path: .next/cache
