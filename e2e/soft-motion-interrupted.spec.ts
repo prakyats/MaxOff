@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { systemClock } from "../src/core/time";
 import { expect, test } from "./fixtures";
 import {
   animationsSettled,
@@ -82,7 +83,7 @@ async function twice(page: Page, target: Locator) {
   const x = box.x + Math.min(box.width / 2, 60);
   const y = box.y + Math.min(box.height / 2, 20);
   const session = await page.context().newCDPSession(page);
-  const first = Date.now() / 1000;
+  const first = systemClock().getTime() / 1000;
   const click = async (timestamp: number) => {
     for (const type of ["mousePressed", "mouseReleased"] as const) {
       const tap = { type, x, y, button: "left", clickCount: 1, timestamp } as const;

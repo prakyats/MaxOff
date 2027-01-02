@@ -1,6 +1,6 @@
 # Handoff: `leaving-early-line` (v5.1.3)
 
-**State, 2 Jan 2027:** v5.1.2's `main` (`74cdcb4a`) merged in, without a conflict; not pushed yet. Built 31 Dec 2026 on `plain-address`. The owner approved the pictures the same day (maxoff_data `samples/2026-12-31-leaving-early/`, with the brief).
+**State, 2 Jan 2027:** live since 17:26 IST (#296, main `99894733`); the owner's walk passed. Built 31 Dec 2026 on `plain-address`. The owner approved the pictures the same day (maxoff_data `samples/2026-12-31-leaving-early/`, with the brief).
 
 ## The rule (WORKFLOWS §1 "Once the day is over")
 

@@ -2,7 +2,7 @@ import { VIEW_LINK_ATTRIBUTE } from "@/core/ui/navigation/attributes";
 import { NAV_TARGET_ATTRIBUTE } from "@/core/ui/navigation/progress";
 
 import { comingIn } from "./blend";
-import { HELD_BACK, personsBack, wasBackByTap } from "./held-back";
+import { HELD_BACK, personsBack } from "./held-back";
 import { REDUCED_MOTION_QUERY } from "./nav-types";
 import { canSlide } from "./slide";
 import { MOTION, MOTION_EASE } from "./values";
@@ -1534,8 +1534,9 @@ export function installSoftMotion(): void {
       swipedBack = performance.now();
     // The person's own Back brought this page, not the tap before it: the next tap is one of its own. (A window's
     // entry taken off keeps the address.) `personsBack` knows it only once a window has been open.
-    if (!wasBackByTap(event.timeStamp) && window.location.pathname !== clicked.path)
-      clicked.page = null;
+    const tapped = personsBack.tapped;
+    personsBack.tapped = false;
+    if (!tapped && window.location.pathname !== clicked.path) clicked.page = null;
     if (oldPage === null || !stands) return;
     oldPage.skipTransition();
     oldPage = null;

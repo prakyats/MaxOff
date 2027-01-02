@@ -1,8 +1,17 @@
 import type { CDPSession, Locator, Page } from "@playwright/test";
 
-import { addISTDays, todayIST } from "../src/core/time";
+import { addISTDays, istInstant, systemClock, todayIST } from "../src/core/time";
 import { expect, test } from "./fixtures";
-import { hydrated, memberIdOf, storageStateFor, USERS, withoutLiveUpdates } from "./helpers";
+import {
+  hydrated,
+  memberIdOf,
+  removeTasksTitled,
+  rpcAs,
+  storageStateFor,
+  taskTypeId,
+  USERS,
+  withoutLiveUpdates,
+} from "./helpers";
 
 /**
  * The second tap of a double tap does nothing on the page that the first one brought (v5.1.4; the owner, 2 Jan
@@ -85,7 +94,7 @@ async function twice(
   between: () => Promise<void>,
 ): Promise<number> {
   await clean(page);
-  const first = Date.now() / 1000;
+  const first = systemClock().getTime() / 1000;
   await tapAt(session, finger, spot, first);
   await between();
   await tapAt(session, finger, spot, first + gap / 1000);
@@ -212,6 +221,49 @@ test("a row tapped twice: the second tap does nothing on the page that came", as
   }
 });
 
+test("a task: its row tapped twice opens it and no more, and Back twice is the list again", async ({
+  page,
+  isMobile,
+}, info) => {
+  const title = `Back once ${info.project.name}`;
+  await removeTasksTitled(title);
+  const staffId = await memberIdOf(USERS.staff.email);
+  await rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
+    title,
+    description: null,
+    task_type_id: await taskTypeId("Normal"),
+    client_id: null,
+    priority: "medium",
+    due_at: istInstant(addISTDays(todayIST(), 20), "18:00"),
+    assignee_ids: [staffId],
+    primary_owner_id: staffId,
+    approving_admin_id: null,
+    stages: [],
+  });
+  const finger = isMobile ? "touch" : "mouse";
+  // Every task, so the row is there whatever other tests have left.
+  const session = await ready(page, `/tasks/all?q=${encodeURIComponent(title)}`);
+  const row = page.locator("#main").getByRole("link", { name: title }).first();
+  expect(
+    await twice(page, session, finger, await spotOf(row), 200, async () => {
+      await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}/);
+      await expect(back(page)).toBeVisible();
+    }),
+    "the row",
+  ).toBe(1);
+  await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}/);
+  await settled(page);
+  expect(
+    await twice(page, session, finger, await spotOf(back(page)), 200, async () => {
+      await expect(page).not.toHaveURL(/\/tasks\/[0-9a-f-]{36}/);
+      await expect(row).toBeVisible();
+    }),
+    "Back",
+  ).toBe(1);
+  await expect(page).toHaveURL(/\/tasks/);
+  await removeTasksTitled(title);
+});
+
 test.describe("what counts twice, as before", () => {
   test("‹ of End of day, whose days have addresses of their own", async ({ page, isMobile }) => {
     const today = todayIST();
@@ -301,7 +353,7 @@ test.describe("what counts twice, as before", () => {
     ).toBe(2);
     await settled(page);
     await clean(page);
-    const first = Date.now() / 1000;
+    const first = systemClock().getTime() / 1000;
     await tapAt(session, finger, calendar, first);
     await expect(page).toHaveURL(/\/calendar$/);
     await tapAt(session, finger, tasks, first + 0.1);
@@ -323,7 +375,7 @@ test.describe("what counts twice, as before", () => {
     const spot = await spotOf(row);
 
     await clean(page);
-    const first = Date.now() / 1000;
+    const first = systemClock().getTime() / 1000;
     await tapAt(session, finger, spot, first);
     await arrives();
     await tapAt(session, finger, { x: spot.x + 30, y: spot.y }, first + 0.1);
