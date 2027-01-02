@@ -426,7 +426,7 @@ jobs:
       # inlines the proxy's URL; the tests themselves keep the stack's own URL.
       # Next's build cache (owner 2026-11-30: faster CI). Keyed on the lockfile and the source, with
       # the lockfile-only key as a fallback, so an unchanged build reuses its compiled output.
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .next/cache
           key: nextjs-e2e-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'next.config.*') }}
