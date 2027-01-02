@@ -6,11 +6,11 @@ releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.
 
 ## v5.1.4: Back goes back once (`back-once`)
 
-Not released yet. No migration. The owner, 2 Jan 2027: "Yes, fix Back next".
+Not released yet. No migration. The owner, 2 Jan 2027: "Yes, fix Back next", and after the walk "Yes, widen it first" (0.4 seconds for 0.25).
 
 - **Two quick taps on Back go back one page.** Until now the second one landed on the red M, which stands where Back stood, and opened Today.
 - **The same for every link:** a line tapped twice opens its page, and the second tap does nothing on the page that has just come.
-- It is the second tap within a quarter of a second, on the same spot. Everything that counts two quick taps today still does: ‹ and › in Calendar and Reports, tabs, the bar and the side menu.
+- It is the second tap within 0.4 seconds, on the same spot. Everything that counts two quick taps today still does: ‹ and › in Calendar and Reports, tabs, the bar and the side menu.
 
 ## v5.1.3: Leaving early on one line (`leaving-early-line`)
 

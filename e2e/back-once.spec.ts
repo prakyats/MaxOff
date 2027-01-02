@@ -123,7 +123,7 @@ test.describe("Back, tapped twice", () => {
     ["a person", "/people", async () => `/people/${await memberIdOf(USERS.staff.email)}`],
     ["a report", "/reports", async () => "/reports/people"],
   ] as const) {
-    test(`from ${name}: one page back up to a quarter of a second, two taps after it`, async ({
+    test(`from ${name}: one page back up to 0.4 s, two taps after it`, async ({
       page,
       isMobile,
     }) => {
@@ -131,7 +131,7 @@ test.describe("Back, tapped twice", () => {
       const session = await ready(page, parent);
       const path = await child();
       for (const finger of fingersOf(isMobile)) {
-        for (const gap of [50, 100, 150, 200, 240, 300, 400]) {
+        for (const gap of [50, 150, 240, 300, 350, 390, 450, 600]) {
           await page.goto(parent);
           await hydrated(page);
           await expect(page.locator("html")).toHaveAttribute("data-motion", "ready");
@@ -148,8 +148,8 @@ test.describe("Back, tapped twice", () => {
               await expect(page.locator(`#main [data-slot="page-back"]:visible`)).toHaveCount(0);
             },
           );
-          expect(count, `${finger}, ${gap} ms: taps that reached a page`).toBe(gap < 250 ? 1 : 2);
-          if (gap < 250) await expect(page).toHaveURL(new RegExp(`${parent}$`));
+          expect(count, `${finger}, ${gap} ms: taps that reached a page`).toBe(gap < 400 ? 1 : 2);
+          if (gap < 400) await expect(page).toHaveURL(new RegExp(`${parent}$`));
         }
       }
     });
@@ -217,8 +217,8 @@ test("a row tapped twice: the second tap does nothing on the page that came", as
   for (const finger of fingersOf(isMobile)) {
     for (const [gap, taps] of [
       [60, 1],
-      [240, 1],
-      [320, 2],
+      [390, 1],
+      [450, 2],
     ] as const) {
       const session = await ready(page, "/settings");
       const row = page.locator('#main a[href="/settings/job-titles"]');
