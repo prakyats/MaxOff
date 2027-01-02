@@ -659,6 +659,11 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
 
+## From the owner's walk of v5.1.2 (2 Jan 2027, in Chrome; all older than v5.1.2)
+- **Laptop Calendar: when Day takes over 3 s to open (a cold server), Month keeps standing and its parts take the taps.** Only the thin line and the pulsing word say that Day is coming. A tap by position on "Sun 3" hit Month's weekday heading and nothing happened. The same on v5.1.1.
+- **Calendar's filters at 501 px: with a filter on, "Clear filters" stands where "Done" was,** so a second tap there clears it.
+- **All tasks at 1280: the whole row lights up under the pointer, only the title opens the task.**
+
 ## Two rows on a month's first days (1 Jan 2027)
 - **"Absent (proposed) · Thu 31 Dec" takes two rows at 375 px** (196 px of text, 180 px of room), live too: an earlier day carries its month when that is another one. "Late, leaving early" drops the weekday there since v5.1.3; this one was left as it is.
 

@@ -1,5 +1,7 @@
 # Handoff: `plain-address` (v5.1.2)
 
+**State, 2 Jan 2027:** merged (#294, main `74cdcb4a`); the owner's walk passed; the tag is next.
+
 **State, 31 Dec 2026:** v5.1.1's `main` (`c6ee61db`) merged in; not pushed yet. Built 28 Dec 2026 on `after-v500`. Until 30 Dec this release was called v5.0.2, and v5.1.1 was v5.0.1 (maxoff_data, the walk file `v502`). No migration. Seen by people: Calendar in the bar goes back to today.
 The owner said yes to both changes in Next and to Calendar's (28 Dec, through the advisor: "Yes to both"; "Yes, add the second").
 
