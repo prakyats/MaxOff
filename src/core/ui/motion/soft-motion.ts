@@ -1,7 +1,8 @@
+import { VIEW_LINK_ATTRIBUTE } from "@/core/ui/navigation/attributes";
 import { NAV_TARGET_ATTRIBUTE } from "@/core/ui/navigation/progress";
 
 import { comingIn } from "./blend";
-import { HELD_BACK, personsBack } from "./held-back";
+import { HELD_BACK, personsBack, wasBackByTap } from "./held-back";
 import { REDUCED_MOTION_QUERY } from "./nav-types";
 import { canSlide } from "./slide";
 import { MOTION, MOTION_EASE } from "./values";
@@ -766,13 +767,20 @@ function onScroll({ target }: Event): void {
   }
 }
 
-/** The last click, the control its label stands for, and whether a window has gone since. */
-let clicked: { x: number; y: number; at: number; echo: Element | null } = {
+/**
+ * The last click, the control its label stands for, the page it was made on (null for a control that only changes
+ * the view: End of day's ‹ and › have addresses of their own) with its address, and whether a window has gone since.
+ */
+let clicked = {
   x: 0,
   y: 0,
   at: -Infinity,
-  echo: null,
+  echo: null as Element | null,
+  page: null as Element | null,
+  path: "",
 };
+/** The page on the screen: another element for another page, the same one for its tabs and views (`routeKey`). */
+const pageNow = () => document.querySelector(TAP_OUTLINE) ?? document.querySelector(ROUTE);
 let went = false;
 const DOUBLE_MS = 250;
 const DOUBLE_PX = 24;
@@ -788,6 +796,14 @@ const secondOfTwo = (event: MouseEvent) =>
   (event.type !== "click" || clicked.echo === null || event.target !== clicked.echo) &&
   clicked.at > personsBack.at &&
   Math.hypot(event.clientX - clicked.x, event.clientY - clicked.y) < DOUBLE_PX;
+/**
+ * Another page stands where the last click was made, and this is on it: "‹ Back" tapped twice met the red M, which
+ * opens Today (2 Jan 2027). The bars were there before, so theirs is no tap on something that has just come.
+ */
+const onNextPage = (event: MouseEvent) =>
+  clicked.page !== null &&
+  pageNow() !== clicked.page &&
+  !(event.target instanceof Element && event.target.closest(BARS) !== null);
 /** A window on its way out, by itself or as a picture (`seeOut`). */
 const CLOSING = '[data-leaving], [data-slot$="-overlay"][data-state="closed"]';
 /** All that follows a press that was held back is held back with it: its lift, its click, the cursor. */
@@ -801,12 +817,12 @@ function hold(event: Event, back: boolean): void {
 /**
  * A finger while a window still comes in ends its movement too. The second tap of a double tap does no
  * more than that: it would act on what the first one opened, close it from beside it, or, where a window
- * has just closed, reach the line under it.
+ * has just closed, reach the line under it. Nor does it reach the page that the first one opened.
  */
 function settleWindow(event: PointerEvent, closing: boolean): void {
   hold(event, false);
   const second = secondOfTwo(event);
-  if (second && (closing || went)) return hold(event, true);
+  if (second && (closing || went || onNextPage(event))) return hold(event, true);
   const coming = [...document.querySelectorAll<HTMLElement>(WINDOW)]
     .filter((node) => node.dataset["state"] === "open")
     .flatMap((node) => node.getAnimations())
@@ -834,7 +850,7 @@ function onDeaf(event: Event): void {
 }
 
 const fallsThrough = (event: MouseEvent) =>
-  secondOfTwo(event) && (went || document.querySelector(CLOSING) !== null);
+  secondOfTwo(event) && (went || onNextPage(event) || document.querySelector(CLOSING) !== null);
 
 /**
  * A click made while the browser takes its picture of the old page and the new one is put in its place. It hits
@@ -897,7 +913,16 @@ function onAnyClick(event: MouseEvent): void {
   if (event.detail > 0) {
     const label = event.target instanceof Element ? event.target.closest("label") : null;
     const echo = label?.control === event.target ? null : (label?.control ?? null);
-    clicked = { x: event.clientX, y: event.clientY, at: event.timeStamp, echo };
+    const view =
+      event.target instanceof Element && event.target.closest(`[${VIEW_LINK_ATTRIBUTE}]`) !== null;
+    clicked = {
+      x: event.clientX,
+      y: event.clientY,
+      at: event.timeStamp,
+      echo,
+      page: view ? null : pageNow(),
+      path: window.location.pathname,
+    };
   }
   went = false;
   letGo();
@@ -1507,6 +1532,10 @@ export function installSoftMotion(): void {
   window.addEventListener("popstate", (event) => {
     if ((event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true)
       swipedBack = performance.now();
+    // The person's own Back brought this page, not the tap before it: the next tap is one of its own. (A window's
+    // entry taken off keeps the address.) `personsBack` knows it only once a window has been open.
+    if (!wasBackByTap(event.timeStamp) && window.location.pathname !== clicked.path)
+      clicked.page = null;
     if (oldPage === null || !stands) return;
     oldPage.skipTransition();
     oldPage = null;

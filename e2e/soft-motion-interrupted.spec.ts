@@ -30,6 +30,7 @@ async function open(page: Page, path: string) {
   const session = await page.context().newCDPSession(page);
   await session.send("Animation.enable");
   await session.send("Animation.setPlaybackRate", { playbackRate: 0.125 });
+  return session;
 }
 
 type Kept = { __moving?: Animation[] };
@@ -71,16 +72,27 @@ async function inTheMiddle(page: Page) {
   });
 }
 
-/** Two taps on the same place, 40 ms apart, as a hurried finger makes them. */
+/**
+ * Two taps on the same place, 40 ms apart, as a hurried finger makes them: by the times the taps carry, which is
+ * what the app goes by, however long a slow machine takes between them (2 Jan 2027).
+ */
 async function twice(page: Page, target: Locator) {
   const box = await target.boundingBox();
   if (box === null) throw new Error("nothing there to tap");
   const x = box.x + Math.min(box.width / 2, 60);
   const y = box.y + Math.min(box.height / 2, 20);
-  await page.mouse.click(x, y);
+  const session = await page.context().newCDPSession(page);
+  const first = Date.now() / 1000;
+  const click = async (timestamp: number) => {
+    for (const type of ["mousePressed", "mouseReleased"] as const) {
+      const tap = { type, x, y, button: "left", clickCount: 1, timestamp } as const;
+      await session.send("Input.dispatchMouseEvent", tap);
+    }
+  };
+  await click(first);
   await endedAtOnce(page);
   await page.waitForTimeout(40);
-  await page.mouse.click(x, y);
+  await click(first + 0.04);
 }
 
 async function nothingLeft(page: Page) {
@@ -174,7 +186,7 @@ test("a panel: closed while it still comes in, and opened again", async ({ page 
 });
 
 test("a button that is still on its way takes the click that meets it", async ({ page }) => {
-  await open(page, "/settings");
+  const session = await open(page, "/settings");
   // A part that opens above a button, as a date field does above Save: 60 px of way.
   await page.evaluate(() => {
     const scene = document.createElement("div");
@@ -188,9 +200,12 @@ test("a button that is still on its way takes the click that meets it", async ({
   });
   await page.locator("#opens").click();
   await inTheMiddle(page);
+  // It waits while it is read and pressed: on a slow machine it was gone from there by the press (2 Jan 2027).
+  await session.send("Animation.setPlaybackRate", { playbackRate: 0 });
   const box = (await page.locator("#below").boundingBox())!;
   await page.mouse.move(box.x + 60, box.y + box.height / 2);
   await page.mouse.down();
+  await session.send("Animation.setPlaybackRate", { playbackRate: 0.125 });
   await page.waitForTimeout(120);
   await page.mouse.up();
   await expect(page.locator("#below")).toHaveAttribute("data-hit", "");

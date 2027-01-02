@@ -95,6 +95,7 @@ const TASK_PAGE_SPECS = /task-page\.spec\.ts$/;
 const PUSH_SPECS = /push\.spec\.ts$/;
 const NOTIFICATIONS_SPECS = /notifications\.spec\.ts$/;
 const PLAIN_ADDRESS_SPECS = /plain-address\.spec\.ts$/;
+const BACK_ONCE_SPECS = /back-once\.spec\.ts$/;
 const STICKY_ACTIONS_SPECS = /sticky-actions\.spec\.ts$/;
 const APPROVALS_SAY_SO_SPECS = /approvals-say-so\.spec\.ts$/;
 const NAME_OPENS_PERSON_SPECS = /name-opens-person\.spec\.ts$/;
@@ -296,6 +297,7 @@ export default defineConfig({
       // And v2.5's billing rows, sheets, Revenue additions and Today line, installed at both widths.
       // And the leaving list in the Deactivate window (26 Dec 2026): its long sheet at both widths.
       // And a page's plain address after a view chosen by hand (28 Dec 2026), at both widths.
+      // And a double tap on a page that changes (v5.1.4), at both widths.
       // And the laptop sidebar's rail (20 Dec 2026): its cookie leaves the phone's bar unchanged.
       name: "mobile-lg",
       dependencies: ["setup"],
@@ -336,6 +338,7 @@ export default defineConfig({
         NOTIFICATIONS_SPECS,
         STICKY_ACTIONS_SPECS,
         PLAIN_ADDRESS_SPECS,
+        BACK_ONCE_SPECS,
         APPROVALS_SAY_SO_SPECS,
         NAME_OPENS_PERSON_SPECS,
         VIEW_ADDRESS_SPECS,

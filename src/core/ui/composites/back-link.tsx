@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { type MouseEvent, useSyncExternalStore } from "react";
 
 import { cn } from "@/core/lib/utils";
+import { backByTap } from "@/core/ui/motion/held-back";
 import { NAV_BACK } from "@/core/ui/motion/nav-types";
 import { nameSlide, slideBack } from "@/core/ui/motion/slide";
 import { BACK_FROM_ATTRIBUTE, markLive } from "@/core/ui/navigation/attributes";
@@ -108,7 +109,7 @@ export function BackLink({
         // type and the slide's name (`nameSlide`: the type alone is lost when the tap lands while
         // the screen is still hydrating).
         if (steps > 0) {
-          slideBack(() => window.history.go(-steps));
+          slideBack(() => backByTap(steps));
           return;
         }
         const replace = () => {
