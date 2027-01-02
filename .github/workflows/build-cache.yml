@@ -49,7 +49,7 @@ jobs:
     # No token for the job: Turbopack writes the build's whole environment, values too, into the cache
     # that the last step saves, and `pnpm install` runs others' scripts. Only the two questions get it.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       # Asked twice: a pull request may have been opened while the packages were installed.
       - name: Is a pull request being tested?
         id: first
