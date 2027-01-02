@@ -1,3 +1,4 @@
+import { FIRST_ON_BACK, VIEW_LINK_ATTRIBUTE } from "@/core/ui/navigation/attributes";
 import { NAV_TARGET_ATTRIBUTE } from "@/core/ui/navigation/progress";
 
 import { comingIn } from "./blend";
@@ -766,28 +767,48 @@ function onScroll({ target }: Event): void {
   }
 }
 
-/** The last click, the control its label stands for, and whether a window has gone since. */
-let clicked: { x: number; y: number; at: number; echo: Element | null } = {
+/**
+ * The last click, the control its label stands for, the page it was made on (null for a control that only changes
+ * the view: End of day's ‹ and › have addresses of their own), and whether a window has gone since.
+ */
+let clicked = {
   x: 0,
   y: 0,
   at: -Infinity,
-  echo: null,
+  echo: null as Element | null,
+  page: null as Element | null,
 };
+/** The page on the screen: another element for another page, the same one for its tabs and views (`routeKey`). */
+const pageNow = () => document.querySelector(TAP_OUTLINE) ?? document.querySelector(ROUTE);
 let went = false;
 const DOUBLE_MS = 250;
+/**
+ * Longer where the first tap brought another page: two clicks on "‹ Back" 0.27 to 0.35 s apart still went on to Today
+ * (the owner's walk, 2 Jan 2027). Phones call two taps one double tap up to 0.3 s (Android) and 0.35 s (iPhone).
+ */
+const NEXT_PAGE_MS = 400;
 const DOUBLE_PX = 24;
 /**
  * A press this soon after a click, on the same spot, is the second tap of a double tap. By the events' own
  * times, when the finger was there: what the click set off may keep a slow phone busy far longer than that,
  * and a second Approve would then reach the next person's day (25 Dec 2026).
  */
-const secondOfTwo = (event: MouseEvent) =>
-  event.timeStamp - clicked.at < DOUBLE_MS &&
+const secondOfTwo = (event: MouseEvent, within = DOUBLE_MS) =>
+  event.timeStamp - clicked.at < within &&
   // A label's click comes again on its control, by the browser: the same tap.
   event.timeStamp !== clicked.at &&
   (event.type !== "click" || clicked.echo === null || event.target !== clicked.echo) &&
   clicked.at > personsBack.at &&
   Math.hypot(event.clientX - clicked.x, event.clientY - clicked.y) < DOUBLE_PX;
+/**
+ * Another page stands where the last click was made, and this is on it: "‹ Back" tapped twice met the red M, which
+ * opens Today (2 Jan 2027). The bars were there before, so theirs is no tap on something that has just come.
+ */
+const onNextPage = (event: MouseEvent) =>
+  secondOfTwo(event, NEXT_PAGE_MS) &&
+  clicked.page !== null &&
+  pageNow() !== clicked.page &&
+  !(event.target instanceof Element && event.target.closest(BARS) !== null);
 /** A window on its way out, by itself or as a picture (`seeOut`). */
 const CLOSING = '[data-leaving], [data-slot$="-overlay"][data-state="closed"]';
 /** All that follows a press that was held back is held back with it: its lift, its click, the cursor. */
@@ -801,12 +822,12 @@ function hold(event: Event, back: boolean): void {
 /**
  * A finger while a window still comes in ends its movement too. The second tap of a double tap does no
  * more than that: it would act on what the first one opened, close it from beside it, or, where a window
- * has just closed, reach the line under it.
+ * has just closed, reach the line under it. Nor does it reach the page that the first one opened.
  */
 function settleWindow(event: PointerEvent, closing: boolean): void {
   hold(event, false);
   const second = secondOfTwo(event);
-  if (second && (closing || went)) return hold(event, true);
+  if ((second && (closing || went)) || onNextPage(event)) return hold(event, true);
   const coming = [...document.querySelectorAll<HTMLElement>(WINDOW)]
     .filter((node) => node.dataset["state"] === "open")
     .flatMap((node) => node.getAnimations())
@@ -834,7 +855,7 @@ function onDeaf(event: Event): void {
 }
 
 const fallsThrough = (event: MouseEvent) =>
-  secondOfTwo(event) && (went || document.querySelector(CLOSING) !== null);
+  onNextPage(event) || (secondOfTwo(event) && (went || document.querySelector(CLOSING) !== null));
 
 /**
  * A click made while the browser takes its picture of the old page and the new one is put in its place. It hits
@@ -897,7 +918,15 @@ function onAnyClick(event: MouseEvent): void {
   if (event.detail > 0) {
     const label = event.target instanceof Element ? event.target.closest("label") : null;
     const echo = label?.control === event.target ? null : (label?.control ?? null);
-    clicked = { x: event.clientX, y: event.clientY, at: event.timeStamp, echo };
+    const view =
+      event.target instanceof Element && event.target.closest(`[${VIEW_LINK_ATTRIBUTE}]`) !== null;
+    clicked = {
+      x: event.clientX,
+      y: event.clientY,
+      at: event.timeStamp,
+      echo,
+      page: view ? null : pageNow(),
+    };
   }
   went = false;
   letGo();
@@ -1507,6 +1536,10 @@ export function installSoftMotion(): void {
   window.addEventListener("popstate", (event) => {
     if ((event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true)
       swipedBack = performance.now();
+    // Until a first window opens, `overlay-history.ts` hears no step back, and none is a window's.
+    const heard = (window as { [FIRST_ON_BACK]?: unknown })[FIRST_ON_BACK];
+    if (!heard && !personsBack.tapped) personsBack.at = event.timeStamp;
+    personsBack.tapped = false;
     if (oldPage === null || !stands) return;
     oldPage.skipTransition();
     oldPage = null;

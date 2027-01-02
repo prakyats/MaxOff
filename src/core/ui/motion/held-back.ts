@@ -8,4 +8,11 @@ export const HELD_BACK = "data-held-back";
  * When the person last went back, by the event's own time (`overlay-history.ts`, which knows it from a step
  * the app takes itself after closing a layer). The next tap is one of its own then, on the same spot too.
  */
-export const personsBack = { at: -Infinity };
+export const personsBack = {
+  at: -Infinity,
+  /**
+   * A step back on its way that a tap on "‹ Back" asked for (`slideBack`): the tap's answer, not the person's own.
+   * Put out by `soft-motion.ts`, which hears it last (`overlay-history.ts` listens through the head script).
+   */
+  tapped: false,
+};

@@ -4,9 +4,17 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v5.1.4: Back goes back once (`back-once`)
+
+Not released yet. No migration. The owner, 2 Jan 2027: "Yes, fix Back next", and after the walk "Yes, widen it first" (0.4 seconds for 0.25).
+
+- **Two quick taps on Back go back one page.** Until now the second one landed on the red M, which stands where Back stood, and opened Today.
+- **The same for every link:** a line tapped twice opens its page, and the second tap does nothing on the page that has just come.
+- It is the second tap within 0.4 seconds, on the same spot. Everything that counts two quick taps today still does: ‹ and › in Calendar and Reports, tabs, the bar and the side menu.
+
 ## v5.1.3: Leaving early on one line (`leaving-early-line`)
 
-Not released yet. One migration (`20261231140000_leaving_early_one_line`), expand-only. The owner, 31 Dec 2026: "build it, but ensure that you change the wording so that it consumes less space and it is clear."
+**Live since 2 Jan 2027, 17:26 IST** (#296, main `99894733`; the Owner's walk passed on every step). One migration (`20261231140000_leaving_early_one_line`), expand-only. The owner, 31 Dec 2026: "build it, but ensure that you change the wording so that it consumes less space and it is clear."
 
 - **Once somebody's day is over, their ask to leave early is one line of that day** in Attendance: "Leaving early · Wed 30", or "Late, leaving early · Wed 30". On Approvals and on Today.
 - **One Approve settles the day and the ask.** With no end recorded, the day ends at the time they asked. Correct… settles both too. The person is told that their early leave was approved, and when their day ended.

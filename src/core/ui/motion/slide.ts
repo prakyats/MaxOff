@@ -1,5 +1,6 @@
 import { isStandalone } from "@/core/ui/shell/tab-history";
 
+import { personsBack } from "./held-back";
 import { PHONE_QUERY, REDUCED_MOTION_QUERY, slideAllowed } from "./nav-types";
 
 /** `slideAllowed` for this window, now. */
@@ -121,6 +122,10 @@ export const SLIDE_BACK_WAIT_MS = 500;
 let sliding = false;
 
 export function slideBack(back: () => void): void {
+  // Taps pass through to the old page while the slide runs (up to `SLIDE_BACK_WAIT_MS`), and
+  // its back control is still there: a second tap must not go back a second level.
+  if (sliding) return;
+  personsBack.tapped = true;
   const root = document.documentElement;
   const slides = canSlide();
   // Where nothing slides, the page left fades above the one come back to (`soft-motion.ts`), once
@@ -131,9 +136,6 @@ export function slideBack(back: () => void): void {
     back();
     return;
   }
-  // Taps pass through to the old page while the slide runs (up to `SLIDE_BACK_WAIT_MS`), and
-  // its back control is still there: a second tap must not go back a second level.
-  if (sliding) return;
   sliding = true;
   window.clearTimeout(clearTimer);
   if (slides) root.setAttribute(SLIDE_ATTRIBUTE, "back");

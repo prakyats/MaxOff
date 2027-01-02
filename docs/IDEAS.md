@@ -225,9 +225,13 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
-- **(The app's fault, older than v5.1.3.)** **`soft-motion-interrupted.spec.ts:104` [mobile] "Back, tapped twice, goes back one page": Today instead of Settings** (run 53270134642, shard 8, 2 Jan 2027). The recording: the first tap brought
+- **(Fixed 2 Jan 2027, in v5.1.4; it was the app's fault.)** **`soft-motion-interrupted.spec.ts:104` [mobile] "Back, tapped twice, goes back one page": Today instead of Settings** (run 53270134642, shard 8, 2 Jan 2027). The recording: the first tap brought
   Settings, the second came some 100 ms later on the red M that stands where Back stood, and opened Today. On a phone's screen at normal speed, clicks 50 to 310 ms apart: 30 of 30 end on Today, and 20 of 20 (50 to 252 ms) on v5.1.2's `main` `74cdcb4a`, so it is live. The test taps in the middle of a slowed movement,
-  where the second tap mostly comes before the page does (15 of 15 green). The rule against a double tap (`secondOfTwo`, 250 ms and 24 px) is asked only after a window has closed, not after a page has changed. Option: ask it there too.
+  where the second tap mostly comes before the page does (15 of 15 green). The rule against a double tap
+  holds on a page that has changed now, and the test's two taps carry their own times, 40 ms apart on any machine.
+- **(Fixed 2 Jan 2027, in v5.1.4.)** **`soft-motion-interrupted.spec.ts:176` [mobile] "a button that is still on its way takes the click that meets it": never hit** (run 53282530621, shard 8; the repeat was green, with the owner's yes). The test read where
+  a moving button was and pressed there some 100 ms later: gone by then (80 ms or more: 16 of 16 missed; up to 40 ms: 8 of 8 hit). The movement waits now while the test reads and presses.
+- **(watch) `dashboards.spec.ts:1553`, a task due while its person is on leave, skips itself every Saturday** (line 1561: no working day today or tomorrow). Nothing checks that Attention row then, on CI either (2 Jan 2027).
 - **(Fixed 1 Jan 2027, in v5.1.3.)** **`client-overview.spec.ts:230` [desktop, mobile], line 255: "0 of 3 done" expected, "0 of 2 done" found, on the 1st to 3rd of a month** (run 52971942815, 1 Jan 2027, shards 1 and 5; 4 of 4 runs). A deliverable planned three days back is last month's then, and the line counts by the planned date. The app is right; the expected number follows the date now.
 - **(Fixed 1 Jan 2027, in v5.1.3.)** **`183_v314_admin_reports.test.sql`, test 10: the median of 2 hours is empty between 00:00 and 01:00 IST on the 1st** (1 Jan 2027, 3 of 4 runs; green at 01:17). The approval stood an hour back, in last month. It is approved now, done two hours before (red again at 01:41 with the approval two hours back).
 - **`deliverables-list.spec.ts:736` "twelve long-named stages × 2": `nextBox` is null** (28 Dec 2026, local, one worker, at 1280 and 375: 8 of 20 on v5.1.1's code `23109d76`, 3 of 10 on `plain-address`). The button has its
@@ -661,6 +665,14 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 ## From the Owner's walk of v4.33.0 (26 Dec 2026; no fault)
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
+
+## From the owner's walk of v5.1.3 (2 Jan 2027, in Chrome)
+
+- **Calendar on a phone: a tap on ‹ or › in the first moment after it is opened is lost, live too** (found by the builder's walk of v5.1.4, 2 Jan 2027). Calendar's own code comes a moment after the page. With its two files held back 1.5 s:
+  4 of 4 lost, on v5.1.3's `main` `99894733` and on v5.1.4; once the code is there, 4 of 4 move on both. Approve, rows and the day boxes keep such a tap since v4.33.0 (`data-hold-tap`); ‹ and › don't.
+- **The opened day is some facts taller:** in a low window (667 px) Correct… and Approve are below the edge, and the ✕ scrolls away with the head.
+- **Today at 1280:** the line of somebody still waiting to leave takes two rows with a longer reason (older than v5.1.3).
+- **Undo's notice, low on the page,** can lie over the line it is about.
 
 ## From the owner's walk of v5.1.2 (2 Jan 2027, in Chrome; all older than v5.1.2)
 - **Laptop Calendar: when Day takes over 3 s to open (a cold server), Month keeps standing and its parts take the taps.** Only the thin line and the pulsing word say that Day is coming. A tap by position on "Sun 3" hit Month's weekday heading and nothing happened. The same on v5.1.1.
