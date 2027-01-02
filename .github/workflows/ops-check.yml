@@ -112,7 +112,7 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.day.outputs.run == 'true'
         with:
           sparse-checkout: docs/runbooks/secrets.md
