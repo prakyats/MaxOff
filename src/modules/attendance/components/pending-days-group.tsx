@@ -26,12 +26,14 @@ import { reviewWeek, type ReviewContext } from "../domain/review-context";
 import {
   approvedLabel,
   canClearLate,
+  dayIdOf,
   pendingDetail,
-  pendingLabel,
   pendingOutcome,
   pendingShort,
   pendingTimes,
+  pendingWas,
   type PendingDay,
+  saysAsked,
   withLateCleared,
 } from "../domain/review";
 
@@ -61,6 +63,10 @@ const PREFETCHED = 6;
  * **A Late first tried in time with no network** (v7.2, owner 23 Dec 2026) says "no network" beside the
  * name and carries **Clear Late** in Approve's place; "Approve as late" and Correct… are in the panel.
  * Cleared, the day is on time and still waits for Approve; Undo puts the Late back.
+ *
+ * **A day somebody asked to leave early on, once it is over** (v5.1.3, owner 31 Dec 2026) says so in its one
+ * line, "Leaving early · Wed 30", and Approve or Correct… settles the day and the ask together. The day may
+ * have been approved before they asked (`decided`): the same line, and Approve answers the ask alone.
  */
 export function PendingDaysGroup({
   days: read,
@@ -69,6 +75,7 @@ export function PendingDaysGroup({
   waiting,
   names,
   routine = [],
+  landing,
 }: {
   days: PendingDay[];
   today: string;
@@ -77,6 +84,8 @@ export function PendingDaysGroup({
    * "Approve 5 on time…" covers exactly these (owner 19 Dec 2026). None: no such button.
    */
   routine?: readonly PendingDay[];
+  /** The day the alert "asked to leave early" lands on (`#early-leave`), once its ask is part of a day. */
+  landing?: string | undefined;
   /** The Owner's Today: the same rows for its one list, no heading (owner 2026-10-09). */
   preview?: boolean;
   /** Each day's waiting words, worked out on the server. */
@@ -115,7 +124,7 @@ export function PendingDaysGroup({
   const [clearErrors, setClearErrors] = useState<Readonly<Record<string, string>>>({});
   const router = useRouter();
   const review = days.find((day) => day.id === reviewId) ?? null;
-  const context = review ? contexts[review.id] : undefined;
+  const context = review ? contexts[dayIdOf(review)] : undefined;
 
   // PP-approvals-2: the panel's context (the week, comp leave) is read before the panel opens:
   // for the first rows once Approvals is idle, and for any row the moment it is about to be
@@ -129,10 +138,7 @@ export function PendingDaysGroup({
       setContexts((current) => ({ ...current, [dayId]: result }));
     });
   }
-  const firstIds = days
-    .slice(0, PREFETCHED)
-    .map((day) => day.id)
-    .join(",");
+  const firstIds = days.slice(0, PREFETCHED).map(dayIdOf).join(",");
   useEffect(() => {
     if (preview || firstIds === "") return;
     const ids = firstIds.split(",");
@@ -145,6 +151,12 @@ export function PendingDaysGroup({
     };
     // `prefetch` only reads refs and sets state; the rows on screen are the dependency.
   }, [preview, firstIds]);
+
+  // Which lines were an ask's, for a send that leaves when the list, read again, may not have the line any more.
+  const askLines = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    for (const day of read) if (saysAsked(day)) askLines.current.add(day.id);
+  }, [read]);
 
   const nameOf = (day: PendingDay) => names[day.memberId] ?? displayName(day.memberName);
 
@@ -177,7 +189,7 @@ export function PendingDaysGroup({
   async function putBack(day: PendingDay) {
     // The tap takes the message away, and a new one of the same name within its fade would go with it.
     const faded = new Promise((resolve) => setTimeout(resolve, TOAST_FADE_MS));
-    const result = await answered(() => clearLate({ dayId: day.id, undo: true }));
+    const result = await answered(() => clearLate({ dayId: dayIdOf(day), undo: true }));
     toastResult(result, { success: `${nameOf(day)} is late again` });
     if (result.ok) {
       setCleared((current) => new Set([...current].filter((id) => id !== day.id)));
@@ -199,7 +211,7 @@ export function PendingDaysGroup({
 
   const clearButton = (day: PendingDay, place: "row" | "panel") => (
     <ClearLateButton
-      dayId={day.id}
+      dayId={dayIdOf(day)}
       place={place}
       className={place === "row" ? APPROVAL_ROW_BUTTON : undefined}
       onCleared={(row) => lateCleared(day, row)}
@@ -207,10 +219,15 @@ export function PendingDaysGroup({
     />
   );
 
-  function openReview(dayId: string) {
-    setReviewId(dayId);
-    if (contexts[dayId]?.ok) return;
-    prefetch(dayId);
+  /** The day behind a line is what the panel's context is about. */
+  function prefetchLine(id: string) {
+    const line = days.find((day) => day.id === id);
+    if (line) prefetch(dayIdOf(line));
+  }
+
+  function openReview(id: string) {
+    setReviewId(id);
+    prefetchLine(id);
   }
 
   return (
@@ -229,14 +246,19 @@ export function PendingDaysGroup({
           },
           subtitle: preview ? pendingDetail(day, today) : pendingShort(day, today),
           // Why, in their words, beside Approve, as on a request to leave early (put back 23 Dec 2026).
-          note: !preview && day.note ? `“${day.note}”` : undefined,
+          // Not under one left early: that is one line (owner, 31 Dec 2026), and the panel has the note.
+          note: !preview && day.note && !day.asked ? `“${day.note}”` : undefined,
           marker: canClearLate(day) ? <NoNetworkMark /> : undefined,
           first: canClearLate(day) ? clearButton(day, "row") : undefined,
           firstError: canClearLate(day) ? clearErrors[day.id] || undefined : undefined,
           approvedLabel: approvedLabel(day),
+          anchor: day.id === landing ? "early-leave" : undefined,
           waiting: waiting[day.id],
         }))}
-        approve={(dayId) => postKeepalive<null>(APPROVE_URL, { kind: "day", id: dayId })}
+        // An ask is settled only from the line that says it, with its day; any other line is the day alone.
+        approve={(id) =>
+          postKeepalive<null>(APPROVE_URL, { kind: askLines.current.has(id) ? "early" : "day", id })
+        }
         // No plain Approve all here: only the on-time days go together, as on Today (owner 19 Dec
         // 2026); a proposed absence, a late start or a half day is decided on its own row.
         headerAction={
@@ -254,7 +276,7 @@ export function PendingDaysGroup({
         // Today's rows say the state and day first, with no kind before them (v3.4).
         layout={preview ? "rows" : "list"}
         approveHandle={approveHandle}
-        onIntent={prefetch}
+        onIntent={prefetchLine}
       />
       <ReviewSheet
         open={review !== null}
@@ -274,10 +296,11 @@ export function PendingDaysGroup({
                 variant="secondary"
                 onClick={() =>
                   setCorrect({
-                    dayId: review.id,
+                    dayId: dayIdOf(review),
+                    askId: saysAsked(review) ? review.id : undefined,
                     memberName: review.memberName,
                     workDate: review.workDate,
-                    current: pendingOutcome(review),
+                    current: review.decided ? review.finalStatus : pendingOutcome(review),
                     leaveType: null,
                     // Many members on one screen: the balance is not read here, so comp leave
                     // stays choosable and the database's refusal shows in the dialog (3c review).
@@ -308,12 +331,7 @@ export function PendingDaysGroup({
         {review ? (
           <ReviewFacts
             facts={[
-              {
-                label: review.submittedChoice
-                  ? `${displayName(review.memberName)} chose`
-                  : "Proposed",
-                value: pendingLabel(review),
-              },
+              pendingWas(review),
               ...(review.note ? [{ label: "Their note", value: review.note }] : []),
               ...pendingTimes(review),
               ...(review.onApprovedLeave

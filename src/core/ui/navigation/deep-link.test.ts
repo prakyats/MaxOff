@@ -90,8 +90,8 @@ describe("deep-link entry", () => {
     expect(landingOf("/approvals")).toBe("/approvals?all=all");
     expect(landingOf("/approvals#tasks")).toBe("/approvals?all=all#tasks");
     expect(parentOf(APPROVALS_IN_FULL, "/today")).toBe("/today");
+    expect(landingOf("/approvals#early-leave")).toBe("/approvals?all=all#early-leave");
     for (const link of [
-      "/approvals#early-leave",
       "/approvals?all=attendance",
       "/approvals-old",
       "/tasks/abc?view=chat",

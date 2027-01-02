@@ -709,10 +709,10 @@ test.describe("the Owner's Today (6.2)", () => {
         }),
       );
       for (const row of measured) {
-        // The kind's words. v1.9 W4 Q2: early-leave requests too ("Leaving early", "Left early"),
+        // The kind's words. v1.9 W4 Q2: a request to leave early too ("Leaving early"),
         // first. An attendance day, extra work and a task have none: their own words say it ("Absent
         // (proposed) · Mon 21", "Overtime 2 h · Sun 20", "Due Mon 21 Dec").
-        expect(["Leaving early", "Left early", "", "Leave", "Expense"]).toContain(row.kind);
+        expect(["Leaving early", "", "Leave", "Expense"]).toContain(row.kind);
         // One button: Approve, or Review where the decision needs the review. Outlined and neutral in
         // every row, Approve and Review alike: no solid button repeated down the list (owner
         // 2026-10-09, ARCHITECTURE §14.1), and a 44px target on a phone.

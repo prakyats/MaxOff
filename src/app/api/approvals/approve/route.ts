@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { fail } from "@/core/errors";
 import { sameOrigin } from "@/core/http/origin";
-import { approveDay } from "@/modules/attendance";
+import { approveDay, approveEarlyLeave } from "@/modules/attendance";
 import { approveLeave } from "@/modules/leave";
 import { approveTask } from "@/modules/tasks";
 
@@ -16,7 +16,7 @@ import { approveTask } from "@/modules/tasks";
  * `/api/*` is public in the proxy, so this authenticates itself: the action's permission check
  * reads the session cookie, and a request from another origin is refused before anything runs.
  */
-const bodySchema = z.object({ kind: z.enum(["day", "leave", "task"]), id: z.uuid() });
+const bodySchema = z.object({ kind: z.enum(["day", "early", "leave", "task"]), id: z.uuid() });
 
 export async function POST(request: Request): Promise<Response> {
   if (!sameOrigin(request.headers.get("origin"), request.url)) {
@@ -29,8 +29,11 @@ export async function POST(request: Request): Promise<Response> {
   const result =
     kind === "day"
       ? await approveDay({ dayId: id })
-      : kind === "leave"
-        ? await approveLeave({ requestId: id })
-        : await approveTask({ taskId: id });
+      : kind === "early"
+        ? // The line of a day somebody asked to leave early on: the ask, with its day if that waits.
+          await approveEarlyLeave({ requestId: id })
+        : kind === "leave"
+          ? await approveLeave({ requestId: id })
+          : await approveTask({ taskId: id });
   return Response.json(result);
 }

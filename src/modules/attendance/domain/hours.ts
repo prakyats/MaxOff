@@ -261,36 +261,34 @@ export const LATE_REASON_MAX_LENGTH = 200;
 
 // The Owner's side -------------------------------------------------------------------------------
 
-/** An early-leave request the Owner decides (Approvals "Leaving early" / "Left early, not answered"). */
+/**
+ * An ask to leave early that somebody is waiting on: their day isn't over yet, and the Owner says Stay or
+ * Approve (Approvals and Today, "Leaving early"). Once the day is over it is part of the day (`AskedToLeave`).
+ */
 export type EarlyLeaveRequest = {
   id: string;
   memberId: string;
   memberName: string;
   memberAvatarFileId: string | null;
   workDate: string;
-  state: "waiting" | "left_unanswered";
   reason: string;
   requestedAt: string;
-  leftAt: string | null;
-  dayId: string;
 };
 
-/** When they want to go, or went ("4:30 pm"), with the day when it was not today ("Mon 2, 4:40 pm"). */
+/** When they want to go ("4:30 pm"), with the day when it was not today ("Mon 2, 4:30 pm"). */
 function earlyLeaveWhen(
   request: EarlyLeaveRequest,
   today: string,
   dateLabel: (date: string) => string,
 ): string {
-  const at = timeOf(
-    request.state === "waiting" ? request.requestedAt : (request.leftAt ?? request.requestedAt),
-  );
+  const at = timeOf(request.requestedAt);
   return request.workDate === today ? at : `${dateLabel(request.workDate)}, ${at}`;
 }
 
 /**
- * The Owner's Today row beside "Leaving early" or "Left early" (v1.9 W4 Q2; owner 22 Dec 2026): when,
- * and why in their words ("4:30 pm · “Doctor's appointment”"). The reason stands beside Approve: it is
- * what the Owner decides on (put back on 23 Dec 2026, the rule "nothing lost").
+ * The Owner's Today row beside "Leaving early" (v1.9 W4 Q2; owner 22 Dec 2026): when, and why in their
+ * words ("4:30 pm · “Doctor's appointment”"). The reason stands beside Approve: it is what the Owner
+ * decides on (put back on 23 Dec 2026, the rule "nothing lost").
  */
 export function earlyLeavePreviewDetail(
   request: EarlyLeaveRequest,
@@ -302,8 +300,7 @@ export function earlyLeavePreviewDetail(
 
 /**
  * An Approvals row's one fact, under its heading (owner 22 Dec 2026, the calm rows): when they want to
- * go and how long they have waited ("4:30 pm · waiting 12 min": it is decided within the hour), or when
- * they went ("Ended 4:40 pm", "Ended Mon 2, 4:40 pm").
+ * go and how long they have waited ("4:30 pm · waiting 12 min": it is decided within the hour).
  */
 export function earlyLeaveFact(
   request: EarlyLeaveRequest,
@@ -311,17 +308,8 @@ export function earlyLeaveFact(
   today: string,
   dateLabel: (date: string) => string,
 ): string {
-  const at = earlyLeaveWhen(request, today, dateLabel);
-  if (request.state !== "waiting") return `Ended ${at}`;
   const waited = (now.getTime() - new Date(request.requestedAt).getTime()) / MINUTE;
-  return `${at} · waiting ${minutesWords(waited)}`;
-}
-
-/** The line under it: why, in their words, and when they asked if nobody answered. */
-export function earlyLeaveReason(request: EarlyLeaveRequest): string {
-  return request.state === "waiting"
-    ? request.reason
-    : `Asked at ${timeOf(request.requestedAt)} · “${request.reason}”`;
+  return `${earlyLeaveWhen(request, today, dateLabel)} · waiting ${minutesWords(waited)}`;
 }
 
 /** One person's working hours today, for the Owner (`attendance_hours_today()`). */

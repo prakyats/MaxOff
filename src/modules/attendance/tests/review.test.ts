@@ -16,6 +16,11 @@ import {
   withLateCleared,
   pendingOutcome,
   sortPending,
+  dayIdOf,
+  pendingSince,
+  pendingWas,
+  saysAsked,
+  splitAsks,
   isRoutineDay,
   mayHaveRoutineDays,
   routineSelection,
@@ -476,11 +481,18 @@ describe("correctDaySchema: a correction always asks for a reason", () => {
   it("accepts a status and a reason", () => {
     expect(correctDaySchema.parse({ dayId: id, status: "absent", reason: " Not in " })).toEqual({
       dayId: id,
+      askId: null,
       status: "absent",
       half: null,
       compHalf: null,
       reason: "Not in",
     });
+    // v5.1.3: from the line of an ask to leave early, which goes with the day.
+    const askId = "00000000-0000-4000-8000-000000000002";
+    for (const status of ["present", "half_day", "split"])
+      expect(
+        correctDaySchema.parse({ dayId: id, askId, status, half: "morning", reason: "Was off" }),
+      ).toMatchObject({ dayId: id, askId });
   });
   it("maps a half day, a ½ comp day and a split day onto attendance_decide's arguments (v2.0.1)", () => {
     const parse = (input: Record<string, unknown>) =>
@@ -760,6 +772,187 @@ describe("v7.2: a Late their phone tried to avoid with no network", () => {
       { label: "Started", value: "10:22 am" },
       { label: "Late", value: "Cleared · was 22 min" },
     ]);
+  });
+});
+
+describe("v5.1.3: an ask to leave early on a day that is over (owner, 31 Dec 2026)", () => {
+  const iso = (time: string) => `2026-12-30T${time}:00+05:30`;
+  const DAY: PendingDay = {
+    id: "r-1",
+    memberId: "m-1",
+    memberName: "Kabir Shah",
+    workDate: "2026-12-30",
+    submittedChoice: "present",
+    finalStatus: null,
+    proposedBySystem: false,
+    onApprovedLeave: false,
+    isDayOff: false,
+    startedAt: iso("09:48"),
+    note: null,
+    submittedAt: iso("09:48"),
+    updatedAt: iso("09:48"),
+    asked: {
+      dayId: "d-1",
+      at: iso("17:29"),
+      reason: "Tasks finished",
+      leftAt: null,
+      endedAt: null,
+    },
+  };
+  const waiting = {
+    id: "r-2",
+    memberId: "m-2",
+    memberName: "Zoya Khan",
+    memberAvatarFileId: null,
+    workDate: "2026-12-31",
+    reason: "Family function",
+    requestedAt: iso("17:00"),
+  };
+
+  it("is one short line, the same on Approvals and on Today", () => {
+    for (const line of [pendingShort, pendingDetail]) {
+      expect(line(DAY, "2026-12-31")).toBe("Leaving early · Wed 30");
+      expect(line(DAY, "2026-12-30")).toBe("Leaving early · Today");
+      expect(line({ ...DAY, lateMinutes: 31 }, "2026-12-31")).toBe("Late, leaving early · Wed 30");
+      // A Late the Owner cleared is no Late.
+      expect(line(withLateCleared({ ...DAY, lateMinutes: 31 }), "2026-12-31")).toBe(
+        "Leaving early · Wed 30",
+      );
+    }
+  });
+
+  it("on a day of another month, the longest line goes without its weekday: one row on a phone", () => {
+    const late = { ...DAY, lateMinutes: 31 };
+    for (const line of [pendingShort, pendingDetail]) {
+      expect(line(late, "2026-12-31")).toBe("Late, leaving early · Wed 30");
+      expect(line(late, "2027-01-01")).toBe("Late, leaving early · 30 Dec");
+      expect(line(DAY, "2027-01-01")).toBe("Leaving early · Wed 30 Dec");
+    }
+    expect(pendingShort({ ...late, asked: null }, "2027-01-01")).toBe("31 min late · Wed 30 Dec");
+  });
+
+  it("opens to when they asked, the end it gets or has, and why", () => {
+    const facts = (patch: Partial<PendingDay>) =>
+      pendingTimes({ ...DAY, ...patch }).map(({ label, value }) => `${label}: ${value}`);
+    expect(facts({ lateMinutes: 31, lateReason: "Traffic" })).toEqual([
+      "Started: 9:48 am",
+      "Late: 31 min · “Traffic”",
+      "Asked to leave: 5:29 pm",
+      "End, once approved: 5:29 pm",
+      "Reason: “Tasks finished”",
+    ]);
+    const asked = DAY.asked!;
+    expect(
+      facts({ asked: { ...asked, leftAt: iso("17:46"), endedAt: iso("17:46") } }).slice(1),
+    ).toEqual([
+      "Asked to leave: 5:29 pm",
+      "Left, not answered: 5:46 pm",
+      "Reason: “Tasks finished”",
+    ]);
+    // Ended after midnight, never answered: that end stays, so nothing is promised.
+    expect(facts({ asked: { ...asked, endedAt: iso("23:50") } })[2]).toBe("Ended: 11:50 pm");
+    // First tried with no network as well.
+    expect(
+      facts({ phoneTry: { triedAt: iso("09:40"), clockOffSeconds: 0, inTime: true } }).slice(-3),
+    ).toEqual([
+      "Asked to leave: 5:29 pm",
+      "End, once approved: 5:29 pm",
+      "Reason: “Tasks finished”",
+    ]);
+  });
+
+  it("is never one of the on-time days", () => {
+    expect(isRoutineDay({ ...DAY, asked: null }, true)).toBe(true);
+    expect(isRoutineDay(DAY, true)).toBe(false);
+  });
+
+  it("keeps its words when a person's days are folded into one row", () => {
+    const row = (days: PendingDay[]) => {
+      const [first] = pendingDayRows(days);
+      return first?.kind === "person" ? first.person.label : null;
+    };
+    const plain = { ...DAY, id: "d-2", workDate: "2026-12-29", asked: null };
+    expect(row([plain, DAY])).toBe("2 days to review");
+    expect(row([{ ...DAY, id: "d-3" }, DAY])).toBe("2 days leaving early");
+    expect(row([plain, { ...plain, id: "d-3" }])).toBe("2 days present");
+  });
+
+  it("splits what nobody answered: who waits now, and a line a day with its ask", () => {
+    const plain = { ...DAY, id: "d-1", asked: null };
+    const other = { ...plain, id: "d-2", workDate: "2026-12-29" };
+    const before = {
+      ...DAY,
+      id: "r-0",
+      workDate: "2026-12-28",
+      decided: true,
+      asked: { ...DAY.asked!, dayId: "d-0" },
+    };
+    const split = splitAsks([other, plain], [{ waiting }, { day: before }, { day: DAY }]);
+    expect(split.waiting).toEqual([waiting]);
+    // The oldest first; a waiting day with an ask on it is the ask's line, once, however the day was read.
+    expect(split.days).toEqual([before, other, DAY]);
+    // One the list of days didn't bring has its line all the same.
+    expect(splitAsks([], [{ day: DAY }]).days).toEqual([DAY]);
+    expect(splitAsks([plain], []).days).toEqual([plain]);
+  });
+
+  it("keeps Absent (proposed) on an absence MaxOff proposed", () => {
+    const absent: PendingDay = {
+      ...DAY,
+      submittedChoice: null,
+      finalStatus: "absent",
+      proposedBySystem: true,
+      startedAt: iso("14:05"),
+    };
+    expect(pendingShort(absent, "2026-12-31")).toBe("Absent (proposed) · Wed 30");
+    expect(pendingDetail(absent, "2026-12-31")).toBe("Absent (proposed) · Wed 30, started 2:05 pm");
+    // Approving it is the day alone: the ask is said in the opened day, without the end it would give.
+    expect(saysAsked(absent)).toBe(false);
+    expect(pendingTimes(absent).map(({ label }) => label)).toEqual([
+      "Started",
+      "Asked to leave",
+      "Reason",
+    ]);
+    const [row] = pendingDayRows([absent, { ...absent, id: "r-9" }]);
+    expect(row?.kind === "person" && row.person.label).toBe("2 days proposed absent");
+  });
+
+  it("says what a day was that was decided before: never what was proposed or chosen", () => {
+    // Half-day leave approved, started after lunch: nobody chose anything, and nothing is proposed.
+    const half: PendingDay = {
+      ...DAY,
+      submittedChoice: null,
+      proposedBySystem: true,
+      finalStatus: "half_day",
+      decided: true,
+    };
+    expect(pendingWas(half)).toEqual({ label: "The day was", value: "Half day" });
+    expect(pendingShort(half, "2026-12-31")).toBe("Leaving early · Wed 30");
+    // That leave taken back the same day: nothing decided, and never "Absent".
+    expect(pendingWas({ ...half, proposedBySystem: false, finalStatus: null })).toEqual({
+      label: "The day",
+      value: "Not decided yet",
+    });
+    expect(pendingWas(DAY)).toEqual({ label: "Kabir Shah chose", value: "Present" });
+  });
+
+  it("on a day decided before, waits since the ask, and has no Clear Late: that comes before the decision", () => {
+    const decided = { ...DAY, decided: true };
+    expect(pendingSince(DAY)).toBe(iso("09:48"));
+    expect(pendingSince(decided)).toBe(iso("17:29"));
+    expect(dayIdOf(DAY)).toBe("d-1");
+    expect(dayIdOf({ ...DAY, id: "d-9", asked: null })).toBe("d-9");
+    const late = {
+      lateMinutes: 22,
+      phoneTry: { triedAt: iso("09:50"), clockOffSeconds: 0, inTime: true },
+    };
+    expect(canClearLate({ ...DAY, ...late })).toBe(true);
+    expect(canClearLate({ ...decided, ...late })).toBe(false);
+  });
+
+  it("says in the Undo what was approved", () => {
+    expect(approvedLabel(DAY)).toBe("Approved Kabir Shah's present");
+    expect(approvedLabel({ ...DAY, decided: true })).toBe("Approved Kabir Shah's early leave");
   });
 });
 

@@ -100,8 +100,9 @@ select is(pg_temp.early(),
   (select count(*)::integer from public.early_leave_requests where state in ('waiting', 'left_unanswered')),
   'Owner: the count is the API''s count of the two waiting states');
 select is((select pending_days from public.session_bundle()),
-  (select count(*)::integer from public.attendance_days where state = 'pending_review'),
-  'Owner: the other counts are unchanged (pending days)');
+  (select count(*)::integer from public.attendance_days d where d.state = 'pending_review'
+     and not exists (select 1 from public.early_leave_requests e where e.day_id = d.id and e.early_leave_over)),
+  'Owner: a waiting day with an ask whose day is over is counted with the asks (v5.1.3), every other as before');
 select pg_temp.as_system();
 
 -- An Admin, Crew and a deactivated member: 0 --------------------------------------------------------------

@@ -126,6 +126,10 @@ export const decideEarlyLeaveSchema = z
   });
 export type DecideEarlyLeaveInput = z.input<typeof decideEarlyLeaveSchema>;
 
+/** v5.1.3: Approve on the line of a day somebody asked to leave early on (`early_leave_settle`). */
+export const approveEarlyLeaveSchema = z.object({ requestId: z.uuid() });
+export type ApproveEarlyLeaveInput = z.input<typeof approveEarlyLeaveSchema>;
+
 /** The Owner's "Stay until" (sample §3): a time later today (`HH:MM`, IST), or null to clear it. */
 export const stayUntilSchema = z.object({
   memberId: z.uuid(),
@@ -233,6 +237,8 @@ export type ApproveDaysInput = z.input<typeof approveDaysSchema>;
 export const correctDaySchema = z
   .object({
     dayId: z.uuid(),
+    // v5.1.3: corrected from the line of an ask to leave early: it is settled with the day.
+    askId: z.uuid().nullable().default(null),
     status: z.enum(CORRECT_CHOICES, { error: "Choose what the day should be." }),
     half: z.enum(HALVES, { error: "Choose Morning or Afternoon." }).nullable().default(null),
     comp: z.boolean().default(false),
@@ -258,6 +264,7 @@ export const correctDaySchema = z
       value,
     ): {
       dayId: string;
+      askId: string | null;
       status: DayStatus;
       half: Half | null;
       compHalf: Half | null;
@@ -266,6 +273,7 @@ export const correctDaySchema = z
       if (value.status === "split") {
         return {
           dayId: value.dayId,
+          askId: value.askId,
           status: "leave",
           half: null,
           compHalf: value.half,
@@ -275,6 +283,7 @@ export const correctDaySchema = z
       if (value.status === "half_day") {
         return {
           dayId: value.dayId,
+          askId: value.askId,
           status: "half_day",
           half: value.half,
           compHalf: value.comp ? value.half : null,
@@ -283,6 +292,7 @@ export const correctDaySchema = z
       }
       return {
         dayId: value.dayId,
+        askId: value.askId,
         status: value.status,
         half: null,
         compHalf: null,

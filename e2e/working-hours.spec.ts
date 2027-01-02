@@ -10,7 +10,9 @@ import {
   expectBackStack,
   expectNoHorizontalScroll,
   hydrated,
+  approvalRowOf,
   memberIdOf,
+  openReview,
   pageLive,
   resetAttendanceAndLeaveOf,
   rpcAs,
@@ -423,16 +425,16 @@ test("no answer in 30 minutes: End day, Left early (not answered), and the Owner
 
   const owner = await ownerPage(browser, info);
   await owner.goto("/approvals");
-  const row = owner.locator('[data-slot="approval-row"][data-group="early-leave-unanswered"]', {
-    hasText: "Bank before it shuts",
-  });
-  await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(
-    /^Ended \d{1,2}(?::\d{2})?\s[ap]m$/,
+  // Over at once: that day's own line, and why in the opened day (owner, 31 Dec 2026).
+  await expect(owner.locator('[data-slot="approval-group"][data-group="early-leave"]')).toHaveCount(
+    0,
   );
-  await expect(row.locator('[data-slot="early-leave-reason"]')).toHaveText(
-    /^Asked at .+ · “Bank before it shuts”$/,
-  );
-  await row.getByRole("button", { name: "Correct…" }).click();
+  const row = approvalRowOf(owner, "attendance", await memberIdOf(email));
+  await expect(row.locator('[data-slot="approval-detail"]')).toHaveText("Leaving early · Today");
+  const opened = await openReview(row);
+  await expect(opened).toContainText(/Left, not answered\s*\d{1,2}(?::\d{2})?\s[ap]m/);
+  await expect(opened).toContainText("“Bank before it shuts”");
+  await opened.getByRole("button", { name: "Correct…" }).click();
   const dialog = owner.getByRole("dialog", { name: /^Correct .+'s day$/ });
   await dialog.getByLabel("Reason").fill("Left at four, half the day worked");
   await dialog.getByRole("button", { name: "Save correction" }).click();

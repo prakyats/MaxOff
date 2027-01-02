@@ -23,23 +23,14 @@ import { describeError, toastResult } from "@/core/ui/toast";
 import { decideEarlyLeave } from "../actions/hours";
 import { formatShortDay } from "@/core/time";
 
-import {
-  earlyLeaveFact,
-  earlyLeavePreviewDetail,
-  earlyLeaveReason,
-  type EarlyLeaveRequest,
-} from "../domain/hours";
-
-import type { CorrectTarget } from "./correct-day-dialog";
-import { CorrectDayDialogLazy } from "./correct-day-dialog-lazy";
+import { earlyLeaveFact, earlyLeavePreviewDetail, type EarlyLeaveRequest } from "../domain/hours";
 
 /**
- * The Owner's early-leave requests in Approvals (v1.9 W4; the working-hours sample §3; WORKFLOWS §1:
- * only the Owner decides). Two groups: **Leaving early** (waiting: **Stay** and **Approve**: the day
- * ends at the time they asked) and **Left early, not answered** (the wait ran out and they ended their
- * day: **Correct** (what the day was, beside the original, with a reason they read) or **Approve**: it
- * stands). The calm row of every group (owner 22 Dec 2026), a name and when, but with both decisions on
- * it and their reason in full under it: it is decided within the hour, and has no panel of its own.
+ * Who asks to leave early and is waiting for the Owner now, in Approvals (v1.9 W4; the working-hours sample §3;
+ * WORKFLOWS §1: only the Owner decides), first on the page: **Stay**, or **Approve** (the day ends at the time
+ * they asked). The calm row of every group (owner 22 Dec 2026), a name and when, but with both decisions on it
+ * and their reason in full under it: it is decided within the hour, and has no panel of its own. Once their day
+ * is over nobody waits any more, and the ask is on that day's line in Attendance (owner, 31 Dec 2026).
  */
 export function EarlyLeaveGroup({
   requests,
@@ -54,78 +45,28 @@ export function EarlyLeaveGroup({
   /** Each member as a row names them: the first name (`core/lib/short-name`). */
   names: Readonly<Record<string, string>>;
 }) {
-  const waiting = requests.filter((request) => request.state === "waiting");
-  const unanswered = requests.filter((request) => request.state === "left_unanswered");
-  const [correct, setCorrect] = useState<CorrectTarget | null>(null);
   if (requests.length === 0) return null;
-  const row = (request: EarlyLeaveRequest, onCorrect?: () => void) => (
-    <Row
-      key={request.id}
-      request={request}
-      name={names[request.memberId] ?? request.memberName}
-      today={today}
-      now={now}
-      onCorrect={onCorrect}
-    />
-  );
-  return (
-    <>
-      {waiting.length > 0 ? (
-        <Section id="early-leave" heading="Leaving early" count={waiting.length}>
-          {waiting.map((request) => row(request))}
-        </Section>
-      ) : null}
-      {unanswered.length > 0 ? (
-        <Section
-          id="early-leave-unanswered"
-          heading="Left early, not answered"
-          count={unanswered.length}
-        >
-          {unanswered.map((request) =>
-            row(request, () =>
-              setCorrect({
-                dayId: request.dayId,
-                memberName: request.memberName,
-                workDate: request.workDate,
-                current: "present",
-                leaveType: null,
-                compDays: null,
-                earlyLeaveId: request.id,
-              }),
-            ),
-          )}
-        </Section>
-      ) : null}
-      <CorrectDayDialogLazy
-        target={correct}
-        onOpenChange={(open) => (open ? null : setCorrect(null))}
-      />
-    </>
-  );
-}
-
-function Section({
-  id,
-  heading,
-  count,
-  children,
-}: {
-  id: string;
-  heading: string;
-  count: number;
-  children: React.ReactNode;
-}) {
-  const headingId = `approvals-${id}-heading`;
+  const headingId = "approvals-early-leave-heading";
   return (
     <section
-      id={id}
+      id="early-leave"
       aria-labelledby={headingId}
       data-slot="approval-group"
-      data-group={id}
+      data-group="early-leave"
       className="scroll-mt-20"
     >
-      <ApprovalListHeading id={headingId} heading={heading} count={count} />
-      <ul className={APPROVAL_LIST}>{children}</ul>
+      <ApprovalListHeading id={headingId} heading="Leaving early" count={requests.length} />
+      <ul className={APPROVAL_LIST}>
+        {requests.map((request) => (
+          <Row
+            key={request.id}
+            request={request}
+            name={names[request.memberId] ?? request.memberName}
+            today={today}
+            now={now}
+          />
+        ))}
+      </ul>
     </section>
   );
 }
@@ -135,14 +76,11 @@ function Row({
   name,
   today,
   now,
-  onCorrect,
 }: {
   request: EarlyLeaveRequest;
   name: string;
   today: string;
   now: string;
-  /** "Left early, not answered": Correct opens the correction; a waiting one has Stay instead. */
-  onCorrect: (() => void) | undefined;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -156,9 +94,7 @@ function Row({
         success:
           decision === "stay"
             ? `${name} was asked to stay`
-            : request.state === "waiting"
-              ? `${name} can leave: their day ended at the time they asked`
-              : `${name}'s early leave approved`,
+            : `${name} can leave: their day ended at the time they asked`,
       })
     ) {
       setDone(true);
@@ -166,13 +102,15 @@ function Row({
     } else if (!result.ok) {
       const { title, description } = describeError(result.error);
       setError(description ?? title);
+      // Their day ended while the page stood open, or it was answered elsewhere: the list says where it is now.
+      if (result.error.code === "INVALID_STATE") router.refresh();
     }
   });
   const busy = decide.pending || done;
   return (
     <li
       data-slot="approval-row"
-      data-group={request.state === "waiting" ? "early-leave" : "early-leave-unanswered"}
+      data-group="early-leave"
       data-member={request.memberId}
       data-state={done ? "decided" : "waiting"}
       className={cn(
@@ -206,26 +144,20 @@ function Row({
             data-slot="early-leave-reason"
             className="text-muted-foreground text-sm [overflow-wrap:anywhere]"
           >
-            {earlyLeaveReason(request)}
+            {request.reason}
           </p>
         </div>
       </div>
       <div className="my-1.5 ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2 md:my-1">
-        {onCorrect ? (
-          <Button variant="secondary" onClick={onCorrect} disabled={busy}>
-            Correct…
-          </Button>
-        ) : (
-          <Button
-            variant="secondary"
-            commits
-            disabled={busy}
-            onClick={() => decide.run("stay")}
-            data-slot="early-leave-stay"
-          >
-            Stay
-          </Button>
-        )}
+        <Button
+          variant="secondary"
+          commits
+          disabled={busy}
+          onClick={() => decide.run("stay")}
+          data-slot="early-leave-stay"
+        >
+          Stay
+        </Button>
         <Button
           variant="secondary"
           commits
@@ -243,9 +175,8 @@ function Row({
 /**
  * The early-leave requests as the Owner's Today "Needs you" rows (v1.9 W4 Q2, advisor 2 Nov): the
  * compact rows of Today's one list (`layout="rows"` in `ApprovalGroup`), in its order, no heading
- * of their own. The kind says which ("Leaving early", "Left early"); the row opens its group on
- * Approvals (Stay and Correct… live there); the one button is **Approve**, the neutral outline as
- * in every Today row. No Undo: as on Approvals, an early leave is decided at once.
+ * of their own. The row opens its group on Approvals (Stay lives there); the one button is
+ * **Approve**, the neutral outline as in every Today row. No Undo: as on Approvals, an early leave is decided at once.
  */
 export function EarlyLeavePreviewRows({
   requests,
@@ -290,15 +221,12 @@ function PreviewRow({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const waitingState = request.state === "waiting";
   const approve = useAction(async () => {
     setError(null);
     const result = await decideEarlyLeave({ requestId: request.id, decision: "approve" });
     if (
       toastResult(result, {
-        success: waitingState
-          ? `${request.memberName} can leave: their day ended at the time they asked`
-          : `${request.memberName}'s early leave approved`,
+        success: `${request.memberName} can leave: their day ended at the time they asked`,
       })
     ) {
       setDone(true);
@@ -309,11 +237,10 @@ function PreviewRow({
     }
   });
   const busy = approve.pending || done;
-  const group = waitingState ? "early-leave" : "early-leave-unanswered";
   return (
     <li
       data-slot="approval-row"
-      data-group={group}
+      data-group="early-leave"
       data-state={done ? "decided" : "waiting"}
       className={cn(
         "flex min-w-0 items-center gap-x-3 pr-4 transition-opacity duration-300",
@@ -323,7 +250,7 @@ function PreviewRow({
       )}
     >
       <Link
-        href={`/approvals#${group}`}
+        href="/approvals#early-leave"
         data-slot="approval-row-open"
         className={cn(
           "pressable-row focus-visible:ring-ring flex items-center gap-2 self-stretch py-2 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset",
@@ -332,7 +259,7 @@ function PreviewRow({
       >
         {/* v3.2: the one line of every Needs you row (`CompactLine`). */}
         <CompactLine
-          kind={waitingState ? "Leaving early" : "Left early"}
+          kind="Leaving early"
           avatar={{
             id: request.memberId,
             name: request.memberName,

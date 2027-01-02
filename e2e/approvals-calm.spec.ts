@@ -29,6 +29,7 @@ import {
   openReview,
   rpcAs,
   runInstalled,
+  serviceDelete,
   serviceInsert,
   serviceSelect,
   serviceUpdate,
@@ -642,5 +643,329 @@ test("leaving early: when, why in full, and both decisions on the row, at very l
     )[0]!.id,
     decision: "stay",
   });
+  await clearApprovals();
+});
+
+/**
+ * A started day some days back, and an ask to leave early on it at 5:29 pm: never answered (`left` null: the day
+ * has no end), or left without an answer at 5:46 pm.
+ */
+async function askedOn(
+  who: keyof typeof ids,
+  ago: number,
+  more: { left?: boolean; late?: boolean; approved?: boolean } = {},
+): Promise<string> {
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  const day = await serviceInsert<{ id: string }>("attendance_days", {
+    member_id: ids[who],
+    work_date: addISTDays(today, -ago),
+    state: more.approved ? "approved" : "pending_review",
+    ...(more.approved
+      ? {
+          final_status: "present",
+          decided_by: await memberIdOf(owner.email),
+          decided_at: at(-ago, "11:00"),
+        }
+      : {}),
+    submitted_choice: "present",
+    submitted_at: at(-ago, "09:48"),
+    started_at: at(-ago, "09:48"),
+    ended_at: more.left ? at(-ago, "17:46") : null,
+    end_not_recorded: !more.left,
+    ...(more.late ? { late_minutes: 31, late_reason: "Traffic" } : {}),
+  });
+  await serviceInsert("early_leave_requests", {
+    org_id: org?.id,
+    member_id: ids[who],
+    day_id: day.id,
+    requested_at: at(-ago, "17:29"),
+    reason: "Tasks finished",
+    end_at: at(-ago, "18:00"),
+    state: more.left ? "left_unanswered" : "waiting",
+    left_at: more.left ? at(-ago, "17:46") : null,
+  });
+  return day.id;
+}
+/** How many rows of text a line's fact takes. */
+const rowsIn = (row: Locator) =>
+  row.locator('[data-slot="approval-detail"]').evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size;
+  });
+const askOf = async (dayId: string) =>
+  (
+    await serviceSelect<{ state: string }>(`early_leave_requests?day_id=eq.${dayId}&select=state`)
+  )[0]?.state;
+const dayRow = async (dayId: string) =>
+  (
+    await serviceSelect<{ state: string; ended_at: string | null }>(
+      `attendance_days?id=eq.${dayId}&select=state,ended_at`,
+    )
+  )[0]!;
+/** The ask on one day answered, the others' left. */
+async function clearApprovalsOf(dayId: string): Promise<void> {
+  const [ask] = await serviceSelect<{ id: string }>(
+    `early_leave_requests?day_id=eq.${dayId}&state=eq.waiting&select=id`,
+  );
+  await rpcAs(owner.email, owner.password, "early_leave_settle", {
+    request_id: ask!.id,
+    decision: "approve",
+  });
+}
+const same = (one: string | null, other: string) =>
+  one !== null && new Date(one).getTime() === new Date(other).getTime();
+
+test("leaving early, once the day is over: the day's one line, and one Approve for both", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  const never = await askedOn("anika", 1, { late: true });
+  const gone = await askedOn("bhavin", 2, { left: true });
+  const before = await askedOn("chitra", 3, { approved: true });
+  const day = (ago: number) => formatShortDay(addISTDays(today, -ago), today);
+  // The longest line has no weekday on a day of another month: it stays one row on any date.
+  const lateDay = (ago: number) =>
+    addISTDays(today, -ago).slice(0, 7) === today.slice(0, 7) ? day(ago) : day(ago).slice(4);
+
+  // Today: the same lines, each counted once.
+  await openToday(page, info);
+  const needs = page.locator('[data-slot="today-approval-rows"] > li');
+  await expect(needs).toHaveCount(3);
+  for (const [name, fact] of [
+    ["Chitra", `Leaving early · ${day(3)}`],
+    ["Bhavin", `Leaving early · ${day(2)}`],
+    ["Anika", `Late, leaving early · ${lateDay(1)}`],
+  ] as const) {
+    const row = approvalRow(page, name);
+    await expect(row.locator('[data-slot="approval-detail"]')).toHaveText(fact);
+    await expect(row.locator('[data-slot="approval-kind"]')).toHaveCount(0);
+  }
+  await expect(tab(page, "Approvals")).toContainText("3");
+
+  // Approvals: Attendance alone, no heading for them, one line each.
+  await tab(page, "Approvals").click();
+  await expect(group(page, "attendance").locator("h2")).toHaveText("Attendance · 3 waiting");
+  await expect(group(page, "early-leave")).toHaveCount(0);
+  await expect(page.getByText("Left early, not answered")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stay" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /on time…/ })).toHaveCount(0);
+  const late = approvalRowOf(page, "attendance", ids.anika);
+  expect(await words(late)).toBe(`Anika · Late, leaving early · ${lateDay(1)}`);
+  expect(await rowsIn(late), "one row").toBe(1);
+  await expect(late.locator('[data-slot="approval-note"]')).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+
+  // The rest is in the opened day; Back closes it.
+  const sheet = reviewSheet(page);
+  await tapAndBack(page, late.locator('[data-slot="approval-row-open"]'), {
+    sheet,
+    shows: async () => {
+      for (const fact of [
+        /Started\s*9:48 am/,
+        /Late\s*31 min · “Traffic”/,
+        /Asked to leave\s*5:29 pm/,
+        /End, once approved\s*5:29 pm/,
+        /Reason\s*“Tasks finished”/,
+      ])
+        await expect(sheet).toContainText(fact);
+    },
+  });
+  await openReview(approvalRowOf(page, "attendance", ids.bhavin));
+  await expect(sheet).toContainText(/Left, not answered\s*5:46 pm/);
+  await expect(sheet).not.toContainText("End, once approved");
+
+  // Correct… settles both, start and end as tapped.
+  await sheet.getByRole("button", { name: "Correct…" }).click();
+  const dialog = page.getByRole("dialog", { name: /^Correct .+'s day$/ });
+  await dialog.getByLabel("Reason").fill("Left early, the day counts");
+  await dialog.getByRole("button", { name: "Save correction" }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => askOf(gone)).toBe("corrected");
+  expect(same((await dayRow(gone)).ended_at, at(-2, "17:46"))).toBe(true);
+  await expect(approvalRowOf(page, "attendance", ids.bhavin)).toHaveCount(0);
+
+  // Approve, taken back, then again: the day and its ask together, ended when she asked.
+  await late.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("Approved Anika")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(late).toHaveAttribute("data-state", "waiting");
+  expect(await askOf(never)).toBe("waiting");
+  await late.getByRole("button", { name: "Approve" }).click();
+  await expect.poll(() => askOf(never), { timeout: 15_000 }).toBe("approved");
+  const settled = await dayRow(never);
+  expect(settled.state).toBe("approved");
+  expect(same(settled.ended_at, at(-1, "17:29"))).toBe(true);
+
+  // The day approved before she asked: her line is still here, and Approve answers the ask alone.
+  const alone = approvalRowOf(page, "attendance", ids.chitra);
+  await expect(alone).toBeVisible();
+  await alone.getByRole("button", { name: "Approve" }).click();
+  await expect.poll(() => askOf(before), { timeout: 15_000 }).toBe("approved");
+  expect(same((await dayRow(before)).ended_at, at(-3, "17:29"))).toBe(true);
+  await expect(page.getByText("Nothing waiting. You're clear.")).toBeVisible();
+});
+
+test("leaving early: the alert's link lands on the day's line, and Stay is refused once the day is over", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  // Five older days, so the group folds; the ask is on the newest.
+  for (const ago of [9, 8, 7, 6, 5]) {
+    await serviceInsert("attendance_days", {
+      member_id: ids.bhavin,
+      work_date: addISTDays(today, -ago),
+      state: "pending_review",
+      final_status: "absent",
+      proposed_by_system: true,
+    });
+  }
+  await askedOn("anika", 4);
+  if (isPhone(info)) await runInstalled(page);
+  await page.goto(`/open?to=${encodeURIComponent("/approvals#early-leave")}`);
+  await expect(page).toHaveURL(/\/approvals\?all=all#early-leave$/);
+  await hydrated(page);
+  const row = approvalRowOf(page, "attendance", ids.anika);
+  await expect(row).toHaveAttribute("id", "early-leave");
+  await expect(row).toBeInViewport();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/today$/);
+  await clearApprovals();
+
+  // Still waiting: on top, with Stay. Her day then ends while the page stands open.
+  const now = new Date(systemClock().getTime() + 330 * 60_000);
+  const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const hours = dayHours(minutes, 5, 120);
+  const set = (end: number) =>
+    serviceUpdate("org_settings?org_id=not.is.null", {
+      working_hours_on: true,
+      work_start_time: hhmm(hours.start),
+      work_end_time: hhmm(end),
+      late_grace_minutes: hours.grace,
+    });
+  await set(hours.end);
+  await serviceDelete(`early_leave_requests?member_id=eq.${ids.chitra}`);
+  const [org] = await serviceSelect<{ id: string }>("organizations?select=id&limit=1");
+  await rpcAs(emailOf(info, "chitra"), PASSWORD, "attendance_start_day", {}).catch(() => undefined);
+  const [own] = await serviceSelect<{ id: string }>(
+    `attendance_days?member_id=eq.${ids.chitra}&work_date=eq.${today}&select=id`,
+  );
+  await serviceInsert("early_leave_requests", {
+    org_id: org?.id,
+    member_id: ids.chitra,
+    day_id: own!.id,
+    requested_at: systemClock().toISOString(),
+    reason: "Family function tonight",
+    end_at: systemClock().toISOString(),
+    state: "waiting",
+  });
+  await openApprovals(page, info);
+  const waiting = approvalRowOf(page, "early-leave", ids.chitra);
+  await expect(waiting.getByRole("button", { name: "Stay" })).toBeEnabled();
+  // Her day approved while she waits, and her day ends within that Undo: Stay is refused, and the list reads
+  // itself again. The ask is on her day's line now, a line that waits, not the one that was approved.
+  const line = approvalRowOf(page, "attendance", ids.chitra);
+  await expect(line.locator('[data-slot="approval-detail"]')).toHaveText("Present · Today");
+  await line.getByRole("button", { name: "Approve" }).click();
+  await set(Math.max(hours.start + 1, minutes));
+  await waiting.getByRole("button", { name: "Stay" }).click();
+  await expect(page.getByText("Their day is already over.").first()).toBeVisible();
+  await expect(group(page, "early-leave")).toHaveCount(0);
+  await expect(line.locator('[data-slot="approval-detail"]')).toHaveText("Leaving early · Today");
+  await expect(line).toHaveAttribute("data-state", "waiting");
+  // The approval on its way is the day's alone: it never settles an ask its line didn't show.
+  await expect
+    .poll(async () => (await dayRow(own!.id)).state, { timeout: 15_000 })
+    .toBe("approved");
+  expect(await askOf(own!.id)).toBe("waiting");
+  await expect(group(page, "attendance").locator("h2")).toHaveText("Attendance · 1 waiting");
+  await expect(line).toHaveAttribute("data-state", "waiting");
+  const sheet = await openReview(line);
+  await expect(sheet).toContainText("“Family function tonight”");
+  await expect(sheet).toContainText("This week");
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await line.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("Approved Chitra")).toBeVisible();
+  await expect.poll(() => askOf(own!.id), { timeout: 15_000 }).toBe("approved");
+});
+
+test("leaving early: approved on Today, its line gone from the list before the send, is settled all the same", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  await askedOn("bhavin", 11, { left: true });
+  // Half-day leave approved, started after lunch: nobody chose anything that day, and it is no absence.
+  const half = await askedOn("anika", 12, { approved: true });
+  await serviceUpdate(`attendance_days?id=eq.${half}`, {
+    submitted_choice: null,
+    proposed_by_system: true,
+    final_status: "half_day",
+  });
+  // An absence MaxOff proposed on a day with an ask: its word stays, and its Approve is the day alone.
+  const absent = await askedOn("chitra", 14);
+  await serviceUpdate(`attendance_days?id=eq.${absent}`, {
+    submitted_choice: null,
+    submitted_at: null,
+    proposed_by_system: true,
+    final_status: "absent",
+  });
+  await openApprovals(page, info);
+  const proposed = approvalRowOf(page, "attendance", ids.chitra);
+  const when = formatShortDay(addISTDays(today, -14), today);
+  expect(await words(proposed)).toBe(`Chitra · Absent (proposed) · ${when}`);
+  await proposed.getByRole("button", { name: "Approve" }).click();
+  await expect.poll(async () => (await dayRow(absent)).state, { timeout: 15_000 }).toBe("approved");
+  expect(await askOf(absent)).toBe("waiting");
+  await expect.poll(() => words(proposed)).toBe(`Chitra · Leaving early · ${when}`);
+  await rpcAs(owner.email, owner.password, "attendance_decide", {
+    day_id: absent,
+    decision: "correct",
+    status: "present",
+    reason: "She was in",
+  });
+  await clearApprovalsOf(absent);
+
+  const line = await askedOn("chitra", 10);
+  await openToday(page, info);
+  await approvalRow(page, "Anika").locator('[data-slot="approval-row-open"]').click();
+  const sheet = reviewSheet(page);
+  await expect(sheet).toContainText(/The day was\s*Half day/);
+  await expect(sheet).not.toContainText("proposed");
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+
+  // Bhavin's goes out first, and the list is read again: by then Chitra has a second day, one row for both.
+  await approvalRow(page, "Bhavin").getByRole("button", { name: "Approve" }).click();
+  await page.waitForTimeout(2_500);
+  await approvalRow(page, "Chitra").getByRole("button", { name: "Approve" }).click();
+  await serviceInsert("attendance_days", {
+    member_id: ids.chitra,
+    work_date: addISTDays(today, -9),
+    state: "pending_review",
+    submitted_choice: "present",
+    submitted_at: at(-9, "09:50"),
+    started_at: at(-9, "09:50"),
+  });
+  await expect(approvalRow(page, "Chitra")).toContainText("2 days to review");
+  expect(await askOf(line), "still in its Undo").toBe("waiting");
+  await expect.poll(() => askOf(line), { timeout: 15_000 }).toBe("approved");
+  expect((await dayRow(line)).state).toBe("approved");
+  await clearApprovals();
+});
+
+test("leaving early: a day of another month is one row as well, on any date", async ({
+  page,
+}, info) => {
+  await clearApprovals();
+  await askedOn("anika", 35, { late: true });
+  await askedOn("bhavin", 35);
+  await openApprovals(page, info);
+  const day = formatShortDay(addISTDays(today, -35), today);
+  const late = approvalRowOf(page, "attendance", ids.anika);
+  const plain = approvalRowOf(page, "attendance", ids.bhavin);
+  expect(await words(late)).toBe(`Anika · Late, leaving early · ${day.slice(4)}`);
+  expect(await words(plain)).toBe(`Bhavin · Leaving early · ${day}`);
+  expect([await rowsIn(late), await rowsIn(plain)]).toEqual([1, 1]);
   await clearApprovals();
 });

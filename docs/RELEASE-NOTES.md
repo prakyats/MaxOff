@@ -4,9 +4,20 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v5.1.3: Leaving early on one line (`leaving-early-line`)
+
+Not released yet. One migration (`20261231140000_leaving_early_one_line`), expand-only. The owner, 31 Dec 2026: "build it, but ensure that you change the wording so that it consumes less space and it is clear."
+
+- **Once somebody's day is over, their ask to leave early is one line of that day** in Attendance: "Leaving early · Wed 30", or "Late, leaving early · Wed 30". On Approvals and on Today.
+- **One Approve settles the day and the ask.** With no end recorded, the day ends at the time they asked. Correct… settles both too. The person is told that their early leave was approved, and when their day ended.
+- When they asked, when they left and why are in the opened day.
+- A day approved before they asked keeps the line until the ask is answered.
+- While their day lasts nothing changes: "Leaving early" on top, with Stay and Approve. Stay is refused once the day is over.
+- The heading "Left early, not answered" on Approvals is gone.
+
 ## v5.1.2: A page never stays grey after a chosen day or filter (`plain-address`)
 
-Not released yet. No migration, nothing new on a screen. Two small changes in the patch of Next (ADR-0018).
+**Live since 2 Jan 2027, 14:02 IST** (#294, main `74cdcb4a`; the Owner's walk passed). No migration, nothing new on a screen. Two small changes in the patch of Next (ADR-0018).
 
 - **A page that stayed a grey outline, or a tap that did nothing.** Somebody chose another day in Calendar, a filter in a list, or Details on a task;
   then something changed (a live update), or they came back to MaxOff after half a minute, or saved something on another page and went Back. The same page, opened again

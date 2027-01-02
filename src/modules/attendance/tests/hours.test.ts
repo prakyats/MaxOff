@@ -5,7 +5,6 @@ import {
   canSetStayUntil,
   earlyLeavePreviewDetail,
   earlyLeaveFact,
-  earlyLeaveReason,
   type EarlyLeaveRequest,
   hoursStrip,
   lateToday,
@@ -213,11 +212,8 @@ describe("the Owner's words (sample §3)", () => {
     memberName: "PShetty",
     memberAvatarFileId: null,
     workDate: "2026-11-02",
-    state: "waiting",
     reason: "Doctor's appointment at 5",
     requestedAt: iso("16:30"),
-    leftAt: null,
-    dayId: "d",
   };
 
   it("says when, and why under it, on the Owner's Approvals rows (22 Dec 2026)", () => {
@@ -225,21 +221,14 @@ describe("the Owner's words (sample §3)", () => {
     expect(earlyLeaveFact(request, at("16:42"), "2026-11-02", day)).toBe(
       "4:30 pm · waiting 12 min",
     );
-    expect(earlyLeaveReason(request)).toBe("Doctor's appointment at 5");
-    // Nobody answered: when they went, the day only for an earlier one, and when they asked.
-    const left = { ...request, state: "left_unanswered" as const, leftAt: iso("17:05") };
-    expect(earlyLeaveFact(left, at("18:00"), "2026-11-02", day)).toBe("Ended 5:05 pm");
-    expect(earlyLeaveFact(left, at("18:00"), "2026-11-03", day)).toBe("Ended Mon 2, 5:05 pm");
-    expect(earlyLeaveReason(left)).toBe("Asked at 4:30 pm · “Doctor's appointment at 5”");
+    expect(earlyLeaveFact(request, at("18:00"), "2026-11-03", day)).toMatch(/^Mon 2, 4:30 pm · /);
   });
 
   it("says when and why on the Owner's Today rows, the day only for an earlier one (23 Dec 2026)", () => {
     const day = () => "Mon 2";
     const why = "“Doctor's appointment at 5”";
     expect(earlyLeavePreviewDetail(request, "2026-11-02", day)).toBe(`4:30 pm · ${why}`);
-    const left = { ...request, state: "left_unanswered" as const, leftAt: iso("17:05") };
-    expect(earlyLeavePreviewDetail(left, "2026-11-02", day)).toBe(`5:05 pm · ${why}`);
-    expect(earlyLeavePreviewDetail(left, "2026-11-03", day)).toBe(`Mon 2, 5:05 pm · ${why}`);
+    expect(earlyLeavePreviewDetail(request, "2026-11-03", day)).toBe(`Mon 2, 4:30 pm · ${why}`);
   });
 
   const today = (patch: Partial<HoursToday>): HoursToday => ({

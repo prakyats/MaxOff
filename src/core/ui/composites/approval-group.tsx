@@ -67,6 +67,8 @@ export type ApprovalRow = {
   chip?: { status: string; label: string };
   /** The Undo toast's text, e.g. "Approved Asha's present". */
   approvedLabel: string;
+  /** The row's own id on the page, for a link that lands on it (`/approvals#early-leave`). */
+  anchor?: string | undefined;
   /** A marker beside the status, e.g. a task's unread comments (Kickoff 4 decision 28). */
   marker?: ReactNode;
   /**
@@ -612,6 +614,7 @@ function CompactRow({
   const onlyOpens = !onApprove && !review;
   return (
     <li
+      id={row.anchor}
       data-slot="approval-row"
       data-group={group}
       data-member={row.avatar?.id}
@@ -619,6 +622,7 @@ function CompactRow({
       {...intent}
       className={cn(
         "flex min-w-0 items-center gap-x-3 transition-opacity duration-300",
+        row.anchor && "scroll-mt-20",
         !onlyOpens && "pr-4",
         APPROVAL_ROW_MIN_H,
         APPROVAL_ROW_WRAP,

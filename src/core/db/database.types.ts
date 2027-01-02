@@ -7935,6 +7935,23 @@ export type Database = {
         };
         Returns: string;
       };
+      early_leave_over: {
+        Args: {
+          request: Database["public"]["Tables"]["early_leave_requests"]["Row"];
+        };
+        Returns: boolean;
+      };
+      early_leave_settle: {
+        Args: {
+          comp_half?: string;
+          decision: string;
+          half?: string;
+          reason?: string;
+          request_id: string;
+          status?: Database["public"]["Enums"]["day_status"];
+        };
+        Returns: string;
+      };
       email_claim: {
         Args: { p_limit?: number; p_now?: string };
         Returns: {

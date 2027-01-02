@@ -225,11 +225,17 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
+- **(The app's fault, older than v5.1.3.)** **`soft-motion-interrupted.spec.ts:104` [mobile] "Back, tapped twice, goes back one page": Today instead of Settings** (run 53270134642, shard 8, 2 Jan 2027). The recording: the first tap brought
+  Settings, the second came some 100 ms later on the red M that stands where Back stood, and opened Today. On a phone's screen at normal speed, clicks 50 to 310 ms apart: 30 of 30 end on Today, and 20 of 20 (50 to 252 ms) on v5.1.2's `main` `74cdcb4a`, so it is live. The test taps in the middle of a slowed movement,
+  where the second tap mostly comes before the page does (15 of 15 green). The rule against a double tap (`secondOfTwo`, 250 ms and 24 px) is asked only after a window has closed, not after a page has changed. Option: ask it there too.
+- **(Fixed 1 Jan 2027, in v5.1.3.)** **`client-overview.spec.ts:230` [desktop, mobile], line 255: "0 of 3 done" expected, "0 of 2 done" found, on the 1st to 3rd of a month** (run 52971942815, 1 Jan 2027, shards 1 and 5; 4 of 4 runs). A deliverable planned three days back is last month's then, and the line counts by the planned date. The app is right; the expected number follows the date now.
+- **(Fixed 1 Jan 2027, in v5.1.3.)** **`183_v314_admin_reports.test.sql`, test 10: the median of 2 hours is empty between 00:00 and 01:00 IST on the 1st** (1 Jan 2027, 3 of 4 runs; green at 01:17). The approval stood an hour back, in last month. It is approved now, done two hours before (red again at 01:41 with the approval two hours back).
 - **`deliverables-list.spec.ts:736` "twelve long-named stages × 2": `nextBox` is null** (28 Dec 2026, local, one worker, at 1280 and 375: 8 of 20 on v5.1.1's code `23109d76`, 3 of 10 on `plain-address`). The button has its
   title, and has no box a moment later: its size is asked for once, straight after `hydrated()`. Not looked into; waiting for the box would do. Not seen on CI.
 - **`view-scroll.spec.ts:165` [desktop] "a notification refreshes the screen in place": "the live refresh went out", 0** (28 Dec 2026, local, two tests at once, in 2 rounds of 5 on
   `plain-address` and in 2 of 5 on `after-v500` before it). The message never came: the page had joined Realtime some 0.4 s before the row was written, and no `postgres_changes` reached
   its socket (recorded). The test could wait for the first message to arrive before it counts. Not seen on CI.
+- **(Fixed 31 Dec 2026, for v5.1.3.)** **`handin.spec.ts:810` [working-hours-375] "moving around MaxOff keeps an upload going", line 910: closing still asks** (run 52977809379, shard 14, 31 Dec 2026). The test noted the upload as finished before it handed over its own fake answer, then asked once. On `main` (c6ee61db) with that answer held back 300 ms: 3 of 3 red. It asks until it settles now (3 of 3 green, held back as well). No other check in the file reads a flag this way.
 - **`handin.spec.ts:922` [working-hours] "one row and one ✕ from the pick to Drive", line 952: the file already known** (run 52786883533, shard 13, 30 Dec 2026; the repeat was green, with the owner's yes). By reading: the story slows MaxOff's answer by
   2 s (`slow/2000`) and looks at the row before it comes; on a slow machine the steps before took longer. The cure: hold that answer until the test lets it go.
 - **(Fixed 30 Dec 2026, in v5.1.0.)** **`split-leave.spec.ts:82` [375, 430] and `extra-work.spec.ts:122` [375], red on a month's last days** (run 52779720606, shard 12; on `main` 4a33edc3 1 of 6). The list of dates is so short then that the
@@ -655,6 +661,14 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 ## From the Owner's walk of v4.33.0 (26 Dec 2026; no fault)
 - **26 Dec 2026, an early tap on a slow machine shows no sign that it counted:** slowed six times, the Theme menu in Me opened 3.5 to 3.8 s after the tap, and nothing said meanwhile that it had been heard.
 - **26 Dec 2026, Reports: "· 19 from earlier" starts with a stray dot** (on v4.32.0 too). The Owner may want it with the closing work.
+
+## From the owner's walk of v5.1.2 (2 Jan 2027, in Chrome; all older than v5.1.2)
+- **Laptop Calendar: when Day takes over 3 s to open (a cold server), Month keeps standing and its parts take the taps.** Only the thin line and the pulsing word say that Day is coming. A tap by position on "Sun 3" hit Month's weekday heading and nothing happened. The same on v5.1.1.
+- **Calendar's filters at 501 px: with a filter on, "Clear filters" stands where "Done" was,** so a second tap there clears it.
+- **All tasks at 1280: the whole row lights up under the pointer, only the title opens the task.**
+
+## Two rows on a month's first days (1 Jan 2027)
+- **"Absent (proposed) · Thu 31 Dec" takes two rows at 375 px** (196 px of text, 180 px of room), live too: an earlier day carries its month when that is another one. "Late, leaving early" drops the weekday there since v5.1.3; this one was left as it is.
 
 ## From the owner's walk of v5.1.1 (31 Dec 2026, in Chrome)
 - **Deactivate's window: the two-line title and "Move … open tasks to" have very tight lines.**

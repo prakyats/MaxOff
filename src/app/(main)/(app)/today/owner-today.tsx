@@ -17,6 +17,8 @@ import {
   lateToday,
   routineSelection,
   setHoursMembers,
+  pendingSince,
+  splitAsks,
   pendingDayRows,
   routineDaysLabel,
   summariseToday,
@@ -166,13 +168,10 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
   // v2.5 (R5): the Owner's revenue line. It reads nothing here: its figures load on the tap
   // (v2.5 review), so no amount is in Today's HTML or payload, and Today's reads are unchanged.
   const revenue = can(viewer.role, "finance.view");
-  const [days, requests, notes, claims, toDecide, earlyLeave] = approvals;
-  // v1.9 W4 Q2: "Leaving early" first (it is decided within the hour), then "Left early, not
-  // answered", both in Needs you's one list; Approvals has their Stay and Correct….
-  const early = [
-    ...earlyLeave.filter((request) => request.state === "waiting"),
-    ...earlyLeave.filter((request) => request.state === "left_unanswered"),
-  ];
+  const [pendingDays, requests, notes, claims, toDecide, asks] = approvals;
+  // v1.9 W4 Q2: "Leaving early" first (it is decided within the hour); once their day is over the ask is on
+  // that day's own line (owner, 31 Dec 2026).
+  const { waiting: early, days } = splitAsks(pendingDays, asks);
   const now = systemClock();
   const summary = summariseToday(people.people, people.isDayOff, unended);
   const nameRecord = Object.fromEntries(directory.map((member) => [member.id, member.fullName]));
@@ -265,11 +264,11 @@ export async function OwnerToday({ viewer }: { viewer: CurrentMember }) {
   // How long each has waited for the Owner (shown only from a day: `CompactLine`).
   const waited = (since: string | null): Waiting | null => (since ? waitingFor(since, now) : null);
   const waiting = {
-    days: waitingMap(shown.days, (day) => waited(day.submittedAt ?? day.updatedAt)),
+    days: waitingMap(shown.days, (day) => waited(pendingSince(day))),
     folded: Object.fromEntries(
       folded.map((person) => {
         const oldest = person.days[0]!;
-        return [person.memberId, waited(oldest.submittedAt ?? oldest.updatedAt)];
+        return [person.memberId, waited(pendingSince(oldest))];
       }),
     ),
     early: waitingMap(shown.early, (request) => waited(request.requestedAt)),

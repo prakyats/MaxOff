@@ -37,7 +37,7 @@ export function approvalWords(
   const day = (date: string) => formatShortDay(date, today);
   return {
     early: shown.early.map((request) => ({
-      kind: request.state === "waiting" ? "Leaving early" : "Left early",
+      kind: "Leaving early",
       title: nameOf(request.memberId),
       detail: earlyLeavePreviewDetail(request, today, day),
       waiting: waiting.early[request.id],

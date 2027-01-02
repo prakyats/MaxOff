@@ -204,8 +204,8 @@ describe("what the window says", () => {
     ).toEqual([
       ["Days to approve", "3", "/people/m/attendance"],
       ["Leave requests", "1", "/people/m/leave"],
-      ["Leaving early", "1", "/approvals"],
-      ["Left early, not answered", "1", "/approvals"],
+      ["Leaving early", "1", "/approvals?all=attendance"],
+      ["Left early, not answered", "1", "/approvals?all=attendance"],
       ["Extra work notes", "1", APPROVALS_IN_FULL],
       ["Claims to approve", "2", APPROVALS_IN_FULL],
       ["Claims to pay", "1", "/people/m/month"],

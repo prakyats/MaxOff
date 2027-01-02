@@ -28,18 +28,15 @@ import {
 import { Textarea } from "@/core/ui/primitives/textarea";
 import { describeError, toastResult } from "@/core/ui/toast";
 
-import { decideEarlyLeave } from "../actions/hours";
 import { correctDay } from "../actions/review";
 import {
   compLeaveOption,
   CORRECT_CHOICE_LABELS,
   CORRECT_CHOICES,
   type CorrectChoice,
-  DAY_STATUSES,
   type DayStatus,
   halfCompOption,
   SPLIT_DAY,
-  STATUS_LABELS,
 } from "../domain/choices";
 import { historyDate } from "../domain/history";
 import type { Half } from "../domain/hours";
@@ -49,6 +46,8 @@ import { displayName } from "@/core/lib/display-name";
 
 export type CorrectTarget = {
   dayId: string;
+  /** v5.1.3: corrected from the line of an ask to leave early, which is settled with the day. */
+  askId?: string | undefined;
   memberName: string;
   workDate: string;
   /** What the day is now (or was chosen), to start the select from; a split day starts as one. */
@@ -65,11 +64,6 @@ export type CorrectTarget = {
    * (Approvals): comp leave draws a credit (3c review), so with none the option is greyed out.
    */
   compDays: number | null;
-  /**
-   * A day left early without an answer (v1.9 W4): the correction goes through
-   * `early_leave_decide(correct)`, which corrects the day beside the original and closes the request.
-   */
-  earlyLeaveId?: string;
 };
 
 /** v2.0.1: which half was off (a half day), and which half is comp (a split day). */
@@ -93,8 +87,7 @@ const COMP_HALF_OPTIONS: readonly { value: Half; label: string }[] = [
  * v2.0.1 (WORKFLOWS §2 "Settled in v2.0.1"): **Half day** asks which half was off and offers
  * **Use ½ comp leave** for it; **Full day: ½ comp + ½ leave** asks which half is comp (the other
  * is ordinary leave). Both draw ½ credit; `correctDaySchema` maps them to `attendance_decide`'s
- * `half` / `comp_half`. A day left early is corrected through `early_leave_decide`, which takes no
- * half, so it offers the plain statuses only.
+ * `half` / `comp_half`. From the line of an ask to leave early (`askId`) it settles that too.
  */
 export function CorrectDayDialog({
   target,
@@ -140,8 +133,6 @@ function CorrectForm({
   const [error, setError] = useState<ResultError | null>(null);
   const name = displayName(target.memberName);
   const compId = useId();
-  const early = target.earlyLeaveId !== undefined;
-  const choices: readonly CorrectChoice[] = early ? DAY_STATUSES : CORRECT_CHOICES;
   const halfComps = halfCompOption(
     target.compDays,
     target.leaveType === "half_day" && (target.currentComp ?? false),
@@ -150,20 +141,14 @@ function CorrectForm({
   const action = useAction(
     async () => {
       // An empty choice goes to the schema, which answers with the field's own message.
-      const result = target.earlyLeaveId
-        ? await decideEarlyLeave({
-            requestId: target.earlyLeaveId,
-            decision: "correct",
-            status: status as DayStatus,
-            reason,
-          })
-        : await correctDay({
-            dayId: target.dayId,
-            status: status as CorrectChoice,
-            half: status === "half_day" || status === SPLIT_DAY ? half : null,
-            comp: status === "half_day" && halfComp && !halfComps.disabled,
-            reason,
-          });
+      const result = await correctDay({
+        dayId: target.dayId,
+        askId: target.askId ?? null,
+        status: status as CorrectChoice,
+        half: status === "half_day" || status === SPLIT_DAY ? half : null,
+        comp: status === "half_day" && halfComp && !halfComps.disabled,
+        reason,
+      });
       if (result.ok) {
         toastResult(result, {
           success: `${name}'s day is now ${status ? CORRECT_CHOICE_LABELS[status].toLowerCase() : "corrected"}`,
@@ -199,7 +184,7 @@ function CorrectForm({
   // Comp leave uses one of the person's credits (kickoff 3b decision 16; the database is the
   // rule): the option is greyed out when there is none, and the hint names the balance.
   const comp = compLeaveOption(target.compDays, target.leaveType, name);
-  const asksHalf = !early && status === "half_day";
+  const asksHalf = status === "half_day";
   const isSplit = status === SPLIT_DAY;
 
   function choose(next: CorrectChoice) {
@@ -232,7 +217,7 @@ function CorrectForm({
               <SelectValue placeholder="Choose" />
             </SelectTrigger>
             <SelectContent>
-              {choices.map((option) => {
+              {CORRECT_CHOICES.map((option) => {
                 const noCredit =
                   (option === "comp_leave" && comp.disabled) ||
                   (option === SPLIT_DAY && halfComps.disabled);
@@ -240,9 +225,7 @@ function CorrectForm({
                   <SelectItem key={option} value={option} disabled={noCredit}>
                     {noCredit
                       ? `${CORRECT_CHOICE_LABELS[option]} (no credit)`
-                      : early
-                        ? STATUS_LABELS[option as DayStatus]
-                        : CORRECT_CHOICE_LABELS[option]}
+                      : CORRECT_CHOICE_LABELS[option]}
                   </SelectItem>
                 );
               })}

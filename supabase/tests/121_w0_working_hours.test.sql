@@ -296,7 +296,8 @@ select pg_temp.as_anon();
 select throws_ok($$ select count(*) from public.early_leave_requests $$, '42501', null, 'anon reads nothing');
 select pg_temp.as_system();
 
--- A. 5. The Owner's decisions -------------------------------------------------------------------------
+-- A. 5. The Owner's decisions, at 5:00 pm on their day (v5.1.3: Stay is refused once it is over, 281) ---
+select set_config('app.test_now', '2026-10-20 17:00+05:30', true);
 select pg_temp.as_member('admin1');
 select throws_ok(format($$ select public.early_leave_decide(%L, 'approve') $$, pg_temp.fx('r1')), 'P0001', 'FORBIDDEN',
   'an Admin cannot decide an early leave');
@@ -340,6 +341,7 @@ select is((select left_at from public.early_leave_requests where id = pg_temp.fx
 select is(pg_temp.notes('staff1', 'early_leave_decided'), 1::bigint, 'the person is told the answer');
 select is(pg_temp.notes('staff2', 'early_leave_decided'), 1::bigint, 'and the one asked to stay');
 select is(pg_temp.notes('staff4', 'attendance_decided'), 1::bigint, 'a correction is told as an attendance decision');
+select set_config('app.test_now', '', true);
 select is((select count(*) from public.activity_log a where a.entity = 'early_leave_requests' and a.entity_id = pg_temp.fx('r1')
            and a.action = 'approved'), 1::bigint, 'the decision is audited');
 

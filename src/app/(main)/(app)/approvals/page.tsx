@@ -23,6 +23,8 @@ import {
   mayHaveRoutineDays,
   routineSelection,
   setHoursMembers,
+  pendingSince,
+  splitAsks,
   type PendingDay,
 } from "@/modules/attendance";
 import { EarlyLeaveGroup } from "@/modules/attendance/components/early-leave-group";
@@ -101,7 +103,7 @@ export default async function ApprovalsPage() {
     whenWaiting(counts, (bundle) => bundle.pending.notes, listPendingNotes),
     whenWaiting(counts, (bundle) => bundle.pending.claims, listPendingClaims),
     directoryRead,
-    // v1.9 W4: early-leave requests (waiting, and left without an answer); RLS: the Owner's.
+    // v1.9 W4: the asks to leave early nobody answered (`splitAsks`); RLS: the Owner's.
     whenWaiting(counts, (bundle) => bundle.pending.earlyLeaves, listEarlyLeaveRequests),
   ]);
   startEarly(lists, steps);
@@ -154,9 +156,14 @@ export default async function ApprovalsPage() {
     unread: unread[item.row.id] ?? 0,
   }));
   const claims = decidesExpenses ? pendingClaims : [];
+  // An ask to leave early is on top while its day lasts; over, it is on that day's line (owner, 31 Dec 2026).
+  const attendance = splitAsks(days, earlyLeave);
+  // One that has an ask on its line now is not among the on-time days.
+  const lines = new Set(attendance.days.map((day) => day.id));
+  const onTime = routine.filter((day) => lines.has(day.id));
   const own = {
-    early: decidesAttendance ? earlyLeave : [],
-    days: decidesAttendance ? days : [],
+    early: decidesAttendance ? attendance.waiting : [],
+    days: decidesAttendance ? attendance.days : [],
     requests: decidesAttendance ? requests : [],
     notes: decidesAttendance ? notes : [],
   };
@@ -164,7 +171,7 @@ export default async function ApprovalsPage() {
   const now = systemClock();
   const waited = (since: string | null): Waiting | null => (since ? waitingFor(since, now) : null);
   const waiting = {
-    days: waitingMap(own.days, (day) => waited(day.submittedAt ?? day.updatedAt)),
+    days: waitingMap(own.days, (day) => waited(pendingSince(day))),
     requests: waitingMap(own.requests, (request) => waited(request.createdAt)),
     notes: waitingMap(own.notes, (note) => waited(note.createdAt)),
     claims: waitingMap(claims, (claim) => waited(claim.createdAt)),
@@ -225,7 +232,9 @@ export default async function ApprovalsPage() {
                   today={today}
                   waiting={waiting.days}
                   names={short}
-                  routine={routine}
+                  routine={onTime.length >= 2 ? onTime : []}
+                  // The alert's link: the asks still waiting have it, above, when there are any.
+                  landing={own.early.length > 0 ? undefined : own.days.find((day) => day.asked)?.id}
                 />
                 <PendingLeaveGroup
                   requests={own.requests}

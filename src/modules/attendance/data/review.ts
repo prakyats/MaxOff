@@ -4,6 +4,7 @@ import { cache } from "react";
 
 import { withDeadlockRetry } from "@/core/db/retry";
 import { createServerSupabase } from "@/core/db/server";
+import type { Tables } from "@/core/db/database.types";
 
 import { boardPart } from "./board";
 import { displayName } from "@/core/lib/display-name";
@@ -12,10 +13,12 @@ import type { DayStatus } from "../domain/choices";
 import { type ContextDay, weekAround } from "../domain/review-context";
 import {
   type PendingDay,
+  saysAsked,
   sortPending,
   type TodayDetailRow,
   todayPersonFromRow,
   type TodayPerson,
+  type UnansweredAsk,
 } from "../domain/review";
 
 /**
@@ -27,52 +30,141 @@ import {
 /** At most this many waiting days are listed; nobody decides more in one sitting. */
 const PENDING_LIMIT = 200;
 
-const PENDING_COLUMNS =
-  "id, member_id, work_date, submitted_choice, submitted_at, updated_at, final_status, proposed_by_system, is_day_off, started_at, late_minutes, late_reason, late_cleared_at, offline_tried_at, offline_clock_off_seconds, offline_in_time, member:members!member_id(full_name, avatar_file_id), leave_request:leave_requests!leave_request_id(state), events:attendance_events(id, action, reason)";
+/** What a day's line and its opened day say. */
+const DAY_COLUMNS =
+  "id, member_id, work_date, submitted_choice, submitted_at, updated_at, final_status, proposed_by_system, is_day_off, started_at, ended_at, late_minutes, late_reason, late_cleared_at, offline_tried_at, offline_clock_off_seconds, offline_in_time, member:members!member_id(full_name, avatar_file_id), leave_request:leave_requests!leave_request_id(state), events:attendance_events(id, action, reason)" as const;
 
-/** Every day waiting for the Owner, oldest first (PRODUCT "Approvals"). */
+/**
+ * An ask to leave early nobody answered. `early_leave_over` is a computed column (v5.1.3): its day is over by the
+ * person's end time as it is now, so it is that day's own line. The generated types don't know computed columns.
+ */
+const ASK_COLUMNS = "id, reason, requested_at, left_at, early_leave_over" as const;
+type AskRow = {
+  id: string;
+  reason: string;
+  requested_at: string;
+  left_at: string | null;
+  early_leave_over: boolean | null;
+};
+
+type DayRow = Pick<
+  Tables<"attendance_days">,
+  | "id"
+  | "member_id"
+  | "work_date"
+  | "submitted_choice"
+  | "submitted_at"
+  | "updated_at"
+  | "final_status"
+  | "proposed_by_system"
+  | "is_day_off"
+  | "started_at"
+  | "ended_at"
+  | "late_minutes"
+  | "late_reason"
+  | "late_cleared_at"
+  | "offline_tried_at"
+  | "offline_clock_off_seconds"
+  | "offline_in_time"
+> & {
+  member: { full_name: string | null; avatar_file_id: string | null } | null;
+  leave_request: { state: string } | null;
+  events: { id: number; action: string; reason: string | null }[];
+};
+
+/** A day's line; `over`: the ask to leave early that is on it, once the day is over. */
+function toPendingDay(row: DayRow, over: AskRow | null = null): PendingDay {
+  const submitted = row.events.filter((event) => event.action === "submitted").at(-1);
+  return {
+    id: row.id,
+    memberId: row.member_id,
+    memberName: displayName(row.member?.full_name),
+    memberAvatarFileId: row.member?.avatar_file_id ?? null,
+    workDate: row.work_date,
+    submittedChoice: row.submitted_choice,
+    finalStatus: row.final_status,
+    proposedBySystem: row.proposed_by_system,
+    onApprovedLeave: row.leave_request?.state === "approved",
+    isDayOff: row.is_day_off,
+    startedAt: row.started_at,
+    // v7.2: a Late the Owner cleared is no Late; what it was stays to be read.
+    lateMinutes: row.late_cleared_at ? null : (row.late_minutes ?? null),
+    lateReason: row.late_cleared_at ? null : (row.late_reason ?? null),
+    clearedMinutes: row.late_cleared_at ? row.late_minutes : null,
+    phoneTry: row.offline_tried_at
+      ? {
+          triedAt: row.offline_tried_at,
+          clockOffSeconds: row.offline_clock_off_seconds ?? 0,
+          inTime: row.offline_in_time ?? false,
+        }
+      : null,
+    note: submitted?.reason ?? null,
+    asked: over
+      ? {
+          dayId: row.id,
+          at: over.requested_at,
+          reason: over.reason,
+          leftAt: over.left_at,
+          endedAt: row.ended_at,
+        }
+      : null,
+    submittedAt: row.submitted_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/** Every day waiting for the Owner, oldest first (PRODUCT "Approvals"); `splitAsks` adds the asks to leave early. */
 export async function listPendingDays(): Promise<PendingDay[]> {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("attendance_days")
-    .select(PENDING_COLUMNS)
+    .select(DAY_COLUMNS)
     .eq("state", "pending_review")
     .order("work_date", { ascending: true })
     .order("id", { referencedTable: "attendance_events", ascending: true })
     .limit(PENDING_LIMIT);
   if (error) throw error;
-  return sortPending(
-    data.map((row): PendingDay => {
-      const submitted = row.events.filter((event) => event.action === "submitted").at(-1);
-      return {
-        id: row.id,
-        memberId: row.member_id,
-        memberName: displayName(row.member?.full_name),
-        memberAvatarFileId: row.member?.avatar_file_id ?? null,
-        workDate: row.work_date,
-        submittedChoice: row.submitted_choice,
-        finalStatus: row.final_status,
-        proposedBySystem: row.proposed_by_system,
-        onApprovedLeave: row.leave_request?.state === "approved",
-        isDayOff: row.is_day_off,
-        startedAt: row.started_at,
-        // v7.2: a Late the Owner cleared is no Late; what it was stays to be read.
-        lateMinutes: row.late_cleared_at ? null : (row.late_minutes ?? null),
-        lateReason: row.late_cleared_at ? null : (row.late_reason ?? null),
-        clearedMinutes: row.late_cleared_at ? row.late_minutes : null,
-        phoneTry: row.offline_tried_at
-          ? {
-              triedAt: row.offline_tried_at,
-              clockOffSeconds: row.offline_clock_off_seconds ?? 0,
-              inTime: row.offline_in_time ?? false,
-            }
-          : null,
-        note: submitted?.reason ?? null,
-        submittedAt: row.submitted_at,
-        updatedAt: row.updated_at,
-      };
-    }),
-  );
+  return sortPending(data.map((row) => toPendingDay(row)));
+}
+
+/**
+ * The asks to leave early that nobody answered, oldest first, for the Owner's Approvals and Today: who is waiting
+ * now, and each one whose day is over, with that day as its line (v5.1.3), whether the day itself still waits or was
+ * decided before they asked. RLS: the Owner reads them through `attendance.view_all` (a member reads only their own,
+ * and never sees this list).
+ */
+export async function listEarlyLeaveRequests(): Promise<UnansweredAsk[]> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("early_leave_requests")
+    .select(`${ASK_COLUMNS}, day:attendance_days!day_id(state, ${DAY_COLUMNS})`)
+    .in("state", ["waiting", "left_unanswered"])
+    .order("requested_at", { ascending: true })
+    .order("id", { referencedTable: "day.attendance_events", ascending: true })
+    .limit(PENDING_LIMIT);
+  if (error) throw error;
+  const rows = data as unknown as (AskRow & { day: (DayRow & { state: string }) | null })[];
+  return rows.flatMap((row): UnansweredAsk[] => {
+    if (!row.day) return [];
+    const read = toPendingDay(row.day, row.early_leave_over ? row : null);
+    const day = row.day.state === "pending_review" ? read : { ...read, decided: true };
+    if (row.early_leave_over) {
+      return [{ day: saysAsked(day) ? { ...day, id: row.id } : day }];
+    }
+    return [
+      {
+        waiting: {
+          id: row.id,
+          memberId: day.memberId,
+          memberName: day.memberName,
+          memberAvatarFileId: day.memberAvatarFileId ?? null,
+          workDate: day.workDate,
+          reason: row.reason,
+          requestedAt: row.requested_at,
+        },
+      },
+    ];
+  });
 }
 
 /** How many days wait for the Owner: part of the Approvals badge. */
@@ -147,6 +239,32 @@ export async function rpcCorrectDay(
       reason,
       ...(halves.half ? { half: halves.half } : {}),
       ...(halves.compHalf ? { comp_half: halves.compHalf } : {}),
+    });
+    if (error) throw error;
+  });
+}
+
+/**
+ * An ask to leave early on a day that is over, settled from its line (`early_leave_settle()`): approved, or
+ * corrected to what the day was. Its day goes with it when that still waits.
+ */
+export async function rpcSettleEarlyLeave(
+  requestId: string,
+  correct?: {
+    status: DayStatus;
+    reason: string;
+    half: "morning" | "afternoon" | null;
+    compHalf: "morning" | "afternoon" | null;
+  },
+): Promise<void> {
+  const supabase = await createServerSupabase();
+  await withDeadlockRetry(async () => {
+    const { error } = await supabase.rpc("early_leave_settle", {
+      request_id: requestId,
+      decision: correct ? "correct" : "approve",
+      ...(correct ? { status: correct.status, reason: correct.reason } : {}),
+      ...(correct?.half ? { half: correct.half } : {}),
+      ...(correct?.compHalf ? { comp_half: correct.compHalf } : {}),
     });
     if (error) throw error;
   });
