@@ -14,7 +14,7 @@ The rule for a double tap was there (`secondOfTwo`: 250 ms by the taps' own time
 - **Not for a `ViewLink`:** End of day's ‹ and › have an address for each day, and two quick taps there are two days.
 - **Not on the bars:** they were there before the tap.
 - **Not after the person's own Back** or a key. "‹ Back" steps back in the history too, and was taken for the person's own; `personsBack.tapped` says which is which (set by `slideBack`). `personsBack` hears a step back only once a window
-  has been open in this visit, so `soft-motion.ts` looks at the address by itself.
+  has been open in this visit; until then `soft-motion.ts` notes it.
 
 Until the movements are loaded (at most about 2 s after the first page), a double tap is as before.
 

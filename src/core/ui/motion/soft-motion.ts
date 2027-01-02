@@ -1,4 +1,4 @@
-import { VIEW_LINK_ATTRIBUTE } from "@/core/ui/navigation/attributes";
+import { FIRST_ON_BACK, VIEW_LINK_ATTRIBUTE } from "@/core/ui/navigation/attributes";
 import { NAV_TARGET_ATTRIBUTE } from "@/core/ui/navigation/progress";
 
 import { comingIn } from "./blend";
@@ -769,7 +769,7 @@ function onScroll({ target }: Event): void {
 
 /**
  * The last click, the control its label stands for, the page it was made on (null for a control that only changes
- * the view: End of day's ‹ and › have addresses of their own) with its address, and whether a window has gone since.
+ * the view: End of day's ‹ and › have addresses of their own), and whether a window has gone since.
  */
 let clicked = {
   x: 0,
@@ -777,7 +777,6 @@ let clicked = {
   at: -Infinity,
   echo: null as Element | null,
   page: null as Element | null,
-  path: "",
 };
 /** The page on the screen: another element for another page, the same one for its tabs and views (`routeKey`). */
 const pageNow = () => document.querySelector(TAP_OUTLINE) ?? document.querySelector(ROUTE);
@@ -921,7 +920,6 @@ function onAnyClick(event: MouseEvent): void {
       at: event.timeStamp,
       echo,
       page: view ? null : pageNow(),
-      path: window.location.pathname,
     };
   }
   went = false;
@@ -1532,11 +1530,10 @@ export function installSoftMotion(): void {
   window.addEventListener("popstate", (event) => {
     if ((event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true)
       swipedBack = performance.now();
-    // The person's own Back brought this page, not the tap before it: the next tap is one of its own. (A window's
-    // entry taken off keeps the address.) `personsBack` knows it only once a window has been open.
-    const tapped = personsBack.tapped;
+    // Until a first window opens, `overlay-history.ts` hears no step back, and none is a window's.
+    const heard = (window as { [FIRST_ON_BACK]?: unknown })[FIRST_ON_BACK];
+    if (!heard && !personsBack.tapped) personsBack.at = event.timeStamp;
     personsBack.tapped = false;
-    if (!tapped && window.location.pathname !== clicked.path) clicked.page = null;
     if (oldPage === null || !stands) return;
     oldPage.skipTransition();
     oldPage = null;

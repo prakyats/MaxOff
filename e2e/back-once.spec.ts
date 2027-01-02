@@ -191,6 +191,17 @@ test("Back tapped twice, and a Back of the person's own, after a window was open
   await expect(page).toHaveURL(/\/settings$/);
   await push(page, "/settings/job-titles");
   const quiet = { x: page.viewportSize()!.width - 20, y: page.viewportSize()!.height / 2 };
+  // Back, the browser's Forward, and Back again: each is one of its own, however quick.
+  const forward = async () => {
+    await gone();
+    await page.evaluate(() => window.history.forward());
+    await expect(page).toHaveURL(/job-titles$/);
+    await expect(back(page)).toBeVisible();
+  };
+  const spot = await spotOf(back(page));
+  expect(await twice(page, session, finger, spot, 200, forward), "Back, Forward, Back").toBe(2);
+  await gone();
+  await push(page, "/settings/job-titles");
   const own = async () => {
     await page.evaluate(() => window.history.back());
     await gone();
@@ -225,7 +236,7 @@ test("a task: its row tapped twice opens it and no more, and Back twice is the l
   page,
   isMobile,
 }, info) => {
-  const title = `Back once ${info.project.name}`;
+  const title = `Back once [${info.project.name}]`;
   await removeTasksTitled(title);
   const staffId = await memberIdOf(USERS.staff.email);
   await rpcAs<string>(USERS.owner.email, USERS.owner.password, "task_create", {
@@ -241,9 +252,14 @@ test("a task: its row tapped twice opens it and no more, and Back twice is the l
     stages: [],
   });
   const finger = isMobile ? "touch" : "mouse";
-  // Every task, so the row is there whatever other tests have left.
-  const session = await ready(page, `/tasks/all?q=${encodeURIComponent(title)}`);
+  const session = await ready(page, "/tasks/all");
+  // Found by its name, so it is the one row at the top, whatever other tests have left.
+  await page.getByRole("searchbox", { name: "Search tasks" }).fill(title);
+  const rows = page.getByRole("list", { name: "Tasks" }).getByRole("link");
+  if (isMobile) await expect(rows).toHaveCount(1);
   const row = page.locator("#main").getByRole("link", { name: title }).first();
+  // The typing ends with a read of its own.
+  await page.waitForTimeout(800);
   expect(
     await twice(page, session, finger, await spotOf(row), 200, async () => {
       await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}/);
@@ -255,12 +271,13 @@ test("a task: its row tapped twice opens it and no more, and Back twice is the l
   await settled(page);
   expect(
     await twice(page, session, finger, await spotOf(back(page)), 200, async () => {
-      await expect(page).not.toHaveURL(/\/tasks\/[0-9a-f-]{36}/);
-      await expect(row).toBeVisible();
+      await expect(page).toHaveURL(/\/tasks\/all/);
+      await expect(page.locator('#main [data-slot="task-page"]')).toHaveCount(0);
     }),
     "Back",
   ).toBe(1);
-  await expect(page).toHaveURL(/\/tasks/);
+  // All tasks has a "‹ Back" of its own on that spot: a phone went on to Tasks.
+  await expect(page).toHaveURL(/\/tasks\/all/);
   await removeTasksTitled(title);
 });
 
@@ -397,7 +414,16 @@ test.describe("what counts twice, as before", () => {
     await hydrated(page);
     await expect(page.locator("html")).toHaveAttribute("data-motion", "ready");
     await settled(page);
-    await push(page, "/settings/job-titles");
+    expect(
+      await twice(page, session, finger, await spotOf(row), 200, async () => {
+        await arrives();
+        await page.evaluate(() => window.history.back());
+        await expect(page).toHaveURL(/\/settings$/);
+        await expect(row).toBeVisible();
+      }),
+      "a row, their own Back, the same row",
+    ).toBe(2);
+    await arrives();
     const quiet = { x: page.viewportSize()!.width - 20, y: page.viewportSize()!.height / 2 };
     expect(
       await twice(page, session, finger, quiet, 200, async () => {
