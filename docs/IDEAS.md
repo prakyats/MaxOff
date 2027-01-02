@@ -668,6 +668,8 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## From the owner's walk of v5.1.3 (2 Jan 2027, in Chrome)
 
+- **Calendar on a phone: a tap on ‹ or › in the first moment after it is opened is lost, live too** (found by the builder's walk of v5.1.4, 2 Jan 2027). Calendar's own code comes a moment after the page. With its two files held back 1.5 s:
+  4 of 4 lost, on v5.1.3's `main` `99894733` and on v5.1.4; once the code is there, 4 of 4 move on both. Approve, rows and the day boxes keep such a tap since v4.33.0 (`data-hold-tap`); ‹ and › don't.
 - **The opened day is some facts taller:** in a low window (667 px) Correct… and Approve are below the edge, and the ✕ scrolls away with the head.
 - **Today at 1280:** the line of somebody still waiting to leave takes two rows with a longer reason (older than v5.1.3).
 - **Undo's notice, low on the page,** can lie over the line it is about.

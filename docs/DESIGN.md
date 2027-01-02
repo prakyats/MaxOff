@@ -624,7 +624,7 @@ the table lists every screen using it and what V5a changed (before → after).
 - **A window on its way out** is whole to the end, before its own veil, and takes no tap: the next one is for what is
   under it. Only the second tap of a double tap (250 ms by the taps' own times, the same spot) is held back while a window
   opens or closes; not after a Back or after typing. **The same on a page the first tap brought** (v5.1.4; owner, 2 Jan 2027, "Yes, fix Back
-  next"): "‹ Back" twice goes back one page, a row twice opens it and no more. Another page is another `routeKey`: a screen's tabs and views, a
+  next"): "‹ Back" twice goes back one page, a row twice opens it and no more. There it is 0.4 s (phones call a double tap up to 0.35 s). Another page is another `routeKey`: a screen's tabs and views, a
   `ViewLink` (End of day's ‹ ›) and the bars count every tap.
 - **Never moved:** a block that holds something fixed to the screen (a phone's bar at the foot would go with it).
 - **It decides how, never when.** The new state is whole and tappable from its first frame; a finger or a key ends

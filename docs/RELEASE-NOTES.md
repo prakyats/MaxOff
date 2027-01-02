@@ -10,7 +10,7 @@ Not released yet. No migration. The owner, 2 Jan 2027: "Yes, fix Back next".
 
 - **Two quick taps on Back go back one page.** Until now the second one landed on the red M, which stands where Back stood, and opened Today.
 - **The same for every link:** a line tapped twice opens its page, and the second tap does nothing on the page that has just come.
-- It is the second tap within a quarter of a second, on the same spot. Everything that counts two quick taps today still does: ‹ and › in Calendar and Reports, tabs, the bar and the side menu.
+- It is the second tap within 0.4 seconds, on the same spot. Everything that counts two quick taps today still does: ‹ and › in Calendar and Reports, tabs, the bar and the side menu.
 
 ## v5.1.3: Leaving early on one line (`leaving-early-line`)
 

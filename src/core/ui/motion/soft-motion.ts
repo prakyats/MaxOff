@@ -782,14 +782,19 @@ let clicked = {
 const pageNow = () => document.querySelector(TAP_OUTLINE) ?? document.querySelector(ROUTE);
 let went = false;
 const DOUBLE_MS = 250;
+/**
+ * Longer where the first tap brought another page: two clicks on "‹ Back" 0.27 to 0.35 s apart still went on to Today
+ * (the owner's walk, 2 Jan 2027). Phones call two taps one double tap up to 0.3 s (Android) and 0.35 s (iPhone).
+ */
+const NEXT_PAGE_MS = 400;
 const DOUBLE_PX = 24;
 /**
  * A press this soon after a click, on the same spot, is the second tap of a double tap. By the events' own
  * times, when the finger was there: what the click set off may keep a slow phone busy far longer than that,
  * and a second Approve would then reach the next person's day (25 Dec 2026).
  */
-const secondOfTwo = (event: MouseEvent) =>
-  event.timeStamp - clicked.at < DOUBLE_MS &&
+const secondOfTwo = (event: MouseEvent, within = DOUBLE_MS) =>
+  event.timeStamp - clicked.at < within &&
   // A label's click comes again on its control, by the browser: the same tap.
   event.timeStamp !== clicked.at &&
   (event.type !== "click" || clicked.echo === null || event.target !== clicked.echo) &&
@@ -800,6 +805,7 @@ const secondOfTwo = (event: MouseEvent) =>
  * opens Today (2 Jan 2027). The bars were there before, so theirs is no tap on something that has just come.
  */
 const onNextPage = (event: MouseEvent) =>
+  secondOfTwo(event, NEXT_PAGE_MS) &&
   clicked.page !== null &&
   pageNow() !== clicked.page &&
   !(event.target instanceof Element && event.target.closest(BARS) !== null);
@@ -821,7 +827,7 @@ function hold(event: Event, back: boolean): void {
 function settleWindow(event: PointerEvent, closing: boolean): void {
   hold(event, false);
   const second = secondOfTwo(event);
-  if (second && (closing || went || onNextPage(event))) return hold(event, true);
+  if ((second && (closing || went)) || onNextPage(event)) return hold(event, true);
   const coming = [...document.querySelectorAll<HTMLElement>(WINDOW)]
     .filter((node) => node.dataset["state"] === "open")
     .flatMap((node) => node.getAnimations())
@@ -849,7 +855,7 @@ function onDeaf(event: Event): void {
 }
 
 const fallsThrough = (event: MouseEvent) =>
-  secondOfTwo(event) && (went || onNextPage(event) || document.querySelector(CLOSING) !== null);
+  onNextPage(event) || (secondOfTwo(event) && (went || document.querySelector(CLOSING) !== null));
 
 /**
  * A click made while the browser takes its picture of the old page and the new one is put in its place. It hits
