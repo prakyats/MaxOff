@@ -13,8 +13,8 @@ import { HOME, justLooking } from "./role";
 
 /**
  * v5.1.4 "Back goes back once", walked on the branch preview at the laptop width and at 375 px, as `owner`. It only
- * looks: nothing is changed. "Twice" is two real taps on one spot, 150 ms apart by their own times, the second once
- * the next page stands; and once more as quickly as the machine can.
+ * looks: nothing is changed. "Twice" is two real taps on one spot, 150, 300 and 350 ms apart by their own times, the
+ * second once the next page stands; and once more as quickly as the machine can.
  *
  * 1 to 3, 6. Back twice from a setting, a task and a person: one page back.
  * 4. A setting's row twice: it opens, and nothing else.
@@ -58,12 +58,13 @@ async function tapAt(session: CDPSession, touch: boolean, x: number, y: number, 
   }
 }
 
-/** Two taps on `target`: after `between` with 150 ms between them, or at once with none. */
+/** Two taps on `target`: after `between` with `gap` ms between them, or at once with none. */
 async function twice(
   page: Page,
   info: TestInfo,
   target: Locator,
   between: (() => Promise<void>) | null,
+  gap = 150,
 ) {
   await scrollByHand(page, target);
   const box = (await target.boundingBox())!;
@@ -79,7 +80,7 @@ async function twice(
     isPhone(info),
     x,
     y,
-    between ? first + 0.15 : systemClock().getTime() / 1000,
+    between ? first + gap / 1000 : systemClock().getTime() / 1000,
   );
   await session.detach();
   // What a second tap would have opened is there by now.
@@ -90,7 +91,7 @@ async function twice(
 test("1 to 7: Back twice is one page back, and what counts twice still does", async ({
   page,
 }, info) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   const press = async (target: Locator) => {
     await scrollByHand(page, target);
     await (isPhone(info) ? target.tap() : target.click());
@@ -102,7 +103,7 @@ test("1 to 7: Back twice is one page back, and what counts twice still does", as
     ["2", "/tasks", '#main a[href^="/tasks/"][href*="-"]'],
     ["3", "/people", '#main a[href^="/people/"][href*="-"]'],
   ] as const) {
-    for (const quick of [false, true]) {
+    for (const gap of [150, 300, 350, 0]) {
       await open(page, list);
       const first = page.locator(row).locator("visible=true").first();
       await expect(first).toBeVisible({ timeout: 15_000 });
@@ -114,16 +115,20 @@ test("1 to 7: Back twice is one page back, and what counts twice still does", as
         page,
         info,
         back(page),
-        quick
+        gap === 0
           ? null
           : async () => {
               await expect.poll(() => path(page)).toBe(list);
               await expect(page.locator('#main [data-slot="page-back"]:visible')).toHaveCount(0);
             },
+        gap,
       );
-      expect(path(page), `back to ${list}${quick ? ", at once" : ""}`).toBe(list);
+      expect(path(page), `back to ${list}, ${gap || "no"} ms`).toBe(list);
     }
-    walked(info, `${isPhone(info) ? step : `6 (${step})`}. Back twice: ${list}, both ways`);
+    walked(
+      info,
+      `${isPhone(info) ? step : `6 (${step})`}. Back twice: ${list}, 150, 300 and 350 ms apart and at once`,
+    );
   }
 
   await open(page, "/settings");
