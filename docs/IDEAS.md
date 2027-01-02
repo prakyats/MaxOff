@@ -225,6 +225,9 @@ Don't build these without adding them to the roadmap. Search with grep; don't re
 
 ## Flaky on main
 
+- **(The app's fault, older than v5.1.3.)** **`soft-motion-interrupted.spec.ts:104` [mobile] "Back, tapped twice, goes back one page": Today instead of Settings** (run 53270134642, shard 8, 2 Jan 2027). The recording: the first tap brought
+  Settings, the second came some 100 ms later on the red M that stands where Back stood, and opened Today. On a phone's screen at normal speed, clicks 50 to 310 ms apart: 30 of 30 end on Today. The test taps in the middle of a slowed movement,
+  where the second tap mostly comes before the page does (15 of 15 green). The rule against a double tap (`secondOfTwo`, 250 ms and 24 px) is asked only after a window has closed, not after a page has changed. Option: ask it there too.
 - **(Fixed 1 Jan 2027, in v5.1.3.)** **`client-overview.spec.ts:230` [desktop, mobile], line 255: "0 of 3 done" expected, "0 of 2 done" found, on the 1st to 3rd of a month** (run 52971942815, 1 Jan 2027, shards 1 and 5; 4 of 4 runs). A deliverable planned three days back is last month's then, and the line counts by the planned date. The app is right; the expected number follows the date now.
 - **(Fixed 1 Jan 2027, in v5.1.3.)** **`183_v314_admin_reports.test.sql`, test 10: the median of 2 hours is empty between 00:00 and 01:00 IST on the 1st** (1 Jan 2027, 3 of 4 runs; green at 01:17). The approval stood an hour back, in last month. It is approved now, done two hours before (red again at 01:41 with the approval two hours back).
 - **`deliverables-list.spec.ts:736` "twelve long-named stages × 2": `nextBox` is null** (28 Dec 2026, local, one worker, at 1280 and 375: 8 of 20 on v5.1.1's code `23109d76`, 3 of 10 on `plain-address`). The button has its

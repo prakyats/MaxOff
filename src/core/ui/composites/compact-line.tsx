@@ -130,6 +130,9 @@ export function CompactLine({
             person ? "line-clamp-4" : "line-clamp-2",
             person &&
               "order-last basis-full @min-[26rem]/line:order-none @min-[26rem]/line:basis-auto",
+            // Stacked, the fact may use 4 px of the 12 px before the button (8 stay): "Late, leaving early · 28 Nov" was
+            // one pixel too long for a 375 px phone that draws letters on whole pixels, and it is one row.
+            person && "@max-[26rem]/line:-mr-1 @max-[26rem]/line:basis-[calc(100%+4px)]",
             // The title keeps its share of the line beside a long fact (a first name needs less).
             !wait
               ? "@min-[26rem]/line:max-w-[60%]"

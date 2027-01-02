@@ -29,6 +29,13 @@ An ask to leave early waits only until that person's day ends; then it is a fact
 - `approvals-calm`, `working-hours`, `today-calm` at 1280, 375 and 430: 138 passed. `dashboards`, `owner-review`, `today-routine`, `approvals-say-so`, `name-opens-person`, `pre-hydration`, `guide`, `notifications`, `month-close` at the three widths: 387 passed. None red.
 - Nothing lost: what went with the heading "Left early, not answered" stands in `removed-with-approval.txt` with the owner's words.
 
+## The first full run (2 Jan, 53270134642 on `a76928e2`): two reds
+
+- **Shard 14, this branch's own:** "a day of another month is one row as well": "Late, leaving early · 28 Nov" took two rows at 375. The machine there draws letters on whole pixels, as Chromium does with
+  `--font-render-hinting=full`: 177 px for 176. Phones don't (171 for 180). A stacked line about a person may now use 4 px of the 12 before its button (`compact-line.tsx`); nothing else moves. Measured at 375, 390 and 430, both
+  ways of drawing: every month, every weekday, five dates, 515 lines, one row each. **At 360 px the longest still take two.**
+- **Shard 8, not this branch's:** a double tap on Back goes back two pages (IDEAS, "Flaky on main").
+
 ## To know
 
 - On Today and Approvals such a line stands among the other days, the oldest first. With many older days waiting it can be behind "+n more" or "Show all", where "Left early, not answered" always stood in front.

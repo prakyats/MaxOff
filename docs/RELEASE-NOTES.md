@@ -17,7 +17,7 @@ Not released yet. One migration (`20261231140000_leaving_early_one_line`), expan
 
 ## v5.1.2: A page never stays grey after a chosen day or filter (`plain-address`)
 
-Merged 2 Jan 2027 (#294, main `74cdcb4a`; the Owner's walk passed), its tag is next. No migration, nothing new on a screen. Two small changes in the patch of Next (ADR-0018).
+**Live since 2 Jan 2027, 14:02 IST** (#294, main `74cdcb4a`; the Owner's walk passed). No migration, nothing new on a screen. Two small changes in the patch of Next (ADR-0018).
 
 - **A page that stayed a grey outline, or a tap that did nothing.** Somebody chose another day in Calendar, a filter in a list, or Details on a task;
   then something changed (a live update), or they came back to MaxOff after half a minute, or saved something on another page and went Back. The same page, opened again
