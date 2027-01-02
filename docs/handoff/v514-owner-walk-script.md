@@ -1,6 +1,6 @@
 # MaxOff v5.1.4: the Owner's walk (about 3 minutes)
 
-On the preview, never on the live app. "Twice" is two quick taps on the same spot, as by accident. Each step: do this → you should see this.
+On the preview, never on the live app. "Twice" is two quick taps on the same spot, as by accident (up to 0.4 seconds apart). Each step: do this → you should see this.
 
 **Your phone, as Owner, the installed app**
 
