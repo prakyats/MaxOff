@@ -4,9 +4,21 @@ Newest first. Each entry says what ships, what the Crew will notice, and what ha
 release. A release is a `v*` tag on a `main` commit with green CI, approved by the Owner (CLAUDE.md). Earlier
 releases (v1.0.0 to v1.3.0) are recorded in their tag messages and in `PROGRESS.md`.
 
+## v5.1.2: A page never stays grey after a chosen day or filter (`plain-address`)
+
+Not released yet. No migration, nothing new on a screen. Two small changes in the patch of Next (ADR-0018).
+
+- **A page that stayed a grey outline, or a tap that did nothing.** Somebody chose another day in Calendar, a filter in a list, or Details on a task;
+  then something changed (a live update), or they came back to MaxOff after half a minute, or saved something on another page and went Back. The same page, opened again
+  from its plain link soon after, stayed grey until the next update, and a tap on Calendar did nothing for up to half a minute. Now it opens.
+- **Calendar in the bar goes back to today** when another day was tapped, or opened in the full month. Until now that day stayed.
+- After an update, a tap on Calendar works again at once. So a day tapped right after it, while Calendar is still loading, can give way to it, and today stands. Before, that tap on
+  Calendar did nothing and the day stayed.
+- After Back to such a page, the pages seen since the last update are read once more: their outline shows for a moment, and Forward to one of them starts at its top.
+
 ## v5.1.1: Small repairs from the Owner's walk (`after-v500`)
 
-Not released yet. No migration. The Owner's "Yes to all your picks" (27 Dec 2026).
+**Live since 31 Dec 2026, 18:59 IST** (the Owner's walk passed, the keyboard on the phone as well). No migration. The Owner's "Yes to all your picks" (27 Dec 2026).
 
 - **A long name no longer pushes a window's button out of its side.** On a laptop the words take a second line, as on a phone, and Cancel stays in
   sight. In every window whose button carries a name. Short names look as before.

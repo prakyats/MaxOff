@@ -729,7 +729,7 @@ title How MaxOff works
   text “Tap Filters to narrow by Client, Person, Type or Status.” [guide-steps] in a row
   text “Tap "+ New task" at the bottom (highlighted).” [guide-steps] in a row
   text “Tap a day on the calendar.” [guide-steps] in a row
-  text “Tap a day to open its day sheet. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size.” [guide-steps] in a row
+  text “Tap a day to open its day sheet. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size. Tap Calendar in the bottom bar (on a laptop, in the sidebar) to go back to today.” [guide-steps] in a row
   text “Tasks and your clients’ work look different. A task is a filled chip with a dot in its type’s colour. Client work is an outlined chip with a box icon and the client’s name first, “Sample Client” [guide-topic-body] of /calendar in a row
   text “The calendar's Day view with the panel of who is busy, on leave and free highlighted.” [guide-shot] in a row
   text “Today’s date is a red circle on a lightly shaded box, never outlined; another day you tap is outlined. Each day shows its events by name, then time; what is due, on a laptop each by name, amber (red with an alert when overdue), and on a phone’s full month as one count, “# due” in amber, or a red alert with the count when overdue (tap the day to see them); and leave as a soft grey striped bar, “Asha” [guide-topic-body] of /calendar in a row

@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest";
  * Next, in both of its builds (dist/client and dist/esm/client), so a reinstall without the patch
  * or an upgrade that moves the code fails the unit run instead of quietly bringing back a jump to
  * the top (3 Nov, option b), a full page load after a view switch (1 Dec, option A), an empty page
- * after a quick tap (22 Dec) or a page that has come and is not shown (23 Dec).
+ * after a quick tap (22 Dec), a page that has come and is not shown (23 Dec) an empty page kept and handed out
+ * again, or a view's address that brings back the page before it (28 Dec).
  */
 const require_ = createRequire(import.meta.url);
 const nextRoot = path.dirname(require_.resolve("next/package.json"));
@@ -267,6 +268,142 @@ describe.each(BUILDS)(`the MaxOff Next patch (next@${nextVersion}) in %s`, (buil
   it("a page that is not asked for keeps upstream's: its prefetch is all there is", () => {
     const met = headMet({ page: false });
     expect(met.head).toBe(met.upstream);
+  });
+
+  it("an answer for another page empties what is kept, before its retry goes out (28 Dec)", () => {
+    const body = functionSource(ppr, "finishNavigationTask");
+    expect(body, "finishNavigationTask moved").toBeDefined();
+    /** One case of its switch, without the comments. */
+    const exit = (status: number) =>
+      body
+        ?.match(new RegExp(`\\n {8}case ${status}:\\n([\\s\\S]*?)\\n {8}(?:case |default:)`))?.[1]
+        ?.replace(/^\s*\/\/.*\n/gm, "");
+    const empties = /(\(0, _bfcache\.)?invalidateBfCache\)?\(\);/;
+    // The soft retry: the answer awaited, then emptied, then the retry, with nothing between them.
+    expect(exit(1)).toMatch(
+      /const isHardRetry = false;\s*const primaryRequestResult = await primaryRequestPromise;\s*(\(0, _bfcache\.)?invalidateBfCache\)?\(\);\s*dispatchRetryDueToTreeMismatch\(isHardRetry, .* 3, scrollBehavior\);\s*return;/,
+    );
+    // A redirect's retry uses what is kept, and the hard one loads the page in full.
+    for (const other of [0, 2, 3]) {
+      expect(exit(other), `case ${other} moved`).toBeDefined();
+      expect(exit(other)).not.toMatch(empties);
+    }
+    expect(body?.match(new RegExp(empties, "g"))).toHaveLength(1);
+    // What it calls is still the one that makes everything kept count as old.
+    const bfcache = readFileSync(
+      path.join(nextRoot, build, "components/segment-cache/bfcache.js"),
+      "utf8",
+    );
+    expect(functionSource(bfcache, "invalidateBfCache")).toContain("currentBfCacheVersion++;");
+    // And that empty page is still left: were this gone upstream, the line could go too.
+    expect(functionSource(ppr, "abortPendingCacheNode")).toMatch(/\.resolve\(null, debugInfo\)/);
+  });
+
+  it("an address written by hand says where it was written; a push and a Back are upstream (28 Dec)", () => {
+    const router_ = readFileSync(path.join(nextRoot, build, "components/app-router.js"), "utf8");
+    // Next's two wrappers, run from the installed source: what each asks of the router.
+    const from = router_.indexOf("const originalPushState = window.history.pushState.bind");
+    const to = router_.indexOf("window.addEventListener('popstate', onPopState);", from);
+    expect(from, "Next's history wrappers moved").toBeGreaterThan(0);
+    expect(to, "Next's history wrappers moved").toBeGreaterThan(from);
+    const kept = { tree: "the entry's own" };
+    const asked: { type: string; historyState?: unknown; mxFrom?: unknown }[] = [];
+    const written: unknown[] = [];
+    const window = {
+      location: {
+        href: "https://maxoff.test/calendar?date=2026-12-20#day",
+        pathname: "/calendar",
+        search: "?date=2026-12-20",
+      },
+      history: {
+        state: { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: kept },
+        pushState: (data: unknown) => written.push(data),
+        replaceState: (data: unknown) => written.push(data),
+      },
+    };
+    const dispatch = (action: (typeof asked)[number]) => asked.push(action);
+    const start = (run: () => void) => run();
+    const onPopState = new Function(
+      ...[
+        "window",
+        "location",
+        "startTransition",
+        "_react",
+        "dispatchAppRouterAction",
+        "_useactionqueue",
+      ],
+      ...["ACTION_RESTORE", "_routerreducertypes", "dispatchTraverseAction", "_approuterinstance"],
+      `${router_.slice(router_.indexOf("function copyNextJsInternalHistoryState"), router_.indexOf("function Head("))}
+       ${router_.slice(from, to)} return onPopState;`,
+    )(
+      window,
+      window.location,
+      start,
+      { startTransition: start },
+      dispatch,
+      { dispatchAppRouterAction: dispatch },
+      "restore",
+      { ACTION_RESTORE: "restore" },
+      (_href: string, historyState: unknown) => asked.push({ type: "back", historyState }),
+      {
+        dispatchTraverseAction: (_href: string, historyState: unknown) =>
+          asked.push({ type: "back", historyState }),
+      },
+    ) as (event: { state: unknown }) => void;
+    const history = window.history as unknown as History;
+    /* eslint-disable no-restricted-syntax -- Next's own wrappers, on a history made up here */
+
+    history.replaceState(null, "", "/calendar?date=2026-12-22");
+    // The address before the write; which tree is taken is the reducer's to say (below).
+    expect(asked.at(-1)).toMatchObject({
+      type: "restore",
+      historyState: kept,
+      mxFrom: "/calendar?date=2026-12-20",
+    });
+    expect(written.at(-1), "the entry itself is as upstream").toMatchObject({
+      __PRIVATE_NEXTJS_INTERNALS_TREE: kept,
+    });
+    history.pushState(null, "", "/calendar?date=2026-12-22");
+    expect(asked.at(-1)).toMatchObject({ type: "restore", historyState: kept });
+    expect(asked.at(-1)?.mxFrom, "a push says nothing").toBeFalsy();
+    onPopState({ state: { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: kept } });
+    expect(asked.at(-1)).toEqual({ type: "back", historyState: kept });
+    // The router's own writes, and one without an address, ask nothing.
+    const before = asked.length;
+    history.replaceState({ __NA: true }, "", "/calendar");
+    history.replaceState({}, "");
+    /* eslint-enable no-restricted-syntax */
+    expect(asked).toHaveLength(before);
+  });
+
+  it("the router's own page only while it stands on the address in the bar (28 Dec)", () => {
+    const body = functionSource(restore, "restoreReducer");
+    const choice = body?.match(
+      /const currentUrl = new URL\(state\.canonicalUrl, location\.origin\);\s*const historyState = [\s\S]*?\} else \{[\s\S]*?\n {4}\}/,
+    )?.[0];
+    expect(choice, "restoreReducer moved").toBeDefined();
+    const taken = new Function(
+      "state",
+      "action",
+      "location",
+      `let treeToRestore, renderedSearch; ${choice} return [treeToRestore, renderedSearch];`,
+    ) as (state: object, action: object, location: object) => unknown;
+    const restored = (canonicalUrl: string, mxFrom?: string | false) =>
+      taken(
+        { canonicalUrl, tree: "the router's", renderedSearch: "its search" },
+        { mxFrom, historyState: { tree: "the entry's", renderedSearch: "the entry's search" } },
+        { origin: "https://maxoff.test" },
+      );
+    const own = ["the router's", "its search"];
+    const entry = ["the entry's", "the entry's search"];
+    expect(restored("/calendar?date=2026-12-20", "/calendar?date=2026-12-20")).toEqual(own);
+    expect(restored("/calendar?date=2026-12-20#day", "/calendar?date=2026-12-20")).toEqual(own);
+    // A link tapped just before: the router is on the task, the bar still on the list.
+    expect(restored("/tasks/7", "/tasks/all?state=all")).toEqual(entry);
+    expect(restored("/calendar", "/calendar?date=2026-12-20"), "another view").toEqual(entry);
+    // A push, a Back.
+    expect(restored("/calendar", false)).toEqual(entry);
+    expect(restored("/calendar")).toEqual(entry);
   });
 
   it("anything else is upstream: a navigation elsewhere, or no tree", () => {

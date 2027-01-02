@@ -184,9 +184,13 @@ export function CalendarScreen({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [size, setSize] = useState<CalendarSize>(OPENING_SIZE);
-  const address = useSearchParams().get("date");
+  const params = useSearchParams();
+  const address = params.get("date");
+  const standing = params.toString();
   const [selected, setSelected] = useState<ISODate>(() => openingDay(query, address, today));
   const [shownDate, setShownDate] = useState<ISODate>(query.date);
+  // A link to this same screen was pressed (Calendar in the bar): the address it was pressed on.
+  const [linkedFrom, setLinkedFrom] = useState<string | null>(null);
   const [sheetDate, setSheetDate] = useState<ISODate | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // The address when the filters opened: the close writes the page's entry only if it changed.
@@ -218,6 +222,14 @@ export function CalendarScreen({
         ? unwritten.date
         : openingDay(query, address, today),
     );
+  }
+  // The link has landed: the day is its address's, also where the server's day is the one it gave last. Only a link
+  // says so. An address also changes under a day chosen by hand (Back out of a sheet that took the day's address, the
+  // filters' close), and that day stays (28 Dec 2026).
+  if (linkedFrom !== null && linkedFrom !== standing) {
+    setLinkedFrom(null);
+    setChosen(null);
+    setSelected(openingDay(query, address, today));
   }
   // All · Tasks · Client work (SCOPE §6): the Owner's and Admins'; a view control, so it is state,
   // never the address or history (§14.2), and this device remembers it.
@@ -265,6 +277,7 @@ export function CalendarScreen({
    */
   function go(date: ISODate) {
     const href = calendarHref({ ...query, date }, today);
+    setLinkedFrom(null);
     setSelected(date);
     if (!pending && monthOf(date) === grid.month) {
       setChosen({
@@ -348,6 +361,34 @@ export function CalendarScreen({
     const href = calendarHref({ ...query, view: next, date }, today);
     startTransition(() => router.replace(href, { scroll: false }));
   }
+
+  // A press on a link to this same screen, wherever it stands (the bar, the sidebar). One to the address already here
+  // changes no address, so its day shows at once, and a day still waiting for its address gives way.
+  const linked = useRef<(to: URL) => void>(() => undefined);
+  useEffect(() => {
+    linked.current = (to) => {
+      if (to.search !== window.location.search) {
+        setLinkedFrom(standing);
+        return;
+      }
+      setChosen(null);
+      dropViewAddress();
+      setSelected(openingDay(query, address, today));
+    };
+  });
+  useEffect(() => {
+    const listener = (event: globalThis.MouseEvent) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      // A view control's link (`ViewLink`) carries the day chosen with it.
+      if (!link?.href || link.hasAttribute("data-view-link")) return;
+      const to = new URL(link.href);
+      if (to.origin + to.pathname === window.location.origin + window.location.pathname && !to.hash)
+        linked.current(to);
+    };
+    window.addEventListener("click", listener, true);
+    return () => window.removeEventListener("click", listener, true);
+  }, []);
 
   // The laptop's keyboard (the owner's 2026-10-08 changes). Read through a ref, so the listener
   // is added once per layout and always acts on the screen as it is now.
@@ -437,6 +478,7 @@ export function CalendarScreen({
       }
       // The sheet's entry goes on top: the address is not rewritten under it (back would bring
       // the old one back); the day is the sheet's, the selection follows it on screen.
+      setLinkedFrom(null);
       setSelected(date);
       setSheetDate(date);
       return;

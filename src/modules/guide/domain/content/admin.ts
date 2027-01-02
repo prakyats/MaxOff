@@ -979,7 +979,7 @@ export const ADMIN_GUIDE: Guide = {
                   text: `On a laptop, choose Day: the ${CREW} panel (highlighted) says who is Booked, On leave and Free that day, or “Everyone is available” when nobody is booked, on leave or waiting on a leave request. Freelancers are never in these lists or counts (their availability is not tracked); their events still show.`,
                   shot: "admin/calendar-people",
                 },
-                "Tap a day to open its day sheet. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size.",
+                "Tap a day to open its day sheet. If you tap a day while the calendar is still loading, it opens as soon as it's ready. The same goes for the handle that changes the calendar's size. Tap Calendar in the bottom bar (on a laptop, in the sidebar) to go back to today.",
               ],
             },
             {

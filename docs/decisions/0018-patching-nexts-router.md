@@ -5,7 +5,8 @@
   (v1.9), and options A and A2 of 1 Dec 2026 (v3.1.1; the owner approved A with "needs an ADR
   note", and the advisor approved A2 within that scope the same day).
 - **Amended:** 2026-12-22, "a missing prefetch is not an empty page", and 2026-12-23, "a page that has come
-  is not held back by its prefetch" (both at the end; the owner, each time: "Yes, correct it").
+  is not held back by its prefetch" (the owner, each time: "Yes, correct it"); and 2026-12-28, "an empty page
+  is never handed out again" (the owner: "Yes to both", then "Yes, add the second"). All at the end.
 
 ## Context
 
@@ -188,3 +189,63 @@ So is a title: one that was fetched ahead stays, even if the record was renamed 
 failed, a head already at hand, and a page that is not asked for. `e2e/quick-tap.spec.ts` holds that one request at 1280, 375
 and 430 (lost, late, failed, first, renamed on the way, gone, no access, two quick taps, Back and the same tap
 again). On every Next upgrade it runs with the rest; the patch's header has the upstream issue to file.
+
+## Amendment (2026-12-28): an empty page is never handed out again
+
+**Decided by the owner**, 28 Dec 2026, through the advisor. Asked "The router line: may I add it to repair the grey
+page?" (with Calendar's question, IDEAS), the owner answered: "Yes to both". The line alone could make a page jump to
+its top and throw a quickly tapped day back, so the owner was asked "May I add the second small change to the page
+router for v5.0.2?", and answered: "Yes, add the second". (v5.0.2 then; it goes out as v5.1.2.)
+
+**What people saw.** Choose another day in Calendar on a phone, a filter in a list, or Details on a task. Something
+changes (a live update), or one comes back to MaxOff after half a minute. Then a tap on Calendar in the bar does
+nothing for half a minute, and from another page Calendar is the grey outline for good. The same after a save on another
+page, Back to the chosen view, and its plain link. Live since the views change without the server.
+
+**Why.**
+- A view control writes its address by hand, and Next goes on filing the page under the one before.
+- A read of the page then asks for the written address. Its answer carries another page key, so Next takes it for
+  another page: it leaves the page it asked for without content (`abortPendingCacheNode`) and tries again from the
+  answer it has.
+- That empty page stays in the router's memory (`bfcache`) for 30 s, filed under the plain address. The next tap
+  there is given it, asks for nothing, and waits for what never comes.
+
+**Options.**
+- **Read once more in the app after such a read:** built twice (`plain-address-debt`, local), and rejected after two
+  readings. It cost a second read each time. Between the first and the last byte of the answer (0.9 s on staging) a tap
+  still did nothing, because the router commits nothing the app could look at. It took room on the task page, whose
+  first-load budget is full.
+- **Write Next's own key or history entry from the app:** rejected. It is private data, and an open window's entry would
+  be rewritten too.
+- **Two small changes in the patch (chosen).** Neither asks for anything, neither has a timer, nothing can loop.
+  1. **As the soft retry goes out, everything kept so far counts as old** (`invalidateBfCache()` in `finishNavigationTask`), which a
+     refresh does itself as it leaves. The empty page is never handed out, from the answer's first byte on.
+  2. **An address written by hand keeps the page that is on the screen.** Next answers such a write with a "restore" from the
+     history entry, whose page key can be an older one than the router's (after a read of a chosen view, or a window closed over
+     one). With the first change alone that restore no longer found the empty page, so it asked the server for the old key,
+     mismatched again and tried again: the page jumped to its top, a day tapped on a slow phone was thrown back, there
+     were three to five reads for one, and without a signal a full page load. Now the restore after `history.replaceState` takes the
+     router's own tree (`restore-reducer.js`, as upstream for an entry without one), **but only while the router stands on the
+     address that was in the bar before the write** (`app-router.js` hands it over). Without that condition a view tapped
+     just after a link, on a slow phone, left the new page under the old page's address for good; it was measured and dropped.
+
+**Where they are not.** The first: not for a redirect (its retry uses what is kept) and not for the hard retry (it loads the page in full).
+The second: not for `history.pushState`, Back or Forward. Of MaxOff's own writes only a view's address (`view-address.ts`) reaches it:
+a layer's writes carry no address, and the one written onto the entry being left goes underneath Next's wrapper. Supabase and
+Sentry hand the entry's own state on, which Next lets through as it is.
+
+**What it costs.**
+- One read for an update on a chosen view, as before; none more for another view chosen during it, and none after a window.
+- The other pages kept are read again on their next visit, as after any refresh. So after a Back that has to read
+  a chosen view, the pages visited since the update are read once more, with their ordinary outline, and Forward onto one of
+  them stands at its top once. Accepted by the advisor, 28 Dec 2026.
+
+**MaxOff's own record of what Next keeps** (`core/ui/navigation/history-freshness.ts`) needs no change. It notes the refresh as it
+leaves, and Next empties a second time as the answer begins. A tap between the two waits for that beginning, so no page is
+kept from between them. If the person has left, Next drops the retry and refreshes the page they are on, which is noted too.
+
+**The guards.** `tests/next-patch.test.ts`, in both builds: the first line in that case only, right before the retry; Next's history
+wrappers run as installed, `replaceState` without the entry's tree, `pushState` and Back with it.
+`e2e/plain-address.spec.ts`: a live update, a return and a pull, over Calendar, a list's filter, a task's Details, a person's day and
+the deliverables; Back and Forward after a save; an answer in two parts, tapped between them; another view during a read or
+after a window, frame by frame; the reads counted, so with one worker (`--workers=1`). On every Next upgrade it runs with the rest; the patch's header has the upstream issue to file.
