@@ -56,7 +56,7 @@ jobs:
           # The commit CI just verified, not whatever `main` points at now.
           ref: ${{ github.event.workflow_run.head_sha }}
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -263,7 +263,7 @@ jobs:
           fi
 
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm

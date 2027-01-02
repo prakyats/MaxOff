@@ -227,7 +227,7 @@ jobs:
         if: needs.changes.outputs.tested != 'true'
       - uses: pnpm/action-setup@v4
         if: needs.changes.outputs.tested != 'true'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: needs.changes.outputs.tested != 'true'
         with:
           node-version: 24
@@ -272,7 +272,7 @@ jobs:
         if: needs.changes.outputs.tested != 'true'
       - uses: pnpm/action-setup@v4
         if: needs.changes.outputs.tested != 'true'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: needs.changes.outputs.tested != 'true'
         with:
           node-version: 24
@@ -349,7 +349,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -531,7 +531,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -593,7 +593,7 @@ jobs:
           echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "head $(git rev-parse --short HEAD) vs merge base $(git rev-parse --short "$base")"
       - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
