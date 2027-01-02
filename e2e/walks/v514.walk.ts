@@ -145,6 +145,12 @@ test("1 to 7: Back twice is one page back, and what counts twice still does", as
   }
 
   await open(page, "/calendar");
+  // Its own code comes after the page, and a tap on › before that does nothing (on main as well, 2 Jan 2027).
+  if (isPhone(info))
+    await expect(page.locator('[data-hold-tap="calendar-handle"][data-live]')).toHaveCount(1, {
+      timeout: 15_000,
+    });
+  await page.waitForTimeout(1_500);
   const next = page
     .getByRole("button", { name: /^Next (day|week|month)$/ })
     .locator("visible=true")
